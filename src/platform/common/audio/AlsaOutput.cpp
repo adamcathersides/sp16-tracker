@@ -529,14 +529,26 @@ bool AlsaOutput::start(const AudioConfig& config, engine::AudioProcessor& proces
     const bool hasCapture = ! device_.captureDevice.empty();
     if (hasCapture && ! openCapture(captureInfo))
         captureInfo = "unavailable: " + captureInfo;
-    inputMask_ = 0;
+    std::string bridgeInfo;
+    bridgeOpen_ = false;
+    if (! device_.bridgeDevice.empty())
+    {
+        bridgeOpen_ = bridge_.open(device_.bridgeDevice, rate_, period_, periods_, device_.bridgePairs, bridgeInfo);
+        if (bridgeOpen_)
+            for (unsigned c = 0; c < bridge_.inputs(); ++c)
+                in_[static_cast<std::size_t>(core::audio::kInUsbFirst) + c] = bridge_.planes()[c];
+        else
+            bridgeInfo = "unavailable: " + bridgeInfo;
+    }
+    std::uint64_t mask = 0;
     numIn_ = 0;
     for (int c = 0; c < core::audio::kMaxInputs; ++c)
         if (in_[static_cast<std::size_t>(c)] != nullptr)
         {
-            inputMask_ |= std::uint64_t {1} << c;
+            mask |= std::uint64_t {1} << c;
             numIn_ = c + 1;
         }
+    inputMask_ = mask;
     const auto live = [&](const PortInfo& p) {
         if (hasLoop && p.port == AudioPort::FilterSend)
             return loopOut_ != nullptr;
@@ -583,6 +595,8 @@ bool AlsaOutput::start(const AudioConfig& config, engine::AudioProcessor& proces
     if (hasCapture)
         info += std::string(", ") + (device_.captureFirst == core::audio::kInLineL ? "LINE IN" : "INPUTS") + " = "
               + captureInfo;
+    if (! device_.bridgeDevice.empty())
+        info += ", HYBRID = " + bridgeInfo;
     return true;
 }
 
@@ -602,6 +616,8 @@ void AlsaOutput::stop()
     }
     closeLoop();
     closeCapture();
+    bridge_.close();
+    bridgeOpen_ = false;
     close();
 }
 
@@ -836,6 +852,18 @@ void AlsaOutput::run()
         now.hostTimeNs = monotonicNs();
         readLoop(); // the analog filter's return of the last period (no-op without the loop)
         readCapture(); // the capture's channels: LINE IN or a USB interface's inputs (no-op without one)
+        if (bridgeOpen_)
+        {
+            bridge_.read(); // HYBRID: the USB interface's inputs, at this device's clock
+            if (bridge_.lost() && (inputMask_.load(std::memory_order_relaxed) >> core::audio::kInUsbFirst) != 0)
+            {
+                // Unplugged: its inputs go absent, this device plays on (the app hears of it through bridgeLost()).
+                for (int c = core::audio::kInUsbFirst; c < core::audio::kMaxInputs; ++c)
+                    in_[static_cast<std::size_t>(c)] = nullptr;
+                inputMask_.store(inputMask_.load(std::memory_order_relaxed) & ((std::uint64_t {1} << core::audio::kInUsbFirst) - 1),
+                                 std::memory_order_release);
+            }
+        }
         if (lost_.load(std::memory_order_relaxed) || quit_.load(std::memory_order_relaxed))
             return; // the device is gone, or stop(): never touch the engine again from this thread
         processor_->process(now);
@@ -887,6 +915,8 @@ void AlsaOutput::run()
         }
         writeAux(); // PHONES on the second PCM, non-blocking
         writeLoop(); // the analog filter's send, non-blocking
+        if (bridgeOpen_)
+            bridge_.write(out_.data()); // HYBRID: the mirrored ports to the USB interface, non-blocking
         periodsDone_.fetch_add(1, std::memory_order_relaxed);
     }
 }

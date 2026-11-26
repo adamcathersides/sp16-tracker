@@ -60,6 +60,8 @@ public:
     // The device went away for good (a USB interface unplugged): its thread has ended; the app stops it and starts
     // another. Any thread.
     virtual bool lost() const noexcept { return false; }
+    // HYBRID: the USB interface running beside this device went away (this device keeps playing). Any thread.
+    virtual bool bridgeLost() const noexcept { return false; }
     // Bit c = AudioIO::in[c] is delivered while it runs (core/audio/InputChannels.h: 0/1 LINE IN, 4 … the USB inputs);
     // set by start(). The UI marks a THRU / sampling SOURCE outside it as missing.
     virtual std::uint64_t inputMask() const noexcept { return 0; }
@@ -88,6 +90,7 @@ struct AudioRequest
 {
     std::string usbPcm;  // "hw:USB,0"; empty = INTERNAL
     std::string usbName; // for the logs
+    bool hybrid = false; // HYBRID: the machine's own audio stays the clock, the interface is bridged beside it
     bool usb() const noexcept { return ! usbPcm.empty(); }
 };
 class DisplayDevice {

@@ -188,7 +188,7 @@ public:
         // A USB interface first when asked for (the internal devices below stay the fallback when it will not open,
         // so the unit never ends up silent because a cable is missing). It is removable: an unplug ends its thread
         // (AudioDevice::lost) and the app starts the internal devices.
-        if (request.usb())
+        if (request.usb() && ! request.hybrid)
             devices.push_back(std::make_unique<common::AlsaOutput>(common::usbInterfaceConfig(request.usbPcm, period_, periods_)));
         // Direct ALSA first; the codec's 16 channels (MAIN = 12/14, the assignable pairs) + PHONES + LINE IN
         common::AlsaOutputConfig codec {audioDevice_, 16, period_, periods_, map_, phonesDevice_, 2, AudioPort::Phones,
@@ -196,6 +196,8 @@ public:
         codec.captureDevice = lineInDevice_;
         codec.captureFirst = core::audio::kInLineL;
         codec.captureChannels = 2;
+        if (request.usb() && request.hybrid) // HYBRID: the codec stays the clock, the interface is bridged beside it
+            codec.bridgeDevice = request.usbPcm;
         devices.push_back(std::make_unique<common::AlsaOutput>(std::move(codec)));
         devices.push_back(std::make_unique<AudioOut>());                                    // JUCE ALSA fallback
         return devices;
