@@ -143,6 +143,7 @@ public:
     }
     std::uint64_t inputMask() const noexcept override { return inputMask_.load(std::memory_order_acquire); }
     std::uint64_t bridgeDrops() const noexcept { return bridge_.drops(); }
+    bool analogLoop() const noexcept override { return loopIn_ != nullptr; }
     bool auxOpen() const noexcept { return aux_ != nullptr; }
 
 private:

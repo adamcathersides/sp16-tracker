@@ -2209,9 +2209,12 @@ void Document::Impl::loadPreferences(const juce::File& dataDir)
     {
         // The analog filter is a loop through the unit's own converters: with a USB interface alone it is the
         // digital model (technical review §7).
-        if (config.audio != nullptr && config.audio->usb() && ! config.audio->hybrid())
-            return std::string("DIGITAL MODEL (USB)");
-        return std::string("ANALOG (INTERNAL)");
+        const auto* d = config.audio != nullptr ? config.audio->device() : nullptr;
+        if (d != nullptr && d->analogLoop())
+            return std::string("ANALOG (INTERNAL)");
+        return std::string(config.audio != nullptr && config.audio->usb() && ! config.audio->hybrid()
+                               ? "DIGITAL MODEL (USB)"
+                               : "DIGITAL MODEL");
     };
     env.audioFormat = [this]
     {
@@ -2284,7 +2287,8 @@ void Document::Impl::checkMissingInputs()
             if (x.mode != core::model::TrackMode::Thru)
                 continue;
             const int code = static_cast<int>(std::lround(values.get(*spec, static_cast<std::uint16_t>(sc << 4 | t))));
-            if (st.inputPresent(code))
+            // Only a USB input is "missing" here: a LINE IN the machine lacks (a desktop) has no internal to go to.
+            if (st.inputPresent(code) || ! core::audio::decodeInput(code).usb)
                 continue;
             missing.push_back({sc, t, code});
             const auto label = std::string(spec->enumLabels[static_cast<std::size_t>(code)]);
