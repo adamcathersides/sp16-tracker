@@ -258,6 +258,32 @@ The key's raw bit is logged at start and at every change: `INPUT panel power raw
 on with `STANDBY the power stayed on for 20.0 s: quitting` and the boot menu comes back: the power MCU did not act on
 the standby flag. Send the log and say whether the lamps went dark and the sound stopped.
 
+## 14. USB audio interface (HUMAN: an interface on the rear USB-A port)
+
+The first unit run of the external interface work (`docs/plans/external-audio-interface.md`, P0 + §11). Use an
+interface on its own power supply, or a powered hub: USB-A gives 500 mA at most, and an over-current drop takes the stick
+with it. Plug everything **before** the app starts the first time.
+
+1. **LINE IN (no interface).** A signal into INPUT L/R, `01-baseline`. Expected: `AUDIO ok … LINE IN = hw:ak4452audio,0
+   S24_LE x2 → in 0…1`. Set a track to THRU (SOURCE LINE IN): it is audible. If the log says `LINE IN = unavailable`,
+   send the line; `line_in=0` turns the capture off.
+2. **The interface is seen.** `AUDIO interface <name> (<usbid>) hw:USB,0 in=<n> out=<n> at usb-…` at start. UTILITY ›
+   AUDIO DEVICE › AUDIO INTERFACE lists it by name; INTERNAL is the default.
+3. **USB alone.** Pick it: `AUDIO ok alsa: hw:USB,0 S32_LE x6 44100 Hz … INPUTS = hw:USB,0 S32_LE x10 → in 4…13
+   [USB <name>]`. MAIN plays on its outputs 1/2. A THRU track on SOURCE USB 1/2 passes its inputs 1/2; LIVE SAMPLING
+   (SHIFT + knob 1) records USB 3 as a mono take. AUDIO DEVICE › FILTER says DIGITAL MODEL (USB).
+4. **Unplug and replug.** Pull the cable while a pattern plays: `AUDIO LOST <name>: switching to INTERNAL`, the
+   DISCONNECTED popup, the internal outputs take over within a second, AUDIO INTERFACE shows INTERNAL. Plug it in again:
+   the CONNECTED popup; USE switches back. Do it 10 times; send the log (`report usbaudio`).
+5. **HYBRID.** HYBRID ON with the interface picked: `HYBRID = hw:USB,0 44100 Hz … bridged to the codec clock`. THRU on
+   LINE IN and THRU on USB 1/2 at once for 10 minutes: listen for clicks; the log's `drops` stay 0. Pull the cable: the
+   internal outputs do not stop.
+6. **A project with USB routing.** Save a project with THRU tracks on USB inputs, unplug, open it: the MISSING AUDIO
+   INPUTS popup, /!\ on those tracks; USE INTERNAL moves them to LINE IN.
+7. **Kernel and bus (plan P0 items 2, 6, 7).** If the inputs are silent: `cat /sys/module/snd_usb_audio/parameters/*`,
+   capture with playback running, the routing saved in the interface from a PC. Load a sample bank while recording a
+   live take on the same hub; send `/proc/interrupts` before and after.
+
 ## Troubleshooting
 
 | symptom (log lines) | likely cause | what to do |
@@ -272,4 +298,6 @@ the standby flag. Send the log and say whether the lamps went dark and the sound
 | `IMPORT FAILED no unit project …` | no `.prj` in the internal disk's projects folder | `DIAG storage internal=` line; `internal_disk=<mount>` if mounted elsewhere |
 | no new lines, `runner: app exited rc=…` | the app died before its log | `rc` ≥ 128 = signal (139 SEGV, 134 abort): the `CRASH` block precedes it; send `report <label>` |
 | `STANDBY the power stayed on for 20.0 s: quitting` after POWER | the power MCU ignored the panel's standby flag | send the log tail; the unit is still usable (boot menu) |
+| `AUDIO select <key> refused: not connected`, the AUDIO INTERFACE NOT AVAILABLE popup | the interface is not listed (unplugged, no power, kernel refused it) | `cat /proc/asound/cards`, `dmesg | tail`; a powered hub |
+| `INPUTS = unavailable: …` or every USB input silent | the capture side did not open, or the interface's own routing sends nothing | section 14 step 7 |
 | a setting has no effect | the stick-root conf overrides it, or a typo | the `SETTINGS` line shows every effective non-default key and its source counts |
