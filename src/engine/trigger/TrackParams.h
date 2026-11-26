@@ -7,7 +7,7 @@
 //   track.mode         0 SAMPLE, 1 MIDI, 2 THRU, 3 INSTRUMENT (core::model::TrackMode)
 //   track.triggerMode  0 ONE SHOT, 1 GATE (core::model::TriggerMode)
 //   track.chokeGroup   0 = none ("--"), 1–8
-//   track.inputSource  0 STEREO, 1 L, 2 R, 3 MONO (Thru tracks; the sampling input stage owns the input)
+//   track.inputSource  THRU SOURCE, a core/audio/InputChannels.h code 0–51 (LINE IN, LINE IN L/R, L+R MONO, USB …)
 //   scale.type         0–21 (core::scales::kScaleMasks order), scale.keyShift −12…+12, scale.area −2…+2
 //   scaleMidi.type     0–21, scaleMidi.root 0–119, scaleMidi.area −2…+2: SET SCALE (MIDI), the SCALE pads of a MIDI
 //                      or AS-1 track (PAD-020); with NOTE 1 (midi.note1, set by the MIDI engine: setMidiNote1) they
@@ -29,7 +29,6 @@ using core::model::TrackMode;
 using core::model::TriggerMode;
 
 enum class PadMode : std::uint8_t { Play, Track, Mute, Slice, Scale }; // = ui::input::pads::PadMode, pads.mode
-enum class InputSource : std::uint8_t { Stereo, Left, Right, Mono };
 
 inline constexpr std::array<std::int8_t, core::scales::kPads> kChromaticPads =
     core::scales::padTable(core::scales::kScaleMasks[0], 0, 0);
@@ -39,7 +38,7 @@ struct TrackSettings // per [scene][track]
     TrackMode mode = TrackMode::Sample;
     TriggerMode triggerMode = TriggerMode::OneShot;
     std::uint8_t chokeGroup = 0; // 0 none, 1–8
-    InputSource input = InputSource::Stereo;
+    std::uint8_t input = 0; // THRU SOURCE code (core/audio/InputChannels.h), 0 = LINE IN
     std::uint8_t scaleType = 0;
     std::int8_t keyShift = 0, window = 0;
     std::array<std::int8_t, core::scales::kPads> padSemitones = kChromaticPads; // derived from the three above

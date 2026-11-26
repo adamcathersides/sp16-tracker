@@ -5,6 +5,7 @@
 //
 // Spec: 02-features/tracks.md TRK-001…041, pads-and-scales.md PAD-001…020, 03-ui/control-surface.md UI-114,
 // 07-ui-design/screens/playback.md "SET SCALE". Values are the engine's wire units (engine/trigger/TrackParams.h).
+#include "core/audio/InputChannels.h"
 #include "core/params/ParamRegistry.h"
 
 #include "core/util/scales/Scales.h"
@@ -23,7 +24,8 @@ constexpr std::string_view colourLabels[] = {"RED",    "VERMILION", "ORANGE", "A
                                              "LIME",   "GREEN",     "JADE",   "CYAN",     "SKY BLUE",   "PERIWINKLE",
                                              "VIOLET", "ORCHID",    "PINK",   "ROSE"}; // model::PaletteColour
 constexpr std::string_view offOnLabels[] = {"OFF", "ON"};
-constexpr std::string_view inputLabels[] = {"STEREO", "L", "R", "MONO"};
+// THRU SOURCE (TRK-005 + the USB interface): core/audio/InputChannels.h; code 3 = LINE IN L+R summed to mono.
+constexpr auto inputLabels = audio::inputLabels("LINE IN MONO");
 constexpr std::string_view curveLabels[] = {"HARD 3", "HARD 2", "HARD 1", "LINEAR", "SOFT 1", "SOFT 2", "SOFT 3", "FIXED"};
 // PAD-010: the manual's SET SCALE list (No. 1–22) = core::model::ScaleType's display names.
 constexpr std::string_view scaleLabels[] = {"CHROMATIC",
@@ -99,10 +101,12 @@ void addTrackParams(ParamRegistry& r)
     r.add({.id = "track.motionRec", .label = "MOTION REC", .shortLabel = "MOTION", .group = "TRACK",
            .type = ParamType::Enum, .minValue = 0, .maxValue = 1, .defaultValue = 0, .enumLabels = offOnLabels,
            .scope = ParamScope::Track});
-    // TRK-005: THRU input source (the routing input stage consumes it; the Thru source maps it meanwhile).
-    r.add({.id = "track.inputSource", .label = "INPUT SOURCE", .shortLabel = "INPUT", .group = "TRACK",
-           .type = ParamType::Enum, .minValue = 0, .maxValue = 3, .defaultValue = 0, .enumLabels = inputLabels,
-           .scope = ParamScope::Track});
+    // TRK-005: THRU SOURCE — the unit's LINE IN (stereo, L, R, L+R mono) or a USB interface's input pair or channel
+    // (core/audio/InputChannels.h). Saved in the track's extras as "native.inputSource" ("usb:3-4" …, absent = LINE IN),
+    // kept as chosen when that input is missing (the UI marks it).
+    r.add({.id = "track.inputSource", .label = "SOURCE", .shortLabel = "SOURCE", .group = "TRACK",
+           .type = ParamType::Enum, .minValue = 0, .maxValue = audio::kInputCodeMax, .defaultValue = 0,
+           .enumLabels = inputLabels, .scope = ParamScope::Track});
 
     // PAD-002 / UI-114: pad response preferences (per controller in P2; one global value here).
     // Requested default: PAD VELOCITY OFF = every hit at full velocity (127), whatever the strength;

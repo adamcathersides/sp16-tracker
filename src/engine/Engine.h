@@ -253,9 +253,15 @@ private:
 
     // Block adapter (device period ↔ 64-frame blocks).
     int blockPos_ = kBlockFrames;                    // frames of the current block already played
-    std::array<stages::StereoBlock, 2> input_ {};    // [fill, render]: input frames of the next / current block
+    // [fill, render][channel]: every input channel's frames of the next / current block (AudioIO::in order,
+    // core/audio/InputChannels.h; the filter return 2/3 is the AFS slot's own capture).
+    struct InputBlock
+    {
+        alignas(16) float x[kBlockFrames];
+    };
+    std::array<std::array<InputBlock, core::audio::kMaxInputs>, 2> input_ {};
     int inputFill_ = 0;
-    bool inputSeen_ = false;
+    std::uint64_t inputSeen_ = 0; // bit c = channel c brought frames into the block being filled
     std::atomic<std::uint64_t> blocks_ {0};
     std::atomic<std::uint64_t> triggersReceived_ {0};
     std::atomic<std::uint64_t> voiceStarts_ {0};

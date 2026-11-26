@@ -55,7 +55,7 @@ bool SamplingStage::set(SamplingParam p, std::uint16_t scope, float value) noexc
     {
         case SamplingParam::Source:
             if (! busy && live_.state() != LiveState::Recording) // SMP-001: locked while recording
-                source_ = static_cast<Source>(clampi(v, 0, 3));
+                source_ = static_cast<Source>(clampi(v, 0, core::audio::kInputCodeMax));
             return true;
         case SamplingParam::Threshold: threshold_ = clampi(v, 0, kThresholdPlay); return true; // the take keeps its copy
         case SamplingParam::Length: lengthBars_ = clampi(v, 0, 4); return true;
@@ -152,7 +152,7 @@ void SamplingStage::publishTake() noexcept
     auto& s = hub_->status;
     s.takeStart.store(start_, rx);
     s.takeEnd.store(end_, rx);
-    s.takeChannels.store(takeSource_ == Source::LineInL || takeSource_ == Source::LineInR ? 1 : 2, rx);
+    s.takeChannels.store(isMonoSource(takeSource_) ? 1 : 2, rx);
     s.takeTrack.store(takeTrack_, rx);
     s.takeScene.store(takeScene_, rx);
     s.takeBars.store(takeBars_, rx);
@@ -165,6 +165,15 @@ void SamplingStage::publishTake() noexcept
 void SamplingStage::input(stages::BlockBuffers& b) noexcept
 {
     input_.process(b);
+    // The monitored input (INPUT MONITOR, the input meter, BPM detection): the SOURCE's channels, the unit's LINE IN
+    // while it resamples. A mono SOURCE is heard on both sides; a missing channel = no input.
+    const auto c = core::audio::decodeInput(isResample(source_) ? kSourceLineIn : source_);
+    monitorL_ = c.left;
+    monitorR_ = c.right;
+    b.inputL = b.inputs[static_cast<std::size_t>(c.left)];
+    b.inputR = b.inputs[static_cast<std::size_t>(c.right)];
+    if (b.inputR == nullptr)
+        b.inputL = nullptr;
 }
 
 void SamplingStage::schedule(const BlockContext& ctx, const stages::BlockBuffers::Timing& timing,
@@ -195,30 +204,25 @@ void SamplingStage::capture(const BlockContext& ctx, const stages::BlockBuffers&
         ringSource_ = source_;
     const float* l = zeros_;
     const float* r = zeros_;
-    switch (ringSource_)
+    if (isResample(ringSource_))
     {
-        case Source::LineIn:
-            if (b.inputL != nullptr)
-            {
-                l = b.inputL;
-                r = b.inputR != nullptr ? b.inputR : b.inputL;
-            }
-            break;
-        case Source::LineInL:
-            if (b.inputL != nullptr)
-                l = r = b.inputL;
-            break;
-        case Source::LineInR:
-            if (b.inputL != nullptr)
-                l = r = b.inputR != nullptr ? b.inputR : b.inputL;
-            break;
-        case Source::Resample:
-            if (tapL != nullptr)
-            {
-                l = tapL;
-                r = tapR != nullptr ? tapR : tapL;
-            }
-            break;
+        if (tapL != nullptr)
+        {
+            l = tapL;
+            r = tapR != nullptr ? tapR : tapL;
+        }
+    }
+    else
+    {
+        // The SOURCE's channels (both the same for a mono one); a missing channel records silence.
+        const auto c = core::audio::decodeInput(ringSource_);
+        const float* inL = b.inputs[static_cast<std::size_t>(c.left)];
+        const float* inR = b.inputs[static_cast<std::size_t>(c.right)];
+        if (inL != nullptr && inR != nullptr)
+        {
+            l = inL;
+            r = inR;
+        }
     }
     auto& ring = hub_->ring;
     const std::int64_t head = ring.head(); // ring index of this block's frame 0
@@ -280,12 +284,12 @@ void SamplingStage::capture(const BlockContext& ctx, const stages::BlockBuffers&
 
     // Meters and liveness (SMP-003).
     auto& s = hub_->status;
-    s.peakL.store(input_.peak(0), rx);
-    s.peakR.store(input_.peak(1), rx);
-    if (input_.clipped())
+    s.peakL.store(input_.peak(monitorL_), rx);
+    s.peakR.store(input_.peak(monitorR_), rx);
+    if (input_.clipped(monitorL_) || input_.clipped(monitorR_))
         s.clips.store(s.clips.load(rx) + 1, rx);
     s.latency.store(latencyFor(ringSource_), rx);
-    s.ringChannels.store(ringSource_ == Source::LineInL || ringSource_ == Source::LineInR ? 1 : 2, rx);
+    s.ringChannels.store(isMonoSource(ringSource_) ? 1 : 2, rx);
     s.blocks.store(s.blocks.load(rx) + 1, std::memory_order_release);
 }
 } // namespace engine::sampling

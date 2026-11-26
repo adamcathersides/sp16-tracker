@@ -34,6 +34,7 @@
 // Budget: ≤ 2.5 k A9 cycles per block (limiter 300, ring write 120, meter 60, threshold 60, bookkeeping).
 #pragma once
 
+#include "core/audio/InputChannels.h"
 #include "engine/EngineApi.h"
 #include "engine/bridge/ParamBindings.h"
 #include "engine/sampling/CaptureRing.h"
@@ -79,7 +80,13 @@ inline constexpr std::string_view kSamplingParamIds[] = {
     "live.nudge",       "live.takeReady",     "live.inputLatency", "sampling.quantize", "sampling.drop"};
 static_assert(std::size(kSamplingParamIds) == static_cast<std::size_t>(SamplingParam::Count));
 
-enum class Source : std::uint8_t { LineIn, LineInL, LineInR, Resample }; // sampling.source order (SMP-001)
+// SOURCE (sampling.source, SMP-001): a core/audio/InputChannels.h code — 0 LINE IN, 1/2 LINE IN L/R, 3 RESAMPLE,
+// 4 … 51 a USB interface's pairs and channels.
+using Source = std::uint8_t;
+inline constexpr Source kSourceLineIn = core::audio::kInputCodeLine;
+inline constexpr Source kSourceResample = core::audio::kInputCodeSpecial;
+constexpr bool isResample(Source s) noexcept { return s == kSourceResample; }
+constexpr bool isMonoSource(Source s) noexcept { return ! isResample(s) && core::audio::decodeInput(s).mono; }
 // REC QUANTIZE (sampling.quantize): the wait of each index in beats (quarter notes); 0 = OFF.
 inline constexpr int kQuantizeBeats[] = {0, 1, 2, 4, 8, 16};
 
@@ -124,7 +131,7 @@ public:
 
 private:
     Source ringSource() const noexcept { return ringSource_; } // what the ring captures this block
-    int latencyFor(Source s) const noexcept { return s == Source::Resample ? 0 : kBlockFrames + inputLatency_; }
+    int latencyFor(Source s) const noexcept { return isResample(s) ? 0 : kBlockFrames + inputLatency_; }
     void rec(bool on, std::uint16_t scope) noexcept;
     void drop(std::uint16_t scope) noexcept;
     void publishTake() noexcept;
@@ -137,19 +144,20 @@ private:
     double sampleRate_ = 44100.0;
 
     // Settings (SMP-001/002/005).
-    Source source_ = Source::LineIn;
+    Source source_ = kSourceLineIn;
     int threshold_ = 0; // 0 OFF, 1…41 −60…−20 dB, 42 PLAY
     int lengthBars_ = 0; // 0 OFF, 1–4
     int preRollMs_ = 0;
     int quantize_ = 0; // sampling.quantize index
     int inputLatency_ = 0;
+    int monitorL_ = core::audio::kInLineL, monitorR_ = core::audio::kInLineR; // input(): the monitored channels
     bool screenOpen_ = false;
     bool liveLoop_ = false;
-    Source ringSource_ = Source::LineIn; // fixed while a take (sampling or live) records
+    Source ringSource_ = kSourceLineIn; // fixed while a take (sampling or live) records
 
     // The take (fixed at REC).
     RecState state_ = RecState::Idle;
-    Source takeSource_ = Source::LineIn;
+    Source takeSource_ = kSourceLineIn;
     int takeThreshold_ = 0, takeBars_ = 0, takeScene_ = 0, takeTrack_ = 0;
     int takeBeats_ = 0;     // REC QUANTIZE in beats (0 = OFF)
     int gridFrame_ = -1;    // schedule(): this block's REC QUANTIZE boundary frame (−1 = none)

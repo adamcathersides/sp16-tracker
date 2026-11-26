@@ -20,6 +20,7 @@
 // Mode changes (TRK-002): the sounding source fades out over 2 ms and the new one fades in over 2 ms (Thru input).
 #pragma once
 
+#include "core/audio/InputChannels.h"
 #include "engine/EngineApi.h"
 #include "engine/modulation/AmpEnvelopeBank.h"
 #include "engine/trigger/TrackParams.h"
@@ -49,7 +50,9 @@ public:
 
     // ---- audio thread (block start / router) ----
     void setMode(TrackMode) noexcept;                        // TRK-002: stops the sound (2 ms)
-    void setInputSource(InputSource s) noexcept { input_ = s; }
+    // THRU SOURCE (track.inputSource code, core/audio/InputChannels.h): which input channels render() takes.
+    void setInputSource(int code) noexcept { input_ = core::audio::decodeInput(code); }
+    const core::audio::InputChoice& inputSource() const noexcept { return input_; }
     void setSample(const voice::SampleBuffer* b) noexcept { voice_.setSample(b); }
     void setPlayback(const voice::PlaybackParams& p) noexcept; // the track's current playback parameters
     // The track's installed slice table (null = the default 16-slice grid). A Full trigger with a slice
@@ -60,9 +63,16 @@ public:
     void onEvent(const TriggerEvent&, TriggerMode) noexcept;
     void stopPlayback(bool loopsOnly) noexcept;
     void choke(int frame) noexcept; // TRK-020: 2 ms fade of the sounding note, pending starts of this block dropped
-    // Writes 64 frames into l/r (overwritten). inL/inR: this block's audio input (null = none). false = silent block
+    // Writes 64 frames into l/r (overwritten). in[0 … numIn): this block's audio input channels (AudioIO::in order,
+    // core/audio/InputChannels.h; null = absent); a Thru track takes the ones its SOURCE names. false = silent block
     // (l/r untouched).
-    bool render(const BlockContext&, const float* inL, const float* inR, float* l, float* r) noexcept;
+    bool render(const BlockContext&, const float* const* in, int numIn, float* l, float* r) noexcept;
+    // The same with only the unit's LINE IN (in[0] = inL, in[1] = inR, null inR = inL).
+    bool render(const BlockContext& ctx, const float* inL, const float* inR, float* l, float* r) noexcept
+    {
+        const float* in[2] = {inL, inR != nullptr ? inR : inL};
+        return render(ctx, in, 2, l, r);
+    }
     bool render(const BlockContext& ctx, float* l, float* r) noexcept { return render(ctx, nullptr, nullptr, l, r); }
 
     // ---- state ----
@@ -98,7 +108,7 @@ private:
     voice::PlaybackParams base_ {};
     float basePitch_ = 0.0f; // basePitchCents()
     TrackMode mode_ = TrackMode::Sample;
-    InputSource input_ = InputSource::Stereo;
+    core::audio::InputChoice input_ {}; // LINE IN
     bool thruEnvelope_ = false; // the bank lane is in its Thru (no envelope) state
     float thruGain_ = 0.0f, thruStep_ = 1.0f / 88.0f;
     std::array<Start, kMaxStarts> starts_; // written before read (no braces: GCC 11 build time)

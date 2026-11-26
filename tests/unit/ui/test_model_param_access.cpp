@@ -1,6 +1,7 @@
 // ui::ModelParamAccess, forwardModelChanges / forwardAllModel and fillTrackSummaries (the composition root's model
 // side): knob edits become undoable, coalesced commands whose bridge hook reaches the engine; values without
 // a model field stay local; model conversions (pitch cents, envelope storage); the HOME summaries come from the model.
+#include "core/audio/InputChannels.h"
 #include "core/commands/CommandBusAccess.h"
 #include "core/commands/UndoStack.h"
 #include "core/commands/library/LibraryCommands.h"
@@ -235,6 +236,48 @@ TEST_CASE("ui.model: MUTE MODE is a saved, undoable, per-track model field poste
     REQUIRE(w.bus.undo());
     CHECK(w.values->get(spec, scope) == 0);
     CHECK(w.project().scenes[0].tracks[4].extras.empty()); // STOP SOUND leaves no trace in the file
+}
+
+TEST_CASE("ui.model: THRU SOURCE is saved per track as its stored form and kept when the input is missing",
+          "[ui][model][input]")
+{
+    World w;
+    const auto& spec = w.spec("track.inputSource");
+    const std::uint16_t scope = (2 << 4) | 6; // scene 3, track 7
+    REQUIRE(w.values->modelBacked(spec));
+    CHECK(w.values->get(spec, scope) == 0); // LINE IN by default
+    const int usb34 = core::audio::usbInputCode(3, true);
+    w.values->set(spec, scope, static_cast<float>(usb34));
+    CHECK(w.values->get(spec, scope) == static_cast<float>(usb34));
+    const auto* e = w.project().scenes[2].tracks[6].extras.find("native.inputSource");
+    REQUIRE(e != nullptr);
+    CHECK(e->value == "\"usb:3-4\"");
+    float v = 0;
+    CHECK(w.posts("track.inputSource", scope, &v) == 1);
+    CHECK(v == static_cast<float>(usb34));
+
+    // Saved as the track's "inputSource" and read back verbatim (no interface on this host: still USB 3/4).
+    const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                         .getChildFile("input-source-" + juce::String(juce::Time::currentTimeMillis()));
+    const auto bundle = dir.getChildFile("InputSource.sixteen");
+    REQUIRE(dir.createDirectory());
+    REQUIRE(services::store::NativeCodec::save(w.project(), bundle).ok());
+    const auto json = bundle.getChildFile("project.json").loadFileAsString();
+    CHECK(json.contains("\"inputSource\": \"usb:3-4\""));
+    auto back = std::make_unique<core::model::Project>();
+    services::store::ImportReport report;
+    REQUIRE(services::store::NativeCodec::readInto(bundle, *back, report).ok());
+    w.bridge.posted.clear();
+    ui::forwardAllModel(*back, w.bridge, core::builtinParams(), 2);
+    CHECK(w.posts("track.inputSource", scope, &v) == 1);
+    CHECK(v == static_cast<float>(usb34));
+    dir.deleteRecursively();
+
+    w.values->set(spec, scope, static_cast<float>(core::audio::internalInputFor(usb34))); // USE INTERNAL
+    CHECK(w.values->get(spec, scope) == 0);
+    CHECK(w.project().scenes[2].tracks[6].extras.empty()); // LINE IN leaves no trace in the file
+    REQUIRE(w.bus.undo()); // the two edits of one value merge into one undo step: back to the start
+    CHECK(w.values->get(spec, scope) == 0);
 }
 
 TEST_CASE("ui.model: a MIDI track's NOTE, CC, BANK / PROG and SELECT CH edits are saved with the project",

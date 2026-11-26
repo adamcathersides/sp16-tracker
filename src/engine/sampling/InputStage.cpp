@@ -8,30 +8,29 @@ namespace engine::sampling
 {
 void InputStage::process(stages::BlockBuffers& b) noexcept
 {
-    if (b.inputL == nullptr)
+    clip_ = 0;
+    for (int c = 0; c < core::audio::kMaxInputs; ++c)
     {
-        peak_[0] = peak_[1] = 0.0f;
-        clip_ = false;
-        return;
+        const float* in = b.inputs[static_cast<std::size_t>(c)];
+        if (in == nullptr)
+        {
+            peak_[c] = 0.0f;
+            continue;
+        }
+        const float p = simd::peakAbs(in, kBlockFrames);
+        if (p >= kClipLevel)
+            clip_ |= std::uint64_t {1} << c;
+        if (! limiter_on_ || p <= limiter_.threshold())
+        {
+            peak_[c] = p; // the shaper is the identity here: the raw input is the post-limiter input
+            continue;
+        }
+        float* out = shaped_[c];
+        std::memcpy(out, in, sizeof shaped_[c]);
+        limiter_.processChannel(out, kBlockFrames);
+        // The shaper is monotonic in |x|, so the post-limiter peak is the shaped raw peak (no second pass).
+        peak_[c] = limiter_.shape(p);
+        b.inputs[static_cast<std::size_t>(c)] = out;
     }
-    const float* inR = b.inputR != nullptr ? b.inputR : b.inputL;
-    const float pl = simd::peakAbs(b.inputL, kBlockFrames);
-    const float pr = inR == b.inputL ? pl : simd::peakAbs(inR, kBlockFrames);
-    clip_ = pl >= kClipLevel || pr >= kClipLevel;
-    if (! limiter_on_ || (pl <= limiter_.threshold() && pr <= limiter_.threshold()))
-    {
-        peak_[0] = pl;
-        peak_[1] = pr;
-        b.inputR = inR;
-        return; // the shaper is the identity here: the raw input is the post-limiter input
-    }
-    std::memcpy(l_, b.inputL, sizeof l_);
-    std::memcpy(r_, inR, sizeof r_);
-    limiter_.process(l_, r_, kBlockFrames);
-    // The shaper is monotonic in |x|, so the post-limiter peak is the shaped raw peak (no second pass).
-    peak_[0] = limiter_.shape(pl);
-    peak_[1] = limiter_.shape(pr);
-    b.inputL = l_;
-    b.inputR = r_;
 }
 } // namespace engine::sampling

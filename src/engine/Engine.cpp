@@ -220,10 +220,9 @@ void Engine::prepare(double sampleRate, int maxDeviceFrames)
     afs_.prepare(sampleRate_, kBlockFrames); // both processors (message thread, device stopped)
     mixerHooks_ = {};
     buffers_ = {};
-    for (auto& b : input_)
-        b.clear();
+    input_ = {};
     inputFill_ = 0;
-    inputSeen_ = false;
+    inputSeen_ = 0;
     blockPos_ = kBlockFrames; // the first process() renders a block at once
     feeds_.meters().reset();
     load_.prepare(sampleRate_, kBlockFrames);
@@ -251,8 +250,7 @@ void Engine::process(const AudioIO& io) noexcept
                           (kBlockFrames - blockPos_),
                       static_cast<std::int64_t>(io.hostTimeNs), frames);
     const int pairs = std::clamp(io.numOutPorts, 0, stages::kPorts);
-    const float* inL = io.numIn > 0 && io.in != nullptr ? io.in[0] : nullptr;
-    const float* inR = io.numIn > 1 && io.in != nullptr ? io.in[1] : inL;
+    const int numIn = io.in != nullptr ? std::clamp(io.numIn, 0, core::audio::kMaxInputs) : 0;
     afs_.beginPeriod(io); // FilterSend port and return inputs of this device
     // The logical outputs this device has (a null pair = absent: assigned tracks fold into Main).
     std::uint8_t present = 0;
@@ -271,15 +269,15 @@ void Engine::process(const AudioIO& io) noexcept
         if (blockPos_ == kBlockFrames)
         {
             // The input block filled during the previous block becomes this block's input (64-frame latency).
-            if (inputSeen_)
-            {
-                buffers_.inputL = input_[static_cast<std::size_t>(inputFill_)].l;
-                buffers_.inputR = input_[static_cast<std::size_t>(inputFill_)].r;
+            auto& filled = input_[static_cast<std::size_t>(inputFill_)];
+            for (int c = 0; c < core::audio::kMaxInputs; ++c)
+                buffers_.inputs[static_cast<std::size_t>(c)] =
+                    (inputSeen_ >> c & 1u) != 0 ? filled[static_cast<std::size_t>(c)].x : nullptr;
+            buffers_.inputL = buffers_.inputs[core::audio::kInLineL]; // until the input stage picks the monitor
+            buffers_.inputR = buffers_.inputs[core::audio::kInLineR];
+            if (inputSeen_ != 0)
                 inputFill_ ^= 1;
-            }
-            else
-                buffers_.inputL = buffers_.inputR = nullptr;
-            inputSeen_ = false;
+            inputSeen_ = 0;
 
             // LoadMeter: cycles per 64-frame block against the block period.
             load_.begin();
@@ -291,16 +289,18 @@ void Engine::process(const AudioIO& io) noexcept
         const auto bytes = sizeof(float) * static_cast<std::size_t>(n);
         auto& fill = input_[static_cast<std::size_t>(inputFill_)];
         afs_.capture(done, blockPos_, n); // the loop's return, one block late like the input
-        if (inL != nullptr)
+        for (int c = 0; c < numIn; ++c)
         {
-            std::memcpy(fill.l + blockPos_, inL + done, bytes);
-            std::memcpy(fill.r + blockPos_, inR + done, bytes);
-            inputSeen_ = true;
-        }
-        else if (inputSeen_) // input vanished mid-block: the rest of the block is silence
-        {
-            std::memset(fill.l + blockPos_, 0, bytes);
-            std::memset(fill.r + blockPos_, 0, bytes);
+            if (c == core::audio::kInReturnL || c == core::audio::kInReturnR)
+                continue; // the analog filter's return: afs_.capture above
+            float* dst = fill[static_cast<std::size_t>(c)].x + blockPos_;
+            if (const float* src = io.in[c])
+            {
+                std::memcpy(dst, src + done, bytes);
+                inputSeen_ |= std::uint64_t {1} << c;
+            }
+            else if ((inputSeen_ >> c & 1u) != 0) // input vanished mid-block: the rest of the block is silence
+                std::memset(dst, 0, bytes);
         }
         for (int c = 0; c < 2 * pairs; ++c)
         {
@@ -649,7 +649,7 @@ void Engine::renderSources(BlockContext& ctx) noexcept
     {
         auto& src = sources_[static_cast<std::size_t>(t)];
         auto& b = buffers_.track[static_cast<std::size_t>(t)];
-        if (src.render(ctx, buffers_.inputL, buffers_.inputR, b.l, b.r))
+        if (src.render(ctx, buffers_.inputs.data(), core::audio::kMaxInputs, b.l, b.r))
             active |= 1u << t;
     }
     // TEMPORARY test tone: track 1's source while track 1 is an empty Sample track (EngineOptions::testTone).

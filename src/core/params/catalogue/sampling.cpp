@@ -8,6 +8,7 @@
 // routing.monitor) except live.inputLatency, a device preference: the reference keeps none of them in its project
 // format, and the model has no sampling fields. Engine scopes (ParamChange::scope): sampling.rec, sampling.drop,
 // live.rec, live.takeReady = (scene << 4) | track (the target track); the others 0.
+#include "core/audio/InputChannels.h"
 #include "core/params/ParamRegistry.h"
 
 #include <cstdio>
@@ -16,8 +17,9 @@ namespace core
 {
 namespace
 {
-// SOURCE (SMP-001): LINE IN stereo, LINE IN mono from the L or the R input, RESAMPLE (the master, REN-007).
-constexpr std::string_view sourceLabels[] = {"LINE IN", "LINE IN L", "LINE IN R", "RESAMPLE"};
+// SOURCE (SMP-001): LINE IN stereo, LINE IN mono from the L or the R input, RESAMPLE (the master, REN-007), then a
+// USB interface's input pairs and channels (core/audio/InputChannels.h; codes 0–3 keep their old meaning).
+constexpr auto sourceLabels = audio::inputLabels("RESAMPLE");
 // REC LENGTH (SMP-005): OFF = until REC again (disk-limited), else bars at the sequencer BPM.
 constexpr std::string_view lengthLabels[] = {"OFF", "1 BAR", "2 BAR", "3 BAR", "4 BAR"};
 // LIVE record length (SMP-021, our list).
@@ -41,7 +43,8 @@ int formatThreshold(float v, char* buf, int n) noexcept
 void addSamplingParams(ParamRegistry& r)
 {
     r.add({.id = "sampling.source", .label = "SOURCE", .shortLabel = "SOURCE", .group = "SAMPLING",
-           .type = ParamType::Enum, .minValue = 0, .maxValue = 3, .defaultValue = 0, .enumLabels = sourceLabels,
+           .type = ParamType::Enum, .minValue = 0, .maxValue = audio::kInputCodeMax, .defaultValue = 0,
+           .enumLabels = sourceLabels,
            .scope = ParamScope::Global, .storage = {.key = "session.sampling.source"}});
     r.add({.id = "sampling.threshold", .label = "REC THRESHOLD", .shortLabel = "THRESH", .group = "SAMPLING",
            .type = ParamType::Integer, .minValue = 0, .maxValue = 42, .defaultValue = 0, .coarseStep = 1,

@@ -96,9 +96,9 @@ public:
     float threshold() const noexcept { return threshold_; }
     float ceiling() const noexcept { return ceiling_; }
     float shape(float x) const noexcept; // one sample (scalar reference of process)
+    void processChannel(float* x, int n) const noexcept; // one channel in place (the input stage's per-channel use)
 
 private:
-    void processChannel(float* x, int n) const noexcept;
     float threshold_ = 0.0f, ceiling_ = 0.0f, scale_ = 0.0f;
     alignas(16) float table_[kTable + 1] {};
 };

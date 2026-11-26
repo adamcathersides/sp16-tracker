@@ -1,5 +1,7 @@
 #include "engine/trigger/TrackParams.h"
 
+#include "core/audio/InputChannels.h"
+
 namespace engine::trigger
 {
 namespace
@@ -28,7 +30,7 @@ bool applyTrackParam(TrackSettings& s, TrackField field, float value) noexcept
         case TrackField::Mode: return store(s.mode, roundIndex(value, 0, 3));
         case TrackField::TriggerMode: return store(s.triggerMode, roundIndex(value, 0, 1));
         case TrackField::ChokeGroup: return store(s.chokeGroup, roundIndex(value, 0, 8));
-        case TrackField::InputSource: return store(s.input, roundIndex(value, 0, 3));
+        case TrackField::InputSource: return store(s.input, roundIndex(value, 0, core::audio::kInputCodeMax));
         case TrackField::ScaleType: scale = store(s.scaleType, roundIndex(value, 0, core::scales::kScales - 1)); break;
         case TrackField::KeyShift:
             scale = store(s.keyShift, roundIndex(value, core::scales::kMinKeyShift, core::scales::kMaxKeyShift));

@@ -7,6 +7,8 @@
 // bit clear and is skipped by the strip/bus sums (its buffer content is then unspecified, never read).
 #pragma once
 
+#include "core/audio/InputChannels.h"
+
 #include "engine/EngineApi.h"
 
 #include <array>
@@ -35,7 +37,13 @@ struct BlockBuffers
     std::uint32_t activeTracks = 0;            // bit t = track t produced audio this block
     StereoBlock mainBus {}, sendBus {}, aux {}, master {};
     bool sendActive = false, auxActive = false;
-    const float* inputL = nullptr; // audio input (Thru tracks, input monitor), one block late; null = no input
+    // Every audio input channel, one block late (AudioIO::in order, core/audio/InputChannels.h: 0/1 the unit's LINE
+    // IN, 4 … 35 a USB interface's inputs; 2/3, the analog filter's return, stay null here); null = absent. After the
+    // input stage, the post-soft-limiter channels. Thru tracks take the channels of their SOURCE.
+    std::array<const float*, core::audio::kMaxInputs> inputs {};
+    // The monitored input (the sampler's SOURCE, LINE IN while it resamples): the input monitor, the input meter and
+    // the BPM detection; null = no input. Set by the input stage (SamplingStage::input).
+    const float* inputL = nullptr;
     const float* inputR = nullptr;
     // Step 12: the block each logical output port plays this block; null = silent (the adapter writes zeros).
     std::array<const float*, 2 * kPorts> port {};

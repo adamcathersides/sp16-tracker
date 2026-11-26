@@ -1,6 +1,7 @@
 // Input stage and threshold kernels (SMP-002/003/004, MIX-021): the threshold table, the first-crossing
 // kernel (scalar reference; NEON parity bit for bit where NEON exists — SKIPPED on x86, run under qemu by
 // scripts/neon-tests.sh), the soft limiter on/off on the input and the meter / clip flags, and the catalogue.
+#include "core/audio/InputChannels.h"
 #include "core/params/ParamRegistry.h"
 #include "core/util/Realtime.h"
 #include "engine/sampling/InputStage.h"
@@ -74,37 +75,62 @@ TEST_CASE("sampling.input: limiter OFF passes the raw input; ON shapes only abov
         inR[i] = -inL[i];
     }
     InputStage st;
-    b.inputL = inL;
-    b.inputR = inR;
+    b.inputs[0] = inL;
+    b.inputs[1] = inR;
     st.process(b);
-    CHECK(b.inputL == inL); // OFF: no copy
+    CHECK(b.inputs[0] == inL); // OFF: no copy
     CHECK(st.peak(0) == Catch::Approx(0.5f).margin(0.01));
     CHECK_FALSE(st.clipped());
 
     st.setLimiter(true);
     st.process(b);
-    CHECK(b.inputL == inL); // ON, but quiet (−6 dBFS < −3 dBFS): the shaper is identity, no copy
+    CHECK(b.inputs[0] == inL); // ON, but quiet (−6 dBFS < −3 dBFS): the shaper is identity, no copy
 
     for (int i = 0; i < 64; ++i)
         inL[i] = inR[i] = (i % 2 ? 1.0f : -1.0f); // full scale: clipped at the input
-    b.inputL = inL;
-    b.inputR = inR;
+    b.inputs[0] = inL;
+    b.inputs[1] = inR;
     st.process(b);
-    REQUIRE(b.inputL != inL);
+    REQUIRE(b.inputs[0] != inL);
     const float ceiling = std::pow(10.0f, -0.3f / 20.0f);
     for (int i = 0; i < 64; ++i)
     {
-        CHECK(std::fabs(b.inputL[i]) <= ceiling);
-        CHECK(std::fabs(b.inputL[i]) > 0.9f);
+        CHECK(std::fabs(b.inputs[0][i]) <= ceiling);
+        CHECK(std::fabs(b.inputs[0][i]) > 0.9f);
     }
     CHECK(inL[0] == -1.0f); // the raw block is untouched
     CHECK(st.clipped());
+    CHECK(st.clipped(1));
     CHECK(st.peak(0) <= ceiling);
 
-    b.inputL = b.inputR = nullptr;
+    b.inputs[0] = b.inputs[1] = nullptr;
     st.process(b);
     CHECK(st.peak(0) == 0.0f);
-    CHECK(b.inputL == nullptr);
+    CHECK(b.inputs[0] == nullptr);
+}
+
+TEST_CASE("sampling.input: every input channel is limited and metered on its own (a USB interface's inputs)",
+          "[sampling][input]")
+{
+    engine::stages::BlockBuffers b {};
+    alignas(16) float quiet[64], loud[64];
+    for (int i = 0; i < 64; ++i)
+    {
+        quiet[i] = 0.25f;
+        loud[i] = i % 2 ? 1.0f : -1.0f;
+    }
+    InputStage st;
+    st.setLimiter(true);
+    b.inputs[core::audio::kInUsbFirst] = quiet;     // USB 1
+    b.inputs[core::audio::kInUsbFirst + 9] = loud;  // USB 10
+    st.process(b);
+    CHECK(b.inputs[core::audio::kInUsbFirst] == quiet); // below the knee: untouched, no copy
+    REQUIRE(b.inputs[core::audio::kInUsbFirst + 9] != loud);
+    CHECK(st.peak(core::audio::kInUsbFirst) == Catch::Approx(0.25f));
+    CHECK(st.peak(core::audio::kInUsbFirst + 9) <= std::pow(10.0f, -0.3f / 20.0f));
+    CHECK(st.clipped(core::audio::kInUsbFirst + 9));
+    CHECK_FALSE(st.clipped(core::audio::kInUsbFirst));
+    CHECK(st.peak(0) == 0.0f); // no LINE IN
 }
 
 TEST_CASE("sampling.params: the catalogue registers sampling.* and live.* with their ranges", "[sampling][params]")

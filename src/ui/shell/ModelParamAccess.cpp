@@ -1,5 +1,6 @@
 #include "ui/shell/ModelParamAccess.h"
 
+#include "core/audio/InputChannels.h"
 #include "core/commands/CommandBusAccess.h"
 #include "core/commands/track/TrackCommands.h"
 #include "core/model/Project.h"
@@ -141,6 +142,30 @@ void setMuteMode(core::model::Track& t, float v) noexcept
         t.extras.set(std::string(kMuteModeKey), "1");
     else
         e.erase(std::remove_if(e.begin(), e.end(), [](const auto& x) { return x.key == kMuteModeKey; }), e.end());
+}
+
+// ---- THRU SOURCE (track.inputSource) --------------------------------------------------------------------------------
+// Per track, in the track's extras like MUTE MODE: "native.inputSource" = the stored form of the input code (a JSON
+// string, core/audio/InputChannels.h: "usb:3-4", "line:l" …; the native codec writes it back as the track's
+// "inputSource"); absent = LINE IN. An unreadable value reads as LINE IN and is left as it is until the next edit, so a
+// newer build's choice survives a round trip; a USB choice is kept whether the interface is there or not.
+constexpr std::string_view kInputSourceKey = "native.inputSource";
+float inputSourceOf(const core::model::Track& t) noexcept
+{
+    const auto* e = t.extras.find(kInputSourceKey);
+    if (e == nullptr || e->value.size() < 2 || e->value.front() != '"' || e->value.back() != '"')
+        return 0.0f;
+    const auto code = core::audio::parseInputCode(std::string_view(e->value).substr(1, e->value.size() - 2));
+    return code ? static_cast<float>(*code) : 0.0f;
+}
+void setInputSource(core::model::Track& t, float v) noexcept
+{
+    const int code = core::audio::clampInputCode(toInt(v));
+    auto& e = t.extras.entries;
+    if (code != core::audio::kInputCodeLine)
+        t.extras.set(std::string(kInputSourceKey), "\"" + core::audio::inputCodeText(code, false) + "\"");
+    else
+        e.erase(std::remove_if(e.begin(), e.end(), [](const auto& x) { return x.key == kInputSourceKey; }), e.end());
 }
 
 // ---- LFO (lfo.* in the frozen model's Lfo) --------------------------------------------------------------------------
@@ -373,6 +398,7 @@ const ModelField kFields[] = {
     APP_TRACK_FIELD("routing.thruBypass", false, thruBypassOf(x.routing), setThruBypass(x.routing, v)),
     APP_TRACK_FIELD("track.motionRec", true, motionRecOf(x), setMotionRec(x, v)), // never posted: the UI's alone
     APP_TRACK_FIELD("track.muteMode", false, muteModeOf(x), setMuteMode(x, v)), // the mixer's strip (STOP STEPS)
+    APP_TRACK_FIELD("track.inputSource", false, inputSourceOf(x), setInputSource(x, v)), // THRU SOURCE
     APP_SCENE_FIELD("routing.assignMode", static_cast<int>(x.routing.assignMode),
                     x.routing.assignMode = static_cast<core::model::AssignMode>(std::clamp(toInt(v), 0, 1))),
     APP_SCENE_FIELD("routing.headphoneCue", x.routing.headphoneSource,

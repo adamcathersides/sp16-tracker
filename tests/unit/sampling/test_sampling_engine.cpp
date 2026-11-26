@@ -4,9 +4,15 @@
 // APP_RT_CHECKS), with the hub posted through the bridge as the session does.
 #include "SamplingTestUtil.h"
 
+#include "core/audio/InputChannels.h"
 #include "services/sampling/TakeBuilder.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <vector>
 
 using core::sampling::LiveState;
 using core::sampling::RecState;
@@ -373,4 +379,61 @@ TEST_CASE("sampling.engine: drop throws the take away in standby or recording; a
     REQUIRE(param(*e, "sampling.drop", 1.0f, (0 << 4) | 6));
     d.run(*e, 256, noise());
     CHECK(state(hub) == RecState::Done);
+}
+
+TEST_CASE("sampling.engine: a USB interface's inputs — SOURCE USB 3 records mono, a THRU track plays USB 5/6",
+          "[sampling][engine][input]")
+{
+    auto e = make();
+    auto hub = installHub(*e);
+    // AudioIO::in as the USB-only device delivers it: no LINE IN, no filter return, USB 1 … 10 on in[4 …] (channel k
+    // carries a constant k / 100).
+    constexpr int kUsb = 10, kIn = core::audio::kInUsbFirst + kUsb, period = 256;
+    std::vector<std::vector<float>> usb(kUsb, std::vector<float>(period));
+    for (int k = 0; k < kUsb; ++k)
+        std::fill(usb[static_cast<std::size_t>(k)].begin(), usb[static_cast<std::size_t>(k)].end(),
+                  static_cast<float>(k + 1) / 100.0f);
+    std::array<const float*, kIn> in {};
+    for (int k = 0; k < kUsb; ++k)
+        in[static_cast<std::size_t>(core::audio::kInUsbFirst + k)] = usb[static_cast<std::size_t>(k)].data();
+    std::vector<float> outL(period), outR(period);
+    float* out[2] = {outL.data(), outR.data()};
+    const auto run = [&](int periods) {
+        for (int p = 0; p < periods; ++p)
+            e->process(engine::AudioIO {out, 1, in.data(), kIn, period, 0});
+    };
+
+    REQUIRE(param(*e, "sampling.source", static_cast<float>(core::audio::usbInputCode(3, false))));
+    run(8);
+    CHECK(hub->status.ringChannels.load() == 1);
+    std::vector<float> l(64), r(64);
+    REQUIRE(hub->ring.read(hub->ring.head() - 64, 64, l.data(), r.data()));
+    for (int i = 0; i < 64; ++i)
+    {
+        REQUIRE(l[static_cast<std::size_t>(i)] == 0.03f);
+        REQUIRE(r[static_cast<std::size_t>(i)] == 0.03f);
+    }
+    CHECK(hub->status.peakL.load() == Catch::Approx(0.03f)); // the meter follows the SOURCE
+    CHECK(hub->status.peakR.load() == Catch::Approx(0.03f));
+
+    // LINE IN while the device has none: silence, never another input.
+    REQUIRE(param(*e, "sampling.source", 0.0f));
+    run(4);
+    REQUIRE(hub->ring.read(hub->ring.head() - 64, 64, l.data(), r.data()));
+    CHECK(l[10] == 0.0f);
+    CHECK(hub->status.peakL.load() == 0.0f);
+
+    // Track 1 THRU on USB 5/6, centred at unity: MAIN carries 0.05 / 0.06 (the pan law aside, L ≠ R and both > 0).
+    const std::uint16_t track1 = 0;
+    REQUIRE(param(*e, "track.mode", 2.0f, track1));
+    REQUIRE(param(*e, "track.inputSource", static_cast<float>(core::audio::usbInputCode(5, true)), track1));
+    run(16);
+    CHECK(outL[200] > 0.0f);
+    CHECK(outR[200] > outL[200]);
+    CHECK(outR[200] / outL[200] == Catch::Approx(6.0f / 5.0f).epsilon(0.01));
+    // USB 31/32 does not exist on this interface: the track goes silent (the choice stays).
+    REQUIRE(param(*e, "track.inputSource", static_cast<float>(core::audio::usbInputCode(31, true)), track1));
+    run(16);
+    CHECK(outL[200] == 0.0f);
+    CHECK(outR[200] == 0.0f);
 }

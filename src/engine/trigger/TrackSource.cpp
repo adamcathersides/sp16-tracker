@@ -192,16 +192,10 @@ bool TrackSource::renderThru(const float* inL, const float* inR, float* l, float
         thruGain_ = target; // no input: nothing to fade
         return false;
     }
+    // inL/inR are the SOURCE's channels already (render() picked them; equal for a mono channel).
     const float* srcL = inL;
     const float* srcR = inR != nullptr ? inR : inL;
-    switch (input_)
-    {
-        case InputSource::Stereo: break;
-        case InputSource::Left: srcR = srcL; break;
-        case InputSource::Right: srcL = srcR; break;
-        case InputSource::Mono: break; // handled below
-    }
-    const bool mono = input_ == InputSource::Mono;
+    const bool mono = input_.special; // LINE IN MONO: L+R summed
     if (thruGain_ == target && ! mono && ! add)
     {
         std::memcpy(l, srcL, sizeof(float) * kBlockFrames); // unity pass-through, bit-exact (NFR-030)
@@ -225,8 +219,13 @@ bool TrackSource::renderThru(const float* inL, const float* inR, float* l, float
     return true;
 }
 
-bool TrackSource::render(const BlockContext&, const float* inL, const float* inR, float* l, float* r) noexcept
+bool TrackSource::render(const BlockContext&, const float* const* in, int numIn, float* l, float* r) noexcept
 {
+    const auto channel = [&](int i) noexcept { return in != nullptr && i >= 0 && i < numIn ? in[i] : nullptr; };
+    const float* inL = channel(input_.left);
+    const float* inR = channel(input_.right);
+    if (inR == nullptr)
+        inL = nullptr; // half a stereo pair is missing: the source is absent, not one-sided
     if (numStarts_ != 0 && voice_.sample() == nullptr && ! voice_.active())
         numStarts_ = 0; // nothing to play (no sample): the track stays silent (and inactive) this block
     const bool voiced = voice_.active() || numStarts_ != 0;

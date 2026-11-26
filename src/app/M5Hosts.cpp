@@ -1,5 +1,6 @@
 #include "app/M5Hosts.h"
 
+#include "core/audio/InputChannels.h"
 #include "core/commands/CommandBusAccess.h"
 #include "core/commands/sampling/SamplingCommands.h"
 #include "services/analysis/Analysis.h"
@@ -202,9 +203,10 @@ public:
     {
         if (! capture())
             return false;
-        // SOURCE (sampling.source): LINE IN L / R record mono (SMP-001).
+        // SOURCE (sampling.source): LINE IN L / R and a single USB input record mono (SMP-001).
         const int source = static_cast<int>(std::lround(env_.value ? env_.value("sampling.source") : 0.0f));
-        auto r = session_.record(scene, track, source == 1 || source == 2 ? 1 : 2);
+        const auto choice = core::audio::decodeInput(source);
+        auto r = session_.record(scene, track, choice.mono && ! choice.special ? 1 : 2);
         if (! r)
         {
             log("SAMPLING REC refused: %s", r.error().message.c_str());
