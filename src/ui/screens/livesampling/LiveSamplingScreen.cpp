@@ -191,9 +191,21 @@ public:
         switch (column0)
         {
         case 0:
-            c.subReadout = m1::trackLabel(*shell_, "sampling.source", 1); // SOURCE follows SAMPLING/EDIT's
+        {
+            // SOURCE (sampling.source, shared with SAMPLING/EDIT): SHIFT + knob 1 picks it — LINE IN, L, R, RESAMPLE
+            // or a USB interface's pair / channel; one the running device lacks reads "/!\" (it records silence).
+            const auto label = m1::trackLabel(*shell_, "sampling.source", 1);
+            const int code = static_cast<int>(std::lround(get("sampling.source")));
+            if (shell_->state().inputPresent(code, true))
+                c.subReadout = label;
+            else
+            {
+                source_.format("/!\\ %.*s", static_cast<int>(label.size()), label.data());
+                c.subReadout = source_.view();
+            }
             c.stepped = true;
             break;
+        }
         case 1:
         {
             const int k = std::clamp(static_cast<int>(std::lround(c.value)), 0, 5);
@@ -223,6 +235,13 @@ public:
     {
         if (column0 == 0)
         {
+            if (shell_ != nullptr && shell_->state().shift) // SHIFT + knob 1: the SOURCE (mono / stereo, any input)
+            {
+                const auto* source = shell_->params().find("sampling.source");
+                if (source != nullptr && liveState() != LiveState::Recording) // fixed while a take records (SMP-001)
+                    set("sampling.source", source->clamp(get("sampling.source") + static_cast<float>(detents)));
+                return true;
+            }
             set("live.track", static_cast<float>(std::clamp(target() + detents, 0, 15)));
             return true;
         }
@@ -282,7 +301,7 @@ private:
     UiState* state_;
     mutable RingView ring_;
     mutable m5::InputLevel input_ {};
-    mutable FixedText<24> nudge_, caption_;
+    mutable FixedText<24> nudge_, caption_, source_;
 };
 
 std::unique_ptr<Widget> makeLiveSampling(const ScreenSpec&, const WidgetArgs& a)

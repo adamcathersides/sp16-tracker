@@ -4,6 +4,7 @@
 // the mockups' pseudo waveforms (kit_track.py amplitudes()); REC / standby / recording states, columns 1–5 locked while
 // recording, the EDIT list (BAR ⇄ BPM), SAVE SELECTION, the unsaved-take guard, the live REC / NUDGE / SAVE / UNLOAD
 // actions, and the keyboard-only workflows W2 / W3 (UI-420).
+#include "core/audio/InputChannels.h"
 #include "tests/snapshot/m1/DemoSample.h"
 #include "tests/snapshot/m5/FakeSamplingHost.h"
 #include "tests/snapshot/m5/M5Fixture.h"
@@ -293,6 +294,30 @@ TEST_CASE("m5ui.live_sampling: REC arms / disarms, NUDGE moves the take, SAVE an
     m.click(io::Control::Back);
     m.f.settle();
     CHECK(m.get("live.mode") == 0.0f);
+}
+
+TEST_CASE("m5ui.live_sampling: SHIFT + knob 1 picks the SOURCE (any input, mono or stereo); a missing one is marked",
+          "[m5][input]")
+{
+    SamplingFixture m;
+    m.state().selectedTrack = 3;
+    REQUIRE(m.open("sampling.live"));
+    CHECK(m.get("sampling.source") == 0.0f); // LINE IN
+    m.knob(1, 1);                            // knob 1 alone: the target track
+    CHECK(m.get("live.track") == 3.0f);
+    CHECK(m.get("sampling.source") == 0.0f);
+    m.f.press(io::Control::Shift);
+    m.knob(1, 5); // LINE IN → … → USB 1 (code 5, mono)
+    m.f.release(io::Control::Shift);
+    CHECK(m.get("sampling.source") == static_cast<float>(core::audio::usbInputCode(1, false)));
+    CHECK(m.get("live.track") == 3.0f);
+    m.state().inputMask = 0x3; // LINE IN only: USB 1 is not there
+    m.f.settle();
+    CHECK(m.hasText("/!\\ USB 1"));
+    m.state().inputMask = 0x3 | (std::uint64_t {0x3FF} << core::audio::kInUsbFirst);
+    m.f.settle();
+    CHECK_FALSE(m.hasText("/!\\ USB 1"));
+    CHECK(m.hasText("USB 1"));
 }
 
 TEST_CASE("m5ui.keyboard_only.sampling: record, trim and save a take with the UI-120 keys (W2, UI-420)", "[m5]")

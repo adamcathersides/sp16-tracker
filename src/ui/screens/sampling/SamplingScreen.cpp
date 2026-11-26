@@ -244,6 +244,9 @@ public:
             c.inactive = true; // REC QUANTIZE starts the take, not the level
             c.subReadout = "QUANTIZE ON";
         }
+        if (column0 == 0 && shell_ != nullptr // SOURCE: an input the running device lacks records silence
+            && ! shell_->state().inputPresent(asInt(c.value), true))
+            c.subReadout = "/!\\ NOT CONNECTED";
         if (column0 == kColQuantize)
         {
             static constexpr std::string_view kBars[] = {"AT ONCE", "", "", "= 1 BAR", "= 2 BARS", "= 4 BARS"};
