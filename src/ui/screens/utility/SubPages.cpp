@@ -55,13 +55,15 @@ APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.midiPorts", "general", 30,
 
 // ---- AUDIO DEVICE ----
 APP_REGISTER_SETTINGS((SettingsSectionSpec {"utility.audioDevice", "device", {}, 10}))
-APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 5, {kValue, "AUDIO INTERFACE", "audio.interface"}}))
+APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 5,
+                                         {kValue, "AUDIO INTERFACE", "settings.audioInterface"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 10, {kInfo, "DEVICE", {}, {}, "audio.device"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 20,
                                          {kInfo, "SAMPLE RATE", {}, {}, "audio.format"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 30, {kValue, "BUFFER SIZE", "audio.bufferSize"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 40,
                                          {kInfo, "INPUT CHANNELS", {}, {}, "audio.inputs"}}))
+APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 45, {kInfo, "FILTER", {}, {}, "audio.filter"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 50, {kValue, "PARITY MODE", "audio.parityMode"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 60,
                                          {kValue, "INPUT LATENCY", "live.inputLatency"}}))

@@ -53,7 +53,8 @@ struct Binding
         Pref,
         Project,
         Sync,
-        Choice
+        Choice,
+        Interface // AUDIO INTERFACE: the options of UtilityEnv::audioInterfaces, the preference string "audio.interface"
     } store = Store::None;
     const core::ParamSpec* spec = nullptr; // range, labels, format (Project: the field's)
     const services::settings::ProjectField* field = nullptr;

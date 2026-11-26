@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace snapshot;
@@ -586,4 +587,49 @@ TEST_CASE("m6.utility: drawing UTILITY and moving its focus allocate nothing aft
     core::rt::setAbortOnViolation(true);
     CHECK(core::rt::violationCount() - before == 0);
     CHECK(t.value(t.rowOf("DISK SPACE")) == "1.5 GB");
+}
+
+TEST_CASE("m6.utility: AUDIO INTERFACE lists INTERNAL and the connected interfaces by name; a pick sets the preference",
+          "[m6][audio-interface]")
+{
+    M6Fixture t;
+    auto& env = ui::utility::utilityEnv();
+    env.audioInterfaces = [] {
+        return std::vector<ui::utility::AudioInterfaceChoice> {
+            {"INTERNAL", {}, {}, true}, {"Scarlett 8i6 USB", "Scarlett 8i6 USB|1235:8213", "usb-fsl-ehci.0-1.1", true}};
+    };
+    env.inputs = [] { return std::string("LINE IN 1\xE2\x80\x93" "2"); };
+    env.filter = [] { return std::string("ANALOG (INTERNAL)"); };
+    std::vector<std::string> changes;
+    auto watch = t.prefs.observe("audio.interface", [&](std::string_view key) { changes.emplace_back(key); });
+    REQUIRE(t.m.open("utility.audioDevice"));
+    CHECK(t.value(t.rowOf("AUDIO INTERFACE")) == "INTERNAL"); // the default
+    CHECK(t.value(t.rowOf("INPUT CHANNELS")) == "LINE IN 1\xE2\x80\x93" "2");
+    CHECK(t.value(t.rowOf("FILTER")) == "ANALOG (INTERNAL)");
+    t.focusRow("AUDIO INTERFACE");
+    t.push();
+    t.turn(1);
+    CHECK(t.value(t.focus()) == "Scarlett 8i6 USB");
+    CHECK(t.prefs.getString("audio.interface").empty()); // turning previews nothing: the device switches on commit
+    t.push();
+    CHECK(t.prefs.getString("audio.interface") == "Scarlett 8i6 USB|1235:8213");
+    CHECK(t.prefs.getString("audio.interface.path") == "usb-fsl-ehci.0-1.1");
+    CHECK(std::count(changes.begin(), changes.end(), "audio.interface") == 1);
+
+    // Unplugged (the app set INTERNAL): the saved one shows NOT CONNECTED when it is still the preference.
+    env.audioInterfaces = [] {
+        return std::vector<ui::utility::AudioInterfaceChoice> {
+            {"INTERNAL", {}, {}, true}, {"Scarlett 8i6 USB (NOT CONNECTED)", "Scarlett 8i6 USB|1235:8213", {}, false}};
+    };
+    REQUIRE(t.m.open("utility"));
+    REQUIRE(t.m.open("utility.audioDevice"));
+    CHECK(t.value(t.rowOf("AUDIO INTERFACE")) == "Scarlett 8i6 USB (NOT CONNECTED)");
+    t.focusRow("AUDIO INTERFACE");
+    t.push();
+    t.turn(-1);
+    t.push();
+    CHECK(t.prefs.getString("audio.interface").empty());
+    env.audioInterfaces = {};
+    env.inputs = {};
+    env.filter = {};
 }

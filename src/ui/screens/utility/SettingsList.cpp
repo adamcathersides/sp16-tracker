@@ -71,6 +71,11 @@ Binding resolve(std::string_view binds, const core::ParamRegistry& params)
         b.choices = usb ? std::span<const ValueChoice>(kUsbOutModes) : std::span<const ValueChoice>(kDinOutModes);
         return b;
     }
+    if (binds == "settings.audioInterface")
+    {
+        b.store = Store::Interface; // options and value from UtilityEnv::audioInterfaces / the preference string
+        return b;
+    }
     if (binds == "settings.syncSource")
     {
         b.store = Store::Sync;
@@ -210,6 +215,7 @@ public:
         rows_ = buildRows(page_, params);
         numberRows();
         makeSyncOptions();
+        makeInterfaceOptions();
         if (page_ == "utility")
             for (const auto& r : rows_)
                 sections_ += r.kind == SettingsRow::Kind::Header ? 1 : 0;
@@ -337,8 +343,8 @@ public:
             return;
         const auto& row = rows_[static_cast<std::size_t>(focus_)];
         editValue_ = stepValue(row, editValue_, detents, fine);
-        if (row.bind.store != Store::Project)
-            write(row, editValue_); // live preview (BACK restores)
+        if (row.bind.store != Store::Project && row.bind.store != Store::Interface)
+            write(row, editValue_); // live preview (BACK restores); AUDIO INTERFACE switches only on commit
     }
     void editCommit()
     {
@@ -358,7 +364,7 @@ public:
             return;
         editing_ = false;
         const auto& row = rows_[static_cast<std::size_t>(focus_)];
-        if (row.bind.store != Store::Project)
+        if (row.bind.store != Store::Project && row.bind.store != Store::Interface)
             write(row, savedValue_);
         log("cancel");
     }
@@ -420,6 +426,25 @@ private:
         }
     }
 
+    // AUDIO INTERFACE (external USB audio interface plan §4.1): INTERNAL, the connected interfaces by name, and the
+    // saved one when it is not connected. Read on entry, when the row is pushed and after a hot-plug popup.
+    void makeInterfaceOptions()
+    {
+        interfaces_.clear();
+        if (const auto& f = utilityEnv().audioInterfaces)
+            interfaces_ = f();
+        if (interfaces_.empty() || ! interfaces_.front().key.empty())
+            interfaces_.insert(interfaces_.begin(), AudioInterfaceChoice {"INTERNAL", {}, {}, true});
+    }
+    int interfaceIndex() const
+    {
+        const std::string key = prefs() != nullptr ? prefs()->getString("audio.interface") : std::string();
+        for (std::size_t i = 0; i < interfaces_.size(); ++i)
+            if (interfaces_[i].key == key)
+                return static_cast<int>(i);
+        return 0;
+    }
+
     bool available(const SettingsRow& row) const
     {
         switch (row.kind)
@@ -431,6 +456,8 @@ private:
                     return ScreenRegistry::builtin().find(row.opens) != nullptr;
                 return ! row.action.empty();
             case SettingsRow::Kind::Value:
+                if (row.bind.store == Store::Interface)
+                    return true;
                 if (row.bind.store == Store::None || row.bind.spec == nullptr)
                     return false;
                 if (row.needs == "sync.link")
@@ -452,6 +479,7 @@ private:
         switch (b.store)
         {
             case Store::None: return 0;
+            case Store::Interface: return static_cast<float>(interfaceIndex());
             case Store::Param:
                 // A per-port preference (midi.portMode#p): the shell keeps one global value per ParamSpec, the
                 // preferences one per port.
@@ -496,6 +524,8 @@ private:
         const auto& b = row.bind;
         if (b.store == Store::Sync)
             return static_cast<int>(syncOptions().size());
+        if (b.store == Store::Interface)
+            return static_cast<int>(interfaces_.size());
         if (b.store == Store::Choice)
             return static_cast<int>(b.choices.size());
         if (b.spec == nullptr)
@@ -506,7 +536,7 @@ private:
     }
     float optionValue(const SettingsRow& row, int option) const
     {
-        return row.bind.store == Store::Sync || row.bind.store == Store::Choice
+        return row.bind.store == Store::Sync || row.bind.store == Store::Choice || row.bind.store == Store::Interface
                    ? static_cast<float>(option)
                    : row.bind.spec->minValue + static_cast<float>(option);
     }
@@ -514,7 +544,7 @@ private:
     float stepValue(const SettingsRow& row, float v, int detents, bool fine) const
     {
         const auto& b = row.bind;
-        if (b.store == Store::Sync || b.store == Store::Choice)
+        if (b.store == Store::Sync || b.store == Store::Choice || b.store == Store::Interface)
             return static_cast<float>(std::clamp(static_cast<int>(std::lround(v)) + detents, 0, optionCount(row) - 1));
         if (b.store == Store::Project && b.field->id == "settings.pitchRange" && v < 0)
             v = 1; // an imported asymmetric range: the first turn lands on ±2
@@ -534,6 +564,12 @@ private:
         if (row.kind != SettingsRow::Kind::Value)
             return 0;
         const auto& b = row.bind;
+        if (b.store == Store::Interface)
+        {
+            const int i = std::clamp(static_cast<int>(std::lround(v)), 0, static_cast<int>(interfaces_.size()) - 1);
+            return i < 0 ? 0 : std::snprintf(buf, static_cast<std::size_t>(n), "%s",
+                                             interfaces_[static_cast<std::size_t>(i)].label.c_str());
+        }
         if (b.store == Store::None || b.spec == nullptr)
             return std::snprintf(buf, static_cast<std::size_t>(n), "\xE2\x80\x94");
         if (b.store == Store::Project)
@@ -580,6 +616,8 @@ private:
             return put(env.audioFormat ? env.audioFormat() : std::string("\xE2\x80\x94"));
         if (source == "audio.inputs")
             return put(env.inputs ? env.inputs() : std::string("\xE2\x80\x94"));
+        if (source == "audio.filter")
+            return put(env.filter ? env.filter() : std::string("\xE2\x80\x94"));
         if (source == "controllers")
         {
             const int c = env.controllers ? env.controllers() : -1;
@@ -605,6 +643,19 @@ private:
         {
             case Store::None:
             case Store::Project: return;
+            case Store::Interface:
+            {
+                // The app switches the device when the preference changes (Document); an option that is not
+                // connected is refused there and the preference goes back to INTERNAL.
+                const int i = std::clamp(static_cast<int>(std::lround(v)), 0, static_cast<int>(interfaces_.size()) - 1);
+                if (i < 0 || prefs() == nullptr)
+                    return;
+                const auto& c = interfaces_[static_cast<std::size_t>(i)];
+                if (! c.key.empty())
+                    prefs()->setString("audio.interface.path", c.path);
+                prefs()->setString("audio.interface", c.key);
+                return;
+            }
             case Store::Param:
                 shell_->values().set(*b.spec, b.scope, b.spec->clamp(v));
                 if (prefs() != nullptr && st::persists(*b.spec)) // the app's PreferenceAccess does it too
@@ -769,6 +820,7 @@ private:
     }
     void refreshInfo()
     {
+        makeInterfaceOptions();
         info_.assign(rows_.size(), std::string());
         char buf[kTextN];
         for (std::size_t i = 0; i < rows_.size(); ++i)
@@ -791,6 +843,7 @@ private:
     std::vector<int> zebra_; // the zebra index of each row within its section
     std::vector<std::string> info_, syncOptions_; // provider texts (per row) and SYNC SOURCE values, read on entry
     std::vector<int> syncPorts_;                  // the SYNC PORT of each SYNC SOURCE value (0 = INTERNAL)
+    std::vector<AudioInterfaceChoice> interfaces_; // AUDIO INTERFACE's options (makeInterfaceOptions)
     int sections_ = 0, focus_ = -1, first_ = 0;
     bool editing_ = false;
     float editValue_ = 0, savedValue_ = 0;
@@ -864,6 +917,8 @@ void SettingsBody::push()
             return;
         case SettingsRow::Kind::Value: break;
     }
+    if (row.bind.store == Store::Interface)
+        makeInterfaceOptions(); // the interfaces connected now
     const int options = optionCount(row);
     if (options > kInlineMax) // UID-878: a long list opens a ListPopup
     {

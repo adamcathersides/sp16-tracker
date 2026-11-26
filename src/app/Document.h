@@ -33,6 +33,8 @@ struct UiState;
 
 namespace app
 {
+class AudioSession;
+
 struct DocumentConfig
 {
     std::string dataDir;           // platform::Paths::dataDir
@@ -42,7 +44,10 @@ struct DocumentConfig
     int devKitScenes = 1;          // dev_kit_scenes: the kit goes onto tracks 1–16 of scenes 1…N (scene/pattern check)
     std::string internalDisk = "/mnt/emmc"; // internal_disk: the reference hardware's internal disk
     std::function<void(const std::string&)> log; // one app log line
-    std::string audioDevice;       // the running audio device (UTILITY › AUDIO DEVICE), "" = none
+    std::string audioDevice;       // the running audio device at start (UTILITY › AUDIO DEVICE), "" = none
+    // The audio session (null = no audio, audio=0): UTILITY › AUDIO DEVICE › AUDIO INTERFACE switches it, frame()
+    // polls it and shows the USB interface popups (connected, disconnected → INTERNAL).
+    AudioSession* audio = nullptr;
     bool testTone = false;         // test_tone: the engine's 440 Hz tone on an empty track 1 (HOME labels it)
 };
 

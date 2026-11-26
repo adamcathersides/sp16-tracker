@@ -2,11 +2,13 @@
 
 #include "ProjectIdentity.h"
 
+#include "app/AudioSession.h"
 #include "app/LibraryAdapters.h"
 #include "app/M5Hosts.h"
 #include "app/ProjectFeed.h"
 #include "app/QueuedBridge.h"
 #include "app/ext/Extensions.h"
+#include "core/audio/InputChannels.h"
 #include "core/commands/CommandBusAccess.h"
 #include "core/commands/arrangement/ArrangementCommands.h"
 #include "core/commands/arrangement/ArrangementPlanBuilder.h"
@@ -681,6 +683,13 @@ struct Document::Impl
     std::vector<core::Subscription> prefWatch;
     void loadPreferences(const juce::File& dataDir);
     void watchPreferences();
+    // AUDIO INTERFACE (external USB audio interface plan §4, §5): the preference → the session, the session's events
+    // → popups and the preference (disconnected = INTERNAL).
+    void applyAudioInterface();
+    void audioEvent(const AudioEvent& e);
+    void audioMessage(ui::MessageRequest r);
+    std::string audioInputsText() const;
+    bool applyingAudio = false;
     void applyLibraryLocations();
     void applyMidiInputs();
     void applyPadPrefs(); // PAD CURVE / THRESHOLD / SENSITIVITY / MODE SELECT RESPONSE
@@ -861,6 +870,16 @@ void Document::attach(ui::Root& root)
 void Document::startup()
 {
     impl_->midiCcs.reserve(128);
+    if (auto& d = *impl_; d.config.audio != nullptr)
+    {
+        // A saved USB interface that is not running at start (unplugged, or it would not open): INTERNAL runs, the
+        // setting says so, and the popup tells why.
+        const std::string key = d.prefs.getString("audio.interface");
+        if (! key.empty() && ! d.config.audio->usb())
+            d.applyAudioInterface(); // select() refuses again → the message and INTERNAL
+        else if (d.config.audio->usb())
+            d.prefs.setString("audio.interface.last", key);
+    }
     io::midi::setUiEventSink([this](const core::midi::UiEvent& e) { // incoming MIDI (+ MIDI learn's CCs)
         if (! (impl_->extensions && impl_->extensions->onMidiUi(e)))
             impl_->queueMidiCc(e);
@@ -981,6 +1000,9 @@ void Document::frame(double nowMs)
     if (d.sampling)
         d.sampling->frame(); // live takes → the track (worker build, swap, take ready)
     d.session->frame(nowMs);
+    if (d.config.audio != nullptr) // the USB interfaces coming and going, a lost device (→ INTERNAL)
+        for (const auto& e : d.config.audio->poll(nowMs))
+            d.audioEvent(e);
     d.prefs.tick(nowMs); // the debounced preferences save
     d.pool.collect();
     d.preview.tick();
@@ -2147,14 +2169,40 @@ void Document::Impl::loadPreferences(const juce::File& dataDir)
         workers.run([root, bytes] { *bytes = static_cast<double>(root.getBytesFreeOnVolume()); },
                     [done, bytes] { done(*bytes > 0 ? *bytes : -1.0); }); // statvfs on a worker (UID-887)
     };
-    env.audioDevice = [this] { return config.audioDevice.empty() ? std::string("none") : config.audioDevice; };
+    env.audioDevice = [this]
+    {
+        if (config.audio != nullptr)
+            return config.audio->describe();
+        return config.audioDevice.empty() ? std::string("none") : config.audioDevice;
+    };
+    env.audioInterfaces = [this]
+    {
+        std::vector<ui::utility::AudioInterfaceChoice> out {{"INTERNAL", {}, {}, true}};
+        if (config.audio == nullptr)
+            return out;
+        for (const auto& i : config.audio->interfaces())
+            out.push_back({i.name + (i.rate44k ? "" : " (NO 44.1 kHz)"), i.key(), i.path, true});
+        const std::string saved = prefs.getString("audio.interface");
+        const bool listed = std::any_of(out.begin(), out.end(), [&](const auto& c) { return c.key == saved; });
+        if (! saved.empty() && ! listed) // the saved one, not connected now
+            out.push_back({saved.substr(0, saved.find('|')) + " (NOT CONNECTED)", saved, {}, false});
+        return out;
+    };
+    env.filter = [this]
+    {
+        // The analog filter is a loop through the unit's own converters: with a USB interface alone it is the
+        // digital model (technical review §7).
+        if (config.audio != nullptr && config.audio->usb())
+            return std::string("DIGITAL MODEL (USB)");
+        return std::string("ANALOG (INTERNAL)");
+    };
     env.audioFormat = [this]
     {
         char buf[32];
         std::snprintf(buf, sizeof buf, "%.1f kHz", config.sampleRate / 1000.0);
         return std::string(buf);
     };
-    env.inputs = [] { return std::string("1\xE2\x80\x93" "2"); }; // the codec's stereo input
+    env.inputs = [this] { return audioInputsText(); };
     env.controllers = [] { return io::controllers::connectedControllers(); }; // UTILITY › CONTROLLERS
     env.keyboard = [device = config.device] { return ! device; }; // imx6 has no keyboard: no KEYBOARD MAP row
     env.libraryLocations = [this]
@@ -2178,9 +2226,137 @@ void Document::Impl::loadPreferences(const juce::File& dataDir)
     applyPadPrefs();
 }
 
+std::string Document::Impl::audioInputsText() const
+{
+    const std::uint64_t mask = config.audio != nullptr ? config.audio->inputMask() : 0;
+    std::string out;
+    if ((mask & 0x3u) == 0x3u)
+        out = "LINE IN 1\xE2\x80\x93" "2";
+    int usb = 0;
+    for (int c = core::audio::kInUsbFirst; c < core::audio::kMaxInputs; ++c)
+        if ((mask >> c & 1u) != 0)
+            usb = c - core::audio::kInUsbFirst + 1;
+    if (usb > 0)
+        out += (out.empty() ? "" : " + ") + std::string("USB 1") + (usb > 1 ? "\xE2\x80\x93" + std::to_string(usb) : "");
+    return out.empty() ? std::string("none") : out;
+}
+
+void Document::Impl::audioMessage(ui::MessageRequest r)
+{
+    if (selection.shell != nullptr)
+        selection.shell->showMessage(std::move(r));
+}
+
+void Document::Impl::applyAudioInterface()
+{
+    if (config.audio == nullptr || applyingAudio)
+        return;
+    applyingAudio = true;
+    const std::string key = prefs.getString("audio.interface");
+    const std::string path = prefs.getString("audio.interface.path");
+    if (config.audio->select(key, path))
+    {
+        if (! key.empty())
+        {
+            prefs.setString("audio.interface.last", key);
+            log("AUDIO INTERFACE %s", config.audio->current().name.c_str());
+        }
+        else
+            log("AUDIO INTERFACE INTERNAL");
+    }
+    else if (! key.empty())
+    {
+        // Not connected, no 44.1 kHz, or it would not start: the setting shows what runs (INTERNAL).
+        const int i = config.audio->find(key, path);
+        const auto name = key.substr(0, key.find('|'));
+        ui::MessageRequest r;
+        r.icon = ui::glyph::Kind::Error;
+        r.title = "AUDIO INTERFACE NOT AVAILABLE";
+        r.lines = {name,
+                   i < 0 ? std::string("Not connected.")
+                   : ! config.audio->interfaces()[static_cast<std::size_t>(i)].rate44k
+                       ? std::string("It cannot run at 44.1 kHz.")
+                       : std::string("It did not start: ") + config.audio->lastInfo(),
+                   "AUDIO INTERFACE is set to INTERNAL."};
+        r.buttons = {{"OK", ui::ButtonStyle::Primary}};
+        audioMessage(std::move(r));
+        log("AUDIO INTERFACE %s refused: INTERNAL", name.c_str());
+        prefs.setString("audio.interface", {});
+    }
+    applyingAudio = false;
+}
+
+void Document::Impl::audioEvent(const AudioEvent& e)
+{
+    using Kind = AudioEvent::Kind;
+    const auto& i = e.interface;
+    ui::MessageRequest r;
+    switch (e.kind)
+    {
+        case Kind::Lost:
+        {
+            // The interface in use went away: INTERNAL runs already; the setting follows (plan D7: the name is kept
+            // for the reconnect popup).
+            applyingAudio = true;
+            prefs.setString("audio.interface.last", i.key());
+            prefs.setString("audio.interface", {});
+            applyingAudio = false;
+            r.icon = ui::glyph::Kind::Caution;
+            r.title = "USB AUDIO INTERFACE DISCONNECTED";
+            r.lines = {i.name, "AUDIO INTERFACE is set to INTERNAL."};
+            r.buttons = {{"OK", ui::ButtonStyle::Primary}};
+            log("AUDIO INTERFACE lost %s: INTERNAL", i.name.c_str());
+            break;
+        }
+        case Kind::Disconnected:
+            r.icon = ui::glyph::Kind::Info;
+            r.title = "USB AUDIO INTERFACE DISCONNECTED";
+            r.lines = {i.name};
+            r.buttons = {{"OK", ui::ButtonStyle::Primary}};
+            break;
+        case Kind::Connected:
+        {
+            r.title = "USB AUDIO INTERFACE CONNECTED";
+            r.lines = {i.name, std::to_string(i.inputs) + " IN \xC2\xB7 " + std::to_string(i.outputs) + " OUT"};
+            if (! i.rate44k)
+            {
+                r.icon = ui::glyph::Kind::Caution;
+                r.lines.push_back("It cannot run at 44.1 kHz: not usable yet.");
+                r.buttons = {{"OK", ui::ButtonStyle::Primary}};
+                break;
+            }
+            r.icon = ui::glyph::Kind::Info;
+            r.lines.push_back("Use it as the AUDIO INTERFACE?");
+            r.buttons = {{"LATER", ui::ButtonStyle::Plain}, {"USE", ui::ButtonStyle::Primary}};
+            // USE by default when it is the one used last (plan D7); LATER otherwise.
+            r.defaultButton = prefs.getString("audio.interface.last") == i.key() ? 1 : 0;
+            r.onResult = [this, key = i.key(), path = i.path](int button)
+            {
+                if (button != 1)
+                    return;
+                prefs.setString("audio.interface.path", path);
+                prefs.setString("audio.interface", key); // → applyAudioInterface
+            };
+            break;
+        }
+        case Kind::StartFailed:
+            r.icon = ui::glyph::Kind::Error;
+            r.title = "AUDIO INTERFACE FAILED";
+            r.lines = {i.name, e.detail};
+            r.buttons = {{"OK", ui::ButtonStyle::Primary}};
+            break;
+    }
+    audioMessage(std::move(r));
+}
+
 void Document::Impl::watchPreferences()
 {
     applyLibraryLocations();
+    prefWatch.push_back(prefs.observe("audio.interface", [this](std::string_view key)
+                                      {
+                                          if (key == "audio.interface")
+                                              applyAudioInterface();
+                                      }));
     prefWatch.push_back(prefs.observe("project.resume", [this](std::string_view)
                                       { session->setResumeEnabled(prefs.get("project.resume") >= 0.5f); }));
     prefWatch.push_back(prefs.observe("settings.autosave",

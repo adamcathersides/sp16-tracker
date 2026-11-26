@@ -43,6 +43,7 @@
 //   virtual_panel=hidden|collapsed|expanded   the on-screen panel's start state (io/controllers/VirtualPanel.h)
 // Every log line starts with "[sp16-mod] <PREFIX>": the emulator copies those lines into the session's console.txt.
 #include "app/App.h"
+#include "app/AudioSession.h"
 #include "app/Diagnostics.h"
 #include "app/Screenshot.h"
 #include "app/SettingsFile.h"
@@ -141,8 +142,10 @@ platform::Settings readSettings(const std::string& file, SettingsOrigin* origin 
 // and reports or moves aside a damaged one). Only values the user has set count; the settings file and the
 // environment still win (audio_period, scale, audio_map).
 //   AUDIO DEVICE › BUFFER SIZE 64 … 512   → AudioConfig::periodFrames (every platform; default 256 = AudioConfig's)
-//   AUDIO DEVICE › AUDIO INTERFACE        → audio_interface=external (imx6: the USB audio interface plays MAIN and
-//                                           records LINE IN on its channels 1/2; INTERNAL = the codec, the default)
+//   AUDIO DEVICE › AUDIO INTERFACE        → the string "audio.interface" (a USB interface's name|usbid, "" =
+//                                           INTERNAL) and "audio.interface.path": AudioSession starts it (and switches
+//                                           live afterwards, Document); the setting audio_interface=internal|external
+//                                           wins (external = the first connected interface)
 //   UI SCALE 100 … 200 %                  → linux window scale (rounded to a whole factor: 100/125 → 1, ≥ 150 → 2)
 //   OUTPUT CHANNEL MAP (MIX-032)          → linux audio_map + audio_channels (pair n = channels 2n−2 / 2n−1, OFF =
 //                                           absent). Not on imx6: its codec channels are wired jacks (12/14, 8/10,
@@ -153,7 +156,7 @@ struct StartPrefs
     unsigned periodFrames = 0; // 0 = not set
     int windowScale = 0;       // 0 = not set
     std::string audioMap;      // "" = not set
-    std::string audioInterface; // "" = not set, "external" = the USB audio interface
+    std::string interfaceKey, interfacePath; // AUDIO INTERFACE ("" = INTERNAL)
     unsigned channels = 0;
     std::string note;
 };
@@ -183,8 +186,8 @@ StartPrefs readStartPrefs(const std::string& dataDir)
     static constexpr unsigned kBuffers[] = {64, 128, 256, 512}; // the BUFFER SIZE labels (catalogue/settings.cpp)
     if (prefs.has(key("audio.bufferSize")))
         out.periodFrames = kBuffers[std::clamp(value("audio.bufferSize"), 0, 3)];
-    if (prefs.has(key("audio.interface")))
-        out.audioInterface = value("audio.interface") == 1 ? "external" : "internal";
+    out.interfaceKey = prefs.getString("audio.interface");
+    out.interfacePath = prefs.getString("audio.interface.path");
     if (prefs.has(key("ui.scale")))
         out.windowScale = std::clamp((value("ui.scale") + 50) / 100, 1, 2);
     static constexpr std::pair<std::string_view, std::string_view> kPorts[] = {
@@ -390,7 +393,8 @@ int run()
                             + (explicitSetting ? " (setting wins)" : platformOk ? "" : " (not on this platform)");
         };
         fromPrefs("scale", startPrefs.windowScale > 0 ? std::to_string(startPrefs.windowScale) : std::string(), onLinux);
-        fromPrefs("audio_interface", startPrefs.audioInterface, machine->id() == "imx6");
+        if (! startPrefs.interfaceKey.empty())
+            startPrefsLine += " audio_interface=" + startPrefs.interfaceKey;
         fromPrefs("audio_map", startPrefs.audioMap, onLinux);
         if (onLinux && ! startPrefs.audioMap.empty() && settings["audio_map"] == startPrefs.audioMap)
             settings["audio_channels"] = std::to_string(startPrefs.channels);
@@ -569,38 +573,27 @@ int run()
     setup.testTone = settings["test_tone"] == "1"; // the 440 Hz tone on an empty track 1: smoke checks only
     auto engine = engine::createEngine(setup);
     juce::MessageManager::getInstance(); // JUCE's message thread = this thread (JUCE audio devices, juce-gl)
-    std::vector<std::unique_ptr<platform::AudioDevice>> audioDevices;
-    platform::AudioDevice* audio = nullptr;
+    // The audio device (app/AudioSession.h): INTERNAL or the USB interface UTILITY › AUDIO INTERFACE names; Document
+    // switches it live and follows the interfaces coming and going. `audio` = the running device (may change).
+    AudioSession audioSession(*machine, *engine, [](const std::string& line) { logLine("%s", line.c_str()); });
+    const auto audioDevice = [&audioSession]() { return audioSession.device(); };
     std::vector<std::string> diagAudio; // printed in the DIAG block below
     if (settings["audio"] == "1")
     {
-        audioDevices = machine->audioDevices();
-        for (auto& device : audioDevices)
-        {
-            std::string info;
-            const std::string id(device->id());
-            platform::AudioConfig audioConfig {};
-            if (startPrefs.periodFrames > 0) // UTILITY › BUFFER SIZE (audio_period / <PREFIX>_AUDIO_PERIOD still win)
-                audioConfig.periodFrames = startPrefs.periodFrames;
-            if (device->start(audioConfig, *engine, info))
-            {
-                logLine("AUDIO ok %s", info.c_str());
-                audio = device.get();
-                const auto st = device->stats();
-                diagAudio.push_back("audio device=" + id + " ok rate=" + std::to_string(st.sampleRate) + " period="
-                                    + std::to_string(st.periodFrames) + " realtime=" + (st.realtime ? "yes" : "pending/no")
-                                    + " ports " + diag::describePorts(*device));
-                diagAudio.push_back("audio info " + info);
-                break;
-            }
-            logLine("AUDIO %.*s unavailable: %s", static_cast<int>(device->id().size()), device->id().data(), info.c_str());
-            diagAudio.push_back("audio device=" + id + " FAILED " + info);
-        }
-        if (audio == nullptr)
-        {
-            logLine("AUDIO FAILED no audio device started");
-            diagAudio.push_back("audio FAILED no audio device started");
-        }
+        platform::AudioConfig audioConfig {};
+        if (startPrefs.periodFrames > 0) // UTILITY › BUFFER SIZE (audio_period / <PREFIX>_AUDIO_PERIOD still win)
+            audioConfig.periodFrames = startPrefs.periodFrames;
+        audioSession.setConfig(audioConfig);
+        std::string key = startPrefs.interfaceKey;
+        if (settings["audio_interface"] == "internal")
+            key.clear();
+        else if (settings["audio_interface"] == "external")
+            if (const auto list = machine->audioInterfaces(); ! list.empty())
+                key = list.front().key();
+        audioSession.start(key, startPrefs.interfacePath);
+        diagAudio = audioSession.diag();
+        if (auto* device = audioDevice())
+            diagAudio.push_back("audio ports " + diag::describePorts(*device));
     }
     else
         diagAudio.push_back("audio off (audio=0)");
@@ -665,8 +658,9 @@ int run()
 
     // 6. The document: model + CommandBus, sample library, project session, pads (app/Document.h).
     auto& bridge = engine->bridge();
-    const double engineRate = audio != nullptr && audio->stats().sampleRate != 0
-                                ? static_cast<double>(audio->stats().sampleRate)
+    auto* startedAudio = audioDevice();
+    const double engineRate = startedAudio != nullptr && startedAudio->stats().sampleRate != 0
+                                ? static_cast<double>(startedAudio->stats().sampleRate)
                                 : static_cast<double>(platform::AudioConfig {}.sampleRate);
     auto appLog = [](const std::string& line) { logLine("%s", line.c_str()); };
     auto document = std::make_unique<Document>(
@@ -677,7 +671,8 @@ int run()
                                 .devKitScenes = std::max(1, std::atoi(settings["dev_kit_scenes"].c_str())),
                                 .internalDisk = settings["internal_disk"],
                                 .log = appLog,
-                                .audioDevice = audio != nullptr ? std::string(audio->id()) : std::string(),
+                                .audioDevice = startedAudio != nullptr ? std::string(startedAudio->id()) : std::string(),
+                                .audio = settings["audio"] == "1" ? &audioSession : nullptr,
                                 .testTone = setup.testTone});
     auto root = ui::createRoot({core::builtinParams(), measureWith(atlas), &bridge, appLog, &document->values(),
                                 document->summaries()});
@@ -700,6 +695,7 @@ int run()
     const long runFrames = std::atol(settings["run_frames"].c_str());
     double loadMax = 0, loadP95Max = 0; // over every LOAD line, for DIAG STOP
     auto reportAudio = [&] {
+        auto* audio = audioDevice();
         const auto s = audio != nullptr ? audio->stats() : platform::AudioStats {};
         const std::string_view id = audio != nullptr ? audio->id() : std::string_view("none");
         logLine("AUDIO alsa_periods=%llu xruns=%llu juce_callbacks=%llu engine_blocks=%llu device=%.*s",
@@ -775,7 +771,7 @@ int run()
             lastLoadSample = t0;
             const auto load = engine->load();
             loadSample.p95Fraction = load.p95Cycles / (engine::kBlockFrames * 1.0e9 / engineRate);
-            loadSample.xruns = audio != nullptr ? audio->xruns() : 0;
+            loadSample.xruns = audioDevice() != nullptr ? audioDevice()->xruns() : 0;
             loadSample.overruns = load.overruns;
             sampled = &loadSample;
         }
@@ -875,6 +871,7 @@ int run()
         reportAudio();
     }
     {
+        auto* audio = audioDevice();
         const auto st = audio != nullptr ? audio->stats() : platform::AudioStats {};
         const auto load = engine->load();
         const double upS = (nowMs() - runStart) / 1000.0;
@@ -894,13 +891,11 @@ int run()
     if (standby)
         machine->muteForStandby(); // the outputs go silent before anything stops (no click at the power cut)
     document->shutdown(standby);
-    for (auto& device : audioDevices)
-        device->stop();
+    audioSession.stop();
     if (standby)
         powerOff(*machine); // returns only if the power stayed on
     for (auto& source : sources)
         source->stop();
-    audioDevices.clear();
     renderer.reset();
     root.reset();
     engine.reset();   // its destroy functions give back the buffer references first …
