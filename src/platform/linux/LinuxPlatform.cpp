@@ -24,6 +24,7 @@
 // No JUCE ALSA fallback: the host JUCE library has no juce_audio_devices (cmake/Juce.cmake).
 #include "platform/Platform.h"
 
+#include "platform/common/audio/AlsaCards.h"
 #include "platform/common/audio/AlsaOutput.h"
 #include "platform/host/HostPaths.h"
 #include "platform/host/audio/OfflineAudioDevice.h"
@@ -114,9 +115,15 @@ public:
         lampLog_ = setting(settings, "lamp_log", "0") == "1";
     }
 
-    std::vector<std::unique_ptr<AudioDevice>> audioDevices() override
+    std::vector<std::unique_ptr<AudioDevice>> audioDevices() override { return audioDevicesFor(AudioRequest {}); }
+
+    // A USB interface (UTILITY › AUDIO DEVICE › AUDIO INTERFACE) opens straight on its card, before the usual
+    // devices; the file device (audio_device=file:…, the headless checks) never switches.
+    std::vector<std::unique_ptr<AudioDevice>> audioDevicesFor(const AudioRequest& request) override
     {
         std::vector<std::unique_ptr<AudioDevice>> devices;
+        if (request.usb() && filePath_.empty())
+            devices.push_back(std::make_unique<common::AlsaOutput>(common::usbInterfaceConfig(request.usbPcm)));
         if (! filePath_.empty())
             devices.push_back(std::make_unique<FileAudioDevice>(filePath_, 1.0, fileOptions_));
         else
@@ -129,6 +136,11 @@ public:
         }
         devices.push_back(std::make_unique<host::OfflineAudioDevice>()); // nothing else started: keep the app running
         return devices;
+    }
+
+    std::vector<AudioInterface> audioInterfaces() override
+    {
+        return filePath_.empty() ? common::listUsbAudioInterfaces() : std::vector<AudioInterface> {};
     }
 
     std::vector<std::unique_ptr<io::ControlSource>> controlSources(const ControlEnv& env) override

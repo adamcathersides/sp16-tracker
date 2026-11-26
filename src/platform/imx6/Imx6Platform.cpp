@@ -60,10 +60,11 @@ public:
         std::snprintf(gains, sizeof gains, "main gain %.2f, phones gain %.2f, filter send gain %.2f",
                       static_cast<double>(mainGain_), static_cast<double>(phonesGain_), static_cast<double>(loopGain_));
         return "i.MX6 board (" + (why.empty() ? std::string("not detected") : why) + "), audio "
-             + (externalAudio_ ? "EXTERNAL interface first (" + (externalDevice_.empty() ? std::string("first USB audio card") : externalDevice_)
-                                     + ", MAIN + LINE IN = ch 1/2), then " : std::string()) + audioDevice_
+             + (externalAudio_ ? "USB interface first (" + (externalDevice_.empty() ? std::string("first USB audio card") : externalDevice_)
+                                     + "), then " : std::string()) + audioDevice_
              + " (MAIN = ch 12/14 of 16; OUT3-4 8/10, OUT5-6 4/6, OUT7-8 0/2" + (mapNote_.empty() ? "" : "; " + mapNote_)
-             + "), " + gains + ", phones " + (phonesDevice_.empty() ? std::string("off") : phonesDevice_) + ", filter loop "
+             + "), " + gains + ", phones " + (phonesDevice_.empty() ? std::string("off") : phonesDevice_) + ", line in "
+             + (lineInDevice_.empty() ? std::string("off") : lineInDevice_) + ", filter loop "
              + (loopDevice_.empty() ? std::string("off (digital model)") : loopDevice_ + loopNote_) + ", filter board "
              + (board_->enabled() ? "on" : "off") + ", panel " + panelDevice
              + " (+ lamps" + (lampLog_ ? ", logged" : "") + ", LCD touch), input trace " + (inputTrace_ ? "on" : "off")
@@ -143,11 +144,20 @@ public:
                                                               : "audio_map " + it->second + " IGNORED (bad syntax)";
         // audio_period / audio_periods from the settings file too (<PREFIX>_AUDIO_PERIOD still wins in
         // AlsaOutput), and lamp_log=1 logs the lamp frames beside the panel's lamps.
-        // audio_interface=internal|external: external = a class-compliant USB audio interface on the rear USB-A port
-        // (UTILITY › AUDIO DEVICE › AUDIO INTERFACE writes it through preferences.json; this key and
-        // <PREFIX>_AUDIO_INTERFACE win). audio_external_device=<PCM> names the interface's PCM (default: the first
-        // USB audio card of /proc/asound/cards, hw:<card id>,0). It plays MAIN on its channels 1/2 and records its
-        // channels 1/2 as LINE IN; the codec, the headphones and the analog filter are not used while it runs.
+        // line_in=<PCM> (default hw:ak4452audio,0, the AK5386 input ADC beside the PHONES DAC on AUD5; 0 / none = no
+        // LINE IN capture): the unit's INPUT L/R as engine inputs 0/1 (Thru tracks, sampling, the input monitor).
+        lineInDevice_ = "hw:ak4452audio,0";
+        if (auto it = settings.find("line_in"); it != settings.end())
+        {
+            const std::string& v = it->second;
+            if (v == "0" || v == "none" || v.empty())
+                lineInDevice_.clear();
+            else if (v != "1")
+                lineInDevice_ = v;
+        }
+        // audio_interface=internal|external: the start-up request when the app does not make its own (tests; the app's
+        // AudioSession asks audioDevicesFor(request) from UTILITY › AUDIO DEVICE › AUDIO INTERFACE). external = the first
+        // class-compliant USB audio interface on the rear USB-A port, or audio_external_device=<PCM>.
         externalAudio_ = false;
         if (auto it = settings.find("audio_interface"); it != settings.end())
             externalAudio_ = it->second == "external";
@@ -166,33 +176,32 @@ public:
 
     std::vector<std::unique_ptr<AudioDevice>> audioDevices() override
     {
-        std::vector<std::unique_ptr<AudioDevice>> devices;
-        // An external USB interface first when chosen (the internal devices below stay the fallback when it is not
-        // plugged in or will not open, so the unit never ends up silent because a cable is missing).
+        AudioRequest request;
         if (externalAudio_)
-        {
-            std::string card;
-            const std::string pcm = externalDevice_.empty() ? common::findUsbAudioDevice(&card) : externalDevice_;
-            if (! pcm.empty())
-            {
-                common::AlsaOutputConfig external;
-                external.device = pcm;
-                external.channels = 0; // the interface's own channel count
-                external.periodFrames = period_;
-                external.periods = periods_;
-                external.ports = common::mainOnly(0, 1); // MAIN = interface outputs 1/2; every other port absent
-                external.s32 = true;
-                external.capture = true; // inputs 1/2 = LINE IN
-                devices.push_back(std::make_unique<common::AlsaOutput>(std::move(external)));
-            }
-        }
-        // Direct ALSA first; the codec's 16 channels (MAIN = 12/14, the assignable pairs) + PHONES
-        devices.push_back(std::make_unique<common::AlsaOutput>(
-            common::AlsaOutputConfig {audioDevice_, 16, period_, periods_, map_, phonesDevice_, 2, AudioPort::Phones,
-                                      phonesGain_, phonesS16_, loopDevice_, loopGain_, mainGain_}));
+            request.usbPcm = externalDevice_.empty() ? common::findUsbAudioDevice(&request.usbName) : externalDevice_;
+        return audioDevicesFor(request);
+    }
+
+    std::vector<std::unique_ptr<AudioDevice>> audioDevicesFor(const AudioRequest& request) override
+    {
+        std::vector<std::unique_ptr<AudioDevice>> devices;
+        // A USB interface first when asked for (the internal devices below stay the fallback when it will not open,
+        // so the unit never ends up silent because a cable is missing). It is removable: an unplug ends its thread
+        // (AudioDevice::lost) and the app starts the internal devices.
+        if (request.usb())
+            devices.push_back(std::make_unique<common::AlsaOutput>(common::usbInterfaceConfig(request.usbPcm, period_, periods_)));
+        // Direct ALSA first; the codec's 16 channels (MAIN = 12/14, the assignable pairs) + PHONES + LINE IN
+        common::AlsaOutputConfig codec {audioDevice_, 16, period_, periods_, map_, phonesDevice_, 2, AudioPort::Phones,
+                                        phonesGain_, phonesS16_, loopDevice_, loopGain_, mainGain_};
+        codec.captureDevice = lineInDevice_;
+        codec.captureFirst = core::audio::kInLineL;
+        codec.captureChannels = 2;
+        devices.push_back(std::make_unique<common::AlsaOutput>(std::move(codec)));
         devices.push_back(std::make_unique<AudioOut>());                                    // JUCE ALSA fallback
         return devices;
     }
+
+    std::vector<AudioInterface> audioInterfaces() override { return common::listUsbAudioInterfaces(); }
 
     std::vector<std::unique_ptr<io::ControlSource>> controlSources(const ControlEnv& env) override
     {
@@ -264,6 +273,7 @@ private:
     bool externalAudio_ = false;                    // audio_interface=external
     std::string externalDevice_;                    // audio_external_device (empty = the first USB audio card)
     std::string phonesDevice_ = "hw:ak4452audio,0";
+    std::string lineInDevice_ = "hw:ak4452audio,0"; // line_in (empty = no LINE IN capture)
     float mainGain_ = 0.5f;                         // F111's fixed −6 dB on the main and assignable DAC pairs
     float phonesGain_ = 0.5f;                       // F111's fixed −6 dB on the headphone DAC
     bool phonesS16_ = false;

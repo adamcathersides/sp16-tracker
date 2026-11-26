@@ -21,7 +21,9 @@
 // (same period size), so nothing is reallocated. stats().realtime says whether SCHED_FIFO was granted.
 #pragma once
 
+#include "core/audio/InputChannels.h"
 #include "platform/Platform.h"
+#include "platform/common/audio/PcmFormat.h"
 
 #include <array>
 #include <atomic>
@@ -83,15 +85,31 @@ struct AlsaOutputConfig
     // assignable DAC pairs, F111; setting main_gain). The engine's float full scale is then +6 dBFS: a track at
     // VELOCITY 127 (×2) with a full-scale sample reaches the DAC's full scale instead of clipping it.
     float mainGain = 1.0f;
-    // An external USB audio interface (setting audio_interface=external; imx6): the PCM is a class-compliant
-    // device, not the codec. `channels` = 0 takes the device's own minimum (a Scarlett 8i6 only opens with its 6
-    // playback / 10 capture channels, a 2-channel interface with 2); `s32` plays S32_LE when the device offers it (the
-    // USB interfaces are 32-bit containers) and falls back to S16_LE; `capture` also opens the same card for capture,
-    // read one period behind, and hands its channels 0/1 to the engine as AudioIO::in[0]/[1] (LINE IN: Thru tracks and
-    // sampling). Absent capture = silence on LINE IN, never a failed start.
+    // `channels` = 0 takes the device's own minimum (a USB interface: a Scarlett 8i6 only opens with its 6 playback /
+    // 10 capture channels, a 2-channel interface with 2). `s32` plays S32_LE when the device offers it (USB interfaces
+    // are 32-bit containers), else S16_LE.
     bool s32 = false;
-    bool capture = false;
+    // A capture PCM whose channels become engine inputs (core/audio/InputChannels.h): imx6 LINE IN =
+    // hw:ak4452audio,0 (the AK5386 input ADC shares the PHONES port, AUD5) at in[0]/[1]; a USB interface = its own PCM
+    // at in[4 …] (USB input 1 …). Opened non-blocking, NOT linked to the main PCM (an overrun of a linked capture
+    // stops the playback), started at once and read one period behind like the filter's return (a short period is
+    // silence, counted in captureDrops()). Format: S32_LE when `s32` and offered, else S24_LE, else S16_LE — each read
+    // with its own conversion (PcmFormat.h). `captureChannels` = 0: the device's own minimum. Empty = none; one that
+    // does not open leaves those inputs absent (null), never a failed start.
+    std::string captureDevice {};
+    int captureFirst = 0;         // AudioIO::in index of the capture's channel 0
+    unsigned captureChannels = 2; // channels to open (0 = the device's minimum); at most kMaxInputs − captureFirst used
+    // A device that can vanish (a USB interface; plan D1, D9): the rate must be AudioConfig::sampleRate exactly (no
+    // _near: the engine stays at 44.1 kHz), the main PCM runs non-blocking with snd_pcm_wait (200 ms), and an
+    // unrecoverable error (-ENODEV, -EIO, -EBADFD, -ESHUTDOWN, a failed recover, three silent waits in a row) ends
+    // the audio thread with lost() = true instead of reopening: the app switches to another device.
+    bool removable = false;
 };
+
+// A class-compliant USB audio interface on `pcm` ("hw:USB,0"): every playback channel it has (MAIN = 1/2, OUT3-4 =
+// 3/4, OUT5-6 = 5/6, OUT7-8 = 7/8 when it has them; the rest fold into MAIN), every capture channel as engine inputs
+// 4 … (USB input 1 …), S32_LE where offered, exactly 44.1 kHz, removable (plan D1, D9).
+AlsaOutputConfig usbInterfaceConfig(const std::string& pcm, unsigned periodFrames = 0, unsigned periods = 0);
 
 class AlsaOutput final : public AudioDevice
 {
@@ -110,6 +128,8 @@ public:
     std::uint64_t loopDrops() const noexcept { return loopDrops_.load(std::memory_order_relaxed); }
     std::uint64_t captureDrops() const noexcept { return capDrops_.load(std::memory_order_relaxed); }
     bool captureOpen() const noexcept { return cap_ != nullptr; }
+    bool lost() const noexcept override { return lost_.load(std::memory_order_acquire); }
+    std::uint64_t inputMask() const noexcept override { return inputMask_; }
     bool auxOpen() const noexcept { return aux_ != nullptr; }
 
 private:
@@ -128,7 +148,8 @@ private:
     bool secondary(const PortInfo& p) const noexcept; // a port on aux_ / the loop, not in interleaved_
     bool openCapture(std::string& info);
     void closeCapture() noexcept;
-    void readCapture() noexcept; // audio thread: channels 0/1 of the last period (silence where it fell short)
+    void readCapture() noexcept; // audio thread: the capture's last period (silence where it fell short)
+    bool fatal(long err) noexcept; // audio thread (removable devices): err means the device is gone → lost_
 
     AlsaOutputConfig device_;
     AudioConfig config_ {};
@@ -140,12 +161,17 @@ private:
     bool s32_ = false;         // the main PCM runs S32_LE (interleaved32_), else S16_LE (interleaved_)
     std::vector<std::int16_t> interleaved_;
     std::vector<std::int32_t> interleaved32_;
-    void* cap_ = nullptr;      // snd_pcm_t* capture of the main device (AlsaOutputConfig::capture), null = none
-    unsigned capChannels_ = 0;
-    std::vector<std::int32_t> capInterleaved32_;
-    std::vector<std::int16_t> capInterleaved16_;
-    std::vector<float> capPlanar_;                     // channel 0 then 1, one period each
+    void* cap_ = nullptr;      // snd_pcm_t* of AlsaOutputConfig::captureDevice, null = none
+    PcmFormat capFormat_ = PcmFormat::S16;
+    unsigned capChannels_ = 0, capUsed_ = 0;           // opened / handed to the engine
+    std::vector<std::int32_t> capRaw_;                 // one interleaved period (S16 uses half of it)
+    std::vector<float> capPlanar_;                     // capUsed_ channels, one period each
+    std::array<float*, core::audio::kMaxInputs> capPlanes_ {};
     std::atomic<std::uint64_t> capDrops_ {0};
+    std::uint64_t inputMask_ = 0;                      // bit c = in_[c] delivered (set in start())
+    int numIn_ = 0;                                    // AudioIO::numIn
+    unsigned silentWaits_ = 0;                         // audio thread (removable): snd_pcm_wait timeouts in a row
+    std::atomic<bool> lost_ {false};
     void* aux_ = nullptr;                    // snd_pcm_t* of AlsaOutputConfig::auxDevice (null = none)
     std::vector<std::int16_t> auxInterleaved_;
     std::vector<std::int32_t> auxInterleaved32_; // S24_LE (auxS24_)
@@ -156,7 +182,7 @@ private:
     std::vector<std::int32_t> loopOut32_, loopIn32_;
     std::vector<std::int16_t> loopOut16_, loopIn16_;
     std::vector<float> loopReturn_;                     // L then R, one period each
-    std::array<const float*, 4> in_ {};                 // AudioIO::in: 0/1 none (LINE IN), 2/3 the loop return
+    std::array<const float*, core::audio::kMaxInputs> in_ {}; // AudioIO::in (core/audio/InputChannels.h)
     unsigned loopStarved_ = 0, loopDeadPeriods_ = 1;   // audio thread: periods without return frames, the limit
     bool returnLive_ = false;                          // audio thread: in_[2]/[3] point at loopReturn_
     std::atomic<std::uint64_t> loopFrames_ {0};
