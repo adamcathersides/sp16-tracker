@@ -58,8 +58,8 @@ struct Rig
     }
     void block()
     {
-        b->inputL = inL;
-        b->inputR = inR;
+        b->inputs[0] = inL; // the unit's LINE IN (the input stage reads every channel of the bank)
+        b->inputs[1] = inR;
         stage->input(*b);
         stage->schedule(ctx, b->timing, *switcher, nullptr);
         stage->capture(ctx, *b, tap, tap, 0);
