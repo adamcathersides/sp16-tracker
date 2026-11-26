@@ -11,6 +11,7 @@
 #include "tests/fakes/FakeEngineBridge.h"
 #include "ui/input/pads/PadController.h"
 #include "ui/shell/ModelParamAccess.h"
+#include "ui/shell/UiState.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -272,6 +273,22 @@ TEST_CASE("ui.model: THRU SOURCE is saved per track as its stored form and kept 
     CHECK(w.posts("track.inputSource", scope, &v) == 1);
     CHECK(v == static_cast<float>(usb34));
     dir.deleteRecursively();
+
+    // The track tile's /!\ (TrackSummary::missing): a THRU track on USB 3/4 with only LINE IN running.
+    w.project().scenes[2].tracks[6].mode = core::model::TrackMode::Thru;
+    w.project().settings.currentScene = 2;
+    ui::UiState st;
+    st.inputMask = 0x3; // LINE IN only (no interface)
+    ui::fillTrackSummaries(st, w.project(), nullptr, nullptr);
+    CHECK(st.tracks[6].missing);
+    CHECK_FALSE(st.tracks[5].missing);
+    st.inputMask = 0x3 | (std::uint64_t {0x3FF} << core::audio::kInUsbFirst); // + a 10-input interface
+    ui::fillTrackSummaries(st, w.project(), nullptr, nullptr);
+    CHECK_FALSE(st.tracks[6].missing);
+    CHECK(st.inputPresent(core::audio::kInputCodeSpecial, true)); // RESAMPLE needs no input
+    st.inputMask = std::uint64_t {0x3FF} << core::audio::kInUsbFirst; // USB only
+    CHECK_FALSE(st.inputPresent(core::audio::kInputCodeLine));
+    w.project().settings.currentScene = 0;
 
     w.values->set(spec, scope, static_cast<float>(core::audio::internalInputFor(usb34))); // USE INTERNAL
     CHECK(w.values->get(spec, scope) == 0);

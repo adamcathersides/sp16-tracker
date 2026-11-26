@@ -69,6 +69,7 @@ public:
     static constexpr unsigned kAllChannels = 2 * static_cast<unsigned>(AudioPort::Count);
     unsigned channels() const noexcept { return channels_; }
     std::size_t inputFrames() const noexcept { return inL_.size(); }
+    std::uint64_t inputMask() const noexcept override { return inL_.empty() ? 0 : 0x3; } // the stand-in = LINE IN
 
 private:
     void runDevice();

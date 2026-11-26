@@ -81,7 +81,9 @@ constexpr StripSpec kBrowseStrip{"BROWSE", {}}, kLiveStrip{"LIVE SAMPLING", {}},
     kScaleStrip{"SET SCALE", {"scaleMidi.area", "", "scaleMidi.root", "", "", ""}},
     kLimiterStrip{"SOFT LIMITER", {"mixer.softLimiter", "", "", "", "", ""}},
     kMotionRecStrip{"MOTION RECORD", {"track.motionRec", "", "", "", "", ""}}, kMotionStrip{"MOTION", {}},
-    kMuteModeStrip{"MUTE MODE", {"track.muteMode", "", "", "", "", ""}};
+    kMuteModeStrip{"MUTE MODE", {"track.muteMode", "", "", "", "", ""}},
+    // THRU SOURCE: LINE IN (stereo, L, R, L+R) or a USB interface's pair / channel (core/audio/InputChannels.h).
+    kSourceStrip{"SOURCE", {"track.inputSource", "", "", "", "", ""}};
 
 // --- the six slots and four header actions per track type (track-menu.md "The six slots per track type") ---
 struct Card
@@ -149,7 +151,8 @@ const Chain kChains[4] = {
     {{kNoCard, kNoCard, kFx1, kFx2, kMixer, kLfo},
      0b0100,
      false,
-     {Action{}, Action{}, Action{AK::Toggle, "SOFT LIMITER", {}, {}, &kLimiterStrip, "mixer.softLimiter"},
+     {Action{AK::Value, "SOURCE", {}, "LINE IN", &kSourceStrip, "track.inputSource"}, Action{},
+      Action{AK::Toggle, "SOFT LIMITER", {}, {}, &kLimiterStrip, "mixer.softLimiter"},
       Action{AK::Button, "SAMPLING/EDIT", "sampling.edit", {}, &kEditStrip}},
      3},
     // Instrument (AS-1 profile, MID-060)
@@ -633,7 +636,19 @@ private:
             dl.fill(r, p.surface2, tk::radiusM);
             dl.text(r.x + 80, 184, Align::Centre, TextStyleId::Caption, p.text2, a.label);
             dl.fill({r.x + 12, 198, 136, 32}, p.surface1, tk::radiusS);
-            dl.text(r.x + 80, 214, Align::Centre, TextStyleId::ValueS, p.text1, valueOf(slot, a));
+            if (a.binds == "track.inputSource") // THRU SOURCE; an input the running device lacks: /!\ in warn
+            {
+                const int t = state_->selectedTrack;
+                const int code = static_cast<int>(std::lround(m1::trackParam(*shell_, a.binds, t)));
+                const bool present = shell_->state().inputPresent(code);
+                const auto text = m1::trackLabel(*shell_, a.binds, t);
+                dl.text(r.x + (present ? 80 : 90), 214, Align::Centre, TextStyleId::ValueS, present ? p.text1 : p.warn,
+                        text.empty() ? a.value : text);
+                if (! present)
+                    glyph::draw(dl, glyph::Kind::Caution, r.x + 26, 214, tk::sizeIconS, p.warn);
+            }
+            else
+                dl.text(r.x + 80, 214, Align::Centre, TextStyleId::ValueS, p.text1, valueOf(slot, a));
             if (focused)
                 draw::focusRing(dl, p, r, tk::radiusM);
             return;

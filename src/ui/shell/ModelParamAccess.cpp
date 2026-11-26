@@ -652,6 +652,14 @@ void forwardAllModel(const Project& p, engine::EngineBridge& bridge, const core:
             post(bridge, params, f, p, 0, 0);
 }
 
+bool UiState::inputPresent(int code, bool sampling) const noexcept
+{
+    const auto c = core::audio::decodeInput(code);
+    if (c.special && sampling)
+        return true; // RESAMPLE
+    return (inputMask >> c.left & 1u) != 0 && (inputMask >> c.right & 1u) != 0;
+}
+
 void fillTrackSummaries(UiState& st, const Project& p, bool (*loading)(const void*, int), const void* ctx) noexcept
 {
     static constexpr std::string_view kTypes[] = {"SMPL", "MIDI", "THRU", "AS-1"};
@@ -667,6 +675,8 @@ void fillTrackSummaries(UiState& st, const Project& p, bool (*loading)(const voi
         s.missing = false;
         if (x.mode != TrackMode::Sample)
         {
+            // A THRU track whose SOURCE the running device lacks (a USB input with no interface): /!\.
+            s.missing = x.mode == TrackMode::Thru && ! st.inputPresent(static_cast<int>(inputSourceOf(x)));
             s.hasContent = true;
             s.name = x.name;
             s.stretchBadge = {};

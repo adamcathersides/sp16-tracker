@@ -401,6 +401,7 @@ struct Document::Impl
             if (chain)
                 postChain(core::edit::PatternChainBuilder::clear()); // a chain belongs to the project it was built in
             forwardAll(p, bridge); // every scene (resident scenes), patterns, then the scene/pattern switch
+            inputsToCheck = true;  // THRU tracks on a USB input that is not there (Document::frame)
             postArrangement(p, bridge, &core::arrangement::liveSongStatus()); // the song and song mode
             if (extensions)
                 extensions->onProjectReplaced(p); // the extensions' values (only those whose flag is on)
@@ -689,7 +690,9 @@ struct Document::Impl
     void audioEvent(const AudioEvent& e);
     void audioMessage(ui::MessageRequest r);
     std::string audioInputsText() const;
+    void checkMissingInputs(); // after a project open: THRU tracks on inputs the device lacks → popup, USE INTERNAL
     bool applyingAudio = false;
+    bool inputsToCheck = false;
     void applyLibraryLocations();
     void applyMidiInputs();
     void applyPadPrefs(); // PAD CURVE / THRESHOLD / SENSITIVITY / MODE SELECT RESPONSE
@@ -1001,8 +1004,17 @@ void Document::frame(double nowMs)
         d.sampling->frame(); // live takes → the track (worker build, swap, take ready)
     d.session->frame(nowMs);
     if (d.config.audio != nullptr) // the USB interfaces coming and going, a lost device (→ INTERNAL)
+    {
         for (const auto& e : d.config.audio->poll(nowMs))
             d.audioEvent(e);
+        if (d.selection.shell != nullptr) // the /!\ of THRU / sampling SOURCEs the running device lacks
+            d.selection.shell->state().inputMask = d.config.audio->inputMask();
+        if (d.inputsToCheck && d.selection.shell != nullptr)
+        {
+            d.inputsToCheck = false;
+            d.checkMissingInputs();
+        }
+    }
     d.prefs.tick(nowMs); // the debounced preferences save
     d.pool.collect();
     d.preview.tick();
@@ -2245,6 +2257,59 @@ void Document::Impl::audioMessage(ui::MessageRequest r)
 {
     if (selection.shell != nullptr)
         selection.shell->showMessage(std::move(r));
+}
+
+void Document::Impl::checkMissingInputs()
+{
+    const auto& p = core::commands::project(bus);
+    const auto& st = selection.shell->state();
+    const auto* spec = core::builtinParams().find("track.inputSource");
+    if (spec == nullptr)
+        return;
+    struct Missing
+    {
+        int scene, track, code;
+    };
+    std::vector<Missing> missing;
+    std::vector<std::string> names;
+    for (int sc = 0; sc < 16; ++sc)
+        for (int t = 0; t < 16; ++t)
+        {
+            const auto& x = p.scenes[static_cast<std::size_t>(sc)].tracks[static_cast<std::size_t>(t)];
+            if (x.mode != core::model::TrackMode::Thru)
+                continue;
+            const int code = static_cast<int>(std::lround(values.get(*spec, static_cast<std::uint16_t>(sc << 4 | t))));
+            if (st.inputPresent(code))
+                continue;
+            missing.push_back({sc, t, code});
+            const auto label = std::string(spec->enumLabels[static_cast<std::size_t>(code)]);
+            if (std::find(names.begin(), names.end(), label) == names.end())
+                names.push_back(label);
+        }
+    if (missing.empty())
+        return;
+    std::string list;
+    for (const auto& n : names)
+        list += (list.empty() ? "" : ", ") + n;
+    log("AUDIO project inputs missing: %zu THRU track(s) on %s", missing.size(), list.c_str());
+    ui::MessageRequest r;
+    r.icon = ui::glyph::Kind::Caution;
+    r.title = "MISSING AUDIO INPUTS";
+    r.lines = {std::to_string(missing.size()) + " THRU track" + (missing.size() == 1 ? " uses" : "s use")
+                   + " inputs that are not connected:",
+               list, "They stay silent until the interface is back.", "USE INTERNAL moves them to LINE IN."};
+    r.buttons = {{"KEEP", ui::ButtonStyle::Plain}, {"USE INTERNAL", ui::ButtonStyle::Primary}};
+    r.defaultButton = 0;
+    r.onResult = [this, missing, spec](int button)
+    {
+        if (button != 1)
+            return;
+        for (const auto& m : missing) // each an undoable model edit, saved with the project
+            values.set(*spec, static_cast<std::uint16_t>(m.scene << 4 | m.track),
+                       static_cast<float>(core::audio::internalInputFor(m.code)));
+        log("AUDIO project inputs: %zu THRU track(s) moved to LINE IN", missing.size());
+    };
+    audioMessage(std::move(r));
 }
 
 void Document::Impl::applyAudioInterface()
