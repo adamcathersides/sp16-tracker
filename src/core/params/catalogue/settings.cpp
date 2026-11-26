@@ -12,6 +12,7 @@
 //   ui.showCpu                             CPU USAGE OFF / ON → the status row's CPU readout (ui/shell/Shell.cpp)
 //   settings.linkStartStop                 LINK SETTING START/STOP SYNC (SYN-014, P2; disabled until Link exists)
 //   audio.stretchBackend                   MASTER TEMPO backend (wsola: provisional default) → StretcherBank
+//   audio.interface                        AUDIO INTERFACE: INTERNAL codec / EXTERNAL USB (app/App.cpp → audio_interface)
 //   audio.bufferSize / audio.parityMode    AUDIO DEVICE page; applied at the next start (the ALSA device is fixed on
 //                                          the unit)
 //   audio.out.* / audio.in.afsReturn       OUTPUT CHANNEL MAP (MIX-032): the interface channel pair of each port
@@ -32,6 +33,7 @@ constexpr std::string_view linkLabels[] = {"START/STOP SYNC OFF", "START/STOP SY
 constexpr std::string_view stretchLabels[] = {"WSOLA", "PVOC", "NONE"};                 // wsola first: default
 constexpr std::string_view bufferLabels[] = {"64", "128", "256", "512"};                // frames per period
 constexpr std::string_view offOnLabels[] = {"OFF", "ON"};
+constexpr std::string_view interfaceLabels[] = {"INTERNAL", "EXTERNAL USB"};            // the unit's codec / a USB interface
 constexpr std::string_view pairLabels[] = {"OFF", "1/2", "3/4", "5/6", "7/8", "9/10", "11/12", "13/14", "15/16"};
 
 int formatDefault5(float v, char* buf, int n) noexcept // "5 (Default)" (utility.md)
@@ -78,6 +80,9 @@ void addSettingsParams(ParamRegistry& r)
     r.add(pref("settings.linkStartStop", "LINK SETTING", "LINK", "SYNC", linkLabels, 0));
     // ---- Audio (AUDIO DEVICE page) ----
     r.add(pref("audio.stretchBackend", "STRETCH ENGINE", "STRETCH", "AUDIO", stretchLabels, 0));
+    // INTERNAL = the unit's own codec (default); EXTERNAL USB = a class-compliant interface on the USB-A port, MAIN
+    // out and LINE IN on its channels 1/2. Applied at the next start (the ALSA device is opened once).
+    r.add(pref("audio.interface", "AUDIO INTERFACE", "IFACE", "AUDIO", interfaceLabels, 0));
     r.add(pref("audio.bufferSize", "BUFFER SIZE", "BUFFER", "AUDIO", bufferLabels, 2));
     r.add(pref("audio.parityMode", "PARITY MODE", "PARITY", "AUDIO", offOnLabels, 0));
     // ---- OUTPUT CHANNEL MAP (MIX-032): MAIN, ASSIGN 3/4 … 7/8, HEADPHONES, AFS SEND → output pair; AFS RETURN ← input

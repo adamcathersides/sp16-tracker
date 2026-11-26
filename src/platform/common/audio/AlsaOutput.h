@@ -83,6 +83,14 @@ struct AlsaOutputConfig
     // assignable DAC pairs, F111; setting main_gain). The engine's float full scale is then +6 dBFS: a track at
     // VELOCITY 127 (×2) with a full-scale sample reaches the DAC's full scale instead of clipping it.
     float mainGain = 1.0f;
+    // An external USB audio interface (setting audio_interface=external; imx6): the PCM is a class-compliant
+    // device, not the codec. `channels` = 0 takes the device's own minimum (a Scarlett 8i6 only opens with its 6
+    // playback / 10 capture channels, a 2-channel interface with 2); `s32` plays S32_LE when the device offers it (the
+    // USB interfaces are 32-bit containers) and falls back to S16_LE; `capture` also opens the same card for capture,
+    // read one period behind, and hands its channels 0/1 to the engine as AudioIO::in[0]/[1] (LINE IN: Thru tracks and
+    // sampling). Absent capture = silence on LINE IN, never a failed start.
+    bool s32 = false;
+    bool capture = false;
 };
 
 class AlsaOutput final : public AudioDevice
@@ -100,6 +108,8 @@ public:
     std::uint64_t reopens() const noexcept { return reopens_.load(std::memory_order_relaxed); }
     std::uint64_t auxDrops() const noexcept { return auxDrops_.load(std::memory_order_relaxed); }
     std::uint64_t loopDrops() const noexcept { return loopDrops_.load(std::memory_order_relaxed); }
+    std::uint64_t captureDrops() const noexcept { return capDrops_.load(std::memory_order_relaxed); }
+    bool captureOpen() const noexcept { return cap_ != nullptr; }
     bool auxOpen() const noexcept { return aux_ != nullptr; }
 
 private:
@@ -116,6 +126,9 @@ private:
     void readLoop() noexcept;  // audio thread: the return's period (silence where it fell short), non-blocking
     void writeLoop() noexcept; // audio thread: the FilterSend port, non-blocking
     bool secondary(const PortInfo& p) const noexcept; // a port on aux_ / the loop, not in interleaved_
+    bool openCapture(std::string& info);
+    void closeCapture() noexcept;
+    void readCapture() noexcept; // audio thread: channels 0/1 of the last period (silence where it fell short)
 
     AlsaOutputConfig device_;
     AudioConfig config_ {};
@@ -123,7 +136,16 @@ private:
     engine::AudioProcessor* processor_ = nullptr;
     void* pcm_ = nullptr; // snd_pcm_t*
     unsigned period_ = 0, periods_ = 0, rate_ = 0, buffer_ = 0;
+    unsigned channels_ = 0;    // the main PCM's channel count as opened (AlsaOutputConfig::channels, or the device's)
+    bool s32_ = false;         // the main PCM runs S32_LE (interleaved32_), else S16_LE (interleaved_)
     std::vector<std::int16_t> interleaved_;
+    std::vector<std::int32_t> interleaved32_;
+    void* cap_ = nullptr;      // snd_pcm_t* capture of the main device (AlsaOutputConfig::capture), null = none
+    unsigned capChannels_ = 0;
+    std::vector<std::int32_t> capInterleaved32_;
+    std::vector<std::int16_t> capInterleaved16_;
+    std::vector<float> capPlanar_;                     // channel 0 then 1, one period each
+    std::atomic<std::uint64_t> capDrops_ {0};
     void* aux_ = nullptr;                    // snd_pcm_t* of AlsaOutputConfig::auxDevice (null = none)
     std::vector<std::int16_t> auxInterleaved_;
     std::vector<std::int32_t> auxInterleaved32_; // S24_LE (auxS24_)

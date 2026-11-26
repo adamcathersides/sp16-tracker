@@ -2,6 +2,7 @@
 // audio_map), the linux file device writing every logical port (audio_file_ports=all: MAIN stays WAV 0/1) with the real
 // engine routing track 1 to OUT 3-4, and the file input stand-in (audio_input=file:…) reaching AudioIO::in, looped.
 #if defined(__linux__)
+#include "platform/common/audio/AlsaCards.h"
 #include "platform/common/audio/AlsaOutput.h"
 #include "platform/linux/audio/FileAudioDevice.h"
 
@@ -84,6 +85,42 @@ TEST_CASE("routing.platform: audio_map parses port:L/R lists and refuses bad syn
     CHECK_FALSE(platform::common::parsePortMap("out34:8/x", map));
     CHECK(map[1].left == before[1].left);
     CHECK(map[2].left == before[2].left);
+}
+
+TEST_CASE("routing.platform: the external USB interface is found by its card id, not its number",
+          "[routing][platform][alsa]")
+{
+    // /proc/asound/cards of the SP-16 with a Focusrite Scarlett 8i6 behind a hub (card 2; straight on the port it was 4).
+    const std::string cards =
+        " 0 [ak4458audio    ]: ak4458-audio - ak4458-audio\n"
+        "                      ak4458-audio\n"
+        " 1 [ak4452audio    ]: ak4452-audio - ak4452-audio\n"
+        "                      ak4452-audio\n"
+        " 2 [USB            ]: USB-Audio - Scarlett 8i6 USB\n"
+        "                      Focusrite Scarlett 8i6 USB at usb-fsl-ehci.0-1.1, high speed\n"
+        " 3 [gmidi          ]: PIONEER DJ TSP-1g_midi - g_midi\n"
+        "                      PIONEER DJ TSP-16 MIDI\n"
+        " 4 [snddinmidi     ]: DIN MIDI - snd-din-midi\n"
+        "                      DIN MIDI\n";
+    const auto parsed = platform::common::parseAlsaCards(cards);
+    REQUIRE(parsed.size() == 5);
+    CHECK(parsed[0].id == "ak4458audio");
+    CHECK_FALSE(parsed[0].usbAudio());
+    CHECK(parsed[2].index == 2);
+    CHECK(parsed[2].id == "USB");
+    CHECK(parsed[2].driver == "USB-Audio");
+    CHECK(parsed[2].name == "Scarlett 8i6 USB");
+    CHECK(parsed[2].usbAudio());
+    CHECK_FALSE(parsed[3].usbAudio()); // the unit's own USB MIDI gadget is not an audio interface
+
+    std::string name;
+    CHECK(platform::common::findUsbAudioDevice(cards, &name) == "hw:USB,0");
+    CHECK(name == "Scarlett 8i6 USB");
+
+    const std::string noUsb = " 0 [ak4458audio    ]: ak4458-audio - ak4458-audio\n                      ak4458-audio\n";
+    CHECK(platform::common::findUsbAudioDevice(noUsb).empty());
+    CHECK(platform::common::findUsbAudioDevice("").empty());
+    CHECK(platform::common::parseAlsaCards("garbage\n[x]: y\n 7 no brackets\n").empty());
 }
 
 TEST_CASE("routing.platform: the file device with every port — MAIN 0/1, OUT3-4 2/3, PHONES 8/9 (track 1 → OUT3-4)",

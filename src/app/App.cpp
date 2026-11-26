@@ -141,6 +141,8 @@ platform::Settings readSettings(const std::string& file, SettingsOrigin* origin 
 // and reports or moves aside a damaged one). Only values the user has set count; the settings file and the
 // environment still win (audio_period, scale, audio_map).
 //   AUDIO DEVICE › BUFFER SIZE 64 … 512   → AudioConfig::periodFrames (every platform; default 256 = AudioConfig's)
+//   AUDIO DEVICE › AUDIO INTERFACE        → audio_interface=external (imx6: the USB audio interface plays MAIN and
+//                                           records LINE IN on its channels 1/2; INTERNAL = the codec, the default)
 //   UI SCALE 100 … 200 %                  → linux window scale (rounded to a whole factor: 100/125 → 1, ≥ 150 → 2)
 //   OUTPUT CHANNEL MAP (MIX-032)          → linux audio_map + audio_channels (pair n = channels 2n−2 / 2n−1, OFF =
 //                                           absent). Not on imx6: its codec channels are wired jacks (12/14, 8/10,
@@ -151,6 +153,7 @@ struct StartPrefs
     unsigned periodFrames = 0; // 0 = not set
     int windowScale = 0;       // 0 = not set
     std::string audioMap;      // "" = not set
+    std::string audioInterface; // "" = not set, "external" = the USB audio interface
     unsigned channels = 0;
     std::string note;
 };
@@ -180,6 +183,8 @@ StartPrefs readStartPrefs(const std::string& dataDir)
     static constexpr unsigned kBuffers[] = {64, 128, 256, 512}; // the BUFFER SIZE labels (catalogue/settings.cpp)
     if (prefs.has(key("audio.bufferSize")))
         out.periodFrames = kBuffers[std::clamp(value("audio.bufferSize"), 0, 3)];
+    if (prefs.has(key("audio.interface")))
+        out.audioInterface = value("audio.interface") == 1 ? "external" : "internal";
     if (prefs.has(key("ui.scale")))
         out.windowScale = std::clamp((value("ui.scale") + 50) / 100, 1, 2);
     static constexpr std::pair<std::string_view, std::string_view> kPorts[] = {
@@ -385,6 +390,7 @@ int run()
                             + (explicitSetting ? " (setting wins)" : platformOk ? "" : " (not on this platform)");
         };
         fromPrefs("scale", startPrefs.windowScale > 0 ? std::to_string(startPrefs.windowScale) : std::string(), onLinux);
+        fromPrefs("audio_interface", startPrefs.audioInterface, machine->id() == "imx6");
         fromPrefs("audio_map", startPrefs.audioMap, onLinux);
         if (onLinux && ! startPrefs.audioMap.empty() && settings["audio_map"] == startPrefs.audioMap)
             settings["audio_channels"] = std::to_string(startPrefs.channels);
