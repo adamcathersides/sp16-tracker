@@ -57,6 +57,7 @@ APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.midiPorts", "general", 30,
 APP_REGISTER_SETTINGS((SettingsSectionSpec {"utility.audioDevice", "device", {}, 10}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 5,
                                          {kValue, "AUDIO INTERFACE", "settings.audioInterface"}}))
+APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 7, {kValue, "HYBRID", "audio.hybrid"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 10, {kInfo, "DEVICE", {}, {}, "audio.device"}}))
 APP_REGISTER_SETTINGS((SettingsRowEntry {"utility.audioDevice", "device", 20,
                                          {kInfo, "SAMPLE RATE", {}, {}, "audio.format"}}))

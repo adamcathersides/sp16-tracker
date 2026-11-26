@@ -122,17 +122,23 @@ public:
     std::vector<std::unique_ptr<AudioDevice>> audioDevicesFor(const AudioRequest& request) override
     {
         std::vector<std::unique_ptr<AudioDevice>> devices;
-        if (request.usb() && filePath_.empty())
+        if (request.usb() && ! request.hybrid && filePath_.empty())
             devices.push_back(std::make_unique<common::AlsaOutput>(common::usbInterfaceConfig(request.usbPcm)));
         if (! filePath_.empty())
             devices.push_back(std::make_unique<FileAudioDevice>(filePath_, 1.0, fileOptions_));
         else
         {
             if (channels_ != 2 || ! mapNote_.empty()) // OUTPUT CHANNEL MAP (MIX-032), then stereo if it fails
-                devices.push_back(std::make_unique<common::AlsaOutput>(
-                    common::AlsaOutputConfig {alsaDevice_, channels_, 0, 0, map_}));
-            devices.push_back(std::make_unique<common::AlsaOutput>(
-                common::AlsaOutputConfig {alsaDevice_, 2, 0, 0, common::mainOnly(0, 1)}));
+            {
+                common::AlsaOutputConfig mapped {alsaDevice_, channels_, 0, 0, map_};
+                if (request.usb() && request.hybrid)
+                    mapped.bridgeDevice = request.usbPcm;
+                devices.push_back(std::make_unique<common::AlsaOutput>(std::move(mapped)));
+            }
+            common::AlsaOutputConfig stereo {alsaDevice_, 2, 0, 0, common::mainOnly(0, 1)};
+            if (request.usb() && request.hybrid) // HYBRID: the desktop's own device stays the clock
+                stereo.bridgeDevice = request.usbPcm;
+            devices.push_back(std::make_unique<common::AlsaOutput>(std::move(stereo)));
         }
         devices.push_back(std::make_unique<host::OfflineAudioDevice>()); // nothing else started: keep the app running
         return devices;

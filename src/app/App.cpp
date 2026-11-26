@@ -157,6 +157,7 @@ struct StartPrefs
     int windowScale = 0;       // 0 = not set
     std::string audioMap;      // "" = not set
     std::string interfaceKey, interfacePath; // AUDIO INTERFACE ("" = INTERNAL)
+    bool hybrid = false;                     // AUDIO DEVICE › HYBRID
     unsigned channels = 0;
     std::string note;
 };
@@ -187,6 +188,7 @@ StartPrefs readStartPrefs(const std::string& dataDir)
     if (prefs.has(key("audio.bufferSize")))
         out.periodFrames = kBuffers[std::clamp(value("audio.bufferSize"), 0, 3)];
     out.interfaceKey = prefs.getString("audio.interface");
+    out.hybrid = prefs.has(key("audio.hybrid")) && value("audio.hybrid") == 1;
     out.interfacePath = prefs.getString("audio.interface.path");
     if (prefs.has(key("ui.scale")))
         out.windowScale = std::clamp((value("ui.scale") + 50) / 100, 1, 2);
@@ -590,7 +592,7 @@ int run()
         else if (settings["audio_interface"] == "external")
             if (const auto list = machine->audioInterfaces(); ! list.empty())
                 key = list.front().key();
-        audioSession.start(key, startPrefs.interfacePath);
+        audioSession.start(key, startPrefs.interfacePath, startPrefs.hybrid);
         diagAudio = audioSession.diag();
         if (auto* device = audioDevice())
             diagAudio.push_back("audio ports " + diag::describePorts(*device));

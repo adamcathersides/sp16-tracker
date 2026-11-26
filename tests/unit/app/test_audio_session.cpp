@@ -36,8 +36,9 @@ struct DeviceLog
 class FakeDevice final : public platform::AudioDevice
 {
 public:
-    FakeDevice(std::string name, bool works, std::uint64_t mask, DeviceLog& log, std::atomic<bool>* lostFlag = nullptr)
-        : name_(std::move(name)), works_(works), mask_(mask), log_(log), lost_(lostFlag)
+    FakeDevice(std::string name, bool works, std::uint64_t mask, DeviceLog& log, std::atomic<bool>* lostFlag = nullptr,
+               std::atomic<bool>* bridgeLostFlag = nullptr)
+        : name_(std::move(name)), works_(works), mask_(mask), log_(log), lost_(lostFlag), bridgeLost_(bridgeLostFlag)
     {
     }
     ~FakeDevice() override { stop(); }
@@ -65,6 +66,7 @@ public:
     }
     platform::AudioStats stats() const noexcept override { return {0, 0, 44100, 256, false}; }
     bool lost() const noexcept override { return lost_ != nullptr && lost_->load(); }
+    bool bridgeLost() const noexcept override { return bridgeLost_ != nullptr && bridgeLost_->load(); }
     std::uint64_t inputMask() const noexcept override { return mask_; }
     void tick() { processor_->process({nullptr, 0, nullptr, 0, 0, 0}); }
 
@@ -74,6 +76,7 @@ private:
     std::uint64_t mask_;
     DeviceLog& log_;
     std::atomic<bool>* lost_;
+    std::atomic<bool>* bridgeLost_;
     engine::AudioProcessor* processor_ = nullptr;
     bool running_ = false;
 };
@@ -83,7 +86,8 @@ class FakePlatform final : public platform::Platform
 public:
     std::vector<platform::AudioInterface> connected;
     bool usbWorks = true;
-    std::atomic<bool> usbLost {false};
+    std::atomic<bool> usbLost {false}, bridgeLost {false};
+    bool bridgeWorks = true;
     DeviceLog log;
     std::vector<std::string> requests;
 
@@ -96,10 +100,16 @@ public:
     {
         requests.push_back(r.usbPcm);
         std::vector<std::unique_ptr<platform::AudioDevice>> out;
-        if (r.usb())
+        if (r.usb() && ! r.hybrid)
         {
             usbLost = false;
             out.push_back(std::make_unique<FakeDevice>("usb " + r.usbPcm, usbWorks, 0x3FFull << 4, log, &usbLost));
+        }
+        if (r.usb() && r.hybrid) // the codec with the interface bridged beside it
+        {
+            bridgeLost = ! bridgeWorks;
+            out.push_back(std::make_unique<FakeDevice>("codec+" + r.usbPcm, true, 0x3 | (0x3FFull << 4), log, nullptr,
+                                                       &bridgeLost));
         }
         out.push_back(std::make_unique<FakeDevice>("codec", true, 0x3, log));
         return out;
@@ -281,4 +291,41 @@ TEST_CASE("audio.session: two identical interfaces are told apart by their USB p
     CHECK(session.find(a.key(), "usb-fsl-ehci.0-1.3") == 1);
     REQUIRE(session.select(a.key(), "usb-fsl-ehci.0-1.3"));
     CHECK(session.device()->id() == "usb hw:USB_1,0");
+}
+
+TEST_CASE("audio.session: HYBRID bridges the interface beside the internal audio; losing it stops nothing",
+          "[app][audio-session][hybrid]")
+{
+    Counters c;
+    Engine engine(c);
+    FakePlatform machine;
+    auto slow = scarlett();
+    slow.rate44k = false; // HYBRID converts: 48 kHz-only interfaces are fine
+    machine.connected = {slow};
+    app::AudioSession session(machine, engine);
+    REQUIRE(session.start(""));
+    REQUIRE(session.select(slow.key(), {}, true));
+    CHECK(session.usb());
+    CHECK(session.hybrid());
+    CHECK(session.device()->id() == "codec+hw:USB,0");
+    CHECK(session.inputMask() == (0x3 | (0x3FFull << 4))); // LINE IN and USB 1 … 10 together
+    CHECK(session.describe() == "Scarlett 8i6 USB \xC2\xB7 10 IN / 6 OUT + INTERNAL");
+    const auto starts = machine.log.started.size();
+
+    // Unplugged: one Lost event, the same device keeps running (no restart, no gap).
+    machine.bridgeLost = true;
+    auto events = session.poll(100);
+    CHECK(count(events, app::AudioEvent::Kind::Lost) == 1);
+    CHECK_FALSE(session.usb());
+    CHECK(machine.log.started.size() == starts);
+    CHECK(session.device()->id() == "codec+hw:USB,0");
+    machine.connected.clear();
+    CHECK(session.poll(1200).empty());
+
+    // A bridge that does not open: INTERNAL runs (the codec), select() says no.
+    machine.connected = {slow};
+    session.poll(2400);
+    machine.bridgeWorks = false;
+    CHECK_FALSE(session.select(slow.key(), {}, true));
+    CHECK_FALSE(session.usb());
 }

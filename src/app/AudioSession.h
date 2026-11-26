@@ -5,6 +5,8 @@
 //
 //   select(key)   "" = INTERNAL, else an interface's key (name|usbid). Not connected, or no 44.1 kHz (plan D1) =
 //                 INTERNAL. A device that fails to start falls through the platform's list (USB → codec → …).
+//                 hybrid = HYBRID: the machine's own audio stays the clock and keeps every port, the interface runs
+//                 beside it, bridged (any rate: the bridge converts); losing it leaves the internal audio playing.
 //   poll(now)     each frame: a running device that reports lost() is stopped and INTERNAL started at once (the
 //                 popup comes after, from the events); every second the interface list is compared with the last one.
 //
@@ -56,16 +58,17 @@ public:
     void setPollInterval(double ms) noexcept { pollMs_ = ms; }
 
     // Starts `key` ("" = INTERNAL); false when no device started at all. Lines for the DIAG block in diag().
-    bool start(std::string_view key, std::string_view path = {});
+    bool start(std::string_view key, std::string_view path = {}, bool hybrid = false);
     // Switches to `key` now (no-op when it already runs). Returns false when it could not be started (an event says
     // why); the session then runs whatever started instead.
-    bool select(std::string_view key, std::string_view path = {});
+    bool select(std::string_view key, std::string_view path = {}, bool hybrid = false);
     void stop();
 
     std::vector<AudioEvent> poll(double nowMs);
 
     platform::AudioDevice* device() const noexcept { return device_.get(); }
     bool usb() const noexcept { return ! current_.id.empty(); }
+    bool hybrid() const noexcept { return usb() && hybrid_; } // the interface runs beside the internal audio
     const platform::AudioInterface& current() const noexcept { return current_; } // the running interface (usb())
     const std::vector<platform::AudioInterface>& interfaces() const noexcept { return interfaces_; }
     // Index in interfaces() of `key` (name|usbid; `path` breaks a tie between two identical ones); −1 = absent.
@@ -79,6 +82,7 @@ public:
 private:
     class Processor;
     bool startRequest(const platform::AudioRequest& request, const platform::AudioInterface& iface, std::string* why);
+    void forget(const platform::AudioInterface& gone, double nowMs); // after a loss: hold it out of the listing
     void retire(std::unique_ptr<platform::AudioDevice> device);
     void log(const std::string& line) const;
 
@@ -98,5 +102,6 @@ private:
     platform::AudioInterface gone_ {};
     double goneUntil_ = 0.0;
     std::uint64_t switches_ = 0;
+    bool hybrid_ = false;
 };
 } // namespace app

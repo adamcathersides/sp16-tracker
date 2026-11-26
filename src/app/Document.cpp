@@ -687,6 +687,11 @@ struct Document::Impl
     // AUDIO INTERFACE (external USB audio interface plan §4, §5): the preference → the session, the session's events
     // → popups and the preference (disconnected = INTERNAL).
     void applyAudioInterface();
+    bool hybridPref() const
+    {
+        const auto* spec = core::builtinParams().find("audio.hybrid");
+        return spec != nullptr && prefs.get(services::settings::keyOf(*spec)) >= 0.5f;
+    }
     void audioEvent(const AudioEvent& e);
     void audioMessage(ui::MessageRequest r);
     std::string audioInputsText() const;
@@ -2193,7 +2198,7 @@ void Document::Impl::loadPreferences(const juce::File& dataDir)
         if (config.audio == nullptr)
             return out;
         for (const auto& i : config.audio->interfaces())
-            out.push_back({i.name + (i.rate44k ? "" : " (NO 44.1 kHz)"), i.key(), i.path, true});
+            out.push_back({i.name + (i.rate44k ? "" : " (HYBRID ONLY)"), i.key(), i.path, true});
         const std::string saved = prefs.getString("audio.interface");
         const bool listed = std::any_of(out.begin(), out.end(), [&](const auto& c) { return c.key == saved; });
         if (! saved.empty() && ! listed) // the saved one, not connected now
@@ -2204,7 +2209,7 @@ void Document::Impl::loadPreferences(const juce::File& dataDir)
     {
         // The analog filter is a loop through the unit's own converters: with a USB interface alone it is the
         // digital model (technical review §7).
-        if (config.audio != nullptr && config.audio->usb())
+        if (config.audio != nullptr && config.audio->usb() && ! config.audio->hybrid())
             return std::string("DIGITAL MODEL (USB)");
         return std::string("ANALOG (INTERNAL)");
     };
@@ -2319,7 +2324,7 @@ void Document::Impl::applyAudioInterface()
     applyingAudio = true;
     const std::string key = prefs.getString("audio.interface");
     const std::string path = prefs.getString("audio.interface.path");
-    if (config.audio->select(key, path))
+    if (config.audio->select(key, path, hybridPref()))
     {
         if (! key.empty())
         {
@@ -2339,8 +2344,8 @@ void Document::Impl::applyAudioInterface()
         r.title = "AUDIO INTERFACE NOT AVAILABLE";
         r.lines = {name,
                    i < 0 ? std::string("Not connected.")
-                   : ! config.audio->interfaces()[static_cast<std::size_t>(i)].rate44k
-                       ? std::string("It cannot run at 44.1 kHz.")
+                   : ! config.audio->interfaces()[static_cast<std::size_t>(i)].rate44k && ! hybridPref()
+                       ? std::string("It cannot run at 44.1 kHz: use HYBRID.")
                        : std::string("It did not start: ") + config.audio->lastInfo(),
                    "AUDIO INTERFACE is set to INTERNAL."};
         r.buttons = {{"OK", ui::ButtonStyle::Primary}};
@@ -2368,7 +2373,7 @@ void Document::Impl::audioEvent(const AudioEvent& e)
             applyingAudio = false;
             r.icon = ui::glyph::Kind::Caution;
             r.title = "USB AUDIO INTERFACE DISCONNECTED";
-            r.lines = {i.name, "AUDIO INTERFACE is set to INTERNAL."};
+            r.lines = {i.name, "AUDIO INTERFACE is set to INTERNAL.", "The internal outputs keep playing."};
             r.buttons = {{"OK", ui::ButtonStyle::Primary}};
             log("AUDIO INTERFACE lost %s: INTERNAL", i.name.c_str());
             break;
@@ -2422,6 +2427,12 @@ void Document::Impl::watchPreferences()
                                           if (key == "audio.interface")
                                               applyAudioInterface();
                                       }));
+    if (const auto* hybrid = core::builtinParams().find("audio.hybrid"))
+        prefWatch.push_back(prefs.observe(services::settings::keyOf(*hybrid), [this](std::string_view)
+                                          {
+                                              if (! prefs.getString("audio.interface").empty())
+                                                  applyAudioInterface(); // HYBRID only matters with an interface
+                                          }));
     prefWatch.push_back(prefs.observe("project.resume", [this](std::string_view)
                                       { session->setResumeEnabled(prefs.get("project.resume") >= 0.5f); }));
     prefWatch.push_back(prefs.observe("settings.autosave",

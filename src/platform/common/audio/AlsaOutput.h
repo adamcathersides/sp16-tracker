@@ -23,6 +23,7 @@
 
 #include "core/audio/InputChannels.h"
 #include "platform/Platform.h"
+#include "platform/common/audio/AlsaBridge.h"
 #include "platform/common/audio/PcmFormat.h"
 
 #include <array>
@@ -104,6 +105,12 @@ struct AlsaOutputConfig
     // unrecoverable error (-ENODEV, -EIO, -EBADFD, -ESHUTDOWN, a failed recover, three silent waits in a row) ends
     // the audio thread with lost() = true instead of reopening: the app switches to another device.
     bool removable = false;
+    // HYBRID (plan §3.3): a USB interface beside this device, on its own clock, bridged to this one's (AlsaBridge.h):
+    // its inputs become engine inputs 4 …, its output pair k plays the logical port bridgePairs[k] (the codec's ports,
+    // mirrored). Losing it (unplugged) leaves this device playing: bridgeLost() turns true, inputs 4 … go absent.
+    // Empty = none.
+    std::string bridgeDevice {};
+    std::vector<AudioPort> bridgePairs {AudioPort::Main, AudioPort::Out34, AudioPort::Out56, AudioPort::Out78};
 };
 
 // A class-compliant USB audio interface on `pcm` ("hw:USB,0"): every playback channel it has (MAIN = 1/2, OUT3-4 =
@@ -129,7 +136,13 @@ public:
     std::uint64_t captureDrops() const noexcept { return capDrops_.load(std::memory_order_relaxed); }
     bool captureOpen() const noexcept { return cap_ != nullptr; }
     bool lost() const noexcept override { return lost_.load(std::memory_order_acquire); }
-    std::uint64_t inputMask() const noexcept override { return inputMask_; }
+    // A bridge asked for that would not open counts as lost too (the app falls back to INTERNAL the same way).
+    bool bridgeLost() const noexcept override
+    {
+        return ! device_.bridgeDevice.empty() && pcm_ != nullptr && (! bridgeOpen_ || bridge_.lost());
+    }
+    std::uint64_t inputMask() const noexcept override { return inputMask_.load(std::memory_order_acquire); }
+    std::uint64_t bridgeDrops() const noexcept { return bridge_.drops(); }
     bool auxOpen() const noexcept { return aux_ != nullptr; }
 
 private:
@@ -168,7 +181,9 @@ private:
     std::vector<float> capPlanar_;                     // capUsed_ channels, one period each
     std::array<float*, core::audio::kMaxInputs> capPlanes_ {};
     std::atomic<std::uint64_t> capDrops_ {0};
-    std::uint64_t inputMask_ = 0;                      // bit c = in_[c] delivered (set in start())
+    std::atomic<std::uint64_t> inputMask_ {0};         // bit c = in_[c] delivered (start(); a lost bridge clears)
+    AlsaBridge bridge_;                                // HYBRID's USB interface (AlsaOutputConfig::bridgeDevice)
+    bool bridgeOpen_ = false;
     int numIn_ = 0;                                    // AudioIO::numIn
     unsigned silentWaits_ = 0;                         // audio thread (removable): snd_pcm_wait timeouts in a row
     std::atomic<bool> lost_ {false};

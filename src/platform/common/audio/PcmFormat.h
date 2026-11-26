@@ -83,4 +83,32 @@ inline void deinterleave(const void* src, PcmFormat format, unsigned channels, u
         }
     }
 }
+
+// Planar float src[0 … count) → channels [first, first + count) of `frames` interleaved frames of `channels` channels
+// in `format` (the other channels untouched). Audio thread: no allocation.
+inline void interleave(const float* const* src, unsigned count, void* dst, PcmFormat format, unsigned channels,
+                       unsigned first, unsigned frames) noexcept
+{
+    for (unsigned c = 0; c < count; ++c)
+    {
+        const float* in = src[c];
+        const unsigned at = first + c;
+        if (format == PcmFormat::S16)
+        {
+            auto* out = static_cast<std::int16_t*>(dst) + at;
+            for (unsigned i = 0; i < frames; ++i, out += channels)
+                *out = toS16(in[i]);
+        }
+        else
+        {
+            auto* out = static_cast<std::int32_t*>(dst) + at;
+            if (format == PcmFormat::S24)
+                for (unsigned i = 0; i < frames; ++i, out += channels)
+                    *out = toS24(in[i]);
+            else
+                for (unsigned i = 0; i < frames; ++i, out += channels)
+                    *out = toS32(in[i]);
+        }
+    }
+}
 } // namespace platform::common

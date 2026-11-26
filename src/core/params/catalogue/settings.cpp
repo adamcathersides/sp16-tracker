@@ -12,6 +12,9 @@
 //   ui.showCpu                             CPU USAGE OFF / ON → the status row's CPU readout (ui/shell/Shell.cpp)
 //   settings.linkStartStop                 LINK SETTING START/STOP SYNC (SYN-014, P2; disabled until Link exists)
 //   audio.stretchBackend                   MASTER TEMPO backend (wsola: provisional default) → StretcherBank
+//   audio.hybrid                           HYBRID OFF / ON: with a USB AUDIO INTERFACE, the unit's own audio stays the
+//                                          clock and keeps every port, the interface runs beside it (app/Document →
+//                                          AudioSession; external USB audio interface plan §3.3)
 //   audio.bufferSize / audio.parityMode    AUDIO DEVICE page; applied at the next start (the ALSA device is fixed on
 //                                          the unit)
 //   audio.out.* / audio.in.afsReturn       OUTPUT CHANNEL MAP (MIX-032): the interface channel pair of each port
@@ -78,6 +81,7 @@ void addSettingsParams(ParamRegistry& r)
     r.add(pref("settings.linkStartStop", "LINK SETTING", "LINK", "SYNC", linkLabels, 0));
     // ---- Audio (AUDIO DEVICE page) ----
     r.add(pref("audio.stretchBackend", "STRETCH ENGINE", "STRETCH", "AUDIO", stretchLabels, 0));
+    r.add(pref("audio.hybrid", "HYBRID", "HYBRID", "AUDIO", offOnLabels, 0));
     r.add(pref("audio.bufferSize", "BUFFER SIZE", "BUFFER", "AUDIO", bufferLabels, 2));
     r.add(pref("audio.parityMode", "PARITY MODE", "PARITY", "AUDIO", offOnLabels, 0));
     // ---- OUTPUT CHANNEL MAP (MIX-032): MAIN, ASSIGN 3/4 … 7/8, HEADPHONES, AFS SEND → output pair; AFS RETURN ← input

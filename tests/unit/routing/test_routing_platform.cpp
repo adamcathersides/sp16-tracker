@@ -148,6 +148,47 @@ TEST_CASE("routing.platform: a USB interface's capture channels reach AudioIO::i
     CHECK_FALSE(device.lost());
 }
 
+TEST_CASE("routing.platform: HYBRID bridges a second device's inputs to index 4 beside LINE IN (ALSA null devices)",
+          "[routing][platform][alsa][hybrid]")
+{
+    platform::common::AlsaOutputConfig config {"null", 2, 0, 0, platform::common::mainOnly(0, 1)};
+    config.captureDevice = "null"; // LINE IN stand-in
+    config.captureFirst = 0;
+    config.captureChannels = 2;
+    config.bridgeDevice = "null";  // the USB interface stand-in
+    platform::common::AlsaOutput device(config);
+    class Probe final : public engine::AudioProcessor
+    {
+    public:
+        void prepare(double, int) override {}
+        void process(const engine::AudioIO& io) noexcept override
+        {
+            std::uint64_t mask = 0;
+            for (int c = 0; c < io.numIn; ++c)
+                if (io.in[c] != nullptr)
+                    mask |= std::uint64_t {1} << c;
+            inMask = mask;
+            calls.fetch_add(1);
+        }
+        std::atomic<int> calls {0};
+        std::atomic<std::uint64_t> inMask {0};
+    } probe;
+    std::string info;
+    if (! device.start(platform::AudioConfig {}, probe, info))
+        SKIP("no ALSA null device here: " << info);
+    INFO(info);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (probe.calls.load() < 8 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    CHECK_FALSE(device.bridgeLost());
+    CHECK((device.inputMask() & 0x3) == 0x3);                                 // LINE IN
+    CHECK((device.inputMask() >> core::audio::kInUsbFirst) != 0); // + the bridged inputs
+    device.stop();
+    CHECK((probe.inMask.load() & 0x3) == 0x3);
+    CHECK((probe.inMask.load() >> 4) != 0);
+    CHECK(info.find("HYBRID = null") != std::string::npos);
+}
+
 TEST_CASE("routing.platform: the file device with every port — MAIN 0/1, OUT3-4 2/3, PHONES 8/9 (track 1 → OUT3-4)",
           "[routing][platform][linux]")
 {
