@@ -62,6 +62,8 @@ public:
     virtual bool lost() const noexcept { return false; }
     // HYBRID: the USB interface running beside this device went away (this device keeps playing). Any thread.
     virtual bool bridgeLost() const noexcept { return false; }
+    // The analog filter's send/return loop runs on this device (imx6's codec); else the filter is its digital model.
+    virtual bool analogLoop() const noexcept { return false; }
     // Bit c = AudioIO::in[c] is delivered while it runs (core/audio/InputChannels.h: 0/1 LINE IN, 4 … the USB inputs);
     // set by start(). The UI marks a THRU / sampling SOURCE outside it as missing.
     virtual std::uint64_t inputMask() const noexcept { return 0; }
