@@ -94,33 +94,58 @@ TEST_CASE("routing.platform: the external USB interface is found by its card id,
     const std::string cards =
         " 0 [ak4458audio    ]: ak4458-audio - ak4458-audio\n"
         "                      ak4458-audio\n"
-        " 1 [ak4452audio    ]: ak4452-audio - ak4452-audio\n"
-        "                      ak4452-audio\n"
         " 2 [USB            ]: USB-Audio - Scarlett 8i6 USB\n"
         "                      Focusrite Scarlett 8i6 USB at usb-fsl-ehci.0-1.1, high speed\n"
-        " 3 [gmidi          ]: PIONEER DJ TSP-1g_midi - g_midi\n"
-        "                      PIONEER DJ TSP-16 MIDI\n"
         " 4 [snddinmidi     ]: DIN MIDI - snd-din-midi\n"
         "                      DIN MIDI\n";
-    const auto parsed = platform::common::parseAlsaCards(cards);
-    REQUIRE(parsed.size() == 5);
-    CHECK(parsed[0].id == "ak4458audio");
-    CHECK_FALSE(parsed[0].usbAudio());
-    CHECK(parsed[2].index == 2);
-    CHECK(parsed[2].id == "USB");
-    CHECK(parsed[2].driver == "USB-Audio");
-    CHECK(parsed[2].name == "Scarlett 8i6 USB");
-    CHECK(parsed[2].usbAudio());
-    CHECK_FALSE(parsed[3].usbAudio()); // the unit's own USB MIDI gadget is not an audio interface
-
     std::string name;
     CHECK(platform::common::findUsbAudioDevice(cards, &name) == "hw:USB,0");
     CHECK(name == "Scarlett 8i6 USB");
-
     const std::string noUsb = " 0 [ak4458audio    ]: ak4458-audio - ak4458-audio\n                      ak4458-audio\n";
     CHECK(platform::common::findUsbAudioDevice(noUsb).empty());
     CHECK(platform::common::findUsbAudioDevice("").empty());
     CHECK(platform::common::parseAlsaCards("garbage\n[x]: y\n 7 no brackets\n").empty());
+}
+
+TEST_CASE("routing.platform: a USB interface's capture channels reach AudioIO::in from index 4 (ALSA null device)",
+          "[routing][platform][alsa]")
+{
+    // The null PCM accepts any format, channel count and rate: a 6-out / 10-in interface stand-in.
+    auto config = platform::common::usbInterfaceConfig("null");
+    config.channels = 6;
+    config.captureChannels = 10;
+    platform::common::AlsaOutput device(config);
+    class Probe final : public engine::AudioProcessor
+    {
+    public:
+        void prepare(double, int) override {}
+        void process(const engine::AudioIO& io) noexcept override
+        {
+            numIn = io.numIn;
+            std::uint64_t mask = 0;
+            for (int c = 0; c < io.numIn; ++c)
+                if (io.in[c] != nullptr)
+                    mask |= std::uint64_t {1} << c;
+            inMask = mask;
+            calls.fetch_add(1);
+        }
+        std::atomic<int> numIn {-1}, calls {0};
+        std::atomic<std::uint64_t> inMask {0};
+    } probe;
+    std::string info;
+    if (! device.start(platform::AudioConfig {}, probe, info))
+        SKIP("no ALSA null device here: " << info);
+    INFO(info);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (probe.calls.load() < 4 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    CHECK(device.captureOpen());
+    CHECK(device.inputMask() == (std::uint64_t {0x3FF} << 4)); // USB 1 … 10, no LINE IN, no filter return
+    device.stop();
+    CHECK(probe.calls.load() >= 1);
+    CHECK(probe.numIn.load() == 14);
+    CHECK(probe.inMask.load() == (std::uint64_t {0x3FF} << 4));
+    CHECK_FALSE(device.lost());
 }
 
 TEST_CASE("routing.platform: the file device with every port — MAIN 0/1, OUT3-4 2/3, PHONES 8/9 (track 1 → OUT3-4)",

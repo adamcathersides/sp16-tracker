@@ -57,8 +57,39 @@ public:
     virtual AudioStats stats() const noexcept = 0;
     // The xrun count alone, without stats()'s side effects (it resets the loop peaks): polled by the UI throttle.
     virtual std::uint64_t xruns() const noexcept { return stats().xruns; }
+    // The device went away for good (a USB interface unplugged): its thread has ended; the app stops it and starts
+    // another. Any thread.
+    virtual bool lost() const noexcept { return false; }
+    // Bit c = AudioIO::in[c] is delivered while it runs (core/audio/InputChannels.h: 0/1 LINE IN, 4 … the USB inputs);
+    // set by start(). The UI marks a THRU / sampling SOURCE outside it as missing.
+    virtual std::uint64_t inputMask() const noexcept { return 0; }
 };
 struct Paths { std::string dataDir, settingsFile, cacheDir; std::vector<std::string> usbMounts; };
+
+// A USB audio interface the machine sees now (UTILITY › AUDIO DEVICE › AUDIO INTERFACE; external USB audio interface
+// plan §3, D3). Identified by name + usbid (key()); the path only tells two identical ones apart.
+struct AudioInterface
+{
+    int card = -1;
+    std::string id;    // ALSA card id: the PCM is "hw:<id>,0"
+    std::string name;  // shown in AUDIO INTERFACE ("Scarlett 8i6 USB")
+    std::string usbid; // "1235:8213" ("" = unknown)
+    std::string path;  // "usb-fsl-ehci.0-1.1"
+    unsigned inputs = 0, outputs = 0;
+    bool rate44k = false; // can run the engine's 44.1 kHz (plan D1)
+    std::string pcm() const { return "hw:" + id + ",0"; }
+    std::string key() const { return name + "|" + usbid; }
+    bool operator== (const AudioInterface&) const = default;
+};
+
+// What audioDevicesFor(request) builds: the machine's own audio (empty usbPcm), or a USB interface (its PCM; the
+// machine's own audio stays the fallback after it).
+struct AudioRequest
+{
+    std::string usbPcm;  // "hw:USB,0"; empty = INTERNAL
+    std::string usbName; // for the logs
+    bool usb() const noexcept { return ! usbPcm.empty(); }
+};
 class DisplayDevice {
 public:
     virtual ~DisplayDevice() = default;
@@ -93,6 +124,16 @@ public:
     virtual bool detect() const = 0;                    // true on matching hardware
     virtual Paths paths() const = 0;
     virtual std::vector<std::unique_ptr<AudioDevice>> audioDevices() = 0;   // in fallback order
+    // The devices of a request (INTERNAL or a USB interface), in fallback order; message thread, any time (the app
+    // switches devices while it runs). Default: the machine has no USB audio — audioDevices().
+    virtual std::vector<std::unique_ptr<AudioDevice>> audioDevicesFor(const AudioRequest& request)
+    {
+        (void) request;
+        return audioDevices();
+    }
+    // The USB audio interfaces connected now (polled about once a second from a worker thread; cheap, no device is
+    // opened). Default: none.
+    virtual std::vector<AudioInterface> audioInterfaces() { return {}; }
     virtual std::vector<std::unique_ptr<io::ControlSource>> controlSources(const ControlEnv&) = 0;
     virtual std::unique_ptr<io::LampSink> lamps() = 0;  // null = no lamps
     virtual std::unique_ptr<DisplayDevice> display(std::string& error) = 0;
