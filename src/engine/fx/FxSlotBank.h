@@ -48,7 +48,8 @@ public:
     FxSlotBank& operator= (const FxSlotBank&) = delete;
 
     // Message thread. Builds every slot from the registry (types in engineTypes order with `enabledFlags`).
-    void build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags = {});
+    void build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags = {},
+               ::fx::Instances instances = ::fx::Instances::AllTypes);
     bool prepare(double sampleRate, int maxBlock); // message thread: allocates every effect's buffers
 
     // ---- control (audio thread, block start) ----
@@ -65,6 +66,15 @@ public:
     void setMeteredSlot(int slot) noexcept;                                          // −1 = none
     void onTransportStart() noexcept;                                                // FX-089: retrigger the LFOs
     void silenceAndClear() noexcept;                                                 // FX-036: second STOP
+
+    // ---- D7 instances (OnDemand; fx/FxProcessor.h) ----
+    // Audio thread: a prepared instance for (slot, type); returns null when taken, else `e` to be freed off-thread.
+    ::fx::EffectBase* adopt(int slot, int type, ::fx::EffectBase* e) noexcept
+    {
+        return validSlot(slot) ? this->slot(slot).adopt(type, e) : e;
+    }
+    // Audio thread: one released instance of any slot (null when none), to be freed off the audio thread.
+    ::fx::EffectBase* takeReleased() noexcept;
 
     // ---- the stage API (audio thread) ----
     // The block's context (tempo, triggers, MIDI tracks: ctx.midiTrackMask disables both inserts of a MIDI track,

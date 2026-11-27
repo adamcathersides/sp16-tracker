@@ -32,7 +32,8 @@ std::size_t heapInUse()
     malloc_zone_statistics(nullptr, &s);
     return s.size_in_use;
 #elif defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 33))
-    return mallinfo2().uordblks;
+    const auto m = mallinfo2();
+    return m.uordblks + m.hblkhd; // + mmapped chunks (large rings go there once the mmap threshold is low)
 #else
     return 0;
 #endif
@@ -74,7 +75,8 @@ EffectDescriptor fp(std::string_view id, std::uint8_t slots, std::unique_ptr<Eff
             .create = create};
 }
 
-std::size_t measure(double fs)
+// The stand-in registry (the real effects' ring sizes).
+EffectRegistry standIns()
 {
     EffectRegistry reg;
     reg.add(fp("chorus", kIns | kBus, &make<Footprint<5000, 0>>));
@@ -89,6 +91,57 @@ std::size_t measure(double fs)
     reg.add(fp("ducker", kIns, &make<Footprint<0, 0>>));
     reg.add(fp("delayBus", kBus, &make<Footprint<194500, 0>>));
     reg.add(fp("reverb", kIns | kBus, &make<Footprint<15500, 0>>));
+    return reg;
+}
+
+int typeIndex(const FxProcessor& p, std::string_view id)
+{
+    for (int t = 0; t < p.typeCount(); ++t)
+        if (p.descriptor(t)->id == id)
+            return t;
+    return -1;
+}
+
+// D7. Worst case: every slot holds two instances of its largest types (live + fading/pending): inserts Delay and
+// Reverb, the bus slots Send Delay and Reverb. Typical: Send Reverb, Master Delay, four tracks with an insert Delay.
+std::size_t measureOnDemand(double fs, bool worst)
+{
+    const EffectRegistry reg = standIns();
+    const std::size_t before = heapInUse();
+    std::size_t held = 0;
+    {
+        auto bank = std::make_unique<FxSlotBank>();
+        bank->build(reg, {}, Instances::OnDemand);
+        REQUIRE(bank->prepare(fs, base::kBlockFrames));
+        for (int s = 0; s < engine::fxbank::kFxSlots; ++s)
+        {
+            auto& p = bank->slot(s);
+            const bool ins = FxSlotBank::kindOf(s) == SlotKind::Insert;
+            if (! worst)
+            {
+                const int t = typeIndex(p, s == engine::fxbank::kSendSlot ? "reverb" : (ins ? "delay" : "delayBus"));
+                if (ins && s >= engine::fxbank::insertSlot(4, 0))
+                    continue;
+                REQUIRE(p.adopt(t, p.makeInstance(t).release()) == nullptr);
+                p.requestType(t);
+                continue;
+            }
+            const int a = typeIndex(p, ins ? "delay" : "delayBus"), b = typeIndex(p, "reverb");
+            REQUIRE((a >= 0 && b >= 0));
+            REQUIRE(p.adopt(a, p.makeInstance(a).release()) == nullptr);
+            p.requestType(a);
+            REQUIRE(p.adopt(b, p.makeInstance(b).release()) == nullptr);
+            p.requestType(b); // a keeps fading until the next block: both held
+            REQUIRE(p.instanceCount() == 2);
+        }
+        held = heapInUse() - before;
+    }
+    return held;
+}
+
+std::size_t measure(double fs)
+{
+    const EffectRegistry reg = standIns();
     const std::size_t before = heapInUse();
     std::size_t held = 0;
     {
@@ -115,6 +168,24 @@ TEST_CASE("fx.memory: every type x slot pre-allocated fits 24 MiB at 48 kHz", "[
     CHECK(m48 <= 24u * 1024u * 1024u);
     CHECK(m441 <= m48);
     CHECK(m96 > m48); // 96 kHz exceeds the cap: the on-demand ring policy applies there
+}
+
+TEST_CASE("fx.memory: D7 on demand never holds more than pre-allocated, a typical project far less", "[fx][memory][d7]")
+{
+    if (heapInUse() == 0)
+        SKIP("no heap statistics on this platform");
+    const std::size_t all48 = measure(48000.0), all96 = measure(96000.0);
+    const std::size_t worst48 = measureOnDemand(48000.0, true), worst96 = measureOnDemand(96000.0, true);
+    const std::size_t typ96 = measureOnDemand(96000.0, false);
+    const auto mib = [](std::size_t b) { return static_cast<double>(b) / 1048576.0; };
+    std::printf("fx.memory: on demand, worst (2 largest instances in every slot) %.2f MiB @ 48 kHz, %.2f MiB @ 96 kHz; "
+                "typical project %.2f MiB @ 96 kHz (pre-allocated %.2f / %.2f MiB)\n",
+                mib(worst48), mib(worst96), mib(typ96), mib(all48), mib(all96));
+    // Heap statistics are approximate (allocator slack): 5 % margin on the worst case.
+    CHECK(worst48 <= all48 + all48 / 20);
+    CHECK(worst96 <= all96 + all96 / 20);
+    CHECK(typ96 * 4 <= all96);           // the saving D7 is for
+    CHECK(typ96 <= 12u * 1024u * 1024u); // half the 24 MiB cap at 96 kHz
 }
 
 TEST_CASE("fx.memory: the framework's own footprint (test effects only)", "[fx][memory]")

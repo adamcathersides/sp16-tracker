@@ -24,30 +24,55 @@
 // Plus the Sixteen additions: silenceAndClear() (FX-036 second STOP: output fade over N_mute, kClearState, fade back
 // in), retrigger() (FX-089), per-type parameter and option state kept across type changes (FX-006), peak meters.
 //
-// Threads: build()/prepare() on the message thread (allocate); everything else on the audio thread (noexcept).
+// Instances (plan D7). AllTypes (v1, the goldens and the benches): build() creates one instance of every type.
+// OnDemand (the engine on the unit): build() creates none; the slot holds at most the current (live or fading), the
+// pending and one prefetched instance, and an instance of any other type is released (≤ 2 in use, ≤ 3 while a
+// prefetch for a queued type waits). The message thread makes instances (makeInstance) and the audio thread adopts
+// them (adopt): a requested type without an instance plays as Off until its instance arrives, then activates as a
+// type change does (reset + fade-in, the stored parameters FX-056). missing() tells the message thread which type
+// the slot waits for; presentMask() which types it holds. Released instances wait in a small outbox for the caller
+// to take (takeReleased) and free off the audio thread. With the instance there before the type change the output
+// equals AllTypes bit for bit; a type used again starts from a fresh instance, as at its first use (what an effect's
+// reset() keeps across activations — the Filter's cutoff glide, ring contents a reset leaves — does not carry over
+// from its previous use; our choice, the price of D7).
+//
+// Threads: build()/prepare()/makeInstance() on the message thread (allocate); missing()/presentMask() on any thread;
+// everything else on the audio thread (noexcept).
 #pragma once
 
 #include "fx/EffectBase.h"
 #include "fx/FxShell.h"
 #include "dsp/Ramps.h"
 
+#include <array>
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
 
 namespace fx
 {
+enum class Instances : std::uint8_t
+{
+    AllTypes, // one instance of every type, built up front (v1)
+    OnDemand  // D7: the live, the fading/pending and one prefetched instance
+};
+
 class FxProcessor
 {
 public:
+    static constexpr int kOutbox = 8;
+
     FxProcessor() = default;
+    ~FxProcessor(); // message thread: frees the instances still waiting in the outbox
     FxProcessor(const FxProcessor&) = delete;
     FxProcessor& operator=(const FxProcessor&) = delete;
 
     // Message thread: one instance per type (types in slot order, e.g. listFor(registry, kind)). Re-building drops
     // the previous instances.
-    void build(SlotKind kind, std::span<const EffectDescriptor* const> types);
+    void build(SlotKind kind, std::span<const EffectDescriptor* const> types, Instances mode = Instances::AllTypes);
     // Message thread: prepares every instance (allocates their buffers) and every shell. H073/H078: rebuild only on a
     // sample-rate change (stop, prepare, re-activate). Returns false if maxBlock < 64.
     bool prepare(double sampleRate, int maxBlock);
@@ -90,12 +115,29 @@ public:
 
     static double clampTempo(double bpm) noexcept; // f32(bpm) clamped to [1, 999] (FX-049; NaN passes)
 
+    // ---- D7 instances ----
+    Instances instances() const noexcept { return mode_; }
+    // Message thread (after prepare): a new instance of `type`, prepared at the slot's rate (null for a bad type).
+    std::unique_ptr<EffectBase> makeInstance(int type) const;
+    // Audio thread: takes a prepared instance of `type`. Returns null when taken, else `e` itself (a bad type, an
+    // instance already held, or the outbox full) for the caller to free off the audio thread.
+    EffectBase* adopt(int type, EffectBase* e) noexcept;
+    // Audio thread: one released instance (null when none), to be freed off the audio thread.
+    EffectBase* takeReleased() noexcept;
+    bool hasReleased() const noexcept { return outCount_ != 0; }
+    // Any thread: the type the slot waits for an instance of (−1 = none); the types it holds (bit = type, < 64).
+    int missing() const noexcept { return missing_.load(std::memory_order_relaxed); }
+    std::uint64_t presentMask() const noexcept { return present_.load(std::memory_order_relaxed); }
+    int instanceCount() const noexcept { return __builtin_popcountll(presentMask()); }
+    bool hasInstance(int type) const noexcept { return valid(type) && effects_[static_cast<std::size_t>(type)]; }
+
 private:
     bool valid(int t) const noexcept { return t >= 0 && t < static_cast<int>(effects_.size()); }
     void swap() noexcept;
     void run(float* l, float* r, const ProcessContext& ctx) noexcept;
     void updateIdle() noexcept;
     void killStep() noexcept;
+    void trim() noexcept; // OnDemand: release what is neither current, pending nor prefetched; publish missing/present
 
     SlotKind kind_ = SlotKind::Insert;
     std::vector<const EffectDescriptor*> types_;
@@ -108,6 +150,13 @@ private:
     dsp::MuteSmoother kill_{};   // FX-036 output fade
     dsp::MuteSmoother byp_{};    // Send/Master: bypass crossfade (FX-046; the effect keeps running behind it)
     std::uint8_t killPhase_ = 0; // 0 none, 1 fading out, 2 fading in
+    Instances mode_ = Instances::AllTypes;
+    int maxBlock_ = base::kBlockFrames;
+    int keep_ = -1; // OnDemand: the last adopted type (a prefetch), kept while neither current nor pending
+    std::array<EffectBase*, kOutbox> out_{};
+    int outCount_ = 0;
+    std::atomic<int> missing_{-1};
+    std::atomic<std::uint64_t> present_{0};
     float inPeak_ = 0.0f, outPeak_ = 0.0f;
     alignas(16) float copyL_[base::kBlockFrames]{};
     alignas(16) float copyR_[base::kBlockFrames]{};

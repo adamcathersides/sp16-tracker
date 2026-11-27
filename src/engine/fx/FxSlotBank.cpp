@@ -68,7 +68,8 @@ std::uint32_t FxSlotBank::claimTailTracks(BlockBuffers& b) noexcept
     return claimed;
 }
 
-void FxSlotBank::build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags)
+void FxSlotBank::build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags,
+                       ::fx::Instances instances)
 {
     insertTypes_ = ::fx::listFor(registry, ::fx::SlotKind::Insert, enabledFlags);
     sendTypes_ = ::fx::listFor(registry, ::fx::SlotKind::Send, enabledFlags);
@@ -76,11 +77,19 @@ void FxSlotBank::build(const ::fx::EffectRegistry& registry, std::span<const std
     for (int s = 0; s < kFxSlots; ++s)
     {
         const auto list = types(kindOf(s));
-        slot(s).build(kindOf(s), list);
+        slot(s).build(kindOf(s), list, instances);
         auto& st = state_[static_cast<std::size_t>(s)];
         st = SlotParams{};
         st.stored.assign(list.size() * kK, 0.0f); // rt-ok: message thread, build()
     }
+}
+
+::fx::EffectBase* FxSlotBank::takeReleased() noexcept
+{
+    for (auto& s : slots_)
+        if (s->hasReleased())
+            return s->takeReleased();
+    return nullptr;
 }
 
 std::span<const ::fx::EffectDescriptor* const> FxSlotBank::types(::fx::SlotKind k) const noexcept

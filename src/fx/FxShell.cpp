@@ -232,10 +232,10 @@ void FxShell::Gate::mix(float* l, float* r, float* cl, float* cr, int n) noexcep
 
 // -------------------------------------------------------------------------------------------- FxShell
 
-void FxShell::prepare(EffectBase& effect, const ShellPolicy& policy, double sampleRate, SlotKind kind, float* scratchL,
+void FxShell::prepare(EffectBase* effect, const ShellPolicy& policy, double sampleRate, SlotKind kind, float* scratchL,
                       float* scratchR) noexcept
 {
-    effect_ = &effect;
+    effect_ = effect;
     policy_ = policy;
     law_ = mixLawFor(policy.mixLaw);
     kind_ = kind;
@@ -264,6 +264,12 @@ void FxShell::prepare(EffectBase& effect, const ShellPolicy& policy, double samp
     buildRecords();
     policy_.gateMode = mode;
     recs_[0].inMode = recs_[0].dryMode = recs_[0].wetMode = 1;
+    updateMix();
+}
+
+void FxShell::attach(EffectBase* effect) noexcept
+{
+    effect_ = effect;
     updateMix();
 }
 
@@ -317,6 +323,8 @@ void FxShell::sendState() noexcept // FX-056: the full current parameter set on 
 
 void FxShell::activate(bool honourSkip) noexcept
 {
+    if (effect_ == nullptr) // D7: no instance yet; the processor activates again once one is attached
+        return;
     // Sixteen: quirk profile (FX-053), pending FX-036 clear and the full parameter set (FX-056) before the reset.
     effect_->setQuirkProfile(pendingQuirks_);
     const bool quirk = kind_ == SlotKind::Insert && (pendingQuirks_ & kQuirkShellSkipClamp) != 0;
@@ -403,6 +411,11 @@ void FxShell::setOption(int which, int value) noexcept
 
 void FxShell::clearNow() noexcept
 {
+    if (effect_ == nullptr)
+    {
+        clearPending_ = true;
+        return;
+    }
     effect_->setOption(kClearState, 1);
     clearPending_ = false;
     sendState();

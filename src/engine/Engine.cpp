@@ -55,7 +55,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     lfos_.prepare(fs);
     modSink_.attach(&sources_, &mixer_);
     ribbon_.prepare(fs);
-    fx_.build(::fx::EffectRegistry::builtin(), {});
+    fx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances);
     fx_.prepare(fs, kBlockFrames);
     slots_.attach(&sources_, &fx_, &mixer_);
     outputs_.prepare(fs);

@@ -96,6 +96,9 @@ struct EngineConfig
 {
     double sampleRate = base::kEngineRate;
     AudioTopology topology {};
+    // D7: AllTypes pre-allocates every FX type in every slot (tests, goldens, the desktop); OnDemand holds the live,
+    // the fading and one prefetched instance per slot (the unit) — the bridge then makes the instances (collect()).
+    ::fx::Instances fxInstances = ::fx::Instances::AllTypes;
 };
 
 class Engine
@@ -139,6 +142,7 @@ public:
     mod::MotionPlayer& motion() noexcept { return motion_; }
     mod::Ribbon& ribbon() noexcept { return ribbon_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
+    const fxbank::FxSlotBank& fx() const noexcept { return fx_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
     mix::Mixer& mixer() noexcept { return mixer_; }
     mix::TrackSlots& tracks() noexcept { return slots_; }

@@ -19,6 +19,11 @@ template <class... F> Overload(F...) -> Overload<F...>;
 void drainThunk(void* user, Engine& e) noexcept { static_cast<EngineBridge*>(user)->drain(e); }
 
 bool validScene(int s) noexcept { return s >= 0 && s < kScenes; }
+
+void destroyEffect(const void* p) noexcept
+{
+    delete static_cast<const ::fx::EffectBase*>(p); // rt-ok: message thread (collect)
+}
 } // namespace
 
 EngineBridge::EngineBridge(Engine& engine) noexcept : engine_(engine)
@@ -90,7 +95,58 @@ bool EngineBridge::installSample(int scene, int track, const dsp::SampleBuffer* 
 
 std::size_t EngineBridge::collect() // rt-ok: message thread
 {
+    serviceFx();
     return retired_.collect(block_.load(std::memory_order_acquire));
+}
+
+bool EngineBridge::sendFx(int slot, int type) // rt-ok: message thread (allocates and prepares the instance)
+{
+    auto e = engine_.fx().slot(slot).makeInstance(type);
+    if (! e)
+        return false;
+    fxSent_[static_cast<std::size_t>(slot)] = {type, block_.load(std::memory_order_acquire)};
+    return install(InstallKind::FxInstance, slot, type, std::move(e));
+}
+
+bool EngineBridge::prefetchFx(int slot, int type) // rt-ok: message thread
+{
+    if (slot < 0 || slot >= fxbank::kFxSlots || type < 0 || type >= 64)
+        return false;
+    const auto& p = engine_.fx().slot(slot);
+    if (p.instances() != ::fx::Instances::OnDemand || type >= p.typeCount() || ((p.presentMask() >> type) & 1u) != 0)
+        return false;
+    const auto& sent = fxSent_[static_cast<std::size_t>(slot)];
+    if (sent.type == type && block_.load(std::memory_order_acquire) < sent.block + kFxResendBlocks)
+        return false;
+    return sendFx(slot, type);
+}
+
+int EngineBridge::prefetchFxScene(const fxbank::FxSlotState& scene) // rt-ok: message thread
+{
+    int sent = 0;
+    for (int s = 0; s < fxbank::kFxSlots; ++s)
+    {
+        const int t = scene.slot[static_cast<std::size_t>(s)].type;
+        if (t >= 0)
+            sent += prefetchFx(s, t) ? 1 : 0;
+    }
+    return sent;
+}
+
+int EngineBridge::serviceFx() // rt-ok: message thread
+{
+    int posted = 0;
+    for (int s = 0; s < fxbank::kFxSlots; ++s)
+    {
+        const auto& p = engine_.fx().slot(s);
+        if (p.instances() != ::fx::Instances::OnDemand)
+            return 0; // one policy for the whole bank
+        const int want = p.missing();
+        if (want < 0)
+            continue;
+        posted += prefetchFx(s, want) ? 1 : 0;
+    }
+    return posted;
 }
 
 bool EngineBridge::postNote(const notes::LiveNote& n) noexcept
@@ -120,6 +176,15 @@ void EngineBridge::freeMsg(const EngineMsg& m) noexcept
 void EngineBridge::drain(Engine& e) noexcept
 {
     block_.store(e.blocks(), std::memory_order_release);
+
+    // D7: the FX instances the slots released last block, to be freed by collect().
+    while (retired_.canRetire())
+    {
+        auto* old = e.fx().takeReleased();
+        if (old == nullptr)
+            break;
+        retired_.retire(old, &destroyEffect, block_.load(std::memory_order_relaxed));
+    }
 
     // Live notes first (latency): the router takes what fits its live share; the rest waits for the next block.
     if (hasPendingNote_)
@@ -280,6 +345,16 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
                 return false;
             e.setArrangementPlan(static_cast<const seq::ArrangementPlan*>(m.object));
             return true;
+        case InstallKind::FxInstance:
+        {
+            if (! retired_.canRetire())
+                return false;
+            auto* inst = const_cast<::fx::EffectBase*>( // lint-ok: the slot runs the instance it adopts
+                static_cast<const ::fx::EffectBase*>(m.object));
+            if (auto* rejected = e.fx().adopt(s, i, inst))
+                retired_.retire(rejected, m.destroy, block_.load(std::memory_order_relaxed));
+            return true;
+        }
     }
     return true;
 }

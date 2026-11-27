@@ -122,6 +122,7 @@ enum class InstallKind : std::uint8_t
     CaptureHub,  // base::capture::CaptureHub (refcounted; destroy = its release)
     Chain,       // seq::ChainPlan
     Arrangement, // seq::ArrangementPlan
+    FxInstance,  // fx::EffectBase prepared for (scene = FX slot, index = type), D7 (EngineBridge::prefetchFx)
 };
 
 struct InstallMsg

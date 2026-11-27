@@ -91,7 +91,17 @@ public:
 
     // Message thread. `scratch` = two 64-float copy buffers owned by the processor (16-byte aligned).
     void prepare(EffectBase& effect, const ShellPolicy& policy, double sampleRate, SlotKind kind, float* scratchL,
+                 float* scratchR) noexcept
+    {
+        prepare(&effect, policy, sampleRate, kind, scratchL, scratchR);
+    }
+    // The same without an instance (D7, an on-demand slot): the shell keeps its per-type state (FX-006) and stays
+    // silent (never running) until attach() gives it one.
+    void prepare(EffectBase* effect, const ShellPolicy& policy, double sampleRate, SlotKind kind, float* scratchL,
                  float* scratchR) noexcept;
+    // Audio thread, the shell not running: a prepared instance (or null to detach). The stored parameters, options
+    // and quirk profile reach it at the next activate() (FX-056), as with any re-activation.
+    void attach(EffectBase* effect) noexcept;
 
     // Reference slot 5 + slot 7 (FX-024/032/056): send the full parameter set, reset() the effect, read its dry/wet,
     // zero the high-pass, then fade in over N_shell. honourSkip = false for the Send processor (reference).

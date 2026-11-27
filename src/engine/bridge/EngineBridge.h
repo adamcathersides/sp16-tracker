@@ -21,6 +21,7 @@
 #include "base/rt/RetireQueue.h"
 #include "base/rt/SpscQueue.h"
 #include "engine/bridge/EngineMsg.h"
+#include "engine/fx/FxSlotState.h"
 #include "engine/notes/NoteRouter.h"
 
 #include <array>
@@ -79,8 +80,14 @@ public:
     bool installRaw(InstallKind kind, int scene, int index, const void* object, void (*destroy)(const void*) noexcept) noexcept;
     // A sample for (scene, track): retained here, adopted by the engine (null = clear the slot).
     bool installSample(int scene, int track, const dsp::SampleBuffer* buffer) noexcept;
-    // Frees what the engine retired ≥ 2 blocks ago. Returns the number freed.
+    // Frees what the engine retired ≥ 2 blocks ago (and services the FX instances, D7). Returns the number freed.
     std::size_t collect();
+    // D7: an instance of `type` for FX `slot` unless the slot holds one or one is on its way. False = not sent.
+    bool prefetchFx(int slot, int type);
+    // D7: prefetchFx for every slot of a scene's FX (before its install or a switch to it). Returns the number sent.
+    int prefetchFxScene(const fxbank::FxSlotState& scene);
+    // D7: posts the instances the slots wait for. Returns the number posted (collect() calls it).
+    int serviceFx();
 
     // ---- any thread ----
     bool postNote(const notes::LiveNote& n) noexcept;
@@ -125,6 +132,16 @@ private:
     std::array<std::array<Held, base::kPatterns>, base::kScenes> motion_ {};
     std::array<std::array<Held, base::kTracks>, base::kScenes> slices_ {};
     Held hub_ {}, chain_ {}, arrangement_ {};
+
+    // Message-thread side (D7): the last instance posted per slot, so a waiting slot is not sent one every collect().
+    struct FxSent
+    {
+        int type = -1;
+        std::uint64_t block = 0;
+    };
+    static constexpr std::uint64_t kFxResendBlocks = 2048; // ≈ 3 s: a lost instance (queue full) is sent again
+    std::array<FxSent, fxbank::kFxSlots> fxSent_ {};
+    bool sendFx(int slot, int type);
 
     std::atomic<std::uint64_t> block_ {0};
     std::atomic<std::uint64_t> dropped_ {0}, applied_ {0}, deferred_ {0}, ignored_ {0};
