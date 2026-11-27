@@ -50,6 +50,17 @@ app_unit_tests(engine DEPS app::engine)
 app_unit_tests(services DEPS app::services)
 app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
+
+# GUI snapshots (tests/snapshot): v2's frames against v1's (tests/snapshot/v1/*.dl), pixel for pixel.
+file(GLOB APP_SNAPSHOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/snapshot/*.cpp)
+add_executable(tests_snapshot ${APP_SNAPSHOT_SOURCES})
+target_link_libraries(tests_snapshot PRIVATE app::gui Catch2::Catch2WithMain)
+target_include_directories(tests_snapshot PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(tests_snapshot PRIVATE APP_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+                                                  APP_ARTIFACT_DIR="${APP_TEST_ARTIFACTS}")
+app_target_defaults(tests_snapshot)
+catch_discover_tests(tests_snapshot TEST_PREFIX "snapshot: " DISCOVERY_MODE ${APP_DISCOVERY_MODE}
+                     PROPERTIES LABELS "snapshot")
 app_unit_tests(app DEPS app::app)
 if(APP_PLATFORM STREQUAL "headless")
     app_unit_tests(platform_headless DEPS app::app)
