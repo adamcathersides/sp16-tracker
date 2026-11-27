@@ -35,9 +35,18 @@ struct MigrationItem
 struct MigrationCounts
 {
     int scenes = 0, tracks = 0, sampleTracks = 0, midiTracks = 0, as1Tracks = 0, thruTracks = 0;
-    int patterns = 0, notes = 0, locks = 0, droppedLocks = 0;
+    int patterns = 0, steps = 0, notes = 0, locks = 0, droppedLocks = 0; // steps: triggers; notes: on MIDI/AS-1
     int samples = 0, samplesMissing = 0;
     friend bool operator== (const MigrationCounts&, const MigrationCounts&) = default;
+};
+
+// Items that differ only in their scene / track / pattern numbers ("Scene 3 › Track 5 › …" and "Scene 9 › Track 1 › …"
+// with the same value and rule): one group, its path with those numbers as "*", the item count and the first item.
+struct MigrationGroup
+{
+    MigrationItem first;
+    std::string pathPattern; // "Scene * › Track * › MidiCc2Data.ccNo1"; == first.path when count is 1
+    int count = 0;
 };
 
 class MigrationReport
@@ -55,9 +64,11 @@ public:
 
     // "Imported 16 scenes, 3 MIDI and 1 AS-1 tracks, 1,204 notes; 2 values approximated, 1 lost." for the headline.
     std::string headline() const;
-    // One line per item, for "copy as text" and the log.
+    // In first-seen order; a file's 256 tracks with the same unknown property make one group, not 256 lines.
+    std::vector<MigrationGroup> groups() const;
+    // One line per group (" ×256" when more than one item), for "copy as text" and the log.
     std::string toText() const;
-    // source/import-report.json: {"counts": {...}, "items": [{...}]} (stable key order, UTF-8).
+    // source/import-report.json: {"counts": {...}, "items": [{...}]}, every item (stable key order, UTF-8).
     std::string toJson() const;
 
 private:

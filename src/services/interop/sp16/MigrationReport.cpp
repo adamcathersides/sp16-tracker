@@ -1,6 +1,7 @@
 #include "services/interop/sp16/MigrationReport.h"
 
 #include <cstdio>
+#include <unordered_map>
 
 namespace services::interop::sp16
 {
@@ -105,15 +106,75 @@ std::string MigrationReport::headline() const
     return s + ".";
 }
 
+namespace
+{
+// "Scene 3 › Track 15 › PatternData 2.x" → "Scene * › Track * › PatternData 2.x": only the unit-style prefixes.
+std::string pathPattern(std::string_view path)
+{
+    std::string out;
+    out.reserve(path.size());
+    std::size_t i = 0;
+    while (i < path.size())
+    {
+        bool replaced = false;
+        for (const std::string_view unit : {"Scene ", "Track ", "Pattern "})
+            if (path.substr(i, unit.size()) == unit && (i == 0 || path.substr(i - 1, 1) == " "))
+            {
+                std::size_t j = i + unit.size();
+                while (j < path.size() && path[j] >= '0' && path[j] <= '9')
+                    ++j;
+                if (j > i + unit.size())
+                {
+                    out += unit;
+                    out += '*';
+                    i = j;
+                    replaced = true;
+                }
+                break;
+            }
+        if (! replaced)
+            out += path[i++];
+    }
+    return out;
+}
+} // namespace
+
+std::vector<MigrationGroup> MigrationReport::groups() const
+{
+    std::vector<MigrationGroup> out;
+    std::unordered_map<std::string, std::size_t> index;
+    for (const auto& i : items_)
+    {
+        auto pattern = pathPattern(i.path);
+        std::string key = std::string(toString(i.severity)) + '\x1f' + pattern + '\x1f' + i.stockValue + '\x1f' +
+                          i.mappedValue + '\x1f' + i.rule + '\x1f' + std::string(toString(i.evidence));
+        if (const auto it = index.find(key); it != index.end())
+        {
+            ++out[it->second].count;
+            continue;
+        }
+        index.emplace(std::move(key), out.size());
+        out.push_back({i, std::move(pattern), 1});
+    }
+    for (auto& g : out)
+        if (g.count == 1)
+            g.pathPattern = g.first.path;
+    return out;
+}
+
 std::string MigrationReport::toText() const
 {
     std::string out = headline() + "\n";
-    for (const auto& i : items_)
+    for (const auto& g : groups())
     {
-        out += std::string(toString(i.severity)) + "  " + i.path + ": " + i.stockValue;
+        const auto& i = g.first;
+        out += std::string(toString(i.severity)) + "  " + g.pathPattern + ": " + i.stockValue;
         if (! i.mappedValue.empty())
             out += " → " + i.mappedValue;
-        out += " (" + i.rule + "; " + std::string(toString(i.evidence)) + ")\n";
+        out += " (" + i.rule + "; " + std::string(toString(i.evidence)) + ")";
+        if (g.count > 1)
+            out += " ×" + thousands(g.count);
+        out += "\n";
     }
     return out;
 }
@@ -126,9 +187,9 @@ std::string MigrationReport::toJson() const
     char buf[512];
     std::snprintf(buf, sizeof buf,
                   ",\n  \"counts\": {\"scenes\": %d, \"tracks\": %d, \"sampleTracks\": %d, \"midiTracks\": %d, "
-                  "\"as1Tracks\": %d, \"thruTracks\": %d, \"patterns\": %d, \"notes\": %d, \"locks\": %d, "
+                  "\"as1Tracks\": %d, \"thruTracks\": %d, \"patterns\": %d, \"steps\": %d, \"notes\": %d, \"locks\": %d, "
                   "\"droppedLocks\": %d, \"samples\": %d, \"samplesMissing\": %d},\n  \"items\": [",
-                  c.scenes, c.tracks, c.sampleTracks, c.midiTracks, c.as1Tracks, c.thruTracks, c.patterns, c.notes,
+                  c.scenes, c.tracks, c.sampleTracks, c.midiTracks, c.as1Tracks, c.thruTracks, c.patterns, c.steps, c.notes,
                   c.locks, c.droppedLocks, c.samples, c.samplesMissing);
     out += buf;
     bool first = true;

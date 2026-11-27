@@ -1,7 +1,7 @@
 {
   "name": "Observed",
   "schema": "observed",
-  "version": [3, 0],
+  "version": [3, 1],
   "project": {"projectBpm": 126.0, "swingRate": 20, "patternQuantizeUnit": 262145, "padQuantizeUnit": 65552},
   "scenes": {
     "1": {

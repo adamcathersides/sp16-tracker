@@ -24,11 +24,28 @@ namespace fs = std::filesystem;
 inline fs::path sourceDir() { return APP_SOURCE_DIR; }
 inline fs::path artifactDir() { return fs::path(APP_ARTIFACT_DIR) / "interop"; }
 
+// This process's fixture folder: ctest runs every test case in its own process, in parallel, so two processes must
+// never generate into (and remove) the same folder. Removed when the process exits normally.
+inline fs::path runDir()
+{
+    struct Run
+    {
+        fs::path dir = artifactDir() / ("run-" + std::to_string(base::os::processId()));
+        ~Run()
+        {
+            std::error_code ec;
+            fs::remove_all(dir, ec);
+        }
+    };
+    static const Run run;
+    return run.dir;
+}
+
 // Runs a program to completion (2 min at most); its stdout+stderr in `output`.
 inline bool runTool(const std::string& exe, const std::vector<std::string>& args, std::string* output = nullptr)
 {
-    fs::create_directories(artifactDir());
-    const auto log = artifactDir() / ("tool-" + std::to_string(base::os::processId()) + ".txt");
+    fs::create_directories(runDir());
+    const auto log = runDir() / "tool.txt";
     auto child = base::os::Child::spawn(exe, args, log.string());
     if (! child)
         return false;
@@ -65,7 +82,7 @@ struct Generated
     fs::path prj;
 };
 
-// Generates (once per run) the fixture `name` (tests/interop/synthetic/<name>.json); nullopt = python3 missing.
+// Generates (once per process) the fixture `name` (tests/interop/synthetic/<name>.json); nullopt = python3 missing.
 inline std::optional<Generated> fixture(const std::string& name)
 {
     static std::map<std::string, Generated> cache;
@@ -74,7 +91,7 @@ inline std::optional<Generated> fixture(const std::string& name)
     if (! havePython())
         return std::nullopt;
     Generated g;
-    g.out = artifactDir() / ("fixture-" + name);
+    g.out = runDir() / ("fixture-" + name);
     fs::remove_all(g.out);
     const auto desc = sourceDir() / "tests/interop/synthetic" / (name + ".json");
     std::string text;

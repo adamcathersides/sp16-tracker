@@ -80,3 +80,32 @@ TEST_CASE("interop report: headline, text and JSON", "[services][interop]")
     CHECK(json.find("\"stock\": \"string \\\"a\\\\\\\"b\\\"\"") != std::string::npos);
     CHECK(MigrationReport {}.toJson().find("\"items\": []") != std::string::npos);
 }
+
+TEST_CASE("interop report: items differing only in unit numbers group; JSON keeps every item", "[services][interop]")
+{
+    MigrationReport r;
+    for (int s = 0; s < 2; ++s)
+        for (int t = 0; t < 3; ++t)
+            r.add(Severity::Info, trackPath(s, t) + " › MidiCc2Data.ccNo1", "int 71", "", "not used", Evidence::Documented);
+    r.add(Severity::Info, trackPath(0, 0) + " › MidiCc2Data.ccNo1", "int 72", "", "not used", Evidence::Documented);
+    r.add(Severity::Lost, "Scene 12 › Pattern 3 › Steps", "binary 9 bytes", "", "short", Evidence::Firmware);
+    r.add(Severity::Info, "Scenes 2", "x", "", "y", Evidence::Assumed); // not a unit prefix: kept as is
+
+    const auto g = r.groups();
+    REQUIRE(g.size() == 4);
+    CHECK(g[0].count == 6);
+    CHECK(g[0].pathPattern == "Scene * › Track * › MidiCc2Data.ccNo1");
+    CHECK(g[0].first.path == "Scene 1 › Track 1 › MidiCc2Data.ccNo1");
+    CHECK(g[1].count == 1); // another value: its own group, with its real path
+    CHECK(g[1].pathPattern == "Scene 1 › Track 1 › MidiCc2Data.ccNo1");
+    CHECK(g[2].pathPattern == "Scene 12 › Pattern 3 › Steps");
+    CHECK(g[3].pathPattern == "Scenes 2");
+
+    const auto text = r.toText();
+    CHECK(text.find("info  Scene * › Track * › MidiCc2Data.ccNo1: int 71 (not used; documented) ×6\n") !=
+          std::string::npos);
+    CHECK(text.find("int 72 (not used; documented)\n") != std::string::npos);
+    const auto json = r.toJson();
+    CHECK(json.find("Scene 2 › Track 3 › MidiCc2Data.ccNo1") != std::string::npos);
+    CHECK(json.find("\"steps\": 0") != std::string::npos);
+}

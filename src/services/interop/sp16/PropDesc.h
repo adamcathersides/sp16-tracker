@@ -24,8 +24,10 @@ template <typename T>
 using Prop = std::optional<T>; // a stock property: nullopt when the file does not have it (or had a wrong type)
 
 // What var types a row accepts. Int: int/int64 (and a double holding an integer: some writers did); Bool: true/false
-// and int 0/1 (the observed schema stores flags as ints); Number: int, int64 or double; String; Binary; Array.
-enum class Kind : std::uint8_t { Int, Bool, Number, String, Binary, Array };
+// and int 0/1 (the observed schema stores flags as ints); Number: int, int64 or double; String; Binary; Array; Any:
+// whatever the file holds (properties the schemas store differently, e.g. a packed int or a string), decided in pass 2.
+// A void value (JUCE's "unset") is absent for every kind, without a report.
+enum class Kind : std::uint8_t { Int, Bool, Number, String, Binary, Array, Any };
 
 template <typename Ir>
 struct PropDesc
@@ -39,11 +41,11 @@ struct PropDesc
     Prop<bool> Ir::* asBool = nullptr;
     Prop<double> Ir::* asNumber = nullptr;
     Prop<std::string> Ir::* asString = nullptr;
-    Prop<Var> Ir::* asVar = nullptr; // Binary, Array
+    Prop<Var> Ir::* asVar = nullptr; // Binary, Array, Any
 };
 
-// Row constructors: row("name", "alias", Evidence, &Ir::member) — the kind follows the member's type; flag() marks a
-// Prop<bool>, blob() / array() a Prop<Var>.
+// Row constructors: row("name", "alias", Evidence, &Ir::member) — the kind follows the member's type; blob(), array()
+// and any() take a Prop<Var>.
 template <typename Ir>
 constexpr PropDesc<Ir> row(std::string_view n, std::string_view a, Evidence e, Prop<std::int64_t> Ir::* m)
 {
@@ -73,6 +75,12 @@ template <typename Ir>
 constexpr PropDesc<Ir> array(std::string_view n, std::string_view a, Evidence e, Prop<Var> Ir::* m)
 {
     return {n, a, Kind::Array, e, nullptr, nullptr, nullptr, nullptr, m};
+}
+
+template <typename Ir>
+constexpr PropDesc<Ir> any(std::string_view n, std::string_view a, Evidence e, Prop<Var> Ir::* m)
+{
+    return {n, a, Kind::Any, e, nullptr, nullptr, nullptr, nullptr, m};
 }
 
 // No two rows of a table may answer to the same spelling (checked at compile time where the table is defined).
@@ -127,6 +135,8 @@ void readProps(const Node& node, Ir& ir, std::span<const PropDesc<Ir>> table, Mi
                        Evidence::Documented);
             continue;
         }
+        if (value.t == Var::T::Void)
+            continue; // unset
         bool ok = false;
         switch (d->kind)
         {
@@ -153,6 +163,10 @@ void readProps(const Node& node, Ir& ir, std::span<const PropDesc<Ir>> table, Mi
             case Kind::Array:
                 if ((ok = value.t == Var::T::Array))
                     ir.*(d->asVar) = value;
+                break;
+            case Kind::Any:
+                ok = true;
+                ir.*(d->asVar) = value;
                 break;
         }
         if (! ok)

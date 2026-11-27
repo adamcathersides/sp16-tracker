@@ -16,6 +16,7 @@ std::string_view toString(Kind k) noexcept
         case Kind::String: return "text";
         case Kind::Binary: return "binary data";
         case Kind::Array: return "an array";
+        case Kind::Any: return "a value";
     }
     return "a value";
 }
