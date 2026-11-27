@@ -15,7 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace platform::common
+namespace platform::shared
 {
 enum class PcmFormat : std::uint8_t { S16, S24, S32 };
 
@@ -111,4 +111,4 @@ inline void interleave(const float* const* src, unsigned count, void* dst, PcmFo
         }
     }
 }
-} // namespace platform::common
+} // namespace platform::shared

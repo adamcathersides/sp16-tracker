@@ -1,0 +1,91 @@
+#include "app/Settings.h"
+
+#include "base/os/File.h"
+
+namespace app
+{
+namespace
+{
+std::string_view trim(std::string_view s) noexcept
+{
+    while (! s.empty() && (s.front() == ' ' || s.front() == '\t'))
+        s.remove_prefix(1);
+    while (! s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r'))
+        s.remove_suffix(1);
+    return s;
+}
+} // namespace
+
+base::Result<hal::PlatformSettings> parseCommandLine(std::span<const char* const> args)
+{
+    hal::PlatformSettings s;
+    for (const char* a : args)
+    {
+        std::string_view arg(a);
+        if (arg == "--help" || arg == "-h")
+        {
+            s["help"] = "1";
+            continue;
+        }
+        if (arg.starts_with("--"))
+            arg.remove_prefix(2);
+        const auto eq = arg.find('=');
+        if (eq == std::string_view::npos || eq == 0)
+        {
+            if (! arg.empty() && a[0] == '-')
+            {
+                s[std::string(arg)] = "1"; // --flag
+                continue;
+            }
+            return base::Result<hal::PlatformSettings>::failure("Bad argument", std::string(a));
+        }
+        s[std::string(arg.substr(0, eq))] = std::string(arg.substr(eq + 1));
+    }
+    return s;
+}
+
+void mergeConfigText(std::string_view text, hal::PlatformSettings& out)
+{
+    while (! text.empty())
+    {
+        const auto nl = text.find('\n');
+        auto line = text.substr(0, nl);
+        text = nl == std::string_view::npos ? std::string_view {} : text.substr(nl + 1);
+        if (const auto hash = line.find('#'); hash != std::string_view::npos)
+            line = line.substr(0, hash);
+        const auto eq = line.find('=');
+        if (eq == std::string_view::npos)
+            continue;
+        const auto key = trim(line.substr(0, eq));
+        if (key.empty())
+            continue;
+        out.emplace(std::string(key), std::string(trim(line.substr(eq + 1))));
+    }
+}
+
+base::Result<void> mergeConfigFile(const std::string& path, hal::PlatformSettings& settings)
+{
+    auto text = base::os::readFile(path, 1 << 20);
+    if (! text)
+        return text.error();
+    const auto& bytes = text.value();
+    mergeConfigText(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), settings);
+    return {};
+}
+
+const char* usage() noexcept
+{
+    return "usage: freesp16 [--config=<file>] [--<key>=<value>] ...\n"
+           "\n"
+           "  audio_device=<id>     null | offline | file:<out.wav> | a device id from --list_audio\n"
+           "  audio_rate=<hz>       44100 (default)\n"
+           "  audio_period=<frames> 256 (default)\n"
+           "  test_tone=<hz>        play a sine on MAIN (diagnostics; 0 = silence)\n"
+           "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
+           "  list_audio=1          print the audio devices and quit\n"
+           "  realtime=off          no real-time scheduling\n"
+           "  thread_map=<spec>     override thread placement (role:cores@prio,...)\n"
+           "  log_level=debug|info|warn|error\n"
+           "  headless: display=offscreen, clock=virtual, data_root=<dir>\n";
+}
+} // namespace app
