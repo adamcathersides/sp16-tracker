@@ -3,4 +3,7 @@
 app_module(services
     SOURCES
         store/AtomicWriter.cpp
-    DEPS app::base)
+        store/Bundle.cpp
+        store/Cbor.cpp
+        store/JsonDump.cpp
+    DEPS app::base app::model)

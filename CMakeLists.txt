@@ -27,6 +27,7 @@ include(cmake/Platform.cmake) # validates APP_PLATFORM, sets APP_OS
 include(cmake/Flags.cmake)    # app_target_defaults(), app_module()
 
 add_subdirectory(src)
+add_subdirectory(tools)
 
 if(APP_BUILD_TESTS)
     enable_testing()
