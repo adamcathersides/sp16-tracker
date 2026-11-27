@@ -1,12 +1,15 @@
-// Self-tests of the golden harness: the comparator and its report, the gain-table cross-check, and that every
-// committed case loads, names a known subject and passes. (v1's GainTest contract test returns with the fx framework.)
+// Self-tests of the golden harness: the comparator and its report, the gain-table cross-check, GainTest's EffectBase
+// contract, and that every committed case loads, names a known subject and passes.
+#include "GainTest.h"
 #include "GoldenCase.h"
 #include "Subject.h"
 
+#include "base/rt/RealtimeContract.h"
 #include "dsp/GainLaw.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cfloat>
 #include <cmath>
@@ -130,6 +133,56 @@ TEST_CASE("harness.gainLaw: a golden made with another gain table is reported", 
     const auto r = golden::checkGainLaw(c);
     CHECK(r.find("index   5") != std::string::npos);
     CHECK(r.find("regenerate") != std::string::npos);
+}
+
+TEST_CASE("harness.GainTest: EffectBase contract (no allocation in process, clear state, no NaN, latency 0)",
+          "[golden]")
+{
+    golden::GainTest fresh, fx;
+    fresh.prepare(44100.0, 64);
+    fx.prepare(44100.0, 64);
+    fx::ProcessContext ctx{44100.0, 120.0, false, 0u, {}, 0};
+    float l[64], r[64], l2[64], r2[64];
+    std::uint32_t x = 7;
+    auto noise = [&](float* d)
+    {
+        for (int i = 0; i < 64; ++i)
+        {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            d[i] = (x & 1u) ? 1.0f : -1.0f;
+        }
+    };
+    {
+        base::rt::ScopedRealtimeThread rt;
+        for (float v : {0.0f, 1.0f, 0.37f, 0.787f})
+        {
+            fx.setParam(0, v);
+            noise(l);
+            noise(r);
+            fx.process(l, r, ctx);
+            for (int i = 0; i < 64; ++i)
+                REQUIRE((std::isfinite(l[i]) && std::isfinite(r[i])));
+        }
+        fx.setOption(fx::kClearState, 1);
+        fx.reset();
+    }
+    noise(l);
+    noise(r);
+    std::copy(l, l + 64, l2);
+    std::copy(r, r + 64, r2);
+    fx.process(l, r, ctx);
+    fresh.process(l2, r2, ctx);
+    for (int i = 0; i < 64; ++i)
+        REQUIRE((std::bit_cast<std::uint32_t>(l[i]) == std::bit_cast<std::uint32_t>(l2[i]) &&
+                 std::bit_cast<std::uint32_t>(r[i]) == std::bit_cast<std::uint32_t>(r2[i])));
+    CHECK(fx.latencySamples() == 0);
+    // Default index 100 is unity: bit-transparent.
+    noise(l);
+    std::copy(l, l + 64, l2);
+    fresh.process(l, r, ctx);
+    CHECK(std::equal(l, l + 64, l2));
 }
 
 TEST_CASE("harness.cases: every committed golden loads, names a subject and passes (tolerance and parity)", "[golden]")

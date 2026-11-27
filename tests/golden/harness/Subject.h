@@ -6,8 +6,19 @@
 //   routing.router     RoutingSubject.cpp: engine::mix::OutputRouter (models/routing_router.py).
 //   routing.headphones RoutingSubject.cpp: engine::mix::HeadphoneRouter (models/routing_headphones.py).
 //   routing.device     RoutingSubject.cpp: OutputRouterStage steps 12-13, trim + mute-all (models/routing_device.py).
-//
-// v1's fx.* subjects return with the effects framework (P5).
+//   fx.gain_test       GainTestSubject: GainTest (GainTest.h) through the fx::EffectBase contract.
+//   fx.shell           FxShellSubject: fx::FxShell / FxProcessor with stub effects (models/fx_shell.py).
+//   fx.compressor      CompressorSubject: the Compressor + slot-18 mix (models/compressor.py, app maths).
+//   fx.ducker          DuckerSubject: the Ducker with the trigger host rule (models/ducker.py).
+//   fx.effect          EffectSubject: a registered effect through FxShell, Reference profile (models/lofi.py,
+//                      models/distortion.py via goldenlib/effectrun.py).
+//   fx.oscillator      OscillatorSubject: fx::effects::ModOscillator (models/oscillator.py).
+//   fx.mod             ModSubject: fx.effect plus the tempo and retrigger (models/chorus.py, flanger.py, phaser.py via
+//                      goldenlib/modrun.py).
+//   fx.delay           DelaySubject: delay / delayBus through FxShell in a slot kind, with a tempo feed
+//                      (models/fx_delay.py, fx_delaybus.py via goldenlib/delayrun.py). The Reverb is the app's own
+//                      design (no research model): its unit tests check its behaviour.
+//   fx.filter / fx.eq2 FiltSubject: the Multi-mode filter and the 2-band EQ (models/filter.py, eq2.py).
 //
 // Adding an effect golden: a subject that builds the effect, applies the case's parameter events per block
 // and calls process(); register it in Subjects.cpp. configure() runs off the audio path (may allocate); process() runs
@@ -47,6 +58,16 @@ std::unique_ptr<Subject> makeSubject(std::string_view id);
 std::vector<std::string_view> subjectIds();
 
 std::unique_ptr<Subject> makeTrackStripSubject();
+std::unique_ptr<Subject> makeGainTestSubject();
+std::unique_ptr<Subject> makeFxShellSubject();
+std::unique_ptr<Subject> makeFilterSubject(); // fx.filter: MultiModeFilter (FiltSubject.cpp)
+std::unique_ptr<Subject> makeEq2Subject();    // fx.eq2: ParametricEq (FiltSubject.cpp)
+std::unique_ptr<Subject> makeCompressorSubject();
+std::unique_ptr<Subject> makeDuckerSubject();
+std::unique_ptr<Subject> makeEffectSubject();
+std::unique_ptr<Subject> makeOscillatorSubject();
+std::unique_ptr<Subject> makeModSubject();
+std::unique_ptr<Subject> makeDelaySubject();
 std::unique_ptr<Subject> makeRouterSubject();
 std::unique_ptr<Subject> makeHeadphonesSubject();
 std::unique_ptr<Subject> makeDeviceSubject();

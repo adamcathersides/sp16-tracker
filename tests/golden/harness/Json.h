@@ -45,6 +45,17 @@ public:
     const std::string& string() const noexcept { return string_; } // "" when not a string
     std::string string(std::string_view fallback) const { return type_ == Type::String ? string_ : std::string(fallback); }
 
+    // Conversions in the style of the v1 harness's juce::var (the ported subjects use them): a number converts by C++
+    // rules (truncation to int), a bool as 0/1, anything else as 0; str() is the string or "".
+    explicit operator double() const noexcept { return type_ == Type::Number ? number_ : (bool_ ? 1.0 : 0.0); }
+    explicit operator float() const noexcept { return static_cast<float>(static_cast<double>(*this)); }
+    explicit operator int() const noexcept { return static_cast<int>(static_cast<double>(*this)); }
+    explicit operator long long() const noexcept { return static_cast<long long>(static_cast<double>(*this)); }
+    explicit operator bool() const noexcept { return static_cast<double>(*this) != 0.0; }
+    const std::string& str() const noexcept { return string_; }
+    const std::vector<Value>* arrayOrNull() const noexcept { return type_ == Type::Array ? &items_ : nullptr; }
+    const Value* objectOrNull() const noexcept { return type_ == Type::Object ? this : nullptr; }
+
 private:
     friend class Parser;
     Type type_ = Type::Null;

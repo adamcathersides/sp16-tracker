@@ -14,6 +14,16 @@ struct Entry
 };
 constexpr Entry kSubjects[] = {
     {"mixer.track_strip", &makeTrackStripSubject},
+    {"fx.gain_test", &makeGainTestSubject},
+    {"fx.shell", &makeFxShellSubject},
+    {"fx.filter", &makeFilterSubject},
+    {"fx.eq2", &makeEq2Subject},
+    {"fx.compressor", &makeCompressorSubject},
+    {"fx.ducker", &makeDuckerSubject},
+    {"fx.effect", &makeEffectSubject},
+    {"fx.oscillator", &makeOscillatorSubject},
+    {"fx.mod", &makeModSubject},
+    {"fx.delay", &makeDelaySubject},
     {"routing.router", &makeRouterSubject},
     {"routing.headphones", &makeHeadphonesSubject},
     {"routing.device", &makeDeviceSubject},
