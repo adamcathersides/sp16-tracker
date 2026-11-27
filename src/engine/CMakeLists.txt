@@ -19,6 +19,12 @@ app_module(engine
         notes/TrackSettings.cpp
         sources/SampleInstrument.cpp
         sources/SourceBank.cpp
+        seq/ArrangementPlan.cpp
+        seq/Arranger.cpp
+        seq/ChainPlayer.cpp
+        seq/PatternBuilder.cpp
+        seq/ScenePatternSwitcher.cpp
+        seq/Sequencer.cpp
         sources/ThruSource.cpp
         transport/Transport.cpp
         voice/InterpKernels.cpp
