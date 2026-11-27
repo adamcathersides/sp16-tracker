@@ -1,6 +1,7 @@
 #include "platform/linux/LinuxPlatform.h"
 
 #include "platform/shared/Settings.h"
+#include "platform/shared/linux/display/EglSurface.h"
 
 #include <algorithm>
 
@@ -24,8 +25,8 @@ hal::DisplayMode X11Display::mode() const noexcept
 
 base::Result<std::unique_ptr<hal::RenderSurface>> X11Display::createSurface(hal::RenderBackend backend)
 {
-    if (backend != hal::RenderBackend::Soft)
-        return base::Result<std::unique_ptr<hal::RenderSurface>>::failure("GLES2 on the desktop arrives with P7L");
+    if (backend == hal::RenderBackend::Gles2)
+        return shared::linux_gl::makeEglSurface(window_, shared::linux_gl::kMesa);
     return shared::linux_x11::makeX11SoftSurface(window_);
 }
 

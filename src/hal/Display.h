@@ -4,6 +4,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "hal/Gles2.h"
 
 #include <cstdint>
 #include <memory>
@@ -53,8 +54,9 @@ public:
     virtual Size size() const noexcept = 0;
     // Soft: the buffer to draw the next frame into (valid until present()).
     virtual FrameBuffer* backBuffer() noexcept { return nullptr; }
-    // Gles2: make the context current on the calling (render) thread.
+    // Gles2: make the context current on the calling (render) thread, and the entry points to draw with.
     virtual bool makeCurrent() noexcept { return false; }
+    virtual const Gles2Api* gles() const noexcept { return nullptr; }
     // Shows the frame. `damage` lists the changed areas (empty = everything). Waits for vsync where the platform does.
     virtual void present(std::span<const Rect> damage) = 0;
 };

@@ -16,6 +16,7 @@ struct LoopOptions
 {
     double runSeconds = 0.0; // 0 = until asked to quit
     double frameHz = 60.0;
+    hal::RenderBackend backend = hal::RenderBackend::Soft;
 };
 
 struct LoopResult
@@ -40,6 +41,7 @@ public:
 
 private:
     void drawFrame(std::uint64_t frame);
+    void drawGles(std::uint64_t frame);
 
     hal::Platform& platform_;
     LoopOptions options_;

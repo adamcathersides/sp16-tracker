@@ -11,20 +11,53 @@ Loop::Loop(hal::Platform& platform, LoopOptions options, base::os::TerminationRe
 {
     if (auto* d = platform_.display())
     {
-        if (auto s = d->createSurface(hal::RenderBackend::Soft))
+        auto s = d->createSurface(options_.backend);
+        if (! s && options_.backend != hal::RenderBackend::Soft)
+        {
+            APP_LOG_WARN("loop", "GLES2: %s (%s) — using the software renderer", s.error().message.c_str(),
+                         s.error().detail.c_str());
+            s = d->createSurface(hal::RenderBackend::Soft);
+        }
+        if (s)
             surface_ = std::move(s.value());
         else
             APP_LOG_ERROR("loop", "no render surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
+        if (surface_ && surface_->backend() == hal::RenderBackend::Gles2)
+            if (const auto* gl = surface_->gles())
+                APP_LOG_INFO("loop", "GLES2: %s, %s", reinterpret_cast<const char*>(gl->getString(hal::gl::kRenderer)),
+                             reinterpret_cast<const char*>(gl->getString(hal::gl::kVersion)));
         options_.frameHz = d->mode().refreshHz > 0 ? d->mode().refreshHz : options_.frameHz;
     }
 }
 
 Loop::~Loop() = default;
 
+// The same frame through GLES2: two scissored clears.
+void Loop::drawGles(std::uint64_t frame)
+{
+    const auto* gl = surface_->gles();
+    const auto size = surface_->size();
+    const int barX = static_cast<int>((frame * 4) % static_cast<std::uint64_t>(size.width > 0 ? size.width : 1));
+    gl->viewport(0, 0, size.width, size.height);
+    gl->disable(hal::gl::kScissorTest);
+    gl->clearColor(0x14 / 255.0f, 0x14 / 255.0f, 0x18 / 255.0f, 1.0f);
+    gl->clear(hal::gl::kColorBufferBit);
+    gl->enable(hal::gl::kScissorTest);
+    gl->scissor(barX, 0, 80, 6); // GL's origin is the bottom-left corner
+    gl->clearColor(0xE0 / 255.0f, 0x5A / 255.0f, 0x1E / 255.0f, 1.0f);
+    gl->clear(hal::gl::kColorBufferBit);
+    surface_->present({});
+}
+
 void Loop::drawFrame(std::uint64_t frame)
 {
     if (! surface_)
         return;
+    if (surface_->backend() == hal::RenderBackend::Gles2)
+    {
+        drawGles(frame);
+        return;
+    }
     auto* fb = surface_->backBuffer();
     if (fb == nullptr || fb->pixels == nullptr)
         return;

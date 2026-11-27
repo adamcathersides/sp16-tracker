@@ -85,6 +85,7 @@ const char* usage() noexcept
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  list_audio=1          print the audio devices and quit\n"
            "  console=1             developer console on standard input (type help)\n"
+           "  render=soft|gles2     the renderer (default soft)\n"
            "  realtime=off          no real-time scheduling\n"
            "  thread_map=<spec>     override thread placement (role:cores@prio,...)\n"
            "  log_level=debug|info|warn|error\n"
