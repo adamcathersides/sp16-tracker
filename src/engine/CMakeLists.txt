@@ -10,4 +10,15 @@ app_module(engine
         mix/OutputRouter.cpp
         mix/OutputRouterStage.cpp
         mix/StripKernels.cpp
-    DEPS app::fx app::model app::dsp app::base)
+        voice/InterpKernels.cpp
+        voice/Interpolators.cpp
+        voice/PlaybackParams.cpp
+        voice/PreviewVoice.cpp
+        voice/SliceMap.cpp
+        voice/TrackVoice.cpp
+        voice/VoiceHead.cpp
+        voice/stretch/StretcherBank.cpp
+        voice/stretch/StretchGovernor.cpp
+        voice/stretch/StretchMode.cpp
+        voice/stretch/VoiceStretch.cpp
+    DEPS app::fx app::params app::model app::dsp app::base)
