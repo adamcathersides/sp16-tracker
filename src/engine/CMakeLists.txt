@@ -2,6 +2,7 @@
 # mixer and outputs. Includes base, dsp, fx, model (read-only PODs through the SceneImage) and params (ids).
 app_module(engine
     SOURCES
+        Engine.cpp
         fx/FxModel.cpp
         fx/FxSlotBank.cpp
         mix/HeadphoneRouter.cpp

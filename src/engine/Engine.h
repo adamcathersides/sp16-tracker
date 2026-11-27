@@ -1,0 +1,206 @@
+// The engine (plan §5.1): every stage of the block in its fixed order, behind a period adapter.
+//
+//   process(io)       the device callback (audio thread): any period 1…kMaxPeriod frames, cut into 64-frame engine
+//                     blocks. Inputs are one block late (a block reads the 64 input frames the device delivered before
+//                     it: the latency the sampler compensates, SMP-027); outputs have no extra latency when the period is
+//                     a multiple of 64, otherwise the remainder of a block waits for the next callback.
+//   processBlock()    one engine block, steps 1–14 (one function per step in Engine.cpp):
+//      1 drain        the bridge's messages and swaps (drainHook; engine/bridge wires it)
+//      2 inputs       BlockBuffers::inputs ← the previous device block; SamplingStage::input (limiter, meters,
+//                     the monitored input)
+//      3 MIDI in      (engine/midi_rt, P4 later)
+//      4 sync         (engine/midi_rt clock follower / PRO DJ LINK, later)
+//      5 transport    TransportStage; ChainPlayer / Arranger; ScenePatternSwitcher (PATTERN QUANTIZE)
+//      6 producers    live sampling boundaries, Sequencer, PerfStage (ratchets), Ribbon REPEAT, live pads →
+//                     NoteRouter::process (choke, mute, scale, transpose → the sources)
+//      7 modulation   LFO, MotionPlayer, Ribbon contributions, the FX step locks, ModMatrix::applyBlock
+//      8 MIDI out     (later)
+//      9 tracks       FxSlotBank::beginBlock + hooks; TrackSlots (source → FX1 → FX2 → strip), fork-join
+//     10 send         Mixer::processSend
+//     11 master       the input monitor, the metronome click (aux), Mixer::processMaster
+//     12 outputs      OutputRouterStage::process (MAIN, OUT 3-4/5-6/7-8, PHONES / cue)
+//     13 taps         OutputRouterStage::output (trim, mute-all), SamplingStage::capture (ring)
+//     14 publish      events (EngineEvent queue), feeds (later)
+//
+// Threads: the constructor, prepare() and the stage set-up on the message thread before the audio starts; process()
+// on the audio thread; the fork-join helper (optional) runs ForkJoin::workerLoop() on its own thread.
+#pragma once
+
+#include "base/rt/SpscQueue.h"
+#include "engine/BlockBuffers.h"
+#include "engine/BlockContext.h"
+#include "engine/EngineEvent.h"
+#include "engine/Topology.h"
+#include "engine/fx/FxSlotBank.h"
+#include "engine/mix/Mixer.h"
+#include "engine/mix/OutputRouterStage.h"
+#include "engine/mix/TrackSlot.h"
+#include "engine/mod/LfoStage.h"
+#include "engine/mod/ModMatrix.h"
+#include "engine/mod/MotionPlayer.h"
+#include "engine/mod/Ribbon.h"
+#include "engine/notes/NoteRouter.h"
+#include "engine/parallel/ForkJoin.h"
+#include "engine/seq/Arranger.h"
+#include "engine/seq/ChainPlayer.h"
+#include "engine/seq/PerfStage.h"
+#include "engine/seq/ScenePatternSwitcher.h"
+#include "engine/seq/Sequencer.h"
+#include "engine/sources/SourceBank.h"
+#include "engine/taps/SamplingStage.h"
+#include "engine/transport/TransportStage.h"
+#include "model/InputCodes.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+
+namespace engine
+{
+// One device callback's buffers: logical channels only (the app maps the device's physical channels).
+//   in[c]   engine input channel c (model/InputCodes.h order), null = absent; numIn ≤ kMaxInputs
+//   out[c]  logical output channel c = OutPort c / 2, side c % 2 (Topology.h order), null = not present
+struct AudioIO
+{
+    const float* const* in = nullptr;
+    int numIn = 0;
+    float* const* out = nullptr;
+    int numOut = 0;
+    int frames = 0;
+};
+
+// The engine's events to the message thread (lossless as long as the UI drains them; a full queue counts drops).
+class EventQueue final : public EventSink
+{
+public:
+    static constexpr std::size_t kCapacity = 1024;
+    bool pushEvent(const EngineEvent& e) noexcept override
+    {
+        if (queue_.push(e))
+            return true;
+        ++dropped_;
+        return false;
+    }
+    bool pop(EngineEvent& e) noexcept { return queue_.pop(e); } // message thread
+    std::uint64_t dropped() const noexcept { return dropped_; }
+
+private:
+    base::rt::SpscQueue<EngineEvent, kCapacity> queue_;
+    std::uint64_t dropped_ = 0;
+};
+
+struct EngineConfig
+{
+    double sampleRate = base::kEngineRate;
+    AudioTopology topology {};
+};
+
+class Engine
+{
+public:
+    static constexpr int kMaxPeriod = 4096;
+    static constexpr int kInputs = model::input::kMaxInputs;
+    static constexpr int kOutputs = 2 * kPorts;
+    using DrainHook = void (*)(void* user, Engine&) noexcept;
+
+    Engine();
+    ~Engine();
+    Engine(const Engine&) = delete;
+    Engine& operator= (const Engine&) = delete;
+
+    // ---- message thread ----
+    void prepare(const EngineConfig& config); // builds and prepares every stage (allocates)
+    void setDrainHook(DrainHook hook, void* user) noexcept
+    {
+        drain_ = hook;
+        drainUser_ = user;
+    }
+    void setForkJoin(parallel::ForkJoin* fj) noexcept { slots_.setForkJoin(fj); } // null = single-threaded
+    double sampleRate() const noexcept { return config_.sampleRate; }
+
+    // ---- audio thread ----
+    void process(const AudioIO& io) noexcept;
+    void processBlock() noexcept; // one engine block (process() calls it; tests may drive it directly)
+
+    // ---- the stages (set-up and the bridge's typed setters run against these; tests inspect them) ----
+    transport::TransportStage& transport() noexcept { return transport_; }
+    seq::ScenePatternSwitcher& switcher() noexcept { return switcher_; }
+    seq::ChainPlayer& chain() noexcept { return chain_; }
+    seq::Arranger& arranger() noexcept { return arranger_; }
+    seq::Sequencer& sequencer() noexcept { return sequencer_; }
+    seq::PerfStage& perf() noexcept { return perf_; }
+    notes::NoteRouter& router() noexcept { return router_; }
+    sources::SourceBank& sources() noexcept { return sources_; }
+    mod::ModMatrix& matrix() noexcept { return matrix_; }
+    mod::LfoStage& lfos() noexcept { return lfos_; }
+    mod::MotionPlayer& motion() noexcept { return motion_; }
+    mod::Ribbon& ribbon() noexcept { return ribbon_; }
+    fxbank::FxSlotBank& fx() noexcept { return fx_; }
+    mix::Mixer& mixer() noexcept { return mixer_; }
+    mix::TrackSlots& tracks() noexcept { return slots_; }
+    mix::OutputRouterStage& outputs() noexcept { return outputs_; }
+    taps::SamplingStage& sampling() noexcept { return sampling_; }
+    EventQueue& events() noexcept { return events_; }
+    const BlockBuffers& buffers() const noexcept { return *b_; }
+    const BlockContext& context() const noexcept { return ctx_; }
+    std::uint64_t blocks() const noexcept { return ctx_.blockIndex; }
+
+    // Plans installed with the chain / arrangement (bridge swaps; null = none).
+    void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
+    void setArrangementPlan(const seq::ArrangementPlan* p) noexcept { arrangementPlan_ = p; }
+
+private:
+    void stepDrain() noexcept;
+    void stepInputs() noexcept;
+    void stepTransport() noexcept;
+    void stepProducers() noexcept;
+    void stepModulation() noexcept;
+    void stepTracks() noexcept;
+    void stepSend() noexcept;
+    void stepMaster() noexcept;
+    void stepOutputs() noexcept;
+    void stepTaps() noexcept;
+    ::fx::ProcessContext fxContext() const noexcept;
+
+    EngineConfig config_ {};
+    DrainHook drain_ = nullptr;
+    void* drainUser_ = nullptr;
+
+    // Stages (declaration order = construction order; the router and the sinks before their users).
+    transport::TransportStage transport_;
+    seq::ScenePatternSwitcher switcher_;
+    seq::ChainPlayer chain_;
+    seq::Arranger arranger_;
+    seq::Sequencer sequencer_;
+    seq::PerfStage perf_;
+    sources::SourceBank sources_;
+    mix::Mixer mixer_;
+    notes::NoteRouter router_;
+    mod::ModMatrix matrix_;
+    mod::LfoStage lfos_;
+    mod::TrackModSink modSink_;
+    mod::MotionPlayer motion_;
+    mod::Ribbon ribbon_;
+    fxbank::FxSlotBank fx_;
+    mix::Hooks hooks_ {};
+    mix::TrackSlots slots_;
+    mix::OutputRouterStage outputs_;
+    taps::SamplingStage sampling_;
+    EventQueue events_;
+    const seq::ChainPlan* chainPlan_ = nullptr;
+    const seq::ArrangementPlan* arrangementPlan_ = nullptr;
+
+    std::unique_ptr<BlockBuffers> b_;
+    BlockContext ctx_ {};
+
+    // The period adapter: the device input of the block being collected and of the previous block (read by the
+    // next engine block), and the output of the last block not yet handed to the device.
+    using Block = std::array<float, kBlockFrames>;
+    std::unique_ptr<std::array<Block, kInputs>> inCollect_, inReady_;
+    std::array<bool, kInputs> inPresentCollect_ {}, inPresentReady_ {};
+    int inFill_ = 0;
+    std::unique_ptr<std::array<Block, kOutputs>> outBlock_;
+    std::array<bool, kOutputs> outValid_ {};
+    int outPos_ = kBlockFrames; // frames of outBlock_ already handed out (kBlockFrames = none left)
+};
+} // namespace engine
