@@ -92,3 +92,109 @@ TEST_CASE("prj sections: 999 default records; other sizes decode but are not the
     CHECK_FALSE(changed.value()[3].isDefault());
     CHECK_FALSE(decodeSections(deflateZlib(std::vector<std::byte>(13), 6)));
 }
+
+namespace
+{
+void put32(std::vector<std::byte>& b, std::size_t at, std::uint32_t v)
+{
+    for (int k = 0; k < 4; ++k)
+        b[at + static_cast<std::size_t>(k)] = static_cast<std::byte>((v >> (8 * k)) & 0xffu);
+}
+
+// A raw blob of `layout` with every record empty, then record (track 2, step 5) programmed: main word m = 0x100 + m,
+// FX word f = 0x200 + f, and v2's discarded words 0xdeadbeef.
+std::vector<std::byte> oldBlob(const StepLayout& l, std::size_t records = 1024)
+{
+    std::vector<std::byte> b(l.recordBytes * records);
+    for (std::size_t k = 0; k < records; ++k)
+    {
+        const auto at = k * l.recordBytes;
+        put32(b, at, static_cast<std::uint32_t>(kEmptyTrigger));
+        put32(b, at + 4, static_cast<std::uint32_t>(kEmptyValue2));
+        put32(b, at + 8, static_cast<std::uint32_t>(kEmptyTypeFlags));
+        for (int w = 0; w < l.mainWordsInFile + kStepFxWords; ++w)
+        {
+            // The empty word of the slot this file word is read into (FX words: slot 23 + f).
+            const int slot = w < l.mainWordsInFile ? w : kLockWords - kStepFxWords + (w - l.mainWordsInFile);
+            put32(b, at + 12 + 4 * static_cast<std::size_t>(w),
+                  w < l.keptMain || w >= l.mainWordsInFile ? LockWord::none(noneIndex(slot)).pack() : 0xdeadbeefu);
+        }
+    }
+    const auto k = recordIndex(5, 2);
+    if (k < records)
+    {
+        const auto at = k * l.recordBytes;
+        put32(b, at, 2);
+        put32(b, at + 4, 5);
+        put32(b, at + 8, 15);
+        for (int m = 0; m < l.mainWordsInFile; ++m)
+            put32(b, at + 12 + 4 * static_cast<std::size_t>(m),
+                  m < l.keptMain ? 0x100u + static_cast<std::uint32_t>(m) : 0xdeadbeefu);
+        for (int f = 0; f < kStepFxWords; ++f)
+            put32(b, at + 12 + 4 * static_cast<std::size_t>(l.mainWordsInFile + f), 0x200u + static_cast<std::uint32_t>(f));
+    }
+    return b;
+}
+} // namespace
+
+TEST_CASE("prj steps: the three StepData layouts read into the version 3 form", "[services][interop]")
+{
+    for (const auto& l : kStepLayouts)
+    {
+        INFO("version " << l.version);
+        StepReadInfo info;
+        auto r = readSteps(deflateZlib(oldBlob(l), kInnerLevel), l.version, &info);
+        REQUIRE(r);
+        CHECK(info.bytes == l.blobBytes());
+        CHECK(info.missingRecords == 0);
+        const auto& rec = r.value()[recordIndex(5, 2)];
+        CHECK(rec.namesPosition(5, 2));
+        for (int s = 0; s < kLockWords - kStepFxWords; ++s)
+            CHECK(rec.slots[static_cast<std::size_t>(s)] ==
+                  (s < l.keptMain ? LockWord::unpack(0x100u + static_cast<std::uint32_t>(s))
+                                  : LockWord::none(noneIndex(s)))); // slots the version lacks stay empty
+        for (int f = 0; f < kStepFxWords; ++f)
+            CHECK(rec.slots[static_cast<std::size_t>(kLockWords - kStepFxWords + f)] ==
+                  LockWord::unpack(0x200u + static_cast<std::uint32_t>(f)));
+        CHECK(r.value()[0] == StepRecord::emptyRecord());
+    }
+    CHECK(kStepLayouts[0].blobBytes() == 114688u);
+    CHECK(kStepLayouts[1].blobBytes() == 188416u);
+    CHECK(kStepLayouts[2].blobBytes() == kStepsBytes);
+    CHECK_FALSE(readSteps(deflateZlib(oldBlob(kStepLayouts[2]), kInnerLevel), 4));
+    CHECK_FALSE(readSteps(asBytes("not zlib"), 3));
+}
+
+TEST_CASE("prj steps: short blobs, bad tracks and checkValidity as the firmware does", "[services][interop]")
+{
+    const auto& v1 = kStepLayouts[0];
+    StepReadInfo info;
+    // Only the first 200 records: the rest stay empty, no error.
+    auto shortRead = readSteps(deflateZlib(oldBlob(v1, 200), kInnerLevel), 1, &info);
+    REQUIRE(shortRead);
+    CHECK(info.missingRecords == 1024 - 200);
+    CHECK(shortRead.value()[recordIndex(5, 2)].programmed()); // record 133 was read
+
+    // A track field outside −127..15 ends the pattern at that record.
+    auto bad = oldBlob(v1);
+    put32(bad, 10 * v1.recordBytes, 99);
+    auto stopped = readSteps(deflateZlib(bad, kInnerLevel), 1, &info);
+    REQUIRE(stopped);
+    CHECK(info.stoppedAt == 10);
+    CHECK_FALSE(stopped.value()[recordIndex(5, 2)].programmed()); // after record 10: never read
+
+    // Steps > 63 and unknown flags are reset; tracks −127..15 pass.
+    auto clamp = oldBlob(kStepLayouts[2]);
+    const auto at = recordIndex(5, 2) * kRecordBytes;
+    put32(clamp, at + 4, 70);
+    put32(clamp, at + 8, 3);
+    auto c = readSteps(deflateZlib(clamp, kInnerLevel), 3, &info);
+    REQUIRE(c);
+    CHECK(info.clampedSteps == 1);
+    CHECK(info.clampedFlags == 1);
+    CHECK(c.value()[recordIndex(5, 2)].value2 == kEmptyValue2);
+    CHECK(c.value()[recordIndex(5, 2)].typeFlags == kEmptyTypeFlags);
+    StepRecord r = StepRecord::emptyRecord();
+    r.typeFlags = 11;
+    CHECK_FALSE(checkValidity(r));
+}
