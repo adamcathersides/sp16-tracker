@@ -60,6 +60,13 @@ public:
 
     // Saved: the current state is clean.
     void checkpoint() noexcept { history_.checkpoint(); }
+    // The document differs from its bundle without an edit (an autosave copy restored at start-up, a failed save):
+    // dirty, with these chunks to write.
+    void markModified(const DirtyChunks& chunks) noexcept
+    {
+        history_.touch();
+        chunks_.merge(chunks);
+    }
     bool dirty() const noexcept { return history_.dirty(); }
     // The bundle chunks changed since the last call (autosave and save write only these).
     DirtyChunks takeDirtyChunks() noexcept;

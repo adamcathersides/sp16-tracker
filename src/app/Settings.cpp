@@ -90,6 +90,10 @@ const char* usage() noexcept
            "  realtime=off          no real-time scheduling\n"
            "  thread_map=<spec>     override thread placement (role:cores@prio,...)\n"
            "  log_level=debug|info|warn|error\n"
+           "  resume=0              start with a new project instead of the last one\n"
+           "  autosave=0            no autosave copies (System/autosave)\n"
+           "  autosave_interval=<s> autosave after s seconds of unsaved changes (default 60)\n"
+           "  document=0            no project at all (no files written)\n"
            "  headless: display=offscreen, clock=virtual, data_root=<dir>\n";
 }
 } // namespace app

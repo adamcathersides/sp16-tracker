@@ -1,6 +1,7 @@
 #include "app/Bootstrap.h"
 
 #include "app/DevConsole.h"
+#include "app/Document.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
@@ -9,6 +10,7 @@
 #include "base/os/Os.h"
 #include "base/os/Signals.h"
 #include "base/os/Thread.h"
+#include "base/os/Time.h"
 #include "base/simd/F32x4.h"
 
 #include <charconv>
@@ -164,6 +166,22 @@ int run(hal::PlatformSettings settings)
         if (auto r = panel->start(nullptr); ! r)
             APP_LOG_WARN("input", "panel: %s", r.error().message.c_str());
 
+    // The document: the last project (resume), autosave, the save at shutdown.
+    std::unique_ptr<Document> document;
+    if (get(settings, "document", "1") != "0" && ! paths.data.empty())
+    {
+        Document::Config dc;
+        dc.dataDir = paths.data;
+        dc.resume = get(settings, "resume", "1") != "0";
+        dc.autosave = get(settings, "autosave", "1") != "0";
+        dc.autosaveIdleMs = getNumber(settings, "autosave_interval", 60.0) * 1000.0;
+        dc.threads = &map;
+        document = std::make_unique<Document>(std::move(dc));
+        const auto nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+        for (const auto& line : document->start(nowMs))
+            APP_LOG_INFO("doc", "%s", line.c_str());
+    }
+
     crashContext = "running";
     LoopOptions loopOptions;
     loopOptions.runSeconds = getNumber(settings, "run_seconds", 0.0);
@@ -193,22 +211,38 @@ int run(hal::PlatformSettings settings)
         return out;
     });
     console.add("midi", "list the MIDI ports", [&](std::string_view) { return describeMidi(platform); });
+    console.add("doc", "the open project", [&](std::string_view) {
+        return document ? document->describe() : std::string("no document\n");
+    });
+    console.add("save", "save the project", [&](std::string_view) {
+        if (! document)
+            return std::string("no document\n");
+        const auto r = document->save();
+        return r ? "saved " + document->bundle().string() + "\n" : r.error().message + "\n";
+    });
     console.add("threads", "the thread map in use", [&](std::string_view) { return map.describe() + "\n"; });
     console.add("log", "log <debug|info|warn|error>: set the log level", [&](std::string_view level) {
         log.setLevel(levelFrom(std::string(level)));
         return std::string("ok\n");
     });
-    if (get(settings, "console") == "1")
-    {
+    const bool consoleOn = get(settings, "console") == "1";
+    if (consoleOn)
         if (auto r = console.start(map); ! r)
             APP_LOG_WARN("console", "%s", r.error().message.c_str());
-        else
-            loop.setFrameHook([&] { console.poll(); });
-    }
+    loop.setFrameHook(
+        [&]
+        {
+            if (consoleOn)
+                console.poll();
+            if (document)
+                document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
+        });
 
     const auto result = loop.run();
     console.stop();
     crashContext = "shut-down";
+    if (document)
+        document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
 
     if (auto* panel = platform.panel())
         panel->stop();
