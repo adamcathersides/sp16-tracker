@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 
 #if ! defined(APP_SIMD_SCALAR) && (defined(__ARM_NEON) || defined(__ARM_NEON__))
  #include <arm_neon.h>
@@ -466,6 +467,32 @@ APP_ALWAYS_INLINE F32x4 toFloat(I32x4 a) noexcept // exact for |x| ≤ 2^24, els
     F32x4 r;
     for (int i = 0; i < 4; ++i)
         r.v[i] = static_cast<float>(a.v[i]);
+    return r;
+#endif
+}
+
+// The bits of each lane, unchanged (vreinterpretq, _mm_castps_si128; memcpy on the plain backend).
+APP_ALWAYS_INLINE I32x4 bitsOf(F32x4 a) noexcept
+{
+#if APP_SIMD_NEON
+    return {vreinterpretq_s32_f32(a.v)};
+#elif APP_SIMD_SSE2
+    return {_mm_castps_si128(a.v)};
+#else
+    I32x4 r;
+    std::memcpy(r.v, a.v, sizeof r.v);
+    return r;
+#endif
+}
+APP_ALWAYS_INLINE F32x4 fromBits(I32x4 a) noexcept
+{
+#if APP_SIMD_NEON
+    return {vreinterpretq_f32_s32(a.v)};
+#elif APP_SIMD_SSE2
+    return {_mm_castsi128_ps(a.v)};
+#else
+    F32x4 r;
+    std::memcpy(r.v, a.v, sizeof r.v);
     return r;
 #endif
 }
