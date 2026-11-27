@@ -1,6 +1,10 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "base",
@@ -63,18 +67,66 @@
         "CMAKE_BUILD_TYPE": "Release",
         "APP_BUILD_TESTS": "OFF"
       }
+    },
+    {
+      "name": "armel-headless",
+      "inherits": "base",
+      "displayName": "The unit's ABI (armel, glibc 2.13) without the unit: headless + tests, run under qemu-arm (tools/armel-check.sh)",
+      "toolchainFile": "${sourceDir}/toolchain/cross.cmake",
+      "cacheVariables": {
+        "APP_PLATFORM": "headless",
+        "CMAKE_BUILD_TYPE": "Release",
+        "APP_BUILD_TESTS": "ON"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "linux-gcc", "configurePreset": "linux-gcc" },
-    { "name": "linux-clang", "configurePreset": "linux-clang" },
-    { "name": "linux-release", "configurePreset": "linux-release" },
-    { "name": "headless", "configurePreset": "headless" },
-    { "name": "unit-armel", "configurePreset": "unit-armel" }
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc"
+    },
+    {
+      "name": "linux-clang",
+      "configurePreset": "linux-clang"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless"
+    },
+    {
+      "name": "unit-armel",
+      "configurePreset": "unit-armel"
+    },
+    {
+      "name": "armel-headless",
+      "configurePreset": "armel-headless"
+    }
   ],
   "testPresets": [
-    { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
-    { "name": "linux-clang", "configurePreset": "linux-clang", "output": { "outputOnFailure": true } },
-    { "name": "headless", "configurePreset": "headless", "output": { "outputOnFailure": true } }
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang",
+      "configurePreset": "linux-clang",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
   ]
 }

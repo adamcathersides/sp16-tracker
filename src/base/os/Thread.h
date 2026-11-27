@@ -66,6 +66,7 @@ void setCurrentThreadName(const char* name) noexcept;
 std::uint64_t currentThreadId() noexcept;
 // Widens the calling thread's core mask to every online core (the unit's boot scripts leave us on core 0 only).
 bool widenCurrentAffinity() noexcept;
-// Highest real-time priority this process may use (RLIMIT_RTPRIO, root = 98); 0 = none.
+// Highest real-time priority this process can use: 98 with CAP_SYS_NICE, else RLIMIT_RTPRIO, and 0 when a probe
+// shows the system refuses real-time scheduling anyway (containers, cgroups). Computed once.
 int realtimePriorityLimit() noexcept;
 } // namespace base::os

@@ -8,6 +8,13 @@ include(Catch)
 set(APP_TEST_ARTIFACTS ${CMAKE_BINARY_DIR}/artifacts)
 file(MAKE_DIRECTORY ${APP_TEST_ARTIFACTS})
 
+# Cross builds (the unit) cannot run the test binaries at build time: list them when ctest runs (on the device, or
+# through CMAKE_CROSSCOMPILING_EMULATOR such as qemu-arm).
+set(APP_DISCOVERY_MODE POST_BUILD)
+if(CMAKE_CROSSCOMPILING)
+    set(APP_DISCOVERY_MODE PRE_TEST)
+endif()
+
 # ENV: environment entries for the tests (e.g. ASAN_OPTIONS for tests that load GPU drivers, which leak by design).
 function(app_unit_tests module)
     cmake_parse_arguments(T "" "" "DEPS;ENV" ${ARGN})
@@ -23,9 +30,11 @@ function(app_unit_tests module)
                                                  APP_ARTIFACT_DIR="${APP_TEST_ARTIFACTS}")
     app_target_defaults(${target})
     if(T_ENV)
-        catch_discover_tests(${target} TEST_PREFIX "${module}: " PROPERTIES LABELS "unit:${module}" ENVIRONMENT "${T_ENV}")
+        catch_discover_tests(${target} TEST_PREFIX "${module}: " DISCOVERY_MODE ${APP_DISCOVERY_MODE}
+                             PROPERTIES LABELS "unit:${module}" ENVIRONMENT "${T_ENV}")
     else()
-        catch_discover_tests(${target} TEST_PREFIX "${module}: " PROPERTIES LABELS "unit:${module}")
+        catch_discover_tests(${target} TEST_PREFIX "${module}: " DISCOVERY_MODE ${APP_DISCOVERY_MODE}
+                             PROPERTIES LABELS "unit:${module}")
     endif()
 endfunction()
 

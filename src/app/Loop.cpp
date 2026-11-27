@@ -36,6 +36,8 @@ Loop::~Loop() = default;
 void Loop::drawGles(std::uint64_t frame)
 {
     const auto* gl = surface_->gles();
+    if (gl == nullptr)
+        return;
     const auto size = surface_->size();
     const int barX = static_cast<int>((frame * 4) % static_cast<std::uint64_t>(size.width > 0 ? size.width : 1));
     gl->viewport(0, 0, size.width, size.height);
@@ -66,7 +68,9 @@ void Loop::drawFrame(std::uint64_t frame)
     const int barX = static_cast<int>((frame * 4) % static_cast<std::uint64_t>(w > 0 ? w : 1));
     for (int y = 0; y < h; ++y)
     {
-        auto* row = reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(fb->pixels) + y * fb->strideBytes);
+        // Rows are 4-byte aligned (stride = width × 4): the void* step says so (-Wcast-align on ARM).
+        auto* row = static_cast<std::uint32_t*>(static_cast<void*>(static_cast<std::uint8_t*>(fb->pixels) +
+                                                                      y * fb->strideBytes));
         if (fb->format == hal::PixelFormat::Xrgb8888)
             for (int x = 0; x < w; ++x)
                 row[x] = (y >= h - 6 && x >= barX && x < barX + 80) ? 0x00E05A1Eu : 0x00141418u;
