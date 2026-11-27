@@ -3,21 +3,21 @@
 # checks that no binary needs a glibc symbol newer than 2.13, and runs every unit test and a 1 s boot under qemu-arm
 # with the sysroot's own glibc. The kernel is the host's, so kernel-version specifics (3.0.101) are not covered.
 #
-#   tools/armel-check.sh [toolchain image]      default: sp16-toolchain:gcc11-egl
+#   tools/armel-check.sh [toolchain image]      default: sp16-toolchain:v2-gcc13
 set -euo pipefail
-image=${1:-sp16-toolchain:gcc11-egl}
+image=${1:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/.." && pwd)
 docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/armel-headless" EXIT
   cmake --preset armel-headless >/dev/null
   cmake --build --preset armel-headless
   sh toolchain/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake]
-  command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; }
+  command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; } # images before v2
   status=0
   for t in build/armel-headless/tests/tests_*; do
     case "$t" in *.cmake) continue;; esac
     printf "%-48s " "$t"
-    qemu-arm -L /opt/sp16/sysroot "$t" >/tmp/out.txt 2>&1 && tail -1 /tmp/out.txt || { status=1; cat /tmp/out.txt; }
+    qemu-arm -L /opt/sp16/sysroot "$t" >/tmp/out.txt 2>&1 && grep -E "^(All tests passed|test cases:)" /tmp/out.txt || { status=1; cat /tmp/out.txt; }
   done
   qemu-arm -L /opt/sp16/sysroot build/armel-headless/src/app/freesp16 --run_seconds=1 --audio_device=null | tail -1
   exit $status'
