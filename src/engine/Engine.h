@@ -154,6 +154,8 @@ public:
     void activateScene(int s) noexcept;
     int currentScene() const noexcept { return b_->timing.scene; }
     // Live edits of the mirror (scene s, track t): applied to the stage when s is current.
+    // setSample adopts one reference of `buffer` (the poster retained it) and releases the one it held (RT-safe: the
+    // pool frees at refs 0, never the audio thread); the engine's destructor releases what is left.
     void setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept;
     void setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept;
     void setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept;
@@ -168,6 +170,18 @@ public:
         return samples_[static_cast<std::size_t>(s & (kScenes - 1))][static_cast<std::size_t>(t & (kTracks - 1))];
     }
     const fxbank::FxSlotState& fxScene(int s) const noexcept { return fxScenes_[static_cast<std::size_t>(s & (kScenes - 1))]; }
+    // FX edits of scene s: the scene's snapshot follows, the bank too when s is current (FX-004: FX are per scene).
+    void setFxType(int s, int slot, int type) noexcept;
+    void setFxBypass(int s, int slot, bool on) noexcept;
+    void setFxKnob(int s, int slot, int type, int k, float v01) noexcept;
+    void setFxOption(int s, int slot, int type, int which, int v) noexcept;
+    void setFxMode(int s, int mode) noexcept;
+    // project.ribbon.pitchBottom / Top (cents): the ribbon takes both at once.
+    void setRibbonPitch(bool top, int cents) noexcept
+    {
+        (top ? ribbonTop_ : ribbonBottom_) = cents;
+        ribbon_.setPitchRange(ribbonBottom_, ribbonTop_);
+    }
 
     // Plans installed with the chain / arrangement (bridge swaps; null = none).
     void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
@@ -221,6 +235,7 @@ private:
     std::unique_ptr<std::array<fxbank::FxSlotState, kScenes>> fxScenesStore_;
     std::array<fxbank::FxSlotState, kScenes>& fxScenes_;
     std::uint16_t installedScenes_ = 0;
+    int ribbonBottom_ = -200, ribbonTop_ = 200; // model::RibbonSettings defaults
 
     std::unique_ptr<BlockBuffers> b_;
     BlockContext ctx_ {};

@@ -1,0 +1,136 @@
+// The typed messages from the message thread to the engine (plan §4.4, §5.1 step 1): one tagged union through one
+// SPSC queue (engine/bridge/EngineBridge), drained at the block start in post order. They replace v1's string-keyed
+// onParam scans: a parameter is its ParamId and its Scope, dispatched by one switch (ParamApply).
+//
+//   ParamMsg     a catalogue parameter (params/catalogue.def) of a scope: value in parameter units
+//   LfoDestMsg   a track LFO's destination (the model stores a key; the domain resolves it to a ParamId)
+//   TransportCmd PLAY / STOP / PAUSE / tempo / locate
+//   SwitchMsg    scene / pattern requests and the switcher's settings
+//   FxMsg        an FX slot edit of a scene (type, bypass, knob, option)
+//   ControlMsg   the rest of the engine's live settings (pad mode, metronome, sampling, ribbon, …)
+//   InstallMsg   an object swap: the engine takes the pointer at the block start and retires the old one (≥ 2 blocks
+//                grace) through the bridge's retire queue, or releases a sample reference
+//
+// Trivially copyable, ≤ 32 bytes; no allocation anywhere.
+#pragma once
+
+#include "base/Types.h"
+#include "engine/BlockContext.h"
+#include "params/Params.h"
+
+#include <cstdint>
+#include <type_traits>
+#include <variant>
+
+namespace engine::bridge
+{
+struct ParamMsg
+{
+    params::ParamId id {};
+    base::Scope scope {};
+    float value = 0.0f;
+};
+
+struct LfoDestMsg
+{
+    base::Scope scope {};
+    std::int32_t dest = -1; // a params::ParamId, −1 = none
+};
+
+enum class SwitchOp : std::uint8_t
+{
+    Request,         // scene, pattern; flag = apply the scene BPM (SCN-004 ASK answered "yes")
+    RequestAtPassEnd,
+    Cancel,
+    Queue,           // value = a scene.queue value
+    Switchable,      // flag
+    Unit,            // value = model::QuantizeUnit
+    Continue,        // flag
+    FollowSceneBpm,  // flag
+    SongMode,        // flag (project.playArrangement)
+};
+
+struct SwitchMsg
+{
+    SwitchOp op {};
+    std::uint8_t scene = 0, pattern = 0;
+    bool flag = false;
+    float value = 0.0f;
+};
+
+enum class FxOp : std::uint8_t { Type, Bypass, Knob, Option };
+
+struct FxMsg
+{
+    FxOp op {};
+    std::uint8_t scene = 0, slot = 0;
+    std::int8_t type = -1;
+    std::uint8_t index = 0; // knob k / option index
+    float value = 0.0f;     // knob 0–1, option value, bypass ≥ 0.5
+};
+
+enum class ControlId : std::uint8_t
+{
+    PadMode,          // value = notes::PadMode
+    SelectedTrack,    // a = track
+    Shift,            // flag
+    Erase,            // a = track, flag = held (SEQ-046)
+    RecordArm,        // flag
+    Metronome,        // flag
+    MetronomeVolume,  // value
+    Nudge,            // value = −1 / 0 / +1
+    NudgeAmount,      // value = percent
+    LfoSyncTable,     // value = model::lfo::SyncTable
+    OutputTrim,       // value 0–1023 (MIX-060)
+    MasterLimiter,    // flag
+    Monitor,          // flag
+    MainKnob,         // value 0–1023
+    FxQuirkProfile,   // value = mask
+    FxMeteredSlot,    // value = slot (−1 none)
+    FxRestartLfos,    // flag
+    RibbonMode,       // value = mod::RibbonMode
+    RibbonHold,       // flag
+    RibbonApplyTo,    // value = mod::RibbonApplyTo
+    RibbonStrip,      // value = position, flag = contact
+    SamplingSource,   // value = input code
+    SamplingThreshold,
+    SamplingLength,   // bars
+    SamplingPreRoll,  // ms
+    SamplingQuantize,
+    SamplingLatency,  // frames
+    SamplingScreen,   // flag
+    SamplingRec,      // flag = on, a = scene, b = track
+    SamplingDrop,     // a = scene, b = track
+    Count
+};
+
+struct ControlMsg
+{
+    ControlId id {};
+    std::uint8_t a = 0, b = 0;
+    bool flag = false;
+    float value = 0.0f;
+};
+
+enum class InstallKind : std::uint8_t
+{
+    Scene,       // scene::SceneImage (copied into the mirror, then retired)
+    Pattern,     // seq::PatternData of (scene, index = pattern)
+    Motion,      // mod::MotionSet of (scene, index = pattern)
+    Sample,      // voice::SampleBuffer of (scene, index = track): a retained reference the engine adopts
+    CaptureHub,  // base::capture::CaptureHub (refcounted; destroy = its release)
+    Chain,       // seq::ChainPlan
+    Arrangement, // seq::ArrangementPlan
+};
+
+struct InstallMsg
+{
+    InstallKind kind {};
+    std::uint8_t scene = 0, index = 0;
+    const void* object = nullptr;
+    void (*destroy)(const void*) noexcept = nullptr; // frees `object` off the audio thread (null for samples)
+};
+
+using EngineMsg = std::variant<ParamMsg, LfoDestMsg, TransportCmd, SwitchMsg, FxMsg, ControlMsg, InstallMsg>;
+static_assert(std::is_trivially_copyable_v<EngineMsg>);
+} // namespace engine::bridge

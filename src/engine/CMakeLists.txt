@@ -5,6 +5,8 @@ app_module(engine
         Engine.cpp
         fx/FxModel.cpp
         scene/SceneImage.cpp
+        bridge/EngineBridge.cpp
+        bridge/ParamApply.cpp
         fx/FxSlotBank.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp

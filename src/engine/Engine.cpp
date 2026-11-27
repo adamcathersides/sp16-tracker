@@ -1,5 +1,8 @@
 #include "engine/Engine.h"
 
+#include "dsp/SampleBuffer.h"
+#include "fx/FxMode.h"
+
 #include "engine/seq/FxLocks.h"
 #include "fx/EffectRegistry.h"
 
@@ -18,7 +21,16 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
     outBlock_ = std::make_unique<std::array<Block, kOutputs>>(); // rt-ok: constructor
 }
 
-Engine::~Engine() = default;
+Engine::~Engine()
+{
+    for (auto& sc : samples_)
+        for (auto*& b : sc)
+        {
+            if (b != nullptr)
+                dsp::release(b);
+            b = nullptr;
+        }
+}
 
 void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (allocates)
 {
@@ -123,9 +135,83 @@ void Engine::setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept
 {
     s &= kScenes - 1;
     t &= kTracks - 1;
-    samples_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = buffer;
+    auto& slot = samples_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
+    const voice::SampleBuffer* old = slot;
+    slot = buffer;
     if (s == currentScene())
-        sources_.sample(t).setSample(buffer);
+        sources_.sample(t).setSample(buffer); // the voice retains its own reference
+    if (old != nullptr)
+        dsp::release(old);
+}
+
+namespace
+{
+bool validFxSlot(int slot) noexcept { return slot >= 0 && slot < fxbank::kFxSlots; }
+} // namespace
+
+void Engine::setFxType(int s, int slot, int type) noexcept
+{
+    if (! validFxSlot(slot))
+        return;
+    s &= kScenes - 1;
+    auto& st = fxScenes_[static_cast<std::size_t>(s)].slot[static_cast<std::size_t>(slot)];
+    if (st.type != type)
+    {
+        st.type = static_cast<std::int8_t>(type < 0 ? -1 : type);
+        st.optionMask = 0; // the old type's options do not apply to the new one
+        for (auto& v : st.params)
+            v = 0.0f;
+        if (type >= 0)
+            for (int k = 0; k < base::kKnobs; ++k)
+                st.params[k] = fx_.stored(slot, type, k); // the bank's stored values of that type (FX-006)
+    }
+    if (s == currentScene())
+        fx_.setType(slot, type);
+}
+
+void Engine::setFxBypass(int s, int slot, bool on) noexcept
+{
+    if (! validFxSlot(slot))
+        return;
+    s &= kScenes - 1;
+    fxScenes_[static_cast<std::size_t>(s)].slot[static_cast<std::size_t>(slot)].bypass = on ? 1 : 0;
+    if (s == currentScene())
+        fx_.setBypass(slot, on);
+}
+
+void Engine::setFxKnob(int s, int slot, int type, int k, float v01) noexcept
+{
+    if (! validFxSlot(slot) || k < 0 || k >= base::kKnobs)
+        return;
+    s &= kScenes - 1;
+    auto& st = fxScenes_[static_cast<std::size_t>(s)].slot[static_cast<std::size_t>(slot)];
+    if (st.type == type)
+        st.params[k] = v01 < 0.0f ? 0.0f : (v01 > 1.0f ? 1.0f : v01);
+    if (s == currentScene())
+        fx_.setKnob(slot, type, k, v01);
+}
+
+void Engine::setFxOption(int s, int slot, int type, int which, int v) noexcept
+{
+    if (! validFxSlot(slot) || which < 0 || which >= fxbank::kSlotOptions)
+        return;
+    s &= kScenes - 1;
+    auto& st = fxScenes_[static_cast<std::size_t>(s)].slot[static_cast<std::size_t>(slot)];
+    if (st.type == type)
+    {
+        st.options[which] = static_cast<std::int16_t>(v);
+        st.optionMask = static_cast<std::uint8_t>(st.optionMask | 1u << which);
+    }
+    if (s == currentScene())
+        fx_.setOption(slot, type, which, v);
+}
+
+void Engine::setFxMode(int s, int mode) noexcept
+{
+    s &= kScenes - 1;
+    fxScenes_[static_cast<std::size_t>(s)].fxMode = static_cast<std::uint8_t>(mode);
+    if (s == currentScene())
+        fx_.setFxMode(::fx::fxModeFromValue(mode));
 }
 
 void Engine::setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept
