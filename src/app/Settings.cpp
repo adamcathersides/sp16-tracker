@@ -80,6 +80,7 @@ const char* usage() noexcept
            "  audio_device=<id>     null | offline | file:<out.wav> | a device id from --list_audio\n"
            "  audio_rate=<hz>       44100 (default)\n"
            "  audio_period=<frames> 256 (default)\n"
+           "  audio_inputs=<n>      input channels to open (default 0; -1 = all)\n"
            "  test_tone=<hz>        play a sine on MAIN (diagnostics; 0 = silence)\n"
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  list_audio=1          print the audio devices and quit\n"

@@ -1,4 +1,6 @@
-#include "platform/common/display/X11Window.h"
+#include "platform/shared/linux/display/X11Window.h"
+
+#include "base/os/Time.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -7,17 +9,13 @@
 #include <poll.h>
 #include <sys/socket.h>
 
-#include <chrono>
-#include <cstdlib>
 #include <cstring>
 #include <span>
 #include <vector>
 
-namespace platform::common
+namespace platform::shared::linux_x11
 {
-using ui::PixelPresenter;
-
-struct X11Window
+struct X11Window::Impl
 {
     Display* dpy = nullptr;
     Window win = 0;
@@ -26,12 +24,28 @@ struct X11Window
     Visual* visual = nullptr;
     Atom wmDelete = 0;        // managed windows: WM_DELETE_WINDOW
     bool fullPresent = false; // set after an Expose: the next present sends the whole frame
-    ~X11Window()
+    ~Impl()
     {
         if (dpy != nullptr)
+        {
+            if (gc != nullptr)
+                XFreeGC(dpy, gc);
+            if (win != 0)
+                XDestroyWindow(dpy, win);
             XCloseDisplay(dpy);
+        }
     }
 };
+
+X11Window::X11Window(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+X11Window::~X11Window() = default;
+
+hal::Size X11Window::size() const noexcept { return {impl_->w, impl_->h}; }
+void* X11Window::nativeDisplay() const noexcept { return impl_->dpy; }
+unsigned long X11Window::nativeWindow() const noexcept { return impl_->win; }
+unsigned long X11Window::wmDeleteAtom() const noexcept { return impl_->wmDelete; }
+int X11Window::connectionHandle() const noexcept { return ConnectionNumber(impl_->dpy); }
+void X11Window::requestFullPresent() noexcept { impl_->fullPresent = true; }
 
 bool x11ScreenSize(int& w, int& h)
 {
@@ -50,9 +64,9 @@ namespace
 // later re-sends the whole frame anyway). Other events stay queued for the input reader.
 void waitMapped(Display* dpy, Window win)
 {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    const auto deadline = base::os::monotonicNs() + 2'000'000'000;
     XEvent ev;
-    while (std::chrono::steady_clock::now() < deadline)
+    while (base::os::monotonicNs() < deadline)
     {
         if (XCheckTypedWindowEvent(dpy, win, MapNotify, &ev))
             return;
@@ -62,23 +76,14 @@ void waitMapped(Display* dpy, Window win)
 }
 } // namespace
 
-std::shared_ptr<X11Window> openX11Window(bool inputOnly, std::string& error)
+base::Result<std::unique_ptr<X11Window>> X11Window::open(const X11WindowOptions& o)
 {
-    X11WindowOptions o;
-    o.inputOnly = inputOnly;
-    return openX11Window(o, error);
-}
-
-std::shared_ptr<X11Window> openX11Window(const X11WindowOptions& o, std::string& error)
-{
+    using R = base::Result<std::unique_ptr<X11Window>>;
     const bool inputOnly = o.inputOnly;
-    auto x = std::make_shared<X11Window>();
+    auto x = std::make_unique<Impl>();
     x->dpy = XOpenDisplay(nullptr);
     if (x->dpy == nullptr)
-    {
-        error = "XOpenDisplay failed (DISPLAY not set or server unreachable)";
-        return nullptr;
-    }
+        return R::failure("No X display", "XOpenDisplay failed (DISPLAY not set or server unreachable)");
     // A TCP display (the emulator's Xvfb; DISPLAY=host:n) must not hold small requests back: with Nagle on, a partial
     // XPutImage + XSync waits for the server's delayed ACK (~40 ms per frame). Harmless on a Unix socket (it fails).
     {
@@ -97,8 +102,8 @@ std::shared_ptr<X11Window> openX11Window(const X11WindowOptions& o, std::string&
             x->w = o.width, x->h = o.height;
         XSetWindowAttributes a;
         std::memset(&a, 0, sizeof a);
-        a.event_mask = KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask
-                     | ExposureMask | StructureNotifyMask | FocusChangeMask;
+        a.event_mask = KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask |
+                       ExposureMask | StructureNotifyMask | FocusChangeMask;
         a.background_pixmap = None; // X never paints over a frame
         x->win = XCreateWindow(x->dpy, root, 0, 0, static_cast<unsigned>(x->w), static_cast<unsigned>(x->h), 0,
                                inputOnly ? 0 : x->depth, inputOnly ? InputOnly : InputOutput,
@@ -124,14 +129,14 @@ std::shared_ptr<X11Window> openX11Window(const X11WindowOptions& o, std::string&
             x->gc = XCreateGC(x->dpy, x->win, 0, nullptr);
         XSync(x->dpy, False);
         waitMapped(x->dpy, x->win);
-        return x;
+        return std::unique_ptr<X11Window>(new X11Window(std::move(x)));
     }
 
     XSetWindowAttributes a;
     std::memset(&a, 0, sizeof a);
     a.override_redirect = True; // no window manager on the device
     a.event_mask = ButtonPressMask | ButtonReleaseMask | ButtonMotionMask;
-    a.background_pixmap = None; // X never paints over a frame
+    a.background_pixmap = None;
     if (inputOnly)
         x->win = XCreateWindow(x->dpy, root, 0, 0, static_cast<unsigned>(x->w), static_cast<unsigned>(x->h), 0, 0,
                                InputOnly, CopyFromParent, CWOverrideRedirect | CWEventMask, &a);
@@ -149,150 +154,105 @@ std::shared_ptr<X11Window> openX11Window(const X11WindowOptions& o, std::string&
     if (! inputOnly)
         x->gc = XCreateGC(x->dpy, x->win, 0, nullptr);
     XSync(x->dpy, False);
-    return x;
+    return std::unique_ptr<X11Window>(new X11Window(std::move(x)));
 }
 
-void x11Size(const X11Window& x, int& w, int& h)
-{
-    w = x.w;
-    h = x.h;
-}
-
-// Native window handles for the GLES backend (EGL x11 flavour).
-void* x11Display(const X11Window& x)
-{
-    return x.dpy;
-}
-unsigned long x11Drawable(const X11Window& x)
-{
-    return x.win;
-}
-unsigned long x11WmDeleteAtom(const X11Window& x)
-{
-    return x.wmDelete;
-}
-void x11RequestFullPresent(X11Window& x) noexcept
-{
-    x.fullPresent = true;
-}
-
-namespace
-{
-class X11Presenter final : public PixelPresenter
+class X11SoftSurface final : public hal::RenderSurface
 {
 public:
-    explicit X11Presenter(std::shared_ptr<X11Window> x) : x_(std::move(x)) {}
-    ~X11Presenter() override
+    explicit X11SoftSurface(X11Window& w) : x_(*w.impl_) {}
+    ~X11SoftSurface() override
     {
         if (image_ != nullptr)
         {
-            // The pixels are never Xlib's: buffer_ (zero-copy) or imageWords_ (RGB565, the device's 16-bit X server)
-            // own them. Left set, XDestroyImage would free() imageWords_ and its destructor would free it again (a
-            // SIGSEGV on the device: the 750 KB block is mmapped, so the second free reads an unmapped header).
+            // The pixels are never Xlib's: buffer_ (zero-copy) or imageWords_ (RGB565) own them. Left set,
+            // XDestroyImage would free() them and the vector would free them again.
             image_->data = nullptr;
             XDestroyImage(image_);
         }
     }
 
-    bool init(std::string& error)
+    base::Result<void> init()
     {
-        buffer_.assign(static_cast<std::size_t>(x_->w) * static_cast<std::size_t>(x_->h), 0u);
-        const int bpp = x_->depth > 16 ? 32 : 16;
-        imageWords_.resize(static_cast<std::size_t>(x_->w) * static_cast<std::size_t>(x_->h) *
+        buffer_.assign(static_cast<std::size_t>(x_.w) * static_cast<std::size_t>(x_.h), 0u);
+        const int bpp = x_.depth > 16 ? 32 : 16;
+        imageWords_.resize(static_cast<std::size_t>(x_.w) * static_cast<std::size_t>(x_.h) *
                                static_cast<std::size_t>(bpp / 8) / 4 +
                            1);
-        imageBytes_ = reinterpret_cast<char*>(imageWords_.data());
-        image_ = XCreateImage(x_->dpy, x_->visual, static_cast<unsigned>(x_->depth), ZPixmap, 0, imageBytes_,
-                              static_cast<unsigned>(x_->w), static_cast<unsigned>(x_->h), bpp, 0);
+        image_ = XCreateImage(x_.dpy, x_.visual, static_cast<unsigned>(x_.depth), ZPixmap, 0,
+                              reinterpret_cast<char*>(imageWords_.data()), static_cast<unsigned>(x_.w),
+                              static_cast<unsigned>(x_.h), bpp, 0);
         if (image_ == nullptr)
-        {
-            error = "XCreateImage failed";
-            return false;
-        }
-        const std::uint16_t probe = 1;
-        const bool hostLsb = *reinterpret_cast<const std::uint8_t*>(&probe) == 1;
-        direct_ = image_->bits_per_pixel == 32 && x_->visual->red_mask == 0xFF0000 &&
-                  x_->visual->green_mask == 0xFF00 && x_->visual->blue_mask == 0xFF &&
-                  (image_->byte_order == LSBFirst) == hostLsb && image_->bytes_per_line == x_->w * 4;
-        rgb565_ = image_->bits_per_pixel == 16 && x_->visual->red_mask == 0xF800 && x_->visual->green_mask == 0x07E0 &&
-                  x_->visual->blue_mask == 0x001F && (image_->byte_order == LSBFirst) == hostLsb;
+            return base::Result<void>::failure("Cannot create the window image", "XCreateImage failed");
+        const bool hostLsb = true; // base/Compiler.h: every target is little-endian
+        direct_ = image_->bits_per_pixel == 32 && x_.visual->red_mask == 0xFF0000 && x_.visual->green_mask == 0xFF00 &&
+                  x_.visual->blue_mask == 0xFF && (image_->byte_order == LSBFirst) == hostLsb &&
+                  image_->bytes_per_line == x_.w * 4;
+        rgb565_ = image_->bits_per_pixel == 16 && x_.visual->red_mask == 0xF800 && x_.visual->green_mask == 0x07E0 &&
+                  x_.visual->blue_mask == 0x001F && (image_->byte_order == LSBFirst) == hostLsb;
         if (direct_)
-            image_->data = reinterpret_cast<char*>(buffer_.data()); // the rasteriser draws straight into the XImage
+            image_->data = reinterpret_cast<char*>(buffer_.data()); // the GUI draws straight into the XImage
         if (! direct_ && ! rgb565_)
-        {
-            error = "unsupported X visual (depth " + std::to_string(x_->depth) + ")";
-            return false;
-        }
-        return true;
+            return base::Result<void>::failure("Unsupported X visual", "depth " + std::to_string(x_.depth));
+        fb_.pixels = buffer_.data();
+        fb_.strideBytes = x_.w * 4;
+        fb_.size = {x_.w, x_.h};
+        fb_.format = hal::PixelFormat::Xrgb8888;
+        return {};
     }
 
-    int width() const noexcept override { return x_->w; }
-    int height() const noexcept override { return x_->h; }
-    std::uint32_t* pixels() noexcept override { return buffer_.data(); }
-    int stridePixels() const noexcept override { return x_->w; }
+    hal::RenderBackend backend() const noexcept override { return hal::RenderBackend::Soft; }
+    hal::Size size() const noexcept override { return {x_.w, x_.h}; }
+    hal::FrameBuffer* backBuffer() noexcept override { return &fb_; }
 
-    bool present() override
+    void present(std::span<const hal::Rect> damage) override
     {
-        const ui::IRect all{0, 0, x_->w, x_->h};
-        return presentRects({&all, 1});
-    }
-
-    // Damage: only the changed rects are converted (RGB565) and sent (one XPutImage each), then one XSync.
-    bool presentRects(std::span<const ui::IRect> rects) override
-    {
-        if (x_->fullPresent) // an Expose (managed window) lost the window's content: send the whole frame
+        const hal::Rect all {0, 0, x_.w, x_.h};
+        if (damage.empty() || x_.fullPresent) // an Expose lost the window's content: send the whole frame
         {
-            x_->fullPresent = false;
-            const ui::IRect all{0, 0, x_->w, x_->h};
-            return presentRects({&all, 1});
+            x_.fullPresent = false;
+            damage = {&all, 1};
         }
-        for (const auto& r0 : rects)
+        for (const auto& d : damage)
         {
-            const ui::IRect r = ui::intersect(r0, {0, 0, x_->w, x_->h});
-            if (r.empty())
+            const int x0 = d.x < 0 ? 0 : d.x, y0 = d.y < 0 ? 0 : d.y;
+            const int x1 = d.x + d.width > x_.w ? x_.w : d.x + d.width;
+            const int y1 = d.y + d.height > x_.h ? x_.h : d.y + d.height;
+            if (x1 <= x0 || y1 <= y0)
                 continue;
             if (rgb565_)
             {
                 auto* dst = reinterpret_cast<std::uint16_t*>(imageWords_.data());
-                for (int y = r.y0; y < r.y1; ++y)
-                    for (int x = r.x0; x < r.x1; ++x)
+                for (int y = y0; y < y1; ++y)
+                    for (int x = x0; x < x1; ++x)
                     {
-                        const std::size_t i =
-                            static_cast<std::size_t>(y) * static_cast<std::size_t>(x_->w) + static_cast<std::size_t>(x);
+                        const auto i = static_cast<std::size_t>(y) * static_cast<std::size_t>(x_.w) +
+                                       static_cast<std::size_t>(x);
                         const std::uint32_t p = buffer_[i];
                         dst[i] =
                             static_cast<std::uint16_t>(((p >> 8) & 0xF800) | ((p >> 5) & 0x07E0) | ((p >> 3) & 0x001F));
                     }
             }
-            XPutImage(x_->dpy, x_->win, x_->gc, image_, r.x0, r.y0, r.x0, r.y0, static_cast<unsigned>(r.x1 - r.x0),
-                      static_cast<unsigned>(r.y1 - r.y0));
+            XPutImage(x_.dpy, x_.win, x_.gc, image_, x0, y0, x0, y0, static_cast<unsigned>(x1 - x0),
+                      static_cast<unsigned>(y1 - y0));
         }
-        XSync(x_->dpy, False);
-        return true;
-    }
-
-    std::string describe() const override
-    {
-        return "x11 " + std::to_string(x_->w) + "x" + std::to_string(x_->h) + " depth " + std::to_string(x_->depth) +
-               (direct_ ? " (XImage zero-copy, XPutImage of the damaged rects + XSync)"
-                        : " (RGB565 convert, XPutImage of the damaged rects + XSync)");
+        XSync(x_.dpy, False);
     }
 
 private:
-    std::shared_ptr<X11Window> x_;
+    X11Window::Impl& x_;
     std::vector<std::uint32_t> buffer_;
     std::vector<std::uint32_t> imageWords_; // 32-bit aligned backing store of the XImage
-    char* imageBytes_ = nullptr;
     XImage* image_ = nullptr;
     bool direct_ = false, rgb565_ = false;
+    hal::FrameBuffer fb_;
 };
-} // namespace
 
-std::unique_ptr<PixelPresenter> makeX11Presenter(std::shared_ptr<X11Window> x, std::string& error)
+base::Result<std::unique_ptr<hal::RenderSurface>> makeX11SoftSurface(X11Window& window)
 {
-    auto p = std::make_unique<X11Presenter>(std::move(x));
-    if (! p->init(error))
-        return nullptr;
-    return p;
+    auto s = std::make_unique<X11SoftSurface>(window);
+    if (auto r = s->init(); ! r)
+        return r.error();
+    return std::unique_ptr<hal::RenderSurface>(std::move(s));
 }
-} // namespace platform::common
+} // namespace platform::shared::linux_x11

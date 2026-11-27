@@ -1,0 +1,80 @@
+// The Linux desktop platform (APP_PLATFORM=linux, plan §13.2). P1 scope: an X11 window with the software surface,
+// keyboard + mouse as panel and touch, ALSA output (the sound server's "default" or any card) and the software
+// devices. P7L completes it: JACK, the multi-device hybrid, ALSA sequencer/rawmidi/JACK MIDI, Wayland, GLES2, the
+// virtual panel, udisks, rtkit, hot-plug.
+//
+// Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
+// data_dir=<dir> (default XDG data), realtime=off, thread_map=…
+#pragma once
+
+#include "hal/Platform.h"
+#include "platform/linux/audio/LinuxAudioSystem.h"
+#include "platform/linux/input/X11Input.h"
+#include "platform/shared/input/QueuedPanel.h"
+#include "platform/shared/input/QueuedTouch.h"
+#include "platform/shared/linux/display/X11Window.h"
+#include "platform/shared/midi/LoopbackMidi.h"
+#include "platform/shared/system/BasicStorage.h"
+#include "platform/shared/system/DesktopTuning.h"
+
+#include <memory>
+
+namespace platform::linux_desktop
+{
+class X11Display final : public hal::Display
+{
+public:
+    X11Display(shared::linux_x11::X11Window& window, int scale) : window_(window), scale_(scale) {}
+    hal::DisplayMode mode() const noexcept override;
+    base::Result<std::unique_ptr<hal::RenderSurface>> createSurface(hal::RenderBackend backend) override;
+
+private:
+    shared::linux_x11::X11Window& window_;
+    int scale_;
+};
+
+class LinuxPlatform final : public hal::Platform
+{
+public:
+    explicit LinuxPlatform(const hal::PlatformSettings& settings);
+    ~LinuxPlatform() override;
+    // Opens the window (unless display=none). A missing X server is not fatal: the program runs without a screen.
+    void openWindow();
+
+    std::string_view id() const noexcept override { return "linux"; }
+    std::string describe() const override;
+    hal::Capabilities caps() const noexcept override;
+    const hal::BoardProfile& board() const noexcept override;
+
+    hal::Clock& clock() noexcept override { return clock_; }
+    hal::AudioSystem& audio() noexcept override { return audio_; }
+    hal::MidiSystem& midi() noexcept override { return midi_; }
+    hal::Storage& storage() noexcept override { return storage_; }
+    hal::Power& power() noexcept override { return power_; }
+    hal::Sensors& sensors() noexcept override { return sensors_; }
+    hal::SystemTuning& tuning() noexcept override { return tuning_; }
+    base::threads::ThreadMap& threadMap() noexcept override { return map_; }
+    hal::Display* display() noexcept override { return display_.get(); }
+    hal::TouchInput* touch() noexcept override { return window_ ? &touch_ : nullptr; }
+    hal::Panel* panel() noexcept override { return &panel_; }
+    bool pumpEvents() override { return input_ ? input_->pump() : true; }
+
+private:
+    hal::PlatformSettings settings_;
+    base::threads::ThreadMap map_;
+    hal::SystemClock clock_;
+    LinuxAudioSystem audio_;
+    shared::LoopbackMidiSystem midi_ {0}; // ALSA/JACK MIDI arrive with P7L
+    shared::BasicStorage storage_;
+    hal::Power power_;
+    hal::Sensors sensors_;
+    shared::DesktopTuning tuning_;
+    shared::QueuedPanel panel_;
+    shared::QueuedTouch touch_;
+    std::unique_ptr<shared::linux_x11::X11Window> window_;
+    std::unique_ptr<X11Display> display_;
+    std::unique_ptr<X11Input> input_;
+    std::string windowNote_;
+    int scale_ = 1;
+};
+} // namespace platform::linux_desktop

@@ -1,11 +1,11 @@
-#include "platform/common/audio/AlsaCards.h"
+#include "platform/shared/linux/audio/AlsaCards.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 
-namespace platform::common
+namespace platform::shared::linux_alsa
 {
 namespace
 {
@@ -38,17 +38,16 @@ unsigned toUnsigned(std::string_view s)
     }
     return v;
 }
+} // namespace
 
-std::string readText(const std::string& path)
+std::string readProcText(const std::string& path)
 {
     std::ifstream in(path);
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
-} // namespace
 
 std::string AlsaCard::usbPath() const
 {
-    // "<vendor> <product> at usb-fsl-ehci.0-1.1, high speed"
     const auto at = longName.rfind(" at ");
     if (at == std::string::npos)
         return {};
@@ -89,7 +88,7 @@ std::vector<AlsaCard> parseAlsaCards(std::string_view text)
     return cards;
 }
 
-bool UsbStreamInfo::has(unsigned rate) const noexcept
+bool UsbAltset::has(unsigned rate) const noexcept
 {
     if (continuous && rate >= minRate && rate <= maxRate)
         return true;
@@ -99,40 +98,39 @@ bool UsbStreamInfo::has(unsigned rate) const noexcept
 UsbStream parseUsbStream(std::string_view text)
 {
     UsbStream s;
-    UsbStreamInfo* cur = nullptr;
+    std::vector<UsbAltset>* dir = nullptr;
+    UsbAltset* cur = nullptr;
     while (! text.empty())
     {
         const auto line = trim(nextLine(text));
         if (line == "Playback:")
-            cur = &s.playback;
+            dir = &s.playback, cur = nullptr;
         else if (line == "Capture:")
-            cur = &s.capture;
+            dir = &s.capture, cur = nullptr;
+        else if (dir == nullptr)
+            continue;
+        else if (line.starts_with("Altset"))
+            cur = &dir->emplace_back();
         else if (cur == nullptr)
             continue;
-        else if (line.substr(0, 9) == "Channels:")
-            cur->channels = std::max(cur->channels, toUnsigned(line.substr(9)));
-        else if (line.substr(0, 7) == "Format:")
-        {
-            const std::string f(trim(line.substr(7)));
-            if (std::find(cur->formats.begin(), cur->formats.end(), f) == cur->formats.end())
-                cur->formats.push_back(f);
-        }
-        else if (line.substr(0, 6) == "Rates:")
+        else if (line.starts_with("Channels:"))
+            cur->channels = toUnsigned(line.substr(9));
+        else if (line.starts_with("Format:"))
+            cur->format = std::string(trim(line.substr(7)));
+        else if (line.starts_with("Rates:"))
         {
             auto rest = trim(line.substr(6));
             if (const auto dash = rest.find(" - "); dash != std::string_view::npos) // "8000 - 96000 (continuous)"
             {
-                const unsigned lo = toUnsigned(rest.substr(0, dash)), hi = toUnsigned(rest.substr(dash + 3));
-                cur->minRate = cur->continuous ? std::min(cur->minRate, lo) : lo;
-                cur->maxRate = std::max(cur->maxRate, hi);
+                cur->minRate = toUnsigned(rest.substr(0, dash));
+                cur->maxRate = toUnsigned(rest.substr(dash + 3));
                 cur->continuous = true;
                 continue;
             }
             while (! rest.empty())
             {
                 const auto comma = rest.find(',');
-                if (const unsigned r = toUnsigned(rest.substr(0, comma)); r > 0
-                    && std::find(cur->rates.begin(), cur->rates.end(), r) == cur->rates.end())
+                if (const unsigned r = toUnsigned(rest.substr(0, comma)); r > 0)
                     cur->rates.push_back(r);
                 rest = comma == std::string_view::npos ? std::string_view() : trim(rest.substr(comma + 1));
             }
@@ -141,39 +139,37 @@ UsbStream parseUsbStream(std::string_view text)
     return s;
 }
 
-std::vector<UsbAudioInterface> listUsbAudioInterfaces()
+std::vector<hal::RateLayout> rateLayouts(const UsbStream& stream, std::span<const unsigned> candidates)
 {
-    return listUsbAudioInterfaces(readText("/proc/asound/cards"), readText);
+    auto most = [](const std::vector<UsbAltset>& alts, unsigned rate) {
+        unsigned n = 0;
+        for (const auto& a : alts)
+            if (a.has(rate))
+                n = std::max(n, a.channels);
+        return static_cast<int>(n);
+    };
+    std::vector<hal::RateLayout> out;
+    for (const unsigned rate : candidates)
+    {
+        hal::RateLayout l;
+        l.rate = rate;
+        l.inputChannels = most(stream.capture, rate);
+        l.outputChannels = most(stream.playback, rate);
+        if (l.inputChannels == 0 && l.outputChannels == 0)
+            continue;
+        for (const auto* alts : {&stream.playback, &stream.capture})
+            for (const auto& a : *alts)
+                if (a.has(rate))
+                {
+                    const auto f = a.format == "S16_LE"    ? hal::SampleFormat::S16
+                                   : a.format == "S24_3LE" ? hal::SampleFormat::S24_3LE
+                                   : a.format == "S24_LE"  ? hal::SampleFormat::S24
+                                                           : hal::SampleFormat::S32;
+                    if (std::find(l.formats.begin(), l.formats.end(), f) == l.formats.end())
+                        l.formats.push_back(f);
+                }
+        out.push_back(std::move(l));
+    }
+    return out;
 }
-
-int matchUsbAudioInterface(const std::vector<UsbAudioInterface>& list, std::string_view key, std::string_view path)
-{
-    int found = -1, matches = 0;
-    for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].key() == key)
-        {
-            if (++matches == 1)
-                found = static_cast<int>(i);
-            if (! path.empty() && list[i].path == path)
-                return static_cast<int>(i); // the tie-breaker: the same port as last time
-        }
-    return found;
-}
-
-std::string findUsbAudioDevice(std::string_view text, std::string* cardName)
-{
-    for (const auto& card : parseAlsaCards(text))
-        if (card.usbAudio())
-        {
-            if (cardName != nullptr)
-                *cardName = card.name;
-            return "hw:" + card.id + ",0";
-        }
-    return {};
-}
-
-std::string findUsbAudioDevice(std::string* cardName)
-{
-    return findUsbAudioDevice(readText("/proc/asound/cards"), cardName);
-}
-} // namespace platform::common
+} // namespace platform::shared::linux_alsa

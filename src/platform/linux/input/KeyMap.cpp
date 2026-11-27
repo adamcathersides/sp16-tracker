@@ -1,13 +1,13 @@
 // Default keyboard map (03-ui/control-surface.md UI-120…122). See KeyMap.h.
-#include "platform/host/input/KeyMap.h"
+#include "platform/linux/input/KeyMap.h"
 
 #include <cstring>
 
-namespace platform::host
+namespace platform::linux_desktop
 {
 namespace
 {
-using io::Control;
+using hal::Control;
 
 // Shifted US symbols and capitals → the key position they share (UI-120 maps positions).
 int normalise(int code) noexcept
@@ -27,38 +27,38 @@ Control plainControl(int code) noexcept
 {
     switch (code)
     {
-    case '1': return io::pad(13);
-    case '2': return io::pad(14);
-    case '3': return io::pad(15);
-    case '4': return io::pad(16);
-    case 'q': return io::pad(9);
-    case 'w': return io::pad(10);
-    case 'e': return io::pad(11);
-    case 'r': return io::pad(12);
-    case 'a': return io::pad(5);
-    case 's': return io::pad(6);
-    case 'd': return io::pad(7);
-    case 'f': return io::pad(8);
-    case 'z': return io::pad(1);
-    case 'x': return io::pad(2);
-    case 'c': return io::pad(3);
-    case 'v': return io::pad(4);
-    case '5': return io::step(1);
-    case '6': return io::step(2);
-    case '7': return io::step(3);
-    case '8': return io::step(4);
-    case '9': return io::step(5);
-    case '0': return io::step(6);
-    case '-': return io::step(7);
-    case '=': return io::step(8);
-    case 't': return io::step(9);
-    case 'y': return io::step(10);
-    case 'u': return io::step(11);
-    case 'i': return io::step(12);
-    case 'o': return io::step(13);
-    case 'p': return io::step(14);
-    case '[': return io::step(15);
-    case ']': return io::step(16);
+    case '1': return hal::pad(13);
+    case '2': return hal::pad(14);
+    case '3': return hal::pad(15);
+    case '4': return hal::pad(16);
+    case 'q': return hal::pad(9);
+    case 'w': return hal::pad(10);
+    case 'e': return hal::pad(11);
+    case 'r': return hal::pad(12);
+    case 'a': return hal::pad(5);
+    case 's': return hal::pad(6);
+    case 'd': return hal::pad(7);
+    case 'f': return hal::pad(8);
+    case 'z': return hal::pad(1);
+    case 'x': return hal::pad(2);
+    case 'c': return hal::pad(3);
+    case 'v': return hal::pad(4);
+    case '5': return hal::step(1);
+    case '6': return hal::step(2);
+    case '7': return hal::step(3);
+    case '8': return hal::step(4);
+    case '9': return hal::step(5);
+    case '0': return hal::step(6);
+    case '-': return hal::step(7);
+    case '=': return hal::step(8);
+    case 't': return hal::step(9);
+    case 'y': return hal::step(10);
+    case 'u': return hal::step(11);
+    case 'i': return hal::step(12);
+    case 'o': return hal::step(13);
+    case 'p': return hal::step(14);
+    case '[': return hal::step(15);
+    case ']': return hal::step(16);
     case ' ': return Control::Play;
     case 'b': return Control::Stop;
     case 'g': return Control::Rec;
@@ -104,36 +104,48 @@ Control commandControl(int code, unsigned mods) noexcept
 }
 } // namespace
 
-void KeyMap::press(int code, Control c, std::int16_t value, double t, std::vector<io::ControlEvent>& out)
+void KeyMap::press(int code, Control c, std::int16_t value, std::int64_t t, std::vector<hal::ControlEvent>& out)
 {
     if (heldCount_ < static_cast<int>(held_.size()))
         held_[static_cast<std::size_t>(heldCount_++)] = {code, c};
-    out.push_back({io::ControlEvent::Kind::Press, c, value, io::kSourceKeyboard, t});
+    out.push_back({hal::ControlEvent::Kind::Press, c, value, hal::kSourceKeyboard, t});
 }
 
-void KeyMap::turn(Control c, int detents, bool fine, double t, std::vector<io::ControlEvent>& out)
+void KeyMap::turn(Control c, int detents, bool fine, std::int64_t t, std::vector<hal::ControlEvent>& out)
 {
-    using Kind = io::ControlEvent::Kind;
+    using Kind = hal::ControlEvent::Kind;
     const bool wrap = fine && ! shift_;
     if (wrap)
-        out.push_back({Kind::Press, Control::Shift, 0, io::kSourceKeyboard, t});
-    out.push_back({Kind::Turn, c, static_cast<std::int16_t>(detents), io::kSourceKeyboard, t});
+        out.push_back({Kind::Press, Control::Shift, 0, hal::kSourceKeyboard, t});
+    out.push_back({Kind::Turn, c, static_cast<std::int16_t>(detents), hal::kSourceKeyboard, t});
     if (wrap)
-        out.push_back({Kind::Release, Control::Shift, 0, io::kSourceKeyboard, t});
+        out.push_back({Kind::Release, Control::Shift, 0, hal::kSourceKeyboard, t});
 }
 
-void KeyMap::modifiers(unsigned mods, double t, std::vector<io::ControlEvent>& out)
+void KeyMap::releaseAll(std::int64_t t, std::vector<hal::ControlEvent>& out)
+{
+    while (heldCount_ > 0)
+        out.push_back({hal::ControlEvent::Kind::Release, held_[static_cast<std::size_t>(--heldCount_)].control, 0,
+                       hal::kSourceKeyboard, t});
+    accent_ = false;
+    if (shift_)
+    {
+        shift_ = false;
+        out.push_back({hal::ControlEvent::Kind::Release, Control::Shift, 0, hal::kSourceKeyboard, t});
+    }
+}
+
+void KeyMap::modifiers(unsigned mods, std::int64_t t, std::vector<hal::ControlEvent>& out)
 {
     const bool shift = (mods & kModShift) != 0;
     if (shift == shift_)
         return;
     shift_ = shift;
-    out.push_back({shift ? io::ControlEvent::Kind::Press : io::ControlEvent::Kind::Release, Control::Shift, 0,
-                   io::kSourceKeyboard, t});
+    out.push_back({shift ? hal::ControlEvent::Kind::Press : hal::ControlEvent::Kind::Release, Control::Shift, 0,
+                   hal::kSourceKeyboard, t});
 }
 
-bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engine::TriggerSink* triggers,
-                 std::vector<io::ControlEvent>& out)
+bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t, std::vector<hal::ControlEvent>& out)
 {
     code = normalise(code);
     modifiers(mods, t, out);
@@ -148,13 +160,13 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engi
             h = held_[static_cast<std::size_t>(--heldCount_)];
             if (c == Control::ExtAccent)
                 accent_ = false;
-            out.push_back({io::ControlEvent::Kind::Release, c, 0, io::kSourceKeyboard, t});
+            out.push_back({hal::ControlEvent::Kind::Release, c, 0, hal::kSourceKeyboard, t});
             return true;
         }
         return false;
     }
 
-    if (remap_ != nullptr && ! repeat && ! textMode_ && remap_->offer(code, mods))
+    if (resolver_ != nullptr && ! repeat && ! textMode_ && resolver_->offer(code, mods))
         return true; // KEYBOARD MAP's capture, Ctrl + \ (virtual panel)
 
     // Text popup open (UI-122): only Esc and Return keep their meaning.
@@ -173,7 +185,7 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engi
     // Encoders: repeats allowed (a held arrow keeps turning).
     if (code == kKeyUp || code == kKeyDown)
     {
-        turn(io::knob(column_), code == kKeyUp ? 1 : -1, (mods & kModAlt) != 0, t, out);
+        turn(hal::knob(column_), code == kKeyUp ? 1 : -1, (mods & kModAlt) != 0, t, out);
         return true;
     }
     if (code == kKeyLeft || code == kKeyRight)
@@ -195,8 +207,8 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engi
     Control c = (mods & kModCmd) != 0 ? commandControl(code, mods)
               : (mods & kModCtrl) != 0 ? Control::Count
                                        : plainControl(code);
-    if (remap_ != nullptr && io::controllers::keyClass(mods) >= 0) // the user's key map
-        c = remap_->resolve(code, io::controllers::keyClass(mods), c);
+    if (resolver_ != nullptr) // the user's key map
+        c = resolver_->resolve(code, mods, c);
     if (c == Control::Count)
         return false;
     if (repeat)
@@ -204,12 +216,9 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engi
     for (int i = 0; i < heldCount_; ++i)
         if (held_[static_cast<std::size_t>(i)].code == code)
             return true; // already down (a repeat that did not say so)
-    if (io::isPad(c))
+    if (hal::isPad(c))
     {
         const int velocity = accent_ ? 127 : velocity_;
-        if (triggers != nullptr) // UI-118
-            triggers->push({static_cast<std::uint8_t>(io::indexOf(c) - 1), static_cast<std::uint8_t>(velocity), 60,
-                            static_cast<std::int8_t>(io::indexOf(c) - 1)});
         press(code, c, static_cast<std::int16_t>(velocity), t, out);
         return true;
     }
@@ -218,4 +227,4 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, double t, engi
     press(code, c, 0, t, out);
     return true;
 }
-} // namespace platform::host
+} // namespace platform::linux_desktop

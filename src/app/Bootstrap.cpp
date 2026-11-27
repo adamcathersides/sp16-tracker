@@ -123,7 +123,7 @@ int run(hal::PlatformSettings settings)
     request.rate = getNumber(settings, "audio_rate", 44100.0);
     request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", -1));
+    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0)); // inputs (a microphone) only when asked
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
     TestTone tone(getNumber(settings, "test_tone", 0.0));
     std::unique_ptr<hal::AudioDevice> audio;

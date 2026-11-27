@@ -1,17 +1,15 @@
-// The USB audio interface listing (platform/common/audio/AlsaCards.h: /proc/asound/cards, cardN/usbid, cardN/stream0)
-// and the sample formats of its PCMs (PcmFormat.h; technical review §1: S24_LE ≠ S32_LE).
-#if defined(__linux__)
-#include "platform/common/audio/AlsaCards.h"
-#include "platform/common/audio/PcmFormat.h"
+// The sound card listing and USB stream parsing (platform/shared/linux/audio/AlsaCards.h) and the PCM sample formats
+// (platform/shared/audio/PcmFormat.h; S24_LE ≠ S32_LE). Ported from v1 tests/unit/platform/test_usb_audio_cards.
+#include "platform/shared/audio/PcmFormat.h"
+#include "platform/shared/linux/audio/AlsaCards.h"
 
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
+#include <catch_amalgamated.hpp>
 
 #include <cstdint>
-#include <map>
 #include <string>
 
-using namespace platform::common;
+using namespace platform::shared;
+using namespace platform::shared::linux_alsa;
 
 namespace
 {
@@ -68,7 +66,25 @@ const std::string kCodecStream = "Burr-Brown from TI USB Audio CODEC at usb-fsl-
                                  "    Rates: 8000 - 48000 (continuous)\n";
 } // namespace
 
-TEST_CASE("usb.audio: the card listing keeps each card's long name and USB path", "[platform][usb-audio]")
+namespace
+{
+// An interface whose channel count depends on the rate (the AudioFuse pattern: fewer channels at 176.4/192 kHz).
+const std::string kFuseStream = "Arturia AudioFuse at usb-0000:00:14.0-2, high speed : USB Audio\n"
+                                "\n"
+                                "Playback:\n"
+                                "  Interface 1\n"
+                                "    Altset 1\n"
+                                "    Format: S24_3LE\n"
+                                "    Channels: 14\n"
+                                "    Rates: 44100, 48000, 88200, 96000\n"
+                                "  Interface 1\n"
+                                "    Altset 2\n"
+                                "    Format: S24_3LE\n"
+                                "    Channels: 10\n"
+                                "    Rates: 176400, 192000\n";
+} // namespace
+
+TEST_CASE("alsa cards: the listing keeps each card's id, long name and USB path")
 {
     const auto cards = parseAlsaCards(kCards);
     REQUIRE(cards.size() == 5);
@@ -78,58 +94,52 @@ TEST_CASE("usb.audio: the card listing keeps each card's long name and USB path"
     CHECK(cards[0].usbPath().empty());
     CHECK_FALSE(cards[3].usbAudio()); // the unit's own USB MIDI gadget is not an audio interface
     CHECK(cards[4].id == "USB_1");
+    CHECK(parseAlsaCards("").empty());
 }
 
-TEST_CASE("usb.audio: stream0 gives the channel counts and rates of each direction", "[platform][usb-audio]")
+TEST_CASE("alsa cards: stream0 keeps every altsetting")
 {
     const auto s = parseUsbStream(kScarlettStream);
-    CHECK(s.playback.channels == 6);
-    CHECK(s.capture.channels == 10);
-    CHECK(s.playback.has(44100));
-    CHECK_FALSE(s.playback.has(32000));
-    CHECK(s.playback.formats == std::vector<std::string> {"S32_LE"});
+    REQUIRE(s.playback.size() == 1);
+    REQUIRE(s.capture.size() == 1);
+    CHECK(s.playback[0].channels == 6);
+    CHECK(s.capture[0].channels == 10);
+    CHECK(s.playback[0].format == "S32_LE");
+    CHECK(s.playback[0].has(44100));
+    CHECK_FALSE(s.playback[0].has(32000));
 
     const auto c = parseUsbStream(kCodecStream);
-    CHECK(c.capture.channels == 2); // the widest altsetting
-    CHECK(c.capture.continuous);
-    CHECK(c.capture.has(44100));
-    CHECK_FALSE(c.playback.has(44100)); // 32 / 48 kHz only: usable in HYBRID only (plan D1)
-    CHECK(parseUsbStream("").playback.channels == 0);
+    REQUIRE(c.capture.size() == 2);
+    CHECK(c.capture[1].channels == 2);
+    CHECK(c.capture[1].continuous);
+    CHECK(c.capture[1].has(44100));
+    CHECK_FALSE(c.playback[0].has(44100));
+    CHECK(parseUsbStream("").playback.empty());
 }
 
-TEST_CASE("usb.audio: the interfaces of the listing, identified by name + usbid", "[platform][usb-audio]")
+TEST_CASE("alsa cards: rate layouts follow the altsettings per rate")
 {
-    const std::map<std::string, std::string> files = {
-        {"/proc/asound/card2/usbid", "1235:8213\n"},    {"/proc/asound/card2/stream0", kScarlettStream},
-        {"/proc/asound/card4/usbid", "08bb:2902\n"},    {"/proc/asound/card4/stream0", kCodecStream}};
-    const auto read = [&](const std::string& path) {
-        const auto it = files.find(path);
-        return it == files.end() ? std::string() : it->second;
-    };
-    const auto list = listUsbAudioInterfaces(kCards, read);
-    REQUIRE(list.size() == 2);
-    CHECK(list[0].name == "Scarlett 8i6 USB");
-    CHECK(list[0].pcm() == "hw:USB,0");
-    CHECK(list[0].usbid == "1235:8213");
-    CHECK(list[0].inputs == 10);
-    CHECK(list[0].outputs == 6);
-    CHECK(list[0].rate44k);
-    CHECK(list[0].key() == "Scarlett 8i6 USB|1235:8213");
-    CHECK(list[1].pcm() == "hw:USB_1,0");
-    CHECK_FALSE(list[1].rate44k);
+    const auto fuse = rateLayouts(parseUsbStream(kFuseStream), kCandidateRates);
+    REQUIRE(fuse.size() == 6);
+    CHECK(fuse[0].rate == 44100);
+    CHECK(fuse[0].outputChannels == 14);
+    CHECK(fuse[3].outputChannels == 14);
+    CHECK(fuse[4].rate == 176400);
+    CHECK(fuse[4].outputChannels == 10);
+    CHECK(fuse[5].outputChannels == 10);
+    CHECK(fuse[0].inputChannels == 0);
+    CHECK(fuse[0].formats == std::vector<hal::SampleFormat> {hal::SampleFormat::S24_3LE});
 
-    CHECK(matchUsbAudioInterface(list, "Scarlett 8i6 USB|1235:8213") == 0);
-    CHECK(matchUsbAudioInterface(list, "Scarlett 8i6 USB|1235:8214") == -1); // another model of the same name
-    CHECK(matchUsbAudioInterface(list, "USB Audio CODEC|08bb:2902", "usb-fsl-ehci.0-1.2") == 1); // another hub port
-    auto twins = list;
-    twins[1] = twins[0];
-    twins[1].id = "USB_1";
-    twins[1].path = "usb-fsl-ehci.0-1.3";
-    CHECK(matchUsbAudioInterface(twins, twins[0].key(), "usb-fsl-ehci.0-1.3") == 1); // the path breaks the tie
-    CHECK(matchUsbAudioInterface(twins, twins[0].key()) == 0);
+    const auto codec = rateLayouts(parseUsbStream(kCodecStream), kCandidateRates);
+    REQUIRE(codec.size() == 2); // 44.1 kHz (capture only) and 48 kHz
+    CHECK(codec[0].rate == 44100);
+    CHECK(codec[0].outputChannels == 0);
+    CHECK(codec[0].inputChannels == 2);
+    CHECK(codec[1].rate == 48000);
+    CHECK(codec[1].outputChannels == 2);
 }
 
-TEST_CASE("usb.audio: S24_LE and S32_LE are read as what they are", "[platform][usb-audio][format]")
+TEST_CASE("pcm formats: S24_LE and S32_LE are read as what they are")
 {
     // Half scale in each container.
     const std::int32_t s24 = 0x00400000;      // 2^22 in the low three bytes
@@ -162,4 +172,3 @@ TEST_CASE("usb.audio: S24_LE and S32_LE are read as what they are", "[platform][
     CHECK(l[0] == Catch::Approx(0.5f));
     CHECK(r[1] == Catch::Approx(-0.25f));
 }
-#endif
