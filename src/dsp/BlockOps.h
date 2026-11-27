@@ -96,4 +96,39 @@ inline void multiply(float* dst, const float* g, int n) noexcept
     for (int i = body; i < n; ++i)
         dst[i] *= g[i];
 }
+// dst += (l + r) × 0.5 (mono fold; × 0.5 is exact)
+inline void addMono(float* dst, const float* l, const float* r, int n) noexcept
+{
+    using base::simd::F32x4;
+    const auto half = F32x4::splat(0.5f);
+    const int body = n - n % 4;
+    for (int i = 0; i < body; i += 4)
+        (F32x4::load(dst + i) + (F32x4::load(l + i) + F32x4::load(r + i)) * half).store(dst + i);
+    for (int i = body; i < n; ++i)
+        dst[i] = dst[i] + (l[i] + r[i]) * 0.5f;
+}
+
+// dst += ((l + r) × 0.5) × g[i]
+inline void addMonoGain(float* dst, const float* l, const float* r, const float* g, int n) noexcept
+{
+    using base::simd::F32x4;
+    const auto half = F32x4::splat(0.5f);
+    const int body = n - n % 4;
+    for (int i = 0; i < body; i += 4)
+        (F32x4::load(dst + i) + ((F32x4::load(l + i) + F32x4::load(r + i)) * half) * F32x4::load(g + i))
+            .store(dst + i);
+    for (int i = body; i < n; ++i)
+        dst[i] = dst[i] + ((l[i] + r[i]) * 0.5f) * g[i];
+}
+
+// dst = src × g[i]
+inline void copyGain(float* dst, const float* src, const float* g, int n) noexcept
+{
+    using base::simd::F32x4;
+    const int body = n - n % 4;
+    for (int i = 0; i < body; i += 4)
+        (F32x4::load(src + i) * F32x4::load(g + i)).store(dst + i);
+    for (int i = body; i < n; ++i)
+        dst[i] = src[i] * g[i];
+}
 } // namespace dsp

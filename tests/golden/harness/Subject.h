@@ -3,9 +3,11 @@
 //
 //   mixer.track_strip  TrackStripSubject: engine::mix::Mixer — the track strips, the main/send bus
 //                      sums and optionally the bus chain (research track_mix.py + bus_mix.py with the app's GainLaw).
+//   routing.router     RoutingSubject.cpp: engine::mix::OutputRouter (models/routing_router.py).
+//   routing.headphones RoutingSubject.cpp: engine::mix::HeadphoneRouter (models/routing_headphones.py).
+//   routing.device     RoutingSubject.cpp: OutputRouterStage steps 12-13, trim + mute-all (models/routing_device.py).
 //
-// v1's other subjects return with their engine parts: routing.router / routing.headphones / routing.device with the
-// output router (P4), the fx.* subjects with the effects framework (P5).
+// v1's fx.* subjects return with the effects framework (P5).
 //
 // Adding an effect golden: a subject that builds the effect, applies the case's parameter events per block
 // and calls process(); register it in Subjects.cpp. configure() runs off the audio path (may allocate); process() runs
@@ -44,7 +46,10 @@ public:
 std::unique_ptr<Subject> makeSubject(std::string_view id);
 std::vector<std::string_view> subjectIds();
 
-std::unique_ptr<Subject> makeTrackStripSubject(); // the others arrive with their engine parts (P4, P5)
+std::unique_ptr<Subject> makeTrackStripSubject();
+std::unique_ptr<Subject> makeRouterSubject();
+std::unique_ptr<Subject> makeHeadphonesSubject();
+std::unique_ptr<Subject> makeDeviceSubject();
 
 // Runs the subject over the whole case (configure, then every block under ScopedRealtimeThread).
 // Returns "" or a readable error; `actual` gets one channel per output.

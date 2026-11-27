@@ -18,6 +18,7 @@ add_library(${harness} STATIC
     harness/Json.cpp
     harness/GoldenCase.cpp
     harness/Subjects.cpp
+    harness/RoutingSubject.cpp
     harness/TrackStripSubject.cpp)
 target_link_libraries(${harness} PUBLIC app::engine app::dsp app::base)
 target_include_directories(${harness} PUBLIC ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/harness)

@@ -27,7 +27,7 @@ Buf noise(std::uint32_t seed)
 }
 } // namespace
 
-TEST_CASE("dsp.blockOps: add, scale, mulAdd, multiply equal the per-sample definition for any n and offset", "[dsp]")
+TEST_CASE("dsp.blockOps: add, scale, mulAdd, multiply, mono folds and copyGain equal the per-sample definition for any n and offset", "[dsp]")
 {
     for (int n : {0, 1, 3, 4, 7, 64, 67})
         for (int off : {0, 1})
@@ -59,6 +59,34 @@ TEST_CASE("dsp.blockOps: add, scale, mulAdd, multiply equal the per-sample defin
             dsp::multiply(d1.data() + off, g.data() + off, n);
             for (int i = 0; i < n; ++i)
                 d2[static_cast<std::size_t>(i + off)] *= g[static_cast<std::size_t>(i + off)];
+            CHECK(d1 == d2);
+
+            const Buf r = noise(11);
+            d1 = base, d2 = base;
+            dsp::addMono(d1.data() + off, src.data() + off, r.data() + off, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto j = static_cast<std::size_t>(i + off);
+                d2[j] = d2[j] + (src[j] + r[j]) * 0.5f;
+            }
+            CHECK(d1 == d2);
+
+            d1 = base, d2 = base;
+            dsp::addMonoGain(d1.data() + off, src.data() + off, r.data() + off, g.data() + off, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto j = static_cast<std::size_t>(i + off);
+                d2[j] = d2[j] + ((src[j] + r[j]) * 0.5f) * g[j];
+            }
+            CHECK(d1 == d2);
+
+            d1 = base, d2 = base;
+            dsp::copyGain(d1.data() + off, src.data() + off, g.data() + off, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto j = static_cast<std::size_t>(i + off);
+                d2[j] = src[j] * g[j];
+            }
             CHECK(d1 == d2);
 
             float peak = 0.0f;

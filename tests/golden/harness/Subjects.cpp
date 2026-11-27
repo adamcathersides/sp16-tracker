@@ -14,6 +14,9 @@ struct Entry
 };
 constexpr Entry kSubjects[] = {
     {"mixer.track_strip", &makeTrackStripSubject},
+    {"routing.router", &makeRouterSubject},
+    {"routing.headphones", &makeHeadphonesSubject},
+    {"routing.device", &makeDeviceSubject},
 };
 } // namespace
 
