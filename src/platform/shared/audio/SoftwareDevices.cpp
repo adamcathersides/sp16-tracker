@@ -6,6 +6,11 @@
 
 namespace platform::shared
 {
+namespace
+{
+constexpr int kMinPeriodFrames = 16, kMaxPeriodFrames = 8192;
+} // namespace
+
 std::vector<hal::AudioDeviceInfo> softwareDevices()
 {
     return {NullAudioDevice::describe(), OfflineAudioDevice::describe(), FileAudioDevice::describe()};
@@ -20,7 +25,8 @@ base::Result<std::unique_ptr<hal::AudioDevice>> openSoftwareDevice(const hal::Au
                                                                    const base::threads::ThreadMap& map)
 {
     using R = base::Result<std::unique_ptr<hal::AudioDevice>>;
-    if (rq.periodFrames < 16 || rq.periodFrames > 8192 || rq.rate < 8000.0 || rq.rate > 384000.0)
+    if (rq.periodFrames < kMinPeriodFrames || rq.periodFrames > kMaxPeriodFrames || rq.rate < 8000.0 ||
+        rq.rate > 384000.0)
         return R::failure("Unsupported audio format", "rate/period out of range");
     hal::AudioFormat f;
     f.rate = rq.rate;
@@ -30,7 +36,8 @@ base::Result<std::unique_ptr<hal::AudioDevice>> openSoftwareDevice(const hal::Au
     f.outputChannels = rq.outputChannels < 0 ? 2 : rq.outputChannels;
     f.format = hal::SampleFormat::F32;
     if (rq.id == "null")
-        return std::unique_ptr<hal::AudioDevice>(std::make_unique<NullAudioDevice>(NullAudioDevice::describe(), f, map));
+        return std::unique_ptr<hal::AudioDevice>(
+            std::make_unique<NullAudioDevice>(NullAudioDevice::describe(), f, map));
     if (rq.id == "offline")
         return std::unique_ptr<hal::AudioDevice>(std::make_unique<OfflineAudioDevice>(f));
     if (rq.id.starts_with("file:"))

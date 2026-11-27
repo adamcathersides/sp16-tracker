@@ -29,7 +29,8 @@ HeadlessPlatform::HeadlessPlatform(const hal::PlatformSettings& settings)
                  ? std::unique_ptr<hal::Clock>(std::make_unique<shared::VirtualClock>())
                  : std::unique_ptr<hal::Clock>(std::make_unique<hal::SystemClock>())),
       audio_(map_),
-      storage_(shared::rootedPaths(shared::setting(settings, "data_root", base::os::tempDirectory() + "/freesp16-headless"))),
+      storage_(shared::rootedPaths(
+          shared::setting(settings, "data_root", base::os::tempDirectory() + "/freesp16-headless"))),
       tuning_(settings)
 {
     if (shared::setting(settings, "display") == "offscreen")

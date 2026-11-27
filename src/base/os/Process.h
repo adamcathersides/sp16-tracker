@@ -39,4 +39,10 @@ private:
 std::string executablePath(); // absolute path of the running program
 std::int64_t processId() noexcept;
 std::optional<std::string> environment(const char* name);
+
+// The process's standard input as a pollable handle, whether it is an interactive terminal, and one line read from it
+// (without the newline; nullopt at end of input). readStandardInputLine blocks: poll the handle first.
+int standardInputHandle() noexcept;
+bool standardInputIsTerminal() noexcept;
+std::optional<std::string> readStandardInputLine();
 } // namespace base::os

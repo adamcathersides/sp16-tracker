@@ -86,7 +86,8 @@ private:
         const void* expected = nullptr;
         if (! owner.compare_exchange_strong(expected, me) && expected != me)
         {
-            std::fprintf(stderr, "SpscQueue: %s from a second thread (single-producer/consumer contract)\n", what);
+            std::fprintf(stderr, // rt-ok: contract violation, aborts next
+                         "SpscQueue: %s from a second thread (single-producer/consumer contract)\n", what);
             std::abort();
         }
     }

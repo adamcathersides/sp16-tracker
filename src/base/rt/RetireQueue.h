@@ -1,7 +1,8 @@
 // Deferred destruction of objects the audio thread stops using (the object swap protocol, base/rt/ObjectSwap.h):
 // the audio thread installs a new object at a block start and retires the old one here; a non-RT thread (a worker, or
 // the message thread) frees it after a grace period of >= 2 engine blocks, so no
-// object is ever freed — or its memory touched by the allocator — on the audio thread (ported from v1 core/util/RetireQueue.h).
+// object is ever freed — or its memory touched by the allocator — on the audio thread (ported from v1
+// core/util/RetireQueue.h).
 //
 // Audio thread:  retire(ptr, &destroyFn, blockIndex) or retireObject(ptr, blockIndex)   — wait-free, no allocation
 // Collector:     collect(currentBlockIndex)                                            — frees what is old enough
@@ -38,7 +39,10 @@ public:
     template <typename T>
     bool retireObject(const T* object, std::uint64_t blockIndex) noexcept
     {
-        return retire(object, [](const void* p) noexcept { delete static_cast<const T*>(p); }, blockIndex);
+        auto destroy = [](const void* p) noexcept {
+            delete static_cast<const T*>(p); // rt-ok: message thread (collect)
+        };
+        return retire(object, destroy, blockIndex);
     }
 
     // Audio thread: room for one more retirement (check before taking a new object, so the old one is never lost).
@@ -50,7 +54,7 @@ public:
     {
         RetiredObject r;
         while (queue_.pop(r))
-            pending_.push_back(r);
+            pending_.push_back(r); // rt-ok: message thread (retire)
         std::size_t freed = 0, kept = 0;
         for (auto& p : pending_)
         {
@@ -63,7 +67,7 @@ public:
             else
                 pending_[kept++] = p;
         }
-        pending_.resize(kept);
+        pending_.resize(kept); // rt-ok: message thread (collect)
         return freed;
     }
 

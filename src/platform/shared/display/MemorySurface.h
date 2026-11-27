@@ -32,7 +32,10 @@ public:
 
     std::uint64_t frames() const noexcept { return frames_; }
     const std::vector<hal::Rect>& lastDamage() const noexcept { return lastDamage_; }
-    std::uint32_t pixel(int x, int y) const noexcept { return pixels_[static_cast<std::size_t>(y * fb_.size.width + x)]; }
+    std::uint32_t pixel(int x, int y) const noexcept
+    {
+        return pixels_[static_cast<std::size_t>(y * fb_.size.width + x)];
+    }
 
 private:
     std::vector<std::uint32_t> pixels_;

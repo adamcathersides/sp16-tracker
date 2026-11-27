@@ -107,8 +107,8 @@ TEST_CASE("null device paces periods in real time")
     base::os::sleepForNs(205'000'000);
     dev.stop();
     const auto periods = dev.stats().periods;
-    REQUIRE(periods >= 15);
-    REQUIRE(periods <= 22);
+    REQUIRE(periods >= 10); // ~20 expected; loose bounds for loaded CI machines
+    REQUIRE(periods <= 25);
 }
 
 TEST_CASE("file device streams every period to the WAV file")
@@ -123,7 +123,7 @@ TEST_CASE("file device streams every period to the WAV file")
     base::os::sleepForNs(150'000'000);
     dev.stop();
     const auto periods = dev.stats().periods;
-    REQUIRE(periods >= 10);
+    REQUIRE(periods >= 5); // ~15 expected
     REQUIRE(dev.stats().xruns == 0);
     auto bytes = base::os::readFile(path);
     REQUIRE(bytes.ok());

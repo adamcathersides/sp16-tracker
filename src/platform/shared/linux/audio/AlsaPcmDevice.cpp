@@ -61,7 +61,8 @@ base::Result<void> configure(snd_pcm_t* pcm, int channels, snd_pcm_format_t& for
     snd_pcm_hw_params_t* hw = nullptr;
     snd_pcm_hw_params_alloca(&hw);
     if (int e = snd_pcm_hw_params_any(pcm, hw); e < 0)
-        return base::Result<void>::failure("The audio device has no usable configuration", alsaError("hw_params_any", e));
+        return base::Result<void>::failure("The audio device has no usable configuration",
+                                           alsaError("hw_params_any", e));
     snd_pcm_hw_params_set_rate_resample(pcm, hw, 0);
     if (int e = snd_pcm_hw_params_set_access(pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED); e < 0)
         return base::Result<void>::failure("The audio device refuses interleaved access", alsaError("set_access", e));
@@ -232,8 +233,8 @@ R AlsaPcmDevice::open(hal::AudioDeviceInfo info, const std::string& name, const 
     if (int e = snd_pcm_open(&d->playback_->pcm, name.c_str(), SND_PCM_STREAM_PLAYBACK, 0); e < 0)
     {
         d->playback_->pcm = nullptr;
-        return R::failure(e == -EBUSY ? "The audio device is in use by another program" : "Cannot open the audio device",
-                          alsaError(name.c_str(), e));
+        const char* why = e == -EBUSY ? "The audio device is in use by another program" : "Cannot open the audio device";
+        return R::failure(why, alsaError(name.c_str(), e));
     }
     Params p {static_cast<unsigned>(rq.rate + 0.5), static_cast<snd_pcm_uframes_t>(rq.periodFrames),
               static_cast<snd_pcm_uframes_t>(rq.periodFrames) * static_cast<snd_pcm_uframes_t>(rq.periods)};

@@ -34,8 +34,8 @@ public:
         if (! touching_)
             return std::nullopt;
         touching_ = false;
-        return hal::ControlEvent {hal::ControlEvent::Kind::Release, hal::Control::Strip, static_cast<std::int16_t>(position_),
-                                 hal::kSourceKeyboard, timeNs};
+        return hal::ControlEvent {hal::ControlEvent::Kind::Release, hal::Control::Strip,
+                                  static_cast<std::int16_t>(position_), hal::kSourceKeyboard, timeNs};
     }
     bool touching() const noexcept { return touching_; }
     int position() const noexcept { return position_; }
