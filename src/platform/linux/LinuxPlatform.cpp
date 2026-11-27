@@ -1,0 +1,100 @@
+#include "platform/linux/LinuxPlatform.h"
+
+#include "platform/shared/Settings.h"
+
+#include <algorithm>
+
+namespace platform::linux_desktop
+{
+namespace
+{
+constexpr hal::BoardProfile kBoard {
+    "desktop", "Linux desktop",
+    hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Out34) | hal::bit(hal::OutputPort::Out56) |
+        hal::bit(hal::OutputPort::Out78) | hal::bit(hal::OutputPort::Phones),
+    hal::bit(hal::InputPort::LineIn), false};
+
+constexpr int kLogicalWidth = 800, kLogicalHeight = 480;
+} // namespace
+
+hal::DisplayMode X11Display::mode() const noexcept
+{
+    return {window_.size(), 60.0, static_cast<double>(scale_)};
+}
+
+base::Result<std::unique_ptr<hal::RenderSurface>> X11Display::createSurface(hal::RenderBackend backend)
+{
+    if (backend != hal::RenderBackend::Soft)
+        return base::Result<std::unique_ptr<hal::RenderSurface>>::failure("GLES2 on the desktop arrives with P7L");
+    return shared::linux_x11::makeX11SoftSurface(window_);
+}
+
+LinuxPlatform::LinuxPlatform(const hal::PlatformSettings& settings)
+    : settings_(settings), map_(base::threads::desktopThreadMap()), audio_(map_),
+      storage_(shared::xdgPaths(shared::setting(settings, "data_dir"))), tuning_(settings),
+      panel_(hal::PanelCaps {})
+{
+}
+
+LinuxPlatform::~LinuxPlatform() = default;
+
+void LinuxPlatform::openWindow()
+{
+    if (shared::setting(settings_, "display") == "none")
+    {
+        windowNote_ = "no window (display=none)";
+        return;
+    }
+    int sw = 0, sh = 0;
+    int scale = shared::settingInt(settings_, "window_scale", 0);
+    if (scale <= 0)
+    {
+        scale = 1;
+        if (shared::linux_x11::x11ScreenSize(sw, sh))
+            while (scale < 3 && kLogicalWidth * (scale + 1) <= sw * 9 / 10 && kLogicalHeight * (scale + 1) <= sh * 85 / 100)
+                ++scale;
+    }
+    shared::linux_x11::X11WindowOptions o;
+    o.managed = true;
+    o.width = kLogicalWidth * scale;
+    o.height = kLogicalHeight * scale;
+    o.title = "freesp16";
+    auto w = shared::linux_x11::X11Window::open(o);
+    if (! w)
+    {
+        windowNote_ = "no window: " + w.error().message + " (" + w.error().detail + ")";
+        return;
+    }
+    window_ = std::move(w.value());
+    scale_ = scale;
+    display_ = std::make_unique<X11Display>(*window_, scale_);
+    input_ = std::make_unique<X11Input>(*window_, scale_, panel_, touch_);
+    windowNote_ = "X11 window " + std::to_string(o.width) + "x" + std::to_string(o.height) + " (scale " +
+                  std::to_string(scale_) + ")";
+}
+
+std::string LinuxPlatform::describe() const { return "linux desktop: " + windowNote_ + ", data " + storage_.paths().data; }
+
+hal::Capabilities LinuxPlatform::caps() const noexcept
+{
+    hal::Capabilities c;
+    c.keyboard = true;
+    c.pointer = window_ != nullptr;
+    c.usbHost = true;
+    c.multiDevice = true;
+    c.network = true;
+    return c;
+}
+
+const hal::BoardProfile& LinuxPlatform::board() const noexcept { return kBoard; }
+} // namespace platform::linux_desktop
+
+namespace hal
+{
+base::Result<std::unique_ptr<Platform>> createPlatform(const PlatformSettings& settings)
+{
+    auto p = std::make_unique<platform::linux_desktop::LinuxPlatform>(settings);
+    p->openWindow();
+    return std::unique_ptr<Platform>(std::move(p));
+}
+} // namespace hal
