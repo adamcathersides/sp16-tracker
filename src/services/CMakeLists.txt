@@ -8,6 +8,8 @@ app_module(services
         store/Cbor.cpp
         store/JsonDump.cpp
         store/Resume.cpp
+        interop/sp16/MigrationReport.cpp
+        interop/sp16/PropDesc.cpp
         interop/sp16/StepMatrix.cpp
         interop/sp16/ValueTreeCodec.cpp
     DEPS app::base app::model app::params app::edit
