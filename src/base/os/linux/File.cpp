@@ -114,9 +114,14 @@ Result<void> syncDirectory(const std::string& path)
 {
     const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0)
+    {
+        if (errno == EACCES) // a folder we may write into but not open: nothing more can be done there
+            return {};
         return ioError("Could not save to the medium", path);
-    // FAT (vfat) may refuse fsync on a directory with EINVAL: the entry is written with the file's own sync there.
-    const bool ok = ::fsync(fd) == 0 || errno == EINVAL;
+    }
+    // FAT (vfat), FUSE and read-only mounts may refuse fsync on a directory (EINVAL, ENOTSUP, EROFS, EBADF): the
+    // entries are written with the files' own syncs there.
+    const bool ok = ::fsync(fd) == 0 || errno == EINVAL || errno == ENOTSUP || errno == EROFS || errno == EBADF;
     ::close(fd);
     if (! ok)
         return ioError("Could not save to the medium", path);
