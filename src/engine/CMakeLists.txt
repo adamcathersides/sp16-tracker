@@ -10,6 +10,10 @@ app_module(engine
         mix/OutputRouter.cpp
         mix/OutputRouterStage.cpp
         mix/StripKernels.cpp
+        mod/AmpEnvelopeBank.cpp
+        mod/AmpEnvelopeKernels.cpp
+        mod/AmpEnvelopeParams.cpp
+        mod/AmpEnvelopeTables.cpp
         voice/InterpKernels.cpp
         voice/Interpolators.cpp
         voice/PlaybackParams.cpp
