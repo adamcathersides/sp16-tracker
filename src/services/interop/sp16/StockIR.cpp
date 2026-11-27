@@ -1,5 +1,10 @@
 #include "services/interop/sp16/StockIR.h"
 
+#include "base/Compiler.h"
+
+#include <algorithm>
+#include <climits>
+#include <cmath>
 #include <cstdio>
 #include <map>
 
@@ -567,5 +572,404 @@ Result<Project> read(const Node& root, MigrationReport& report, std::vector<Tabl
             r.unknownNode(c, "Project");
     }
     return p;
+}
+} // namespace services::interop::sp16::ir
+
+// ── the reverse: restore what was not edited, write the IR into a tree ─────────────────────────────────────────────
+namespace services::interop::sp16::ir
+{
+namespace
+{
+CcFlat toFlat(const MidiCc& c)
+{
+    CcFlat f;
+    f.bypass = c.bypass;
+    f.pitchBend = c.pitchBend;
+    f.pitchBendActive = c.pitchBendActive;
+    f.aftertouch = c.aftertouch;
+    f.aftertouchActive = c.aftertouchActive;
+    I* n[] = {&f.n1, &f.n2, &f.n3, &f.n4, &f.n5, &f.n6};
+    I* v[] = {&f.v1, &f.v2, &f.v3, &f.v4, &f.v5, &f.v6};
+    B* a[] = {&f.a1, &f.a2, &f.a3, &f.a4, &f.a5, &f.a6};
+    for (std::size_t k = 0; k < c.number.size(); ++k)
+    {
+        *n[k] = c.number[k];
+        *v[k] = c.value[k];
+        *a[k] = c.active[k];
+    }
+    return f;
+}
+
+MidiCc fromFlat(const CcFlat& f)
+{
+    MidiCc c;
+    c.bypass = f.bypass;
+    c.pitchBend = f.pitchBend;
+    c.pitchBendActive = f.pitchBendActive;
+    c.aftertouch = f.aftertouch;
+    c.aftertouchActive = f.aftertouchActive;
+    c.number = {f.n1, f.n2, f.n3, f.n4, f.n5, f.n6};
+    c.value = {f.v1, f.v2, f.v3, f.v4, f.v5, f.v6};
+    c.active = {f.a1, f.a2, f.a3, f.a4, f.a5, f.a6};
+    return c;
+}
+
+// ── restoreUnchanged ──
+// Not inlined (here and writeProps): inlined into callers that pass aggregate temporaries, GCC 13 -O3 (armel)
+// reports their optionals as uninitialised or out of bounds.
+template <typename Ir, std::size_t N>
+APP_NOINLINE void restoreProps(Ir& out, const Ir& ref, const Ir& orig, const PropDesc<Ir> (&table)[N])
+{
+    auto one = [&](auto member)
+    {
+        if (out.*member == ref.*member)
+            out.*member = orig.*member;
+    };
+    for (const auto& d : table)
+        switch (d.kind)
+        {
+            case Kind::Int: one(d.asInt); break;
+            case Kind::Bool: one(d.asBool); break;
+            case Kind::Number: one(d.asNumber); break;
+            case Kind::String: one(d.asString); break;
+            case Kind::Binary:
+            case Kind::Array:
+            case Kind::Any: one(d.asVar); break;
+        }
+}
+
+// A whole node equal → the original's (absent included); else, when all three have it, property by property.
+template <typename T, typename F>
+void restoreNode(std::optional<T>& out, const std::optional<T>& ref, const std::optional<T>& orig, F&& fields)
+{
+    if (out == ref)
+        out = orig;
+    else if (out && ref && orig)
+        fields(*out, *ref, *orig);
+}
+
+template <typename T, std::size_t N>
+void restoreSimple(std::optional<T>& out, const std::optional<T>& ref, const std::optional<T>& orig,
+                   const PropDesc<T> (&table)[N])
+{
+    restoreNode(out, ref, orig, [&](T& o, const T& r, const T& g) { restoreProps(o, r, g, table); });
+}
+
+template <std::size_t N>
+void restoreCc(std::optional<MidiCc>& out, const std::optional<MidiCc>& ref, const std::optional<MidiCc>& orig,
+               const PropDesc<CcFlat> (&table)[N])
+{
+    restoreNode(out, ref, orig,
+                [&](MidiCc& o, const MidiCc& r, const MidiCc& g)
+                {
+                    auto f = toFlat(o);
+                    restoreProps(f, toFlat(r), toFlat(g), table);
+                    o = fromFlat(f);
+                });
+}
+
+void restoreTrack(Track& o, const Track& r, const Track& g)
+{
+    restoreProps(o.props, r.props, g.props, kTrack);
+    restoreSimple(o.playback, r.playback, g.playback, kPlayback);
+    restoreSimple(o.ampEnv, r.ampEnv, g.ampEnv, kAmpEnv);
+    restoreSimple(o.seq, r.seq, g.seq, kSequencer);
+    restoreSimple(o.slice, r.slice, g.slice, kSlice);
+    restoreSimple(o.scale, r.scale, g.scale, kScale);
+    restoreSimple(o.midiScale, r.midiScale, g.midiScale, kMidiScale);
+    for (std::size_t k = 0; k < o.insertFx.size(); ++k)
+        restoreSimple(o.insertFx[k], r.insertFx[k], g.insertFx[k], kEffect);
+    restoreSimple(o.send, r.send, g.send, kSend);
+    restoreSimple(o.lfo, r.lfo, g.lfo, kLfo);
+    restoreSimple(o.midiNote, r.midiNote, g.midiNote, kMidiNote);
+    restoreCc(o.cc1, r.cc1, g.cc1, kCc1);
+    restoreCc(o.cc2, r.cc2, g.cc2, kCc2);
+    restoreSimple(o.midiOther, r.midiOther, g.midiOther, kMidiOther);
+    restoreSimple(o.midiMode, r.midiMode, g.midiMode, kMidiMode);
+}
+
+void restoreRouting(Routing& o, const Routing& r, const Routing& g)
+{
+    restoreProps(o, r, g, kRouting);
+    for (std::size_t t = 0; t < o.output.size(); ++t)
+        if (o.output[t] == r.output[t])
+            o.output[t] = g.output[t];
+}
+
+void restoreScene(Scene& o, const Scene& r, const Scene& g)
+{
+    restoreProps(o.props, r.props, g.props, kScene);
+    for (std::size_t t = 0; t < o.tracks.size(); ++t)
+        restoreNode(o.tracks[t], r.tracks[t], g.tracks[t], restoreTrack);
+    for (std::size_t q = 0; q < o.patterns.size(); ++q)
+        restoreSimple(o.patterns[q], r.patterns[q], g.patterns[q], kPattern);
+    restoreSimple(o.sendFx, r.sendFx, g.sendFx, kEffect);
+    restoreSimple(o.masterFx, r.masterFx, g.masterFx, kEffect);
+    restoreNode(o.routing, r.routing, g.routing, restoreRouting);
+}
+
+void restoreRibbon(Ribbon& o, const Ribbon& r, const Ribbon& g)
+{
+    for (std::size_t u = 0; u < o.user.size(); ++u)
+        for (std::size_t k = 0; k < o.user[u].size(); ++k)
+            restoreSimple(o.user[u][k], r.user[u][k], g.user[u][k], kRibbonItem);
+    // kPitchSetting's two rows, field by field.
+    if (o.pitchTop == r.pitchTop)
+        o.pitchTop = g.pitchTop;
+    if (o.pitchBottom == r.pitchBottom)
+        o.pitchBottom = g.pitchBottom;
+}
+
+// ── write ──
+Var* findProp(Node& n, std::string_view name, std::string_view alias)
+{
+    for (auto& [k, v] : n.props)
+        if (k == name || (! alias.empty() && k == alias))
+            return &v;
+    return nullptr;
+}
+
+bool fits32(std::int64_t v) { return v >= INT32_MIN && v <= INT32_MAX; }
+
+// The value in the var type the file already uses for the property (int flags, an int that holds a number, …).
+Var encodeInt(std::int64_t v, const Var* e)
+{
+    if (e != nullptr)
+        switch (e->t)
+        {
+            case Var::T::Int:
+                if (fits32(v))
+                    return Var::ofInt(static_cast<std::int32_t>(v));
+                break;
+            case Var::T::Int64: return Var::ofInt64(v);
+            case Var::T::Double: return Var::ofDouble(static_cast<double>(v));
+            case Var::T::True:
+            case Var::T::False: return Var::ofBool(v != 0);
+            default: break;
+        }
+    return fits32(v) ? Var::ofInt(static_cast<std::int32_t>(v)) : Var::ofInt64(v);
+}
+
+Var encodeBool(bool b, const Var* e)
+{
+    if (e != nullptr && e->t == Var::T::Int)
+        return Var::ofInt(b ? 1 : 0);
+    if (e != nullptr && e->t == Var::T::Int64)
+        return Var::ofInt64(b ? 1 : 0);
+    return Var::ofBool(b);
+}
+
+Var encodeNumber(double d, const Var* e)
+{
+    const bool integral = std::isfinite(d) && std::floor(d) == d && std::fabs(d) < 9.0e15;
+    if (e != nullptr && integral && e->t == Var::T::Int && fits32(static_cast<std::int64_t>(d)))
+        return Var::ofInt(static_cast<std::int32_t>(d));
+    if (e != nullptr && integral && e->t == Var::T::Int64)
+        return Var::ofInt64(static_cast<std::int64_t>(d));
+    return Var::ofDouble(d);
+}
+
+bool same(const Var& a, const Var& b)
+{
+    return a.t == Var::T::String && b.t == Var::T::String ? a.s == b.s : a == b;
+}
+
+void put(Node& n, std::string_view name, std::string_view alias, Var v)
+{
+    if (auto* e = findProp(n, name, alias))
+    {
+        if (! same(*e, v))
+            *e = std::move(v);
+        return;
+    }
+    n.props.emplace_back(std::string(name), std::move(v));
+}
+
+template <typename Ir, std::size_t N>
+APP_NOINLINE void writeProps(Node& n, const Ir& ir, const PropDesc<Ir> (&table)[N])
+{
+    for (const auto& d : table)
+    {
+        const Var* e = findProp(n, d.name, d.alias);
+        switch (d.kind)
+        {
+            case Kind::Int:
+                if (const auto& v = ir.*(d.asInt))
+                    put(n, d.name, d.alias, encodeInt(*v, e));
+                break;
+            case Kind::Bool:
+                if (const auto& v = ir.*(d.asBool))
+                    put(n, d.name, d.alias, encodeBool(*v, e));
+                break;
+            case Kind::Number:
+                if (const auto& v = ir.*(d.asNumber))
+                    put(n, d.name, d.alias, encodeNumber(*v, e));
+                break;
+            case Kind::String:
+                if (const auto& v = ir.*(d.asString))
+                    put(n, d.name, d.alias, Var::ofString(*v));
+                break;
+            case Kind::Binary:
+            case Kind::Array:
+            case Kind::Any:
+                if (const auto& v = ir.*(d.asVar))
+                    put(n, d.name, d.alias, *v);
+                break;
+        }
+    }
+}
+
+// The child of `parent` the reader places at `k` (its suffix, else its position among siblings of the base type);
+// created as "<base><k>" (or `created`) at the end when there is none.
+Node& numbered(Node& parent, std::string_view base, int k, const std::string& created)
+{
+    int pos = 0;
+    for (auto& c : parent.children)
+    {
+        const auto [b, suffix] = splitSuffix(c.type);
+        if (b != base)
+            continue;
+        const int at = suffix ? *suffix : pos;
+        ++pos;
+        if (at == k)
+            return c;
+    }
+    parent.children.push_back(Node {created, {}, {}});
+    return parent.children.back();
+}
+
+Node& numbered(Node& parent, std::string_view base, int k)
+{
+    return numbered(parent, base, k, std::string(base) + std::to_string(k));
+}
+
+Node& single(Node& parent, std::string_view type)
+{
+    for (auto& c : parent.children)
+        if (c.type == type)
+            return c;
+    parent.children.push_back(Node {std::string(type), {}, {}});
+    return parent.children.back();
+}
+
+void writeTrack(Node& n, const Track& t)
+{
+    writeProps(n, t.props, kTrack);
+    if (t.playback)
+        writeProps(single(n, "PlaybackData"), *t.playback, kPlayback);
+    if (t.ampEnv)
+        writeProps(single(n, "AmpEnvelopeData"), *t.ampEnv, kAmpEnv);
+    if (t.seq)
+        writeProps(single(n, "SequencerData"), *t.seq, kSequencer);
+    if (t.slice)
+        writeProps(single(n, "SliceData"), *t.slice, kSlice);
+    if (t.scale)
+        writeProps(single(n, "ScaleSetting"), *t.scale, kScale);
+    if (t.midiScale)
+        writeProps(single(n, "ScaleSettingMidi"), *t.midiScale, kMidiScale);
+    for (std::size_t k = 0; k < t.insertFx.size(); ++k)
+        if (t.insertFx[k])
+            writeProps(numbered(n, "InsertFx", static_cast<int>(k)), *t.insertFx[k], kEffect);
+    if (t.send)
+        writeProps(single(n, "SendData"), *t.send, kSend);
+    if (t.lfo)
+        writeProps(single(n, "LfoData"), *t.lfo, kLfo);
+    if (t.midiNote || t.cc1 || t.cc2 || t.midiOther || t.midiMode)
+    {
+        auto& m = single(n, "MidiTrackData");
+        if (t.midiNote)
+            writeProps(single(m, "MidiNoteData"), *t.midiNote, kMidiNote);
+        if (t.cc1)
+            writeProps(single(m, "MidiCc1Data"), toFlat(*t.cc1), kCc1);
+        if (t.cc2)
+            writeProps(single(m, "MidiCc2Data"), toFlat(*t.cc2), kCc2);
+        if (t.midiOther)
+            writeProps(single(m, "MidiOtherData"), *t.midiOther, kMidiOther);
+        if (t.midiMode)
+            writeProps(single(m, "MidiModeData"), *t.midiMode, kMidiMode);
+    }
+}
+
+void writeScene(Node& n, int s, const Scene& sc)
+{
+    writeProps(n, sc.props, kScene);
+    for (std::size_t t = 0; t < sc.tracks.size(); ++t)
+        if (sc.tracks[t])
+            writeTrack(numbered(n, "TrackData", static_cast<int>(t)), *sc.tracks[t]);
+    // Patterns numbered across the project in this file (scene × 16 + k) are created that way too.
+    bool global = false;
+    for (const auto& c : n.children)
+        if (const auto [b, suffix] = splitSuffix(c.type); b == "PatternData" && suffix && *suffix >= base::kPatterns)
+            global = true;
+    for (std::size_t q = 0; q < sc.patterns.size(); ++q)
+        if (sc.patterns[q])
+        {
+            const int k = static_cast<int>(q);
+            const int name = global ? s * base::kPatterns + k : k;
+            const int at = global ? name : k;
+            writeProps(numbered(n, "PatternData", at, "PatternData" + std::to_string(name)), *sc.patterns[q],
+                       kPattern);
+        }
+    if (sc.sendFx)
+        writeProps(single(n, "SendFx"), *sc.sendFx, kEffect);
+    if (sc.masterFx)
+        writeProps(single(n, "MasterFx"), *sc.masterFx, kEffect);
+    if (sc.routing)
+    {
+        auto& r = single(n, "RoutingData");
+        writeProps(r, *sc.routing, kRouting);
+        for (std::size_t t = 0; t < sc.routing->output.size(); ++t)
+            if (sc.routing->output[t])
+                writeProps(numbered(r, "TrackRoutingData", static_cast<int>(t)), TrackRouting {sc.routing->output[t]},
+                           kTrackRouting);
+    }
+}
+} // namespace
+
+void restoreUnchanged(Project& out, const Project& ref, const Project& orig)
+{
+    restoreProps(out.props, ref.props, orig.props, kProject);
+    for (std::size_t s = 0; s < out.scenes.size(); ++s)
+        restoreNode(out.scenes[s], ref.scenes[s], orig.scenes[s], restoreScene);
+    restoreSimple(out.arrangement, ref.arrangement, orig.arrangement, kArrangement);
+    restoreNode(out.ribbon, ref.ribbon, orig.ribbon, restoreRibbon);
+    restoreSimple(out.midiIn, ref.midiIn, orig.midiIn, kMidiPort);
+    restoreSimple(out.midiOut, ref.midiOut, orig.midiOut, kMidiPort);
+}
+
+void write(const Project& ir, Node& root)
+{
+    root.type = "ProjectData";
+    writeProps(root, ir.props, kProject);
+    for (std::size_t s = 0; s < ir.scenes.size(); ++s)
+        if (ir.scenes[s])
+            writeScene(numbered(root, "SceneData", static_cast<int>(s)), static_cast<int>(s), *ir.scenes[s]);
+    if (ir.arrangement)
+        writeProps(numbered(root, "ArrangementData", 0), *ir.arrangement, kArrangement);
+    if (ir.ribbon)
+    {
+        auto& rb = single(root, "RibbonData");
+        for (std::size_t u = 0; u < ir.ribbon->user.size(); ++u)
+        {
+            const auto& items = ir.ribbon->user[u];
+            if (std::none_of(items.begin(), items.end(), [](const auto& i) { return i.has_value(); }))
+                continue;
+            auto& set = numbered(rb, "UserSetting", static_cast<int>(u));
+            for (std::size_t k = 0; k < items.size(); ++k)
+                if (items[k])
+                    writeProps(numbered(set, "Item", static_cast<int>(k)), *items[k], kRibbonItem);
+        }
+        if (ir.ribbon->pitchTop || ir.ribbon->pitchBottom)
+            writeProps(single(rb, "PitchSetting"), PitchSetting {ir.ribbon->pitchTop, ir.ribbon->pitchBottom},
+                       kPitchSetting);
+    }
+    if (ir.midiIn || ir.midiOut)
+    {
+        auto& m = single(root, "MidiSettingData");
+        if (ir.midiIn)
+            writeProps(single(m, "Input"), *ir.midiIn, kMidiPort);
+        if (ir.midiOut)
+            writeProps(single(m, "Output"), *ir.midiOut, kMidiPort);
+    }
 }
 } // namespace services::interop::sp16::ir

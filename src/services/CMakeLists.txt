@@ -8,6 +8,7 @@ app_module(services
         store/Cbor.cpp
         store/JsonDump.cpp
         store/Resume.cpp
+        interop/sp16/Exporter.cpp
         interop/sp16/Importer.cpp
         interop/sp16/MigrationReport.cpp
         interop/sp16/PropDesc.cpp

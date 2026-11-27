@@ -61,6 +61,8 @@ public:
     const std::vector<MigrationItem>& items() const noexcept { return items_; }
     int count(Severity s) const noexcept;
     MigrationCounts counts;
+    // An export's report counts what was written ("Exported 16 scenes, …").
+    bool exported = false;
 
     // "Imported 16 scenes, 3 MIDI and 1 AS-1 tracks, 1,204 notes; 2 values approximated, 1 lost." for the headline.
     std::string headline() const;

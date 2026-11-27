@@ -79,7 +79,7 @@ void jsonString(std::string& out, std::string_view s)
 std::string MigrationReport::headline() const
 {
     const auto& c = counts;
-    std::string s = "Imported " + plural(c.scenes, "scene", "scenes") + ", " + plural(c.tracks, "track", "tracks");
+    std::string s = (exported ? "Exported " : "Imported ") + plural(c.scenes, "scene", "scenes") + ", " + plural(c.tracks, "track", "tracks");
     if (c.midiTracks + c.as1Tracks > 0)
         s += " (" + thousands(c.midiTracks) + " MIDI, " + thousands(c.as1Tracks) + " AS-1)";
     s += ", " + plural(c.notes, "note", "notes") + ", " + plural(c.locks, "lock", "locks");
@@ -182,7 +182,9 @@ std::string MigrationReport::toText() const
 std::string MigrationReport::toJson() const
 {
     const auto& c = counts;
-    std::string out = "{\n  \"headline\": ";
+    std::string out = "{\n  \"direction\": ";
+    out += exported ? "\"export\"" : "\"import\"";
+    out += ",\n  \"headline\": ";
     jsonString(out, headline());
     char buf[512];
     std::snprintf(buf, sizeof buf,

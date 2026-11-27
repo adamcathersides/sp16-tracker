@@ -5,6 +5,8 @@
 
 #include "base/os/File.h"
 #include "base/os/Process.h"
+#include "services/interop/sp16/StepMatrix.h"
+#include "services/interop/sp16/ValueTreeCodec.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -114,6 +116,45 @@ inline std::vector<std::byte> bytesOf(const fs::path& f)
     auto r = base::os::readFile(f.string());
     REQUIRE(r.ok());
     return std::move(r.value());
+}
+
+// A stock tree as a version 1 file: versionNo 1, every Steps blob in the 112-byte record layout (13 main words + 12
+// FX; main slots 13–22 are not in the file).
+inline void toVersion1(services::interop::sp16::Node& root)
+{
+    using namespace services::interop::sp16;
+    for (auto& [name, v] : root.props)
+        if (name == "versionNo")
+            v = Var::ofInt(1);
+    const auto& v1 = kStepLayouts[0];
+    for (auto& scene : root.children)
+        for (auto& pattern : scene.children)
+            for (auto& [name, v] : pattern.props)
+                if (name == "Steps")
+                {
+                    auto rec = decodeSteps(v.bin);
+                    REQUIRE(rec);
+                    std::vector<std::byte> raw(v1.blobBytes());
+                    auto put = [&](std::size_t at, std::uint32_t w)
+                    {
+                        for (int k = 0; k < 4; ++k)
+                            raw[at + static_cast<std::size_t>(k)] = static_cast<std::byte>((w >> (8 * k)) & 0xffu);
+                    };
+                    for (std::size_t k = 0; k < rec.value().size(); ++k)
+                    {
+                        const auto& r = rec.value()[k];
+                        const auto at = k * v1.recordBytes;
+                        put(at, static_cast<std::uint32_t>(r.trigger));
+                        put(at + 4, static_cast<std::uint32_t>(r.value2));
+                        put(at + 8, static_cast<std::uint32_t>(r.typeFlags));
+                        for (int w = 0; w < v1.keptMain; ++w)
+                            put(at + 12 + 4 * static_cast<std::size_t>(w), r.slots[static_cast<std::size_t>(w)].pack());
+                        for (int f = 0; f < kStepFxWords; ++f)
+                            put(at + 12 + 4 * static_cast<std::size_t>(v1.mainWordsInFile + f),
+                                r.slots[static_cast<std::size_t>(kLockWords - kStepFxWords + f)].pack());
+                    }
+                    v = Var::ofBinary(deflateZlib(raw, kInnerLevel));
+                }
 }
 
 #define INTEROP_FIXTURE(var, name)                                                                                     \
