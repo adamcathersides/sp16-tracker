@@ -38,6 +38,9 @@ public:
     virtual Power& power() noexcept = 0;
     virtual Sensors& sensors() noexcept = 0;
     virtual SystemTuning& tuning() noexcept = 0;
+    // The thread map every thread of the program is spawned with, the platform's own device threads included. Starts
+    // as tuning().threadMap(); app/ passes it to tuning().apply() once before any thread starts.
+    virtual base::threads::ThreadMap& threadMap() noexcept = 0;
     virtual Display* display() noexcept { return nullptr; }
     virtual TouchInput* touch() noexcept { return nullptr; }
     virtual Panel* panel() noexcept { return nullptr; }
