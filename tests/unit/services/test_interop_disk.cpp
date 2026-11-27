@@ -125,3 +125,39 @@ TEST_CASE("stock disk: the disk root of a project file; sidecars that are not on
     CHECK(w.value() == WavDat {2.0, 120.5, 0});
     CHECK_FALSE(parseWavDat(std::vector<std::byte>(kMaxWavDatBytes + 1)));
 }
+
+TEST_CASE("stock disk: the projects and the resume file; hidden staging copies apart", "[services][interop]")
+{
+    namespace fs = std::filesystem;
+    INTEROP_FIXTURE(g, "full");
+    const auto disk = interop_test::runDir() / "scan";
+    fs::remove_all(disk);
+    fs::copy(g.out, disk, fs::copy_options::recursive);
+    const auto root = disk / g.diskRoot.filename();
+    const auto prj = root / "Projects" / g.prj.filename();
+    REQUIRE(fs::exists(prj));
+    fs::copy_file(prj, root / "Projects" / ".Old.prj");           // the firmware's staging copy
+    std::ofstream(root / "Projects" / "._Full.prj") << "metadata"; // macOS
+    fs::create_directories(root / ".Trashes");
+    fs::copy_file(prj, root / ".Trashes" / "gone.prj");
+    fs::create_directories(root / "a/b/c/d/e/f");
+    fs::copy_file(prj, root / "a/b/c/d/e/f/deep.prj"); // 7 levels below the disk: not reached
+    fs::copy_file(prj, root / "a/b/c/d/e/near.prj");
+    std::error_code ec;
+    fs::create_directory_symlink(root / "Projects", disk / "link", ec);
+    REQUIRE_FALSE(ec);
+
+    const auto found = findStockProjects(disk);
+    REQUIRE(found);
+    const auto& f = found.value();
+    REQUIRE(f.projects.size() == 3);
+    CHECK(f.projects[0].filename() == g.prj.filename());
+    CHECK(f.projects[1] == root / "System" / "data.rsm");
+    CHECK(f.projects[2].filename() == "near.prj");
+    REQUIRE(f.hidden.size() == 1);
+    CHECK(f.hidden[0].filename() == ".Old.prj");
+    CHECK_FALSE(f.truncated);
+    CHECK(inferDiskRoot(f.projects[0]) == root);
+    CHECK(inferDiskRoot(f.projects[1]) == root);
+    CHECK_FALSE(findStockProjects(disk / "nope"));
+}

@@ -132,6 +132,44 @@ fs::path inferDiskRoot(const fs::path& file)
     return parent;
 }
 
+Result<StockProjects> findStockProjects(const fs::path& root)
+{
+    std::error_code ec;
+    if (! fs::is_directory(root, ec))
+        return Result<StockProjects>::failure("No folder at " + root.string());
+    StockProjects out;
+    std::size_t listed = 0;
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+         ! ec && it != end; it.increment(ec))
+    {
+        const auto name = it->path().filename().string();
+        if (it->is_symlink(ec))
+        {
+            it.disable_recursion_pending(); // a link: not followed, not listed
+            continue;
+        }
+        if (it->is_directory(ec))
+        {
+            if (name.starts_with('.') || it.depth() + 1 > kMaxProjectDepth) // its files would be deeper
+                it.disable_recursion_pending();
+            continue;
+        }
+        const bool prj = name.size() > 4 && iequals(std::string_view(name).substr(name.size() - 4), ".prj");
+        const bool rsm = iequals(name, "data.rsm") && iequals(it->path().parent_path().filename().string(), "System");
+        if (! (prj || rsm) || name.starts_with("._"))
+            continue;
+        if (listed++ >= kMaxListedProjects)
+        {
+            out.truncated = true;
+            break;
+        }
+        (name.starts_with('.') ? out.hidden : out.projects).push_back(it->path());
+    }
+    std::sort(out.projects.begin(), out.projects.end());
+    std::sort(out.hidden.begin(), out.hidden.end());
+    return out;
+}
+
 StockDisk::StockDisk(StockDiskOptions options) : options_(std::move(options)) {}
 
 std::optional<StockSample> StockDisk::locate(const std::string& url, MigrationReport& report)

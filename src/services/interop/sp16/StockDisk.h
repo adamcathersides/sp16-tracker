@@ -38,6 +38,19 @@ Result<WavDat> parseWavDat(std::span<const std::byte>);
 // Projects/ or System/ folder; else the file's folder.
 fs::path inferDiskRoot(const fs::path& projectFile);
 
+// The stock projects under `root` (a disk, its "PIONEER DJ SAMPLER" folder or any folder): every *.prj and the
+// resume file System/data.rsm, sorted by path. Hidden ones (".name.prj", the firmware's staging copies) are listed
+// apart, for recovery; "._name" (macOS metadata), hidden folders and links are skipped. At most kMaxListedProjects
+// files, in folders at most kMaxProjectDepth levels below `root` (`truncated` when the walk stopped there).
+inline constexpr std::size_t kMaxListedProjects = 2000;
+inline constexpr int kMaxProjectDepth = 6;
+struct StockProjects
+{
+    std::vector<fs::path> projects, hidden;
+    bool truncated = false;
+};
+Result<StockProjects> findStockProjects(const fs::path& root);
+
 struct StockVolume
 {
     std::string name; // "$Ext0"
