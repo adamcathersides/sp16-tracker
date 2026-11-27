@@ -11,10 +11,12 @@ docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)
   trap "chown -R \$HOST_UID:\$HOST_GID build/armel-headless" EXIT
   cmake --preset armel-headless >/dev/null
   cmake --build --preset armel-headless
-  sh toolchain/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake]
+  sh toolchain/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake] \
+    build/armel-headless/tests/golden/tests_golden
   command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; } # images before v2
   status=0
-  for t in build/armel-headless/tests/tests_*; do
+  # tests_golden runs every committed golden case bit-exact (parity) on the NEON build.
+  for t in build/armel-headless/tests/tests_* build/armel-headless/tests/golden/tests_golden; do
     case "$t" in *.cmake) continue;; esac
     printf "%-48s " "$t"
     qemu-arm -L /opt/sp16/sysroot "$t" >/tmp/out.txt 2>&1 && grep -E "^(All tests passed|test cases:)" /tmp/out.txt || { status=1; cat /tmp/out.txt; }

@@ -44,6 +44,8 @@ app_unit_tests(hal DEPS app::hal)
 app_unit_tests(model DEPS app::model)
 app_unit_tests(params DEPS app::params)
 app_unit_tests(edit DEPS app::edit)
+app_unit_tests(dsp DEPS app::dsp)
+app_unit_tests(engine DEPS app::engine)
 app_unit_tests(services DEPS app::services)
 app_unit_tests(platform_shared DEPS app::platform_shared)
 app_unit_tests(app DEPS app::app)
@@ -55,6 +57,9 @@ if(APP_PLATFORM STREQUAL "linux")
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
     app_unit_tests(platform_linux_gpu DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
+
+# Golden audio suites (tests/golden): the runner, one ctest per case, the harness self-tests.
+add_subdirectory(golden)
 
 # Benches (tests/bench): built with the tests, run by hand for numbers (linux-release preset, or under qemu-arm for the
 # unit's ABI); ctest runs each once as a smoke (label "bench").

@@ -3,6 +3,7 @@
 #include <catch_amalgamated.hpp>
 
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <random>
 
@@ -57,4 +58,23 @@ TEST_CASE("F32x4: clamp and splat")
     REQUIRE(r.lane(0) == -1.0f);
     REQUIRE(r.lane(1) == -0.5f);
     REQUIRE(r.lane(3) == 1.0f);
+}
+
+TEST_CASE("F32x4: abs, horizontal max and the 4x4 transpose")
+{
+    const float v[4] = {-2.0f, 0.5f, -0.0f, 3.0f};
+    const auto a = abs(F32x4::load(v));
+    REQUIRE(a.lane(0) == 2.0f);
+    REQUIRE(a.lane(2) == 0.0f);
+    REQUIRE(std::signbit(a.lane(2)) == false);
+    REQUIRE(horizontalMax(F32x4::load(v)) == 3.0f);
+    float m[16];
+    for (int i = 0; i < 16; ++i)
+        m[i] = static_cast<float>(i);
+    auto r0 = F32x4::load(m), r1 = F32x4::load(m + 4), r2 = F32x4::load(m + 8), r3 = F32x4::load(m + 12);
+    transpose4(r0, r1, r2, r3);
+    const F32x4 rows[4] = {r0, r1, r2, r3};
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j)
+            REQUIRE(rows[i].lane(j) == m[4 * j + i]);
 }
