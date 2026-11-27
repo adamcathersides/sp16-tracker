@@ -2,16 +2,17 @@
 // v1 engine/modulation/ModMatrix). The LFOs, the touch strip and the motion player build against it.
 //
 // Sources (one contribution per source per destination per track):
-//   Lfo     the track LFO (engine/mod/LfoStage), Offset = lfoOut · depth/127 (FX-084, LFO-003/006)
-//   Ribbon  the touch strip: USER1/2 items = Override, PITCH = Offset on playback.pitch (RIB-002/004)
-//   Motion  the motion player's lanes (freesp16 extra), Override
-// (v1's Transpose and PitchBend sources are gone: the router applies transpose to the notes, the voices take bend.)
+//   Lfo        the track LFO (engine/mod/LfoStage), Offset = lfoOut · depth/127 (FX-084, LFO-003/006)
+//   PitchBend  incoming MIDI pitch bend on the strip's PITCH range (RIB-007), Offset on playback.pitch
+//   Motion     the motion player's lanes (freesp16 extra), Override
+//   Ribbon     the touch strip: USER1/2 items = Override, PITCH = Offset on playback.pitch (RIB-002/004)
+// (v1's Transpose source is gone: the router applies transpose to the notes.)
 // Values are normalised to the destination's ParamSpec range (ParamSpec::normalised): an Offset is a signed fraction
 // of the full range (−1…+1), an Override an absolute position 0–1. Per destination and block the result is
 //     applied = clamp((override if any source overrides, else base) + Σ offsets, 0, 1)
 // with base = the destination's stored or locked value at that moment (FX-084). The clamp lives where the base
 // lives: the FX slot bank clamps FX destinations (FxSlotBank::setModulation), the ParamStateSink the track ones.
-// Several Override sources on one destination: the highest ModSource wins (our choice).
+// Several Override sources on one destination: the highest ModSource wins (our choice: Ribbon over Motion).
 //
 // Destinations are params::ParamId. The insert FX knobs (Fx1P1…Fx2P6) go to FxSlotBank::setModulation(track, unit,
 // type, k, amount) for the type the slot holds now (v2: a destination names the knob, not an effect type; when the
@@ -39,11 +40,12 @@ class FxSlotBank;
 
 namespace engine::mod
 {
-enum class ModSource : std::uint8_t
+enum class ModSource : std::uint8_t // ascending Override priority: the live strip beats the recorded motion
 {
     Lfo,
-    Ribbon,
+    PitchBend,
     Motion,
+    Ribbon,
     Count
 };
 enum class ModKind : std::uint8_t

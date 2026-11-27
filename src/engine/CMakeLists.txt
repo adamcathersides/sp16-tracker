@@ -18,6 +18,8 @@ app_module(engine
         mod/Lfo.cpp
         mod/LfoStage.cpp
         mod/ModMatrix.cpp
+        mod/MotionPlayer.cpp
+        mod/Ribbon.cpp
         notes/NoteRouter.cpp
         notes/TrackSettings.cpp
         sources/SampleInstrument.cpp

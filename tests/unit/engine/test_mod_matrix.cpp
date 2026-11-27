@@ -89,12 +89,12 @@ TEST_CASE("mod.matrix: offsets sum, Override replaces the base, the clamp holds 
     m.touch(3);
     m.applyBlock(bank, sink);
     CHECK(sink.calls.size() == 2);
-    // A Motion Override wins over the Ribbon one (the highest overriding source wins).
+    // The strip's Override wins over the motion lane's (the highest overriding source wins).
     m.set(3, pitch, ModSource::Ribbon, ModKind::Override, 0.75f);
     m.set(3, pitch, ModSource::Motion, ModKind::Override, 0.1f);
     const auto o = m.value(3, pitch);
     CHECK(o.hasOverride);
-    CHECK(o.override01 == 0.1f);
+    CHECK(o.override01 == 0.75f);
     CHECK(o.offset01 == 0.5f);
     // Clearing every source releases the destination once and frees the slot.
     m.clear(3, ModSource::Lfo);
