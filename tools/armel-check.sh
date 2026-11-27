@@ -20,4 +20,6 @@ docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)
     qemu-arm -L /opt/sp16/sysroot "$t" >/tmp/out.txt 2>&1 && grep -E "^(All tests passed|test cases:)" /tmp/out.txt || { status=1; cat /tmp/out.txt; }
   done
   qemu-arm -L /opt/sp16/sysroot build/armel-headless/src/app/freesp16 --run_seconds=1 --audio_device=null | tail -1
+  # Project open/save under emulation (not the A9 timing: the unit measures that, HIL), the round trip on the ABI.
+  qemu-arm -L /opt/sp16/sysroot build/armel-headless/tests/bench_project 1 /tmp/bench || status=1
   exit $status'

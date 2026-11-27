@@ -367,7 +367,26 @@ void encodeTo(const Value& value, Bytes& out)
             return;
         case Value::Type::Dict:
         {
-            // Deterministic: entries sorted by the bytes of their encoded keys.
+            // Deterministic: entries sorted by the bytes of their encoded keys. For non-negative integer keys (every
+            // map of the model: field tags, element indices) that order is the numeric one — a longer head encodes
+            // a larger number — so they sort in place, without encoding each key apart.
+            const auto& m = value.asMap();
+            if (std::all_of(m.begin(), m.end(), [](const auto& e) { return e.first.isInt() && e.first.asInt() >= 0; }))
+            {
+                std::vector<const Map::value_type*> order;
+                order.reserve(m.size());
+                for (const auto& e : m)
+                    order.push_back(&e);
+                std::sort(order.begin(), order.end(),
+                          [](const auto* a, const auto* b) { return a->first.asInt() < b->first.asInt(); });
+                head(out, kMap, order.size());
+                for (const auto* e : order)
+                {
+                    encodeTo(e->first, out);
+                    encodeTo(e->second, out);
+                }
+                return;
+            }
             std::vector<std::pair<Bytes, const Value*>> entries;
             entries.reserve(value.asMap().size());
             for (const auto& [k, v] : value.asMap())

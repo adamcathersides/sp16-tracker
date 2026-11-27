@@ -220,3 +220,18 @@ TEST_CASE("bundle: the JSON dump names fields and shows only what differs", "[se
     t.unknown.fields.push_back({77, {std::byte {0x18}, std::byte {0x2a}}});
     CHECK(dumpJson(t) == "{\n  \"#77\": \"cbor:182a\"\n}\n");
 }
+
+TEST_CASE("bundle: a value set back to the member default reopens as set, not as newProject()'s", "[services][bundle]")
+{
+    const auto bundle = scratch("defaults") / "Song.sixteen";
+    auto p = model::newProject();
+    p->scenes[1].tracks[8].colour = 0; // newProject() gives track 9 palette colour 8
+    p->scenes[2].colour = -1;          // and scene 3 colour 2
+    REQUIRE(saveBundle(*p, bundle).ok());
+    auto opened = openBundle(bundle);
+    REQUIRE(opened.ok());
+    CHECK(opened.value().project->scenes[1].tracks[8].colour == 0);
+    CHECK(opened.value().project->scenes[2].colour == -1);
+    CHECK(opened.value().project->scenes[1].tracks[7].colour == 7);
+    CHECK(*opened.value().project == *p);
+}

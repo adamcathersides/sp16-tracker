@@ -65,6 +65,11 @@ TEST_CASE("cbor: maps are written in key order whatever their insertion order", 
     CHECK(encode(a) == encode(b));
     // RFC 8949 §4.2.1: 10, 100, -1, "a", "b" (by encoded bytes: 0a, 1864, 20, 6161, 6162)
     CHECK(hex(encode(a)) == "a50a011864052003616104616202");
+    // Non-negative integer keys only (the model's maps, sorted numerically): across every head length.
+    const Value ints(Map {{65536, 0}, {256, 0}, {24, 0}, {0, 0}, {23, 0}, {255, 0}, {1, 0}});
+    CHECK(hex(encode(ints)) == "a7" "0000" "0100" "1700" "181800" "18ff00" "19010000" "1a0001000000");
+    // A negative key among them takes the general path: after every non-negative one.
+    CHECK(hex(encode(Value(Map {{-1, 0}, {256, 0}, {0, 0}}))) == "a3" "0000" "19010000" "2000");
 }
 
 TEST_CASE("cbor: what is encoded decodes to the same tree", "[services][cbor]")

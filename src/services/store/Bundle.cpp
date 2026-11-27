@@ -1,10 +1,13 @@
 #include "services/store/Bundle.h"
 
+#include "base/os/Cpu.h"
 #include "base/os/File.h"
+#include "base/os/Thread.h"
 #include "services/store/AtomicWriter.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <map>
 #include <system_error>
@@ -153,6 +156,21 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
             chunks.push_back({sceneChunkName(s), kSceneSchema,
                               cbor::encode(toCbor(project.scenes[static_cast<std::size_t>(s)]))});
 
+    // A first save into a folder that does not exist yet (Projects/ on a new stick): create it, durably.
+    if (const auto parent = bundle.parent_path(); ! parent.empty() && ! fs::is_directory(parent))
+    {
+        auto existing = parent;
+        while (! existing.empty() && existing != existing.parent_path() && ! fs::is_directory(existing))
+            existing = existing.parent_path();
+        std::error_code ec;
+        fs::create_directories(parent, ec);
+        if (ec)
+            return Result<void>::failure("Could not create " + parent.string(), ec.message());
+        // Each new directory's entry, from the deepest up to the one that existed.
+        for (auto p = parent; p != existing && ! p.empty(); p = p.parent_path())
+            (void) base::os::syncDirectory(p.parent_path().string());
+    }
+
     AtomicWriter writer(bundle);
     std::vector<ChunkEntry> entries;
     for (const auto& c : chunks)
@@ -161,6 +179,9 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
             return r;
         entries.push_back({c.file, c.schema, c.bytes.size(), crc32c(view(c.bytes)), {}});
     }
+    for (const auto& [file, bytes] : options.extraFiles)
+        if (auto r = writer.writeFile(file, view(bytes)); ! r)
+            return r;
     if (haveOld)
         for (const auto& e : old.chunks)
         {
@@ -176,6 +197,9 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
                                       const auto name = rel.generic_string();
                                       if (name == kManifest)
                                           return true;
+                                      for (const auto& extra : options.extraFiles)
+                                          if (extra.first == name)
+                                              return true;
                                       return std::any_of(chunks.begin(), chunks.end(),
                                                          [&](const Chunk& c) { return c.file == name; });
                                   });
@@ -197,7 +221,7 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
     return writer.commit();
 }
 
-Result<OpenedProject> openBundle(const fs::path& bundle)
+Result<OpenedProject> openBundle(const fs::path& bundle, const OpenOptions& options)
 {
     OpenedProject out;
     out.recovery = AtomicWriter::recover(bundle).actions; // an interrupted save of this bundle is finished first
@@ -215,37 +239,71 @@ Result<OpenedProject> openBundle(const fs::path& bundle)
     if (m.schema > kBundleSchema)
         newer("bundle schema " + std::to_string(m.schema));
 
-    out.project = model::newProject();
-    const auto load = [&](std::string_view file, int knownSchema, const std::string& path, auto& target)
+    // Every member at its own default, not newProject(): the chunks are sparse against those defaults (a track set
+    // back to palette colour 0 is stored as "nothing", and must not reopen with newProject()'s colour).
+    out.project = std::make_unique<model::Project>();
+
+    // One chunk into its target, with its own report (chunks decode in parallel).
+    struct Part
+    {
+        DecodeReport report;
+        std::string newer; // the chunk's schema is newer than this build
+    };
+    const auto load = [&](std::string_view file, int knownSchema, const std::string& path, auto& target, Part& part)
     {
         const auto* e = m.find(file);
         if (e == nullptr)
         {
-            out.report.warn(path, std::string(file) + " is missing (defaults kept)");
+            part.report.warn(path, std::string(file) + " is missing (defaults kept)");
             return;
         }
         if (e->schema > knownSchema)
-            newer(std::string(file) + " schema " + std::to_string(e->schema));
+            part.newer = std::string(file) + " schema " + std::to_string(e->schema);
         auto bytes = base::os::readFile((bundle / file).string(), 64u << 20);
         if (! bytes)
         {
-            out.report.warn(path, std::string(file) + " cannot be read (defaults kept): " + bytes.error().detail);
+            part.report.warn(path, std::string(file) + " cannot be read (defaults kept): " + bytes.error().detail);
             return;
         }
         if (bytes.value().size() != e->size || crc32c(bytes.value()) != e->crc)
-            out.report.warn(path, std::string(file) + " does not match its checksum (damaged)");
+            part.report.warn(path, std::string(file) + " does not match its checksum (damaged)");
         auto v = cbor::decode(bytes.value());
         if (! v)
         {
-            out.report.warn(path, std::string(file) + " is damaged (defaults kept): " + v.error().detail);
+            part.report.warn(path, std::string(file) + " is damaged (defaults kept): " + v.error().detail);
             return;
         }
-        fromCbor(v.value(), target, out.report, path);
+        fromCbor(v.value(), target, part.report, path);
     };
-    load(kProjectChunk, kProjectSchema, "", *out.project);
-    for (int s = 0; s < base::kScenes; ++s)
-        load(sceneChunkName(s), kSceneSchema, "scenes[" + std::to_string(s) + "]",
-             out.project->scenes[static_cast<std::size_t>(s)]);
+
+    // project.cbor first (it is small), then the scenes, each into its own Scene, on up to `threads` threads.
+    std::array<Part, 1 + base::kScenes> parts {};
+    load(kProjectChunk, kProjectSchema, "", *out.project, parts[0]);
+    std::atomic<int> next {0};
+    const auto work = [&]
+    {
+        for (int s; (s = next.fetch_add(1)) < base::kScenes;)
+            load(sceneChunkName(s), kSceneSchema, "scenes[" + std::to_string(s) + "]",
+                 out.project->scenes[static_cast<std::size_t>(s)], parts[static_cast<std::size_t>(s) + 1]);
+    };
+    const int threads = std::clamp(options.threads > 0 ? options.threads : base::os::coreCount(), 1, 4);
+    std::vector<base::os::Thread> helpers;
+    for (int i = 1; i < threads; ++i)
+        if (auto t = base::os::Thread::start({.name = "open"}, work))
+            helpers.push_back(std::move(t.value()));
+    work();
+    for (auto& h : helpers)
+        h.join();
+
+    for (auto& part : parts)
+    {
+        if (! part.newer.empty())
+            newer(part.newer);
+        for (auto& w : part.report.warnings)
+            if (out.report.warnings.size() < 200)
+                out.report.warnings.push_back(std::move(w));
+        out.report.unknownFields += part.report.unknownFields;
+    }
     return out;
 }
 } // namespace services::store

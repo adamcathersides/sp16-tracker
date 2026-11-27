@@ -55,3 +55,17 @@ if(APP_PLATFORM STREQUAL "linux")
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
     app_unit_tests(platform_linux_gpu DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
+
+# Benches (tests/bench): built with the tests, run by hand for numbers (linux-release preset, or under qemu-arm for the
+# unit's ABI); ctest runs each once as a smoke (label "bench").
+function(app_bench name)
+    cmake_parse_arguments(B "" "" "DEPS" ${ARGN})
+    add_executable(${name} ${CMAKE_CURRENT_SOURCE_DIR}/bench/${name}.cpp)
+    target_link_libraries(${name} PRIVATE ${B_DEPS})
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    app_target_defaults(${name})
+    add_test(NAME "bench: ${name}" COMMAND ${name} 0 ${APP_TEST_ARTIFACTS}/${name})
+    set_tests_properties("bench: ${name}" PROPERTIES LABELS bench)
+endfunction()
+
+app_bench(bench_project DEPS app::services)

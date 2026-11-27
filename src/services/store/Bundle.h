@@ -42,6 +42,8 @@ struct SaveOptions
 {
     Dirty dirty = Dirty::all();
     std::string appVersion = "2";
+    // Files written into the bundle beside the chunks (not in the manifest): the autosave copy's header.
+    std::vector<std::pair<std::string, std::vector<std::byte>>> extraFiles {};
 };
 
 struct OpenedProject
@@ -57,7 +59,11 @@ std::string sceneChunkName(int scene); // "scene-01.cbor" … "scene-16.cbor"
 
 base::Result<void> saveBundle(const model::Project& project, const std::filesystem::path& bundle,
                               const SaveOptions& options = {});
-base::Result<OpenedProject> openBundle(const std::filesystem::path& bundle);
+struct OpenOptions
+{
+    int threads = 0; // scene chunks decode on up to this many threads (0: the cores, at most 4)
+};
+base::Result<OpenedProject> openBundle(const std::filesystem::path& bundle, const OpenOptions& options = {});
 
 // The CRC-32C (Castagnoli) of a chunk, as the manifest stores it.
 std::uint32_t crc32c(std::span<const std::byte> bytes) noexcept;
