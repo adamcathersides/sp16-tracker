@@ -6,6 +6,7 @@ app_module(engine
         fx/FxSlotBank.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp
+        mix/Metronome.cpp
         mix/Mixer.cpp
         mix/OutputRouter.cpp
         mix/OutputRouterStage.cpp
@@ -19,6 +20,7 @@ app_module(engine
         sources/SampleInstrument.cpp
         sources/SourceBank.cpp
         sources/ThruSource.cpp
+        transport/Transport.cpp
         voice/InterpKernels.cpp
         voice/Interpolators.cpp
         voice/PlaybackParams.cpp

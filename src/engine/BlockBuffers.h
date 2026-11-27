@@ -24,5 +24,19 @@ struct BlockBuffers
     // Step 13: the block each logical output port plays this block (port[2p] = L, port[2p + 1] = R of OutPort p);
     // null = silent (the block adapter writes zeros).
     std::array<const float*, 2 * kPorts> port {};
+    // Steps 3 and 5: where the pattern is (written by the transport stage and the scene/pattern switcher).
+    struct Timing
+    {
+        std::uint8_t scene = 0, pattern = 0; // current scene / pattern this block
+        double patternStartPpq = 0.0;        // PPQ at which the current pattern's step 1 started
+        struct Boundary
+        {
+            bool has = false;                // a queued switch lands inside this block
+            std::uint8_t frame = 0;          // 0 … kBlockFrames − 1
+            double ppq = 0.0;
+        } boundary;
+        bool preCount = false;               // recording pre-count running (the transport plays no pattern)
+        bool sceneChanged = false;           // the scene changed at the start or at the boundary of this block
+    } timing;
 };
 } // namespace engine
