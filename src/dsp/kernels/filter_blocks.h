@@ -21,11 +21,12 @@
 //   bilinear    the shared LP / HP / BP coefficient routines (lofi.md "Filter", 0xe1ca0 / 0xe1bb8 / 0xe1d88), double
 //               maths, float32 stores.
 //
-// Scalar and NEON: iirRun<Neon> / iirRun2<Neon> (one or two cascaded biquads) run L/R in two float32x2 lanes on NEON and
-// lane after lane in the scalar reference, with the same operations in the same order, so both are bit-equal on normal
-// inputs (tests/unit/fx/test_fx_filter.cpp neon_vs_scalar_*). NEON flushes denormals; so does the app (FTZ, FX-055).
+// Vector and scalar: iirRun<true> / iirRun2<true> (one or two cascaded biquads) run L/R in two base::simd::F32x2 lanes,
+// iirRun<false> lane after lane (the scalar reference), with the same operations in the same order, so both are
+// bit-equal on normal inputs (tests/unit/fx/test_filter_simd.cpp). NEON flushes denormals; so does the app (FTZ, FX-055).
 #pragma once
 
+#include "base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 #include "dsp/Vec.h"
 
@@ -164,11 +165,11 @@ struct RefSmooth
     }
 };
 
-template <bool Neon> inline void mulConst(float* x, float g, int n) noexcept
+template <bool Vec> inline void mulConst(float* x, float g, int n) noexcept
 {
     vec::mul(x, g, n);
 }
-template <bool Neon> inline void mulGains(float* x, const float* g, int n) noexcept
+template <bool Vec> inline void mulGains(float* x, const float* g, int n) noexcept
 {
     vec::mulv(x, g, n);
 }
@@ -190,7 +191,7 @@ struct RefGate
     bool fadingOut() const noexcept { return r.state == 1 && nearlyEqual(r.target, kOff); }
     bool closedSettled() const noexcept { return r.state != 1 && nearlyEqual(r.cur, kOff); }
 
-    template <bool Neon> void apply(float* l, float* rr, int n) noexcept
+    template <bool Vec> void apply(float* l, float* rr, int n) noexcept
     {
         if (n <= 0)
             return;
@@ -205,8 +206,8 @@ struct RefGate
         {
             alignas(16) float g[kMaxN];
             r.gains(g, n);
-            mulGains<Neon>(l, g, n);
-            mulGains<Neon>(rr, g, n);
+            mulGains<Vec>(l, g, n);
+            mulGains<Vec>(rr, g, n);
             return;
         }
         const float c = r.cur;
@@ -218,8 +219,8 @@ struct RefGate
             zeroFill(rr, n);
             return;
         }
-        mulConst<Neon>(l, c, n);
-        mulConst<Neon>(rr, c, n);
+        mulConst<Vec>(l, c, n);
+        mulConst<Vec>(rr, c, n);
     }
 };
 
@@ -264,7 +265,7 @@ struct RefGainRamp
         inc = 0.0f;
         idle = true;
     }
-    template <bool Neon> void process(float* l, float* r, int n) noexcept
+    template <bool Vec> void process(float* l, float* r, int n) noexcept
     {
         APP_FX_NOFUSE
         int i = 0;
@@ -280,8 +281,8 @@ struct RefGainRamp
                     gs[j] = g;
                     g = g + inc;
                 }
-                mulGains<Neon>(l + i, gs, k);
-                mulGains<Neon>(r + i, gs, k);
+                mulGains<Vec>(l + i, gs, k);
+                mulGains<Vec>(r + i, gs, k);
                 if (n < rem)
                 {
                     cur = g;
@@ -300,8 +301,8 @@ struct RefGainRamp
             {
                 if (cur != 1.0f) // x · 1 = x
                 {
-                    mulConst<Neon>(l + i, cur, n);
-                    mulConst<Neon>(r + i, cur, n);
+                    mulConst<Vec>(l + i, cur, n);
+                    mulConst<Vec>(r + i, cur, n);
                 }
                 return;
             }
@@ -397,15 +398,108 @@ inline void iirRunScalar(Iir& f, bool qPositive, float* l, float* r, int n) noex
 }
 
 
-template <bool Neon> inline void iirRun(Iir& f, bool qPositive, float* l, float* r, int n) noexcept
+namespace detail
 {
-    iirRunScalar(f, qPositive, l, r, n);
+// The biquad state of both channels in two F32x2 lanes (L, R).
+struct Lanes
+{
+    base::simd::F32x2 x1, x2, x3, x4, y1, y2;
+    void load(const Iir& f) noexcept
+    {
+        using base::simd::F32x2;
+        x1 = F32x2::load(f.x[0]);
+        x2 = F32x2::load(f.x[1]);
+        x3 = F32x2::load(f.x[2]);
+        x4 = F32x2::load(f.x[3]);
+        y1 = F32x2::load(f.y[0]);
+        y2 = F32x2::load(f.y[1]);
+    }
+    void store(Iir& f) const noexcept
+    {
+        x1.store(f.x[0]);
+        x2.store(f.x[1]);
+        x3.store(f.x[2]);
+        x4.store(f.x[3]);
+        y1.store(f.y[0]);
+        y2.store(f.y[1]);
+    }
+    // one sample: laneRun's operations, both lanes at once (separate multiply and add, never fused)
+    base::simd::F32x2 step(const Coefs& k, base::simd::F32x2 in) noexcept
+    {
+        APP_FX_NOFUSE
+        base::simd::F32x2 o = in * k.b0;
+        o = o + x1 * k.b1;
+        o = o + x2 * k.b2;
+        o = o - y1 * k.a1;
+        o = o - y2 * k.a2;
+        x4 = x3;
+        x3 = x2;
+        x2 = x1;
+        x1 = in;
+        y2 = y1;
+        y1 = o;
+        return o;
+    }
+};
+} // namespace detail
+
+// Vector path: L/R in two lanes, bit-equal to iirRunScalar.
+inline void iirRunVector(Iir& f, bool qPositive, float* l, float* r, int n) noexcept
+{
+    f.begin(qPositive);
+    if (n <= 0)
+        return;
+    const Coefs k = f.c;
+    detail::Lanes s;
+    s.load(f);
+    for (int j = 0; j < n; ++j)
+    {
+        const auto o = s.step(k, base::simd::F32x2::set(l[j], r[j]));
+        l[j] = o.lo();
+        r[j] = o.hi();
+    }
+    s.store(f);
 }
 
-template <bool Neon> inline void iirRun2(Iir& f1, Iir& f2, bool qPositive, float* l, float* r, int n) noexcept
+// Two cascaded biquads in one loop (each sample through stage 1, then stage 2): the same operations as stage 1 over
+// the chunk and then stage 2, so bit-equal to the scalar reference.
+inline void iirRun2Vector(Iir& f1, Iir& f2, bool qPositive, float* l, float* r, int n) noexcept
 {
-    iirRunScalar(f1, qPositive, l, r, n);
-    iirRunScalar(f2, qPositive, l, r, n);
+    f1.begin(qPositive);
+    f2.begin(qPositive);
+    if (n <= 0)
+        return;
+    const Coefs k1 = f1.c, k2 = f2.c;
+    detail::Lanes s1, s2;
+    s1.load(f1);
+    s2.load(f2);
+    for (int j = 0; j < n; ++j)
+    {
+        const auto o = s2.step(k2, s1.step(k1, base::simd::F32x2::set(l[j], r[j])));
+        l[j] = o.lo();
+        r[j] = o.hi();
+    }
+    s1.store(f1);
+    s2.store(f2);
+}
+
+template <bool Vec> inline void iirRun(Iir& f, bool qPositive, float* l, float* r, int n) noexcept
+{
+    if constexpr (Vec)
+        iirRunVector(f, qPositive, l, r, n);
+    else
+        iirRunScalar(f, qPositive, l, r, n);
+}
+
+template <bool Vec> inline void iirRun2(Iir& f1, Iir& f2, bool qPositive, float* l, float* r, int n) noexcept
+{
+    if constexpr (Vec)
+        iirRun2Vector(f1, f2, qPositive, l, r, n);
+    else
+    {
+        iirRunScalar(f1, qPositive, l, r, n);
+        iirRunScalar(f2, qPositive, l, r, n);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ bilinear designs

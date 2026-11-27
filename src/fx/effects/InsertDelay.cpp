@@ -141,7 +141,7 @@ void InsertDelay::reset() noexcept // slot 27 0x102d04: slot 32, then 0x103d20 (
     fb_.snap(fb_.target());
 }
 
-template <bool Neon> void InsertDelay::run(float* left, float* right, float bpm) noexcept // slot 25 0x102cc0
+template <bool Vec> void InsertDelay::run(float* left, float* right, float bpm) noexcept // slot 25 0x102cc0
 {
     bpm_.set(bpm); // the processor's tempo feed (parameter 7), consumed by the change detection
     applyParams();
@@ -152,19 +152,19 @@ template <bool Neon> void InsertDelay::run(float* left, float* right, float bpm)
         const int ch = mod_.chunk();
         const int c = ch < n - pos ? ch : n - pos;
         float* y[2] = {yL_ + pos, yR_ + pos};
-        mod_.read<Neon>(y, c, warmUp_);
-        hiCut_.process<Neon>(yL_ + pos, yR_ + pos, c);
-        copy<Neon>(wL_ + pos, yL_ + pos, c);
-        copy<Neon>(wR_ + pos, yR_ + pos, c);
-        smoothMul<Neon>(fb_, wL_ + pos, wR_ + pos, c); // × g (147-sample ramp)
-        add<Neon>(wL_ + pos, left + pos, c);           // in + g·y
-        add<Neon>(wR_ + pos, right + pos, c);
+        mod_.read<Vec>(y, c, warmUp_);
+        hiCut_.process<Vec>(yL_ + pos, yR_ + pos, c);
+        copy<Vec>(wL_ + pos, yL_ + pos, c);
+        copy<Vec>(wR_ + pos, yR_ + pos, c);
+        smoothMul<Vec>(fb_, wL_ + pos, wR_ + pos, c); // × g (147-sample ramp)
+        add<Vec>(wL_ + pos, left + pos, c);           // in + g·y
+        add<Vec>(wR_ + pos, right + pos, c);
         const float* w[2] = {wL_ + pos, wR_ + pos};
         mod_.write(w, c);
         pos += c;
     }
-    copy<Neon>(left, yL_, n); // wet only
-    copy<Neon>(right, yR_, n);
+    copy<Vec>(left, yL_, n); // wet only
+    copy<Vec>(right, yR_, n);
 }
 
 void InsertDelay::processScalar(float* left, float* right, float bpm) noexcept
@@ -172,11 +172,16 @@ void InsertDelay::processScalar(float* left, float* right, float bpm) noexcept
     run<false>(left, right, bpm);
 }
 
+void InsertDelay::processVector(float* left, float* right, float bpm) noexcept
+{
+    run<true>(left, right, bpm);
+}
+
 
 void InsertDelay::process(float* left, float* right, const ProcessContext& ctx) noexcept
 {
     const float bpm = static_cast<float>(ctx.bpm);
-    run<false>(left, right, bpm);
+    run<true>(left, right, bpm);
 }
 } // namespace fx
 

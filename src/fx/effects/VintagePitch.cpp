@@ -1,4 +1,4 @@
-// Vintage Pitch Shifter — see VintagePitch.h. The per-sample chain is written once on dsp::vpitch::V2<Neon>, so the
+// Vintage Pitch Shifter — see VintagePitch.h. The per-sample chain is written once on dsp::vpitch::V2<Vec>, so the
 // scalar reference and the NEON lanes run the same float operations in the same order; the event logic (clocks,
 // pointers, crossfade) is shared scalar code. Control-rate maths (tan, exp, sin, exp2) runs once per block at most,
 // and only for what changed.
@@ -74,7 +74,7 @@ float VintagePitch::ratioOf(int st, int ct) noexcept
 
 // ------------------------------------------------------------------------------------------------ lifecycle
 
-template <bool Neon> void VintagePitch::Chain<Neon>::reset(const dsp::vpitch::CompanderCoefs& k) noexcept
+template <bool Vec> void VintagePitch::Chain<Vec>::reset(const dsp::vpitch::CompanderCoefs& k) noexcept
 {
     comp.reset();
     aa1.reset();
@@ -83,7 +83,7 @@ template <bool Neon> void VintagePitch::Chain<Neon>::reset(const dsp::vpitch::Co
     expand.reset(k);
     out.reset();
     blep.reset();
-    h0 = h1 = h2 = h3 = held = V2<Neon>::dup(0.0f);
+    h0 = h1 = h2 = h3 = held = V2<Vec>::dup(0.0f);
     noise.seed(0xADC0FFEEu, 0xADC1FFEEu);
 }
 
@@ -144,6 +144,7 @@ void VintagePitch::clearMemory() noexcept
     xfCountdown_ = xfCount_ = -1;
     refA_ = 0.0f;
     scalar_.reset(comp_);
+    vector_.reset(comp_);
     std::fill(std::begin(fbL_), std::end(fbL_), 0.0f);
     std::fill(std::begin(fbR_), std::end(fbR_), 0.0f);
 }
@@ -283,10 +284,10 @@ void VintagePitch::xfadeStep() noexcept // one LTCHB clock of the CD4020 window:
         refA_ = 0.0f;
 }
 
-template <bool Neon> void VintagePitch::onFref(Chain<Neon>& c, float t) noexcept // A/D frame: convert, write
+template <bool Vec> void VintagePitch::onFref(Chain<Vec>& c, float t) noexcept // A/D frame: convert, write
 {
     APP_FX_NOFUSE
-    using V = V2<Neon>;
+    using V = V2<Vec>;
     const V v = hermite(c.h0, c.h1, c.h2, c.h3, t);
     c.held = c.held + (v - c.held) * acq_;
     V u = c.held;
@@ -309,10 +310,10 @@ template <bool Neon> void VintagePitch::onFref(Chain<Neon>& c, float t) noexcept
     }
 }
 
-template <bool Neon> void VintagePitch::onFin(Chain<Neon>& c, float t) noexcept // pitch clock: read, swap, D/A
+template <bool Vec> void VintagePitch::onFin(Chain<Vec>& c, float t) noexcept // pitch clock: read, swap, D/A
 {
     APP_FX_NOFUSE
-    using V = V2<Neon>;
+    using V = V2<Vec>;
     ++readPos_;
     const int d = static_cast<int>(w_ - readPos_) - preset_;
     if (d < 0) // pitch up: caught up with the write tap → jump back a window
@@ -341,31 +342,35 @@ template <> VintagePitch::Chain<false>& VintagePitch::chain<false>() noexcept
 {
     return scalar_;
 }
+template <> VintagePitch::Chain<true>& VintagePitch::chain<true>() noexcept
+{
+    return vector_;
+}
 
-template <bool Neon> void VintagePitch::run(float* left, float* right) noexcept
+template <bool Vec> void VintagePitch::run(float* left, float* right) noexcept
 {
     APP_FX_NOFUSE
-    using V = V2<Neon>;
+    using V = V2<Vec>;
     using namespace dsp::delay;
     constexpr int n = base::kBlockFrames;
     applyParams();
     control();
-    auto& c = chain<Neon>();
+    auto& c = chain<Vec>();
     // S1: trim, feedback (the previous block's output, ramped to the knob)
-    copy<Neon>(xL_, left, n);
-    copy<Neon>(xR_, right, n);
-    mul<Neon>(xL_, kTrim, n);
-    mul<Neon>(xR_, kTrim, n);
+    copy<Vec>(xL_, left, n);
+    copy<Vec>(xR_, right, n);
+    mul<Vec>(xL_, kTrim, n);
+    mul<Vec>(xR_, kTrim, n);
     if (fbCur_ != 0.0f || fbTarget_ != 0.0f)
     {
         alignas(16) float g[n];
         const float step = (fbTarget_ - fbCur_) * (1.0f / n);
         for (int i = 0; i < n; ++i)
             g[i] = fbCur_ + step * static_cast<float>(i + 1);
-        mulv<Neon>(fbL_, g, n);
-        mulv<Neon>(fbR_, g, n);
-        add<Neon>(xL_, fbL_, n);
-        add<Neon>(xR_, fbR_, n);
+        mulv<Vec>(fbL_, g, n);
+        mulv<Vec>(fbR_, g, n);
+        add<Vec>(xL_, fbL_, n);
+        add<Vec>(xR_, fbR_, n);
     }
     fbCur_ = fbTarget_;
 
@@ -421,10 +426,10 @@ template <bool Neon> void VintagePitch::run(float* left, float* right) noexcept
     }
 
     // S5: make-up gain → wet
-    copy<Neon>(left, fbL_, n);
-    copy<Neon>(right, fbR_, n);
-    mul<Neon>(left, kMakeup, n);
-    mul<Neon>(right, kMakeup, n);
+    copy<Vec>(left, fbL_, n);
+    copy<Vec>(right, fbR_, n);
+    mul<Vec>(left, kMakeup, n);
+    mul<Vec>(right, kMakeup, n);
 }
 
 void VintagePitch::processScalar(float* left, float* right) noexcept
@@ -432,10 +437,15 @@ void VintagePitch::processScalar(float* left, float* right) noexcept
     run<false>(left, right);
 }
 
+void VintagePitch::processVector(float* left, float* right) noexcept
+{
+    run<true>(left, right);
+}
+
 
 void VintagePitch::process(float* left, float* right, const ProcessContext&) noexcept
 {
-    run<false>(left, right);
+    run<true>(left, right);
 }
 } // namespace fx
 

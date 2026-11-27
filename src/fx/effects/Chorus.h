@@ -66,7 +66,7 @@ public:
     void retrigger() noexcept override { retrig_ = true; } // FX-162
     void setQuirkProfile(std::uint32_t mask) noexcept override { quirks_ = mask; }
 
-    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (neon_vs_scalar_chorus)
+    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (simd_vs_scalar_chorus)
     float outputGain() const noexcept { return g_; }
     int ringLength() const noexcept { return ln_; }
     int kernelRate() const noexcept { return kfs_; }
@@ -86,7 +86,7 @@ private:
     void setPhase(float v) noexcept;
     void zeroRings() noexcept;
     void delayScalar(float* l, float* r) noexcept;
-    void delayNeon(float* l, float* r) noexcept;
+    void delayVector(float* l, float* r) noexcept; // base::simd, bit-equal to delayScalar
     void gainStage(float* l, float* r) noexcept;
 
     double fs_ = 44100.0;

@@ -5,6 +5,8 @@
 #include "base/Limits.h"
 #include "fx/effects/Chorus.h"
 
+#include "base/simd/F32x4.h"
+
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
@@ -271,9 +273,48 @@ void Chorus::delayScalar(float* l, float* r) noexcept
     w_ = w;
 }
 
-void Chorus::delayNeon(float* l, float* r) noexcept
+void Chorus::delayVector(float* l, float* r) noexcept // the four-lane form of delayScalar (bit-equal)
 {
-    delayScalar(l, r);
+    using base::simd::F32x4;
+    using base::simd::I32x4;
+    const int ln = ln_;
+    float* rb0 = ring_.data();
+    float* rb1 = rb0 + cap_;
+    const F32x4 lnf = F32x4::splat(static_cast<float>(ln)), zero = F32x4::zero(), one = F32x4::splat(1.0f);
+    const I32x4 lnv = I32x4::splat(ln), zi = I32x4::splat(0), onei = I32x4::splat(1);
+    int wi[4];
+    int w = w_;
+    for (int i = 0; i < N; i += 4)
+    {
+        for (int j = 0; j < 4; ++j) // the ring writes, scalar
+        {
+            wi[j] = w;
+            rb0[w] = l[i + j];
+            rb1[w] = r[i + j];
+            if (++w >= ln)
+            {
+                w = 0;
+                full_ = true;
+            }
+        }
+        const F32x4 fw = toFloat(I32x4::load(wi));
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float* rb = ch == 0 ? rb0 : rb1;
+            float* out = (ch == 0 ? l : r) + i;
+            F32x4 pos = fw - F32x4::load((ch == 0 ? dL_ : dR_) + i);
+            pos = select(lessThan(pos, zero), pos + lnf, pos);
+            I32x4 i0 = truncToInt(pos); // truncation, as the reference's vcvt
+            const auto big = greaterEqual(i0, lnv);
+            const F32x4 fr = select(big, zero, pos - toFloat(i0));
+            i0 = select(big, zi, i0);
+            const F32x4 om = one - fr;
+            I32x4 i1 = i0 + onei;
+            i1 = select(greaterEqual(i1, lnv), zi, i1);
+            ((fr * gather(rb, i1)) + (om * gather(rb, i0))).store(out);
+        }
+    }
+    w_ = w;
 }
 
 void Chorus::gainStage(float* l, float* r) noexcept // the output gain of slot 19 (FX-123, FX-180)
@@ -351,7 +392,7 @@ void Chorus::process(float* left, float* right, const ProcessContext& ctx) noexc
     if (scalar_)
         delayScalar(left, right);
     else
-        delayNeon(left, right);
+        delayVector(left, right);
     gainStage(left, right);
 }
 } // namespace fx

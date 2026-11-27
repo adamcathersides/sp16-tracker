@@ -5,6 +5,8 @@
 #include "base/Limits.h"
 #include "fx/effects/LoFi.h"
 
+#include "base/simd/F32x4.h"
+
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
@@ -482,6 +484,23 @@ void LoFi::preamp(float* l, float* r, int n) noexcept // 0xfb6e4
     const float s = (1.0f + g * 0.2f) * 0.8333333f;
     float* ch[2] = {l + j, r + j};
     const int m = n - j;
+    if (! scalar_) // four lanes (base::simd), bit-equal to the loop below
+    {
+        using base::simd::F32x4;
+        const F32x4 vlo = F32x4::splat(lo), vhi = F32x4::splat(hi);
+        const int body = m - m % 4;
+        for (float* x : ch)
+        {
+            for (int i = 0; i < body; i += 4)
+                (clamp(F32x4::load(x + i), vlo, vhi) * s).store(x + i);
+            for (int i = body; i < m; ++i)
+            {
+                const float v = x[i];
+                x[i] = s * (v < lo ? lo : (v > hi ? hi : v));
+            }
+        }
+        return;
+    }
     for (float* x : ch)
         for (int i = 0; i < m; ++i)
         {
@@ -495,6 +514,36 @@ void LoFi::crush(float* l, float* r, int n) noexcept // 0xfaf28: s·(trunc(2^b·
     APP_FX_NOFUSE
     const float sc = scale_, inv = inv_;
     float* ch[2] = {l, r};
+    if (! scalar_) // four lanes (base::simd) around the scalar square roots (ARMv7 NEON has none), bit-equal
+    {
+        using base::simd::F32x4;
+        alignas(16) float a[dsp::kMaxBlock];
+        const F32x4 one = F32x4::splat(1.0f), mone = F32x4::splat(-1.0f), zero = F32x4::zero();
+        const int body = n - n % 4;
+        for (float* x : ch)
+        {
+            for (int i = 0; i < body; i += 4)
+                abs(F32x4::load(x + i)).store(a + i);
+            for (int i = body; i < n; ++i)
+                a[i] = dsp::absf(x[i]);
+            for (int i = 0; i < n; ++i) // VFP vsqrt.f32: exact
+                a[i] = std::sqrt(a[i]);
+            for (int i = 0; i < body; i += 4)
+            {
+                const F32x4 v = F32x4::load(x + i);
+                const F32x4 q = toFloat(truncToInt(F32x4::load(a + i) * sc)) * inv;
+                const F32x4 sg = select(greaterThan(v, zero), one, mone);
+                (sg * (q * q)).store(x + i);
+            }
+            for (int i = body; i < n; ++i)
+            {
+                const float sg = x[i] > 0.0f ? 1.0f : -1.0f;
+                const float q = static_cast<float>(static_cast<std::int32_t>(sc * a[i])) * inv;
+                x[i] = sg * (q * q);
+            }
+        }
+        return;
+    }
     for (float* x : ch)
         for (int i = 0; i < n; ++i)
         {

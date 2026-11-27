@@ -313,18 +313,18 @@ void ParametricEq::swapType(Band& b) noexcept
 
 // ------------------------------------------------------------------------------------------------ processing
 
-template <bool Neon> void ParametricEq::runStage(Band& b, Stage& s, float* l, float* r, int n) noexcept
+template <bool Vec> void ParametricEq::runStage(Band& b, Stage& s, float* l, float* r, int n) noexcept
 {
     if (s.kind <= kPeak)
-        dsp::filt::iirRun<Neon>(s.shelf.iir, s.shelf.Q > 0.0, l, r, n);
+        dsp::filt::iirRun<Vec>(s.shelf.iir, s.shelf.Q > 0.0, l, r, n);
     else
-        dsp::filt::iirRun<Neon>(s.biquad, s.Q > 0.0, l, r, n);
+        dsp::filt::iirRun<Vec>(s.biquad, s.Q > 0.0, l, r, n);
     if (n > 0)
-        b.gain.process<Neon>(l, r, n);
+        b.gain.process<Vec>(l, r, n);
 }
 
 // 0x10c208
-template <bool Neon> void ParametricEq::runBand(Band& b, float* l, float* r, int n) noexcept
+template <bool Vec> void ParametricEq::runBand(Band& b, float* l, float* r, int n) noexcept
 {
     APP_FX_NOFUSE
     rampSetup(b);
@@ -335,15 +335,15 @@ template <bool Neon> void ParametricEq::runBand(Band& b, float* l, float* r, int
             const int rem = b.gate.r.rem;
             if (n < rem)
             {
-                runStage<Neon>(b, b.st[b.cur], l, r, n);
-                b.gate.apply<Neon>(l, r, n);
+                runStage<Vec>(b, b.st[b.cur], l, r, n);
+                b.gate.apply<Vec>(l, r, n);
                 return;
             }
-            runStage<Neon>(b, b.st[b.cur], l, r, rem);
-            b.gate.apply<Neon>(l, r, rem);
+            runStage<Vec>(b, b.st[b.cur], l, r, rem);
+            b.gate.apply<Vec>(l, r, rem);
             swapType(b);
-            runStage<Neon>(b, b.st[b.cur], l + rem, r + rem, n - rem);
-            b.gate.apply<Neon>(l + rem, r + rem, n - rem);
+            runStage<Vec>(b, b.st[b.cur], l + rem, r + rem, n - rem);
+            b.gate.apply<Vec>(l + rem, r + rem, n - rem);
             return;
         }
     }
@@ -352,7 +352,7 @@ template <bool Neon> void ParametricEq::runBand(Band& b, float* l, float* r, int
         swapType(b);
         if ((quirks_ & kQuirkStartupGate) != 0)
         {
-            b.gate.apply<Neon>(l, r, n); // FX-480: this block is not equalised and gets no output gain
+            b.gate.apply<Vec>(l, r, n); // FX-480: this block is not equalised and gets no output gain
             return;
         }
         b.gate.setNow(true); // Sixteen: open from the first sample, the stage runs from block 0
@@ -392,7 +392,7 @@ template <bool Neon> void ParametricEq::runBand(Band& b, float* l, float* r, int
             }
         }
         Stage& s = b.st[b.cur];
-        runStage<Neon>(b, s, l + pos, r + pos, chunk);
+        runStage<Vec>(b, s, l + pos, r + pos, chunk);
         pos += chunk;
         if (b.flag60)
         {
@@ -400,16 +400,16 @@ template <bool Neon> void ParametricEq::runBand(Band& b, float* l, float* r, int
             b.flag60 = false;
         }
     }
-    b.gate.apply<Neon>(l, r, n);
+    b.gate.apply<Vec>(l, r, n);
 }
 
 // slot 25 (0x10ae70); slot 26 (dry 0, wet 1) is the shell's WetOnly law
-template <bool Neon> void ParametricEq::run(float* l, float* r) noexcept
+template <bool Vec> void ParametricEq::run(float* l, float* r) noexcept
 {
     pristine_ = false;
     applyParams();
-    runBand<Neon>(bands_[0], l, r, base::kBlockFrames);
-    runBand<Neon>(bands_[1], l, r, base::kBlockFrames);
+    runBand<Vec>(bands_[0], l, r, base::kBlockFrames);
+    runBand<Vec>(bands_[1], l, r, base::kBlockFrames);
 }
 
 void ParametricEq::process(float* left, float* right, const ProcessContext&) noexcept

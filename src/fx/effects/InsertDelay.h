@@ -63,6 +63,7 @@ public:
 
     // The two implementations (bit-equal on finite input; process() runs NEON on the device).
     void processScalar(float* left, float* right, float bpm) noexcept;
+    void processVector(float* left, float* right, float bpm) noexcept; // what process() runs (base::simd)
 
     // Introspection (tests, memory log).
     int delaySamples() const noexcept { return mod_.delaySamples(); }
@@ -81,7 +82,7 @@ public:
 private:
     void init() noexcept; // the constructor state (prepare, kClearState)
     void applyParams() noexcept;
-    template <bool Neon> void run(float* left, float* right, float bpm) noexcept;
+    template <bool Vec> void run(float* left, float* right, float bpm) noexcept;
 
     double fs_ = 44100.0;
     dsp::delay::Param p_[base::kKnobs];

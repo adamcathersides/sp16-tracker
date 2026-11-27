@@ -4,6 +4,8 @@
 #include "base/Limits.h"
 #include "fx/effects/Phaser.h"
 
+#include "base/simd/F32x2.h"
+
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
@@ -248,9 +250,41 @@ void Phaser::kernelScalar(float* l, float* r, float dfb, const float* da) noexce
     fb_ = fb;
 }
 
-void Phaser::kernelNeon(float* l, float* r, float dfb, const float* da) noexcept // 0x10cf40, L/R lanes
+void Phaser::kernelVector(float* l, float* r, float dfb, const float* da) noexcept // 0x10cf40, L/R lanes (base::simd)
 {
-    kernelScalar(l, r, dfb, da);
+    using base::simd::F32x2;
+    const F32x2 inv = F32x2::splat(1.0f / (aHi_ - aLo_)), diff = F32x2::splat(gLo_ - gHi_);
+    const F32x2 pole = F32x2::splat(pole_), pole1 = F32x2::splat(pole1_), aLo = F32x2::splat(aLo_),
+                gLo = F32x2::splat(gLo_), dfbv = F32x2::splat(dfb), dav = F32x2::load(da);
+    F32x2 fb = F32x2::splat(fb_), y = F32x2::load(y_), s = F32x2::load(s_), a = F32x2::load(a_);
+    F32x2 z[kStages];
+    for (int k = 0; k < kStages; ++k)
+        z[k] = F32x2::load(z_[k]);
+    for (int i = 0; i < N; ++i)
+    {
+        fb = fb + dfbv;
+        const F32x2 t1 = y * pole1, t2 = s * pole;
+        a = a + dav;
+        s = t1 + t2;
+        const F32x2 xin = F32x2::set(l[i], r[i]);
+        F32x2 x = s * fb + xin;
+        const F32x2 g = gLo - ((a - aLo) * inv) * diff;
+        for (int k = 0; k < kStages; ++k)
+        {
+            const F32x2 v = x - a * z[k];
+            x = a * v + z[k];
+            z[k] = v;
+        }
+        y = (xin + x) * g;
+        l[i] = y.lo();
+        r[i] = y.hi();
+    }
+    fb_ = fb.lo();
+    y.store(y_);
+    s.store(s_);
+    a.store(a_);
+    for (int k = 0; k < kStages; ++k)
+        z[k].store(z_[k]);
 }
 
 void Phaser::process(float* left, float* right, const ProcessContext& ctx) noexcept // slot 25 0x10d630 → 0x10d260
@@ -295,7 +329,7 @@ void Phaser::process(float* left, float* right, const ProcessContext& ctx) noexc
     if (scalar_)
         kernelScalar(left, right, dfb, da);
     else
-        kernelNeon(left, right, dfb, da);
+        kernelVector(left, right, dfb, da);
     if (cntA_ > 0)
     {
         cntA_ -= N;

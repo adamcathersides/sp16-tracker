@@ -75,8 +75,9 @@ public:
     void setQuirkProfile(std::uint32_t mask) noexcept override { quirkHoldInit_ = (mask & kQuirkHoldInit) != 0; }
     float telemetry(int which) const noexcept override;
 
-    // The two implementations (bit-exact on finite input; process() runs NEON on the device).
+    // The two implementations (bit-exact on finite input; process() runs the vector one).
     void processScalar(float* left, float* right) noexcept;
+    void processVector(float* left, float* right) noexcept; // what process() runs (base::simd)
 
     // Test access (state after the last block).
     float gain() const noexcept { return gain_; }
@@ -97,8 +98,8 @@ private:
         void reset() noexcept;
     };
 
-    template <bool Neon> void run(float* left, float* right) noexcept;
-    template <bool Neon> bool lookAhead(const float* l, const float* r) noexcept; // true: the path is aL_/aR_
+    template <bool Vec> void run(float* left, float* right) noexcept;
+    template <bool Vec> bool lookAhead(const float* l, const float* r) noexcept; // true: the path is aL_/aR_
     void detectRms(const float* l, const float* r) noexcept;
     void updateConstants() noexcept;
     void gainComputer() noexcept; // FX-1121/1122: fills gbuf_

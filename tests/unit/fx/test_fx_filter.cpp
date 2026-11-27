@@ -1,12 +1,12 @@
 // Multi-mode filter (spec 02-features/effects/multimode-filter.md): parameter laws and kinds, glide step
 // counts against the research model mmf.py (values computed with the pinned model, same call sequence), the quirk
 // profile (quirk_filter: FX-580 start-up gate, FX-581 change-detection trap). The goldens are tests/golden/filter{,_48k}.
+#include "base/os/Fpu.h"
 #include "base/rt/RealtimeContract.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxShell.h"
 #include "fx/effects/MultiModeFilter.h"
 
-#include <catch_amalgamated.hpp>
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
@@ -310,4 +310,54 @@ TEST_CASE("fx.filter: reset applies pending changes and keeps the glide (FX-560)
     const auto a = run(f, in), b = run(fresh, in);
     CHECK(sameBits(a.l, b.l));
     CHECK(sameBits(a.r, b.r));
+}
+
+TEST_CASE("fx.filter: simd_vs_scalar_filter — the vector path equals the scalar reference bit for bit", "[fx][filter][simd]")
+{
+    const base::os::ScopedDenormalsOff ftz; // the app's audio-thread numerics (FX-055): VFP flushes like NEON
+    // every kind, glides, gated jumps, gain ramps, kind switches: a seeded walk over 200 blocks, both profiles
+    for (std::uint32_t profile : {::fx::kQuirkProfileReference, ::fx::kQuirkProfileSixteen})
+        for (std::uint32_t seed : {1u, 77u, 4242u})
+        {
+            MultiModeFilter a, b;
+            for (auto* f : {&a, &b})
+            {
+                f->prepare(44100.0, N);
+                f->setQuirkProfile(profile);
+                defaults(*f);
+                f->reset();
+            }
+            const auto in = noise(200, seed * 3 + 1, 0.8f);
+            auto oa = in, ob = in;
+            std::uint32_t x = seed;
+            auto draw = [&]
+            {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                return x;
+            };
+            for (int blk = 0; blk < 200; ++blk)
+            {
+                if (draw() % 3 == 0)
+                {
+                    const std::uint32_t w = draw();
+                    const float v = static_cast<float>(w >> 8) * (1.0f / 16777216.0f);
+                    const int what = static_cast<int>(w % 6);
+                    for (auto* f : {&a, &b})
+                    {
+                        if (what < 4)
+                            f->setParam(what, v);
+                        else if (what == 4)
+                            f->setOption(MultiModeFilter::kOptType, static_cast<int>(w >> 3) % 4);
+                        else
+                            f->setOption(MultiModeFilter::kOptSlope, static_cast<int>(w >> 3) % 2);
+                    }
+                }
+                block(a, oa.l.data() + blk * N, oa.r.data() + blk * N, false);
+                block(b, ob.l.data() + blk * N, ob.r.data() + blk * N, true);
+            }
+            CHECK(sameBits(oa.l, ob.l));
+            CHECK(sameBits(oa.r, ob.r));
+        }
 }

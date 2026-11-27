@@ -3,7 +3,7 @@
 // D/As, 2:1 / 1:2 compander around the converters). Our own design, ported from a standalone emulation of the
 // hardware written for this project; nothing here is reconstructed from any instrument firmware.
 //
-//   V2<Neon>   the lane pair the whole per-sample chain runs on: L in lane 0, R in lane 1. V2<true> wraps a NEON
+//   V2<Vec>   the lane pair the whole per-sample chain runs on: L in lane 0, R in lane 1. V2<true> wraps a NEON
 //              float32x2_t, V2<false> is the scalar reference with the same operations in the same order (products
 //              never fused: APP_FX_NOFUSE; no division, no libm: floor, log2 and exp2 are integer/polynomial), so the
 //              two are bit-equal on normal inputs (tests/unit/fx/test_fx_vpitch.cpp, run under qemu-arm by
@@ -20,6 +20,7 @@
 // Every block takes host-rate samples; coefficients are set at control rate (never per sample).
 #pragma once
 
+#include "base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 
 #include <cmath>
@@ -56,8 +57,8 @@ constexpr float kOutSlewFsPerUs = 0.6f / 8.0f; // LM301A slew, full scale per µ
 
 // ------------------------------------------------------------------------------------------------ the lane pair
 
-template <bool Neon> struct V2;
-template <bool Neon> struct M2; // lane mask
+template <bool Vec> struct V2;
+template <bool Vec> struct M2; // lane mask
 
 template <> struct M2<false>
 {
@@ -164,17 +165,69 @@ template <> struct V2<false>
     }
 };
 
+// The vector lane pair: the arithmetic (+ − × min max) in one base::simd::F32x2 (NEON on the unit), the bit-level
+// helpers (floor, codes, the log/exp fits, copySign, compares) lane by lane through the scalar pair's own functions —
+// the same operations, so bit-equal to V2<false>.
+template <> struct M2<true>
+{
+    bool a = false, b = false;
+    bool any() const noexcept { return a || b; }
+    friend M2 operator|(M2 x, M2 y) noexcept { return {x.a || y.a, x.b || y.b}; }
+};
+template <> struct V2<true>
+{
+    using S = V2<false>;
+    base::simd::F32x2 v = base::simd::F32x2::splat(0.0f);
+
+    static V2 dup(float x) noexcept { return {base::simd::F32x2::splat(x)}; }
+    static V2 make(float l, float r) noexcept { return {base::simd::F32x2::set(l, r)}; }
+    static V2 load(const float* l, const float* r, int i) noexcept { return make(l[i], r[i]); }
+    static V2 of(S x) noexcept { return make(x.a, x.b); }
+    S pair() const noexcept { return {v.lo(), v.hi()}; }
+    void store(float* l, float* r, int i) const noexcept
+    {
+        l[i] = v.lo();
+        r[i] = v.hi();
+    }
+    float lane0() const noexcept { return v.lo(); }
+    float lane1() const noexcept { return v.hi(); }
+
+    friend V2 operator+(V2 x, V2 y) noexcept { return {x.v + y.v}; }
+    friend V2 operator-(V2 x, V2 y) noexcept { return {x.v - y.v}; }
+    friend V2 operator*(V2 x, V2 y) noexcept { return {x.v * y.v}; }
+    friend V2 operator*(V2 x, float g) noexcept { return {x.v * g}; }
+    friend V2 vmin(V2 x, V2 y) noexcept { return {min(x.v, y.v)}; }
+    friend V2 vmax(V2 x, V2 y) noexcept { return {max(x.v, y.v)}; }
+    friend V2 vabs(V2 x) noexcept { return of(vabs(x.pair())); }
+    friend M2<true> gt(V2 x, V2 y) noexcept
+    {
+        const auto m = gt(x.pair(), y.pair());
+        return {m.a, m.b};
+    }
+    friend M2<true> lt(V2 x, V2 y) noexcept
+    {
+        const auto m = lt(x.pair(), y.pair());
+        return {m.a, m.b};
+    }
+    friend V2 select(M2<true> m, V2 x, V2 y) noexcept { return of(select(M2<false>{m.a, m.b}, x.pair(), y.pair())); }
+    friend V2 copySign(V2 mag, V2 sign) noexcept { return of(copySign(mag.pair(), sign.pair())); }
+    friend V2 vfloor(V2 x) noexcept { return of(vfloor(x.pair())); }
+    void toCodes(std::int32_t mask, std::int16_t& l, std::int16_t& r) const noexcept { pair().toCodes(mask, l, r); }
+    friend V2 fastLog2(V2 x) noexcept { return of(fastLog2(x.pair())); }
+    friend V2 fastExp2(V2 x) noexcept { return of(fastExp2(x.pair())); }
+};
+
 
 // clamp(x, lo, hi) as vmax(vmin(x, hi), lo) — the same order in both lane types.
-template <bool Neon> inline V2<Neon> clamp2(V2<Neon> x, float lo, float hi) noexcept
+template <bool Vec> inline V2<Vec> clamp2(V2<Vec> x, float lo, float hi) noexcept
 {
-    return vmax(vmin(x, V2<Neon>::dup(hi)), V2<Neon>::dup(lo));
+    return vmax(vmin(x, V2<Vec>::dup(hi)), V2<Vec>::dup(lo));
 }
 
 // ------------------------------------------------------------------------------------------------ noise
 
 // xorshift32 per lane (the lanes start from different seeds); bipolar() = int32 · 2^-31.
-template <bool Neon> struct Rng2
+template <bool Vec> struct Rng2
 {
     std::uint32_t s[2] = {0x9E3779B9u, 0x7F4A7C15u};
     void seed(std::uint32_t l, std::uint32_t r) noexcept
@@ -182,7 +235,7 @@ template <bool Neon> struct Rng2
         s[0] = l != 0u ? l : 0x9E3779B9u;
         s[1] = r != 0u ? r : 0x7F4A7C15u;
     }
-    V2<Neon> bipolar() noexcept
+    V2<Vec> bipolar() noexcept
     {
         float o[2];
         for (int k = 0; k < 2; ++k)
@@ -194,7 +247,7 @@ template <bool Neon> struct Rng2
             s[k] = x;
             o[k] = static_cast<float>(static_cast<std::int32_t>(x)) * 4.656612873e-10f;
         }
-        return V2<Neon>::make(o[0], o[1]);
+        return V2<Vec>::make(o[0], o[1]);
     }
 };
 
@@ -230,16 +283,16 @@ struct SvfCoefs // TPT state-variable low-pass (Zavalishin), set at control rate
     }
 };
 
-template <bool Neon> struct Svf2
+template <bool Vec> struct Svf2
 {
-    V2<Neon> ic1 = V2<Neon>::dup(0.0f), ic2 = V2<Neon>::dup(0.0f);
-    void reset() noexcept { ic1 = ic2 = V2<Neon>::dup(0.0f); }
-    V2<Neon> process(V2<Neon> x, const SvfCoefs& c) noexcept
+    V2<Vec> ic1 = V2<Vec>::dup(0.0f), ic2 = V2<Vec>::dup(0.0f);
+    void reset() noexcept { ic1 = ic2 = V2<Vec>::dup(0.0f); }
+    V2<Vec> process(V2<Vec> x, const SvfCoefs& c) noexcept
     {
         APP_FX_NOFUSE
-        const V2<Neon> v3 = x - ic2;
-        const V2<Neon> v1 = ic1 * c.a1 + v3 * c.a2;
-        const V2<Neon> v2 = ic2 + ic1 * c.a2 + v3 * c.a3;
+        const V2<Vec> v3 = x - ic2;
+        const V2<Vec> v1 = ic1 * c.a1 + v3 * c.a2;
+        const V2<Vec> v2 = ic2 + ic1 * c.a2 + v3 * c.a3;
         ic1 = v1 + v1 - ic1;
         ic2 = v2 + v2 - ic2;
         return v2;
@@ -265,27 +318,27 @@ struct ShelfCoefs // H(s) = (1 + s/wz) / (1 + s/wp), bilinear with pre-warping
     }
 };
 
-template <bool Neon> struct Shelf2
+template <bool Vec> struct Shelf2
 {
-    V2<Neon> z = V2<Neon>::dup(0.0f);
-    void reset() noexcept { z = V2<Neon>::dup(0.0f); }
-    V2<Neon> process(V2<Neon> x, const ShelfCoefs& c) noexcept
+    V2<Vec> z = V2<Vec>::dup(0.0f);
+    void reset() noexcept { z = V2<Vec>::dup(0.0f); }
+    V2<Vec> process(V2<Vec> x, const ShelfCoefs& c) noexcept
     {
         APP_FX_NOFUSE
-        const V2<Neon> y = x * c.b0 + z;
+        const V2<Vec> y = x * c.b0 + z;
         z = x * c.b1 - y * c.a1;
         return y;
     }
 };
 
-template <bool Neon> struct Dc2 // one-pole high-pass: y = x − x1 + R·y1
+template <bool Vec> struct Dc2 // one-pole high-pass: y = x − x1 + R·y1
 {
-    V2<Neon> x1 = V2<Neon>::dup(0.0f), y1 = V2<Neon>::dup(0.0f);
-    void reset() noexcept { x1 = y1 = V2<Neon>::dup(0.0f); }
-    V2<Neon> process(V2<Neon> x, float R) noexcept
+    V2<Vec> x1 = V2<Vec>::dup(0.0f), y1 = V2<Vec>::dup(0.0f);
+    void reset() noexcept { x1 = y1 = V2<Vec>::dup(0.0f); }
+    V2<Vec> process(V2<Vec> x, float R) noexcept
     {
         APP_FX_NOFUSE
-        const V2<Neon> y = (x - x1) + y1 * R;
+        const V2<Vec> y = (x - x1) + y1 * R;
         x1 = x;
         y1 = y;
         return y;
@@ -314,34 +367,34 @@ constexpr int kGainQuad = 4;
 // 30× full scale would leave the compressor's detector hundreds of times above the expander's (which only sees the
 // A/D's clip) — every hit after a pause would come out 6–9 dB low. Rail-clipped, the two detectors disagree by
 // < 2 dB for a few samples.
-template <bool Neon> struct Comp2
+template <bool Vec> struct Comp2
 {
-    Shelf2<Neon> emph;
-    V2<Neon> p = V2<Neon>::dup(1e-6f);
-    V2<Neon> g = gainOf(V2<Neon>::dup(1e-6f)), dg = V2<Neon>::dup(0.0f);
-    static V2<Neon> gainOf(V2<Neon> p) noexcept
+    Shelf2<Vec> emph;
+    V2<Vec> p = V2<Vec>::dup(1e-6f);
+    V2<Vec> g = gainOf(V2<Vec>::dup(1e-6f)), dg = V2<Vec>::dup(0.0f);
+    static V2<Vec> gainOf(V2<Vec> p) noexcept
     {
         APP_FX_NOFUSE
-        using V = V2<Neon>;
+        using V = V2<Vec>;
         return fastExp2(
             clamp2((V::dup(kCompRefLog2) - fastLog2(p + V::dup(1e-12f))) * 0.5f, kCompMinLog2, kCompMaxLog2));
     }
     void reset() noexcept
     {
         emph.reset();
-        p = V2<Neon>::dup(1e-6f);
+        p = V2<Vec>::dup(1e-6f);
         g = gainOf(p);
-        dg = V2<Neon>::dup(0.0f);
+        dg = V2<Vec>::dup(0.0f);
     }
     void quad() noexcept // once per kGainQuad samples, before the first
     {
         APP_FX_NOFUSE
         dg = (gainOf(p) - g) * (1.0f / kGainQuad);
     }
-    V2<Neon> process(V2<Neon> x, const CompanderCoefs& c) noexcept
+    V2<Vec> process(V2<Vec> x, const CompanderCoefs& c) noexcept
     {
         APP_FX_NOFUSE
-        using V = V2<Neon>;
+        using V = V2<Vec>;
         const V xe = emph.process(x, c.emph);
         g = g + dg;
         V y = xe * g;
@@ -356,16 +409,16 @@ template <bool Neon> struct Comp2
 
 // Expander: detector on its input (the compressed signal), lagging like the compressor's, so a pure delay between
 // the two reconstructs the input; pitch shift, splices and clipping in between mistrack naturally.
-template <bool Neon> struct Expand2
+template <bool Vec> struct Expand2
 {
-    Dc2<Neon> coupling;
-    Shelf2<Neon> deemph;
-    V2<Neon> p = V2<Neon>::dup(1e-6f);
-    V2<Neon> g = V2<Neon>::dup(1.0f), dg = V2<Neon>::dup(0.0f);
-    static V2<Neon> gainOf(V2<Neon> p, const CompanderCoefs& k) noexcept
+    Dc2<Vec> coupling;
+    Shelf2<Vec> deemph;
+    V2<Vec> p = V2<Vec>::dup(1e-6f);
+    V2<Vec> g = V2<Vec>::dup(1.0f), dg = V2<Vec>::dup(0.0f);
+    static V2<Vec> gainOf(V2<Vec> p, const CompanderCoefs& k) noexcept
     {
         APP_FX_NOFUSE
-        using V = V2<Neon>;
+        using V = V2<Vec>;
         return fastExp2(
             clamp2((fastLog2(p + V::dup(1e-12f)) - V::dup(kCompRefLog2)) * V::make(0.5f * k.slope1, 0.5f * k.slope2),
                    kExpMinLog2, kExpMaxLog2));
@@ -374,19 +427,19 @@ template <bool Neon> struct Expand2
     {
         coupling.reset();
         deemph.reset();
-        p = V2<Neon>::dup(1e-6f);
+        p = V2<Vec>::dup(1e-6f);
         g = gainOf(p, k);
-        dg = V2<Neon>::dup(0.0f);
+        dg = V2<Vec>::dup(0.0f);
     }
     void quad(const CompanderCoefs& k) noexcept
     {
         APP_FX_NOFUSE
         dg = (gainOf(p, k) - g) * (1.0f / kGainQuad);
     }
-    V2<Neon> process(V2<Neon> c, const CompanderCoefs& k) noexcept
+    V2<Vec> process(V2<Vec> c, const CompanderCoefs& k) noexcept
     {
         APP_FX_NOFUSE
-        using V = V2<Neon>;
+        using V = V2<Vec>;
         c = coupling.process(c, k.expCouplingR);
         const V c2 = c * c;
         const V a = select(gt(c2, p), V::dup(k.att), V::dup(k.rel));
@@ -402,19 +455,19 @@ template <bool Neon> struct Expand2
 
 // Coupling capacitor, LM301A slew limit, then a C1 knee to the rails (division-free): linear to 0.8 of the rail,
 // y = a − 1.25·(a − 0.8)² up to 1.2, the rail above.
-template <bool Neon> struct Out2
+template <bool Vec> struct Out2
 {
-    Dc2<Neon> coupling;
-    V2<Neon> y = V2<Neon>::dup(0.0f);
+    Dc2<Vec> coupling;
+    V2<Vec> y = V2<Vec>::dup(0.0f);
     void reset() noexcept
     {
         coupling.reset();
-        y = V2<Neon>::dup(0.0f);
+        y = V2<Vec>::dup(0.0f);
     }
-    V2<Neon> process(V2<Neon> x, float couplingR, float maxStep) noexcept
+    V2<Vec> process(V2<Vec> x, float couplingR, float maxStep) noexcept
     {
         APP_FX_NOFUSE
-        using V = V2<Neon>;
+        using V = V2<Vec>;
         const V d = clamp2(coupling.process(x, couplingR) - y, -maxStep, maxStep);
         y = y + d;
         const V a = vabs(y * (1.0f / kOutRail));
@@ -430,21 +483,21 @@ template <bool Neon> struct Out2
 // Zero-order hold of a D/A updated at asynchronous instants t ∈ [0, 1) of the host sample, rendered with 2-point
 // polyBLEP residuals: the staircase's own images below the host Nyquist stay (they are the sound of a pitched-down
 // harmonizer); only the extra aliasing of a naive host-rate hold is removed.
-template <bool Neon> struct Blep2
+template <bool Vec> struct Blep2
 {
-    V2<Neon> level = V2<Neon>::dup(0.0f), pending = V2<Neon>::dup(0.0f), acc = V2<Neon>::dup(0.0f);
-    void reset() noexcept { level = pending = acc = V2<Neon>::dup(0.0f); }
+    V2<Vec> level = V2<Vec>::dup(0.0f), pending = V2<Vec>::dup(0.0f), acc = V2<Vec>::dup(0.0f);
+    void reset() noexcept { level = pending = acc = V2<Vec>::dup(0.0f); }
     void begin() noexcept
     {
         acc = level + pending;
-        pending = V2<Neon>::dup(0.0f);
+        pending = V2<Vec>::dup(0.0f);
     }
-    void step(V2<Neon> next, float t) noexcept
+    void step(V2<Vec> next, float t) noexcept
     {
         APP_FX_NOFUSE
         const float u = 1.0f - t;
         const float cu = (u * u) * 0.5f, ct = (t * t) * 0.5f;
-        const V2<Neon> d = next - level;
+        const V2<Vec> d = next - level;
         acc = acc + d * cu;
         pending = pending - d * ct;
         level = next;
@@ -452,12 +505,12 @@ template <bool Neon> struct Blep2
 };
 
 // 4-point Hermite between x0 and x1 at t (the A/D's sample-and-hold instant between two host samples).
-template <bool Neon> inline V2<Neon> hermite(V2<Neon> xm1, V2<Neon> x0, V2<Neon> x1, V2<Neon> x2, float t) noexcept
+template <bool Vec> inline V2<Vec> hermite(V2<Vec> xm1, V2<Vec> x0, V2<Vec> x1, V2<Vec> x2, float t) noexcept
 {
     APP_FX_NOFUSE
-    const V2<Neon> c1 = (x1 - xm1) * 0.5f;
-    const V2<Neon> c2 = ((xm1 - x0 * 2.5f) + x1 * 2.0f) - x2 * 0.5f;
-    const V2<Neon> c3 = (x2 - xm1) * 0.5f + (x0 - x1) * 1.5f;
+    const V2<Vec> c1 = (x1 - xm1) * 0.5f;
+    const V2<Vec> c2 = ((xm1 - x0 * 2.5f) + x1 * 2.0f) - x2 * 0.5f;
+    const V2<Vec> c3 = (x2 - xm1) * 0.5f + (x0 - x1) * 1.5f;
     return ((c3 * t + c2) * t + c1) * t + x0;
 }
 } // namespace dsp::vpitch

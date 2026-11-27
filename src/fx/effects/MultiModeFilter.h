@@ -109,9 +109,9 @@ private:
     void rampSetup() noexcept;
     Stage& swapKind() noexcept;
     void configure(Stage& s, float cut, float q, bool flag) noexcept;
-    template <bool Neon> void runStage(Stage& s, float* l, float* r, int n) noexcept;
-    template <bool Neon> void container(float* l, float* r, int n) noexcept;
-    template <bool Neon> void run(float* l, float* r) noexcept;
+    template <bool Vec> void runStage(Stage& s, float* l, float* r, int n) noexcept;
+    template <bool Vec> void container(float* l, float* r, int n) noexcept;
+    template <bool Vec> void run(float* l, float* r) noexcept;
 
     double fs_ = 44100.0;
     std::uint32_t quirks_ = 0;

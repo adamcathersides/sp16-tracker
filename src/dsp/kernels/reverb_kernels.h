@@ -16,8 +16,8 @@
 //              left = 2·Σ s_lo, right = 2·Σ s_hi — the left input's first arrivals reach the left output only, the
 //              matrix decorrelates the tail). Every line is at least n + 2 samples long, so all eight reads of a block
 //              precede its writes: read 8 blocks, run the matrix per sample, write 8 blocks.
-//              NEON: lines 0–3 and 4–7 are two float32x4 lanes sets; 4 samples of the 8 line blocks are transposed
-//              (vtrn/vcombine), the recursion and the 8-point Hadamard (vrev64 + vext butterflies) run per sample on
+//              Vector path: lines 0–3 and 4–7 are two base::simd::F32x4; 4 samples of the 8 line blocks are
+//              transposed (transpose4), the recursion and the 8-point Hadamard (swapPairs + swapHalves) run per sample on
 //              the two vectors, and the results are transposed back. The scalar path runs the same float operations
 //              in the same order (never fused, APP_FX_NOFUSE), so both are bit-equal on normal input.
 //
@@ -29,6 +29,7 @@
 // ringing modes of the long lines. The pole is capped at a plain one-pole low-pass at fd (absorbent() below).
 #pragma once
 
+#include "base/simd/F32x4.h"
 #include "dsp/kernels/delay_kernels.h"
 
 #include <cmath>
@@ -83,7 +84,7 @@ public:
     // neighbours precede the block's writes; <= maxAge() − 1).
     // The read position of sample k walks linearly: p_k = (w − a0) + k·(1 − da) (w = the write index at the block
     // start), wrapped into [0, len); j = trunc(p_k) is the older neighbour, j + 1 the newer, weight p_k − j.
-    template <bool Neon> void readLerp(float a0, float da, float* out, int n) const noexcept
+    template <bool Vec> void readLerp(float a0, float da, float* out, int n) const noexcept
     {
         APP_FX_NOFUSE
         const float aMax = a0 > a0 + static_cast<float>(n - 1) * da ? a0 : a0 + static_cast<float>(n - 1) * da;
@@ -103,6 +104,27 @@ public:
             return;
         }
         int k = 0;
+        if constexpr (Vec)
+        {
+            using namespace base::simd;
+            const F32x4 vp0 = F32x4::splat(p0), vstep = F32x4::splat(step), vlen = F32x4::splat(lenf),
+                        zero = F32x4::zero(), four = F32x4::splat(4.0f);
+            const I32x4 ilen = I32x4::splat(len_), one = I32x4::splat(1), izero = I32x4::splat(0);
+            F32x4 kv = F32x4::set(0.0f, 1.0f, 2.0f, 3.0f);
+            for (; k + 4 <= n; k += 4)
+            {
+                F32x4 p = vp0 + kv * vstep;
+                p = select(lessThan(p, zero), p + vlen, p);
+                p = select(greaterEqual(p, vlen), zero, p);
+                const I32x4 j = truncToInt(p);
+                const F32x4 fr = p - toFloat(j);
+                I32x4 jn = j + one;
+                jn = select(equal(jn, ilen), izero, jn);
+                const F32x4 x0 = gather(b, j), x1 = gather(b, jn);
+                (x0 + (x1 - x0) * fr).store(out + k);
+                kv = kv + four;
+            }
+        }
         for (; k < n; ++k)
         {
             float p = p0 + static_cast<float>(k) * step;
@@ -154,13 +176,22 @@ public:
     }
     void clear() noexcept { ring_.clear(); }
     int delay() const noexcept { return m_; }
-    template <bool Neon> void process(float* x, int n) noexcept // in place
+    template <bool Vec> void process(float* x, int n) noexcept // in place
     {
         APP_FX_NOFUSE
         alignas(16) float z[kMaxN], v[kMaxN];
         ring_.readInt(m_, z, n);
         const float g = g_;
         int k = 0;
+        if constexpr (Vec)
+            for (; k + 4 <= n; k += 4)
+            {
+                using base::simd::F32x4;
+                const F32x4 zz = F32x4::load(z + k);
+                const F32x4 vv = F32x4::load(x + k) + zz * g;
+                vv.store(v + k);
+                (zz - vv * g).store(x + k);
+            }
         for (; k < n; ++k)
         {
             const float vv = x[k] + z[k] * g;
@@ -217,7 +248,7 @@ public:
 
     // One block. delay0/delay1: each line's delay (samples) at the block start and at its end (equal integers: the
     // plain copy path). inL/inR: the network input; outL/outR: its output (may alias neither input).
-    template <bool Neon>
+    template <bool Vec>
     void process(const float* inL, const float* inR, float* outL, float* outR, const float (&delay0)[kLines],
                  const float (&delay1)[kLines], int n) noexcept
     {
@@ -231,14 +262,24 @@ public:
             if (d0 == d1 && static_cast<float>(di) == d0)
                 ring_[i].readInt(di, y[i], n);
             else
-                ring_[i].template readLerp<Neon>(d0, (d1 - d0) / static_cast<float>(n), y[i], n);
+                ring_[i].template readLerp<Vec>(d0, (d1 - d0) / static_cast<float>(n), y[i], n);
         }
         int k = 0;
+        if constexpr (Vec)
+            k = matrixVector(y, v, inL, inR, n);
         matrixScalar(y, v, inL, inR, k, n);
         for (int i = 0; i < kLines; ++i)
             ring_[i].write(v[i], n);
         // outputs: left = v0 + v4 = 2·Σ s_lo, right = v0 − v4 = 2·Σ s_hi (lines 0 and 4 take no input)
         int j = 0;
+        if constexpr (Vec)
+            for (; j + 4 <= n; j += 4)
+            {
+                using base::simd::F32x4;
+                const F32x4 a = F32x4::load(v[0] + j), c = F32x4::load(v[4] + j);
+                (a + c).store(outL + j);
+                (a - c).store(outR + j);
+            }
         for (; j < n; ++j)
         {
             outL[j] = v[0][j] + v[4][j];
@@ -247,6 +288,55 @@ public:
     }
 
 private:
+    static base::simd::F32x4 h4(base::simd::F32x4 x, base::simd::F32x4 sA, base::simd::F32x4 sB) noexcept
+    {
+        using namespace base::simd;
+        const F32x4 t = x * sA + swapPairs(x);
+        return t * sB + swapHalves(t);
+    }
+    // Four samples at a time, the four lines of each half in one vector; returns the samples done (matrixScalar
+    // finishes the tail and keeps the state). The same operations as matrixScalar, lane for lane.
+    int matrixVector(const float (&y)[kLines][kMaxN], float (&v)[kLines][kMaxN], const float* inL, const float* inR,
+                     int n) noexcept
+    {
+        APP_FX_NOFUSE
+        using namespace base::simd;
+        const F32x4 sA = F32x4::set(1.0f, -1.0f, 1.0f, -1.0f), sB = F32x4::set(1.0f, 1.0f, -1.0f, -1.0f);
+        const F32x4 aLo = F32x4::load(a_), aHi = F32x4::load(a_ + 4), bLo = F32x4::load(b_), bHi = F32x4::load(b_ + 4);
+        const F32x4 cLo = F32x4::load(c_), cHi = F32x4::load(c_ + 4);
+        F32x4 sLo = F32x4::load(st_), sHi = F32x4::load(st_ + 4);
+        int k = 0;
+        for (; k + 4 <= n; k += 4)
+        {
+            F32x4 lo[4], hi[4];
+            for (int i = 0; i < 4; ++i)
+            {
+                lo[i] = F32x4::load(y[i] + k);
+                hi[i] = F32x4::load(y[i + 4] + k);
+            }
+            transpose4(lo[0], lo[1], lo[2], lo[3]); // lo[j] = lines 0–3 at sample k + j
+            transpose4(hi[0], hi[1], hi[2], hi[3]);
+            for (int j = 0; j < 4; ++j)
+            {
+                sLo = sLo * aLo + lo[j] * bLo;
+                sHi = sHi * aHi + hi[j] * bHi;
+                const F32x4 uLo = h4(sLo + sHi, sA, sB);
+                const F32x4 uHi = h4(sLo - sHi, sA, sB);
+                lo[j] = uLo + cLo * inL[k + j];
+                hi[j] = uHi + cHi * inR[k + j];
+            }
+            transpose4(lo[0], lo[1], lo[2], lo[3]); // back to lines × samples
+            transpose4(hi[0], hi[1], hi[2], hi[3]);
+            for (int i = 0; i < 4; ++i)
+            {
+                lo[i].store(v[i] + k);
+                hi[i].store(v[i + 4] + k);
+            }
+        }
+        sLo.store(st_);
+        sHi.store(st_ + 4);
+        return k;
+    }
     void matrixScalar(const float (&y)[kLines][kMaxN], float (&v)[kLines][kMaxN], const float* inL, const float* inR,
                       int k0, int n) noexcept
     {
@@ -282,7 +372,7 @@ private:
             st_[i + 4] = hi[i];
         }
     }
-    // The 4-point Walsh–Hadamard butterflies in the NEON lane order: t = x·(+,−,+,−) + swap-pairs(x),
+    // The 4-point Walsh–Hadamard butterflies in the vector lane order: t = x·(+,−,+,−) + swap-pairs(x),
     // u = t·(+,+,−,−) + swap-halves(t) (x·(−1) + y is exactly y − x).
     static void h4(const float* x, float* u) noexcept
     {

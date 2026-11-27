@@ -58,6 +58,7 @@ public:
     void process(float* l, float* r, const ProcessContext&) noexcept override;
 
     void processScalar(float* l, float* r) noexcept;
+    void processVector(float* l, float* r) noexcept; // what process() runs (base::simd)
 
     // The laws (also used by the tests and the panel formatter checks).
     static float t60(float v) noexcept;        // seconds
@@ -80,7 +81,7 @@ private:
     void targets(bool snap) noexcept; // knob values → delay and coefficient targets
     void coefficients(bool snap) noexcept;
     void clearState() noexcept;
-    template <bool Neon> void run(float* l, float* r) noexcept;
+    template <bool Vec> void run(float* l, float* r) noexcept;
 
     double fs_ = 44100.0;
     float spm_ = 44.1f; // samples per ms

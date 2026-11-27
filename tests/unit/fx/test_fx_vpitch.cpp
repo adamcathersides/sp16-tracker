@@ -2,10 +2,10 @@
 // converters and the compander at every level, the A/D clip only on hot transients), the pitch actually produced
 // (zero-crossing rate of a shifted sine), the pointer/splice law, feedback stability at ±100 %, AGE's dead LSBs, the
 // DELAY knob's crossfaded jump, and determinism.
+#include "base/os/Fpu.h"
 #include "dsp/Numerics.h"
 #include "fx/effects/VintagePitch.h"
 
-#include <catch_amalgamated.hpp>
 #include <catch_amalgamated.hpp>
 
 #include <algorithm>
@@ -280,4 +280,42 @@ TEST_CASE("fx.vpitch: DELAY moves the read tap by the knob, through a crossfade"
         v->process(l, r, ctx);
     CHECK(v->presetFrames() == static_cast<int>(std::lround(0.030 * 33488.0)));
     CHECK(v->splices() == before + 2);
+}
+
+TEST_CASE("fx.vpitch: simd_vs_scalar — processVector equals processScalar bit for bit", "[fx][vpitch][simd]")
+{
+    struct Config
+    {
+        int st, ct, delay, fb, age;
+    };
+    for (const auto c : {Config{7, 0, 0, 0, 35}, Config{-12, 0, 30, 60, 100}, Config{0, 9, 120, -80, 0},
+                         Config{12, -50, 10, 100, 70}, Config{-3, 21, 0, -100, 55}})
+    {
+        auto s = make(c.st, c.ct, c.delay, c.fb, c.age);
+        auto v = make(c.st, c.ct, c.delay, c.fb, c.age);
+        Noise noise;
+        alignas(16) float sl[N], sr[N], vl[N], vr[N];
+        for (int b = 0; b < 400; ++b)
+        {
+            for (int i = 0; i < N; ++i)
+            {
+                sl[i] = vl[i] = noise.next(b % 50 < 30 ? 0.9f : 0.02f);
+                sr[i] = vr[i] = noise.next(0.6f);
+            }
+            if (b == 200) // knobs move mid-run: the control path too
+                for (auto* e : {s.get(), v.get()})
+                {
+                    e->setParam(0, pitchV(-c.st / 2));
+                    e->setParam(2, 0.4f);
+                    e->setParam(4, 0.9f);
+                }
+            s->processScalar(sl, sr);
+            v->processVector(vl, vr);
+            INFO("config st " << c.st << " block " << b);
+            REQUIRE(std::memcmp(sl, vl, sizeof sl) == 0);
+            REQUIRE(std::memcmp(sr, vr, sizeof sr) == 0);
+        }
+        CHECK(s->splices() == v->splices());
+        CHECK(s->limitHits() == v->limitHits());
+    }
 }

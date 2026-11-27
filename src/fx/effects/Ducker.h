@@ -73,6 +73,7 @@ public:
     // The block with an explicit trigger (the model's set_param(7, bpm), (8, flag), (9, offset), then process):
     // the golden subject and the tests drive it directly. Neon selects the vectorised multiply.
     void processScalar(float* left, float* right, float bpm, bool trigger, int offset) noexcept;
+    void processVector(float* left, float* right, float bpm, bool trigger, int offset) noexcept; // what process() runs (base::simd)
 
     // Test access.
     int state() const noexcept { return state_; } // 0 idle, 1 attack, 2 release
@@ -88,7 +89,7 @@ private:
         bool changed() noexcept;
     };
 
-    template <bool Neon> void run(float* left, float* right, float bpm, bool trigger, int offset) noexcept;
+    template <bool Vec> void run(float* left, float* right, float bpm, bool trigger, int offset) noexcept;
     void update() noexcept;
     int attackSeg(int pos, int n) noexcept;  // returns the new pos (n consumed through n_)
     int releaseSeg(int pos, int n) noexcept;

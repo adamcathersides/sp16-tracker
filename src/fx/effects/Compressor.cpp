@@ -500,7 +500,7 @@ void Compressor::gainComputer() noexcept // gain_stage 0xf8c40 up to the per-sam
     makeup_ = makeupTarget_;
 }
 
-template <bool Neon> bool Compressor::lookAhead(const float* l, const float* r) noexcept
+template <bool Vec> bool Compressor::lookAhead(const float* l, const float* r) noexcept
 {
     // process_send: per sample, read the delayed sample (laLen_ − 1 behind) and then write the input. The ring is at
     // least one block + 1 long, so this is one block read from w + 1 followed by one block write at w (each read
@@ -550,24 +550,28 @@ template <bool Neon> bool Compressor::lookAhead(const float* l, const float* r) 
         fbuf_[i] = f;
         cbuf_[i] = c;
     }
+    if constexpr (Vec)
+    {
+        ck::vec::crossfade(aL_, aL_, l, cbuf_, fbuf_, base::kBlockFrames);
+        ck::vec::crossfade(aR_, aR_, r, cbuf_, fbuf_, base::kBlockFrames);
+        return true;
+    }
     ck::scalar::crossfade(aL_, aL_, l, cbuf_, fbuf_, base::kBlockFrames);
     ck::scalar::crossfade(aR_, aR_, r, cbuf_, fbuf_, base::kBlockFrames);
     return true;
 }
 
-template <bool Neon> void Compressor::run(float* left, float* right) noexcept
+template <bool Vec> void Compressor::run(float* left, float* right) noexcept
 {
     if (dirty_)
         updateConstants();
     lookAhead_ = lookAheadParam_;
-    const bool delayed = lookAhead<Neon>(left, right);
+    const bool delayed = lookAhead<Vec>(left, right);
     const float* pl = delayed ? aL_ : left;
     const float* pr = delayed ? aR_ : right;
     float inL, inR;
-    {
-        inL = dsp::vec::peakAbs(left, base::kBlockFrames);
-        inR = dsp::vec::peakAbs(right, base::kBlockFrames);
-    }
+    inL = dsp::vec::peakAbs(left, base::kBlockFrames); // one form (base::simd; exact either way)
+    inR = dsp::vec::peakAbs(right, base::kBlockFrames);
     mtr_[0].update(inL);
     mtr_[1].update(inR);
     if (detect_ == 1)
@@ -578,16 +582,20 @@ template <bool Neon> void Compressor::run(float* left, float* right) noexcept
         sum_ = 0.0;
         cnt_ = 0;
         int pos = 1;
+        if constexpr (Vec)
+            peak_ = ck::vec::peakDetect(left, right, base::kBlockFrames, pos);
+        else
             peak_ = ck::scalar::peakDetect(left, right, base::kBlockFrames, pos);
         ramp_ = pos;
     }
     gainComputer();
     float outL, outR;
-    {
+    if constexpr (Vec)
+        ck::vec::applyGain(gbuf_, pl, pr, left, right, base::kBlockFrames);
+    else
         ck::scalar::applyGain(gbuf_, pl, pr, left, right, base::kBlockFrames);
-        outL = dsp::vec::peakAbs(left, base::kBlockFrames);
-        outR = dsp::vec::peakAbs(right, base::kBlockFrames);
-    }
+    outL = dsp::vec::peakAbs(left, base::kBlockFrames);
+    outR = dsp::vec::peakAbs(right, base::kBlockFrames);
     mtr_[2].update(outL);
     mtr_[3].update(outR);
     // slot 26 (update_mix): dry = F(1 − v), wet = F(v · makeup)
@@ -600,10 +608,14 @@ void Compressor::processScalar(float* left, float* right) noexcept
     run<false>(left, right);
 }
 
+void Compressor::processVector(float* left, float* right) noexcept
+{
+    run<true>(left, right);
+}
 
 void Compressor::process(float* left, float* right, const ProcessContext&) noexcept
 {
-    run<false>(left, right);
+    run<true>(left, right);
 }
 } // namespace fx::effects
 

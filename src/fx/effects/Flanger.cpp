@@ -4,6 +4,9 @@
 #include "base/Limits.h"
 #include "fx/effects/Flanger.h"
 
+#include "base/simd/F32x2.h"
+#include "base/simd/F32x4.h"
+
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
@@ -240,6 +243,29 @@ void Flanger::reset() noexcept // slot 27 0x1159b0 → kernel slot 2 (FX-261)
 void Flanger::prepass() noexcept
 {
     APP_FX_NOFUSE
+    if (! scalar_) // four lanes (base::simd), bit-equal to the loop below
+    {
+        using base::simd::F32x4;
+        const F32x4 knee = F32x4::splat(kKnee), one = F32x4::splat(1.0f), slope = F32x4::splat(kGSlope),
+                    gsub = F32x4::splat(kGSub);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float* d = ch == 0 ? dL_ : dR_;
+            float* g = ch == 0 ? gL_ : gR_;
+            float* fr = ch == 0 ? frL_ : frR_;
+            std::int32_t* ix = ch == 0 ? iL_ : iR_;
+            for (int i = 0; i < N; i += 4)
+            {
+                const F32x4 dv = F32x4::load(d + i);
+                const auto iv = truncToInt(dv);
+                iv.store(ix + i);
+                (dv - toFloat(iv)).store(fr + i);
+                const F32x4 slopeG = (one + dv * slope) - gsub;
+                select(lessEqual(dv, knee), slopeG, one).store(g + i);
+            }
+        }
+        return;
+    }
     for (int i = 0; i < N; ++i)
     {
         gL_[i] = delayGain(dL_[i]);
@@ -286,14 +312,52 @@ void Flanger::loopScalar(float* l, float* r) noexcept
     y_[1] = y1;
 }
 
-void Flanger::loopNeon(float* l, float* r) noexcept
+void Flanger::loopVector(float* l, float* r) noexcept // L and R as the two lanes (base::simd), bit-equal to loopScalar
 {
-    loopScalar(l, r);
+    using base::simd::F32x2;
+    const int ln = ln_;
+    float* rb0 = ring_.data();
+    float* rb1 = rb0 + cap_;
+    const F32x2 fbv = F32x2::splat(fb_), one = F32x2::splat(1.0f);
+    F32x2 y = F32x2::load(y_);
+    int w = w_;
+    for (int i = 0; i < N; ++i)
+    {
+        int rL = w - iL_[i];
+        if (rL < 0)
+            rL += ln;
+        int rR = w - iR_[i];
+        if (rR < 0)
+            rR += ln;
+        const F32x2 wv = F32x2::set(l[i], r[i]) + y * fbv;
+        rb0[w] = wv.lo();
+        rb1[w] = wv.hi();
+        if (++w >= ln)
+            w = 0;
+        const int pL = rL < 1 ? ln - 1 : rL - 1, pR = rR < 1 ? ln - 1 : rR - 1;
+        const F32x2 t0 = F32x2::set(rb0[rL], rb1[rR]), t1 = F32x2::set(rb0[pL], rb1[pR]);
+        const F32x2 fr = F32x2::set(frL_[i], frR_[i]);
+        y = (one - fr) * t0 + fr * t1;
+        l[i] = y.lo();
+        r[i] = y.hi();
+    }
+    y.store(y_);
+    w_ = w;
 }
 
 void Flanger::gainStage(float* l, float* r) noexcept // after the loop: out *= g(d) per sample (FX-223)
 {
     APP_FX_NOFUSE
+    if (! scalar_)
+    {
+        using base::simd::F32x4;
+        for (int i = 0; i < N; i += 4)
+        {
+            (F32x4::load(l + i) * F32x4::load(gL_ + i)).store(l + i);
+            (F32x4::load(r + i) * F32x4::load(gR_ + i)).store(r + i);
+        }
+        return;
+    }
     for (int i = 0; i < N; ++i)
     {
         l[i] = l[i] * gL_[i];
@@ -354,7 +418,7 @@ void Flanger::process(float* left, float* right, const ProcessContext& ctx) noex
     if (scalar_)
         loopScalar(left, right);
     else
-        loopNeon(left, right);
+        loopVector(left, right);
     gainStage(left, right);
 }
 } // namespace fx

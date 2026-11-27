@@ -7,11 +7,12 @@
 //   HP: b = (1, −2, 1)·nrm   LP: b = (w², 2w², w²)·nrm with w = tan(π·fc/fs) / 2π·2π (the reference's order)
 //   BP: the f_lo / f_hi construction, Q floored at 0.01
 //
-// processScalar() is the reference; processNeon() runs both channels in one float32x2_t with the same operation order
-// (vmul + vadd/vsub, never vmla/vfma), so it is bit-equal on normal inputs (tests/unit/fx_color/test_lofi.cpp).
+// processScalar() is the reference; processVector() runs both channels in one base::simd::F32x2 with the same operation
+// order (mul + add/sub, never fused), so it is bit-equal on normal inputs (tests/unit/fx/test_color_simd.cpp).
 // Header-only, real-time safe: no allocation, no libm in process (tan only in setCoefs()).
 #pragma once
 
+#include "base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 
 #include <cmath>
@@ -158,10 +159,60 @@ public:
     }
 
 
+    void processVector(float* l, float* r, int n) noexcept
+    {
+        using base::simd::F32x2;
+        if (kind_ == FilterKind::Off)
+            return;
+        float h[8][2];
+        for (int c = 0; c < 2; ++c)
+        {
+            float v1 = v_[0][c], v2 = v_[1][c], v3 = v_[2][c], v4 = v_[3][c];
+            float y1 = y_[0][c], y2 = y_[1][c], y3 = y_[2][c], y4 = y_[3][c];
+            if (prime_ && q_ > 0.0)
+                primeLane(v1, v2, v3, v4, y1, y2, y3, y4);
+            h[0][c] = v1, h[1][c] = v2, h[2][c] = v3, h[3][c] = v4;
+            h[4][c] = y1, h[5][c] = y2, h[6][c] = y3, h[7][c] = y4; // lint-ok: history slots
+        }
+        F32x2 v1 = F32x2::load(h[0]), v2 = F32x2::load(h[1]), v3 = F32x2::load(h[2]), v4 = F32x2::load(h[3]);
+        F32x2 y1 = F32x2::load(h[4]), y2 = F32x2::load(h[5]), y3 = F32x2::load(h[6]), y4 = F32x2::load(h[7]); // lint-ok: history slots
+        const float b0 = b0_, b1 = b1_, b2 = b2_, a1 = a1_, a2 = a2_;
+        for (int j = 0; j < n; ++j)
+        {
+            const F32x2 v = F32x2::set(l[j], r[j]);
+            F32x2 o = v * b0;
+            o = o + v1 * b1;
+            o = o + v2 * b2;
+            o = o - y1 * a1;
+            o = o - y2 * a2;
+            l[j] = o.lo();
+            r[j] = o.hi();
+            v4 = v3;
+            v3 = v2;
+            v2 = v1;
+            v1 = v;
+            y4 = y3;
+            y3 = y2;
+            y2 = y1;
+            y1 = o;
+        }
+        v1.store(h[0]), v2.store(h[1]), v3.store(h[2]), v4.store(h[3]);
+        y1.store(h[4]), y2.store(h[5]), y3.store(h[6]), y4.store(h[7]); // lint-ok: history slots
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 4; ++i)
+            {
+                v_[i][c] = h[i][c];
+                y_[i][c] = h[4 + i][c];
+            }
+        prime_ = false;
+    }
+
     void process(float* l, float* r, int n, bool scalar) noexcept
     {
-        (void) scalar;
-        processScalar(l, r, n);
+        if (scalar)
+            processScalar(l, r, n);
+        else
+            processVector(l, r, n);
     }
 
 private:

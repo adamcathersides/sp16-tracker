@@ -284,7 +284,7 @@ void Reverb::coefficients(bool snap) noexcept
 
 // ---------------------------------------------------------------------------------------------------- audio
 
-template <bool Neon> void Reverb::run(float* l, float* r) noexcept
+template <bool Vec> void Reverb::run(float* l, float* r) noexcept
 {
     APP_FX_NOFUSE
     const bool silent = peak(l, r, kN) <= kWakeLevel;
@@ -314,8 +314,8 @@ template <bool Neon> void Reverb::run(float* l, float* r) noexcept
     coefficients(false);
 
     // pre-delay (write first: any delay >= 0 reads ages n + D − k >= 1)
-    dsp::delay::mul<Neon>(l, inGain_, kN);
-    dsp::delay::mul<Neon>(r, inGain_, kN);
+    dsp::delay::mul<Vec>(l, inGain_, kN);
+    dsp::delay::mul<Vec>(r, inGain_, kN);
     pdL_.write(l, kN);
     pdR_.write(r, kN);
     const float pd0 = pdCur_;
@@ -334,8 +334,8 @@ template <bool Neon> void Reverb::run(float* l, float* r) noexcept
     else
     {
         const float a0 = static_cast<float>(kN) + pd0, da = (pdCur_ - pd0) / static_cast<float>(kN);
-        pdL_.readLerp<Neon>(a0, da, xl, kN);
-        pdR_.readLerp<Neon>(a0, da, xr, kN);
+        pdL_.readLerp<Vec>(a0, da, xl, kN);
+        pdR_.readLerp<Vec>(a0, da, xr, kN);
     }
 
     // input band: one-pole HPF 80 Hz y = a·y1 + a·(x − x1), one-pole LPF 12 kHz z = (1 − c)·z1 + c·y (both channels
@@ -366,8 +366,8 @@ template <bool Neon> void Reverb::run(float* l, float* r) noexcept
     // input diffusion
     for (int j = 0; j < kDiffusers; ++j)
     {
-        apL_[j].process<Neon>(xl, kN);
-        apR_[j].process<Neon>(xr, kN);
+        apL_[j].process<Vec>(xl, kN);
+        apR_[j].process<Vec>(xr, kN);
     }
 
     // late field: room glide + line modulation
@@ -383,15 +383,15 @@ template <bool Neon> void Reverb::run(float* l, float* r) noexcept
         d1[i] = dCur_[i] + mod_[i];
     }
     alignas(16) float fl[kN], fr[kN];
-    fdn_.process<Neon>(xl, xr, fl, fr, d0, d1, kN);
+    fdn_.process<Vec>(xl, xr, fl, fr, d0, d1, kN);
 
     // wet = late + early (the diffused input), then the width
-    dsp::delay::mul<Neon>(fl, outGain_, kN);
-    dsp::delay::mul<Neon>(fr, outGain_, kN);
-    dsp::delay::mul<Neon>(xl, earlyGain_, kN);
-    dsp::delay::mul<Neon>(xr, earlyGain_, kN);
-    dsp::delay::add<Neon>(fl, xl, kN);
-    dsp::delay::add<Neon>(fr, xr, kN);
+    dsp::delay::mul<Vec>(fl, outGain_, kN);
+    dsp::delay::mul<Vec>(fr, outGain_, kN);
+    dsp::delay::mul<Vec>(xl, earlyGain_, kN);
+    dsp::delay::mul<Vec>(xr, earlyGain_, kN);
+    dsp::delay::add<Vec>(fl, xl, kN);
+    dsp::delay::add<Vec>(fr, xr, kN);
     if (width_ != 1.0f)
     {
         const float w = 0.5f * width_;
@@ -404,8 +404,8 @@ template <bool Neon> void Reverb::run(float* l, float* r) noexcept
     }
     else
     {
-        dsp::delay::copy<Neon>(l, fl, kN);
-        dsp::delay::copy<Neon>(r, fr, kN);
+        dsp::delay::copy<Vec>(l, fl, kN);
+        dsp::delay::copy<Vec>(r, fr, kN);
     }
 
     // sleep once the tail is gone
@@ -423,10 +423,15 @@ void Reverb::processScalar(float* l, float* r) noexcept
     run<false>(l, r);
 }
 
+void Reverb::processVector(float* l, float* r) noexcept
+{
+    run<true>(l, r);
+}
+
 
 void Reverb::process(float* l, float* r, const ProcessContext&) noexcept
 {
-    run<false>(l, r);
+    run<true>(l, r);
 }
 } // namespace fx
 

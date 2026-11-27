@@ -295,17 +295,17 @@ const dsp::filt::Coefs& MultiModeFilter::coefs(int stage) const noexcept
 
 // ------------------------------------------------------------------------------------------------ processing
 
-template <bool Neon> void MultiModeFilter::runStage(Stage& s, float* l, float* r, int n) noexcept
+template <bool Vec> void MultiModeFilter::runStage(Stage& s, float* l, float* r, int n) noexcept
 {
     const bool qPos = s.Q > 0.0;
     if (s.count == 1)
-        dsp::filt::iirRun<Neon>(s.f[0], qPos, l, r, n);
+        dsp::filt::iirRun<Vec>(s.f[0], qPos, l, r, n);
     else if (s.count == 2)
-        dsp::filt::iirRun2<Neon>(s.f[0], s.f[1], qPos, l, r, n);
+        dsp::filt::iirRun2<Vec>(s.f[0], s.f[1], qPos, l, r, n);
 }
 
 // 0x108808
-template <bool Neon> void MultiModeFilter::container(float* l, float* r, int n) noexcept
+template <bool Vec> void MultiModeFilter::container(float* l, float* r, int n) noexcept
 {
     APP_FX_NOFUSE
     if (cur_ != kKindOff)
@@ -315,27 +315,27 @@ template <bool Neon> void MultiModeFilter::container(float* l, float* r, int n) 
         const int rem = gate_.r.rem;
         if (n < rem)
         {
-            runStage<Neon>(st_[cur_], l, r, n);
-            gate_.apply<Neon>(l, r, n);
+            runStage<Vec>(st_[cur_], l, r, n);
+            gate_.apply<Vec>(l, r, n);
             return;
         }
-        runStage<Neon>(st_[cur_], l, r, rem);
-        gate_.apply<Neon>(l, r, rem);
+        runStage<Vec>(st_[cur_], l, r, rem);
+        gate_.apply<Vec>(l, r, rem);
         Stage& s = swapKind();
-        runStage<Neon>(s, l + rem, r + rem, n - rem);
+        runStage<Vec>(s, l + rem, r + rem, n - rem);
         gate_.open();
-        gate_.apply<Neon>(l + rem, r + rem, n - rem);
+        gate_.apply<Vec>(l + rem, r + rem, n - rem);
         return;
     }
     if (gate_.closedSettled()) // only a freshly built filter: switch now, then fade in (FX-580)
     {
         Stage& s = swapKind();
-        runStage<Neon>(s, l, r, n);
+        runStage<Vec>(s, l, r, n);
         if ((quirks_ & kQuirkStartupGate) != 0)
             gate_.open();
         else
             gate_.setNow(true); // Sixteen: the gate is open from the first sample
-        gate_.apply<Neon>(l, r, n);
+        gate_.apply<Vec>(l, r, n);
         return;
     }
     int rem = n, pos = 0;
@@ -373,7 +373,7 @@ template <bool Neon> void MultiModeFilter::container(float* l, float* r, int n) 
             }
         }
         Stage& s = st_[cur_];
-        runStage<Neon>(s, l + pos, r + pos, chunk);
+        runStage<Vec>(s, l + pos, r + pos, chunk);
         pos += chunk;
         if (flag40_)
         {
@@ -381,16 +381,16 @@ template <bool Neon> void MultiModeFilter::container(float* l, float* r, int n) 
             flag40_ = false;
         }
     }
-    gate_.apply<Neon>(l, r, n);
+    gate_.apply<Vec>(l, r, n);
 }
 
 // slot 25 (0x108ee4): parameters → filter container → output gain ramp (FX-523: the filter-then-gain order)
-template <bool Neon> void MultiModeFilter::run(float* l, float* r) noexcept
+template <bool Vec> void MultiModeFilter::run(float* l, float* r) noexcept
 {
     pristine_ = false;
     applyParams();
-    container<Neon>(l, r, base::kBlockFrames);
-    gain_.process<Neon>(l, r, base::kBlockFrames);
+    container<Vec>(l, r, base::kBlockFrames);
+    gain_.process<Vec>(l, r, base::kBlockFrames);
 }
 
 void MultiModeFilter::process(float* left, float* right, const ProcessContext&) noexcept

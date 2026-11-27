@@ -66,7 +66,7 @@ public:
     void setQuirkProfile(std::uint32_t mask) noexcept override;
     void process(float* left, float* right, const ProcessContext&) noexcept override;
 
-    // Test hook (neon_vs_scalar_lofi): run the scalar reference kernels instead of the NEON ones.
+    // Test hook (simd_vs_scalar_lofi): run the scalar reference kernels instead of the vector ones.
     void useScalarKernels(bool on) noexcept { scalar_ = on; }
     // Introspection for tests.
     float holdStep() const noexcept { return shStep_; }

@@ -130,9 +130,9 @@ private:
     void rampSetup(Band& b) noexcept;
     void step(Band& b) noexcept;
     void swapType(Band& b) noexcept;
-    template <bool Neon> void runStage(Band& b, Stage& s, float* l, float* r, int n) noexcept;
-    template <bool Neon> void runBand(Band& b, float* l, float* r, int n) noexcept;
-    template <bool Neon> void run(float* l, float* r) noexcept;
+    template <bool Vec> void runStage(Band& b, Stage& s, float* l, float* r, int n) noexcept;
+    template <bool Vec> void runBand(Band& b, float* l, float* r, int n) noexcept;
+    template <bool Vec> void run(float* l, float* r) noexcept;
 
     double fs_ = 44100.0;
     std::uint32_t quirks_ = 0;

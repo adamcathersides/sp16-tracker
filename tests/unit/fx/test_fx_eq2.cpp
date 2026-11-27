@@ -2,13 +2,13 @@
 // boost forms (FX-421/422: a cut is narrower than a boost), the shelf/peak limits (FX-423), glide step counts against the
 // research model peq.py, the type swap's output gain (FX-426), the quirk profile (quirk_eq2: FX-480 start-up dip,
 // FX-056 trap). The goldens are tests/golden/eq2{,_48k}.
+#include "base/os/Fpu.h"
 #include "base/rt/RealtimeContract.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxShell.h"
 #include "dsp/kernels/filter_fdlibm.h"
 #include "fx/effects/ParametricEq.h"
 
-#include <catch_amalgamated.hpp>
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
@@ -412,4 +412,50 @@ TEST_CASE("fx.eq2: reset zeroes only the current stages' taps (FX-460); kClearSt
     const auto a = run(e, in), b = run(fresh, in);
     CHECK(sameBits(a.l, b.l));
     CHECK(sameBits(a.r, b.r));
+}
+
+TEST_CASE("fx.eq2: simd_vs_scalar_eq2 — the vector path equals the scalar reference bit for bit", "[fx][eq2][simd]")
+{
+    const base::os::ScopedDenormalsOff ftz; // the app's audio-thread numerics (FX-055): VFP flushes like NEON
+    for (std::uint32_t profile : {::fx::kQuirkProfileReference, ::fx::kQuirkProfileSixteen})
+        for (std::uint32_t seed : {3u, 99u, 31337u})
+        {
+            ParametricEq a, b;
+            for (auto* e : {&a, &b})
+            {
+                e->prepare(44100.0, N);
+                e->setQuirkProfile(profile);
+                defaults(*e);
+                e->reset();
+            }
+            auto oa = noise(200, seed * 5 + 2, 0.8f), ob = oa;
+            std::uint32_t x = seed;
+            auto draw = [&]
+            {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                return x;
+            };
+            for (int blk = 0; blk < 200; ++blk)
+            {
+                if (draw() % 3 == 0)
+                {
+                    const std::uint32_t w = draw();
+                    const float v = static_cast<float>(w >> 8) * (1.0f / 16777216.0f);
+                    const int what = static_cast<int>(w % 8);
+                    for (auto* e : {&a, &b})
+                    {
+                        if (what < 6)
+                            e->setParam(what, v);
+                        else
+                            e->setOption(what - 6, static_cast<int>(w >> 3) % 5);
+                    }
+                }
+                block(a, oa.l.data() + blk * N, oa.r.data() + blk * N, false);
+                block(b, ob.l.data() + blk * N, ob.r.data() + blk * N, true);
+            }
+            CHECK(sameBits(oa.l, ob.l));
+            CHECK(sameBits(oa.r, ob.r));
+        }
 }

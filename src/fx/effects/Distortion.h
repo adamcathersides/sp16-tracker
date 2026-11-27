@@ -49,7 +49,7 @@ public:
     void setQuirkProfile(std::uint32_t mask) noexcept override { quirks_ = mask; }
     void process(float* left, float* right, const ProcessContext&) noexcept override;
 
-    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (neon_vs_scalar_distortion)
+    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (simd_vs_scalar_distortion)
     float autoGain() const noexcept { return g_; }
     int kernelRate() const noexcept { return kfs_; }
 

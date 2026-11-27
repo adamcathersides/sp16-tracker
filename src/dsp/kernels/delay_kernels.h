@@ -16,15 +16,16 @@
 //               end of the fade, fade in, FX-622/724), the warm-up gate (FX-680/780, Reference profile only).
 //   SteppedIir1 the stepped first-order bilinear low-/high-pass (HiCut / SteppedFilter, FX-621/722/824): the cutoff
 //               glides one step (×m, accumulated in double) per 1/3 ms, coefficients from tan() in double stored as
-//               float32, y = f32(f32(f32(b0·x) + f32(b1·x1)) − f32(a1·y1)); L/R in two NEON lanes. The coefficient
+//               float32, y = f32(f32(f32(b0·x) + f32(b1·x1)) − f32(a1·y1)); L/R in two F32x2 lanes. The coefficient
 //               routine runs only when the clamped cutoff changes (the result is bit-identical to the reference's
 //               every-block recomputation, and saves a tan() per block on the A9).
 //
-// Scalar and NEON: every kernel templated on <bool Neon> runs the same float operations in the same order (products
+// Vector and scalar: every kernel templated on <bool Vec> runs the same float operations in the same order (products
 // rounded before the sums, never fused: APP_FX_NOFUSE), so both are bit-equal on normal inputs. NEON flushes
 // denormals; so does the app on its audio thread (FTZ, FX-055).
 #pragma once
 
+#include "base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 #include "dsp/Ramps.h"
 #include "dsp/Vec.h"
@@ -155,19 +156,19 @@ struct Toggle // ToggleParameter: only v >= 1 or v <= 0 is accepted
 
 // ------------------------------------------------------------------------------------------------ vector helpers
 
-template <bool Neon> inline void copy(float* d, const float* s, int n) noexcept
+template <bool Vec> inline void copy(float* d, const float* s, int n) noexcept
 {
     vec::copy(d, s, n);
 }
-template <bool Neon> inline void add(float* d, const float* s, int n) noexcept // d = f32(d + s)
+template <bool Vec> inline void add(float* d, const float* s, int n) noexcept // d = f32(d + s)
 {
     vec::add(d, s, n);
 }
-template <bool Neon> inline void mul(float* x, float g, int n) noexcept
+template <bool Vec> inline void mul(float* x, float g, int n) noexcept
 {
     vec::mul(x, g, n);
 }
-template <bool Neon> inline void mulv(float* x, const float* g, int n) noexcept
+template <bool Vec> inline void mulv(float* x, const float* g, int n) noexcept
 {
     vec::mulv(x, g, n);
 }
@@ -179,7 +180,7 @@ inline void zero(float* x, int n) noexcept
 
 // smooth_mul (send_delay.py, 0xf5b9c), in place on one or two channels: while the ramp runs, x·g[i] (the ramp
 // advances once for both channels); settled at 1 → unchanged; |g| < ε → +0; else x·g.
-template <bool Neon> inline void smoothMul(SmoothFloat& s, float* a, float* b, int n) noexcept
+template <bool Vec> inline void smoothMul(SmoothFloat& s, float* a, float* b, int n) noexcept
 {
     if (n < 1)
         return;
@@ -187,9 +188,9 @@ template <bool Neon> inline void smoothMul(SmoothFloat& s, float* a, float* b, i
     {
         alignas(16) float g[kMaxN];
         s.block(g, n);
-        mulv<Neon>(a, g, n);
+        mulv<Vec>(a, g, n);
         if (b != nullptr)
-            mulv<Neon>(b, g, n);
+            mulv<Vec>(b, g, n);
         return;
     }
     const float c = s.current();
@@ -202,9 +203,9 @@ template <bool Neon> inline void smoothMul(SmoothFloat& s, float* a, float* b, i
             zero(b, n);
         return;
     }
-    mul<Neon>(a, c, n);
+    mul<Vec>(a, c, n);
     if (b != nullptr)
-        mul<Neon>(b, c, n);
+        mul<Vec>(b, c, n);
 }
 
 // ------------------------------------------------------------------------------------------------ Ring
@@ -303,7 +304,7 @@ public:
     float current() const noexcept { return r_.current(); }
     int remaining() const noexcept { return r_.remaining(); }
     // 0xf521c on one or two channels (the mono module multiplies only its own lane)
-    template <bool Neon> void apply(float* a, float* b, int n) noexcept
+    template <bool Vec> void apply(float* a, float* b, int n) noexcept
     {
         const float v = r_.ramping() ? r_.target() : r_.current();
         if (! nearlyEqual(v, 0.0f) && ! nearlyEqual(v, 1.0f))
@@ -313,7 +314,7 @@ public:
                 zero(b, n);
             return;
         }
-        smoothMul<Neon>(r_, a, b, n);
+        smoothMul<Vec>(r_, a, b, n);
     }
 
 private:
@@ -384,7 +385,7 @@ public:
     const Gate& gate() const noexcept { return gate_; }
 
     // 0xecaf4: n gated samples into out[ch] (no write happens during the request). warmUp = the FX-680/780 quirk.
-    template <bool Neon> void read(float* const* out, int n, bool warmUp) noexcept
+    template <bool Vec> void read(float* const* out, int n, bool warmUp) noexcept
     {
         int rem = n, done = 0;
         for (;;)
@@ -398,7 +399,7 @@ public:
             for (int ch = 0; ch < Ch; ++ch)
                 ring_[ch].read(out[ch] + done, pos_, c);
             pos_ = ring_[0].wrap(pos_ + c);
-            gate_.template apply<Neon>(out[0] + done, Ch == 2 ? out[1] + done : nullptr, c);
+            gate_.template apply<Vec>(out[0] + done, Ch == 2 ? out[1] + done : nullptr, c);
             done += c;
             rem -= c;
             bool cflag = full_;
@@ -542,13 +543,13 @@ public:
     float a1() const noexcept { return a1_; }
 
     // 0xf438c: the glide (one step per 1/3 ms, the block split at the steps), the filter over each chunk.
-    template <bool Neon> void process(float* l, float* r, int n) noexcept
+    template <bool Vec> void process(float* l, float* r, int n) noexcept
     {
         APP_FX_NOFUSE
         if (cur_ == tgt_)
         {
             coefs();
-            run<Neon>(l, r, n);
+            run<Vec>(l, r, n);
             acc_ = 0.0f;
             return;
         }
@@ -558,7 +559,7 @@ public:
             int c = static_cast<int>((kPeriodMs - acc_) / mps_) + 1;
             c = c < n ? c : n;
             n -= c;
-            run<Neon>(l + i0, r + i0, c);
+            run<Vec>(l + i0, r + i0, c);
             i0 += c;
             acc_ = acc_ + static_cast<float>(c) * mps_;
             if (acc_ < kPeriodMs)
@@ -568,11 +569,28 @@ public:
         }
     }
 
-    // The filter alone over one chunk with the current coefficients (L/R lanes on NEON).
-    template <bool Neon> void run(float* l, float* r, int n) noexcept
+    // The filter alone over one chunk with the current coefficients (L/R in two F32x2 lanes on the vector path).
+    template <bool Vec> void run(float* l, float* r, int n) noexcept
     {
         APP_FX_NOFUSE
         const float b0 = b0_, b1 = b1_, a1 = a1_;
+        if constexpr (Vec)
+        {
+            using base::simd::F32x2;
+            F32x2 v1 = F32x2::load(v1_), y1 = F32x2::load(y1_);
+            for (int j = 0; j < n; ++j)
+            {
+                const F32x2 v = F32x2::set(l[j], r[j]);
+                const F32x2 o = (v * b0 + v1 * b1) - y1 * a1;
+                l[j] = o.lo();
+                r[j] = o.hi();
+                v1 = v;
+                y1 = o;
+            }
+            v1.store(v1_);
+            y1.store(y1_);
+            return;
+        }
         float* ch[2] = {l, r};
         for (int c = 0; c < 2; ++c)
         {

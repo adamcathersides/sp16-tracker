@@ -177,7 +177,7 @@ void SendDelay::reset() noexcept // slot 27 0x1049fc → 0x104a04: slot 8, then 
     }
 }
 
-template <bool Neon> void SendDelay::run(float* left, float* right, float bpm) noexcept // slot 25 0x104e90
+template <bool Vec> void SendDelay::run(float* left, float* right, float bpm) noexcept // slot 25 0x104e90
 {
     bpm_.set(bpm);
     applyParams();
@@ -192,34 +192,34 @@ template <bool Neon> void SendDelay::run(float* left, float* right, float bpm) n
         float* b = s1_ + pos;
         float* l1[1] = {a};
         float* r1[1] = {b};
-        modL_.read<Neon>(l1, c, warmUp_);
-        modR_.read<Neon>(r1, c, warmUp_);
+        modL_.read<Vec>(l1, c, warmUp_);
+        modR_.read<Vec>(r1, c, warmUp_);
         float* xa = s5_ + pos; // cross · (yL, yR)
         float* xb = s4_ + pos;
-        copy<Neon>(xa, a, c);
-        copy<Neon>(xb, b, c);
-        smoothMul<Neon>(cross_, xa, xb, c);
-        smoothMul<Neon>(direct_, a, b, c); // direct · (yL, yR)
-        add<Neon>(a, xb, c);               // L' = d·yL + x·yR
-        add<Neon>(b, xa, c);               // R' = d·yR + x·yL
-        hiCut_.process<Neon>(a, b, c);
-        loCut_.process<Neon>(a, b, c);
+        copy<Vec>(xa, a, c);
+        copy<Vec>(xb, b, c);
+        smoothMul<Vec>(cross_, xa, xb, c);
+        smoothMul<Vec>(direct_, a, b, c); // direct · (yL, yR)
+        add<Vec>(a, xb, c);               // L' = d·yL + x·yR
+        add<Vec>(b, xa, c);               // R' = d·yR + x·yL
+        hiCut_.process<Vec>(a, b, c);
+        loCut_.process<Vec>(a, b, c);
         float* fa = s2_ + pos;
         float* fb = s3_ + pos;
-        copy<Neon>(fa, a, c);
-        copy<Neon>(fb, b, c);
-        smoothMul<Neon>(fbL_, fa, nullptr, c);
-        smoothMul<Neon>(fbR_, fb, nullptr, c);
-        add<Neon>(fa, left + pos, c);
-        add<Neon>(fb, right + pos, c);
+        copy<Vec>(fa, a, c);
+        copy<Vec>(fb, b, c);
+        smoothMul<Vec>(fbL_, fa, nullptr, c);
+        smoothMul<Vec>(fbR_, fb, nullptr, c);
+        add<Vec>(fa, left + pos, c);
+        add<Vec>(fb, right + pos, c);
         const float* wl[1] = {fa};
         const float* wr[1] = {fb};
         modL_.write(wl, c);
         modR_.write(wr, c);
         pos += c;
     }
-    copy<Neon>(left, s0_, n); // wet only: (L', R') after both filters
-    copy<Neon>(right, s1_, n);
+    copy<Vec>(left, s0_, n); // wet only: (L', R') after both filters
+    copy<Vec>(right, s1_, n);
 }
 
 void SendDelay::processScalar(float* left, float* right, float bpm) noexcept
@@ -227,11 +227,16 @@ void SendDelay::processScalar(float* left, float* right, float bpm) noexcept
     run<false>(left, right, bpm);
 }
 
+void SendDelay::processVector(float* left, float* right, float bpm) noexcept
+{
+    run<true>(left, right, bpm);
+}
+
 
 void SendDelay::process(float* left, float* right, const ProcessContext& ctx) noexcept
 {
     const float bpm = static_cast<float>(ctx.bpm);
-    run<false>(left, right, bpm);
+    run<true>(left, right, bpm);
 }
 } // namespace fx
 

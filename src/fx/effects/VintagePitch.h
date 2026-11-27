@@ -38,7 +38,7 @@
 //
 // Real time: no allocation after prepare() (every buffer is a member, ~60 KB), no libm per sample (log2/exp2 are
 // polynomial, floor is a truncation), process() is noexcept and handles exactly 64 frames in place. The control
-// work (ratio, AGE → LUTs) runs only when a knob moved. processScalar() and processNeon() are bit-equal on normal
+// work (ratio, AGE → LUTs) runs only when a knob moved. processScalar() and processVector() are bit-equal on normal
 // input. The compander gains (log2 → exp2) are evaluated once per 4 samples and ramped (dsp::vpitch::kGainQuad).
 // Budget 40k A9 cycles per block (tests/bench/fx/vpitch.cpp).
 #pragma once
@@ -72,6 +72,7 @@ public:
     float telemetry(int which) const noexcept override;
 
     void processScalar(float* left, float* right) noexcept;
+    void processVector(float* left, float* right) noexcept; // what process() runs (base::simd)
 
     // The parameter laws (also the catalogue formatters' and the tests').
     static int semitones(float v) noexcept;   // −12 … 12
@@ -90,16 +91,16 @@ public:
     int deadLsbs() const noexcept { return deadLsbs_; }
 
 private:
-    template <bool Neon> struct Chain // the per-lane state (L, R)
+    template <bool Vec> struct Chain // the per-lane state (L, R)
     {
-        dsp::vpitch::Comp2<Neon> comp;
-        dsp::vpitch::Svf2<Neon> aa1, aa2, recon;
-        dsp::vpitch::Expand2<Neon> expand;
-        dsp::vpitch::Out2<Neon> out;
-        dsp::vpitch::Blep2<Neon> blep;
-        dsp::vpitch::V2<Neon> h0, h1, h2, h3; // the last four anti-aliased host samples (the A/D's S&H input)
-        dsp::vpitch::V2<Neon> held;           // the S&H capacitor (incomplete acquisition)
-        dsp::vpitch::Rng2<Neon> noise;
+        dsp::vpitch::Comp2<Vec> comp;
+        dsp::vpitch::Svf2<Vec> aa1, aa2, recon;
+        dsp::vpitch::Expand2<Vec> expand;
+        dsp::vpitch::Out2<Vec> out;
+        dsp::vpitch::Blep2<Vec> blep;
+        dsp::vpitch::V2<Vec> h0, h1, h2, h3; // the last four anti-aliased host samples (the A/D's S&H input)
+        dsp::vpitch::V2<Vec> held;           // the S&H capacitor (incomplete acquisition)
+        dsp::vpitch::Rng2<Vec> noise;
         void reset(const dsp::vpitch::CompanderCoefs&) noexcept;
     };
 
@@ -110,10 +111,10 @@ private:
     void clearMemory() noexcept;
     void splice() noexcept;
     void xfadeStep() noexcept;
-    template <bool Neon> Chain<Neon>& chain() noexcept;
-    template <bool Neon> void run(float* left, float* right) noexcept;
-    template <bool Neon> void onFref(Chain<Neon>& c, float t) noexcept;
-    template <bool Neon> void onFin(Chain<Neon>& c, float t) noexcept;
+    template <bool Vec> Chain<Vec>& chain() noexcept;
+    template <bool Vec> void run(float* left, float* right) noexcept;
+    template <bool Vec> void onFref(Chain<Vec>& c, float t) noexcept;
+    template <bool Vec> void onFin(Chain<Vec>& c, float t) noexcept;
 
     double fs_ = 44100.0;
     float v_[base::kKnobs] = {19.0f / 24.0f, 0.5f, 0.0f, 0.5f, 0.35f, 0.5f}; // stored knob fractions (the catalogue defaults)
@@ -151,6 +152,7 @@ private:
     std::int16_t echo_[dsp::vpitch::kEchoWords][2]{};
 
     Chain<false> scalar_;
+    Chain<true> vector_; // the state of processVector() / process()
 
     alignas(16) float xL_[base::kBlockFrames]{}, xR_[base::kBlockFrames]{};   // S1/S2 work
     alignas(16) float dL_[base::kBlockFrames]{}, dR_[base::kBlockFrames]{};   // S3 D/A output

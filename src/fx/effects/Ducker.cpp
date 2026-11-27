@@ -479,7 +479,7 @@ bool Ducker::computeTrace() noexcept // slot 25 0xf6ef4 after the update
     return touched;
 }
 
-template <bool Neon> void Ducker::run(float* left, float* right, float bpm, bool trigger, int offset) noexcept
+template <bool Vec> void Ducker::run(float* left, float* right, float bpm, bool trigger, int offset) noexcept
 {
     bpmP_.cur = bpm;           // set_param(7, bpm)
     trigCur_ = trigger ? 1 : 0; // set_param(8, flag)
@@ -498,6 +498,11 @@ void Ducker::processScalar(float* left, float* right, float bpm, bool trigger, i
     run<false>(left, right, bpm, trigger, offset);
 }
 
+void Ducker::processVector(float* left, float* right, float bpm, bool trigger, int offset) noexcept
+{
+    run<true>(left, right, bpm, trigger, offset);
+}
+
 
 void Ducker::process(float* left, float* right, const ProcessContext& ctx) noexcept
 {
@@ -510,7 +515,7 @@ void Ducker::process(float* left, float* right, const ProcessContext& ctx) noexc
     int offset = trigger ? ctx.triggerOffset[static_cast<std::size_t>(s)] : 0;
     offset = offset < 0 ? 0 : (offset > base::kBlockFrames - 1 ? base::kBlockFrames - 1 : offset);
     const float bpm = static_cast<float>(ctx.bpm);
-    run<false>(left, right, bpm, trigger, offset);
+    run<true>(left, right, bpm, trigger, offset);
 }
 } // namespace fx::effects
 

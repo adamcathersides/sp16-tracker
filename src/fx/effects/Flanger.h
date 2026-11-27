@@ -61,7 +61,7 @@ public:
     void retrigger() noexcept override { retrig_ = true; } // FX-262
     void setQuirkProfile(std::uint32_t mask) noexcept override { quirks_ = mask; }
 
-    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (neon_vs_scalar_flanger)
+    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (simd_vs_scalar_flanger)
     int ringLength() const noexcept { return ln_; }
     int kernelRate() const noexcept { return kfs_; }
     float rateHz() const noexcept { return rate_; }
@@ -85,7 +85,7 @@ private:
     void zeroBuffers() noexcept;
     void prepass() noexcept;     // integer taps, fractions, gains of the block (both kernels)
     void loopScalar(float* l, float* r) noexcept;
-    void loopNeon(float* l, float* r) noexcept;
+    void loopVector(float* l, float* r) noexcept; // base::simd, bit-equal to loopScalar
     void gainStage(float* l, float* r) noexcept;
 
     double fs_ = 44100.0;

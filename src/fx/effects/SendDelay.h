@@ -54,6 +54,7 @@ public:
     void process(float* left, float* right, const ProcessContext&) noexcept override;
 
     void processScalar(float* left, float* right, float bpm) noexcept;
+    void processVector(float* left, float* right, float bpm) noexcept; // what process() runs (base::simd)
 
     int delaySamples() const noexcept { return modL_.delaySamples(); }
     float delayMs() const noexcept { return modL_.ms(); }
@@ -70,7 +71,7 @@ private:
     void init() noexcept;
     void applyParams() noexcept; // 0x104e98 (before the core)
     void applyBase() noexcept;   // primary slot 8 0x104ce4
-    template <bool Neon> void run(float* left, float* right, float bpm) noexcept;
+    template <bool Vec> void run(float* left, float* right, float bpm) noexcept;
 
     double fs_ = 44100.0;
     dsp::delay::Param p_[base::kKnobs];

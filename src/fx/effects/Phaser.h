@@ -66,7 +66,7 @@ public:
     void retrigger() noexcept override { retrig_ = true; } // FX-360
     void setQuirkProfile(std::uint32_t mask) noexcept override { quirks_ = mask; }
 
-    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (neon_vs_scalar_phaser)
+    void useScalarKernels(bool on) noexcept { scalar_ = on; } // test hook (simd_vs_scalar_phaser)
     float coefficient(int ch) const noexcept { return a_[ch]; }
     float coefficientTarget(int ch) const noexcept { return aT_[ch]; }
     float feedbackNow() const noexcept { return fb_; }
@@ -90,7 +90,7 @@ private:
     void updateRange(bool setCount) noexcept;
     float coefOf(float u) const noexcept; // a = (w − 1)/(w + 1), w = lo + u³·(hi − lo)
     void kernelScalar(float* l, float* r, float dfb, const float* da) noexcept;
-    void kernelNeon(float* l, float* r, float dfb, const float* da) noexcept;
+    void kernelVector(float* l, float* r, float dfb, const float* da) noexcept; // bit-equal to kernelScalar
 
     double fs_ = 44100.0;
     float fsf_ = 44100.0f;

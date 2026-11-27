@@ -4,6 +4,9 @@
 #include "base/Limits.h"
 #include "fx/effects/Distortion.h"
 
+#include "base/simd/F32x2.h"
+#include "base/simd/F32x4.h"
+
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
@@ -214,6 +217,21 @@ void Distortion::highPass(float* l, float* r) noexcept
     APP_FX_NOFUSE
     constexpr int n = base::kBlockFrames;
     const float a = hp_.a, b = hp_.b;
+    if (! scalar_) // L/R lanes (base::simd), bit-equal
+    {
+        using base::simd::F32x2;
+        F32x2 z = F32x2::load(hp_.z);
+        for (int i = 0; i < n; ++i)
+        {
+            const F32x2 x = F32x2::set(l[i], r[i]);
+            z = x * b + z * a;
+            const F32x2 y = x - z;
+            l[i] = y.lo();
+            r[i] = y.hi();
+        }
+        z.store(hp_.z);
+        return;
+    }
     float zl = hp_.z[0], zr = hp_.z[1];
     for (int i = 0; i < n; ++i)
     {
@@ -231,6 +249,19 @@ void Distortion::lowPass(OnePole& f, float* l, float* r) noexcept
     APP_FX_NOFUSE
     constexpr int n = base::kBlockFrames;
     const float a = f.a, b = f.b;
+    if (! scalar_) // L/R lanes (base::simd), bit-equal
+    {
+        using base::simd::F32x2;
+        F32x2 y = F32x2::load(f.z);
+        for (int i = 0; i < n; ++i)
+        {
+            y = F32x2::set(l[i], r[i]) * b + y * a;
+            l[i] = y.lo();
+            r[i] = y.hi();
+        }
+        y.store(f.z);
+        return;
+    }
     float yl = f.z[0], yr = f.z[1];
     for (int i = 0; i < n; ++i)
     {
@@ -298,6 +329,22 @@ void Distortion::clipStage(float* x) noexcept
     APP_FX_NOFUSE
     constexpr int n = base::kBlockFrames;
     const float d = drive_, bl = blend_;
+    if (! scalar_) // four lanes (base::simd), bit-equal to shape()
+    {
+        using base::simd::F32x4;
+        const F32x4 one = F32x4::splat(1.0f), mone = F32x4::splat(-1.0f), zero = F32x4::zero();
+        for (int i = 0; i < n; i += 4)
+        {
+            const F32x4 u = clamp(F32x4::load(x + i) * d, mone, one);
+            const F32x4 c = u * (u * u);
+            const F32x4 sv = c * -0.5f + u * 1.5f;
+            F32x4 t = select(lessThan(sv, zero), sv + one, one - sv);
+            t = t * (t * t);
+            const F32x4 w = t * bl;
+            ((w * c + (one - w) * sv) * k07).store(x + i);
+        }
+        return;
+    }
     for (int i = 0; i < n; ++i)
         x[i] = shape(x[i], d, bl);
 }
