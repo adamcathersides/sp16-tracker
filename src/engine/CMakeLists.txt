@@ -14,6 +14,11 @@ app_module(engine
         mod/AmpEnvelopeKernels.cpp
         mod/AmpEnvelopeParams.cpp
         mod/AmpEnvelopeTables.cpp
+        notes/NoteRouter.cpp
+        notes/TrackSettings.cpp
+        sources/SampleInstrument.cpp
+        sources/SourceBank.cpp
+        sources/ThruSource.cpp
         voice/InterpKernels.cpp
         voice/Interpolators.cpp
         voice/PlaybackParams.cpp

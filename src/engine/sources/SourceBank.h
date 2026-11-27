@@ -1,0 +1,52 @@
+// The 16 tracks' audio sources and the note sinks the NoteRouter drives (plan §5.2–5.3): per track a SampleInstrument
+// (on the shared AmpEnvelopeBank lane of the track) and a ThruSource, and the track type that picks which one takes
+// the notes. A type change fades the old source out and the new one in over 2 ms (TRK-002); note tracks (MIDI, AS-1,
+// plugin) send their notes to the sink set with setNoteSink (none: dropped) and render no audio here.
+#pragma once
+
+#include "engine/Block.h"
+#include "engine/mod/AmpEnvelopeBank.h"
+#include "engine/notes/NoteRouter.h"
+#include "engine/sources/SampleInstrument.h"
+#include "engine/sources/ThruSource.h"
+
+#include <array>
+
+namespace engine::sources
+{
+class SourceBank final : public notes::TrackSinks
+{
+public:
+    SourceBank() noexcept;
+    ~SourceBank() override;
+    SourceBank(const SourceBank&) = delete;
+    SourceBank& operator= (const SourceBank&) = delete;
+
+    // ---- message thread ----
+    void prepare(double sampleRate, int maxBlock);
+
+    // ---- audio thread ----
+    void push(const notes::NoteEvent&) noexcept override;
+    void setType(int track, notes::TrackType) noexcept override;
+    void setInput(int track, int inputCode) noexcept override;
+    void setNoteSink(int track, notes::NoteSink* sink) noexcept { noteSinks_[idx(track)] = sink; }
+    // One block of track t into l/r (overwritten); in[0 … numIn) the engine's input channels. false = silent.
+    bool render(int track, const float* const* in, int numIn, float* l, float* r) noexcept;
+
+    notes::TrackType type(int track) const noexcept { return types_[idx(track)]; }
+    bool sounding(int track) const noexcept { return sample_[idx(track)].sounding() || thru_[idx(track)].sounding(); }
+    SampleInstrument& sample(int track) noexcept { return sample_[idx(track)]; }
+    const SampleInstrument& sample(int track) const noexcept { return sample_[idx(track)]; }
+    ThruSource& thru(int track) noexcept { return thru_[idx(track)]; }
+    mod::AmpEnvelopeBank& envelopes() noexcept { return envelopes_; }
+
+private:
+    static std::size_t idx(int track) noexcept { return static_cast<std::size_t>(track & (kTracks - 1)); }
+
+    mod::AmpEnvelopeBank envelopes_;
+    std::array<SampleInstrument, kTracks> sample_;
+    std::array<ThruSource, kTracks> thru_ {};
+    std::array<notes::TrackType, kTracks> types_ {};
+    std::array<notes::NoteSink*, kTracks> noteSinks_ {};
+};
+} // namespace engine::sources

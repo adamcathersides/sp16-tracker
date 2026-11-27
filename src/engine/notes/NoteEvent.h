@@ -49,10 +49,21 @@ struct NoteEvent
     NoteSource source = NoteSource::Pad;
     std::uint8_t frame = 0;    // 0–63 within the block
     bool ducks = false;        // Ducker feed (SEQ-027), set by the router
+    bool gate = false;         // the note lasts until its Off (GATE / TOGGLE pad and MIDI notes), set by the router
     std::uint8_t key = 60;     // the MIDI key (MIDI in / out), 60 for pads and steps
     std::uint8_t channel = 0, port = 0;
     std::int32_t noteId = kNoNote;
     float value = 0.0f;              // Bend / Pressure / Cc / Expr
     const LockSet* locks = nullptr;  // null = no locks (pads)
+};
+
+// A consumer of one track's routed notes (plan §5.3): SampleInstrument, the MIDI-out and AS-1 sinks, a plugin.
+// Called on the audio thread in frame order, after the router's rules; never allocates.
+class NoteSink
+{
+public:
+    virtual ~NoteSink() = default;
+    virtual void push(const NoteEvent&) noexcept = 0;
+    virtual void allNotesOff(int frame) noexcept = 0; // every note of the track off (gate release)
 };
 } // namespace engine::notes
