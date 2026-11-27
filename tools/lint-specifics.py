@@ -43,7 +43,7 @@ OS_MACRO = re.compile(r"\b(__linux__|__linux|_WIN32|_WIN64|__APPLE__|__MACH__|__
 ARCH_MACRO = re.compile(r"\b(__x86_64__|__i386__|__arm__|__aarch64__|__ARM_NEON__|__ARM_NEON|__SSE2__|__SSE__|"
                         r"_M_X64|_M_ARM64)\b")
 SYS_INCLUDE = re.compile(r'^\s*#\s*include\s+<([^>]+)>')
-COUNT = re.compile(r"(<=?|==|!=|>=?)\s*(16|6)\b(?!\.)|\[\s*(16|6)\s*\]")
+COUNT = re.compile(r"((?<![<>])<=?|==|!=|(?<![<>-])>=?)\s*(16|6)\b(?!\.)|\[\s*(16|6)\s*\]")  # not << / >> / ->
 SCOPE_PACK = re.compile(r"<<\s*4\s*\)\s*\||&\s*15\b|&\s*0x0?[fF]\b")
 EXT_KEY = re.compile(r'"(ext|native)\.[a-z]')
 OK = re.compile(r"//\s*lint-ok:\s*\S")

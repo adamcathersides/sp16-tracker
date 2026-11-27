@@ -48,6 +48,7 @@ app_unit_tests(dsp DEPS app::dsp)
 app_unit_tests(fx DEPS app::fx)
 app_unit_tests(engine DEPS app::engine)
 app_unit_tests(services DEPS app::services)
+app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
 app_unit_tests(app DEPS app::app)
 if(APP_PLATFORM STREQUAL "headless")
@@ -58,6 +59,19 @@ if(APP_PLATFORM STREQUAL "linux")
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
     app_unit_tests(platform_linux_gpu DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
+
+# Python tests below tests/unit (tests/unit/<area>/test_*.py): one ctest per script, label "unit:<area>"; exit 77 =
+# skipped. APP_SOURCE_DIR / APP_BINARY_DIR in the environment.
+find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+file(GLOB_RECURSE APP_PY_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_*.py)
+foreach(script IN LISTS APP_PY_TESTS)
+    file(RELATIVE_PATH rel ${CMAKE_CURRENT_SOURCE_DIR}/unit ${script})
+    get_filename_component(stem ${script} NAME_WE)
+    get_filename_component(area ${rel} DIRECTORY)
+    add_test(NAME "${area}: ${stem}" COMMAND Python3::Interpreter ${script})
+    set_tests_properties("${area}: ${stem}" PROPERTIES LABELS "unit:${area}" SKIP_RETURN_CODE 77
+        ENVIRONMENT "APP_SOURCE_DIR=${PROJECT_SOURCE_DIR};APP_BINARY_DIR=${CMAKE_BINARY_DIR}")
+endforeach()
 
 # Golden audio suites (tests/golden): the runner, one ctest per case, the harness self-tests.
 add_subdirectory(golden)
