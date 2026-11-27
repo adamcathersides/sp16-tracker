@@ -131,6 +131,8 @@ void ThreadMap::fitToLimit(int limit)
             levels.push_back(s.priority);
     std::sort(levels.begin(), levels.end(), std::greater<> {});
     levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+    if (levels.empty() || levels.front() <= limit)
+        return; // everything fits as planned
     // Highest priority → limit, next → limit − 1, …; the rest share 1.
     for (auto& s : specs_)
     {

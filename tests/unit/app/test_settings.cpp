@@ -27,3 +27,23 @@ TEST_CASE("config text merges under the command line")
     REQUIRE(s.at("audio_period") == "128");
     REQUIRE(s.size() == 2);
 }
+
+#include "app/DevConsole.h"
+
+TEST_CASE("dev console dispatches commands")
+{
+    app::DevConsole c;
+    int calls = 0;
+    c.add("echo", "say it back", [&](std::string_view a) {
+        ++calls;
+        return std::string(a) + "\n";
+    });
+    REQUIRE(c.run("  echo hello world ") == "hello world\n");
+    REQUIRE(calls == 1);
+    REQUIRE(c.run("").empty());
+    REQUIRE(c.run("nope").starts_with("unknown command: nope"));
+    const auto help = c.run("help");
+    REQUIRE(help.find("echo") != std::string::npos);
+    REQUIRE(help.find("say it back") != std::string::npos);
+    REQUIRE(c.poll() == 0);
+}

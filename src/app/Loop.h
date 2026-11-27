@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 namespace app
@@ -32,6 +33,8 @@ public:
     ~Loop();
     // Runs on the calling (UI) thread.
     LoopResult run();
+    // Called on the UI thread once per frame, after the platform's events (the console, later the GUI).
+    void setFrameHook(std::function<void()> hook) { frameHook_ = std::move(hook); }
     // Asks run() to return after the current frame. [any]
     void quit() noexcept { quit_.store(true, std::memory_order_relaxed); }
 
@@ -42,6 +45,7 @@ private:
     LoopOptions options_;
     base::os::TerminationRequests* termination_;
     std::unique_ptr<hal::RenderSurface> surface_;
+    std::function<void()> frameHook_;
     std::atomic<bool> quit_ {false};
 };
 } // namespace app

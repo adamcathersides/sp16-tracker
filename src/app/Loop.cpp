@@ -68,6 +68,8 @@ LoopResult Loop::run()
                               e.source);
             }
         }
+        if (frameHook_)
+            frameHook_();
         drawFrame(r.frames++);
         base::Log::instance().drainRealtime();
         if (termination_ != nullptr)

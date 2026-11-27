@@ -133,4 +133,23 @@ std::optional<std::string> environment(const char* name)
         return std::nullopt;
     return std::string(v);
 }
+int standardInputHandle() noexcept { return STDIN_FILENO; }
+bool standardInputIsTerminal() noexcept { return ::isatty(STDIN_FILENO) == 1; }
+
+std::optional<std::string> readStandardInputLine()
+{
+    std::string line;
+    char c = 0;
+    for (;;)
+    {
+        const auto n = ::read(STDIN_FILENO, &c, 1);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+            return line.empty() ? std::nullopt : std::optional<std::string>(line);
+        if (c == '\n')
+            return line;
+        line.push_back(c);
+    }
+}
 } // namespace base::os

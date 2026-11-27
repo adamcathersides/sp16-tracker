@@ -51,6 +51,12 @@ TEST_CASE("ThreadMap: fitToLimit keeps the real-time order inside a small range"
     REQUIRE(m[Role::Clock].priority > m[Role::Audio].priority);
     REQUIRE(m[Role::UsbAudio].priority > m[Role::Strip].priority);
 
+    ThreadMap roomy = unitThreadMap();
+    roomy.fitToLimit(95); // enough room: the planned priorities stay
+    REQUIRE(roomy[Role::Audio].priority == 80);
+    REQUIRE(roomy[Role::Watchdog].priority == 90);
+    REQUIRE(roomy[Role::Recorder].priority == 40);
+
     ThreadMap none = unitThreadMap();
     none.fitToLimit(0);
     REQUIRE_FALSE(none[Role::Audio].realtime);

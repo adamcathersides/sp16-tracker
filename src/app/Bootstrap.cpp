@@ -1,5 +1,6 @@
 #include "app/Bootstrap.h"
 
+#include "app/DevConsole.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
@@ -123,7 +124,8 @@ int run(hal::PlatformSettings settings)
     request.rate = getNumber(settings, "audio_rate", 44100.0);
     request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0)); // inputs (a microphone) only when asked
+    // Inputs (a microphone) only when asked for.
+    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0));
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
     TestTone tone(getNumber(settings, "test_tone", 0.0));
     std::unique_ptr<hal::AudioDevice> audio;
@@ -153,7 +155,44 @@ int run(hal::PlatformSettings settings)
     LoopOptions loopOptions;
     loopOptions.runSeconds = getNumber(settings, "run_seconds", 0.0);
     Loop loop(platform, loopOptions, &termination);
+
+    DevConsole console;
+    console.add("quit", "quit the program", [&](std::string_view) {
+        loop.quit();
+        return std::string("bye\n");
+    });
+    console.add("audio", "the audio device and its counters", [&](std::string_view) {
+        if (! audio)
+            return std::string("no audio device\n");
+        const auto s = audio->stats();
+        char text[256];
+        std::snprintf(text, sizeof text, "%s: %.0f Hz, %d x %d, periods %llu, xruns %llu, load %.1f %%%s\n",
+                      audio->info().id.c_str(), audio->format().rate, audio->format().periodFrames,
+                      audio->format().periods, static_cast<unsigned long long>(s.periods),
+                      static_cast<unsigned long long>(s.xruns), static_cast<double>(s.load) * 100.0, audio->lost() ? " (lost)" : "");
+        return std::string(text);
+    });
+    console.add("devices", "list the audio devices", [&](std::string_view) {
+        std::string out;
+        for (const auto& d : platform.audio().list())
+            out += d.id + "  " + d.name + "\n";
+        return out;
+    });
+    console.add("threads", "the thread map in use", [&](std::string_view) { return map.describe() + "\n"; });
+    console.add("log", "log <debug|info|warn|error>: set the log level", [&](std::string_view level) {
+        log.setLevel(levelFrom(std::string(level)));
+        return std::string("ok\n");
+    });
+    if (get(settings, "console") == "1")
+    {
+        if (auto r = console.start(map); ! r)
+            APP_LOG_WARN("console", "%s", r.error().message.c_str());
+        else
+            loop.setFrameHook([&] { console.poll(); });
+    }
+
     const auto result = loop.run();
+    console.stop();
     crashContext = "shut-down";
 
     if (auto* panel = platform.panel())

@@ -1,0 +1,53 @@
+# v2 CI (plan §15): the layer and lint rules, then the Linux desktop build with GCC and Clang and the headless build,
+# each with the unit tests and the boot smoke check. The device (armel) build joins when its toolchain image is
+# published.
+name: ci
+
+on:
+  push:
+    branches: [main, "v2/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: layers and lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Layer rules (tools/check-deps.py)
+        run: python3 tools/check-deps.py
+      - name: OS headers, OS macros, literal counts (tools/lint-specifics.py)
+        run: python3 tools/lint-specifics.py
+      - name: Real-time lint (tools/rt-lint.py)
+        run: python3 tools/rt-lint.py
+
+  build:
+    name: ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-gcc, linux-clang, headless]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev clang
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Unit tests
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Boot smoke (2 s, tone into a WAV file)
+        run: tools/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none

@@ -40,8 +40,9 @@ public:
     bool apply(std::string_view text, std::string& note);
     std::string describe() const;
 
-    // Maps real-time priorities into 1…limit keeping their strict order where the range allows (limit ≥ number of
-    // distinct priorities); roles beyond the range share the lowest value. limit ≤ 0 makes every role normal.
+    // Leaves the priorities alone when the highest fits under `limit`; otherwise maps them into 1…limit keeping their
+    // strict order where the range allows (limit ≥ number of distinct priorities); roles beyond the range share the
+    // lowest value. limit ≤ 0 makes every role normal.
     void fitToLimit(int limit);
 
     // Drops all core pinning (desktop default).

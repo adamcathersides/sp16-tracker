@@ -3,7 +3,7 @@
 //
 //   writer (one non-RT thread)  swap.offer(std::make_unique<T>(...));       // replaces an offer not yet taken
 //   audio thread, block start   const T* t = swap.update(blockIndex);       // takes the newest offer, retires the old
-//   collector (non-RT)          swap.collect(engineBlockIndex);             // frees objects ≥ 2 blocks after retirement
+//   collector (non-RT)          swap.collect(engineBlockIndex);    // frees objects ≥ 2 blocks after retirement
 //
 // The audio thread never allocates or frees. An offer the audio thread never took is deleted by the writer itself
 // (it was never visible to the audio thread). If the retire queue is full, update() keeps the current object for this
@@ -26,15 +26,18 @@ public:
     explicit ObjectSwap(std::unique_ptr<T> initial) : current_(initial.release()) {}
     ~ObjectSwap()
     {
-        delete pending_.exchange(nullptr);
-        delete current_;
+        delete pending_.exchange(nullptr); // rt-ok: message thread (destructor)
+        delete current_; // rt-ok: message thread (destructor)
         retire_.collect(UINT64_MAX, 0);
     }
     ObjectSwap(const ObjectSwap&) = delete;
     ObjectSwap& operator= (const ObjectSwap&) = delete;
 
     // Writer thread.
-    void offer(std::unique_ptr<T> next) { delete pending_.exchange(next.release(), std::memory_order_acq_rel); }
+    void offer(std::unique_ptr<T> next)
+    {
+        delete pending_.exchange(next.release(), std::memory_order_acq_rel); // rt-ok: message thread (offer)
+    }
     bool offerPending() const noexcept { return pending_.load(std::memory_order_acquire) != nullptr; }
 
     // Audio thread, once per block before reading current().

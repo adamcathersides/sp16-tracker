@@ -51,7 +51,8 @@ void LinuxPlatform::openWindow()
     {
         scale = 1;
         if (shared::linux_x11::x11ScreenSize(sw, sh))
-            while (scale < 3 && kLogicalWidth * (scale + 1) <= sw * 9 / 10 && kLogicalHeight * (scale + 1) <= sh * 85 / 100)
+            while (scale < 3 && kLogicalWidth * (scale + 1) <= sw * 9 / 10 &&
+                   kLogicalHeight * (scale + 1) <= sh * 85 / 100)
                 ++scale;
     }
     shared::linux_x11::X11WindowOptions o;
@@ -73,7 +74,10 @@ void LinuxPlatform::openWindow()
                   std::to_string(scale_) + ")";
 }
 
-std::string LinuxPlatform::describe() const { return "linux desktop: " + windowNote_ + ", data " + storage_.paths().data; }
+std::string LinuxPlatform::describe() const
+{
+    return "linux desktop: " + windowNote_ + ", data " + storage_.paths().data;
+}
 
 hal::Capabilities LinuxPlatform::caps() const noexcept
 {

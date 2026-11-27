@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Real-time lint (NFR-020/021; spec 01-architecture/threading.md: the audio thread
-never allocates, locks, blocks, logs or touches files).
+"""Real-time lint (plan §2 rule 5, §7: real-time code never allocates, locks, blocks, logs or touches files).
 
-  tools/rt-lint.py [files...]     default: every file compiled REALTIME (src/engine/**, see cmake/Modules.cmake)
+  tools/rt-lint.py [files...]     default: every file of the real-time modules (src/engine, src/dsp, src/fx) and of
+                                  base/rt (the hand-off primitives)
 
 Flags, in code (comments and string literals are ignored): new, delete (not `= delete`), malloc/calloc/realloc/free,
 std::make_unique/make_shared, push_back/emplace_back/resize/insert/reserve, std::string (not std::string_view),
 std::function, std::mutex/lock_guard/unique_lock/scoped_lock/condition_variable, printf-family output, std::cout/cerr,
-fopen/fwrite/ofstream/ifstream, juce::String, throw. A line that needs one of them (message-thread set-up code living in
+fopen/fwrite/ofstream/ifstream, throw. A line that needs one of them (message-thread set-up code living in
 an engine file, start-up registration) carries `// rt-ok: <reason>`; a reason is mandatory.
 """
 import pathlib
@@ -16,7 +16,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REALTIME_DIRS = ("src/engine/",)  # modules built with app_add_module(... REALTIME)
+REALTIME_DIRS = ("src/engine/", "src/dsp/", "src/fx/", "src/base/rt/")
+EXCLUDED = ("src/base/rt/RealtimeContract.cpp",)  # the allocation hook itself
 RULES = [
     (re.compile(r"\bnew\b"), "operator new"),
     (re.compile(r"\bdelete\b"), "operator delete"),  # `= delete` (deleted functions) is exempt, see main()
@@ -28,7 +29,6 @@ RULES = [
     (re.compile(r"\bstd::(mutex|recursive_mutex|shared_mutex|condition_variable|lock_guard|unique_lock|scoped_lock)\b"), "lock"),
     (re.compile(r"\b(printf|fprintf|puts|fputs|perror)\s*\(|\bstd::(cout|cerr|clog)\b"), "logging / console I/O"),
     (re.compile(r"\b(fopen|fwrite|fread|fclose)\s*\(|\bstd::(ofstream|ifstream|fstream)\b"), "file I/O"),
-    (re.compile(r"\bjuce::String\b"), "juce::String"),
     (re.compile(r"\bthrow\b"), "throw"),
 ]
 OK = re.compile(r"//\s*rt-ok:\s*\S")
@@ -64,11 +64,11 @@ def strip(line: str, state: dict) -> str:
 
 def realtime_files() -> list:
     try:
-        files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "src/engine"], cwd=ROOT, capture_output=True,
+        files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "src"], cwd=ROOT, capture_output=True,
                                text=True, check=True).stdout.split()
     except (OSError, subprocess.CalledProcessError):
-        files = [str(p.relative_to(ROOT)) for p in (ROOT / "src" / "engine").rglob("*")]
-    return [f for f in files if f.startswith(REALTIME_DIRS) and f.endswith((".h", ".hpp", ".cpp")) and (ROOT / f).is_file()]
+        files = [str(p.relative_to(ROOT)) for p in (ROOT / "src").rglob("*")]
+    return [f for f in files if f.startswith(REALTIME_DIRS) and f.endswith((".h", ".hpp", ".cpp")) and f not in EXCLUDED and (ROOT / f).is_file()]
 
 
 def main() -> int:

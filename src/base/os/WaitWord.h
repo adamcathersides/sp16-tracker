@@ -18,7 +18,8 @@ enum class WaitResult
 };
 
 // Sleeps while word == expected, at most timeoutNs (< 0 = no limit; measured on the monotonic clock).
-WaitResult waitWhileEqual(std::atomic<std::uint32_t>& word, std::uint32_t expected, std::int64_t timeoutNs = -1) noexcept;
+WaitResult waitWhileEqual(std::atomic<std::uint32_t>& word, std::uint32_t expected,
+                          std::int64_t timeoutNs = -1) noexcept;
 void wakeOne(std::atomic<std::uint32_t>& word) noexcept;
 void wakeAll(std::atomic<std::uint32_t>& word) noexcept;
 } // namespace base::os
