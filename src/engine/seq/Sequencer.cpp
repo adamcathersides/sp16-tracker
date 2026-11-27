@@ -75,6 +75,44 @@ void Sequencer::setGateSteps(int scene, int track, float steps) noexcept
     gate_[static_cast<std::size_t>(scene & kSceneMask)][static_cast<std::size_t>(track & kTrackMask)] = g;
 }
 
+float Sequencer::gateOf(float trackGate, const notes::LockSet* locks) noexcept
+{
+    float locked = 0.0f;
+    if (trackGate > 0.0f && locks != nullptr && locks->get(static_cast<int>(model::LockSlot::MidiLength), locked))
+        return std::clamp(locked, kMinGateSteps, kMaxGateSteps);
+    return trackGate;
+}
+
+std::int64_t Sequencer::gateFrames(const notes::NoteEvent& step) const noexcept
+{
+    if (! playing_ || ppf_ <= 0.0 || (step.kind != notes::NoteKind::On && step.kind != notes::NoteKind::Half))
+        return 0;
+    // The pattern that emitted it: the old one before a switch boundary in this block.
+    const int scene = boundary_ && step.frame < boundaryFrame_ ? prev_.scene : cur_.scene;
+    const float gate = gateOf(gate_[static_cast<std::size_t>(scene & kSceneMask)][static_cast<std::size_t>(step.track & kTrackMask)],
+                              step.locks);
+    if (gate <= 0.0f)
+        return 0;
+    const auto frames = std::llround(static_cast<double>(gate) * kStepPpq / ppf_);
+    return frames < 1 ? 1 : frames;
+}
+
+void Sequencer::clampOff(std::int32_t noteId, std::int64_t at) noexcept
+{
+    for (int i = 0; i < numOffs_; ++i)
+    {
+        auto& o = offs_[static_cast<std::size_t>(i)];
+        if (o.noteId != noteId)
+            continue;
+        if (o.at > at)
+        {
+            o.at = at < clock_ ? clock_ : at;
+            std::make_heap(offs_.begin(), offs_.begin() + numOffs_, laterOff<PendingOff, PendingOff>);
+        }
+        return;
+    }
+}
+
 void Sequencer::setRecordArmed(bool armed) noexcept
 {
     if (armed_ != armed)
@@ -321,10 +359,7 @@ void Sequencer::emit(const Where& w, double a, double b, bool current, notes::No
             e.ducks = c.kind != notes::NoteKind::LockOnly;
             e.locks = pd->lockOf(c);
             // The step's gate: its LENGTH lock, else the track's; a gated note carries its own id for the Off.
-            float gate = c.kind == notes::NoteKind::LockOnly ? 0.0f : gates[static_cast<std::size_t>(t)];
-            float locked = 0.0f;
-            if (gate > 0.0f && e.locks != nullptr && e.locks->get(static_cast<int>(model::LockSlot::MidiLength), locked))
-                gate = std::clamp(locked, kMinGateSteps, kMaxGateSteps);
+            const float gate = c.kind == notes::NoteKind::LockOnly ? 0.0f : gateOf(gates[static_cast<std::size_t>(t)], e.locks);
             if (gate > 0.0f)
                 e.noteId = router.newNoteId();
             if (! router.push(e))

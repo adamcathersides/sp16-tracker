@@ -7,6 +7,7 @@
 #include "engine/EngineEvent.h"
 #include "engine/notes/NoteRouter.h"
 #include "engine/seq/PatternData.h"
+#include "engine/seq/PerfStage.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/seq/Sequencer.h"
 #include "model/Pattern.h"
@@ -59,6 +60,7 @@ struct Rig
     engine::notes::NoteRouter router;
     std::vector<Hit> hits;
     std::vector<const engine::seq::PatternData*> owned;
+    engine::seq::PerfStage* perf = nullptr; // the ratchets between the sequencer and the router (null = none)
     std::int64_t lastBlockStart = 0;
 
     Rig()
@@ -83,7 +85,7 @@ struct Rig
         seq.install(scene, pattern, d);
         sw.setPatternLength(scene, pattern, p.length);
     }
-    // One block: switcher, sequencer, live notes (pushLive before the router runs), router.
+    // One block: switcher, sequencer, live notes (pushLive before the router runs), ratchets, router.
     void step(const std::vector<engine::notes::LiveNote>& live = {})
     {
         lastBlockStart = clock.block * engine::kBlockFrames;
@@ -93,9 +95,13 @@ struct Rig
         seq.collect(ctx, timing, router);
         for (const auto& l : live)
             router.pushLive(l);
-        for (const auto& e : router.pendingEvents()) // the sequencer's, then the live notes
+        if (perf != nullptr)
+            perf->process(ctx, timing, router);
+        for (const auto& e : router.pendingEvents()) // the sequencer's, the live notes, then the repeats
             hits.push_back({lastBlockStart + e.frame, e});
         router.process();
+        if (perf != nullptr)
+            perf->afterRouter(router);
     }
     void run(int blocks)
     {

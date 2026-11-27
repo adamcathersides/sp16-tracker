@@ -23,6 +23,8 @@ app_module(engine
         seq/Arranger.cpp
         seq/ChainPlayer.cpp
         seq/PatternBuilder.cpp
+        seq/PerfStage.cpp
+        seq/Retrigger.cpp
         seq/ScenePatternSwitcher.cpp
         seq/Sequencer.cpp
         sources/ThruSource.cpp

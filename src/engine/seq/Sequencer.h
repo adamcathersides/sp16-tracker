@@ -94,6 +94,12 @@ public:
     // before, new after). `timing` = BlockBuffers::timing (from the switcher and the transport).
     void collect(const BlockContext&, const BlockBuffers::Timing& timing, notes::NoteRouter&) noexcept;
     void onLiveHit(const notes::NoteEvent&, bool pitched) noexcept override; // record capture → EngineEvent
+    // The ratchet stage (engine/seq/PerfStage.h) pairs its repeats through these: a step event of this block's gate
+    // in frames (0 = ungated), an Off for `noteId` at absolute frame `at`, and the step's own Off moved earlier (to
+    // the first repeat: one key never overlaps itself).
+    std::int64_t gateFrames(const notes::NoteEvent& step) const noexcept;
+    void scheduleOff(int track, std::int32_t noteId, std::int64_t at, notes::NoteRouter& router) noexcept;
+    void clampOff(std::int32_t noteId, std::int64_t at) noexcept;
     bool takeStartRequest() noexcept // PAD STARTS SEQ: the engine posts Play to the transport
     {
         const bool r = startRequest_;
@@ -149,8 +155,8 @@ private:
     void clearSuppress() noexcept;
     void advancePass(long long pass) noexcept;
 
+    static float gateOf(float trackGate, const notes::LockSet* locks) noexcept;
     // Pending Offs (min-heap on `at`).
-    void scheduleOff(int track, std::int32_t noteId, std::int64_t at, notes::NoteRouter& router) noexcept;
     void flushOffs(notes::NoteRouter& router, std::int64_t until, bool all) noexcept;
     bool pushOff(int track, std::int32_t noteId, int frame, notes::NoteRouter& router) noexcept;
     void heapPush(const PendingOff&) noexcept;
