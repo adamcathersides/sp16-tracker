@@ -5,7 +5,8 @@
 
   os-header    a non-standard system header (<unistd.h>, <sys/*>, <alsa/*>, <X11/*>, <windows.h> …) outside
                base/os/<os>/ and platform/ (platform/shared itself is OS-neutral: only platform/shared/<os>/ may).
-               SIMD intrinsics headers are allowed in base/simd/ only.
+               SIMD intrinsics headers are allowed in base/simd/ only. Vendored third_party/ headers (VENDORED) are the
+               same code on every OS and allowed anywhere.
   os-macro     __linux__, _WIN32, __APPLE__, __ANDROID__, __unix__ … outside base/os/<os>/ and platform/<target>/.
   arch-macro   __x86_64__, __arm__, __aarch64__, __ARM_NEON, __SSE2__ … outside base/ (Compiler.h, simd, rt).
   count        a literal track/pad/knob count (16, 6) as a bound or array size outside base/Limits.h and hal/Controls.h:
@@ -21,6 +22,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
+
+# third_party/ libraries built from source for every target.
+VENDORED = {"zlib.h"}
 
 STD_HEADERS = set("""
 algorithm any array atomic barrier bit bitset cassert cctype cerrno cfenv cfloat charconv chrono cinttypes climits
@@ -111,7 +115,7 @@ def main() -> int:
                 if h in INTRINSICS:
                     if not rel.startswith("base/simd/") and not in_os:
                         flag("os-header", f"<{h}> outside base/simd")
-                elif h not in STD_HEADERS and not in_os:
+                elif h not in STD_HEADERS and h not in VENDORED and not in_os:
                     flag("os-header", f"<{h}>")
                 continue
             if OS_MACRO.search(code) and not in_os:
