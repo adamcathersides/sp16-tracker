@@ -84,6 +84,7 @@ const char* usage() noexcept
            "  test_tone=<hz>        play a sine on MAIN (diagnostics; 0 = silence)\n"
            "  run_seconds=<s>       quit after s seconds (smoke tests)\n"
            "  list_audio=1          print the audio devices and quit\n"
+           "  list_midi=1           print the MIDI ports and quit\n"
            "  console=1             developer console on standard input (type help)\n"
            "  render=soft|gles2     the renderer (default soft)\n"
            "  realtime=off          no real-time scheduling\n"

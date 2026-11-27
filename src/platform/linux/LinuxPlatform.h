@@ -1,7 +1,7 @@
 // The Linux desktop platform (APP_PLATFORM=linux, plan §13.2). P1 scope: an X11 window with the software surface,
 // keyboard + mouse as panel and touch, ALSA output (the sound server's "default" or any card) and the software
-// devices. P7L completes it: JACK, the multi-device hybrid, ALSA sequencer/rawmidi/JACK MIDI, Wayland, GLES2, the
-// virtual panel, udisks, rtkit, hot-plug.
+// devices, raw MIDI ports and the kernel's hot-plug events. P7L completes it: JACK, the multi-device hybrid, the ALSA
+// sequencer client and JACK MIDI, Wayland, the virtual panel, udisks, rtkit.
 //
 // Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
 // data_dir=<dir> (default XDG data), realtime=off, thread_map=…
@@ -10,10 +10,10 @@
 #include "hal/Platform.h"
 #include "platform/linux/audio/LinuxAudioSystem.h"
 #include "platform/linux/input/X11Input.h"
+#include "platform/linux/midi/LinuxMidiSystem.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
 #include "platform/shared/linux/display/X11Window.h"
-#include "platform/shared/midi/LoopbackMidi.h"
 #include "platform/shared/system/BasicStorage.h"
 #include "platform/shared/system/DesktopTuning.h"
 
@@ -64,7 +64,7 @@ private:
     base::threads::ThreadMap map_;
     hal::SystemClock clock_;
     LinuxAudioSystem audio_;
-    shared::LoopbackMidiSystem midi_ {0}; // ALSA/JACK MIDI arrive with P7L
+    LinuxMidiSystem midi_;
     shared::BasicStorage storage_;
     hal::Power power_;
     hal::Sensors sensors_;

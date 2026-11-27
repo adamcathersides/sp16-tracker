@@ -57,6 +57,14 @@ void listAudio(hal::Platform& platform)
     }
 }
 
+std::string describeMidi(hal::Platform& platform)
+{
+    std::string out;
+    for (const auto& p : platform.midi().list())
+        out += p.id + "  " + p.name + (p.input ? "  in" : "") + (p.output ? "  out" : "") + "\n";
+    return out.empty() ? std::string("no MIDI ports\n") : out;
+}
+
 const char* defaultAudioDevice(const hal::Platform& platform)
 {
     return platform.id() == "headless" ? "null" : "default";
@@ -102,6 +110,11 @@ int run(hal::PlatformSettings settings)
     if (settings.contains("list_audio"))
     {
         listAudio(platform);
+        return 0;
+    }
+    if (settings.contains("list_midi"))
+    {
+        std::fputs(describeMidi(platform).c_str(), stdout);
         return 0;
     }
 
@@ -179,6 +192,7 @@ int run(hal::PlatformSettings settings)
             out += d.id + "  " + d.name + "\n";
         return out;
     });
+    console.add("midi", "list the MIDI ports", [&](std::string_view) { return describeMidi(platform); });
     console.add("threads", "the thread map in use", [&](std::string_view) { return map.describe() + "\n"; });
     console.add("log", "log <debug|info|warn|error>: set the log level", [&](std::string_view level) {
         log.setLevel(levelFrom(std::string(level)));
