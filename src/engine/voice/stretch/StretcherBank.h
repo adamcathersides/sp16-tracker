@@ -66,12 +66,16 @@ public:
     void beginBlock(const GovernorInput& fx) noexcept;
     TimeStretcher* lane(int track) noexcept; // null when the backend is "none" or nothing is prepared
     std::uint32_t generation() const noexcept { return generation_; } // changes with every installed set
+    // The priming budget: tryPrime() takes one start (single-threaded use); the engine instead hands the budget out in
+    // track order before the parallel render (grantPrimes, VoiceStretch::setGrants), so which starts are primed does
+    // not depend on thread timing (dsp_threads = 0 ≡ 1).
     bool tryPrime() noexcept { return primes_ > 0 ? (--primes_, true) : false; }
-    void countPlayer() noexcept { ++players_; }
+    int grantPrimes(int wanted) noexcept; // ≤ wanted starts from this block's budget
+    void countPlayer() noexcept { players_.fetch_add(1, std::memory_order_relaxed); } // any render thread
     bool holdNew() const noexcept { return decision_.holdNew; }
     const GovernorDecision& decision() const noexcept { return decision_; }
-    // The shared input scratch of the voices (one voice renders at a time): 2 × scratchFrames().
-    float* scratch(int c) noexcept;
+    // Lane `lane`'s input scratch of channel c: scratchFrames() floats (one per lane, safe across render threads).
+    float* scratch(int lane, int c) noexcept;
     int scratchFrames() const noexcept;
     std::string_view installedName() const noexcept;
 
@@ -99,7 +103,8 @@ private:
     std::uint32_t generation_ = 0;
 
     GovernorDecision decision_ {};
-    int players_ = 0, primes_ = kMaxPrimesPerBlock;
+    std::atomic<int> players_ {0};
+    int primes_ = kMaxPrimesPerBlock;
     std::atomic<bool> holdFlag_ {false};
     std::atomic<int> tierFlag_ {0};
     std::array<std::atomic<float>, base::kScenes * kLanes> tempo_ {};

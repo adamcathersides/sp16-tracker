@@ -118,6 +118,7 @@ enum class InstallKind : std::uint8_t
     Pattern,     // seq::PatternData of (scene, index = pattern)
     Motion,      // mod::MotionSet of (scene, index = pattern)
     Sample,      // voice::SampleBuffer of (scene, index = track): a retained reference the engine adopts
+    SliceMap,    // voice::SliceMap (model::slice::SliceTable) of (scene, index = track)
     CaptureHub,  // base::capture::CaptureHub (refcounted; destroy = its release)
     Chain,       // seq::ChainPlan
     Arrangement, // seq::ArrangementPlan

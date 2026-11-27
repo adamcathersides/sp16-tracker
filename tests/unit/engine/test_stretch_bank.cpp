@@ -21,8 +21,8 @@ TEST_CASE("stretch bank: prepare builds the default backend", "[stretch][bank]")
         CHECK(bank.lane(t) != nullptr);
     CHECK(bank.lane(0) != bank.lane(1));
     CHECK(bank.scratchFrames() >= 64);
-    CHECK(bank.scratch(0) != nullptr);
-    CHECK(bank.scratch(1) != nullptr);
+    CHECK(bank.scratch(0, 0) != nullptr);
+    CHECK(bank.scratch(15, 1) != nullptr);
 }
 
 TEST_CASE("stretch bank: select queues a set, the audio thread installs it, collect frees the old one", "[stretch][bank]")

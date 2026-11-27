@@ -56,8 +56,10 @@ VoiceStretch::Start VoiceStretch::begin(const StretchPlan& p) noexcept
     TimeStretcher* s = stretcher();
     if (s == nullptr || bank_->scratchFrames() == 0 || bank_->holdNew())
         return Start::Resample;
-    if (! bank_->tryPrime())
+    if (grants_ >= 0 ? grants_ == 0 : ! bank_->tryPrime())
         return Start::Deferred;
+    if (grants_ > 0)
+        --grants_;
     s->reset();
     timeRatio_ = p.timeRatio;
     pitch_ = p.pitchScale;
@@ -105,7 +107,7 @@ bool VoiceStretch::render(Head& h, float* const out[2], int n, float* const scra
     }
     int need = s->framesNeeded(n);
     need = std::clamp(need, 0, bank_->scratchFrames());
-    float* in[2] = {bank_->scratch(0), bank_->scratch(1)};
+    float* in[2] = {bank_->scratch(lane_, 0), bank_->scratch(lane_, 1)};
     for (int done = 0; done < need;)
     {
         const int k = std::min(kBlockFrames, need - done);

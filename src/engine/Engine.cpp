@@ -43,10 +43,14 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     perf_.prepare(fs);
     perf_.setSequencer(&sequencer_);
     sources_.prepare(fs, kBlockFrames);
+    stretch_.prepare(fs, kBlockFrames); // the selected backend's 16 stretchers (allocates)
+    for (int t = 0; t < kTracks; ++t)
+        sources_.sample(t).voice().attachStretch(&stretch_, t);
     mixer_.prepare(fs, kBlockFrames);
     mixer_.setTrimInMaster(false); // the output stage trims every logical output (MIX-023)
     router_.attach(&sources_, &mixer_);
     router_.prepare();
+    router_.setSlicePads(&slicePads_);
     matrix_.prepare();
     lfos_.prepare(fs);
     modSink_.attach(&sources_, &mixer_);
@@ -125,6 +129,12 @@ void Engine::activateScene(int s) noexcept
         src.setPlayback(playback_.at(s, t));
         sources_.envelopes().setParams(t, env_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)],
                                        ctx_.bpm > 0.0 ? ctx_.bpm : transport_.bpm());
+    }
+    for (int t = 0; t < kTracks; ++t)
+    {
+        const voice::SliceMap* m = sliceMaps_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
+        sources_.sample(t).setSliceMap(m);
+        slicePads_.setMap(t, m);
     }
     if (((installedScenes_ >> s) & 1u) != 0)
         fx_.applyScene(fxScenes_[static_cast<std::size_t>(s)]);
@@ -212,6 +222,18 @@ void Engine::setFxMode(int s, int mode) noexcept
     fxScenes_[static_cast<std::size_t>(s)].fxMode = static_cast<std::uint8_t>(mode);
     if (s == currentScene())
         fx_.setFxMode(::fx::fxModeFromValue(mode));
+}
+
+void Engine::setSliceMap(int s, int t, const voice::SliceMap* map) noexcept
+{
+    s &= kScenes - 1;
+    t &= kTracks - 1;
+    sliceMaps_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = map;
+    if (s == currentScene())
+    {
+        sources_.sample(t).setSliceMap(map);
+        slicePads_.setMap(t, map);
+    }
 }
 
 void Engine::setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept
@@ -363,18 +385,13 @@ void Engine::stepModulation() noexcept
     pc.sampleRate = config_.sampleRate;
     pc.bpm = ctx_.bpm;
     pc.transportRunning = ctx_.playing;
-    pc.triggerMask = 0;
+    // The Ducker feed (FX-1240…1242): the router's rule — unmuted On / Half hits only, the later one in frame order.
+    pc.triggerMask = router_.duckMask();
     pc.triggerOffset.fill(-1);
-    for (const auto& e : router_.blockEvents())
+    for (std::uint32_t m = pc.triggerMask; m != 0; m &= m - 1)
     {
-        if (e.kind != notes::NoteKind::On && e.kind != notes::NoteKind::Half)
-            continue;
-        const int t = e.track & (kTracks - 1);
-        if (((pc.triggerMask >> t) & 1u) == 0)
-        {
-            pc.triggerMask |= 1u << t;
-            pc.triggerOffset[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(e.frame);
-        }
+        const int t = __builtin_ctz(m);
+        pc.triggerOffset[static_cast<std::size_t>(t)] = static_cast<std::int16_t>(router_.duckFrame(t));
     }
     std::uint16_t midi = 0;
     for (int t = 0; t < kTracks; ++t)
@@ -389,6 +406,16 @@ void Engine::stepTracks() noexcept
     auto& b = *b_;
     b.auxActive = false; // the aux writers of this block (preview, metronome) start from nothing
     fx_.beginBlock(fxContext(), ctx_.startedThisBlock);
+    // Time stretch (step 8a): a queued backend swap, the governor (FX load + last block's MASTER TEMPO voices), the
+    // tempo pair of every voice, and the priming budget handed out in track order before the parallel render.
+    stretch_.beginBlock(voice::stretch::governorInput(fx_));
+    const int scene = router_.scene();
+    for (int t = 0; t < kTracks; ++t)
+    {
+        auto& src = sources_.sample(t);
+        src.voice().setTempo(ctx_.bpm, stretch_.sampleTempo(scene, t));
+        src.voice().grantPrimes(stretch_.grantPrimes(src.masterTempoStarts()));
+    }
     fx_.fillHooks(hooks_);
     slots_.process(b, hooks_);
 }

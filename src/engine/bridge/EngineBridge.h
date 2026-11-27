@@ -123,6 +123,7 @@ private:
     bool hasPendingNote_ = false;
     std::array<std::array<Held, base::kPatterns>, base::kScenes> patterns_ {};
     std::array<std::array<Held, base::kPatterns>, base::kScenes> motion_ {};
+    std::array<std::array<Held, base::kTracks>, base::kScenes> slices_ {};
     Held hub_ {}, chain_ {}, arrangement_ {};
 
     std::atomic<std::uint64_t> block_ {0};

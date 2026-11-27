@@ -48,6 +48,12 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
             drop(patterns_[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
             drop(motion_[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
         }
+    for (int s = 0; s < kScenes; ++s)
+        for (int t = 0; t < kTracks; ++t)
+        {
+            engine_.setSliceMap(s, t, nullptr);
+            drop(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
+        }
     engine_.sampling().install(nullptr);
     engine_.setChainPlan(nullptr);
     engine_.setArrangementPlan(nullptr);
@@ -245,6 +251,18 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             }
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
+        case InstallKind::SliceMap:
+        {
+            if (! validScene(s) || i < 0 || i >= kTracks)
+            {
+                retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+                return true;
+            }
+            if (! swapHeld(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(i)], m))
+                return false;
+            e.setSliceMap(s, i, static_cast<const voice::SliceMap*>(m.object));
+            return true;
+        }
         case InstallKind::CaptureHub:
             if (! swapHeld(hub_, m))
                 return false;

@@ -80,6 +80,11 @@ public:
     // and every block the transport tempo and the sample's BPM (0 = unknown, PLY-031 estimate).
     void attachStretch(stretch::StretcherBank* bank, int lane) noexcept { stretch_.attach(bank, lane); }
     void setTempo(double projectBpm, float sampleBpm) noexcept { stretch_.setTempo(projectBpm, sampleBpm); }
+    // The MASTER TEMPO starts this block's queue (and a start deferred from the last block) will ask to prime, and
+    // the engine's grant for them (block start, before the render; see StretcherBank::grantPrimes).
+    int masterTempoStarts() const noexcept;
+    void grantPrimes(int n) noexcept { stretch_.setGrants(n); }
+    bool hasSampleForStarts() const noexcept { return ! bypass_ && sample_ != nullptr; } // a start can sound
 
     // Writes 64 frames of the main voice (pre-envelope) to dst, adds the faded tails into tail.
     void render(float* dstL, float* dstR, float* tailL, float* tailR) noexcept;
@@ -90,6 +95,7 @@ public:
         return main_.active || tail_.active || cut_.active || stretch_.tailActive();
     }
     bool mainActive() const noexcept { return main_.active; }
+    bool deferred() const noexcept { return deferred_; } // a MASTER TEMPO start waits for this block's render
     bool stretching() const noexcept { return stretch_.active(); }            // the main note runs a stretcher
     StretchMode playMode() const noexcept { return playMode_; }               // the main note's effective mode
     bool ended() const noexcept { return ended_; } // the non-looping region of the last note finished

@@ -1,6 +1,7 @@
 #include "engine/voice/stretch/StretcherBank.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <memory>
 
@@ -11,7 +12,9 @@ struct StretcherBank::Set
     std::string name;  // rt-ok: built on the message thread, only read (installedName) on the audio thread
     bool none = false; // "none": MASTER TEMPO plays as RESAMPLE, no lane is used
     std::array<std::unique_ptr<TimeStretcher>, kLanes> lanes;
-    std::unique_ptr<float[]> scratch[2]; // the voices' shared input scratch (written through a const Set)
+    // Each lane's input scratch, both channels (written through a const Set). Per lane, not shared: the fork-join
+    // renders two partitions of the voices at once.
+    std::array<std::unique_ptr<float[]>, 2 * kLanes> scratch;
     int scratchFrames = 0;
 };
 
@@ -132,9 +135,8 @@ void StretcherBank::beginBlock(const GovernorInput& fx) noexcept
     take();
     blockSeen_.store(block_, std::memory_order_release);
     GovernorInput in = fx;
-    in.masterTempoVoices = players_;
+    in.masterTempoVoices = players_.exchange(0, std::memory_order_relaxed);
     decision_ = govern(in, config_);
-    players_ = 0;
     primes_ = kMaxPrimesPerBlock;
     if (current_ != nullptr)
         for (const auto& s : current_->lanes)
@@ -150,9 +152,17 @@ TimeStretcher* StretcherBank::lane(int track) noexcept
     return current_->lanes[static_cast<std::size_t>(track & (kLanes - 1))].get();
 }
 
-float* StretcherBank::scratch(int c) noexcept
+float* StretcherBank::scratch(int lane, int c) noexcept
 {
-    return current_ != nullptr ? current_->scratch[c & 1].get() : nullptr;
+    return current_ != nullptr ? current_->scratch[static_cast<std::size_t>(2 * (lane & (kLanes - 1)) + (c & 1))].get()
+                               : nullptr;
+}
+
+int StretcherBank::grantPrimes(int wanted) noexcept
+{
+    const int n = wanted < primes_ ? (wanted > 0 ? wanted : 0) : primes_;
+    primes_ -= n;
+    return n;
 }
 
 int StretcherBank::scratchFrames() const noexcept { return current_ != nullptr ? current_->scratchFrames : 0; }

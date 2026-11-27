@@ -50,6 +50,8 @@
 #include "engine/sources/SourceBank.h"
 #include "engine/taps/SamplingStage.h"
 #include "engine/transport/TransportStage.h"
+#include "engine/voice/SlicePadLocks.h"
+#include "engine/voice/stretch/StretcherBank.h"
 #include "model/InputCodes.h"
 
 #include <array>
@@ -137,6 +139,7 @@ public:
     mod::MotionPlayer& motion() noexcept { return motion_; }
     mod::Ribbon& ribbon() noexcept { return ribbon_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
+    voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
     mix::Mixer& mixer() noexcept { return mixer_; }
     mix::TrackSlots& tracks() noexcept { return slots_; }
     mix::OutputRouterStage& outputs() noexcept { return outputs_; }
@@ -160,6 +163,12 @@ public:
     void setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept;
     void setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept;
     void setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept;
+    // The slice table of (scene s, track t) (null = the default grid; owned by the bridge, which retires it).
+    void setSliceMap(int s, int t, const voice::SliceMap* map) noexcept;
+    const voice::SliceMap* sliceMap(int s, int t) const noexcept
+    {
+        return sliceMaps_[static_cast<std::size_t>(s & (kScenes - 1))][static_cast<std::size_t>(t & (kTracks - 1))];
+    }
     const voice::PlaybackParams& playback(int s, int t) const noexcept { return playback_.at(s, t); }
     const mod::AmpEnvParams& envelope(int s, int t) const noexcept
     {
@@ -232,6 +241,9 @@ private:
     voice::PlaybackParamBlock playback_;
     std::array<std::array<mod::AmpEnvParams, kTracks>, kScenes> env_ {};
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
+    std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
+    voice::SlicePadLocks slicePads_;
+    voice::stretch::StretcherBank stretch_;
     std::unique_ptr<std::array<fxbank::FxSlotState, kScenes>> fxScenesStore_;
     std::array<fxbank::FxSlotState, kScenes>& fxScenes_;
     std::uint16_t installedScenes_ = 0;

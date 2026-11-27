@@ -164,11 +164,26 @@ void SampleInstrument::choke(int frame) noexcept
         voice_.stop(f, kFadeMs);
 }
 
+int SampleInstrument::masterTempoStarts() const noexcept
+{
+    int n = voice_.masterTempoStarts();
+    if (! voice_.hasSampleForStarts())
+        return n;
+    for (int i = 0; i < numStarts_; ++i)
+    {
+        const auto& p = starts_[static_cast<std::size_t>(i)].params;
+        if (! p.bypass && p.stretch == voice::StretchMode::MasterTempo)
+            ++n;
+    }
+    return n;
+}
+
 bool SampleInstrument::render(float* l, float* r) noexcept
 {
     if (numStarts_ != 0 && voice_.sample() == nullptr && ! voice_.active())
         numStarts_ = 0; // nothing to play (no sample): the track stays silent (and inactive) this block
-    const bool voiced = voice_.active() || numStarts_ != 0;
+    // A deferred MASTER TEMPO start (the priming budget was spent) plays at frame 0 of this block: the track is voiced.
+    const bool voiced = voice_.active() || voice_.deferred() || numStarts_ != 0;
     if (! voiced || bank_ == nullptr)
     {
         if (bank_ != nullptr && ! bank_->finished(lane_))
@@ -200,7 +215,7 @@ bool SampleInstrument::render(float* l, float* r) noexcept
     }
     dsp::add(l, tailL_, kBlockFrames);
     dsp::add(r, tailR_, kBlockFrames);
-    if (! voice_.active())
+    if (! voice_.active() && ! voice_.deferred())
         bank_->reset(lane_); // the note is over (sample end, choke, stop, no sample): nothing left to shape
     else if (voice_.mainActive() && bank_->finished(lane_))
         voice_.stop(0, 0.1f); // the envelope ended (silent from here): free the voice next block

@@ -95,6 +95,20 @@ void TrackVoice::queue(const Event& e) noexcept
     events_[static_cast<std::size_t>(i)] = e;
 }
 
+int TrackVoice::masterTempoStarts() const noexcept
+{
+    if (bypass_ || sample_ == nullptr)
+        return 0;
+    int n = deferred_ ? 1 : 0;
+    for (int i = 0; i < numEvents_; ++i)
+    {
+        const auto& e = events_[static_cast<std::size_t>(i)];
+        if (e.kind == Event::Start && ! e.params.bypass && e.params.stretch == StretchMode::MasterTempo)
+            ++n;
+    }
+    return n;
+}
+
 void TrackVoice::setModCents(int source, float cents) noexcept
 {
     if (source >= 0 && source < static_cast<int>(ModSource::Count))

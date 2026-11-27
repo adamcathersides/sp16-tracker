@@ -68,6 +68,9 @@ public:
     // The pitch (cents) the track's notes play before modulation: the stored pitch or the last trigger's step lock
     // (the mod matrix's base for playback.pitch, FX-084: "the stored or locked value").
     float basePitchCents() const noexcept { return basePitch_; }
+    // The MASTER TEMPO note starts this block's render will ask the stretcher bank to prime (the block's pending
+    // starts and the voice's deferred one): the engine grants them in track order before the render.
+    int masterTempoStarts() const noexcept;
 
 private:
     struct Start
