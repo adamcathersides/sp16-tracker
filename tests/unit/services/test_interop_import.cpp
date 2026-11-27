@@ -124,7 +124,7 @@ TEST_CASE("import: samples resolve once per URL; unknown properties are reported
     INTEROP_FIXTURE(g, "basic");
     int calls = 0;
     ImportOptions o;
-    o.samples = [&](const std::string& url) -> std::optional<model::SampleRef>
+    o.samples = [&](const std::string& url, MigrationReport&) -> std::optional<model::SampleRef>
     {
         ++calls;
         return model::SampleRef {"sha256:" + url, "$Lib/" + url.substr(url.rfind('/') + 1), "x", {}};

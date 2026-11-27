@@ -24,8 +24,9 @@ namespace services::interop::sp16
 inline constexpr int kImporterVersion = 3;
 
 // One stock sample URL ("$Int0/%Smp/Kicks/k1.wav") → the pool entry, or nullopt when the file cannot be found (the
-// track keeps a reference marked missing: id "sp16:<url>"). Called once per distinct URL.
-using SampleResolver = std::function<std::optional<model::SampleRef>(const std::string& url)>;
+// track keeps a reference marked missing: id "sp16:<url>"). Called once per distinct URL; what it guessed (a path
+// alias, a file found by name) goes in the report. StockDisk::resolver() is the one for a stock disk.
+using SampleResolver = std::function<std::optional<model::SampleRef>(const std::string& url, MigrationReport& report)>;
 
 struct ImportOptions
 {

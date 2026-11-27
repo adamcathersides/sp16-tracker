@@ -559,7 +559,7 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
             auto it = sampleIds.find(*pb->url);
             if (it == sampleIds.end())
             {
-                std::optional<model::SampleRef> ref = options.samples ? options.samples(*pb->url) : std::nullopt;
+                std::optional<model::SampleRef> ref = options.samples ? options.samples(*pb->url, c.r) : std::nullopt;
                 ++c.r.counts.samples;
                 if (! ref)
                 {
