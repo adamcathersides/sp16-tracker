@@ -1,19 +1,26 @@
-// Real-time contract enforcement (threading.md: the audio thread never allocates, locks, logs or does I/O).
+// Real-time contract enforcement (plan §2 rule 5: real-time threads never allocate, lock, log or do I/O).
 //
 // - ScopedRealtimeThread marks the current thread as real-time for its lifetime (the audio callback opens one).
 // - With APP_RT_CHECKS (host Debug preset, device debug builds), the global operator new/delete are replaced
 //   (Realtime.cpp) and abort with a message when called on a marked thread. Unit tests run the engine under it.
-// - tools/rt-lint.py flags allocation/lock/I/O calls in files compiled with APP_REALTIME_TU (the engine).
+// - tools/rt-lint.py flags allocation/lock/I/O calls in files marked real-time (the engine, dsp, fx).
 // - ScopedAllowAllocation is the explicit, greppable escape hatch (e.g. for a test that checks the hook itself).
+// - threadToken() is a cheap per-thread identity (no system call) for debug ownership checks (SpscQueue).
 #pragma once
 
 #include <cstddef>
 
-namespace core::rt
+namespace base::rt
 {
 bool isRealtimeThread() noexcept;
 std::size_t violationCount() noexcept; // allocations seen on real-time threads (when not aborting)
 void setAbortOnViolation(bool) noexcept;
+
+inline const void* threadToken() noexcept
+{
+    thread_local char token;
+    return &token;
+}
 
 class ScopedRealtimeThread
 {
@@ -38,8 +45,4 @@ public:
 private:
     bool previous_;
 };
-
-// Flush denormals to zero on this thread (tech-stack.md numerics policy). On ARMv7 this sets FPSCR.FZ, which makes
-// VFP behave like NEON (always flush-to-zero) and avoids the VFP's slow denormal traps on the Cortex-A9.
-void enableFlushToZero() noexcept;
-} // namespace core::rt
+} // namespace base::rt

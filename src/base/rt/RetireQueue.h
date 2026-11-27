@@ -1,20 +1,20 @@
-// Deferred destruction of objects the audio thread stops using (threading.md "Object swap protocol", step 3–4):
+// Deferred destruction of objects the audio thread stops using (the object swap protocol, base/rt/ObjectSwap.h):
 // the audio thread installs a new object at a block start and retires the old one here; a non-RT thread (a worker, or
-// the message thread via EngineBridge::retirePending) frees it after a grace period of >= 2 engine blocks, so no
-// object is ever freed — or its memory touched by the allocator — on the audio thread (NFR-020/021).
+// the message thread) frees it after a grace period of >= 2 engine blocks, so no
+// object is ever freed — or its memory touched by the allocator — on the audio thread (ported from v1 core/util/RetireQueue.h).
 //
 // Audio thread:  retire(ptr, &destroyFn, blockIndex) or retireObject(ptr, blockIndex)   — wait-free, no allocation
 // Collector:     collect(currentBlockIndex)                                            — frees what is old enough
 // Exactly one producer (the audio thread) and one collector thread per queue.
 #pragma once
 
-#include "core/util/SpscQueue.h"
+#include "base/rt/SpscQueue.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-namespace core
+namespace base::rt
 {
 struct RetiredObject
 {
@@ -40,6 +40,9 @@ public:
     {
         return retire(object, [](const void* p) noexcept { delete static_cast<const T*>(p); }, blockIndex);
     }
+
+    // Audio thread: room for one more retirement (check before taking a new object, so the old one is never lost).
+    bool canRetire() const noexcept { return queue_.sizeApprox() < Capacity; }
 
     // Collector thread (never the audio thread): destroys every object retired at least kGraceBlocks blocks before
     // `currentBlock`; younger ones stay pending. Returns the number destroyed.
@@ -71,4 +74,4 @@ private:
     SpscQueue<RetiredObject, Capacity> queue_;
     std::vector<RetiredObject> pending_; // collector side only
 };
-} // namespace core
+} // namespace base::rt

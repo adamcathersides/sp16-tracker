@@ -1,0 +1,35 @@
+# freesp16 v2 (docs/v2/integration-plan.md).
+#
+# One target platform per build tree, chosen at configure time (plan §13, §15):
+#   APP_PLATFORM = imx6      the TORAIZ SP-16 (armel, glibc 2.13; toolchain/cross.cmake)
+#                  linux     the Linux desktop host (x86-64, aarch64, armv7hf)
+#                  headless  tests and CI: virtual clock, offline audio, offscreen display
+#   reserved (not implemented yet): macos, windows, android
+# The platform implies the operating system (APP_OS) whose base/os implementation is compiled.
+cmake_minimum_required(VERSION 3.25)
+
+project(freesp16 VERSION 2.0.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF) # plain ISO C++ (plan rule 10); also keeps the GNU `linux` macro undefined
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(APP_PLATFORM "linux" CACHE STRING "Target platform: imx6 | linux | headless (reserved: macos | windows | android)")
+set_property(CACHE APP_PLATFORM PROPERTY STRINGS imx6 linux headless)
+option(APP_BUILD_TESTS "Build the tests" ON)
+option(APP_RT_CHECKS "Abort on allocation from a real-time thread (debug allocator hook)" OFF)
+option(APP_SANITIZERS "Build with ASan + UBSan (host only)" OFF)
+option(APP_WERROR "Treat warnings as errors" ON)
+option(APP_LINUX_JACK "Linux desktop: JACK audio/MIDI backend (libjack is loaded at run time)" ON)
+
+include(cmake/Platform.cmake) # validates APP_PLATFORM, sets APP_OS
+include(cmake/Flags.cmake)    # app_target_defaults(), app_module()
+
+add_subdirectory(src)
+
+if(APP_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(third_party/catch2)
+    add_subdirectory(tests)
+endif()

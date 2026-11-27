@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace core
+namespace base::rt
 {
 template <typename T>
 class TripleBuffer
@@ -52,4 +52,4 @@ private:
     mutable std::atomic<std::uint8_t> middle_ {1}; // exchanged buffer index | kFresh
     mutable std::uint8_t front_ = 2;               // reader's buffer
 };
-} // namespace core
+} // namespace base::rt

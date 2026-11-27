@@ -4,12 +4,14 @@
 // Never allocates after construction; trivially-copyable payloads only; capacity is a power of two. NFR-020/021.
 #pragma once
 
+#include "base/Compiler.h"
+
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <type_traits>
 
-namespace core
+namespace base::rt
 {
 template <typename T, std::size_t Capacity>
 class MpscQueue
@@ -70,8 +72,8 @@ private:
         std::atomic<std::size_t> sequence {0};
         T value {};
     };
-    alignas(64) std::array<Cell, Capacity> cells_ {};
-    alignas(64) std::atomic<std::size_t> head_ {0};
-    alignas(64) std::size_t tail_ = 0;
+    alignas(kCacheLine) std::array<Cell, Capacity> cells_ {};
+    alignas(kCacheLine) std::atomic<std::size_t> head_ {0};
+    alignas(kCacheLine) std::size_t tail_ = 0;
 };
-} // namespace core
+} // namespace base::rt
