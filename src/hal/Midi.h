@@ -18,6 +18,7 @@ enum class MidiPortKind : std::uint8_t
     DinUart,   // the unit's DIN sockets
     UsbGadget, // the unit's USB-B port (g_midi)
     UsbHost,   // a class-compliant USB MIDI device on a host port
+    Card,      // desktop: the MIDI port of another sound card (PCI, FireWire …)
     Sequencer, // desktop: an ALSA sequencer port
     Jack,      // desktop: a JACK MIDI port
     Virtual,   // tests / loopback
@@ -25,7 +26,8 @@ enum class MidiPortKind : std::uint8_t
 
 struct MidiPortInfo
 {
-    std::string id;   // stable key ("din", "usb-b", "seq:<client>:<port name>", "raw:hw:2,0,0")
+    std::string id;   // stable key ("din", "usb-b", "seq:<client>:<port name>",
+                      // "raw:hw:CARD=<id>,DEV=0,SUBDEV=0")
     std::string name; // shown to the user
     MidiPortKind kind = MidiPortKind::Virtual;
     bool input = false;

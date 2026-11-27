@@ -10,4 +10,5 @@ app_module(platform
         input/KeyMap.cpp
         input/XKeyMap.cpp
         input/X11Input.cpp
+        midi/LinuxMidiSystem.cpp
     DEPS app::platform_shared app::platform_shared_linux)
