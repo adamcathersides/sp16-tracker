@@ -78,3 +78,66 @@ TEST_CASE("F32x4: abs, horizontal max and the 4x4 transpose")
         for (int j = 0; j < 4; ++j)
             REQUIRE(rows[i].lane(j) == m[4 * j + i]);
 }
+
+TEST_CASE("F32x4: comparisons, select, integer lanes, truncation and gather match scalar code")
+{
+    INFO("backend " << backendName());
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<float> d(-300.0f, 300.0f);
+    float table[600];
+    for (int i = 0; i < 600; ++i)
+        table[i] = static_cast<float>(i) * 0.5f - 7.0f;
+    for (int round = 0; round < 10'000; ++round)
+    {
+        float a[4], b[4], out[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            a[i] = d(rng);
+            b[i] = round % 7 == 0 ? a[i] : d(rng); // equal lanes too
+        }
+        const auto va = F32x4::load(a), vb = F32x4::load(b);
+        select(lessThan(va, vb), va, vb).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == (a[i] < b[i] ? a[i] : b[i]));
+        select(lessEqual(va, vb), va, vb).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == (a[i] <= b[i] ? a[i] : b[i]));
+        select(greaterThan(va, vb), va, vb).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == (a[i] > b[i] ? a[i] : b[i]));
+        select(greaterEqual(va, vb) | lessThan(va, F32x4::zero()), va, vb).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == (a[i] >= b[i] || a[i] < 0.0f ? a[i] : b[i]));
+        REQUIRE(any(lessThan(va, vb)) == (a[0] < b[0] || a[1] < b[1] || a[2] < b[2] || a[3] < b[3]));
+        (va * 0.37f).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(std::bit_cast<std::uint32_t>(out[i]) == std::bit_cast<std::uint32_t>(a[i] * 0.37f));
+        int ti[4];
+        const auto t = truncToInt(va);
+        t.store(ti);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(ti[i] == static_cast<int>(a[i]));
+        toFloat(t).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == static_cast<float>(ti[i]));
+        const auto lim = I32x4::splat(100);
+        int si[4];
+        select(greaterEqual(t, lim), I32x4::splat(0), t + I32x4::splat(1)).store(si);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(si[i] == (ti[i] >= 100 ? 0 : ti[i] + 1));
+        (t - lim).store(si);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(si[i] == ti[i] - 100);
+        select(equal(t, t) & lessThan(t, lim), I32x4::splat(-1), t).store(si);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(si[i] == (ti[i] < 100 ? -1 : ti[i]));
+        const auto idx = truncToInt(abs(va));
+        gather(table, idx).store(out);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(out[i] == table[static_cast<int>(std::fabs(a[i]))]);
+    }
+    const auto s = F32x4::set(1.0f, 2.0f, 3.0f, 4.0f);
+    REQUIRE((s.lane(0) == 1.0f && s.lane(1) == 2.0f && s.lane(2) == 3.0f && s.lane(3) == 4.0f));
+    const auto si = I32x4::set(5, 6, 7, 8);
+    REQUIRE((si.lane(0) == 5 && si.lane(3) == 8));
+}
