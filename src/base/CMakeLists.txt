@@ -12,6 +12,8 @@ app_module(base
         threads/Spawn.cpp
         ${BASE_OS_SOURCES}
     LIBS Threads::Threads ${CMAKE_DL_LIBS})
-if(APP_PLATFORM STREQUAL "imx6")
-    target_link_libraries(app_base PUBLIC rt) # glibc 2.13: clock_gettime lives in librt
+if(APP_OS STREQUAL "linux")
+    # glibc < 2.17 (the unit's 2.13): clock_gettime and clock_nanosleep live in librt. Newer glibc keeps an empty
+    # librt for compatibility, and --as-needed drops it there.
+    target_link_libraries(app_base PUBLIC rt)
 endif()

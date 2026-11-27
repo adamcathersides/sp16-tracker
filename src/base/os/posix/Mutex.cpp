@@ -15,7 +15,13 @@ namespace
 {
 static_assert(sizeof(pthread_mutex_t) <= 64, "PiMutex storage too small");
 
-pthread_mutex_t* native(unsigned char* s) noexcept { return std::launder(reinterpret_cast<pthread_mutex_t*>(s)); }
+static_assert(alignof(pthread_mutex_t) <= 8, "PiMutex storage under-aligned");
+
+// The storage is alignas(8) (Mutex.h); the void* step tells the compiler so (-Wcast-align on ARM).
+pthread_mutex_t* native(unsigned char* s) noexcept
+{
+    return std::launder(static_cast<pthread_mutex_t*>(static_cast<void*>(s)));
+}
 
 // FUTEX_UNLOCK_PI on a word nobody owns: EPERM where PI futexes work, ENOSYS where they do not (an old kernel or a
 // user-mode emulator that does not forward the operation).

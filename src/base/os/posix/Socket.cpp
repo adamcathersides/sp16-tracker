@@ -22,8 +22,9 @@ Ipv4 fromSockaddr(const sockaddr* sa) noexcept
     Ipv4 ip;
     if (sa != nullptr && sa->sa_family == AF_INET)
     {
-        const auto* in = reinterpret_cast<const sockaddr_in*>(sa);
-        std::memcpy(ip.octets.data(), &in->sin_addr.s_addr, 4);
+        sockaddr_in in {}; // copied: sockaddr is less aligned than sockaddr_in on ARM
+        std::memcpy(&in, sa, sizeof in);
+        std::memcpy(ip.octets.data(), &in.sin_addr.s_addr, 4);
     }
     return ip;
 }
@@ -75,9 +76,10 @@ std::vector<NetInterface> networkInterfaces()
 #if defined(__linux__)
         else if (a->ifa_addr->sa_family == AF_PACKET)
         {
-            const auto* ll = reinterpret_cast<const sockaddr_ll*>(a->ifa_addr);
-            if (ll->sll_halen == 6)
-                std::memcpy(ni.mac.data(), ll->sll_addr, 6);
+            sockaddr_ll ll {};
+            std::memcpy(&ll, a->ifa_addr, sizeof ll);
+            if (ll.sll_halen == 6)
+                std::memcpy(ni.mac.data(), ll.sll_addr, 6);
         }
 #endif
     }

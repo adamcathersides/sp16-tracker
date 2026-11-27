@@ -4,6 +4,8 @@
 
 #include <atomic>
 #include <cerrno>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <pthread.h>
 #include <sched.h>
@@ -131,15 +133,58 @@ bool widenCurrentAffinity() noexcept
     return setAffinity(n >= 64 ? ~0ull : (1ull << n) - 1);
 }
 
+namespace
+{
+// CAP_SYS_NICE in the effective set (/proc/self/status "CapEff:"): root in a container usually lacks it.
+bool hasSysNice() noexcept
+{
+    std::FILE* f = std::fopen("/proc/self/status", "r");
+    if (f == nullptr)
+        return false;
+    char line[256];
+    unsigned long long caps = 0;
+    while (std::fgets(line, sizeof line, f) != nullptr)
+        if (std::strncmp(line, "CapEff:", 7) == 0)
+        {
+            caps = std::strtoull(line + 7, nullptr, 16);
+            break;
+        }
+    std::fclose(f);
+    constexpr int kCapSysNice = 23;
+    return (caps >> kCapSysNice & 1u) != 0;
+}
+
+int computeRealtimeLimit() noexcept
+{
+    int limit = 0;
+    if (hasSysNice())
+        limit = 98;
+    else
+    {
+        rlimit rl {};
+        if (::getrlimit(RLIMIT_RTPRIO, &rl) == 0)
+            limit = rl.rlim_cur == RLIM_INFINITY ? 98 : static_cast<int>(rl.rlim_cur > 98 ? 98 : rl.rlim_cur);
+    }
+    if (limit <= 0)
+        return 0;
+    // Rights can still be refused (a cgroup without real-time runtime): try FIFO 1 on this thread and put it back.
+    const int policy = ::sched_getscheduler(0);
+    sched_param previous {};
+    ::sched_getparam(0, &previous);
+    sched_param probe {};
+    probe.sched_priority = 1;
+    if (::sched_setscheduler(0, SCHED_FIFO, &probe) != 0)
+        return 0;
+    ::sched_setscheduler(0, policy, &previous);
+    return limit;
+}
+} // namespace
+
+// Highest FIFO priority this process can really use (computed once).
 int realtimePriorityLimit() noexcept
 {
-    if (::geteuid() == 0)
-        return 98;
-    rlimit rl {};
-    if (::getrlimit(RLIMIT_RTPRIO, &rl) != 0)
-        return 0;
-    const auto cur = rl.rlim_cur == RLIM_INFINITY ? 98 : static_cast<int>(rl.rlim_cur);
-    return cur > 98 ? 98 : cur;
+    static const int limit = computeRealtimeLimit();
+    return limit;
 }
 
 Applied applyToCurrentThread(const ThreadSpec& spec) noexcept
