@@ -297,6 +297,32 @@ const model::Scene* sceneOf(const model::Project& p, base::Scope s) noexcept
     return s.scene.valid() ? &p.scenes[static_cast<std::size_t>(s.scene.value())] : nullptr;
 }
 
+// Calls f(get, set, root) with the binding of the parameter's scope root, or returns `none` when the scope does not
+// fit.
+template <typename P, typename F, typename R>
+R withRoot(P& project, const ParamSpec& s, base::Scope scope, R none, F&& f) noexcept
+{
+    constexpr bool writable = ! std::is_const_v<P>;
+    using SceneT = std::conditional_t<writable, model::Scene, const model::Scene>;
+    switch (s.scope)
+    {
+    case ParamScope::Project:
+        return s.bind.getProject != nullptr ? f(s.bind.getProject, s.bind.setProject, project) : none;
+    case ParamScope::Scene:
+        if (! scope.scene.valid() || s.bind.getScene == nullptr)
+            return none;
+        return f(s.bind.getScene, s.bind.setScene,
+                 static_cast<SceneT&>(project.scenes[static_cast<std::size_t>(scope.scene.value())]));
+    case ParamScope::Track:
+        if (! scope.scene.valid() || ! scope.track.valid() || s.bind.getTrack == nullptr)
+            return none;
+        return f(s.bind.getTrack, s.bind.setTrack,
+                 project.scenes[static_cast<std::size_t>(scope.scene.value())]
+                     .tracks[static_cast<std::size_t>(scope.track.value())]);
+    }
+    return none;
+}
+
 double toUnit(const ParamSpec& s, double model) noexcept
 {
     const double v = model / s.modelScale;
@@ -476,6 +502,23 @@ std::optional<double> get(const model::Project& project, ParamId id, base::Scope
         return std::nullopt;
     }
     return std::nullopt;
+}
+
+std::optional<double> getRaw(const model::Project& project, ParamId id, base::Scope scope) noexcept
+{
+    return withRoot(project, spec(id), scope, std::optional<double> {},
+                    [](auto get, auto, const auto& root) { return std::optional<double> {get(root)}; });
+}
+
+bool setRaw(model::Project& project, ParamId id, base::Scope scope, double modelValue) noexcept
+{
+    return withRoot(project, spec(id), scope, false,
+                    [modelValue](auto get, auto put, auto& root)
+                    {
+                        const double before = get(root);
+                        put(root, modelValue);
+                        return get(root) != before;
+                    });
 }
 
 bool set(model::Project& project, ParamId id, base::Scope scope, double value) noexcept

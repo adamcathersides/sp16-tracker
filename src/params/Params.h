@@ -34,6 +34,11 @@ std::optional<double> get(const model::Project& project, ParamId id, base::Scope
 // True when the model changed.
 bool set(model::Project& project, ParamId id, base::Scope scope, double value) noexcept;
 
+// The model's own value of the parameter (no clamping, no modelScale; an absent optional is 0): what an undo stores and
+// restores, exactly (a value between the knob's steps, from an imported file, survives). The scope rules as above.
+std::optional<double> getRaw(const model::Project& project, ParamId id, base::Scope scope) noexcept;
+bool setRaw(model::Project& project, ParamId id, base::Scope scope, double modelValue) noexcept;
+
 // The same for one track (a Track-scope parameter) or one scene (a Scene-scope parameter).
 std::optional<double> get(const model::Track& track, ParamId id) noexcept;
 bool set(model::Track& track, ParamId id, double value) noexcept;
