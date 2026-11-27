@@ -5,6 +5,7 @@
 
 #include "engine/Block.h"
 #include "engine/Topology.h"
+#include "model/InputCodes.h"
 
 #include <array>
 #include <cstdint>
@@ -17,6 +18,9 @@ struct BlockBuffers
     std::uint32_t activeTracks = 0;            // bit t = track t produced audio this block
     StereoBlock mainBus {}, sendBus {}, aux {}, master {};
     bool sendActive = false, auxActive = false;
+    // Step 1: this block's engine input channels (model/InputCodes.h order, one block late; null = absent). The input
+    // stage (engine/taps/InputStage) replaces a channel the soft limiter shapes with its post-limiter copy.
+    std::array<const float*, model::input::kMaxInputs> inputs {};
     // The monitored input (the sampler's SOURCE, LINE IN while it resamples): the input monitor, the input meter and
     // the BPM detection; null = no input. Set by the input stage.
     const float* inputL = nullptr;

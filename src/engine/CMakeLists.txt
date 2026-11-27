@@ -33,6 +33,10 @@ app_module(engine
         seq/ScenePatternSwitcher.cpp
         seq/Sequencer.cpp
         sources/ThruSource.cpp
+        taps/InputStage.cpp
+        taps/LiveSampler.cpp
+        taps/SamplingStage.cpp
+        taps/Threshold.cpp
         transport/Transport.cpp
         voice/InterpKernels.cpp
         voice/Interpolators.cpp
