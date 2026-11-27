@@ -24,4 +24,9 @@ docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)
   qemu-arm -L /opt/sp16/sysroot build/armel-headless/src/app/freesp16 --run_seconds=1 --audio_device=null | tail -1
   # Project open/save under emulation (not the A9 timing: the unit measures that, HIL), the round trip on the ABI.
   qemu-arm -L /opt/sp16/sysroot build/armel-headless/tests/bench_project 1 /tmp/bench || status=1
+  # The FX and engine benches on the ABI (smoke: timings under qemu are relative only; the unit enforces, HIL).
+  for b in bench_fx bench_engine; do
+    qemu-arm -L /opt/sp16/sysroot build/armel-headless/tests/$b 0 /tmp/bench/$b >/tmp/$b.txt 2>&1 || { status=1; cat /tmp/$b.txt; }
+    printf "%-48s %s lines\n" "$b" "$(grep -c "^BENCH " /tmp/$b.txt)"
+  done
   exit $status'

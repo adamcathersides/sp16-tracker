@@ -89,3 +89,17 @@ function(app_bench name)
 endfunction()
 
 app_bench(bench_project DEPS app::services)
+
+# BENCH-harness executables (tests/bench/harness/Bench.h): <bench> [mode] [folder] [filter]; mode 0 is the ctest smoke.
+function(app_harness_bench name)
+    cmake_parse_arguments(B "" "" "DEPS" ${ARGN})
+    add_executable(${name} ${CMAKE_CURRENT_SOURCE_DIR}/bench/${name}.cpp ${CMAKE_CURRENT_SOURCE_DIR}/bench/harness/Bench.cpp)
+    target_link_libraries(${name} PRIVATE ${B_DEPS})
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+    app_target_defaults(${name})
+    add_test(NAME "bench: ${name}" COMMAND ${name} 0 ${APP_TEST_ARTIFACTS}/${name})
+    set_tests_properties("bench: ${name}" PROPERTIES LABELS bench)
+endfunction()
+
+app_harness_bench(bench_fx DEPS app::engine app::fx app::dsp app::base)
+app_harness_bench(bench_engine DEPS app::engine app::fx app::dsp app::base)

@@ -275,7 +275,7 @@ struct RefGainRamp
             {
                 float g = cur;
                 const int k = n < rem ? n : rem;
-                alignas(16) float gs[kMaxN];
+                alignas(16) float gs[kMaxN] {}; // written up to k before read; {} quiets GCC 15 -O3 -Wmaybe-uninitialized
                 for (int j = 0; j < k; ++j)
                 {
                     gs[j] = g;
