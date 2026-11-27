@@ -1,5 +1,7 @@
 #include "engine/mix/Mixer.h"
 
+#include <algorithm>
+
 #include "dsp/BlockOps.h"
 #include "dsp/GainLaw.h"
 
@@ -361,7 +363,7 @@ void Mixer::hardMute(int track) noexcept
     hardCut_ = static_cast<std::uint16_t>(hardCut_ | 1u << track);
 }
 
-void Mixer::finishLanes(int track, const float* acc) noexcept
+bool Mixer::finishLanes(int track, const float* acc) noexcept
 {
     auto& r = ramps_[static_cast<std::size_t>(track)];
     bool busy = false;
@@ -370,89 +372,115 @@ void Mixer::finishLanes(int track, const float* acc) noexcept
         r[static_cast<std::size_t>(k)].finishBlock(acc[k], kN);
         busy = busy || ! r[static_cast<std::size_t>(k)].idle();
     }
-    if (! busy)
-        busyRamps_ &= ~(1u << track);
+    return ! busy;
 }
 
-void Mixer::processTracks(BlockBuffers& b, const Hooks& h) noexcept
+void Mixer::beginTracks(BlockBuffers& b) noexcept
 {
     b.mainBus.clear();
     sendUsed_ = false; // the send bus is cleared by its first tap (or by processSend): most blocks have no send
     stripOut_ = 0;
     std::memset(&meters_, 0, sizeof meters_);
+}
+
+void Mixer::stripTrack(int t, BlockBuffers& b, const Hooks& h, bool active) noexcept
+{
+    const auto ti = static_cast<std::size_t>(t & (kTracks - 1));
+    auto& res = result_[ti];
+    res = {};
+    auto& blk = b.track[ti];
+    auto& r = ramps_[ti];
+    float* gains = gains_[ti];
+    float* muteGain = muteGain_[ti];
+    const bool busy = ((busyRamps_ >> ti) & 1u) != 0;
+    const MuteRamp::Kind mk = mute_[ti].fill(active ? muteGain : nullptr, kN);
+
+    kernels::Ramp4 lanes;
+    alignas(16) float acc[kernels::kLanes];
+    if (busy)
+        for (int k = 0; k < kernels::kLanes; ++k)
+        {
+            const auto& g = r[static_cast<std::size_t>(k)];
+            lanes.cur[k] = g.current();
+            lanes.step[k] = g.step();
+            lanes.target[k] = g.target();
+            lanes.start[k] = g.startIn(kN);
+            lanes.end[k] = g.endIn(kN);
+        }
+
+    if (! active || mk == MuteRamp::Kind::Closed)
+    {
+        // Silent or fully muted: nothing reaches the buses, the ramps advance exactly as if they had run.
+        if (busy)
+        {
+            kernels::rampFill(lanes, gains, acc, kN);
+            res.rampsIdle = finishLanes(static_cast<int>(ti), acc);
+        }
+        return;
+    }
+    if (h.insert[ti] != nullptr)
+        h.insert[ti]->process(blk.l, blk.r);
+
+    kernels::StripArgs a;
+    a.l = blk.l;
+    a.r = blk.r; // the main bus is summed by endTracks (track order)
+    a.mute = mk == MuteRamp::Kind::Buffer ? muteGain : nullptr;
+    alignas(16) float constant[kernels::kLanes];
+    const auto& sendLane = r[kernels::Send];
+    const bool sendOn = sendLane.current() != 0.0f || sendLane.target() != 0.0f;
+    if (sendOn)
+    {
+        auto& tap = sendTap_[ti];
+        std::fill(std::begin(tap.l), std::end(tap.l), -0.0f); // −0 + y = y for every y: the tap is exact
+        std::fill(std::begin(tap.r), std::end(tap.r), -0.0f);
+        a.sendL = tap.l;
+        a.sendR = tap.r;
+        res.send = true;
+    }
+    if (busy)
+    {
+        kernels::rampFill(lanes, gains, acc, kN);
+        res.rampsIdle = finishLanes(static_cast<int>(ti), acc);
+        a.gains = gains;
+        a.rampGains = true;
+        res.meter = kernels::strip(a, kN);
+    }
+    else
+    {
+        for (int k = 0; k < kernels::kLanes; ++k)
+            constant[k] = r[static_cast<std::size_t>(k)].current();
+        a.gains = constant;
+        if (a.mute == nullptr && ! sendOn && constant[kernels::PanL] == 1.0f && constant[kernels::PanR] == 1.0f &&
+            constant[kernels::Fader] == 1.0f)
+            res.meter = kernels::meter(blk.l, blk.r, kN); // NFR-030: bit-transparent
+        else
+            res.meter = kernels::strip(a, kN);
+    }
+    res.out = true;
+}
+
+void Mixer::endTracks(BlockBuffers& b) noexcept
+{
     for (int t = 0; t < kTracks; ++t)
     {
         const auto ti = static_cast<std::size_t>(t);
-        auto& blk = b.track[ti];
-        auto& r = ramps_[ti];
-        const bool active = ((b.activeTracks >> t) & 1u) != 0;
-        const bool busy = ((busyRamps_ >> t) & 1u) != 0;
-        const MuteRamp::Kind mk = mute_[ti].fill(active ? muteGain_ : nullptr, kN);
-
-        kernels::Ramp4 lanes;
-        alignas(16) float acc[kernels::kLanes];
-        if (busy)
-            for (int k = 0; k < kernels::kLanes; ++k)
-            {
-                const auto& g = r[static_cast<std::size_t>(k)];
-                lanes.cur[k] = g.current();
-                lanes.step[k] = g.step();
-                lanes.target[k] = g.target();
-                lanes.start[k] = g.startIn(kN);
-                lanes.end[k] = g.endIn(kN);
-            }
-
-        if (! active || mk == MuteRamp::Kind::Closed)
-        {
-            // Silent or fully muted: nothing reaches the buses, the ramps advance exactly as if they had run.
-            if (busy)
-            {
-                kernels::rampFill(lanes, gains_, acc, kN);
-                finishLanes(t, acc);
-            }
+        const TrackResult& res = result_[ti];
+        if (res.rampsIdle)
+            busyRamps_ &= ~(1u << t);
+        if (! res.out)
             continue;
-        }
-        if (h.insert[ti] != nullptr)
-            h.insert[ti]->process(blk.l, blk.r);
-
-        kernels::StripArgs a;
-        a.l = blk.l;
-        a.r = blk.r;
-        a.mainL = b.mainBus.l;
-        a.mainR = b.mainBus.r;
-        a.mute = mk == MuteRamp::Kind::Buffer ? muteGain_ : nullptr;
-        alignas(16) float constant[kernels::kLanes];
-        const auto& sendLane = r[kernels::Send];
-        const bool sendOn = sendLane.current() != 0.0f || sendLane.target() != 0.0f;
-        if (sendOn)
+        const auto& blk = b.track[ti];
+        dsp::add(b.mainBus.l, blk.l, kN);
+        dsp::add(b.mainBus.r, blk.r, kN);
+        if (res.send)
         {
             if (! sendUsed_)
                 b.sendBus.clear();
             sendUsed_ = true;
-            a.sendL = b.sendBus.l;
-            a.sendR = b.sendBus.r;
+            dsp::add(b.sendBus.l, sendTap_[ti].l, kN);
+            dsp::add(b.sendBus.r, sendTap_[ti].r, kN);
         }
-        kernels::StereoMeter m;
-        if (busy)
-        {
-            kernels::rampFill(lanes, gains_, acc, kN);
-            finishLanes(t, acc);
-            a.gains = gains_;
-            a.rampGains = true;
-            m = kernels::strip(a, kN);
-        }
-        else
-        {
-            for (int k = 0; k < kernels::kLanes; ++k)
-                constant[k] = r[static_cast<std::size_t>(k)].current();
-            a.gains = constant;
-            if (a.mute == nullptr && ! sendOn && constant[kernels::PanL] == 1.0f && constant[kernels::PanR] == 1.0f &&
-                constant[kernels::Fader] == 1.0f)
-                m = kernels::unity(blk.l, blk.r, b.mainBus.l, b.mainBus.r, kN); // NFR-030: bit-transparent
-            else
-                m = kernels::strip(a, kN);
-        }
-        storeMeter(meters_, t, m);
+        storeMeter(meters_, t, res.meter);
         stripOut_ = static_cast<std::uint16_t>(stripOut_ | 1u << t); // the assign feed is valid
     }
     // A hard-muted track that is still audible fades back in from the next block.

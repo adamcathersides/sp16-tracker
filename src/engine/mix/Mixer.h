@@ -132,7 +132,26 @@ public:
         processSend(b, h);
         processMaster(b, h);
     }
-    void processTracks(BlockBuffers& b, const Hooks& h) noexcept; // step 8b: strips → main / send bus
+    // Step 9: strips → main / send bus. processTracks = beginTracks, stripTrack for every track, endTracks. The fork-join
+    // (plan §7.3) calls the three itself: stripTrack for distinct tracks may run in any order on two threads (each track
+    // on one thread; everything it writes is per track), endTracks sums the buses in track order — the result is
+    // bit-identical to processTracks whatever the order or the threads.
+    void processTracks(BlockBuffers& b, const Hooks& h) noexcept
+    {
+        beginTracks(b);
+        for (int t = 0; t < kTracks; ++t)
+            stripTrack(t, b, h);
+        endTracks(b);
+    }
+    void beginTracks(BlockBuffers& b) noexcept;
+    // insert → pan → mute → send tap → fader. `active` = the track's block holds audio this block (the fork-join passes
+    // it per track; the other overload reads b.activeTracks, which nothing writes during the parallel part then).
+    void stripTrack(int track, BlockBuffers& b, const Hooks& h, bool active) noexcept;
+    void stripTrack(int track, BlockBuffers& b, const Hooks& h) noexcept
+    {
+        stripTrack(track, b, h, ((b.activeTracks >> (track & (kTracks - 1))) & 1u) != 0);
+    }
+    void endTracks(BlockBuffers& b) noexcept;
     void processSend(BlockBuffers& b, const Hooks& h) noexcept;   // step 9:  send bus → FX → return
     void processMaster(BlockBuffers& b, const Hooks& h) noexcept; // steps 10–11 (+ trim of step 13)
 
@@ -174,7 +193,16 @@ private:
     void retarget(int track, int frame) noexcept;
     void updateGates(int frame) noexcept;
     StripParams effective(int track) const noexcept;
-    void finishLanes(int track, const float* acc) noexcept;
+    bool finishLanes(int track, const float* acc) noexcept; // true = every lane of the track is idle afterwards
+
+    // What stripTrack leaves for endTracks (per track: no shared write during the parallel part).
+    struct TrackResult
+    {
+        kernels::StereoMeter meter {};
+        bool out = false;       // the post-fader block is valid: summed into the main bus
+        bool send = false;      // sendTap_ holds the track's send contribution
+        bool rampsIdle = false; // its ramps finished: clear its busyRamps_ bit
+    };
 
     std::array<std::array<StripParams, kTracks>, kScenes> params_ {};
     std::array<LockState, kTracks> locks_ {};
@@ -203,8 +231,10 @@ private:
     bool trimInMaster_ = true;               // false = the output stage trims
 
     MeterBlock meters_ {};
-    alignas(16) float gains_[kernels::kLanes * kBlockFrames] {}; // planar per lane
-    alignas(16) float muteGain_[kBlockFrames] {};
+    std::array<TrackResult, kTracks> result_ {};
+    alignas(16) float gains_[kTracks][kernels::kLanes * kBlockFrames] {}; // planar per lane, per track (fork-join)
+    alignas(16) float muteGain_[kTracks][kBlockFrames] {};
+    std::array<StereoBlock, kTracks> sendTap_ {}; // per track: the send contribution (−0 + x·send: exact)
     alignas(16) float busGain_[kBlockFrames] {};
     alignas(16) float busGain2_[kBlockFrames] {};
 };

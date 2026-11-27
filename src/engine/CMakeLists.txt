@@ -11,6 +11,7 @@ app_module(engine
         mix/OutputRouter.cpp
         mix/OutputRouterStage.cpp
         mix/StripKernels.cpp
+        mix/TrackSlot.cpp
         mod/AmpEnvelopeBank.cpp
         mod/AmpEnvelopeKernels.cpp
         mod/AmpEnvelopeParams.cpp
@@ -21,6 +22,7 @@ app_module(engine
         mod/MotionPlayer.cpp
         mod/Ribbon.cpp
         notes/NoteRouter.cpp
+        parallel/ForkJoin.cpp
         notes/TrackSettings.cpp
         sources/SampleInstrument.cpp
         sources/SourceBank.cpp

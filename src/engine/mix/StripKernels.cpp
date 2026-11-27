@@ -24,7 +24,7 @@ struct MeterAcc
     }
 };
 
-template <bool kRamp, bool kMute, bool kSend> StereoMeter stripT(const StripArgs& a, int n) noexcept
+template <bool kRamp, bool kMute, bool kSend, bool kMain> StereoMeter stripT(const StripArgs& a, int n) noexcept
 {
     MeterAcc m;
     F32x4 cpl {}, cpr {}, cs {}, cf {};
@@ -62,27 +62,35 @@ template <bool kRamp, bool kMute, bool kSend> StereoMeter stripT(const StripArgs
         xr = xr * gf;
         xl.store(a.l + i);
         xr.store(a.r + i);
-        (F32x4::load(a.mainL + i) + xl).store(a.mainL + i);
-        (F32x4::load(a.mainR + i) + xr).store(a.mainR + i);
+        if constexpr (kMain)
+        {
+            (F32x4::load(a.mainL + i) + xl).store(a.mainL + i);
+            (F32x4::load(a.mainR + i) + xr).store(a.mainR + i);
+        }
         m.add(xl, xr);
     }
     return m.result();
 }
-} // namespace
 
-StereoMeter strip(const StripArgs& a, int n) noexcept
+template <bool kMain> StereoMeter stripMain(const StripArgs& a, int n) noexcept
 {
     const bool send = a.sendL != nullptr;
     const bool mute = a.mute != nullptr;
     if (a.rampGains)
     {
         if (mute)
-            return send ? stripT<true, true, true>(a, n) : stripT<true, true, false>(a, n);
-        return send ? stripT<true, false, true>(a, n) : stripT<true, false, false>(a, n);
+            return send ? stripT<true, true, true, kMain>(a, n) : stripT<true, true, false, kMain>(a, n);
+        return send ? stripT<true, false, true, kMain>(a, n) : stripT<true, false, false, kMain>(a, n);
     }
     if (mute)
-        return send ? stripT<false, true, true>(a, n) : stripT<false, true, false>(a, n);
-    return send ? stripT<false, false, true>(a, n) : stripT<false, false, false>(a, n);
+        return send ? stripT<false, true, true, kMain>(a, n) : stripT<false, true, false, kMain>(a, n);
+    return send ? stripT<false, false, true, kMain>(a, n) : stripT<false, false, false, kMain>(a, n);
+}
+} // namespace
+
+StereoMeter strip(const StripArgs& a, int n) noexcept
+{
+    return a.mainL != nullptr ? stripMain<true>(a, n) : stripMain<false>(a, n);
 }
 
 StereoMeter unity(const float* l, const float* r, float* mainL, float* mainR, int n) noexcept

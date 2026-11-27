@@ -33,7 +33,7 @@ struct StripArgs
 {
     float* l = nullptr; // the track block, in place: holds the post-fader signal afterwards
     float* r = nullptr;
-    float* mainL = nullptr; // main bus (+=)
+    float* mainL = nullptr; // main bus (+=); null = not summed here (the caller sums the post-fader block later)
     float* mainR = nullptr;
     float* sendL = nullptr; // send bus (+=), tapped post-mute and pre-fader; null = no send tap this block
     float* sendR = nullptr;
