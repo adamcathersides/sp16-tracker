@@ -124,6 +124,53 @@ APP_ALWAYS_INLINE float horizontalSum(F32x4 a) noexcept
     return (t[0] + t[1]) + (t[2] + t[3]);
 }
 
+// |x| per lane (the sign bit cleared: exact on every architecture).
+APP_ALWAYS_INLINE F32x4 abs(F32x4 a) noexcept
+{
+#if APP_SIMD_NEON
+    return {vabsq_f32(a.v)};
+#elif APP_SIMD_SSE2
+    return {_mm_andnot_ps(_mm_set1_ps(-0.0f), a.v)};
+#else
+    F32x4 r;
+    for (int i = 0; i < 4; ++i)
+        r.v[i] = a.v[i] < 0.0f ? -a.v[i] : a.v[i];
+    return r;
+#endif
+}
+
+// The largest lane (ordinary values; exact).
+APP_ALWAYS_INLINE float horizontalMax(F32x4 a) noexcept
+{
+    float t[4];
+    a.store(t);
+    const float x = t[0] > t[1] ? t[0] : t[1], y = t[2] > t[3] ? t[2] : t[3];
+    return x > y ? x : y;
+}
+
+// A 4×4 transpose in registers: rows a, b, c, d become columns (a = {a0 b0 c0 d0}, …). Moves only: exact.
+APP_ALWAYS_INLINE void transpose4(F32x4& a, F32x4& b, F32x4& c, F32x4& d) noexcept
+{
+#if APP_SIMD_NEON
+    const float32x4x2_t ab = vtrnq_f32(a.v, b.v), cd = vtrnq_f32(c.v, d.v);
+    a.v = vcombine_f32(vget_low_f32(ab.val[0]), vget_low_f32(cd.val[0]));
+    b.v = vcombine_f32(vget_low_f32(ab.val[1]), vget_low_f32(cd.val[1]));
+    c.v = vcombine_f32(vget_high_f32(ab.val[0]), vget_high_f32(cd.val[0]));
+    d.v = vcombine_f32(vget_high_f32(ab.val[1]), vget_high_f32(cd.val[1]));
+#elif APP_SIMD_SSE2
+    _MM_TRANSPOSE4_PS(a.v, b.v, c.v, d.v);
+#else
+    F32x4* r[4] = {&a, &b, &c, &d};
+    for (int i = 0; i < 4; ++i)
+        for (int j = i + 1; j < 4; ++j)
+        {
+            const float t = r[i]->v[j];
+            r[i]->v[j] = r[j]->v[i];
+            r[j]->v[i] = t;
+        }
+#endif
+}
+
 constexpr const char* backendName() noexcept
 {
 #if APP_SIMD_NEON
