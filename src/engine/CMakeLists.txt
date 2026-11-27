@@ -15,6 +15,9 @@ app_module(engine
         mod/AmpEnvelopeKernels.cpp
         mod/AmpEnvelopeParams.cpp
         mod/AmpEnvelopeTables.cpp
+        mod/Lfo.cpp
+        mod/LfoStage.cpp
+        mod/ModMatrix.cpp
         notes/NoteRouter.cpp
         notes/TrackSettings.cpp
         sources/SampleInstrument.cpp
