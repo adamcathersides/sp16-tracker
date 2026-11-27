@@ -53,6 +53,8 @@ struct StripParams // per [scene][track]
     // track.muteMode (our addition): false = STOP SOUND (mute / solo gate the strip), true = STOP STEPS (the strip
     // sounds; the sequencer's steps of the track are skipped while mute / solo would silence it, TriggerRouter)
     bool stopSteps = false;
+
+    friend bool operator== (const StripParams&, const StripParams&) = default;
 };
 
 // Per block. peak = max |x|, sumSq = Σ x² of the block's 64 frames, per channel; clip bit m = peak of meter m ≥ 1.0.

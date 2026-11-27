@@ -4,6 +4,7 @@ app_module(engine
     SOURCES
         Engine.cpp
         fx/FxModel.cpp
+        scene/SceneImage.cpp
         fx/FxSlotBank.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp

@@ -9,6 +9,8 @@
 namespace engine
 {
 Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated once, here)
+    : fxScenesStore_(std::make_unique<std::array<fxbank::FxSlotState, kScenes>>()), // rt-ok: constructor
+      fxScenes_(*fxScenesStore_)
 {
     b_ = std::make_unique<BlockBuffers>();                    // rt-ok: constructor
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
@@ -50,6 +52,103 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     inPresentReady_.fill(false);
     outValid_.fill(false);
     outPos_ = kBlockFrames;
+}
+
+// ---- the scene mirror ----
+
+void Engine::installScene(const scene::SceneImage& im) noexcept
+{
+    const int s = im.scene & (kScenes - 1);
+    const base::Scope sceneScope = base::Scope::ofScene(base::SceneIndex {s});
+    for (int t = 0; t < kTracks; ++t)
+    {
+        const auto& tr = im.tracks[static_cast<std::size_t>(t)];
+        using F = notes::TrackField;
+        router_.setTrackParam(s, t, F::Type, static_cast<float>(tr.type));
+        router_.setTrackParam(s, t, F::TriggerMode, static_cast<float>(tr.triggerMode));
+        router_.setTrackParam(s, t, F::ChokeGroup, tr.chokeGroup);
+        router_.setTrackParam(s, t, F::Input, tr.input);
+        router_.setTrackParam(s, t, F::ScaleType, tr.scaleType);
+        router_.setTrackParam(s, t, F::KeyShift, tr.keyShift);
+        router_.setTrackParam(s, t, F::ScaleArea, tr.scaleArea);
+        router_.setTrackParam(s, t, F::MidiScaleType, tr.midiScaleType);
+        router_.setTrackParam(s, t, F::MidiScaleRoot, tr.midiScaleRoot);
+        router_.setTrackParam(s, t, F::MidiScaleArea, tr.midiScaleArea);
+        router_.setTrackParam(s, t, F::MidiNote1, tr.midiNote);
+        router_.setTrackParam(s, t, F::Transpose, tr.transpose);
+        mixer_.setStrip(s, t, tr.strip, 0);
+        lfos_.setParams(s, t, tr.lfo);
+        perf_.setRetrig(s, t, tr.retrig.count, tr.retrig.speedIndex);
+        sequencer_.setGateSteps(s, t, tr.gateSteps);
+        sequencer_.setTrackOffset(s, t, tr.offset24);
+        const base::Scope ts = base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t});
+        outputs_.set(mix::RoutingParam::OutAssign, ts, tr.outAssign);
+        outputs_.set(mix::RoutingParam::ThruBypass, ts, tr.thruBypass ? 1.0f : 0.0f);
+        playback_.at(s, t) = tr.playback;
+        env_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = tr.env;
+    }
+    for (int p = 0; p < seq::kPatterns; ++p)
+    {
+        switcher_.setPatternLength(s, p, im.patternLength[static_cast<std::size_t>(p)]);
+        switcher_.setPatternMuteSolo(s, p, im.patternMute[static_cast<std::size_t>(p)],
+                                     im.patternSolo[static_cast<std::size_t>(p)]);
+    }
+    switcher_.setSceneBpm(s, im.bpm);
+    outputs_.set(mix::RoutingParam::AssignMode, sceneScope, static_cast<float>(im.assignMode));
+    outputs_.set(mix::RoutingParam::HeadphoneCue, sceneScope, im.headphoneCue);
+    fxScenes_[static_cast<std::size_t>(s)] = im.fx;
+    fxScenes_[static_cast<std::size_t>(s)].scene = static_cast<std::uint8_t>(s);
+    installedScenes_ = static_cast<std::uint16_t>(installedScenes_ | 1u << s);
+    if (s == currentScene())
+        activateScene(s);
+}
+
+void Engine::activateScene(int s) noexcept
+{
+    s &= kScenes - 1;
+    for (int t = 0; t < kTracks; ++t)
+    {
+        auto& src = sources_.sample(t);
+        src.setSample(samples_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
+        src.setPlayback(playback_.at(s, t));
+        sources_.envelopes().setParams(t, env_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)],
+                                       ctx_.bpm > 0.0 ? ctx_.bpm : transport_.bpm());
+    }
+    if (((installedScenes_ >> s) & 1u) != 0)
+        fx_.applyScene(fxScenes_[static_cast<std::size_t>(s)]);
+    outputs_.setScene(s);
+}
+
+void Engine::setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept
+{
+    s &= kScenes - 1;
+    t &= kTracks - 1;
+    samples_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = buffer;
+    if (s == currentScene())
+        sources_.sample(t).setSample(buffer);
+}
+
+void Engine::setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept
+{
+    playback_.at(s, t) = p;
+    if ((s & (kScenes - 1)) == currentScene())
+        sources_.sample(t).setPlayback(p);
+}
+
+void Engine::setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept
+{
+    auto p = playback_.at(s, t);
+    voice::setField(p, f, value);
+    setPlayback(s, t, p);
+}
+
+void Engine::setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept
+{
+    s &= kScenes - 1;
+    t &= kTracks - 1;
+    env_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = p;
+    if (s == currentScene())
+        sources_.envelopes().setParams(t, p, ctx_.bpm > 0.0 ? ctx_.bpm : transport_.bpm());
 }
 
 // ---- the period adapter ----
@@ -147,7 +246,7 @@ void Engine::stepTransport() noexcept
     arranger_.process(ctx_, b.timing, switcher_, transport_, arrangementPlan_);
     const auto r = switcher_.process(ctx_, b.timing, transport_, mixer_, events_);
     if (r.sceneChanged)
-        outputs_.setScene(b.timing.scene);
+        activateScene(b.timing.scene);
 }
 
 void Engine::stepProducers() noexcept

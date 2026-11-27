@@ -41,6 +41,7 @@
 #include "engine/mod/Ribbon.h"
 #include "engine/notes/NoteRouter.h"
 #include "engine/parallel/ForkJoin.h"
+#include "engine/scene/SceneImage.h"
 #include "engine/seq/Arranger.h"
 #include "engine/seq/ChainPlayer.h"
 #include "engine/seq/PerfStage.h"
@@ -145,6 +146,29 @@ public:
     const BlockContext& context() const noexcept { return ctx_; }
     std::uint64_t blocks() const noexcept { return ctx_.blockIndex; }
 
+    // ---- the scene mirror (audio thread; the bridge calls these) ----
+    // Copies the image into the per-scene tables; the current scene's single-scene stages follow at once.
+    void installScene(const scene::SceneImage& image) noexcept;
+    // Applies scene `s`'s tables to the single-scene stages (sample, playback, envelope, FX, routing scene). The
+    // engine calls it at a scene switch; installScene calls it for the current scene.
+    void activateScene(int s) noexcept;
+    int currentScene() const noexcept { return b_->timing.scene; }
+    // Live edits of the mirror (scene s, track t): applied to the stage when s is current.
+    void setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept;
+    void setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept;
+    void setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept;
+    void setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept;
+    const voice::PlaybackParams& playback(int s, int t) const noexcept { return playback_.at(s, t); }
+    const mod::AmpEnvParams& envelope(int s, int t) const noexcept
+    {
+        return env_[static_cast<std::size_t>(s & (kScenes - 1))][static_cast<std::size_t>(t & (kTracks - 1))];
+    }
+    const voice::SampleBuffer* sample(int s, int t) const noexcept
+    {
+        return samples_[static_cast<std::size_t>(s & (kScenes - 1))][static_cast<std::size_t>(t & (kTracks - 1))];
+    }
+    const fxbank::FxSlotState& fxScene(int s) const noexcept { return fxScenes_[static_cast<std::size_t>(s & (kScenes - 1))]; }
+
     // Plans installed with the chain / arrangement (bridge swaps; null = none).
     void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
     void setArrangementPlan(const seq::ArrangementPlan* p) noexcept { arrangementPlan_ = p; }
@@ -189,6 +213,14 @@ private:
     EventQueue events_;
     const seq::ChainPlan* chainPlan_ = nullptr;
     const seq::ArrangementPlan* arrangementPlan_ = nullptr;
+
+    // The per-scene tables of the single-scene stages (the rest keep their own per-scene tables).
+    voice::PlaybackParamBlock playback_;
+    std::array<std::array<mod::AmpEnvParams, kTracks>, kScenes> env_ {};
+    std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
+    std::unique_ptr<std::array<fxbank::FxSlotState, kScenes>> fxScenesStore_;
+    std::array<fxbank::FxSlotState, kScenes>& fxScenes_;
+    std::uint16_t installedScenes_ = 0;
 
     std::unique_ptr<BlockBuffers> b_;
     BlockContext ctx_ {};
