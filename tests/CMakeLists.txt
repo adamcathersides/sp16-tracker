@@ -1,6 +1,6 @@
 # Tests (Catch2 v3.7.1, vendored amalgamated in third_party/catch2).
 #
-#   tests/unit/<module>/*.cpp   → executable tests_<module>, ctest label "unit" and "<module>"
+#   tests/unit/<module>/*.cpp   → executable tests_<module>, ctest label "unit:<module>" (ctest -L is a regex: -L unit, -L hal, -L "unit:base$")
 #
 # Each test executable links exactly the modules it tests (no whole-archive linking, no static registrars).
 include(Catch)
@@ -21,8 +21,9 @@ function(app_unit_tests module)
     target_compile_definitions(${target} PRIVATE APP_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                                                  APP_ARTIFACT_DIR="${APP_TEST_ARTIFACTS}")
     app_target_defaults(${target})
-    catch_discover_tests(${target} TEST_PREFIX "${module}: " PROPERTIES LABELS "unit;${module}")
+    catch_discover_tests(${target} TEST_PREFIX "${module}: " PROPERTIES LABELS "unit:${module}")
 endfunction()
 
 app_unit_tests(base DEPS app::base)
 app_unit_tests(base_os DEPS app::base)
+app_unit_tests(hal DEPS app::hal)
