@@ -376,7 +376,17 @@ void encodeTo(const Value& value, Bytes& out)
                 encodeTo(k, key);
                 entries.emplace_back(std::move(key), &v);
             }
-            std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            // Bytewise, shorter first on a common prefix (RFC 8949 §4.2.1). Not vector's <=>: GCC 13 -O3 on 32-bit
+            // targets sees an unbounded memcmp in it (-Wstringop-overread).
+            std::sort(entries.begin(), entries.end(),
+                      [](const auto& a, const auto& b)
+                      {
+                          const std::size_t n = std::min(a.first.size(), b.first.size());
+                          for (std::size_t i = 0; i < n; ++i)
+                              if (a.first[i] != b.first[i])
+                                  return a.first[i] < b.first[i];
+                          return a.first.size() < b.first.size();
+                      });
             head(out, kMap, entries.size());
             for (const auto& [k, v] : entries)
             {

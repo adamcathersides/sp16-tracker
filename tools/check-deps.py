@@ -71,7 +71,7 @@ def allowed(src_module: str, target: str) -> bool:
 def main() -> int:
     errors = []
     for path in sorted(SRC.rglob("*")):
-        if path.suffix not in (".h", ".cpp", ".inc") or not path.is_file():
+        if path.suffix not in (".h", ".cpp", ".inc", ".def") or not path.is_file():
             continue
         rel = path.relative_to(SRC).as_posix()
         mod = module_of(rel)

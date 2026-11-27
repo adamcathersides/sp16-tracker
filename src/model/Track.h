@@ -29,7 +29,7 @@ struct Playback // PlaybackData
 struct AmpEnvelope // AmpEnvelopeData
 {
     double attack = 0.0, hold = 1.0, release = 0.0; // 0–1 (hold/release 1 = INFINITY)
-    int volume = 100;
+    int volume = 127; // VELOCITY (ENV-011: 127)
     bool sync = false;
     bool velocitySensitive = true;
     bool retrigger = false;
@@ -41,7 +41,10 @@ struct AmpEnvelope // AmpEnvelopeData
 
 struct SequencerSettings // SequencerData
 {
-    int retriggerCount = 0, retriggerSpeed = 0, offset = 0, stepShiftArea = 0;
+    int retriggerCount = 1;          // a single trigger (M p.40)
+    int retriggerSpeed = 2;          // 1/4 step (M p.40): 1/8, 1/6, 1/4, 1/3, 1/2, 1 step
+    int offset = 0;
+    int stepShiftArea = 1;           // BAR, ALL*
     int transpose = 0; // −24…+24 (MIDI tracks: semitones added to NOTE, A p.50)
     Unknown unknown {};
     friend bool operator== (const SequencerSettings&, const SequencerSettings&) = default;
@@ -105,11 +108,11 @@ struct Send // SendData
 
 struct Lfo // LfoData
 {
-    double speed = 0.0;
-    int depth = 0, phaseOffset = 0;
+    double speed = 21.0; // the stock default
+    int depth = 63, phaseOffset = 0; // depth: the stock default
     std::string destination {}; // a parameter key ("" = none); the importer maps stock destination ids
     LfoShape shape = LfoShape::Sine;
-    LfoTriggerMode triggerMode = LfoTriggerMode::Free;
+    LfoTriggerMode triggerMode = LfoTriggerMode::Retrigger; // the stock default (TRIGGER)
     LfoTriggerOn triggerOn = LfoTriggerOn::Pad;
     bool sync = false;
     int randomSeedCount = 0;

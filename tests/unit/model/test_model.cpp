@@ -36,15 +36,15 @@ TEST_CASE("model: a new project has the manual's defaults", "[model]")
 TEST_CASE("model: step locks stay sorted and unique", "[model]")
 {
     model::Pattern p;
-    p.setLock({3, 1, model::LockSlot::Pitch, 1.0f, {}});
-    p.setLock({0, 5, model::LockSlot::MidiNote, 64.0f, {}});
-    p.setLock({3, 1, model::LockSlot::Volume, 90.0f, model::LockChange::Glide});
-    p.setLock({3, 1, model::LockSlot::Pitch, -2.0f, {}}); // replaces
+    p.setLock({3, 1, model::LockSlot::Pitch, 1.0, {}});
+    p.setLock({0, 5, model::LockSlot::MidiNote, 64.0, {}});
+    p.setLock({3, 1, model::LockSlot::Volume, 90.0, model::LockChange::Glide});
+    p.setLock({3, 1, model::LockSlot::Pitch, -2.0, {}}); // replaces
     REQUIRE(p.locks.size() == 3);
     CHECK(p.locks[0].slot == model::LockSlot::MidiNote);
     CHECK(p.locks[1].slot == model::LockSlot::Volume);
     REQUIRE(p.lock(3, 1, model::LockSlot::Pitch) != nullptr);
-    CHECK(p.lock(3, 1, model::LockSlot::Pitch)->value == -2.0f);
+    CHECK(p.lock(3, 1, model::LockSlot::Pitch)->value == -2.0);
     CHECK(p.lock(3, 2, model::LockSlot::Pitch) == nullptr);
     CHECK(p.clearLock(0, 5, model::LockSlot::MidiNote));
     CHECK_FALSE(p.clearLock(0, 5, model::LockSlot::MidiNote));

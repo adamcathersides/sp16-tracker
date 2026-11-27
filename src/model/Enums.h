@@ -116,4 +116,7 @@ enum class LockSlot : std::uint8_t
     Count_
 };
 inline constexpr int kLockSlotCount = static_cast<int>(LockSlot::Count_);
+
+// Pad, track and scene colours index a palette of this many (RED … ROSE; the UI shows #01 … #16).
+inline constexpr int kPaletteColours = 16; // lint-ok: the palette's size, not the track count
 } // namespace model

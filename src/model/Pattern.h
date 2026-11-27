@@ -28,7 +28,7 @@ struct StepLock
 {
     std::uint8_t step = 0, track = 0;
     LockSlot slot = LockSlot::Volume;
-    float value = 0.0f; // the slot's native unit
+    double value = 0.0; // the locked parameter's value, in its ParamSpec unit (frames stay exact)
     LockChange change = LockChange::Revert;
     friend bool operator== (const StepLock&, const StepLock&) = default;
     // The order locks are kept in: by step, track, slot.

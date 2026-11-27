@@ -90,7 +90,7 @@ def strip_code(line: str, state: dict) -> str:
 def main() -> int:
     findings = []
     for path in sorted(SRC.rglob("*")):
-        if path.suffix not in (".h", ".cpp", ".inc") or not path.is_file():
+        if path.suffix not in (".h", ".cpp", ".inc", ".def") or not path.is_file():
             continue
         rel = path.relative_to(SRC).as_posix()
         in_os = os_folder(rel)

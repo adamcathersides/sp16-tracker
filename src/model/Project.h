@@ -17,14 +17,14 @@ namespace model
 {
 struct ProjectSettings // ProjectData
 {
-    int masterVolume = 100, headphoneVolume = 100, sendTrackVolume = 100, monitorVolume = 0;
+    int masterVolume = 100, headphoneVolume = 100, sendTrackVolume = 100, monitorVolume = 100; // MONITOR LEVEL 100 (M p.33)
     AfsSettings afs {};
     bool softLimiter = false;
     bool playArrangement = false;
     int swing = 50;       // 50–75 %
     double tempo = 120.0; // BPM
     QuantizeUnit patternQuantize = QuantizeUnit::Pattern;
-    QuantizeUnit padQuantize = QuantizeUnit::Off;
+    QuantizeUnit padQuantize = QuantizeUnit::Step; // record QUANTIZE 1/16*
     QuantizeUnit recQuantize = QuantizeUnit::Off; // freesp16 REC QUANTIZE
     bool padStartsSequence = false;
     int currentScene = 0, currentPattern = 0;
@@ -61,7 +61,7 @@ inline constexpr int kRibbonUserSets = 2, kRibbonItems = 8; // USER1/USER2 × 8 
 struct RibbonSettings // RibbonData
 {
     std::array<std::array<RibbonItem, kRibbonItems>, kRibbonUserSets> user {};
-    int pitchTopCents = 1200, pitchBottomCents = -1200; // TOUCH STRIP PITCH RANGE (also the PB receive range)
+    int pitchTopCents = 200, pitchBottomCents = -200; // TOUCH STRIP PITCH RANGE ±200 ct (M p.15; also PB receive)
     Unknown unknown {};
     friend bool operator== (const RibbonSettings&, const RibbonSettings&) = default;
 };
@@ -131,5 +131,7 @@ struct Project
     const SampleRef* sample(std::string_view id) const noexcept;
 };
 
+// A new project as the manual describes it: the header defaults plus the per-index ones (track n and scene n take
+// palette colour n).
 std::unique_ptr<Project> newProject();
 } // namespace model

@@ -17,7 +17,7 @@ namespace model
 
 const StepLock* Pattern::lock(int step, int track, LockSlot slot) const noexcept
 {
-    const StepLock key {static_cast<std::uint8_t>(step), static_cast<std::uint8_t>(track), slot, 0.0f, {}};
+    const StepLock key {static_cast<std::uint8_t>(step), static_cast<std::uint8_t>(track), slot, 0.0, {}};
     const auto it = std::lower_bound(locks.begin(), locks.end(), key, StepLock::before);
     if (it == locks.end() || StepLock::before(key, *it))
         return nullptr;
@@ -35,7 +35,7 @@ void Pattern::setLock(StepLock l)
 
 bool Pattern::clearLock(int step, int track, LockSlot slot)
 {
-    const StepLock key {static_cast<std::uint8_t>(step), static_cast<std::uint8_t>(track), slot, 0.0f, {}};
+    const StepLock key {static_cast<std::uint8_t>(step), static_cast<std::uint8_t>(track), slot, 0.0, {}};
     const auto it = std::lower_bound(locks.begin(), locks.end(), key, StepLock::before);
     if (it == locks.end() || StepLock::before(key, *it))
         return false;
@@ -51,5 +51,16 @@ const SampleRef* Project::sample(std::string_view id) const noexcept
     return nullptr;
 }
 
-std::unique_ptr<Project> newProject() { return std::make_unique<Project>(); }
+std::unique_ptr<Project> newProject()
+{
+    auto p = std::make_unique<Project>();
+    for (int s = 0; s < base::kScenes; ++s)
+    {
+        auto& scene = p->scenes[static_cast<std::size_t>(s)];
+        scene.colour = s % kPaletteColours;
+        for (int t = 0; t < base::kTracks; ++t)
+            scene.tracks[static_cast<std::size_t>(t)].colour = t % kPaletteColours;
+    }
+    return p;
+}
 } // namespace model

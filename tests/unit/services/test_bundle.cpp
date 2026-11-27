@@ -49,8 +49,8 @@ std::unique_ptr<model::Project> sampleProject()
     pat.length = 32;
     pat.cells[4][0] = {model::Trig::Full, 90, 0, 0};
     pat.cells[4][31] = {model::Trig::Half, 127, -3, 2};
-    pat.setLock({31, 4, model::LockSlot::MidiNote, 72.0f, model::LockChange::Hold});
-    pat.setLock({0, 4, model::LockSlot::Cc2P4, 64.0f, {}});
+    pat.setLock({31, 4, model::LockSlot::MidiNote, 72.0, model::LockChange::Hold});
+    pat.setLock({0, 4, model::LockSlot::Cc2P4, 64.0, {}});
     p->scenes[15].tracks[15].insertFx[1].type = model::EffectType::Reverb;
     p->scenes[15].tracks[15].insertFx[1].params = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6};
     p->midiLearn.push_back({10, 74, "fx1.p1", 3, {}});
@@ -77,7 +77,7 @@ TEST_CASE("bundle: a project saves into 18 files and opens as saved", "[services
     CHECK(fs::is_regular_file(bundle / "scene-01.cbor"));
     CHECK(fs::is_regular_file(bundle / "scene-16.cbor"));
     CHECK(std::distance(fs::directory_iterator(bundle), fs::directory_iterator()) == 18);
-    CHECK(fs::file_size(bundle / "scene-01.cbor") == 1); // an untouched scene is an empty map
+    CHECK(fs::file_size(bundle / "scene-16.cbor") < 160); // an untouched scene holds only its palette colours
 
     auto opened = openBundle(bundle);
     REQUIRE(opened.ok());
@@ -213,7 +213,8 @@ TEST_CASE("bundle: the JSON dump names fields and shows only what differs", "[se
     CHECK(json.find("\"name\": \"Verse\"") != std::string::npos);
     CHECK(json.find("\"notes\": [48, 7, 0, -12]") != std::string::npos);
     CHECK(json.find("\"masterVolume\"") == std::string::npos); // a default
-    CHECK(dumpJson(*model::newProject()) == "{}\n");
+    CHECK(dumpJson(model::Project {}) == "{}\n");
+    CHECK(dumpJson(*model::newProject()).find("\"colour\": 15") != std::string::npos); // track 16's palette colour
     CHECK(dumpJson(*model::newProject(), {.full = true}).find("\"masterVolume\": 100") != std::string::npos);
     model::Track t;
     t.unknown.fields.push_back({77, {std::byte {0x18}, std::byte {0x2a}}});

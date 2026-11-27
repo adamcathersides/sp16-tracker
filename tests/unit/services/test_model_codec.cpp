@@ -84,9 +84,18 @@ std::unique_ptr<model::Project> roundTrip(const model::Project& p, DecodeReport&
 
 TEST_CASE("model codec: a new project is almost empty on disk", "[services][codec]")
 {
+    // Every value at its member's default: an empty map.
+    const auto empty = std::make_unique<model::Project>();
+    CHECK(cbor::encode(toCbor(*empty)).size() == 1);
+    // A new project differs only by the palette colours of its 16 scenes and 256 tracks.
     const auto p = model::newProject();
     const auto bytes = cbor::encode(toCbor(*p));
-    CHECK(bytes.size() == 1); // an empty map: every value is the default
+    CHECK(bytes.size() < 1200);
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(*back == *p);
 }
 
 TEST_CASE("model codec: random projects round-trip exactly and deterministically", "[services][codec]")
