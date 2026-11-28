@@ -7,11 +7,6 @@
 
 namespace platform::imx6
 {
-namespace
-{
-constexpr float kDimLevel = 0.1f;
-}
-
 void Imx6Power::muteOutputs(bool on) noexcept
 {
     if (panel_ != nullptr)
@@ -31,6 +26,6 @@ base::Result<void> Imx6Power::enterStandby()
 void Imx6Power::setScreenDimmed(bool on)
 {
     if (display_ != nullptr)
-        display_->setBacklight(on ? kDimLevel * brightness_ : brightness_);
+        display_->setDimmed(on);
 }
 } // namespace platform::imx6

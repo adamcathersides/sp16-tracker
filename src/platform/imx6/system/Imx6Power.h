@@ -17,19 +17,17 @@ class Imx6Display;
 class Imx6Power final : public hal::Power
 {
 public:
-    Imx6Power(io::PanelLink* panel, hal::Storage& storage, Imx6Display* display, float brightness = 1.0f)
-        : panel_(panel), storage_(storage), display_(display), brightness_(brightness)
+    Imx6Power(io::PanelLink* panel, hal::Storage& storage, Imx6Display* display)
+        : panel_(panel), storage_(storage), display_(display)
     {
     }
     void muteOutputs(bool on) noexcept override;
     base::Result<void> enterStandby() override;
     void setScreenDimmed(bool on) override;
-    void setBrightness(float level01) { brightness_ = level01; }
 
 private:
     io::PanelLink* panel_; // null: no panel link (panel=0)
     hal::Storage& storage_;
     Imx6Display* display_;
-    float brightness_;
 };
 } // namespace platform::imx6

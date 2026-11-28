@@ -32,7 +32,9 @@ public:
 
     hal::DisplayMode mode() const noexcept override { return {size_, 60.0, 1.0}; }
     base::Result<std::unique_ptr<hal::RenderSurface>> createSurface(hal::RenderBackend backend) override;
-    void setBacklight(float level01) override;
+    void setBacklight(float level01) override; // LCD BRIGHTNESS (kept while dimmed, applied on wake)
+    // AUTO STANDBY's dimmed screen: a tenth of the brightness, back to it when off.
+    void setDimmed(bool on);
     void restore() noexcept override;
 
     bool hasBacklight() const noexcept { return backlightMax_ > 0; }
@@ -50,5 +52,7 @@ private:
     int fb_ = -1; // kept open for restore()
     hal::Size size_ {800, 480};
     int backlightMax_ = 0;
+    float level_ = 1.0f;
+    bool dimmed_ = false;
 };
 } // namespace platform::imx6

@@ -217,12 +217,23 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSoft()
 
 void Imx6Display::setBacklight(float level01)
 {
-    if (backlightMax_ <= 0)
+    level_ = std::clamp(level01, 0.0f, 1.0f);
+    if (backlightMax_ <= 0 || dimmed_)
         return;
     std::ofstream out(backlightDir_ + "/brightness");
-    out << io::backlightValue(level01, backlightMax_) << '\n';
+    out << io::backlightValue(level_, backlightMax_) << '\n';
     if (! out)
         APP_LOG_WARN("display", "backlight: cannot write %s/brightness", backlightDir_.c_str());
+}
+
+void Imx6Display::setDimmed(bool on)
+{
+    constexpr float kDimLevel = 0.1f;
+    if (backlightMax_ <= 0)
+        return;
+    dimmed_ = on;
+    std::ofstream out(backlightDir_ + "/brightness");
+    out << io::backlightValue(on ? kDimLevel * level_ : level_, backlightMax_) << '\n';
 }
 
 void Imx6Display::restore() noexcept
