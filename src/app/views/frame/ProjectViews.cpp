@@ -7,6 +7,7 @@
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/frame/FrameParts.h"
+#include "domain/Packages.h"
 #include "domain/Projects.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "model/Project.h"
@@ -118,6 +119,24 @@ public:
             progress(1.0f);
         ++revision_;
         done(r.ok(), r ? std::string() : r.error().message);
+    }
+
+    void savePackage(const std::string& name, std::function<void(bool, std::string)> done) override
+    {
+        services::library::SampleRoots roots;
+        if (samples_ != nullptr)
+            roots = samples_->tracks().roots();
+        roots.bundle = doc_.bundle();
+        const auto r = domain::packages::savePackage(
+            doc_.bus().project(), name, doc_.projectsDir(),
+            [&roots](const model::SampleRef& ref) { return services::library::resolveSamplePath(ref.path, roots); });
+        if (! r)
+            return done(false, r.error().message);
+        std::string text = "Saved " + r.value().file.filename().string();
+        if (r.value().missing > 0)
+            text += " (" + std::to_string(r.value().missing) + " missing sample" + (r.value().missing > 1 ? "s" : "") +
+                    " left out)";
+        done(true, text);
     }
 
     bool remove(const ProjectEntry& entry, std::string& error) override

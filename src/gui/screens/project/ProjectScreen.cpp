@@ -320,10 +320,14 @@ public:
             nameDialog(shell, "SAVE AS PACKAGE",
                        "Save current PROJECT as a package:", projectSource(shell_).currentName(),
                        {{"CANCEL", ButtonStyle::Plain}, {"SAVE PACKAGE", ButtonStyle::Primary}},
-                       [&shell](int b, std::string)
+                       [&shell](int b, std::string name)
                        {
-                           if (b == 1)
-                               notYet(shell, "SAVE AS PACKAGE"); // PRJ-007 (not implemented yet)
+                           if (b != 1)
+                               return;
+                           auto& source = projectSource(&shell);
+                           if (auto why = source.validateName(name); ! why.empty())
+                               return toast(shell, why);
+                           source.savePackage(name, [&shell](bool, std::string text) { toast(shell, text); });
                        });
             break;
         case 6:

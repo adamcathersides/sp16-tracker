@@ -60,6 +60,13 @@ public:
     virtual bool remove(const ProjectEntry&, std::string& error) = 0;
     virtual bool rename(const ProjectEntry&, const std::string& name, std::string& error) = 0;
     virtual bool duplicate(const ProjectEntry&, std::string& error) = 0;
+    // SAVE AS PACKAGE (PRJ-007, manual A p.74): the project with its samples as one stock .tpkg named `name`. `done`
+    // gets the message to show (what was written, or why not).
+    virtual void savePackage(const std::string& name, std::function<void(bool ok, std::string message)> done)
+    {
+        (void) name;
+        done(false, "SAVE AS PACKAGE is not available yet");
+    }
     virtual void cancel() {} // a running open (PRJ-051)
     // Once per frame while the screens show a job's Progress: forwards a polled progress to its callback.
     virtual void poll() {}

@@ -97,3 +97,31 @@ TEST_CASE("Frame area: PROJECT source over the document")
     REQUIRE(src.remove(*copy, error));
     CHECK(src.list(gui::screens::ProjectSort::Modified).size() == 2);
 }
+
+TEST_CASE("Frame area: SAVE AS PACKAGE writes <name>.tpkg next to the projects")
+{
+    const auto dir = scratch("package");
+    app::Document::Config dc;
+    dc.dataDir = dir;
+    dc.autosave = false;
+    app::Document doc(dc);
+    (void) doc.start(0);
+    app::AppContext context;
+    context.bus = &doc.bus();
+    context.document = &doc;
+    app::UiRouter router;
+    app::registerFrameArea(router, context);
+    const auto* view = static_cast<const gui::screens::ProjectView*>(router.view("project"));
+    REQUIRE(view != nullptr);
+    auto& src = *view->source;
+    bool ok = false;
+    std::string text;
+    src.savePackage("Live Set", [&](bool k, std::string t) { ok = k, text = std::move(t); });
+    INFO(text);
+    REQUIRE(ok);
+    CHECK(text == "Saved Live Set.tpkg");
+    CHECK(fs::is_regular_file(doc.projectsDir() / "Live Set.tpkg"));
+    CHECK(src.list(gui::screens::ProjectSort::Name).empty()); // a package is not a project bundle
+    src.savePackage("a:b", [&](bool k, std::string) { ok = k; });
+    CHECK_FALSE(ok);
+}
