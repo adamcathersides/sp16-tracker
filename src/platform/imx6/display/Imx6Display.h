@@ -4,12 +4,17 @@
 // frame buffer. restore() pans the frame buffer back to 0,0 for the stock application. The backlight is the
 // pwm-backlight class device (LCD BRIGHTNESS, the dimmed screen of AUTO STANDBY).
 //
-// Settings: fb_device=/dev/fb0, gl_driver=fb (default) | x11 (the Vivante -x11 flavour under an X server, as v1),
+// Under an X server (the stock image's, as v1 ran, or the emulator's display) the screen is an override-redirect window
+// covering the X screen instead: the soft surface through the shared X11 surface, GLES2 through the Vivante -x11
+// flavour.
+//
+// Settings: display=fb | x11 (default: fb, x11 when there is no frame buffer and DISPLAY is set), fb_device=/dev/fb0,
 // backlight=<sysfs dir> (default /sys/class/backlight/pwm-backlight.1, "none" = off).
 #pragma once
 
 #include "hal/Display.h"
 #include "hal/Platform.h"
+#include "platform/shared/linux/display/X11Window.h"
 
 #include <cstdint>
 #include <memory>
@@ -37,7 +42,8 @@ private:
     base::Result<std::unique_ptr<hal::RenderSurface>> createGles2();
     base::Result<std::unique_ptr<hal::RenderSurface>> createSoft();
 
-    std::string fbDevice_, glDriver_, backlightDir_, note_;
+    std::string fbDevice_, backlightDir_, note_;
+    std::unique_ptr<shared::linux_x11::X11Window> window_; // display=x11
     int fb_ = -1; // kept open for restore()
     hal::Size size_ {800, 480};
     int backlightMax_ = 0;

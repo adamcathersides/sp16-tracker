@@ -101,10 +101,23 @@ private:
 
 Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
     : fbDevice_(shared::setting(settings, "fb_device", "/dev/fb0")),
-      glDriver_(shared::setting(settings, "gl_driver", "fb")),
       backlightDir_(shared::setting(settings, "backlight", "/sys/class/backlight/pwm-backlight.1"))
 {
     fb_ = ::open(fbDevice_.c_str(), O_RDWR | O_CLOEXEC);
+    const auto which = shared::setting(settings, "display");
+    if (which == "x11" || (which.empty() && fb_ < 0 && std::getenv("DISPLAY") != nullptr))
+    {
+        shared::linux_x11::X11WindowOptions o; // unmanaged: borderless, covering the screen, no cursor
+        auto w = shared::linux_x11::X11Window::open(o);
+        if (w)
+        {
+            window_ = std::move(w.value());
+            size_ = window_->size();
+            note_ = "X11 window";
+        }
+        else
+            note_ = "no X11 window: " + w.error().message;
+    }
     fb_var_screeninfo var {};
     if (fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 && var.xres > 0 && var.yres > 0)
         size_ = {static_cast<int>(var.xres), static_cast<int>(var.yres)};
@@ -114,18 +127,25 @@ Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
 
 Imx6Display::~Imx6Display()
 {
+    window_.reset();
     if (fb_ >= 0)
         ::close(fb_);
 }
 
 std::string Imx6Display::describe() const
 {
-    return fbDevice_ + " " + std::to_string(size_.width) + "x" + std::to_string(size_.height) +
+    return (window_ ? std::string("X11") : fbDevice_) + " " + std::to_string(size_.width) + "x" + std::to_string(size_.height) +
            (note_.empty() ? "" : " (" + note_ + ")") + (backlightMax_ > 0 ? ", backlight" : ", no backlight");
 }
 
 base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSurface(hal::RenderBackend backend)
 {
+    if (window_)
+    {
+        if (backend == hal::RenderBackend::Gles2)
+            return gl::makeEglSurface(*window_, gl::kVivanteX11);
+        return shared::linux_x11::makeX11SoftSurface(*window_);
+    }
     if (backend == hal::RenderBackend::Gles2)
         return createGles2();
     return createSoft();
@@ -134,8 +154,6 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSurface(hal
 base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createGles2()
 {
     using R = base::Result<std::unique_ptr<hal::RenderSurface>>;
-    if (glDriver_ == "x11")
-        return R::failure("GLES2 on X11 is not wired on the unit yet", "gl_driver=x11");
     // Two pages when the frame buffer has room: eglSwapBuffers pans between them instead of copying.
     fb_var_screeninfo var {};
     if (fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 && var.yres_virtual >= 2 * var.yres)
