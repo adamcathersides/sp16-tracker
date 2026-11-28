@@ -160,7 +160,11 @@ float FxKeys::get(std::string_view key, std::uint16_t scope) const
     if (engine::fxbank::effectIdOf(s.type) != e->effect)
         return e->defaultValue; // another effect holds the slot
     if (e->def != nullptr)
-        return static_cast<float>(s.params[static_cast<std::size_t>(e->def->k & (base::kKnobs - 1))]);
+    {
+        // k is 0–5: kKnobs is not a power of two, so it cannot be a mask (k & 5 read knob 4 as knob 2, 3 as 1).
+        const int k = e->def->k;
+        return k >= 0 && k < base::kKnobs ? static_cast<float>(s.params[static_cast<std::size_t>(k)]) : e->defaultValue;
+    }
     return static_cast<float>(domain::fxOptionValue(s, e->opt->key));
 }
 

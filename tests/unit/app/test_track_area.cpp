@@ -138,6 +138,18 @@ TEST_CASE("track area: SELECT FX, bypass, FX mode and the effect knob keys", "[a
     CHECK(slot.params[0] == Catch::Approx(0.25));
     char text[32];
     CHECK(values.spec("fx1.delay.time")->formatValue(0.25f, text, sizeof text) > 0);
+    // Each knob reads its own value: knob 2 never shows on knob 4, nor knob 1 on knob 3 (k & 5 aliased them).
+    for (int n = 0; n < 4; ++n)
+        if (! s0.columns[static_cast<std::size_t>(n)].empty())
+            values.set(s0.columns[static_cast<std::size_t>(n)], 0, 0.1f * static_cast<float>(n + 1));
+    for (int n = 0; n < 4; ++n)
+        if (! s0.columns[static_cast<std::size_t>(n)].empty())
+        {
+            INFO("knob " << n + 1);
+            CHECK(values.get(s0.columns[static_cast<std::size_t>(n)], 0) == Catch::Approx(0.1f * (n + 1)));
+            CHECK(slot.params[static_cast<std::size_t>(n)] == Catch::Approx(0.1f * (n + 1)));
+        }
+    values.set("fx1.delay.time", 0, 0.25f);
     // A lock on step 3 of the current pattern (FX1 knob 1 = Fx1P1).
     values.setLock("fx1.delay.time", 0, 3, 0.5f);
     float lock = 0;
