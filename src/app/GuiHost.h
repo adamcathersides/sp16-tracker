@@ -1,7 +1,7 @@
 // The GUI in the application (plan §12): the screens, the shell, the ParamSource over the document, the view state from
 // the model and the engine feeds, and the software renderer into the platform's surface. Input: the panel / keyboard
-// controls and the touch screen (the desktop pointer) go to the shell; pads and the transport keys also reach the engine
-// (a minimal surface until surface/ exists: pads play their track, PLAY / STOP drive the transport).
+// controls go through the physical UI (app/SurfaceHost: surface/ input router → domain::Performer, the rest to the
+// shell); the touch screen (the desktop pointer) goes to the shell.
 //
 // The canvas (1280 × 768 lpx) is drawn at a scale an offline atlas exists for (1.0, else 0.625 = the unit's panel) into
 // an offscreen buffer and copied centred into the window; frames in which nothing changed are not drawn (idle CPU).
@@ -29,6 +29,7 @@ class CommandBus;
 namespace app
 {
 class EngineHost;
+class SurfaceHost;
 
 class GuiHost
 {
@@ -46,6 +47,7 @@ public:
 
     gui::Shell& shell() noexcept { return *shell_; }
     UiRouter& router() noexcept { return router_; }
+    SurfaceHost& surface() noexcept { return *surface_; }
     AppContext& context() noexcept { return context_; }
     std::uint64_t framesDrawn() const noexcept { return drawn_; }
     // The last drawn canvas as a binary PPM (screenshot=<file> at quit; the console's "shot").
@@ -66,6 +68,7 @@ private:
     UiRouter router_;
     ModelParamSource values_;
     std::unique_ptr<gui::Shell> shell_;
+    std::unique_ptr<SurfaceHost> surface_;
     gui::GlyphAtlas atlas_;
     std::unique_ptr<gui::Renderer> renderer_;
     class Presenter;

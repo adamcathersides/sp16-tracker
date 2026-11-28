@@ -196,7 +196,7 @@ int run(hal::PlatformSettings settings)
     samples.attach(*engine);
 
     if (auto* panel = platform.panel())
-        if (auto r = panel->start(nullptr); ! r)
+        if (auto r = engine->attachPanel(*panel); ! r) // the pads' fast path to the engine (plan §7.3)
             APP_LOG_WARN("input", "panel: %s", r.error().message.c_str());
 
     // The document: the last project (resume), autosave, the save at shutdown. Every applied change reaches the engine

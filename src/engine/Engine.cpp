@@ -53,6 +53,10 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     router_.attach(&sources_, &mixer_);
     router_.prepare();
     router_.setSlicePads(&slicePads_);
+    // Recording (PAD-005, SEQ-013): live hits reach the sequencer's recorder; its RecordedHit / ErasedStep events go
+    // out through the engine's event queue (domain::Recorder writes them into the pattern).
+    router_.setLiveHitSink(&sequencer_);
+    sequencer_.setEventSink(&events_);
     matrix_.prepare();
     lfos_.prepare(fs);
     modSink_.attach(&sources_, &mixer_);
@@ -410,6 +414,10 @@ void Engine::stepTransport() noexcept
     auto& b = *b_;
     ctx_.sampleRate = config_.sampleRate;
     ctx_.frames = kBlockFrames;
+    // PAD STARTS SEQ (SEQ-047): the hit the sequencer took on step 1 while stopped starts the transport, as PLAY would
+    // (not while a MIDI clock's START owns it: the bridge's drain refuses PLAY then too).
+    if (sequencer_.takeStartRequest() && ! midi_.clockStarts() && ! transport_.playing())
+        transport_.command(TransportCmd {TransportCmd::Play, 0.0});
     transport_.process(ctx_, b);
     chain_.process(ctx_, b.timing, switcher_, chainPlan_);
     arranger_.process(ctx_, b.timing, switcher_, transport_, arrangementPlan_);
