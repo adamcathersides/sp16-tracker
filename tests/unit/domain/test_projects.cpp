@@ -7,10 +7,12 @@
 
 #include <catch_amalgamated.hpp>
 
+#include "base/Sha256.h"
 #include "base/os/File.h"
 #include "base/os/Process.h"
 
 #include <filesystem>
+#include <span>
 #include <thread>
 
 namespace fs = std::filesystem;
@@ -118,4 +120,72 @@ TEST_CASE("projects: the stock files of a USB stick are its .prj and its .tpkg p
         names.push_back(f.name + (f.package ? " (package)" : ""));
     CHECK(names == std::vector<std::string> {"A", "B", "Set (package)"});
     std::filesystem::remove_all(root);
+}
+
+namespace
+{
+void writeText(const fs::path& p, std::string_view text)
+{
+    fs::create_directories(p.parent_path());
+    REQUIRE(base::os::writeFileSynced(p.string(), std::as_bytes(std::span(text.data(), text.size()))));
+}
+} // namespace
+
+TEST_CASE("projects: stock extensions match whatever their case (FAT sticks: BASIC.PRJ)")
+{
+    CHECK(extensionIs("BASIC.PRJ", ".prj"));
+    CHECK(extensionIs("x/Live.TPKG", ".tpkg"));
+    CHECK(extensionIs("a.prj", ".prj"));
+    CHECK_FALSE(extensionIs("a.prj.bak", ".prj"));
+    CHECK_FALSE(extensionIs("prj", ".prj"));
+}
+
+TEST_CASE("projects: a freesp16 v1 bundle is listed as v1, with its stock source from project.json's origin")
+{
+    const auto dir = scratch("v1");
+    // v1's project.json (JUCE JSON): "origin" after the settings, a nested object before it, an escaped name.
+    writeText(dir / "Basic.sixteen" / "meta.json", R"({ "format": { "name": "sixteen-project", "version": 5 } })");
+    writeText(dir / "Basic.sixteen" / "project.json",
+              R"({ "format": { "name": "sixteen-project", "version": 5 }, "settings": { "file": "not this" },)"
+              "\n  \"origin\": { \"format\": \"sp16-prj\", \"file\": \"rnd \\\"6\\\" caf\\u00e9.PRJ\", "
+              R"("contentId": "sha256:00ff", "importer": 2 }, "scenes": [] })");
+    writeText(dir / "Made In V1.sixteen" / "project.json", R"({ "settings": {}, "scenes": [] })");
+    REQUIRE(services::store::saveBundle(*model::newProject(), dir / "Native.sixteen"));
+
+    const auto rows = list(dir);
+    REQUIRE(rows.size() == 3);
+    for (const auto& r : rows)
+    {
+        INFO(r.name);
+        if (r.name == "Native")
+            CHECK_FALSE(r.v1);
+        else
+            REQUIRE(r.v1);
+    }
+    const auto basic = v1Bundle(dir / "Basic.sixteen");
+    REQUIRE(basic);
+    CHECK(basic->file == "rnd \"6\" caf\xC3\xA9.PRJ");
+    CHECK(basic->contentId == "sha256:00ff");
+    const auto own = v1Bundle(dir / "Made In V1.sixteen");
+    REQUIRE(own);
+    CHECK(own->file.empty()); // not an import: nothing to import again
+    CHECK_FALSE(v1Bundle(dir / "Native.sixteen"));
+}
+
+TEST_CASE("projects: a v1 bundle's stock source is found by name, the same content first")
+{
+    const auto dir = scratch("v1-source");
+    writeText(dir / "a" / "BASIC.PRJ", "older");
+    writeText(dir / "b" / "Basic.prj", "same");
+    writeText(dir / "c" / "Other.prj", "same");
+    const std::string same = "same";
+    const auto id = base::Sha256::contentId(std::as_bytes(std::span(same.data(), same.size())));
+    const std::vector<StockFile> files {{"BASIC", dir / "a" / "BASIC.PRJ", 0, false},
+                                        {"Basic", dir / "b" / "Basic.prj", 0, false},
+                                        {"Other", dir / "c" / "Other.prj", 0, false}};
+    CHECK(stockSourceOf({"Basic.prj", id}, files) == dir / "b" / "Basic.prj");
+    CHECK(stockSourceOf({"Basic.prj", "sha256:00"}, files) == dir / "a" / "BASIC.PRJ"); // re-saved since: by name
+    CHECK(stockSourceOf({"Basic.prj", ""}, files) == dir / "a" / "BASIC.PRJ");
+    CHECK_FALSE(stockSourceOf({"Missing.prj", id}, files));
+    CHECK_FALSE(stockSourceOf({"", id}, files));
 }

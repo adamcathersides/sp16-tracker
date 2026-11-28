@@ -16,6 +16,7 @@
 #pragma once
 
 #include "base/Limits.h"
+#include "engine/afs/AnalogFilterSlot.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/midi_rt/TxTrack.h"
 #include "engine/mix/Mixer.h"
@@ -32,6 +33,7 @@
 
 namespace model
 {
+struct AfsSettings;
 struct Project;
 struct Track;
 } // namespace model
@@ -73,6 +75,7 @@ struct SceneImage
     std::array<std::uint16_t, base::kPatterns> patternMute {}, patternSolo {};
     model::AssignMode assignMode = model::AssignMode::MasterPlus6;
     std::uint8_t headphoneCue = 0;
+    afs::AfsConfig afs {}; // the analog filter's ACTIVE / INSERT TRACK / INSERT ORDER (the scene's or the project's)
     fxbank::FxSlotState fx {};
 };
 static_assert(std::is_trivially_copyable_v<SceneImage>);
@@ -81,6 +84,9 @@ static_assert(std::is_trivially_copyable_v<SceneImage>);
 // after build()); quirkMask = the project's FX quirk profile.
 std::unique_ptr<SceneImage> buildSceneImage(const model::Project& project, int scene, const fxbank::FxSlotBank& fx,
                                             std::uint32_t quirkMask = 0);
+// The analog filter slot's settings of a scene's AfsSettings (stock DaveSmith*): INSERT TRACK is sendTrack (−1 or a
+// MASTER route = MASTER); INSERT ORDER is the route mode PRE / POST, else the send mode (0 PRE FX, 1 POST FX).
+afs::AfsConfig afsConfigOf(const model::AfsSettings& a) noexcept;
 // One track's part (tests, the track copy / swap operations).
 TrackImage trackImageOf(const model::Track& track) noexcept;
 } // namespace engine::scene

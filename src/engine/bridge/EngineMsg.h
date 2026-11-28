@@ -86,6 +86,8 @@ enum class ControlId : std::uint8_t
     MasterLimiter,    // flag
     Monitor,          // flag
     MainKnob,         // value 0–1023
+    AfsDrive,         // value 0–1023 (the analog filter's DRIVE pot)
+    AfsPing,          // measure the analog filter loop's latency
     FxQuirkProfile,   // value = mask
     FxMeteredSlot,    // value = slot (−1 none)
     FxRestartLfos,    // flag

@@ -30,6 +30,7 @@ class CommandBus;
 
 namespace hal
 {
+class AnalogLoop;
 class KeyBindings;
 class Platform;
 }
@@ -69,6 +70,7 @@ struct AppContext
     const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)
     PowerHost* power = nullptr;            // SCREEN SAVER / AUTO STANDBY / LCD BRIGHTNESS (null: tests)
     PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
+    hal::AnalogLoop* analogLoop = nullptr; // the unit's analog filter board (null: a computer, tests)
     gui::ScreenHost* host = nullptr;
     // The UI's selection (1-based track / scene / pattern as UiState holds them).
     const gui::UiState* state() const;

@@ -7,6 +7,8 @@
 //   engine_16_voices_forkjoin  the same with the dsp helper rendering tracks 9–16 (the parallel gain, or the overhead)
 //   engine_16_master_tempo     16 MASTER TEMPO voices (the stretcher's worst case; the governor holds new notes)
 //   bridge_drain_512           512 parameter messages through the bridge in one block (a burst, e.g. a scene load)
+//   engine_afs_master_loop     engine_empty with the analog filter ACTIVE on MASTER through the loop (FILTER SEND
+//                              and the return present, DRIVE up): the slot's copies, drive and OVER meter (+3 k)
 #include "bench/harness/Bench.h"
 
 #include "dsp/SampleBuffer.h"
@@ -171,6 +173,25 @@ BENCH(bridge_drain_512, 60000)
         for (int i = 0; i < engine::bridge::EngineBridge::kMaxPerBlock; ++i)
             b.setParam(ParamId::TrackVolume, trackScope(i & (base::kTracks - 1)), static_cast<float>((v + i) & 127));
         ++v;
+        e->process(io.io);
+        bench::doNotOptimize(io.bufs[0][3]);
+    });
+}
+
+BENCH(engine_afs_master_loop, 18000)
+{
+    auto e = std::make_unique<Engine>();
+    e->prepare(engine::EngineConfig {});
+    e->analogFilter().setConfig({.active = true, .track = -1});
+    e->analogFilter().setDrive(600);
+    Io io;
+    std::vector<float> ret(N, 0.1f);
+    std::array<const float*, 4> in {io.inL.data(), io.inR.data(), ret.data(), ret.data()};
+    io.io.in = in.data();
+    io.io.numIn = 4;
+    for (int i = 0; i < 8; ++i) // past the switch's dip and the send's fade-in
+        e->process(io.io);
+    state.run([&] {
         e->process(io.io);
         bench::doNotOptimize(io.bufs[0][3]);
     });

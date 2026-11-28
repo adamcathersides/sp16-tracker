@@ -34,6 +34,7 @@
 #include "engine/BlockContext.h"
 #include "engine/EngineEvent.h"
 #include "engine/Topology.h"
+#include "engine/afs/AnalogFilterSlot.h"
 #include "engine/fx/FxSlotBank.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "engine/mix/Mixer.h"
@@ -129,6 +130,11 @@ struct UiFeed
     std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)
     std::uint8_t arrangerRemaining = 0;     // passes left in it, the current one included
     std::uint64_t blocks = 0;               // engine blocks since prepare
+    float afsOver = 0.0f;                   // the analog filter's drive output peak, held (OVER ≥ afs::kOverThreshold)
+    std::int32_t afsLatency = 0;            // the loop's measured latency in frames (0 none, −1 failed)
+    std::uint32_t afsPings = 0;             // measurements finished so far
+    bool afsLoop = false;                   // the send and the return ports are there (else the filter passes through)
+    bool afsLooping = false;                // ACTIVE and the loop in use
     fxbank::FxMeterFeed fx {};              // the metered FX slot's peaks and telemetry (the effect panel's visual)
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
@@ -173,6 +179,7 @@ public:
     mod::LfoStage& lfos() noexcept { return lfos_; }
     mod::MotionPlayer& motion() noexcept { return motion_; }
     mod::Ribbon& ribbon() noexcept { return ribbon_; }
+    afs::AnalogFilterSlot& analogFilter() noexcept { return afs_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
     const fxbank::FxSlotBank& fx() const noexcept { return fx_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
@@ -294,6 +301,9 @@ private:
     mod::Ribbon ribbon_;
     fxbank::FxSlotBank fx_;
     mix::Hooks hooks_ {};
+    afs::AnalogFilterSlot afs_;
+    std::array<afs::AfsConfig, kScenes> afsScenes_ {};
+    bool filterSendPort_ = false; // this period's device has the FilterSend output
     mix::TrackSlots slots_;
     mix::OutputRouterStage outputs_;
     taps::SamplingStage sampling_;

@@ -51,6 +51,9 @@ public:
 
     // ---- audio thread ----
     void setHelperTracks(std::uint32_t mask) noexcept { helper_ = mask & kAllTracks; }
+    // Tracks that render this block even when their source is silent (a cleared block: the analog filter's return
+    // of a track still sounds). Set before process(), every block.
+    void setKeepAlive(std::uint32_t mask) noexcept { keepAlive_ = mask & kAllTracks; }
     std::uint32_t helperTracks() const noexcept { return helper_; }
     // One block of step 9 (b.inputs: the post-limiter input channels; the hooks: FxSlotBank::fillHooks).
     void process(BlockBuffers& b, const Hooks& hooks) noexcept;
@@ -69,5 +72,6 @@ private:
     BlockBuffers* b_ = nullptr;
     const Hooks* hooks_ = nullptr;
     std::array<bool, kTracks> active_ {};
+    std::uint32_t keepAlive_ = 0;
 };
 } // namespace engine::mix

@@ -109,7 +109,18 @@ std::unique_ptr<SceneImage> buildSceneImage(const model::Project& project, int s
     }
     im->assignMode = sc.routing.assignMode;
     im->headphoneCue = clampTo<std::uint8_t>(sc.routing.headphoneSource, 0, UINT8_MAX);
+    im->afs = afsConfigOf(sc.afs ? *sc.afs : project.settings.afs);
     im->fx = fxbank::sceneState(project, s, fx, quirkMask);
     return im;
+}
+afs::AfsConfig afsConfigOf(const model::AfsSettings& a) noexcept
+{
+    afs::AfsConfig c;
+    c.active = a.enabled;
+    const bool master = a.routeMode == model::AfsRouteMode::Master || a.sendTrack < 0 || a.sendTrack >= base::kTracks;
+    c.track = static_cast<std::int8_t>(master ? -1 : a.sendTrack);
+    c.postFx = ! master && (a.routeMode == model::AfsRouteMode::Post ||
+                            (a.routeMode != model::AfsRouteMode::Pre && a.sendMode == 1));
+    return c;
 }
 } // namespace engine::scene

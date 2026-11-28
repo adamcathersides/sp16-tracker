@@ -69,6 +69,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     slots_.attach(&sources_, &fx_, &mixer_);
     outputs_.prepare(fs);
     outputs_.setTopology(config.topology);
+    afs_.prepare(fs);
     sampling_.prepare(fs);
     midi_.prepare(fs);
     framesOut_ = 0;
@@ -124,6 +125,7 @@ void Engine::installScene(const scene::SceneImage& im) noexcept
     switcher_.setSceneBpm(s, im.bpm);
     outputs_.set(mix::RoutingParam::AssignMode, sceneScope, static_cast<float>(im.assignMode));
     outputs_.set(mix::RoutingParam::HeadphoneCue, sceneScope, im.headphoneCue);
+    afsScenes_[static_cast<std::size_t>(s)] = im.afs;
     fxScenes_[static_cast<std::size_t>(s)] = im.fx;
     fxScenes_[static_cast<std::size_t>(s)].scene = static_cast<std::uint8_t>(s);
     installedScenes_ = static_cast<std::uint16_t>(installedScenes_ | 1u << s);
@@ -151,7 +153,10 @@ void Engine::activateScene(int s) noexcept
     for (int t = 0; t < kTracks; ++t) // the outgoing scene's instruments fade (InstrumentSource.h)
         sources_.setInstrument(t, instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)], true);
     if (((installedScenes_ >> s) & 1u) != 0)
+    {
         fx_.applyScene(fxScenes_[static_cast<std::size_t>(s)]);
+        afs_.setConfig(afsScenes_[static_cast<std::size_t>(s)]); // AFS-007: the analog filter's routing per scene
+    }
     outputs_.setScene(s);
     router_.setScene(s); // the new scene's track types, triggers, scales (and the MIDI stage's per-scene values)
 }
@@ -295,6 +300,9 @@ void Engine::process(const AudioIO& io) noexcept
     framesOut_ += io.frames > 0 ? io.frames : 0;
     const int numIn = std::min(io.numIn, kInputs);
     const int numOut = std::min(io.numOut, kOutputs);
+    constexpr int fsPort = 2 * static_cast<int>(OutPort::FilterSend);
+    filterSendPort_ =
+        io.out != nullptr && numOut > fsPort + 1 && io.out[fsPort] != nullptr && io.out[fsPort + 1] != nullptr;
     int done = 0;
     while (done < io.frames)
     {
@@ -367,6 +375,11 @@ void Engine::publishFeed() noexcept
     feedAcc_.arrangerRow = row.row;
     feedAcc_.arrangerRemaining = row.remaining;
     feedAcc_.blocks = ctx_.blockIndex;
+    feedAcc_.afsOver = afs_.overLevel();
+    feedAcc_.afsLatency = afs_.measuredLatency();
+    feedAcc_.afsPings = afs_.pingCount();
+    feedAcc_.afsLoop = afs_.loopAvailable();
+    feedAcc_.afsLooping = afs_.looping();
     fx_.publish(feedAcc_.fx);
     feed_.store(feedAcc_);
     feedAcc_.clip = 0;
@@ -497,6 +510,11 @@ void Engine::stepTracks() noexcept
         src.voice().grantPrimes(stretch_.grantPrimes(src.masterTempoStarts()));
     }
     fx_.fillHooks(hooks_);
+    // The analog filter (step 9 to 13): its ports this block, its track point around that track's inserts.
+    using model::input::kInReturnL, model::input::kInReturnR;
+    afs_.beginBlock(filterSendPort_, b.inputs[kInReturnL], b.inputs[kInReturnR]);
+    afs_.wrapHooks(hooks_);
+    slots_.setKeepAlive(afs_.keepAliveMask());
     slots_.process(b, hooks_);
 }
 
@@ -515,6 +533,7 @@ void Engine::stepMaster() noexcept
     }
     transport_.renderClick(ctx_, b);
     mixer_.processMaster(b, hooks_);
+    afs_.processMaster(b); // MASTER → ANALOG FILTER → MAIN OUT (and the DRIVE gain on the master with ACTIVE off)
 }
 
 void Engine::stepOutputs() noexcept { outputs_.process(*b_, mixer_); }
@@ -523,6 +542,8 @@ void Engine::stepTaps() noexcept
 {
     auto& b = *b_;
     outputs_.output(b);
+    afs_.routeOutputs(b);
+    afs_.endBlock();
     for (int c = 0; c < kOutputs; ++c)
     {
         const float* p = b.port[static_cast<std::size_t>(c)];

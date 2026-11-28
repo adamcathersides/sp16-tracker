@@ -15,7 +15,7 @@ constexpr std::string_view kInsertTrack[] = {"MASTER",   "TRACK 1",  "TRACK 2", 
                                              "TRACK 6",  "TRACK 7",  "TRACK 8",  "TRACK 9",  "TRACK 10", "TRACK 11",
                                              "TRACK 12", "TRACK 13", "TRACK 14", "TRACK 15", "TRACK 16"};
 constexpr std::string_view kInsertOrder[] = {"PRE FX", "POST FX"};
-constexpr std::string_view kProcessor[] = {"MODEL", "EXTERNAL"};
+constexpr std::string_view kProcessor[] = {"EXTERNAL"}; // the analog filter itself (send / return); no digital model
 constexpr std::string_view kSlope[] = {"24 dB", "12 dB"};
 
 int put(char* buf, int n, const char* text) noexcept
@@ -118,7 +118,8 @@ const AfsParam kParams[] = {
     {"afs.active", enumColumn("ACTIVE", kLabels.offOn, Kind::Bool), 0, kOffOn},
     {"afs.insertTrack", enumColumn("INSERT TRACK", kLabels.insertTrack), 0, kInsertTrack},
     {"afs.insertOrder", enumColumn("INSERT ORDER", kLabels.insertOrder), 0, kInsertOrder},
-    {"afs.processor", enumColumn("PROCESSOR", kLabels.processor), 1, kProcessor},
+    {"afs.processor", enumColumn("PROCESSOR", kLabels.processor), 0, kProcessor},
+    {"afs.loop", enumColumn("LOOP", kLabels.offOn, Kind::Bool), 0, kOffOn}, // read only: send and return present
     {"afs.drive", intColumn("DRIVE", 0, 1023, 8, &formatInt), 0, {}},
     {"afs.lpCutoff", intColumn("LP CUTOFF", 0, 1023, 8, &formatLpCutoff), 1023, {}},
     {"afs.resonance", intColumn("RESONANCE", 0, 1023, 8, &formatPercent1023), 0, {}},

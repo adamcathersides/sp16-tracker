@@ -1,7 +1,10 @@
 // The ANALOG FILTER SLOT's values (v1 core/params/catalogue/afs.cpp; AFS-001…012): the v2 parameter catalogue has no
 // afs.* rows yet, so the GUI declares the columns it shows here (labels, ranges, v1's display formats). The app's
 // ParamSource serves these keys (project scope, scope 0) from the analog-filter settings; ParamSource::spec of an
-// afs.* key should return afsColumn(key). Defaults are v1's.
+// afs.* key should return afsColumn(key). Defaults are v1's. The filter is analog only: PROCESSOR has one value,
+// EXTERNAL (the send / return loop); afs.loop (read only) says whether the loop's ports are there. LP CUTOFF and
+// RESONANCE are pots on the analog board that nothing reads (kept for the knob labels); SLOPE, ENV and LFO AMOUNT
+// belonged to v1's digital model and are not offered.
 #pragma once
 
 #include "gui/core/ColumnSpec.h"

@@ -21,6 +21,7 @@ constexpr int kDesktopPairs = 4;
 EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map)
 {
     const bool unit = map == ChannelMap::UnitCodecs;
+    unit_ = unit;
     pairs_ = std::clamp(outputChannels / 2, 1, unit ? static_cast<int>(std::size(kPairs)) : kDesktopPairs);
     // The unit: LINE IN L/R, then the analog filter's return L/R (model/InputCodes.h kInReturnL/R).
     inputs_ = std::clamp(inputChannels, 0, unit ? model::input::kInReturnR + 1 : model::input::kInLineR + 1);
@@ -83,6 +84,25 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     // A mono device: MAIN L only; the right side goes nowhere.
     for (int c = 0; c < std::min(inputs_, static_cast<int>(io.inputs.size())); ++c)
         in_[static_cast<std::size_t>(c)] = io.inputs[static_cast<std::size_t>(c)];
+    // The desktop's analog filter loop: FILTER SEND on its device pair (replacing a fixed pair there), the return from
+    // its input pair (engine inputs kInReturnL/R). Both or neither: the engine runs the loop only with both.
+    const int sendPair = sendPair_.load(std::memory_order_relaxed);
+    const int returnPair = returnPair_.load(std::memory_order_relaxed);
+    const int devIn = static_cast<int>(io.inputs.size());
+    int loopFirst = -1;
+    if (sendPair > 0 && returnPair > 0 && 2 * sendPair <= devOut && 2 * returnPair <= devIn)
+    {
+        loopFirst = 2 * (sendPair - 1);
+        for (int k = 0; k < pairs_; ++k)
+            if (2 * k == loopFirst)
+                out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]))] =
+                    out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]) + 1)] = nullptr;
+        constexpr int fs = 2 * static_cast<int>(engine::OutPort::FilterSend);
+        out_[fs] = io.outputs[static_cast<std::size_t>(loopFirst)];
+        out_[fs + 1] = io.outputs[static_cast<std::size_t>(loopFirst + 1)];
+        in_[model::input::kInReturnL] = io.inputs[static_cast<std::size_t>(2 * (returnPair - 1))];
+        in_[model::input::kInReturnR] = io.inputs[static_cast<std::size_t>(2 * (returnPair - 1) + 1)];
+    }
     if (secondaries != nullptr)
         secondaries->collectInputs(in_.data(), engine::Engine::kInputs);
     engine::AudioIO e;
@@ -95,8 +115,12 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     engine_->process(e);
     if (secondaries != nullptr)
         secondaries->endPeriod(out_.data(), engine::Engine::kOutputs, io.frames);
-    // Device channels beyond the mapped pairs are silent.
+    // Device channels beyond the mapped pairs are silent (the desktop's send pair is the engine's).
     for (int c = 2 * pairs_; c < devOut; ++c)
-        std::fill(io.outputs[static_cast<std::size_t>(c)], io.outputs[static_cast<std::size_t>(c)] + io.frames, 0.0f);
+        if (c != loopFirst && c != loopFirst + 1)
+        {
+            float* out = io.outputs[static_cast<std::size_t>(c)];
+            std::fill(out, out + io.frames, 0.0f);
+        }
 }
 } // namespace app

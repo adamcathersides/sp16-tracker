@@ -437,7 +437,7 @@ public:
             dl.text(716, cy, Align::Left, TextStyleId::Body, disabled ? p.text3 : p.text2, r.modified);
             scenes_.format("%d", r.scenes);
             dl.text(956, cy, Align::Left, TextStyleId::Body, disabled ? p.text3 : p.text2, scenes_.view());
-            if (r.external)
+            if (r.external || r.v1)
             {
                 const std::string_view badge =
                     r.location.empty() ? std::string_view("USB") : std::string_view(r.location);
@@ -567,9 +567,13 @@ private:
     {
         auto& shell = *shell_;
         auto& src = projectSource(shell_);
-        std::vector<std::string> lines{entry.foreign ? "Import " + entry.name + " from " + entry.location
-                                                           + " as a new project?"
-                                                     : "Open " + entry.name + "?"};
+        std::vector<std::string> lines;
+        if (entry.v1)
+            lines = {entry.name + " was saved by freesp16 v1.", "Import its stock project again as a new project?",
+                     "Changes made in v1 are not carried over."};
+        else
+            lines = {entry.foreign ? "Import " + entry.name + " from " + entry.location + " as a new project?"
+                                   : "Open " + entry.name + "?"};
         if (src.dirty())
             lines.push_back("Unsaved changes to " + src.currentName() + " will be lost.");
         message(shell, src.dirty() ? glyph::Kind::Caution : glyph::Kind::Info, "OPEN", std::move(lines),

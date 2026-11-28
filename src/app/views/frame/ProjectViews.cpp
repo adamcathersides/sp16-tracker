@@ -1,10 +1,12 @@
 // PROJECT / OPEN / DELETE (PRJ-001…061): the screens' ProjectSource over app::Document (the open document: open,
 // save, save as, create) and domain::projects (the projects folder: list, rename, duplicate, delete into the trash).
 // SAVE AS PACKAGE writes <name>.tpkg next to the bundles (domain/Packages); OPEN lists those packages too and imports
-// one as a new project (its samples into Samples/[Imported]/<name>/), and the stock .prj / .tpkg files of the removable
-// volumes (a stick from the stock firmware): OPEN imports a .prj as a new project, its samples used where they are. Every job finishes at once (the bundles open and save synchronously on the message thread); the screens handle
-// completions that run inside the call. Without a document (tests, a tool) the "project" view is not registered and
-// the screens show their unavailable state.
+// one as a new project (its samples into Samples/[Imported]/<name>/), and the stock .prj / .tpkg files of the unit's
+// stock disk (INTERNAL), the removable volumes (a stick from the stock firmware) and the projects folder: OPEN imports
+// a .prj as a new project, its samples used where they are. A freesp16 v1 bundle (V1 badge) opens by importing its
+// stock source again. Every job finishes at once (the bundles open and save synchronously on the message thread); the
+// screens handle completions that run inside the call. Without a document (tests, a tool) the "project" view is not
+// registered and the screens show their unavailable state.
 #include "app/Document.h"
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
@@ -61,11 +63,16 @@ public:
             e.modifiedKey = info.modifiedSeconds;
             e.scenes = info.scenesWithContent;
             e.path = info.path.string();
+            if (info.v1)
+            {
+                e.v1 = true;
+                e.location = "V1";
+            }
             out.push_back(std::move(e));
         }
         for (auto& pkg : packages(now)) // SAVE AS PACKAGE files: OPEN imports one as a new project
             out.push_back(std::move(pkg));
-        for (auto& stock : stockOnVolumes(now)) // a stock USB stick's projects and packages (PRJ-060)
+        for (auto& stock : stockOnVolumes(now)) // the stock disk's and sticks' projects and packages (PRJ-060)
             out.push_back(std::move(stock));
         if (sort == ProjectSort::Modified)
             std::stable_sort(out.begin(), out.end(),
@@ -102,9 +109,11 @@ public:
     void open(const ProjectEntry& entry, std::function<void(float)> progress,
               std::function<void(bool, std::string, std::vector<std::string>)> done) override
     {
-        if (entry.foreign && fs::path(entry.path).extension() == sp::kPackageExtension)
+        if (entry.v1)
+            return openV1(entry, std::move(progress), std::move(done));
+        if (entry.foreign && pj::extensionIs(entry.path, sp::kPackageExtension))
             return openPackage(entry, std::move(progress), std::move(done));
-        if (entry.foreign && fs::path(entry.path).extension() == ".prj")
+        if (entry.foreign && pj::extensionIs(entry.path, ".prj"))
             return openStock(entry, std::move(progress), std::move(done));
         const fs::path path = entry.path.empty() ? pj::bundleFor(doc_.projectsDir(), entry.name) : fs::path(entry.path);
         std::error_code ec;
@@ -227,10 +236,14 @@ public:
     std::uint32_t revision() const override { return revision_; }
 
 private:
-    // The .tpkg files in the projects folder (manual A p.74: packages are listed with the projects).
+    // The .tpkg files in the projects folder (manual A p.74: packages are listed with the projects), and the stock .prj
+    // files copied there.
     std::vector<ProjectEntry> packages(std::int64_t now) const
     {
-        return filesIn(doc_.projectsDir(), sp::kPackageExtension, now);
+        auto out = filesIn(doc_.projectsDir(), sp::kPackageExtension, now);
+        for (auto& prj : filesIn(doc_.projectsDir(), ".prj", now))
+            out.push_back(std::move(prj));
+        return out;
     }
     // <data>: $Lib, where Samples/ is (the stock disk layout: Samples/[Imported]/… for packages and scene files).
     fs::path dataRoot() const
@@ -255,7 +268,7 @@ private:
         for (fs::directory_iterator it(folder, ec), end; ! ec && it != end; it.increment(ec))
         {
             const auto& p = it->path();
-            if (p.extension() != extension || ! it->is_regular_file(ec) || p.filename().string()[0] == '.')
+            if (! pj::extensionIs(p, extension) || ! it->is_regular_file(ec) || p.filename().string()[0] == '.')
                 continue;
             ProjectEntry e;
             e.name = p.stem().string();
@@ -273,16 +286,25 @@ private:
         return out;
     }
 
-    // The stock files on the removable volumes, as reference entries with the volume's badge.
+    // The volumes that can hold stock projects: the unit's stock disk (INTERNAL, the eMMC the stock firmware saves to:
+    // PIONEER DJ SAMPLER/Projects) and the removable volumes.
+    std::vector<hal::Volume> stockVolumes() const
+    {
+        std::vector<hal::Volume> out;
+        if (context_.platform == nullptr)
+            return out;
+        for (auto& v : context_.platform->storage().volumes())
+            if ((v.removable || v.id == "internal") && ! v.mountPoint.empty())
+                out.push_back(std::move(v));
+        return out;
+    }
+
+    // The stock files on the stock disk and the removable volumes, as reference entries with the volume's badge.
     std::vector<ProjectEntry> stockOnVolumes(std::int64_t now) const
     {
         std::vector<ProjectEntry> out;
-        if (context_.platform == nullptr)
-            return out;
-        for (const auto& v : context_.platform->storage().volumes())
+        for (const auto& v : stockVolumes())
         {
-            if (! v.removable || v.mountPoint.empty())
-                continue;
             for (const auto& f : pj::stockFiles(v.mountPoint))
             {
                 ProjectEntry e;
@@ -291,8 +313,8 @@ private:
                 e.modified = pj::modifiedText(f.modifiedSeconds, now);
                 e.path = f.path.string();
                 e.foreign = true;
-                e.external = true;
-                e.location = v.label.empty() ? std::string("USB") : v.label;
+                e.external = v.removable;
+                e.location = v.label.empty() ? std::string(v.removable ? "USB" : "INTERNAL") : v.label;
                 out.push_back(std::move(e));
             }
         }
@@ -326,6 +348,36 @@ private:
         if (! im)
             return done(false, im.error().message, {});
         done(true, {}, missingSamples());
+    }
+
+    // OPEN of a freesp16 v1 bundle: v2 cannot read v1's format, so the stock project it was imported from (by name and
+    // content, on the stock disk, a stick or in the projects folder) is imported again as a new project.
+    void openV1(const ProjectEntry& entry, std::function<void(float)> progress,
+                std::function<void(bool, std::string, std::vector<std::string>)> done)
+    {
+        const auto v1 = pj::v1Bundle(entry.path);
+        if (! v1 || v1->file.empty())
+            return done(false,
+                        entry.name + " was saved by freesp16 v1, which this version cannot open. In v1, export it as "
+                                     "a stock project (PROJECT EXPORT .PRJ) and open that.",
+                        {});
+        std::vector<pj::StockFile> files;
+        for (const auto& v : stockVolumes())
+            for (auto& f : pj::stockFiles(v.mountPoint))
+                files.push_back(std::move(f));
+        for (const auto& prj : filesIn(doc_.projectsDir(), ".prj", 0))
+            files.push_back({prj.name, prj.path, 0, false});
+        const auto source = pj::stockSourceOf(*v1, files);
+        if (! source)
+            return done(false,
+                        entry.name + " was saved by freesp16 v1, which this version cannot open, and its stock "
+                                     "project " + v1->file + " is not on INTERNAL or a USB stick.",
+                        {});
+        auto stock = entry;
+        stock.path = source->string();
+        stock.v1 = false;
+        stock.foreign = true;
+        openStock(stock, std::move(progress), std::move(done));
     }
 
     // OPEN of a package: its samples to <data>/Samples/[Imported]/<name>/, its project into a new bundle

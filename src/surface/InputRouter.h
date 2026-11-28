@@ -8,7 +8,8 @@
 //                   goes to the shell only
 //   4. surface      pads and pad-mode keys → PadModes; SCENE / PATTERN / step / BAR keys → StepKeys; PLAY / STOP /
 //                   REC, TAP, NUDGE, ERASE, UNDO / REDO, the touch strip (MODE, HOLD, the strip), MAIN VOLUME →
-//                   domain::Performer; the knob encoders are accelerated
+//                   domain::Performer; the ANALOG FILTER section (ACTIVE and its pots) → analogFilter;
+//                   the knob encoders are accelerated
 //                   (Encoders, the hardware panel's only) and passed on with the scaled detents
 //   5. shell        everything else (navigation, BACK / HOME, the rotary, touch, jump keys) → ShellPort::forward
 //
@@ -55,6 +56,8 @@ struct LampFeed
     bool playing = false;
     int playStep = -1;      // 0-based step of the current pattern, −1 = not playing
     double beatPhase = 0.0; // 0…1 within the beat
+    bool afsActive = false; // the analog filter's ACTIVE (red)
+    bool afsOver = false;   // its OVER (amber): the drive output above +5.1 dBFS
 };
 
 class InputRouter
@@ -74,6 +77,8 @@ public:
 
     // One line per decision (emulator traces), e.g. "SURFACE chord shift+scene -> sceneManager (freesp16)".
     std::function<void(const std::string&)> log;
+    // The analog filter's controls (ACTIVE, DRIVE, LP CUTOFF, RESONANCE, HP CUTOFF): the app writes the afs.* values.
+    std::function<void(const hal::ControlEvent&)> analogFilter;
 
     bool shift() const noexcept { return shift_; }
     const PadModes& pads() const noexcept { return pads_; }

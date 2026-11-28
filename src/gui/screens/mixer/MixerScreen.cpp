@@ -8,8 +8,9 @@
 // the selected track, 4–6 (HEADPHONES, SEND, MASTER) are global (separator before column 4). MUTE/SOLO toggle per
 // strip; a drag on a strip's meter moves its fader (UID-561, UI-209).
 // ANALOG FILTER SETTING (UID-556/557): a SettingPopup over the afs.* values (gui/screens/mixer/Afs.h) — INSERT
-// TRACK, INSERT ORDER (disabled while INSERT TRACK = MASTER), ACTIVE, PROCESSOR (EXTERNAL opens `mixer.afs`), DRIVE,
-// LP CUTOFF, RESONANCE, HP CUTOFF. FX MODE is routing.fxMode; the bus effects' names come from the "mixer" view.
+// TRACK, INSERT ORDER (disabled while INSERT TRACK = MASTER), ACTIVE, PROCESSOR (EXTERNAL, the analog filter: opens
+// `mixer.afs`), DRIVE, HP CUTOFF (LP CUTOFF and RESONANCE are the analog board's own pots). FX MODE is
+// routing.fxMode; the bus effects' names come from the "mixer" view.
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -363,14 +364,13 @@ private:
         }
     }
 
-    // ANALOG FILTER SETTING (mixer.md "Popups"; UID-556/557): enum rows carry the labels, DRIVE … HP CUTOFF are
+    // ANALOG FILTER SETTING (mixer.md "Popups"; UID-556/557): enum rows carry the labels, DRIVE and HP CUTOFF are
     // numeric rows stepped by their columns. Each confirmed row is written through the host's values (project scope);
-    // PROCESSOR › EXTERNAL opens the PROCESSOR page (`mixer.afs`, AFS-005).
+    // PROCESSOR › EXTERNAL opens the loop's page (`mixer.afs`, AFS-005).
     void analogFilterPopup()
     {
         static constexpr std::string_view kRows[] = {"afs.insertTrack", "afs.insertOrder", "afs.active",
-                                                     "afs.processor",   "afs.drive",       "afs.lpCutoff",
-                                                     "afs.resonance",   "afs.hpCutoff"};
+                                                     "afs.processor",   "afs.drive",       "afs.hpCutoff"};
         SettingRequest req;
         req.title = "ANALOG FILTER SETTING";
         const bool master = insertTrack() == 0;
@@ -400,8 +400,8 @@ private:
             const auto* p = afsParam(kRows[row]);
             const bool numeric = p->labels.empty();
             host_->values().set(kRows[row], 0, numeric ? value : p->column.minValue + static_cast<float>(option));
-            if (kRows[row] == std::string_view("afs.processor") && option == 1)
-                host_->open("mixer.afs"); // the external loop's page (AFS-005)
+            if (kRows[row] == std::string_view("afs.processor"))
+                host_->open("mixer.afs"); // the loop's page: its ports and latency (AFS-005)
         };
         host_->showSetting(std::move(req));
     }
