@@ -40,7 +40,10 @@ app_module(gui
         widgets/ParamColumn.cpp
         widgets/RailItem.cpp
         widgets/ScaleMap.cpp
+        widgets/Segmented.cpp
         widgets/StatusRow.cpp
+        widgets/StepGrid.cpp
+        widgets/StepRuler.cpp
         widgets/TrackTile.cpp
         widgets/WaveformEditor.cpp
         ${APP_GUI_SCREENS}
