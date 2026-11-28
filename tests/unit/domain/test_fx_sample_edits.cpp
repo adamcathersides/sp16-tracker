@@ -77,3 +77,39 @@ TEST_CASE("domain: a sample load and unload are one undo step each", "[domain]")
     CHECK(bus.project().samples.empty());
     CHECK(bus.project().scenes[0].tracks[1].slices.gridCount == 4);
 }
+
+TEST_CASE("domain: an edited sample keeps the region; DISCARD restores playback and slices", "[domain]")
+{
+    edit::CommandBus bus;
+    auto& tr = const_cast<model::Project&>(bus.project()).scenes[2].tracks[4];
+    tr.playback.sample = "old";
+    tr.playback.start = 100;
+    tr.playback.length = 500;
+    tr.playback.loopStart = 150;
+    tr.slices.gridCount = 8;
+    const auto playback = tr.playback;
+    const auto slices = tr.slices;
+
+    domain::SampleLoad load;
+    load.ref = {"new", "$Lib/Recordings/x.wav", "x", {}};
+    load.frames = 400; // shorter: the region is clamped
+    load.keepRegion = true;
+    REQUIRE(domain::assignSample(bus, 2, 4, load));
+    CHECK(tr.playback.sample == "new");
+    CHECK(tr.playback.start == 100);
+    CHECK(tr.playback.length == 300);
+    CHECK(tr.playback.loopStart == 150);
+    CHECK(tr.slices.gridCount == 8);
+
+    load.ref.id = "take";
+    load.keepRegion = false;
+    load.resetSlices = true;
+    REQUIRE(domain::assignSample(bus, 2, 4, load));
+    CHECK(tr.slices.gridCount == 16);
+    REQUIRE(domain::restoreSample(bus, 2, 4, playback, slices, "DISCARD RECORDING"));
+    CHECK(tr.playback == playback);
+    CHECK(tr.slices == slices);
+    CHECK_FALSE(domain::restoreSample(bus, 2, 4, playback, slices, "DISCARD RECORDING"));
+    REQUIRE(bus.undo());
+    CHECK(tr.playback.sample == "take");
+}
