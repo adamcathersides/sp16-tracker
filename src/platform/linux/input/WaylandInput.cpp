@@ -83,26 +83,29 @@ struct WaylandInput::Impl
     // ---- keyboard ----
     void key(std::uint32_t key, bool down, std::int64_t t)
     {
-        if (keymap == nullptr || key >= held.size())
+        if (key >= held.size())
+            return;
+        if (! down) // the code the key went down with (the layout may have changed since)
+        {
+            if (held[key] != 0)
+            {
+                keyMap.key(held[key], mods, false, false, t, events);
+                held[key] = 0;
+            }
+            repeater.release(static_cast<int>(key));
+            return;
+        }
+        if (keymap == nullptr)
             return;
         const xkb_keycode_t kc = key + 8; // evdev → xkb
         const int code = codeForKey(keymap, state, kc);
         if (code == 0)
             return;
-        if (down)
-        {
-            const bool repeat = held[key] != 0;
-            held[key] = code;
-            keyMap.key(code, mods, true, repeat, t, events);
-            if (xkb_keymap_key_repeats(keymap, kc) != 0)
-                repeater.press(static_cast<int>(key), t);
-        }
-        else if (held[key] != 0)
-        {
-            keyMap.key(held[key], mods, false, false, t, events);
-            held[key] = 0;
-            repeater.release(static_cast<int>(key));
-        }
+        const bool repeat = held[key] != 0;
+        held[key] = code;
+        keyMap.key(code, mods, true, repeat, t, events);
+        if (xkb_keymap_key_repeats(keymap, kc) != 0)
+            repeater.press(static_cast<int>(key), t);
     }
 
     void modifiers(unsigned now, std::int64_t t)
