@@ -6,4 +6,9 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     registerHome(screens, bodies);
 }
+
+void registerPopups(PopupRegistry& popups)
+{
+    (void) popups;
+}
 } // namespace gui::screens

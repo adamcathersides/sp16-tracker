@@ -31,6 +31,7 @@ struct ShellConfig
 {
     const ScreenRegistry* screens = nullptr; // required
     const BodyRegistry* bodies = nullptr;    // required
+    const PopupRegistry* popups = nullptr;   // the ids open() presents as popups (null: none)
     ParamSource* values = nullptr;           // required
     TextMeasure measure {};
     std::function<void(const std::string&)> log {}; // one line per navigation / input (emulator traces)
@@ -63,6 +64,7 @@ public:
     void home() override;
     void selectTrack(int track1Based) override;
     void bindStrip(const StripSpec*) override;
+    using ScreenHost::showToast;
     void showToast(std::string_view text) override;
     void dragColumn(int column0) override;
     bool command(const UiCommand& c) override { return commands_ && commands_(c); }
