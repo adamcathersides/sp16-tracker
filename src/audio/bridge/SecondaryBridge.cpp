@@ -581,6 +581,8 @@ void SecondaryBridge::publish() noexcept
         s.outputLatencyMs = (playTarget_ + 0.5 * tableOut_.taps()) / config_.masterRate * 1000.0;
     s.deviceRate = config_.deviceRate;
     s.masterPeriods = periods_;
+    s.faded = s.state == BridgeState::Quiet ||
+              (s.state == BridgeState::Lost && (! hasCapture_ || (! capEnv_.ramping() && capEnv_.gain() == 0.0f)));
     stats_.store(s);
 }
 } // namespace audio::bridge

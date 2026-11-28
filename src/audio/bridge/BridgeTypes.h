@@ -80,5 +80,6 @@ struct BridgeStats
     double outputLatencyMs = 0.0; // ring + converter; the device manager adds the device's queue (LATENCY out)
     double deviceRate = 0.0;
     std::uint64_t masterPeriods = 0;
+    bool faded = false;           // Lost or Quiet and silent: the master no longer needs it (it may be retired)
 };
 } // namespace audio::bridge

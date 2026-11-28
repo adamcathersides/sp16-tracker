@@ -1,0 +1,264 @@
+#include "audio/DeviceManager.h"
+
+#include <algorithm>
+
+namespace audio
+{
+DeviceManager::DeviceManager(hal::AudioSystem& system, bridge::BridgeSet& master, Clock clock)
+    : system_(system), master_set_(master), clock_(std::move(clock))
+{
+}
+
+DeviceManager::~DeviceManager()
+{
+    for (auto& [id, e] : devices_)
+    {
+        if (e.bridge != nullptr)
+            master_set_.detach(e.bridge.get());
+        if (e.device != nullptr)
+            e.device->stop();
+    }
+}
+
+void DeviceManager::setWanted(std::vector<std::string> ids, std::string current)
+{
+    wanted_ = std::move(ids);
+    const bool currentChanged = current != current_;
+    current_ = std::move(current);
+    if (currentChanged)
+        for (auto& [id, e] : devices_)
+            if (e.bridge != nullptr && e.state == DeviceState::Running)
+                e.bridge->setRoute(routeOf(e));
+}
+
+void DeviceManager::setUsbInputMask(std::uint64_t mask)
+{
+    if (mask == usbMask_)
+        return;
+    usbMask_ = mask;
+    for (auto& [id, e] : devices_)
+        if (e.bridge != nullptr && e.state == DeviceState::Running)
+            e.bridge->setRoute(routeOf(e));
+}
+
+bool DeviceManager::wanted(const std::string& id) const
+{
+    return std::find(wanted_.begin(), wanted_.end(), id) != wanted_.end();
+}
+
+bridge::BridgeRoute DeviceManager::routeOf(const Entry& e) const
+{
+    const auto& f = e.device->format();
+    return routing_.routeFor(e.info.id, e.info.id == current_, usbMask_, f.inputChannels, f.outputChannels);
+}
+
+void DeviceManager::reconcile(std::int64_t now)
+{
+    lastReconcileNs_ = now;
+    reconciled_ = true;
+    auto listed = system_.list();
+    for (auto& [id, e] : devices_)
+        e.present = false;
+    for (auto& info : listed)
+    {
+        if (info.kind != hal::AudioDeviceKind::Usb || ! info.present)
+            continue;
+        auto& e = devices_[info.id];
+        const bool was = e.state != DeviceState::Absent;
+        e.info = std::move(info);
+        e.present = true;
+        if (! was)
+        {
+            e.state = DeviceState::Present;
+            e.failedRate = 0.0;
+            events_.push_back({DeviceEvent::Kind::Connected, e.info.id, {}});
+        }
+    }
+    for (auto& [id, e] : devices_)
+        if (! e.present && (e.state == DeviceState::Present || e.state == DeviceState::Opening))
+        {
+            e.state = DeviceState::Absent;
+            events_.push_back({DeviceEvent::Kind::Disconnected, id, {}});
+        }
+}
+
+void DeviceManager::tryOpen(Entry& e, std::int64_t now)
+{
+    if (e.attempted && now - e.lastAttemptNs < kHoldOffNs)
+        return; // one reconfiguration of a device per 4 s
+    e.state = DeviceState::Opening;
+    e.attempted = true;
+    e.lastAttemptNs = now;
+    EndpointPolicy p = policy_;
+    p.excludeRate = e.failedRate;
+    auto endpoint = chooseEndpoint(e.info, p);
+    if (! endpoint && e.failedRate > 0.0) // every other rate is gone too: try the failed one again
+        endpoint = chooseEndpoint(e.info, policy_);
+    if (! endpoint)
+    {
+        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, "The device offers no usable sample rate"});
+        e.state = DeviceState::Present;
+        return;
+    }
+    auto opened = system_.open(endpoint->request);
+    if (! opened)
+    {
+        e.failedRate = endpoint->request.rate;
+        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, opened.error().message});
+        e.state = DeviceState::Present;
+        return;
+    }
+    e.device = std::move(opened.value());
+    const auto& f = e.device->format();
+    bridge::BridgeConfig cfg;
+    cfg.masterRate = master_.rate;
+    cfg.masterPeriod = master_.period;
+    cfg.deviceRate = f.rate;
+    cfg.devicePeriod = f.periodFrames;
+    cfg.deviceInputs = f.inputChannels;
+    cfg.deviceOutputs = f.outputChannels;
+    cfg.quality = master_.quality;
+    if (const auto s = ppm_.find(e.info.id); s != ppm_.end())
+    {
+        cfg.seeded = true;
+        cfg.seedPpm = s->second;
+    }
+    e.bridge = std::make_unique<bridge::SecondaryBridge>();
+    e.bridge->prepare(cfg);
+    e.bridge->setRoute(routeOf(e));
+    if (auto started = e.device->start(*e.bridge); ! started)
+    {
+        e.failedRate = endpoint->request.rate;
+        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, started.error().message});
+        e.device.reset();
+        e.bridge.reset();
+        e.state = DeviceState::Present;
+        return;
+    }
+    if (! master_set_.attach(e.bridge.get()))
+    {
+        e.device->stop();
+        e.device.reset();
+        e.bridge.reset();
+        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, "Too many audio interfaces"});
+        e.state = DeviceState::Present;
+        return;
+    }
+    e.failedRate = 0.0;
+    e.detached = false;
+    e.state = DeviceState::Running;
+    events_.push_back({DeviceEvent::Kind::Running, e.info.id, {}});
+}
+
+void DeviceManager::beginRetire(Entry& e)
+{
+    if (e.bridge == nullptr || e.detached)
+        return;
+    ppm_[e.info.id] = e.bridge->stats().ppm;
+    master_set_.detach(e.bridge.get());
+    e.detached = true;
+    e.detachedAt = master_set_.masterPeriods();
+}
+
+void DeviceManager::finishRetire(Entry& e)
+{
+    if (e.device != nullptr)
+        e.device->stop(); // a lost device's thread has already left; otherwise this joins it
+    e.device.reset();
+    e.bridge.reset();
+    e.detached = false;
+    e.state = e.present ? DeviceState::Present : DeviceState::Absent;
+}
+
+void DeviceManager::poll()
+{
+    const std::int64_t now = clock_();
+    const auto change = system_.changeCount();
+    if (! reconciled_ || change != lastChange_ || now - lastReconcileNs_ >= kReconcileNs)
+    {
+        lastChange_ = change;
+        reconcile(now);
+    }
+    for (auto& [id, e] : devices_)
+    {
+        switch (e.state)
+        {
+            case DeviceState::Absent: break;
+            case DeviceState::Present:
+            case DeviceState::Opening:
+                if (e.present && wanted(id))
+                    tryOpen(e, now);
+                break;
+            case DeviceState::Running:
+                if (e.device->lost() || e.bridge->lost() || ! e.present)
+                {
+                    e.bridge->markLost();
+                    e.state = DeviceState::Lost;
+                    e.lastAttemptNs = now; // a re-plug waits out the hold-off too
+                    events_.push_back({DeviceEvent::Kind::Disconnected, id, {}});
+                }
+                else if (! wanted(id))
+                {
+                    e.bridge->requestStop();
+                    e.state = DeviceState::Retiring;
+                }
+                break;
+            case DeviceState::Lost:
+            case DeviceState::Retiring:
+            {
+                // Out of the master's set once faded (Lost: inputs absent; stop: Quiet), then two periods of grace.
+                if (! e.detached && e.bridge->stats().faded)
+                    beginRetire(e);
+                if (e.detached && master_set_.masterPeriods() >= e.detachedAt + 2)
+                    finishRetire(e);
+                break;
+            }
+        }
+    }
+}
+
+std::vector<DeviceEvent> DeviceManager::takeEvents()
+{
+    std::vector<DeviceEvent> out;
+    out.swap(events_);
+    return out;
+}
+
+std::vector<DeviceStatus> DeviceManager::status() const
+{
+    std::vector<DeviceStatus> out;
+    for (const auto& [id, e] : devices_)
+    {
+        if (e.state == DeviceState::Absent)
+            continue;
+        DeviceStatus s;
+        s.id = id;
+        s.name = e.info.name;
+        s.state = e.state;
+        if (e.device != nullptr)
+        {
+            const auto& f = e.device->format();
+            s.rate = f.rate;
+            s.inputs = f.inputChannels;
+            s.outputs = f.outputChannels;
+        }
+        if (e.bridge != nullptr)
+        {
+            s.bridge = e.bridge->stats();
+            if (e.device != nullptr && s.rate > 0.0) // LATENCY out adds the device's own queue
+            {
+                const auto& f = e.device->format();
+                s.bridge.outputLatencyMs += 1000.0 * f.periodFrames * f.periods / s.rate;
+            }
+        }
+        out.push_back(std::move(s));
+    }
+    return out;
+}
+
+double DeviceManager::storedPpm(const std::string& id) const
+{
+    const auto s = ppm_.find(id);
+    return s != ppm_.end() ? s->second : 0.0;
+}
+} // namespace audio
