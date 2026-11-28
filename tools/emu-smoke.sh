@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Boots the unit build (tools/unit-build.sh first) for a few seconds under qemu-arm in the toolchain container with the
+# djs1000-emulator's hardware shim (its SP-16 profile) preloaded: the codec PCMs, the panel's SPI link and its deck
+# link stand in for the board. It turns an encoder, taps USB STOP and hits pad 4 through the deck link, then checks the
+# log: the panel link answers, the controls arrive, the audio loop ran without xruns and the app quit cleanly.
+# No frame buffer exists under the shim (it emulates an X display), so no render surface is checked.
+#
+#   tools/emu-smoke.sh <djs1000-emulator checkout> [seconds] [toolchain image]
+#
+# The emulator checkout is mounted read-only; only its shim/djsdev.c is compiled (against the sysroot's glibc 2.13).
+# No firmware is needed. The log is build/emu-smoke/run.log.
+set -euo pipefail
+emu=$(cd "${1:?usage: tools/emu-smoke.sh <djs1000-emulator checkout> [seconds] [image]}" && pwd)
+secs=${2:-9}
+image=${3:-sp16-toolchain:v2-gcc13}
+root=$(cd "$(dirname "$0")/.." && pwd)
+test -x "$root/build/unit-armel/src/app/freesp16" || { echo "no unit build: run tools/unit-build.sh first" >&2; exit 1; }
+test -f "$emu/shim/djsdev.c" || { echo "no shim/djsdev.c in $emu" >&2; exit 1; }
+out="$root/build/emu-smoke"
+mkdir -p "$out"
+docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs" -e HOST_UID="$(id -u)" \
+  -e HOST_GID="$(id -g)" "$image" bash -ec '
+  trap "chown -R \$HOST_UID:\$HOST_GID /out" EXIT
+  SYS=/opt/sp16/sysroot; L=$SYS/lib/arm-linux-gnueabi
+  arm-linux-gnueabi-gcc -O2 -fPIC -shared -nostdlib -DDJSDEV_SP16=1 -mfloat-abi=softfp -marm -o /out/libdjsdev.so \
+    /emu/shim/djsdev.c "$L/libdl.so.2" "$L/libc.so.6" "$L/libpthread.so.0"
+  mkdir -p /root/data /mnt/emmc /media/usb1
+  (
+    sleep 4
+    exec 3<>/dev/tcp/127.0.0.1/7310
+    for c in "enc 0 3" "tap 5 6" "pad 3 900 400" "pad 3 0 0"; do printf "%s\n" "$c" >&3; sleep 0.4; done
+  ) &
+  cd /tmp
+  qemu-arm -L $SYS -E LD_PRELOAD=/out/libdjsdev.so /w/build/unit-armel/src/app/freesp16 --run_seconds="$SECS" \
+    --log_level=debug >/out/run.log 2>&1 || echo "exit status $?" >>/out/run.log'
+log="$out/run.log"
+status=0
+check() { if grep -qE "$2" "$log"; then echo "ok    $1"; else echo "FAIL  $1"; status=1; fi; }
+check "the panel link answers"          '/dev/subucom_spi0.1: reply #1'
+check "the codec PCMs open"             'snd_pcm_open\(hw:ak4458audio,0, playback\) -> null = 0'
+check "an encoder turns"                'input: turn sel 3'
+check "USB STOP is pressed"             'input: press usb.stop'
+check "pad 4 is hit"                    'input: press pad.4 [0-9]+'
+check "pad 4 is released"               'input: release pad.4'
+check "the audio loop ran, no xruns"    'audio: stopped after [1-9][0-9]* periods, 0 xruns'
+check "the app quits cleanly"           'app: quit \(done\)'
+grep -q '^exit status' "$log" && { echo "FAIL  $(grep '^exit status' "$log")"; status=1; }
+exit $status
