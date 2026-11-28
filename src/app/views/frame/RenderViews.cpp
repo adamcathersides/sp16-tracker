@@ -1,8 +1,9 @@
 // RENDER AUDIO (REN-001…021): the screen's RenderHost over domain::render. A batch is one job per target (MIX first,
 // then the tracks in number order), each rendered on its own offline engine from a copy of the project and the
 // document's decoded samples, a few milliseconds of blocks per UI frame (the frame hook), then written as WAV into
-// <library>/RenderedAudio through the store's atomic writer. The render.* preferences are a router value layer kept
-// for the session.
+// <library>/RenderedAudio through the store's atomic writer. TO TRACK (REN-004) then puts the batch's files on the
+// current scene's free SAMPLE tracks in one undo step (the pool gains them; the sample hook loads them). The render.*
+// preferences are a router value layer kept for the session.
 #include "app/Document.h"
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
@@ -12,6 +13,7 @@
 #include "gui/screens/render/RenderColumns.h"
 #include "gui/screens/render/RenderHost.h"
 #include "model/Project.h"
+#include "services/library/Locations.h"
 
 #include <algorithm>
 #include <chrono>
@@ -59,8 +61,9 @@ public:
             return refuse("Rendering is busy");
         if (req.destination == 1)
             return refuse("No external location is available");
-        if (req.destination == 2)
-            return refuse("RENDER TO TRACK is not available yet");
+        const bool toTrack = req.destination == 2;
+        if (toTrack && c_.samples == nullptr)
+            return refuse("Samples are not available");
         const auto dir = folder();
         if (dir.empty())
             return refuse("The library is not available");
@@ -96,6 +99,8 @@ public:
             }
         if (jobs.empty())
             return refuse("Choose at least one target");
+        if (toTrack && rd::freeTracks(p, proto.scene).size() < jobs.size())
+            return refuse("Not enough empty tracks");
         const auto finished = status_.finished;
         status_ = {};
         status_.finished = finished;
@@ -104,6 +109,9 @@ public:
         queue_ = std::move(jobs);
         dir_ = dir;
         cancelled_ = false;
+        toTrack_ = toTrack;
+        scene_ = proto.scene;
+        placed_.clear();
         begin();
         return true;
     }
@@ -155,8 +163,23 @@ public:
         status_.peakDb = peakDb;
         status_.bars = r.sixteenths / 16.0; // lint-ok: sixteenths per bar
         status_.bpm = r.bpm;
+        if (toTrack_)
+        {
+            auto id = services::library::contentIdOfFile(file);
+            if (! id)
+            {
+                status_.failed = true;
+                status_.error = id.error().message;
+                return finish();
+            }
+            placed_.push_back(model::SampleRef {id.value(),
+                                                services::library::modelPathOf(file, c_.samples->tracks().roots()),
+                                                file.stem().string(), {}});
+        }
         if (++status_.index < status_.count)
             return begin();
+        if (toTrack_)
+            place();
         finish();
     }
 
@@ -177,12 +200,25 @@ private:
         job_ = std::make_unique<rd::OfflineRender>(c_.bus->project(), queue_[static_cast<std::size_t>(status_.index)],
                                                    lookup);
     }
+    // The whole batch onto the free tracks (a cancelled or failed batch stays in the library only).
+    void place()
+    {
+        auto cmd = rd::placeOnTracks(c_.bus->project(), scene_, placed_);
+        if (! cmd)
+        {
+            status_.failed = true;
+            status_.error = "Not enough empty tracks: the files are in the library";
+            return;
+        }
+        c_.bus->execute(std::move(cmd));
+    }
     void finish()
     {
         status_.busy = false;
         status_.fraction = 1;
         ++status_.finished;
         queue_.clear();
+        placed_.clear();
         cancelled_ = false;
     }
     fs::path folder() const
@@ -201,7 +237,9 @@ private:
     std::vector<rd::Job> queue_;
     std::unique_ptr<rd::OfflineRender> job_;
     fs::path dir_;
-    bool cancelled_ = false;
+    std::vector<model::SampleRef> placed_; // TO TRACK: the batch's files so far
+    int scene_ = 0;
+    bool cancelled_ = false, toTrack_ = false;
 };
 
 struct RenderState

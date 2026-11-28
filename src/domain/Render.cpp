@@ -3,6 +3,8 @@
 #include "base/rt/RealtimeContract.h"
 #include "domain/Arrangement.h"
 #include "domain/EngineSync.h"
+#include "edit/ChangeSet.h"
+#include "edit/Commands.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "services/library/Locations.h"
@@ -374,5 +376,72 @@ std::filesystem::path fileFor(const std::filesystem::path& dir, std::string_view
         if (! std::filesystem::exists(f, ec))
             return f;
     }
+}
+
+namespace
+{
+// The sample pool, replaced whole (its own inverse holds the pool before): a project-wide sample change.
+class SetPool final : public edit::Command
+{
+public:
+    explicit SetPool(std::vector<model::SampleRef> pool) : Command(edit::CommandKind::Other), pool_(std::move(pool)) {}
+    std::string_view label() const override { return "SAMPLE POOL"; }
+    void apply(model::Project& p) override { p.samples = pool_; }
+    std::unique_ptr<edit::Command> inverse(const model::Project& before) const override
+    {
+        return std::make_unique<SetPool>(before.samples);
+    }
+    void collectChanges(edit::ChangeSet& c) const override
+    {
+        c.add(edit::StructuralChange {edit::Structure::Sample, base::Scope::project(), {}});
+    }
+    std::size_t sizeBytes() const override
+    {
+        std::size_t n = sizeof(*this);
+        for (const auto& r : pool_)
+            n += sizeof(r) + r.id.capacity() + r.path.capacity() + r.name.capacity();
+        return n;
+    }
+
+private:
+    std::vector<model::SampleRef> pool_;
+};
+} // namespace
+
+std::vector<int> freeTracks(const model::Project& p, int scene)
+{
+    std::vector<int> out;
+    if (scene < 0 || scene >= base::kScenes)
+        return out;
+    for (int t = 0; t < base::kTracks; ++t)
+    {
+        const auto& tr = p.scenes[at(scene)].tracks[at(t)];
+        if (tr.type == model::TrackType::Sample && tr.playback.sample.empty())
+            out.push_back(t);
+    }
+    return out;
+}
+
+std::unique_ptr<edit::Command> placeOnTracks(const model::Project& p, int scene, const std::vector<model::SampleRef>& refs)
+{
+    const auto free = freeTracks(p, scene);
+    if (refs.empty() || free.size() < refs.size())
+        return nullptr;
+    auto g = std::make_unique<edit::CommandGroup>("RENDER TO TRACK");
+    auto pool = p.samples;
+    for (const auto& r : refs)
+        if (p.sample(r.id) == nullptr && std::none_of(pool.begin(), pool.end(), [&](const auto& x) { return x.id == r.id; }))
+            pool.push_back(r);
+    if (pool != p.samples)
+        g->add(std::make_unique<SetPool>(std::move(pool)));
+    for (std::size_t i = 0; i < refs.size(); ++i)
+    {
+        const int t = free[i];
+        auto next = std::make_unique<model::Track>(p.scenes[at(scene)].tracks[at(t)]);
+        next->playback.sample = refs[i].id;
+        g->add(edit::makeExchange("RENDER TO TRACK", edit::trackSlot(base::SceneIndex {scene}, base::TrackIndex {t}),
+                                  std::move(next)));
+    }
+    return g;
 }
 } // namespace domain::render

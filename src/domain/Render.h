@@ -16,6 +16,7 @@
 #pragma once
 
 #include "base/Result.h"
+#include "edit/Command.h"
 #include "model/Project.h"
 
 #include <cstdint>
@@ -108,4 +109,10 @@ base::Result<void> writeWav(const std::filesystem::path& file, const Rendered&, 
 // REN-003 names in `dir`: "<project>_<scene>_<pattern>_<n>.wav" (1-based, stems add "_T<track>"), the song
 // "<project>_ARR_<n>.wav"; n = the first free number from 1.
 std::filesystem::path fileFor(const std::filesystem::path& dir, std::string_view project, const Job&);
+
+// REN-004 TO TRACK: the tracks of `scene` a rendered file may go to — SAMPLE tracks without a sample — in order.
+std::vector<int> freeTracks(const model::Project&, int scene);
+// The pool gains `refs` (an id it already lists is reused) and the first free tracks of `scene` play them in order,
+// one undo step ("RENDER TO TRACK"); null when `refs` is empty or there are fewer free tracks than refs.
+std::unique_ptr<edit::Command> placeOnTracks(const model::Project&, int scene, const std::vector<model::SampleRef>& refs);
 } // namespace domain::render

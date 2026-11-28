@@ -4,6 +4,7 @@
 #include "domain/Render.h"
 
 #include "dsp/SampleBuffer.h"
+#include "edit/CommandBus.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
@@ -12,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 using namespace domain::render;
 namespace fs = std::filesystem;
@@ -168,4 +170,40 @@ TEST_CASE("render: WAV encoding and file names")
     job.source = Source::Track;
     job.track = 4;
     CHECK(fileFor(dir, "My Song", job).filename() == "My Song_02_03_T05_1.wav");
+}
+
+TEST_CASE("render: TO TRACK puts the files on the free SAMPLE tracks, one undo step")
+{
+    auto p = model::newProject();
+    p->samples.push_back(model::SampleRef {"sha256:kick", "$Lib/Samples/kick.wav", "kick", {}});
+    p->scenes[1].tracks[0].playback.sample = "sha256:kick";
+    p->scenes[1].tracks[1].type = model::TrackType::Midi;
+    edit::CommandBus bus(std::move(p));
+    const auto original = bus.project();
+
+    const auto free = freeTracks(bus.project(), 1);
+    REQUIRE(free.size() == static_cast<std::size_t>(base::kTracks - 2));
+    CHECK(free.front() == 2);
+    CHECK(freeTracks(bus.project(), -1).empty());
+
+    const std::vector<model::SampleRef> refs {
+        {"sha256:mix", "$Lib/RenderedAudio/a_1.wav", "a_1", {}},
+        {"sha256:kick", "$Lib/RenderedAudio/a_T01_1.wav", "a_T01_1", {}}, // the same bytes as a pool sample
+    };
+    CHECK_FALSE(placeOnTracks(bus.project(), 1, {}));
+    auto cmd = placeOnTracks(bus.project(), 1, refs);
+    REQUIRE(cmd);
+    bus.execute(std::move(cmd));
+    const auto& sc = bus.project().scenes[1];
+    CHECK(sc.tracks[2].playback.sample == "sha256:mix");
+    CHECK(sc.tracks[3].playback.sample == "sha256:kick");
+    CHECK(bus.project().samples.size() == 2); // the known id is reused
+    REQUIRE(bus.project().sample("sha256:mix") != nullptr);
+    CHECK(bus.project().sample("sha256:mix")->path == "$Lib/RenderedAudio/a_1.wav");
+    REQUIRE(bus.undo());
+    CHECK(bus.project() == original);
+
+    // Not enough free tracks: refused.
+    std::vector<model::SampleRef> many(free.size() + 1, refs[0]);
+    CHECK_FALSE(placeOnTracks(bus.project(), 1, many));
 }
