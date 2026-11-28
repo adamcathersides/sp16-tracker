@@ -41,6 +41,9 @@ public:
     virtual hal::Control resolve(int code, unsigned mods, hal::Control fallback) = 0;
 };
 
+// A plain key's control in the default map (UI-120; no modifiers), Control::Count = unmapped.
+hal::Control defaultControl(int code) noexcept;
+
 class KeyMap
 {
 public:

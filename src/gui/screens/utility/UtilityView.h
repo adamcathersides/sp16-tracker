@@ -4,7 +4,9 @@
 // empty: the rows show "—", MIDI PORTS "NO MIDI PORT", LIBRARY LOCATIONS an empty root — v1's state without providers.
 #pragma once
 
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gui::screens::utility
@@ -41,5 +43,10 @@ struct UtilityView
     bool keyboard = true;               // a computer keyboard drives this platform: the KEYBOARD MAP row is offered
     std::vector<LibraryLocation> libraryLocations; // root first
     std::vector<std::string> savedLocations;       // the preference list "library.locations" (extra folders)
+    int selectedLocation = -1;                     // the last library.selectLocation (the REMOVE popup's subject)
+    std::function<void(std::string_view)> addLocation; // ADD LOCATION's folder (null: not offered)
+    // AUDIO DEVICE's rows of the chosen interface (empty = not shown): STATE, LATENCY, DRIFT, DROPS, USB ROUTING
+    // (which device channels carry the engine's outputs and which USB inputs the project uses).
+    std::string interfaceState, interfaceLatency, interfaceDrift, interfaceDrops, interfaceRouting;
 };
 } // namespace gui::screens::utility

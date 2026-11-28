@@ -13,4 +13,5 @@ void registerPitchRange(PopupRegistry&);  // utility.touchStrip.pitchRange
 // scale.type, midi.scale.type, lfo.shape / setting / destination, env.setting, slice.grid, motion.addParameter,
 // browse.filterType / setting, sampling.discard / editList / saveSelection
 void registerTrackScreenPopups(PopupRegistry&);
+void registerUtilityPopups(PopupRegistry&); // utility.channelMapReset.*, utility.library.*, utility.touchStrip.*
 } // namespace gui::popups

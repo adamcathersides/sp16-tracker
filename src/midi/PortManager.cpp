@@ -26,6 +26,7 @@ struct PortManager::Slot
         mergeDropped {0}, written {0}, bytesOut {0}, late {0}, stale {0}, writerDropped {0};
     std::atomic<std::int64_t> worstLate {0};
     std::atomic<bool> lost {false}, hardwareThru {false};
+    base::rt::SpscQueue<TapMessage, kTapQueue> tap; // reader → takeTapped() (PortOptions::tap)
 };
 
 PortManager::PortManager(engine::midi_rt::MidiHub& hub, const base::threads::ThreadMap& map) noexcept
@@ -165,6 +166,17 @@ PortStats PortManager::stats(int slot) const noexcept
     return st;
 }
 
+std::size_t PortManager::takeTapped(int slot, std::span<TapMessage> out) noexcept
+{
+    if (! attached(slot))
+        return 0;
+    auto& q = slots_[static_cast<std::size_t>(slot)]->tap;
+    std::size_t n = 0;
+    while (n < out.size() && q.pop(out[n]))
+        ++n;
+    return n;
+}
+
 // ---------------------------------------------------------------------------------------------------- reader thread
 
 bool PortManager::pushMerge(int to, int from, const MergeMsg& m) noexcept
@@ -232,7 +244,19 @@ void PortManager::readerLoop(Slot& s) noexcept
             for (std::size_t i = 0; i < m.bytes.size(); ++i)
                 e.bytes[i] = m.bytes[i];
             s.messagesIn.fetch_add(1, std::memory_order_relaxed);
-            if (! hub_.pushIn(s.index, e))
+            bool ok = true;
+            if (s.options.tap)
+            {
+                TapMessage tm;
+                tm.timeNs = m.timeNs;
+                tm.size = e.size;
+                for (std::size_t i = 0; i < tm.bytes.size() && i < m.bytes.size(); ++i)
+                    tm.bytes[i] = m.bytes[i];
+                ok = s.tap.push(tm);
+            }
+            else
+                ok = hub_.pushIn(s.index, e);
+            if (! ok)
                 s.inDropped.fetch_add(1, std::memory_order_relaxed);
         }
         forward(s, m);

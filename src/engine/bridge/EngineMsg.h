@@ -93,6 +93,8 @@ enum class ControlId : std::uint8_t
     RibbonHold,       // flag
     RibbonApplyTo,    // value = mod::RibbonApplyTo
     RibbonStrip,      // value = position, flag = contact
+    RibbonItemTarget, // a = USER set, b = place, value = the target's ParamId (−1 = none)
+    RibbonItemRange,  // a = USER set, b = place, flag = TOP (else BOTTOM), value 0–1
     SamplingSource,   // value = input code
     SamplingThreshold,
     SamplingLength,   // bars

@@ -1,13 +1,19 @@
 #include "app/Bootstrap.h"
 
+#include "app/ControllerHost.h"
 #include "app/DevConsole.h"
 #include "app/Document.h"
 #include "app/EngineHost.h"
+#include "app/ExtAudioHost.h"
 #include "app/GuiHost.h"
+#include "app/MidiHost.h"
+#include "app/PluginHost.h"
 #include "app/SampleHost.h"
+#include "app/StripLive.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
+#include "app/UtilitySync.h"
 #include "base/Log.h"
 #include "base/os/Cpu.h"
 #include "base/os/Os.h"
@@ -180,6 +186,8 @@ int run(hal::PlatformSettings settings)
     SampleHost samples(map, std::filesystem::path(paths.data), // $Lib = the data root (Samples/, Recordings/, …)
                        [&document]
                        { return document ? document->bundle() : std::filesystem::path {}; });
+    // The CLAP libraries (app/PluginHost) outlive the engine: its queues may still hold plug-ins to release.
+    plugin::clap::DsoRegistry clapLibraries;
     std::unique_ptr<EngineHost> engine;
     hal::AudioFormat format;
     if (auto opened = platform.audio().open(request))
@@ -249,21 +257,72 @@ int run(hal::PlatformSettings settings)
     loopOptions.backend = get(settings, "render") == "gles2" ? hal::RenderBackend::Gles2 : hal::RenderBackend::Soft;
     Loop loop(platform, loopOptions, &termination);
 
+    // The UTILITY settings (machine preferences; the project-stored ones through the bus), shared by the GUI and the
+    // subsystems that follow them.
+    const auto settingsFile = paths.data.empty() || get(settings, "document", "1") == "0"
+                                  ? std::filesystem::path {}
+                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: none
+    SettingsValues utility(settingsFile);
+    utility.attachProject(&bus);
+    UtilitySync utilitySync(engine->bridge(), utility, &bus); // the strip's USER sets, metronome volume, …
+    // The external audio interface as a secondary of the master device (only with a master).
+    std::unique_ptr<ExtAudioHost> extAudio;
+    if (audio)
+    {
+        audio::MasterInfo master;
+        master.rate = format.rate;
+        master.period = format.periodFrames;
+        extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
+        extAudio->describeMaster({audio->info().id, audio->info().name, format, audio->analogLoop() != nullptr});
+    }
+    // MIDI ports and PRO DJ LINK (midi=0: none).
+    std::unique_ptr<MidiHost> midi;
+    if (get(settings, "midi", "1") != "0")
+        midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
+    // The MIDI controllers (ports whose ROLE is CONTROLLER drive the logical controls).
+    ControllerHost controllers(midi.get(), utility);
+    // KEYBOARD MAP: the user's key bindings live in the preferences.
+    auto* keys = platform.keyBindings();
+    if (keys != nullptr)
+        keys->restore(utility.text("keyboard.map"));
+    std::uint64_t keysSaved = keys != nullptr ? keys->revision() : 0;
+
+    // PLUGIN tracks' CLAP plug-ins (plugins=0: none). The scan runs when the first PLUGIN track needs it.
+    std::unique_ptr<PluginHost> plugins;
+    if (get(settings, "plugins", "1") != "0")
+    {
+        PluginHost::Options o;
+        o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
+        if (! settingsFile.empty())
+            o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();
+        plugins = std::make_unique<PluginHost>(
+            clapLibraries, engine->bridge(), engine->engine().sampleRate(), bus,
+            [&document] { return document ? document->bundle() : std::filesystem::path {}; }, std::move(o));
+    }
+
     // The GUI (gui=0: none, the loop's plain frame).
+    StripLive strip; // the strip's live contact, for TOUCH STRIP SETTING
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
-        const auto settingsFile =
-            paths.data.empty() || get(settings, "document", "1") == "0"
-                ? std::filesystem::path {}
-                : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0 writes no files
         AppContext context;
         context.samples = &samples;
         context.document = document.get();
         context.platform = &platform;
+        context.settings = &utility;
+        context.midi = midi.get();
+        context.extAudio = extAudio.get();
+        context.controllers = &controllers;
+        context.keys = keys;
+        context.strip = &strip;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
-        loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
+        if (extAudio)
+            extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
+        loop.setControlHook([&gui, &strip, now](const hal::ControlEvent& e) {
+            strip.observe(e);
+            gui->control(e, now());
+        });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
         loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
     }
@@ -290,7 +349,9 @@ int run(hal::PlatformSettings settings)
             out += d.id + "  " + d.name + "\n";
         return out;
     });
-    console.add("midi", "list the MIDI ports", [&](std::string_view) { return describeMidi(platform); });
+    console.add("midi", "the MIDI ports", [&](std::string_view) {
+        return midi ? midi->describe() : describeMidi(platform);
+    });
     console.add("doc", "the open project", [&](std::string_view) {
         return document ? document->describe() : std::string("no document\n");
     });
@@ -334,6 +395,28 @@ int run(hal::PlatformSettings settings)
                 console.poll();
             if (document)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
+            const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+            // Controller ports first: their taps follow into this frame's MIDI settings.
+            controllers.frame([&gui, &strip, nowMs](const hal::ControlEvent& e) {
+                strip.observe(e);
+                if (gui)
+                    gui->control(e, nowMs);
+            });
+            if (keys != nullptr && keys->revision() != keysSaved)
+            {
+                keysSaved = keys->revision();
+                utility.setText("keyboard.map", keys->save());
+            }
+            if (midi)
+                midi->frame(nowMs);
+            if (extAudio)
+                extAudio->frame(nowMs);
+            utilitySync.frame();
+            if (plugins)
+            {
+                const auto f = engine->feed();
+                plugins->frame(static_cast<std::uint32_t>(static_cast<std::uint64_t>(nowMs)), f.scene, f.pendingScene);
+            }
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
             samples.frame();
@@ -349,6 +432,8 @@ int run(hal::PlatformSettings settings)
     }
     console.stop();
     crashContext = "shut-down";
+    if (plugins)
+        plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
     if (document)
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
 
@@ -362,7 +447,10 @@ int run(hal::PlatformSettings settings)
                      static_cast<unsigned long long>(s.xruns));
     }
     audio.reset(); // the device is closed before the engine it called goes
+    extAudio.reset(); // the master is stopped: the bridges can go, then the secondaries close
+    plugins.reset();  // nothing renders them now
     gui.reset();
+    midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();
     if (document)
         document->bus().setApplyHook({});

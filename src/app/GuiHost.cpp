@@ -74,9 +74,11 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
 {
     context_.bus = &bus;
     context_.engine = engine;
-    context_.settings = &settings_;
+    if (context_.settings == nullptr) // the application's (shared with its subsystems), else the GUI's own
+        context_.settings = &settings_;
+    context_.settings->attachProject(&bus);
     values_.setFallback(&router_.values()); // the areas' keys (UiRouter::addValues), then the UTILITY settings
-    router_.setValuesFallback(&settings_);
+    router_.setValuesFallback(context_.settings);
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;
@@ -100,7 +102,7 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     cfg.views = [this](std::string_view name) { return router_.view(name); };
     shell_ = std::make_unique<gui::Shell>(std::move(cfg));
     context_.host = shell_.get();
-    surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, &settings_, context_.platform);
+    surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, context_.settings, context_.platform);
     registerAreas(router_, context_);
 }
 

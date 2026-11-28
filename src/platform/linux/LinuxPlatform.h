@@ -9,6 +9,7 @@
 
 #include "hal/Platform.h"
 #include "platform/linux/audio/LinuxAudioSystem.h"
+#include "platform/linux/input/KeyBindings.h"
 #include "platform/linux/input/X11Input.h"
 #include "platform/linux/midi/LinuxMidiSystem.h"
 #include "platform/shared/input/QueuedPanel.h"
@@ -57,6 +58,7 @@ public:
     hal::Display* display() noexcept override { return display_.get(); }
     hal::TouchInput* touch() noexcept override { return window_ ? &touch_ : nullptr; }
     hal::Panel* panel() noexcept override { return &panel_; }
+    hal::KeyBindings* keyBindings() noexcept override { return input_ ? &keys_ : nullptr; }
     bool pumpEvents() override { return input_ ? input_->pump() : true; }
 
 private:
@@ -73,6 +75,7 @@ private:
     shared::QueuedTouch touch_;
     std::unique_ptr<shared::linux_x11::X11Window> window_;
     std::unique_ptr<X11Display> display_;
+    KeyBindings keys_; // KEYBOARD MAP: the keyboard's remap layer (before input_, which refers to it)
     std::unique_ptr<X11Input> input_;
     std::string windowNote_;
     int scale_ = 1;

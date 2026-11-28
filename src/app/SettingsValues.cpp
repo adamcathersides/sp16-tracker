@@ -1,6 +1,8 @@
 #include "app/SettingsValues.h"
 
 #include "base/Log.h"
+#include "domain/SystemSettings.h"
+#include "edit/CommandBus.h"
 #include "gui/screens/utility/SettingsColumns.h"
 
 #include <charconv>
@@ -28,6 +30,9 @@ float SettingsValues::get(std::string_view key, std::uint16_t scope) const
     const auto* s = utility::findSetting(key);
     if (s == nullptr)
         return 0;
+    if (bus_ != nullptr)
+        if (const auto v = domain::system::projectSetting(bus_->project(), key, scope))
+            return *v;
     if (const auto it = values_.find(std::pair<std::string, std::uint16_t> {std::string(key), scope}); it != values_.end())
         return it->second;
     return s->defaultAt(scope);
@@ -41,9 +46,62 @@ void SettingsValues::set(std::string_view key, std::uint16_t scope, float value)
     const float v = s->column.clamp(value);
     if (get(key, scope) == v)
         return;
+    if (bus_ != nullptr && domain::system::setProjectSetting(*bus_, key, scope, v))
+        return;
     values_[{std::string(key), scope}] = v;
     unsaved_ = true;
+    ++revision_;
     save();
+}
+
+std::string SettingsValues::text(std::string_view key) const
+{
+    const auto it = texts_.find(key);
+    return it != texts_.end() ? it->second : std::string {};
+}
+
+void SettingsValues::setText(std::string_view key, std::string value)
+{
+    // One line per value in the file: no line breaks inside.
+    std::erase(value, '\n');
+    std::erase(value, '\r');
+    if (text(key) == value)
+        return;
+    if (value.empty())
+        texts_.erase(std::string(key));
+    else
+        texts_[std::string(key)] = std::move(value);
+    unsaved_ = true;
+    ++revision_;
+    save();
+}
+
+std::vector<std::string> SettingsValues::list(std::string_view key) const
+{
+    std::vector<std::string> out;
+    const auto all = text(key);
+    std::size_t at = 0;
+    while (at < all.size())
+    {
+        const auto tab = all.find('\t', at);
+        const auto end = tab == std::string::npos ? all.size() : tab;
+        if (end > at)
+            out.push_back(all.substr(at, end - at));
+        at = end + 1;
+    }
+    return out;
+}
+
+void SettingsValues::setList(std::string_view key, const std::vector<std::string>& items)
+{
+    std::string all;
+    for (const auto& i : items)
+    {
+        if (i.empty() || i.find('\t') != std::string::npos)
+            continue;
+        all += (all.empty() ? "" : "\t") + i;
+    }
+    setText(key, std::move(all));
 }
 
 void SettingsValues::load()
@@ -55,6 +113,13 @@ void SettingsValues::load()
     int skipped = 0;
     while (std::getline(in, line))
     {
+        if (line.size() > 1 && line[0] == '@')
+        {
+            const auto space = line.find(' ');
+            if (space != std::string::npos && space > 1)
+                texts_[line.substr(1, space - 1)] = line.substr(space + 1);
+            continue;
+        }
         std::istringstream fields(line);
         std::string key;
         unsigned scope = 0;
@@ -83,6 +148,8 @@ bool SettingsValues::save()
         std::ofstream out(tmp, std::ios::trunc);
         for (const auto& [k, v] : values_)
             out << k.first << ' ' << k.second << ' ' << v << '\n';
+        for (const auto& [k, v] : texts_)
+            out << '@' << k << ' ' << v << '\n';
         if (! out.flush())
         {
             APP_LOG_WARN("settings", "%s: not writable", tmp.c_str());

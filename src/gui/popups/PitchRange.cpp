@@ -41,13 +41,14 @@ std::unique_ptr<PopupWidget> makePitchRange(const PopupSpec& spec, ScreenHost& h
     r.onChoose = [&h, keyed](int, const ListItem& it)
     {
         const int cents = 100 * it.value;
+        // The app's command sets both ends as one undo step; without it, the two values one by one.
+        if (h.command({"ribbon.pitchRange", -cents, cents}))
+            return;
         if (keyed)
         {
             h.values().set("ribbon.pitchTop", 0, static_cast<float>(cents));
             h.values().set("ribbon.pitchBottom", 0, static_cast<float>(-cents));
         }
-        else
-            h.command({"ribbon.pitchRange", -cents, cents});
     };
     return std::make_unique<ListPopup>(std::move(r));
 }

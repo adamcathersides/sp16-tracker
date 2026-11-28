@@ -46,6 +46,7 @@ public:
     virtual Panel* panel() noexcept { return nullptr; }
     virtual Strip* strip() noexcept { return nullptr; }
     virtual Network* network() noexcept { return nullptr; }
+    virtual KeyBindings* keyBindings() noexcept { return nullptr; } // KEYBOARD MAP (a desktop's keyboard)
 
     // UI thread, once per frame: window-system events (desktop), touch debounce … False when the user asked to quit
     // (window closed).

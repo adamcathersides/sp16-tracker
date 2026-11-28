@@ -104,6 +104,11 @@ Control commandControl(int code, unsigned mods) noexcept
 }
 } // namespace
 
+hal::Control defaultControl(int code) noexcept
+{
+    return plainControl(normalise(code));
+}
+
 void KeyMap::press(int code, Control c, std::int16_t value, std::int64_t t, std::vector<hal::ControlEvent>& out)
 {
     if (heldCount_ < static_cast<int>(held_.size()))

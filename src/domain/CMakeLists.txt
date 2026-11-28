@@ -3,5 +3,5 @@
 # of layers 0–4 except platform.
 app_module(domain SOURCES EngineSync.cpp PowerPolicy.cpp Arrangement.cpp SceneOps.cpp FrameOps.cpp Projects.cpp
            Render.cpp PadTriggers.cpp Performer.cpp Recorder.cpp VelocityCurve.cpp FxEdits.cpp SampleEdits.cpp
-           SliceEdits.cpp StepEdits.cpp
+           SliceEdits.cpp StepEdits.cpp PluginState.cpp SystemSettings.cpp
            DEPS app::base app::hal app::model app::params app::edit app::fx app::engine app::services)

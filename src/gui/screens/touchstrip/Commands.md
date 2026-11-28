@@ -5,6 +5,7 @@ BOTTOM / TOP VALUE are ParamSource values (`ribbon.userBottom` / `ribbon.userTop
 - `ribbon.selectPlace` — a = the set (0 USER1, 1 USER2), b = the place 0–7: the place the next popup is about.
 - `ribbon.assignItem` / `ribbon.deleteItem` — sent by the popups below (a = set, b = place): assign the chosen target
   (a place past the list's end appends), remove the item (the later items move up). One undo step each.
+  `ribbon.assignItem`'s c = the index into the view's `targets` (TouchStripView.h).
 
 Popups opened by id (the popup layer's; v1 built them inline):
 

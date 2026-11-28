@@ -227,3 +227,35 @@ TEST_CASE("ports: re-attaching a slot starts fresh threads on the same hub queue
         CHECK(got[0].bytes[2] == round);
     }
 }
+
+TEST_CASE("ports: a tapped input (a controller port) goes to takeTapped, not to the engine")
+{
+    MidiHub hub;
+    const auto map = base::threads::desktopThreadMap();
+    midi::PortManager pm(hub, map);
+    platform::shared::LoopbackMidiSystem sys(1);
+    midi::PortOptions o;
+    o.tap = true;
+    REQUIRE(pm.attach(0, loop(sys, 1), o).ok());
+    writeAll(*pm.port(0), {0x99, 36, 100, 0xFA, 0x89, 36, 0});
+    std::vector<midi::TapMessage> got;
+    std::array<midi::TapMessage, 8> buf {};
+    const std::int64_t until = base::os::monotonicNs() + 2000 * kMs;
+    while (got.size() < 3 && base::os::monotonicNs() < until)
+    {
+        const auto n = pm.takeTapped(0, buf);
+        got.insert(got.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(n));
+        if (n == 0)
+            base::os::sleepForNs(200'000);
+    }
+    REQUIRE(got.size() == 3);
+    CHECK(got[0].size == 3);
+    CHECK(got[0].bytes[0] == 0x99);
+    CHECK(got[0].bytes[2] == 100);
+    CHECK(got[1].size == 1);
+    CHECK(got[1].bytes[0] == 0xFA);
+    CHECK(got[2].bytes[0] == 0x89);
+    MidiInEvent e;
+    CHECK_FALSE(hub.popIn(0, e));
+    CHECK(pm.takeTapped(3, buf) == 0); // nothing attached there
+}
