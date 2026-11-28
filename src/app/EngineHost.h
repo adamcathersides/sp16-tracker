@@ -14,7 +14,13 @@
 #include "hal/Audio.h"
 
 #include <array>
+#include <atomic>
 #include <memory>
+
+namespace audio::bridge
+{
+class BridgeSet;
+}
 
 namespace app
 {
@@ -31,6 +37,9 @@ public:
     engine::UiFeed feed() const noexcept { return engine_->uiFeed(); }
     // Message thread, once per UI frame: frees what the engine retired, services the FX instances.
     void collect() { bridge_->collect(); }
+    // The secondary devices' bridges around the engine (app/ExtAudioHost; null = none). The set must outlive the
+    // device callback (take it out only with the device stopped, or keep it alive two periods longer).
+    void setBridges(audio::bridge::BridgeSet* set) noexcept { bridges_.store(set, std::memory_order_release); }
 
     // hal::AudioCallback
     void prepare(const hal::AudioFormat& format) override;
@@ -43,5 +52,6 @@ private:
     std::array<float*, engine::Engine::kOutputs> out_ {};
     std::array<const float*, engine::Engine::kInputs> in_ {};
     int pairs_ = 1, inputs_ = 0;
+    std::atomic<audio::bridge::BridgeSet*> bridges_ {nullptr};
 };
 } // namespace app

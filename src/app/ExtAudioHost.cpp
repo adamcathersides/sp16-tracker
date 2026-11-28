@@ -1,0 +1,160 @@
+#include "app/ExtAudioHost.h"
+
+#include "app/EngineHost.h"
+#include "app/SettingsValues.h"
+#include "base/Log.h"
+#include "base/os/Time.h"
+#include "edit/CommandBus.h"
+#include "hal/Audio.h"
+#include "model/InputCodes.h"
+#include "model/Project.h"
+
+#include <algorithm>
+
+namespace app
+{
+namespace
+{
+constexpr std::string_view kInterfacePref = "audio.interface";
+constexpr std::string_view kInterfaceNamePref = "audio.interfaceName"; // shown while it is not connected
+
+bool offerable(const hal::AudioDeviceInfo& d, const std::string& masterId)
+{
+    if (d.id == masterId)
+        return false;
+    switch (d.kind)
+    {
+    case hal::AudioDeviceKind::Usb:
+    case hal::AudioDeviceKind::System:
+    case hal::AudioDeviceKind::Virtual: return d.present;
+    case hal::AudioDeviceKind::Internal:
+    case hal::AudioDeviceKind::File: return false;
+    }
+    return false;
+}
+} // namespace
+
+ExtAudioHost::ExtAudioHost(hal::AudioSystem& system, EngineHost& engine, SettingsValues& settings,
+                           const edit::CommandBus* bus, audio::MasterInfo master, std::string masterId,
+                           audio::DeviceManager::Clock clock)
+    : system_(system), engine_(engine), settings_(settings), bus_(bus), masterId_(std::move(masterId))
+{
+    if (! clock)
+        clock = [] { return base::os::monotonicNs(); };
+    manager_ = std::make_unique<audio::DeviceManager>(system_, set_, std::move(clock));
+    manager_->setMaster(master);
+    engine_.setBridges(&set_);
+}
+
+ExtAudioHost::~ExtAudioHost()
+{
+    engine_.setBridges(nullptr); // the master device is stopped by now (Bootstrap), so nobody is inside the set
+    manager_.reset();
+}
+
+std::string ExtAudioHost::chosen() const
+{
+    return settings_.text(kInterfacePref);
+}
+
+std::vector<ExtAudioHost::Choice> ExtAudioHost::choices()
+{
+    std::vector<Choice> out;
+    const auto saved = chosen();
+    bool savedListed = saved.empty();
+    for (const auto& d : listed_)
+    {
+        if (! offerable(d, masterId_))
+            continue;
+        out.push_back({d.name.empty() ? d.id : d.name, d.id, true});
+        savedListed = savedListed || d.id == saved;
+    }
+    if (! savedListed)
+    {
+        // Its name as it was when chosen, else the key.
+        auto name = settings_.text(kInterfaceNamePref);
+        out.push_back({(name.empty() ? saved : name) + " (NOT CONNECTED)", saved, false});
+    }
+    return out;
+}
+
+bool ExtAudioHost::select(int option)
+{
+    if (option == 0)
+    {
+        settings_.setText(kInterfacePref, {});
+        return true;
+    }
+    const auto c = choices();
+    if (option < 0 || option > static_cast<int>(c.size()))
+        return false;
+    const auto& choice = c[static_cast<std::size_t>(option - 1)];
+    if (choice.connected)
+        settings_.setText(kInterfaceNamePref, choice.label);
+    settings_.setText(kInterfacePref, choice.key);
+    return true;
+}
+
+std::optional<audio::DeviceStatus> ExtAudioHost::status() const
+{
+    const auto key = chosen();
+    if (key.empty())
+        return std::nullopt;
+    for (auto& st : manager_->status())
+        if (st.id == key)
+            return st;
+    return std::nullopt;
+}
+
+std::uint64_t ExtAudioHost::usbInputsOf(const model::Project& p) noexcept
+{
+    std::uint64_t mask = 0;
+    for (const auto& scene : p.scenes)
+        for (const auto& t : scene.tracks)
+        {
+            if (t.type != model::TrackType::Thru)
+                continue;
+            const auto c = model::input::decode(t.inputSource);
+            for (int u = c.usb ? c.usbFirst : 1; c.usb && u <= c.usbLast; ++u)
+                mask |= std::uint64_t {1} << (u - 1);
+        }
+    return mask;
+}
+
+void ExtAudioHost::frame(double nowMs)
+{
+    const auto change = system_.changeCount();
+    if (change != lastChange_ || nowMs - listedMs_ >= audio::DeviceManager::kReconcileNs / 1e6)
+    {
+        listed_ = system_.list();
+        listedMs_ = nowMs;
+    }
+    if (const auto key = chosen(); key != wanted_)
+    {
+        wanted_ = key;
+        manager_->setWanted(key.empty() ? std::vector<std::string> {} : std::vector<std::string> {key}, key);
+        APP_LOG_INFO("audio", "interface: %s", key.empty() ? "INTERNAL" : key.c_str());
+    }
+    manager_->setUsbInputMask((bus_ != nullptr ? usbInputsOf(bus_->project()) : 0) | extra_);
+    if (change == lastChange_ && nowMs - lastPollMs_ < kPollMs)
+        return;
+    lastChange_ = change;
+    lastPollMs_ = nowMs;
+    manager_->poll();
+    for (const auto& e : manager_->takeEvents())
+    {
+        std::string text;
+        switch (e.kind)
+        {
+        case audio::DeviceEvent::Kind::Connected: text = "Connected: " + e.device; break;
+        case audio::DeviceEvent::Kind::Disconnected: text = "Disconnected: " + e.device; break;
+        case audio::DeviceEvent::Kind::Running: text = "Running: " + e.device; break;
+        case audio::DeviceEvent::Kind::OpenFailed: text = "Could not open " + e.device + ": " + e.message; break;
+        }
+        APP_LOG_INFO("audio", "%s", text.c_str());
+        // Only the chosen interface concerns the user (the others are merely listed).
+        if (notice_ && e.device == wanted_)
+            notice_(text);
+    }
+}
+} // namespace app

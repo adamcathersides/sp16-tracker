@@ -3,6 +3,7 @@
 #include "app/DevConsole.h"
 #include "app/Document.h"
 #include "app/EngineHost.h"
+#include "app/ExtAudioHost.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
 #include "app/SampleHost.h"
@@ -257,6 +258,15 @@ int run(hal::PlatformSettings settings)
                                   : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: no files
     SettingsValues utility(settingsFile);
     utility.attachProject(&bus);
+    // The external audio interface as a secondary of the master device (only with a master).
+    std::unique_ptr<ExtAudioHost> extAudio;
+    if (audio)
+    {
+        audio::MasterInfo master;
+        master.rate = format.rate;
+        master.period = format.periodFrames;
+        extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
+    }
     // MIDI ports and PRO DJ LINK (midi=0: none).
     std::unique_ptr<MidiHost> midi;
     if (get(settings, "midi", "1") != "0")
@@ -272,8 +282,11 @@ int run(hal::PlatformSettings settings)
         context.platform = &platform;
         context.settings = &utility;
         context.midi = midi.get();
+        context.extAudio = extAudio.get();
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
+        if (extAudio)
+            extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
         loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
         loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
@@ -350,6 +363,8 @@ int run(hal::PlatformSettings settings)
             const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
             if (midi)
                 midi->frame(nowMs);
+            if (extAudio)
+                extAudio->frame(nowMs);
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
             samples.frame();
@@ -378,6 +393,7 @@ int run(hal::PlatformSettings settings)
                      static_cast<unsigned long long>(s.xruns));
     }
     audio.reset(); // the device is closed before the engine it called goes
+    extAudio.reset(); // the master is stopped: the bridges can go, then the secondaries close
     gui.reset();
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();

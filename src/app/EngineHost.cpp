@@ -1,5 +1,6 @@
 #include "app/EngineHost.h"
 
+#include "audio/bridge/BridgeSet.h"
 #include "base/Log.h"
 
 #include <algorithm>
@@ -48,6 +49,10 @@ void EngineHost::prepare(const hal::AudioFormat& format)
 
 void EngineHost::process(const hal::AudioIO& io) noexcept
 {
+    // The secondaries (plan §8.2): drift control and their converted inputs before the engine, their outputs after.
+    auto* secondaries = bridges_.load(std::memory_order_acquire);
+    if (secondaries != nullptr)
+        secondaries->beginPeriod(io.frames, io.periodIndex, io.wakeNs);
     out_.fill(nullptr);
     in_.fill(nullptr);
     const int devOut = static_cast<int>(io.outputs.size());
@@ -61,6 +66,8 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     // A mono device: MAIN L only; the right side goes nowhere.
     for (int c = 0; c < std::min(inputs_, static_cast<int>(io.inputs.size())); ++c)
         in_[static_cast<std::size_t>(c)] = io.inputs[static_cast<std::size_t>(c)];
+    if (secondaries != nullptr)
+        secondaries->collectInputs(in_.data(), engine::Engine::kInputs);
     engine::AudioIO e;
     e.in = in_.data();
     e.numIn = engine::Engine::kInputs;
@@ -69,6 +76,8 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     e.frames = io.frames;
     e.timeNs = io.wakeNs; // the MIDI time anchor (plan §9.1); the output latency is not reported yet (two periods)
     engine_->process(e);
+    if (secondaries != nullptr)
+        secondaries->endPeriod(out_.data(), engine::Engine::kOutputs, io.frames);
     // Device channels beyond the mapped pairs are silent.
     for (int c = 2 * pairs_; c < devOut; ++c)
         std::fill(io.outputs[static_cast<std::size_t>(c)], io.outputs[static_cast<std::size_t>(c)] + io.frames, 0.0f);
