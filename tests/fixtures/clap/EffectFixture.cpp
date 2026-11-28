@@ -4,10 +4,11 @@
 // clap_fixture_probe() (FixtureProbe.h): a second init is refused as a library built before CLAP 1.2 may refuse it;
 // start / stop_processing and process() out of turn are counted and refused; every call is checked against the
 // host's thread-check; an active instance's flush off the audio thread is counted; the instrument's held keys are
-// tracked.
+// tracked. The mono gain has a small org.sixteen.screen/2 (an FX slot's EDITOR) that counts what the host asks of it.
 #include "FixtureProbe.h"
 
 #include <clap/clap.h>
+#include <sixteen/screen.h>
 
 #include <algorithm>
 #include <bitset>
@@ -106,7 +107,7 @@ const clap_plugin_params_t params{
             return false;
         *info = {};
         info->id = gainId;
-        info->flags = CLAP_PARAM_IS_STEPPED;
+        info->flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_AUTOMATABLE; // on the host's own encoder page
         std::strcpy(info->name, "Gain");
         info->max_value = 100;
         info->default_value = 25;
@@ -192,6 +193,46 @@ clap_process_status applyGain(const clap_plugin_t* p, const clap_process_t* bloc
             out.data32[c][i] = in.data32[c][i] * (static_cast<float>(instance(p).gain) / 100.0f);
     return CLAP_PROCESS_SLEEP;
 }
+
+// test.mono's screen: 64 x 32, every render a full one in the gain's grey; touches and the selector counted.
+const sixteen_plugin_screen_t screen{
+    sizeof(sixteen_plugin_screen_t),
+    SIXTEEN_SCREEN_VERSION,
+    [](const void*, uint16_t* w, uint16_t* h)
+    {
+        *w = 64;
+        *h = 32;
+        return true;
+    },
+    [](const void*, uint16_t, uint16_t) { ++probe.screenOpens; },
+    [](const void*) { ++probe.screenCloses; },
+    [](const void* p, const sixteen_screen_surface_t* s, bool, sixteen_screen_rect_t* dirty, uint32_t) -> uint32_t
+    {
+        ++probe.screenRenders;
+        const auto g = static_cast<uint32_t>(instance(static_cast<const clap_plugin_t*>(p)).gain) * 2u;
+        for (uint32_t y = 0; y < s->height; ++y)
+            for (uint32_t x = 0; x < s->width; ++x)
+                s->pixels[y * s->stride + x] = 0xff000000u | g << 16 | g << 8 | g;
+        dirty[0] = {0, 0, s->width, s->height};
+        return 1;
+    },
+    [](const void*, int32_t, int32_t x, int32_t y)
+    {
+        ++probe.screenTouches;
+        probe.touchX = x;
+        probe.touchY = y;
+        return true;
+    },
+    [](const void*, int32_t)
+    {
+        ++probe.screenSelector;
+        return true;
+    },
+    [](const void*)
+    {
+        ++probe.screenSelector;
+        return true;
+    }};
 
 const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* host, const char* id)
 {
@@ -298,6 +339,8 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
                 {
                     if (std::strcmp(ext, CLAP_EXT_PARAMS) == 0)
                         return &params;
+                    if (p->desc == &descriptors[1] && std::strcmp(ext, SIXTEEN_EXT_SCREEN) == 0)
+                        return &screen;
                     if (p->desc != &descriptors[3] && std::strcmp(ext, CLAP_EXT_STATE) == 0)
                         return &state;
                     return std::strcmp(ext, CLAP_EXT_AUDIO_PORTS) == 0 ? &audioPorts : nullptr;

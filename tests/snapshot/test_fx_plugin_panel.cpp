@@ -1,0 +1,257 @@
+// The effect panel for a PLUGIN slot (gui/screens/effects/EffectScreens.cpp, view "fx.plugin"; freesp16 PR #16's
+// panel): the header names the hosted plug-in, or says PLUGIN UNAVAILABLE; the PAGE cell names the encoders' page and
+// steps it; a plug-in with a screen gets EDITOR | SLOT MIX, and its EDITOR takes the selector and the touches in the
+// screen's zone (scaled to the screen's pixels) while the header stays the panel's (SLOT MIX closes it). SELECT
+// FX's PLUGIN opens SELECT EFFECT PLUGIN, whose choice is the command fx.pluginSelect.
+#include "snapshot/Fixture.h"
+#include "snapshot/Snapshot.h"
+
+#include "gui/popups/FxSelectView.h"
+#include "gui/screens/effects/FxPluginView.h"
+#include "gui/screens/effects/FxView.h"
+
+#include <catch_amalgamated.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace
+{
+using hal::Control;
+using Kind = hal::ControlEvent::Kind;
+
+struct Panel
+{
+    gui::ScreenRegistry screens;
+    gui::BodyRegistry bodies;
+    gui::PopupRegistry popups;
+    snapshot::TableSource values;
+    gui::screens::FxSlotsView slots;
+    gui::screens::FxPluginView plugin;
+    std::map<std::string, const void*, std::less<>> views;
+    std::vector<gui::UiCommand> sent;
+    std::deque<std::string> sentIds; // the ids of `sent` (string_views into these)
+    std::unique_ptr<gui::Shell> shell;
+    gui::DrawList dl;
+    double now = 10000;
+
+    Panel()
+    {
+        gui::screens::registerAll(screens, bodies);
+        gui::screens::registerPopups(popups);
+        auto& s = slots.slots[0];
+        s.effect = "plugin";
+        s.name = "PLUGIN";
+        s.visual = "meters";
+        slots.changes = 1;
+        views["fx.slots"] = &slots;
+        views["fx.plugin"] = &plugin;
+        gui::ShellConfig cfg;
+        cfg.screens = &screens;
+        cfg.bodies = &bodies;
+        cfg.popups = &popups;
+        cfg.values = &values;
+        cfg.measure = &snapshot::measure;
+        cfg.commands = [this](const gui::UiCommand& c)
+        {
+            sentIds.emplace_back(c.id);
+            sent.push_back(c);
+            sent.back().id = sentIds.back();
+            return true;
+        };
+        cfg.views = [this](std::string_view n) -> const void*
+        {
+            const auto it = views.find(n);
+            return it == views.end() ? nullptr : it->second;
+        };
+        shell = std::make_unique<gui::Shell>(std::move(cfg));
+        snapshot::homeTracks(shell->state());
+        settle();
+    }
+    ~Panel() { shell.reset(); }
+    Panel(const Panel&) = delete;
+    Panel& operator=(const Panel&) = delete;
+
+    void settle()
+    {
+        for (int i = 0; i < 2; ++i)
+        {
+            now += 1000;
+            dl.clear();
+            shell->frame(dl, now);
+        }
+    }
+    void changed()
+    {
+        ++plugin.changes;
+        settle();
+    }
+    void send(hal::ControlEvent e)
+    {
+        now += 1;
+        shell->dispatch(e, now);
+        settle();
+    }
+    void touch(float x, float y, std::int16_t phase)
+    {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        send({Kind::Touch, Control::Screen, phase, 0, 0, lx, ly});
+    }
+    void tap(float x, float y)
+    {
+        touch(x, y, gui::touch::kDown);
+        touch(x, y, gui::touch::kUp);
+    }
+    bool drew(std::string_view t) const
+    {
+        for (const auto& c : dl.commands())
+            if (c.op == gui::DrawCmd::Op::Text && dl.textOf(c) == t)
+                return true;
+        return false;
+    }
+    const gui::UiCommand* last(std::string_view id) const
+    {
+        for (auto it = sent.rbegin(); it != sent.rend(); ++it)
+            if (it->id == id)
+                return &*it;
+        return nullptr;
+    }
+};
+} // namespace
+
+TEST_CASE("fx plugin panel: the header names the plug-in or says it is unavailable; the PAGE cell",
+          "[snapshot][fx][plugin]")
+{
+    Panel p;
+    REQUIRE(p.shell->open("track.fx1"));
+    p.settle();
+    CHECK(p.drew("PLUGIN UNAVAILABLE")); // no plug-in loaded
+    CHECK(p.drew("PLUGIN"));
+    CHECK(p.drew("SELECT FX"));
+    CHECK(p.drew("BYPASS"));
+    CHECK_FALSE(p.drew("EDITOR"));
+
+    auto& v = p.plugin.slots[0];
+    v.name = "Stereo gain";
+    v.loaded = true;
+    v.page = "Main";
+    v.pageIndex = 0;
+    v.pageCount = 2;
+    p.changed();
+    CHECK(p.drew("Stereo gain"));
+    CHECK_FALSE(p.drew("PLUGIN UNAVAILABLE"));
+    CHECK(p.drew("FX1 \xC2\xB7 INSERT"));
+    CHECK(p.drew("PAGE"));
+    CHECK(p.drew("Main  1/2"));
+    CHECK_FALSE(p.drew("EDITOR"));
+    p.tap(100, 280); // the PAGE cell
+    const auto* page = p.last("fx.plugin.page");
+    REQUIRE(page != nullptr);
+    CHECK(page->a == 0);
+    CHECK(page->c == 1);
+    // Rotary: SELECT FX → BYPASS → PAGE; push steps the page.
+    p.send({Kind::Turn, Control::Selector, 3});
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    CHECK(std::count_if(p.sent.begin(), p.sent.end(), [](const auto& c) { return c.id == "fx.plugin.page"; }) == 2);
+
+    v.loaded = false; // taken down (not installed after a rescan)
+    p.changed();
+    CHECK(p.drew("PLUGIN UNAVAILABLE"));
+    CHECK(p.drew("Stereo gain"));
+}
+
+TEST_CASE("fx plugin panel: EDITOR | SLOT MIX; the EDITOR takes the screen's input", "[snapshot][fx][plugin]")
+{
+    Panel p;
+    auto& v = p.plugin.slots[0];
+    v.name = "Screen fx";
+    v.loaded = true;
+    v.screen = true;
+    v.page = "FILTER";
+    v.pageCount = 1;
+    p.changed();
+    REQUIRE(p.shell->open("track.fx1"));
+    p.settle();
+    CHECK(p.drew("EDITOR"));
+    p.tap(540, 188); // EDITOR
+    const auto* open = p.last("fx.plugin.editor");
+    REQUIRE(open != nullptr);
+    CHECK(open->c == 1);
+
+    // The app opened it: the screen's zone, SLOT MIX to go back.
+    v.editor = true;
+    static const std::uint32_t pixels[780 * 285] = {};
+    p.plugin.pixels = pixels;
+    p.plugin.width = 780;
+    p.plugin.height = 285;
+    p.plugin.stride = 780;
+    p.changed();
+    CHECK(p.drew("SLOT MIX"));
+    CHECK_FALSE(p.drew("PAGE"));
+    p.touch(16 + 1248 / 2, 236 + 372 / 2, gui::touch::kDown); // the screen's centre
+    const auto* t = p.last("fx.plugin.touch");
+    REQUIRE(t != nullptr);
+    CHECK(t->a == 0);
+    CHECK(std::abs(t->b - 390) <= 1);
+    CHECK(std::abs(t->c - 142) <= 1);
+    p.touch(16 + 1248, 236 + 372, gui::touch::kDrag); // clamped to the screen
+    t = p.last("fx.plugin.touch");
+    CHECK(t->a == 1);
+    CHECK(t->b == 779);
+    CHECK(t->c == 284);
+    p.touch(16 + 1248, 236 + 372, gui::touch::kUp);
+    CHECK(p.last("fx.plugin.touch")->a == 2);
+    p.send({Kind::Turn, Control::Selector, -2});
+    const auto* sel = p.last("fx.plugin.selector");
+    REQUIRE(sel != nullptr);
+    CHECK(sel->a == 0);
+    CHECK(sel->b == -2);
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    CHECK(p.last("fx.plugin.selector")->a == 1);
+    p.tap(80, 180); // the header is still the panel's: no touch for the plug-in there
+    CHECK(p.last("fx.plugin.touch")->a == 2);
+
+    p.tap(540, 188); // SLOT MIX
+    const auto* close = p.last("fx.plugin.editor");
+    REQUIRE(close != nullptr);
+    CHECK(close->c == 0);
+}
+
+TEST_CASE("fx plugin panel: SELECT FX's PLUGIN opens SELECT EFFECT PLUGIN; its choice is fx.pluginSelect",
+          "[snapshot][fx][plugin][popup]")
+{
+    Panel p;
+    static constexpr gui::popups::FxChoice kInserts[] = {
+        {"NONE", "none"}, {"CHORUS", "chorus"}, {"PLUGIN", "ext", true, true}};
+    static constexpr gui::popups::FxPluginChoice kPlugins[] = {{"test.mono", "Mono gain", "test"},
+                                                               {"test.stereo", "Stereo gain", "test"}};
+    gui::popups::FxSelectView grid{kInserts, {}, {}, {0, 0, 0, 0}};
+    gui::popups::FxPluginSelectView list;
+    list.plugins = kPlugins;
+    list.current = {1, -1, -1, -1};
+    p.views["fx.select"] = &grid;
+    p.views["fx.pluginSelect"] = &list;
+    REQUIRE(p.shell->open("track.fx1"));
+    p.settle();
+    REQUIRE(p.shell->open("fx.select"));
+    p.settle();
+    p.send({Kind::Turn, Control::Selector, 2}); // NONE → CHORUS → PLUGIN
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    CHECK(p.last("fx.select") == nullptr); // PLUGIN is not chosen in the grid
+    CHECK(p.drew("SELECT EFFECT PLUGIN"));
+    CHECK(p.drew("Mono gain \xC2\xB7 test"));
+    CHECK(p.drew("Stereo gain \xC2\xB7 test"));
+    p.send({Kind::Turn, Control::Selector, -1}); // from the current (Stereo gain) up to Mono gain
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    const auto* chosen = p.last("fx.pluginSelect");
+    REQUIRE(chosen != nullptr);
+    CHECK(chosen->a == 0);
+    CHECK(chosen->b == p.shell->state().trackScope());
+    CHECK(chosen->c == 0);
+}

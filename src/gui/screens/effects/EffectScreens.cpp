@@ -21,6 +21,15 @@
 //     its live parts (IN/OUT/GR, the duck dot and SOURCE flash, the LIMIT LED) read view "fx.live" of the slot the
 //     panel asks the engine to meter (command `fx.meter` on every rebind).
 // Rotary focus order: SELECT FX → BYPASS → MASTER | SEND → option cells left to right; push activates.
+//
+// A PLUGIN slot (view "fx.plugin", FxPluginView.h; freesp16 PR #16's panel): the header names the hosted plug-in
+// (caption PLUGIN UNAVAILABLE while it does not run) and keeps room for PRESETS (kPresets); with a screen, EDITOR |
+// SLOT MIX (command fx.plugin.editor). SLOT MIX: a PAGE cell (the encoders' remote-control page; push / tap: the next,
+// command fx.plugin.page), the meters, knobs 1–5 on the page's slots 1–5 and knob 6 = MIX (the app's columns). EDITOR:
+// the plug-in's screen in kEditor (touch: fx.plugin.touch in its pixels; the selector turns and pushes it:
+// fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page goes. Focus order after BYPASS /
+// MASTER | SEND: EDITOR, PAGE.
+#include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/effects/visuals/VisualModel.h"
 
@@ -37,6 +46,7 @@
 #include "gui/widgets/OptionSelector.h"
 #include "gui/widgets/Segmented.h"
 #include "gui/widgets/Toggle.h"
+#include "gui/widgets/TrackTile.h"
 
 #include "base/Limits.h"
 
@@ -60,6 +70,8 @@ constexpr RectF kBanner {24, 240, 1216, 80};
 constexpr RectF kBannerButton {1032, 252, 192, 56};
 constexpr RectF kSelectFx {1056, 160, 192, 56}, kBypass {896, 160, 144, 56}, kBusPage {640, 160, 240, 56};
 constexpr RectF kMixHint {400, 172, 224, 32};
+constexpr RectF kPresets{312, 160, 144, 56}, kEditorMode{470, 160, 152, 56}; // PLUGIN (PRESETS: room kept)
+constexpr RectF kEditor{16, 236, 1248, 372};                                 // the plug-in's screen
 constexpr float kOptionY = 240, kOptionH = 80, kKnobY = 548, kKnobR = 36;
 constexpr std::string_view kBusItems[] = {"MASTER", "SEND"};
 constexpr RectF cell(int c0, int span = 1) noexcept
@@ -129,7 +141,9 @@ public:
         Bypass,
         BusPage,
         OptionCell,
-        Banner
+        Banner,
+        Editor,    // PLUGIN: EDITOR | SLOT MIX
+        PluginPage // PLUGIN: the encoders' page
     };
 
     EffectPanel(const BodyArgs& a, FxSlot slot) : host_(a.host), slot_(slot)
@@ -147,6 +161,12 @@ public:
         const auto& p = ctx.palette;
         dl.fill(kPanel, p.surface1, tk::radiusM);
         paintHeader(dl, ctx);
+        if (editing())
+        {
+            paintEditor(dl, ctx);
+            paintKnobs(dl, ctx, true);
+            return;
+        }
         if (fxIsNone(slot().effect))
         {
             dl.text(640, 380, Align::Centre, TextStyleId::Body, p.text3,
@@ -161,10 +181,15 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (visual_ && visual_->dirty(nowMs)) // animating: the LFO scroll, live meters, the splice clock
+        if (visual_ && visual_->dirty(nowMs) && ! editing()) // animating: the LFO scroll, live meters, the splice clock
             return true;
+        if (editing())
+            if (const auto* pv = pluginView(); pv != nullptr && pv->pixels != nullptr && pv->serial != paintedSerial_)
+                return true;
         const auto* v = view();
-        return (v != nullptr ? v->changes : 0) != key_.changes;
+        const auto* pv = pluginView();
+        return (v != nullptr ? v->changes : 0) != key_.changes ||
+               (pv != nullptr ? pv->changes : 0) != key_.pluginChanges;
     }
 
     bool handle(const hal::ControlEvent& e, UiContext&) override
@@ -172,6 +197,14 @@ public:
         if (host_ == nullptr)
             return false;
         refresh();
+        if (isPlugin() && touch::isTouch(e) && e.value == touch::kDown)
+        {
+            const float x = touch::x(e), y = touch::y(e);
+            if (plugin().screen && contains(hitArea(kEditorMode), x, y))
+                return activateTarget(Target::Editor), true;
+        }
+        if (editing() && editorInput(e))
+            return true;
         if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
         {
             const int n = focusCount();
@@ -196,10 +229,12 @@ public:
         if (bus && ! fxActive(slot_, mode()))
         {
             if (contains(hitArea(kBannerButton), x, y))
-                return activate(3), true;
+                return activate(headerCount()), true;
             return false;
         }
-        int index = bus ? 3 : 2;
+        if (showsPage() && contains(cell(0), x, y))
+            return activateTarget(Target::PluginPage), true;
+        int index = headerCount();
         for (int c = 0; c < kKnobs; ++c)
         {
             const int oi = cellOption_[static_cast<std::size_t>(c)];
@@ -227,10 +262,28 @@ private:
         int scene, track;
         std::string_view effect;
         std::uint32_t changes;
+        std::uint32_t pluginChanges = 0;
         bool operator==(const Key&) const = default;
     };
 
     const FxSlotsView* view() const noexcept { return host_->viewAs<FxSlotsView>("fx.slots"); }
+    const FxPluginView* pluginView() const noexcept { return host_->viewAs<FxPluginView>("fx.plugin"); }
+    bool isPlugin() const noexcept { return slot().effect == "plugin"; }
+    const FxPluginSlotView& plugin() const noexcept { return fxPluginOf(pluginView(), static_cast<int>(slot_)); }
+    bool editing() const noexcept { return isPlugin() && plugin().screen && plugin().editor; }
+    bool showsPage() const noexcept // the PAGE cell: a plug-in with pages, in an active slot, not editing
+    {
+        return isPlugin() && ! editing() && plugin().pageCount > 0 && (fxIsInsert(slot_) || fxActive(slot_, mode()));
+    }
+    int headerCount() const noexcept // SELECT FX, BYPASS, MASTER | SEND, then PLUGIN's EDITOR and PAGE
+    {
+        int n = fxIsInsert(slot_) ? 2 : 3;
+        if (isPlugin() && plugin().screen)
+            ++n;
+        if (showsPage())
+            ++n;
+        return n;
+    }
     const FxSlotView& slot() const noexcept { return fxSlotOf(view(), slot_); }
     FxMode mode() const noexcept
     {
@@ -242,7 +295,8 @@ private:
     Key currentKey() const
     {
         const auto* v = view();
-        return {slot_, scene(), track(), slot().effect, v != nullptr ? v->changes : 0};
+        const auto* pv = pluginView();
+        return {slot_, scene(), track(), slot().effect, v != nullptr ? v->changes : 0, pv != nullptr ? pv->changes : 0};
     }
     void refresh() const
     {
@@ -295,11 +349,18 @@ private:
             host_->command({"fx.meter", static_cast<int>(slot_), k.scene - 1, k.track - 1});
         // Header texts.
         const auto tab = fxTab(slot_);
-        if (fxIsInsert(slot_))
+        if (isPlugin() && ! plugin().loaded)
+            caption_.format("PLUGIN UNAVAILABLE");
+        else if (fxIsInsert(slot_))
             caption_.format("%.*s \xC2\xB7 INSERT", static_cast<int>(tab.size()), tab.data());
         else
             caption_.format("%.*s \xC2\xB7 FX MODE %.*s", static_cast<int>(tab.size()), tab.data(),
                             static_cast<int>(fxModeName(mode()).size()), fxModeName(mode()).data());
+        if (isPlugin() && plugin().pageCount > 0)
+            pageText_.format("%.*s  %d/%d", static_cast<int>(plugin().page.size()), plugin().page.data(),
+                             plugin().pageIndex + 1, plugin().pageCount);
+        else
+            pageText_.format("-");
         if (columns_[kKnobs - 1] != nullptr)
             mixText_.format("%.*s is 0", static_cast<int>(columns_[kKnobs - 1]->label.size()),
                             columns_[kKnobs - 1]->label.data());
@@ -308,7 +369,7 @@ private:
 
     int focusCount() const noexcept
     {
-        int n = fxIsInsert(slot_) ? 2 : 3;
+        int n = headerCount();
         if (! fxIsInsert(slot_) && ! fxActive(slot_, mode()))
             return n + 1; // the banner's USE … button
         for (const auto c : cellOption_)
@@ -324,6 +385,11 @@ private:
             return Target::Bypass;
         if (focus_ == 2 && header == 3)
             return Target::BusPage;
+        int i = focus_ - header;
+        if (isPlugin() && plugin().screen && i-- == 0)
+            return Target::Editor;
+        if (showsPage() && i-- == 0)
+            return Target::PluginPage;
         if (! fxIsInsert(slot_) && ! fxActive(slot_, mode()))
             return Target::Banner;
         return Target::OptionCell;
@@ -337,10 +403,21 @@ private:
         const auto target = focusTarget();
         const std::string_view effect = fxIsNone(s.effect) ? std::string_view("none") : s.effect;
         EffectIcon::draw(dl, s.icon.empty() ? iconIdFor(effect) : s.icon, 40, 168, 40, p.text1);
-        dl.text(96, 174, Align::Left, TextStyleId::Caption, p.text2, caption_.view());
-        dl.text(96, 200, Align::Left, TextStyleId::Title, p.text1,
-                fxIsNone(s.effect) ? std::string_view("NONE") : (s.name.empty() ? s.effect : s.name));
-        if (! fxIsNone(s.effect) && s.mixHint)
+        dl.text(96, 174, Align::Left, TextStyleId::Caption, isPlugin() && ! plugin().loaded ? p.warn : p.text2,
+                caption_.view());
+        std::string_view title = fxIsNone(s.effect) ? std::string_view("NONE") : (s.name.empty() ? s.effect : s.name);
+        if (isPlugin() && ! plugin().name.empty()) // the plug-in's name, short of the PRESETS room
+            title = TrackTile::middleTruncate(plugin().name, kPresets.x - 16 - 96, TextStyleId::Title, ctx.measure,
+                                              titleText_.data(), titleText_.size());
+        dl.text(96, 200, Align::Left, TextStyleId::Title, p.text1, title);
+        if (isPlugin() && plugin().screen)
+        {
+            ButtonModel mode;
+            mode.label = editing() ? "SLOT MIX" : "EDITOR";
+            mode.focused = focus_ >= 0 && target == Target::Editor;
+            Button::draw(dl, ctx, kEditorMode, mode);
+        }
+        if (! fxIsNone(s.effect) && s.mixHint && ! isPlugin())
         {
             dl.fill(kMixHint, p.surface2, 16);
             glyph::draw(dl, glyph::Kind::Info, 408, 180, 16, p.text2);
@@ -414,7 +491,15 @@ private:
             Button::draw(dl, ctx, kBannerButton, fix);
             return;
         }
-        int focusIndex = fxIsInsert(slot_) ? 2 : 3;
+        if (showsPage())
+        {
+            OptionSelectorModel m;
+            m.caption = "PAGE";
+            m.value = pageText_.view();
+            m.focused = focus_ >= 0 && focusTarget() == Target::PluginPage;
+            OptionSelector::draw(dl, ctx, cell(0), m);
+        }
+        int focusIndex = headerCount();
         for (int c = 0; c < kKnobs; ++c)
         {
             const int oi = cellOption_[static_cast<std::size_t>(c)];
@@ -528,11 +613,38 @@ private:
         visual_->build(dl, ctx);
     }
 
-    void paintKnobs(DrawList& dl, const UiContext& ctx) const
+    // The plug-in's screen (EDITOR). The DrawList has no image command yet (v1's blit): the zone is framed and named,
+    // and takes the screen's input; this is the one place to draw view->pixels once it has.
+    void paintEditor(DrawList& dl, const UiContext& ctx) const
+    {
+        const auto& p = ctx.palette;
+        dl.fill(kEditor, p.surface2, tk::radiusM);
+        const auto* pv = pluginView();
+        paintedSerial_ = pv != nullptr ? pv->serial : 0;
+        if (pv == nullptr || pv->pixels == nullptr)
+        {
+            dl.text(kEditor.x + kEditor.w / 2, kEditor.y + 150, Align::Centre, TextStyleId::Body, p.text3,
+                    "Opening the plug-in's screen\xE2\x80\xA6");
+            return;
+        }
+        editorText_.format("PLUG-IN SCREEN %d \xC3\x97 %d", pv->width, pv->height);
+        dl.text(kEditor.x + kEditor.w / 2, kEditor.y + 150, Align::Centre, TextStyleId::Body, p.text2,
+                editorText_.view());
+    }
+
+    void paintKnobs(DrawList& dl, const UiContext& ctx, bool editor = false) const
     {
         const auto& p = ctx.palette;
         const auto& sv = slot();
         const bool bypassed = fxIsInsert(slot_) && sv.bypass;
+        if (editor) // EDITOR: only the encoders' captions, under the screen
+        {
+            for (std::size_t n = 0; n < columns_.size(); ++n)
+                if (const auto* s = columns_[n])
+                    dl.text(knobX(static_cast<int>(n)), kEditor.bottom() - 20, Align::Centre, TextStyleId::Caption,
+                            p.text2, s->label);
+            return;
+        }
         const auto baseInk = theme::withOpacity(ink(p), bypassed ? 0.4f : 1.0f);
         for (std::size_t n = 0; n < columns_.size(); ++n)
         {
@@ -585,11 +697,53 @@ private:
             break;
         }
     }
+    void activateTarget(Target t)
+    {
+        const int base = fxIsInsert(slot_) ? 2 : 3;
+        if (t == Target::Editor)
+            focus_ = base;
+        else if (t == Target::PluginPage)
+            focus_ = base + (plugin().screen ? 1 : 0);
+        activate(focus_);
+    }
+    // EDITOR: the plug-in's screen takes the selector and the touches inside it (the header stays the panel's).
+    bool editorInput(const hal::ControlEvent& e)
+    {
+        const int scope = host_->state().trackScope();
+        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+            return host_->command({"fx.plugin.selector", 0, e.value, scope});
+        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+            return host_->command({"fx.plugin.selector", 1, 0, scope});
+        if (! touch::isTouch(e))
+            return false;
+        const auto* pv = pluginView();
+        const float x = touch::x(e), y = touch::y(e);
+        if (e.value == touch::kDown)
+            editorTouch_ = contains(kEditor, x, y);
+        if (! editorTouch_ || pv == nullptr || pv->width <= 0 || pv->height <= 0)
+            return false;
+        const int phase = e.value == touch::kDown ? 0 : (e.value == touch::kDrag ? 1 : 2);
+        const int px =
+            std::clamp(static_cast<int>((x - kEditor.x) * static_cast<float>(pv->width) / kEditor.w), 0, pv->width - 1);
+        const int py = std::clamp(static_cast<int>((y - kEditor.y) * static_cast<float>(pv->height) / kEditor.h), 0,
+                                  pv->height - 1);
+        host_->command({"fx.plugin.touch", phase, px, py});
+        editorTouch_ = phase != 2;
+        return true;
+    }
     void activate(int index, float x = -1)
     {
         focus_ = index;
         switch (focusTarget())
         {
+        case Target::Editor:
+            editorTouch_ = false;
+            host_->command(
+                {"fx.plugin.editor", static_cast<int>(slot_), host_->state().trackScope(), editing() ? 0 : 1});
+            return;
+        case Target::PluginPage:
+            host_->command({"fx.plugin.page", static_cast<int>(slot_), host_->state().trackScope(), 1});
+            return;
         case Target::SelectFx:
             host_->open("fx.select");
             return;
@@ -607,7 +761,7 @@ private:
             return;
         case Target::OptionCell:
         {
-            int k = index - (fxIsInsert(slot_) ? 2 : 3);
+            int k = index - headerCount();
             for (int c = 0; c < kKnobs; ++c)
             {
                 const int oi = cellOption_[static_cast<std::size_t>(c)];
@@ -638,7 +792,10 @@ private:
     mutable double lfoOriginMs_ = 0, lastTriggerMs_ = -1e9;
     mutable bool wasPlaying_ = false;
     mutable std::size_t stripIndex_ = 0;
-    mutable FixedText<40> caption_, mixText_;
+    mutable FixedText<40> caption_, mixText_, pageText_, editorText_;
+    mutable std::array<char, 128> titleText_{};
+    mutable std::uint64_t paintedSerial_ = 0;
+    bool editorTouch_ = false;
     mutable FixedText<64> bannerText_;
     mutable std::array<std::array<char, 24>, kMaxSegments> segmentText_ {};
     mutable std::array<std::string_view, kMaxSegments> segmentItems_ {};

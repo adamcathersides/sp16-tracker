@@ -4,9 +4,11 @@
 // ("fx1.delay.time", "fx1.delay.time.div" while SYNC is on, "send.reverb.type1" …; fx::registerEffect's ids in v1):
 // values from the model's slot when it holds that effect, written through domain/FxEdits; insert knobs lock through
 // the FX lock slots (Fx1P1 … Fx2P6) of the current pattern. The panel's visual: command fx.meter picks the slot the
-// engine meters (FxMeteredSlot), view "fx.live" reads its peaks / telemetry back from the engine's UiFeed.
+// engine meters (FxMeteredSlot), view "fx.live" reads its peaks / telemetry back from the engine's UiFeed. PLUGIN slots
+// (SELECT EFFECT PLUGIN, the plug-in's knobs, page and EDITOR): app/views/track/PluginFx.h.
 #include "app/EngineHost.h"
 #include "app/views/track/FxKeys.h"
+#include "app/views/track/PluginFx.h"
 #include "app/views/track/TrackShared.h"
 
 #include "domain/FxEdits.h"
@@ -17,6 +19,7 @@
 #include "engine/fx/FxModel.h"
 #include "fx/EffectRegistry.h"
 #include "fx/EffectRegistryOrder.h"
+#include "fx/effects/Plugin.h"
 #include "gui/popups/FxSelectView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/widgets/EffectIcon.h"
@@ -39,9 +42,10 @@ constexpr int kSlots = 4;
 
 struct EffectsPart
 {
-    explicit EffectsPart(Shared& s) : sh(s), keys(sh) {}
+    explicit EffectsPart(Shared& s) : sh(s), keys(sh), plugins(sh) {}
     Shared& sh;
     FxKeys keys;
+    PluginFx plugins;
     gui::screens::FxSlotsView slots;
     gui::popups::FxSelectView select;
     // SELECT FX lists per slot kind (insert, send, master): NONE first, then fx::listFor's order.
@@ -75,7 +79,7 @@ struct EffectsPart
                     continue; // the model cannot keep an effect without a model type (yet)
                 l.push_back(d);
                 const bool reference = std::find(order.begin(), order.end(), d->id) != order.end();
-                c.push_back({d->name, gui::iconIdFor(d->id), ! reference});
+                c.push_back({d->name, gui::iconIdFor(d->id), ! reference, fx::isPluginEffect(*d)});
             }
         }
         select.insert = choices[0];
@@ -104,6 +108,8 @@ struct EffectsPart
         v.visual = d->visual;
         for (int n = 0; n < base::kKnobs; ++n)
             v.columns[static_cast<std::size_t>(n)] = keys.knobKey(slot, *d, d->params[static_cast<std::size_t>(n)], s.sync);
+        if (fx::isPluginEffect(*d)) // the plug-in's page on the knobs (MIX on knob 6 unless its EDITOR is open)
+            plugins.columns(slot, v.columns[base::kKnobs - 1], v.columns);
         const int count = std::min<int>(static_cast<int>(d->options.size()), base::kKnobs);
         for (int i = 0; i < count; ++i)
         {
@@ -134,6 +140,8 @@ struct EffectsPart
             fillSlot(slots.slots[static_cast<std::size_t>(s)], s, scene, track);
             const auto& m = domain::fxSlotOf(sh.project(), s, scene, track);
             h = (h ^ (static_cast<std::uint32_t>(m.type) << 1 | (m.sync ? 1u : 0u))) * 16777619u;
+            if (m.type == model::EffectType::Plugin)
+                h = (h ^ plugins.changes(s)) * 16777619u;
         }
         h = (h ^ static_cast<std::uint32_t>(scene << 4 | track)) * 16777619u;
         slots.changes = h;
@@ -209,6 +217,7 @@ void registerEffects(UiRouter& r, Shared& sh)
 {
     auto part = std::make_shared<EffectsPart>(sh);
     r.addValues(&part->keys);
+    part->plugins.registerWith(r);
     sh.fx = &part->keys;
     r.addView("fx.slots", [part] { return static_cast<const void*>(part->fillSlots()); });
     r.addView("fx.select", [part] { return static_cast<const void*>(part->fillSelect()); });

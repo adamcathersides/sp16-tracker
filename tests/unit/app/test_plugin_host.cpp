@@ -2,11 +2,14 @@
 // state from the bundle's plugins/ store); the engine's scene window decides which are live; a plug-in that is not
 // installed stays unmounted; autosave writes a changed state and records its id in the project without an undo step;
 // a track that is no longer a PLUGIN track is unmounted; a reopened project mounts the saved state. PLUGIN FX slots the
-// same way (a type change away keeps the plug-in in the slot with its state of then; an undoable state remounts it).
+// same way (a type change away keeps the plug-in in the slot with its state of then; an undoable state remounts it),
+// SELECT EFFECT PLUGIN and the effect panel's keys over the plug-in's page, and a slot's EDITOR (the fixture's /2
+// screen: opened, rendered by the frame hook, its input, closed once no effect page shows it).
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
 #include "app/UiRouter.h"
 #include "app/views/track/TrackShared.h"
+#include "base/os/DynLib.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"
 #include "domain/FxEdits.h"
@@ -14,11 +17,17 @@
 #include "engine/bridge/EngineBridge.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/scene/SceneImage.h"
+#include "gui/core/Feeds.h"
 #include "gui/core/ScreenHost.h"
+#include "gui/core/UiState.h"
+#include "gui/popups/FxSelectView.h"
 #include "gui/popups/PluginSelectView.h"
+#include "gui/screens/effects/FxPluginView.h"
+#include "gui/screens/effects/FxView.h"
 #include "model/Project.h"
 #include "unit/plugin/PluginTestUtil.h"
 
+#include "fixtures/clap/FixtureProbe.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -338,5 +347,182 @@ TEST_CASE("PluginHost: PLUGIN FX slots are mounted from the project; their state
     CHECK(host->fx().ref(0, fx1)->stateFile == saved);
     CHECK(host->fx().lastError().empty());
     CHECK(host->fx().node(0, fx1)->instance().value(42) == 60.0); // the state as the plug-in loaded it
+}
+
+TEST_CASE("PluginHost: SELECT EFFECT PLUGIN lists the effects; a choice makes the slot PLUGIN; the panel's keys turn "
+          "the plug-in's page")
+{
+    FxRig rig;
+    auto host = rig.host();
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.plugins = host.get();
+    app::UiRouter router;
+    app::track::Shared shared(ctx);
+    app::track::registerEffects(router, shared);
+
+    const auto* view = static_cast<const gui::popups::FxPluginSelectView*>(router.view("fx.pluginSelect"));
+    REQUIRE(view != nullptr);
+    REQUIRE(host->scanned());
+    std::vector<std::string> names;
+    int stereo = -1;
+    for (std::size_t i = 0; i < view->plugins.size(); ++i)
+    {
+        names.emplace_back(view->plugins[i].name);
+        if (view->plugins[i].id == "test.stereo")
+            stereo = static_cast<int>(i);
+        CHECK(view->plugins[i].id != "test.instrument"); // effects only
+        CHECK(view->plugins[i].id != "test.synth.clap");
+        CHECK(view->plugins[i].id != "test.unsupported"); // 6 channels
+    }
+    CHECK(names == std::vector<std::string>{"Mono gain", "Stereo gain"}); // A→Z
+    REQUIRE(stereo >= 0);
+    CHECK(view->current[0] == -1);
+
+    // SELECT FX lists PLUGIN as a picker (it opens this list instead of choosing).
+    const auto* grid = static_cast<const gui::popups::FxSelectView*>(router.view("fx.select"));
+    REQUIRE(grid != nullptr);
+    int pickers = 0;
+    for (const auto& c : grid->insert)
+        pickers += c.picker ? 1 : 0;
+    CHECK(pickers == 1);
+    CHECK(std::any_of(grid->send.begin(), grid->send.end(), [](const auto& c) { return c.picker; }));
+    CHECK(std::any_of(grid->master.begin(), grid->master.end(), [](const auto& c) { return c.picker; }));
+
+    // FX1 of track 1, scene 1: one undo step; the host mounts it.
+    REQUIRE(router.command({"fx.pluginSelect", 0, 0, stereo}));
+    CHECK(rig.fx(0, 0, 0).type == model::EffectType::Plugin);
+    CHECK(rig.fx(0, 0, 0).plugin.id == "test.stereo");
+    CHECK(rig.fx(0, 0, 0).plugin.name == "Stereo gain");
+    CHECK(rig.fx(0, 0, 0).params[5] == 1.0); // MIX 100 %
+    view = static_cast<const gui::popups::FxPluginSelectView*>(router.view("fx.pluginSelect"));
+    CHECK(view->current[0] == stereo);
+    host->frame(16, 0, -1);
+    REQUIRE(host->fx().live(0, 0));
+
+    // The panel: the plug-in's name and page; knobs 1–5 = the page, knob 6 = MIX.
+    const auto* panel = static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin"));
+    REQUIRE(panel != nullptr);
+    CHECK(panel->slots[0].name == "Stereo gain");
+    CHECK(panel->slots[0].loaded);
+    CHECK_FALSE(panel->slots[0].screen);
+    CHECK(panel->slots[0].pageCount == 1);
+    const auto* slots = static_cast<const gui::screens::FxSlotsView*>(router.view("fx.slots"));
+    REQUIRE(slots != nullptr);
+    const auto& cols = slots->slots[0].columns;
+    CHECK(cols[0] == "fx1.plugin.c1");
+    CHECK(cols[5] == "fx1.plugin.mix");
+    auto& values = router.values();
+    const auto* gain = values.spec("fx1.plugin.c1");
+    REQUIRE(gain != nullptr);
+    CHECK(gain->label == "Gain");
+    CHECK(values.spec("fx1.plugin.c2") == nullptr); // an empty slot of the page
+    CHECK(values.get("fx1.plugin.c1", 0) == 25.0f);
+    values.set("fx1.plugin.c1", 0, values.get("fx1.plugin.c1", 0) + gain->coarseStep * 4);
+    CHECK(host->fx().node(0, 0)->instance().value(42) == 29.0); // stepped: one step a detent
+    CHECK(values.get("fx1.plugin.mix", 0) == 1.0f);
+    char text[32];
+    CHECK(gain->formatValue(30.0f, text, sizeof text) > 0);
+    CHECK_FALSE(router.command({"fx.plugin.editor", 0, 0, 1})); // no screen
+
+    // NONE: the slot goes Off; undo brings the plug-in back.
+    REQUIRE(router.command({"fx.pluginSelect", 0, 0, -1}));
+    CHECK(rig.fx(0, 0, 0).type == model::EffectType::Off);
+    host->frame(32, 0, -1);
+    CHECK_FALSE(host->fx().mounted(0, 0));
+    REQUIRE(rig.bus.undo());
+    CHECK(rig.fx(0, 0, 0).type == model::EffectType::Plugin);
+    CHECK_FALSE(router.command({"fx.pluginSelect", 0, 0, 99}));
+}
+
+namespace
+{
+// The shell as PluginFx sees it: the screen shown and the selection.
+struct PageHost final : gui::ScreenHost
+{
+    PageHost() { page.id = "track.fx1"; }
+    using gui::ScreenHost::showToast;
+    gui::ScreenSpec page{};
+    gui::UiState ui;
+    gui::EngineFeeds feeds_;
+    bool open(std::string_view) override { return false; }
+    void back() override {}
+    void home() override {}
+    void selectTrack(int) override {}
+    void bindStrip(const gui::StripSpec*) override {}
+    void showToast(std::string_view) override {}
+    void dragColumn(int) override {}
+    bool command(const gui::UiCommand&) override { return false; }
+    const void* view(std::string_view) const override { return nullptr; }
+    gui::UiState& state() override { return ui; }
+    const gui::EngineFeeds& feeds() const override { return feeds_; }
+    gui::ParamSource& values() override { return *source; }
+    const gui::ScreenSpec& current() const override { return page; }
+    gui::ParamSource* source = nullptr;
+};
+} // namespace
+
+TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, renders, takes its input, closes when no "
+          "effect page shows it")
+{
+    FxRig rig;
+    auto lib = base::os::DynLib::open((rig.clapDir / "effects.clap").string());
+    REQUIRE(lib);
+    auto* probe = lib.value().function<ClapFixtureProbeFn>("clap_fixture_probe")();
+    REQUIRE(probe != nullptr);
+    const int opens = probe->screenOpens, closes = probe->screenCloses, touches = probe->screenTouches;
+    rig.bus.replaceProject(withFxPlugin(rig.bus.project(), 0, 0, 0, "test.mono")); // FX1 of track 1
+    auto host = rig.host();
+    PageHost page;
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.plugins = host.get();
+    ctx.host = &page;
+    app::UiRouter router;
+    page.source = &router.values();
+    app::track::Shared shared(ctx);
+    app::track::registerEffects(router, shared);
+    host->frame(0, 0, -1);
+    REQUIRE(host->fx().live(0, 0));
+
+    const auto* panel = static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin"));
+    REQUIRE(panel != nullptr);
+    CHECK(panel->slots[0].screen);
+    CHECK_FALSE(panel->slots[0].editor);
+    const auto* slots = static_cast<const gui::screens::FxSlotsView*>(router.view("fx.slots"));
+    CHECK(slots->slots[0].columns[5] == "fx1.plugin.mix"); // SLOT MIX: knob 6 is MIX
+
+    REQUIRE(router.command({"fx.plugin.editor", 0, 0, 1}));
+    CHECK(probe->screenOpens == opens + 1);
+    router.frame(100); // the frame hook renders it
+    panel = static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin"));
+    CHECK(panel->slots[0].editor);
+    REQUIRE(panel->pixels != nullptr);
+    CHECK(panel->width == 64);
+    CHECK(panel->height == 32);
+    CHECK(panel->pixels[0] == 0xff323232u); // the gain's grey (25 · 2)
+    CHECK(probe->screenRenders >= 1);
+    slots = static_cast<const gui::screens::FxSlotsView*>(router.view("fx.slots"));
+    CHECK(slots->slots[0].columns[5] == "fx1.plugin.c6"); // EDITOR: knob 6 on the page's slot 6
+
+    REQUIRE(router.command({"fx.plugin.touch", 0, 10, 20}));
+    CHECK(probe->screenTouches == touches + 1);
+    CHECK(probe->touchX == 10);
+    CHECK(probe->touchY == 20);
+    CHECK(router.command({"fx.plugin.selector", 0, 1, 0}));
+    CHECK(router.command({"fx.plugin.selector", 1, 0, 0}));
+
+    page.page.id = "home"; // no effect page shows it: closed by the next frame
+    router.frame(200);
+    CHECK(probe->screenCloses == closes + 1);
+    panel = static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin"));
+    CHECK_FALSE(panel->slots[0].editor);
+    CHECK(panel->pixels == nullptr);
+    CHECK_FALSE(router.command({"fx.plugin.touch", 0, 1, 1}));
+
+    page.page.id = "track.fx1";
+    REQUIRE(router.command({"fx.plugin.editor", 0, 0, 1}));
+    REQUIRE(router.command({"fx.plugin.editor", 0, 0, 0})); // SLOT MIX
+    CHECK(probe->screenCloses == closes + 2);
 }
 #endif
