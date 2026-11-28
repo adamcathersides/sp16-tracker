@@ -27,6 +27,7 @@ enum class CommandKind : std::uint8_t
     SetStepLock,
     Exchange,
     Group,
+    SetValue, // edit/SetValue.h: one model value replaced (a field or a small sub-struct)
     Other, // a domain command of its own
 };
 

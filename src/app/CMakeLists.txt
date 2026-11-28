@@ -3,6 +3,9 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConso
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp
                       views/frame/ProjectViews.cpp views/frame/RenderViews.cpp
+                      views/track/Shared.cpp views/track/Sequence.cpp views/track/Effects.cpp views/track/FxKeys.cpp
+                      views/track/Browse.cpp views/track/Motion.cpp views/track/Slices.cpp views/track/Lfo.cpp
+                      views/track/TrackMisc.cpp views/track/Sampling.cpp
            DEPS app::platform app::services app::edit app::params app::domain app::surface app::gui app::engine)
 add_executable(freesp16 Main.cpp)
 target_link_libraries(freesp16 PRIVATE app::app app::plugin)

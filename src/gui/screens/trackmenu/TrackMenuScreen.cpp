@@ -451,7 +451,7 @@ private:
                 if (const auto* spec = key.empty() ? nullptr : host_->values().spec(key))
                 {
                     float v = 0;
-                    if (spec->lockable && host_->values().lockOf(key, st.trackScope(), st.stepHeld, v))
+                    if (spec->lockable && host_->values().lockOf(key, st.trackScope(), st.heldPatternStep(), v))
                         mask |= static_cast<std::uint8_t>(1u << s);
                 }
         }

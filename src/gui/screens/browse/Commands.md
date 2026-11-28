@@ -8,6 +8,8 @@
 - `browse.unload` — a = track: removes the track's sample (undoable). The screen toasts "Unloaded" (UID-683).
 - `browse.setting` — a = setting (0 FILTER TYPE, 1 SORT, 2 PREVIEW, 3 PREVIEW VOLUME, 4 LOAD TO), b = value: a browse preference changed (v1 kept them as Global parameters; v2 has no catalogue row, so the screen keeps the value unless the ParamSource knows the `browse.*` key).
 
+- `browse.search.<text>` — the search dialog's GO: FILTER TYPE = TEXT, the hits of `<text>` over every location (the text rides on the id: UiCommand carries none; an empty text = back to FOLDER).
+
 Popup ids opened: `browse.filterType` (FILTER TYPE list FOLDER / TEXT; TEXT opens `browse.search`, the "Search samples" text dialog with CANCEL / GO whose result lists the hits with the title `TEXT: "<query>"`, or one row `No samples match "<query>"`), `browse.setting` (SETTING: PREVIEW MONITOR MASTER + HEADPHONES / HEADPHONES, PREVIEW VOLUME 0–127).
 
 View read: `browse` (BrowseView.h).

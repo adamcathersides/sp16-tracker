@@ -64,7 +64,9 @@ void ModelParamSource::set(std::string_view key, std::uint16_t scope, float valu
 bool ModelParamSource::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
 {
     const auto* p = params::find(key);
-    if (p == nullptr || ! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
+    if (p == nullptr)
+        return fallback_ != nullptr && fallback_->lockOf(key, scope, step, value);
+    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
         return false;
     const auto s = scopeOf(*p, scope);
     if (! s.isTrack())
@@ -82,7 +84,13 @@ bool ModelParamSource::lockOf(std::string_view key, std::uint16_t scope, int ste
 void ModelParamSource::setLock(std::string_view key, std::uint16_t scope, int step, float value)
 {
     const auto* p = params::find(key);
-    if (p == nullptr || ! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
+    if (p == nullptr)
+    {
+        if (fallback_ != nullptr)
+            fallback_->setLock(key, scope, step, value);
+        return;
+    }
+    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
         return;
     const auto s = scopeOf(*p, scope);
     if (! s.isTrack())

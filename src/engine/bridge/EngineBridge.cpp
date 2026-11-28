@@ -97,6 +97,13 @@ bool EngineBridge::installSample(int scene, int track, const dsp::SampleBuffer* 
     return installRaw(InstallKind::Sample, scene, track, buffer, nullptr);
 }
 
+bool EngineBridge::installPreview(const dsp::SampleBuffer* buffer) noexcept
+{
+    if (buffer != nullptr)
+        dsp::retain(buffer);
+    return installRaw(InstallKind::Preview, 0, 0, buffer, nullptr);
+}
+
 std::size_t EngineBridge::collect() // rt-ok: message thread
 {
     serviceFx();
@@ -165,7 +172,7 @@ void EngineBridge::freeMsg(const EngineMsg& m) noexcept
 {
     if (const auto* i = std::get_if<InstallMsg>(&m))
     {
-        if (i->kind == InstallKind::Sample)
+        if (i->kind == InstallKind::Sample || i->kind == InstallKind::Preview)
         {
             if (i->object != nullptr)
                 dsp::release(static_cast<const dsp::SampleBuffer*>(i->object));
@@ -327,6 +334,14 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             }
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
+        case InstallKind::Preview:
+        {
+            const auto* buf = static_cast<const dsp::SampleBuffer*>(m.object);
+            e.preview().install(buf); // the voice's head takes its own reference
+            if (buf != nullptr)
+                dsp::release(buf); // the poster's (RT-safe: the pool frees at refs 0 off the audio thread)
+            return true;
+        }
         case InstallKind::SliceMap:
         {
             if (! validScene(s) || i < 0 || i >= kTracks)
@@ -465,6 +480,15 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::MidiCcResend: e.midi().setCcResend(v != 0 ? midi_rt::CcResend::OnChange : midi_rt::CcResend::EveryTrigger); break;
         case ControlId::MidiNudgeReset: e.midi().resetNudge(); break;
         case ControlId::MidiBankProgram: e.midi().requestBankProgram(); break;
+        case ControlId::PreviewGain: e.preview().setGain(m.value); break;
+        case ControlId::LiveMode: smp.live().setMode(m.flag); break;
+        case ControlId::LiveArm: smp.live().arm(m.a, m.b); break;
+        case ControlId::LiveDisarm: smp.live().disarm(); break;
+        case ControlId::LiveLength: smp.live().setLengthIndex(v); break;
+        case ControlId::LiveLoopAfterRec: smp.live().setLoopAfterRec(m.flag); break;
+        case ControlId::LiveNudge: smp.live().setNudge(v); break;
+        case ControlId::LiveTakeReady: smp.live().takeReady(m.a, static_cast<std::uint32_t>(m.value)); break;
+        case ControlId::LiveUnload: smp.live().unload(m.a); break;
         case ControlId::Count: break;
     }
 }

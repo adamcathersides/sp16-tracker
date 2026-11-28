@@ -64,6 +64,9 @@ gui::ParamSource* UiRouter::Values::find(std::string_view key) const
     for (const auto& [prefix, source] : layers)
         if (key.substr(0, prefix.size()) == prefix)
             return source;
+    for (auto* l : owned)
+        if (l->spec(key) != nullptr)
+            return l;
     return fallback;
 }
 

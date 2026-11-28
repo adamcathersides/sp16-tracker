@@ -5,5 +5,6 @@
 - `slice.move` — a = track, b = point, c = target frame: moves the point's start (coarse: the domain snaps to a zero crossing within ±5 ms, SLC-006).
 - `slice.moveFine` — as `slice.move`, without the zero-crossing snap (SHIFT, 1 frame a detent).
 - `slice.area` — a = track, b = AREA 0–3: which 16 slices the pads play.
+- `slice.setCount` — a = track, b = 2 … 64: GRID SLICE's choice (the popup has asked before discarding edited points).
 
 Popup ids opened: `slice.grid` (GRID SLICE: 2, 4, 8, 16, 32, 64; current ✓; "Reset N moved slice points?" before a count change discards edited points).

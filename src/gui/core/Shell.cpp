@@ -294,8 +294,8 @@ void Shell::turnEncoder(int n0, int detents, double nowMs)
     {
         if (! spec->lockable)
             return; // greyed while a step is held (UI-204)
-        values_->lockOf(key, scope, state_.stepHeld, v);
-        values_->setLock(key, scope, state_.stepHeld, spec->step(v, detents, state_.shift));
+        values_->lockOf(key, scope, state_.heldPatternStep(), v);
+        values_->setLock(key, scope, state_.heldPatternStep(), spec->step(v, detents, state_.shift));
     }
     else
         values_->set(key, scope, spec->step(v, detents, state_.shift));
@@ -304,7 +304,7 @@ void Shell::turnEncoder(int n0, int detents, double nowMs)
     changedSinceFrame_ = true;
     float now = values_->get(key, scope);
     if (state_.stepHeld > 0)
-        values_->lockOf(key, scope, state_.stepHeld, now);
+        values_->lockOf(key, scope, state_.heldPatternStep(), now);
     char buf[32];
     const int len = std::clamp(spec->formatValue(now, buf, sizeof buf), 0, static_cast<int>(sizeof buf) - 1);
     log("INPUT knob%d %+d (%.*s = %.*s%s)", n0 + 1, detents, static_cast<int>(key.size()), key.data(), len, buf,
@@ -341,7 +341,7 @@ void Shell::updateStripModel(double nowMs)
         if (state_.stepHeld > 0)
         {
             float lock = 0;
-            if (values_->lockOf(key, scope, state_.stepHeld, lock))
+            if (values_->lockOf(key, scope, state_.heldPatternStep(), lock))
             {
                 c.locked = true;
                 c.value = lock;

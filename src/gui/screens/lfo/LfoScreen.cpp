@@ -228,7 +228,7 @@ private:
         {
             static constexpr std::string_view keys[3] = {"lfo.speed", "lfo.depth", "lfo.phase"};
             for (int k = 0; k < 3; ++k)
-                locked |= h.values().lockOf(keys[k], st.trackScope(), st.stepHeld, lv[k]);
+                locked |= h.values().lockOf(keys[k], st.trackScope(), st.heldPatternStep(), lv[k]);
         }
         if (locked)
         {

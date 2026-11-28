@@ -53,6 +53,7 @@
 #include "engine/sources/SourceBank.h"
 #include "engine/taps/SamplingStage.h"
 #include "engine/transport/TransportStage.h"
+#include "engine/voice/PreviewVoice.h"
 #include "engine/voice/SlicePadLocks.h"
 #include "engine/voice/stretch/StretcherBank.h"
 #include "model/InputCodes.h"
@@ -176,6 +177,7 @@ public:
     mix::TrackSlots& tracks() noexcept { return slots_; }
     mix::OutputRouterStage& outputs() noexcept { return outputs_; }
     taps::SamplingStage& sampling() noexcept { return sampling_; }
+    voice::PreviewVoice& preview() noexcept { return preview_; }
     midi_rt::MidiStage& midi() noexcept { return midi_; }
     const midi_rt::MidiStage& midi() const noexcept { return midi_; }
     EventQueue& events() noexcept { return events_; }
@@ -282,6 +284,7 @@ private:
     mix::TrackSlots slots_;
     mix::OutputRouterStage outputs_;
     taps::SamplingStage sampling_;
+    voice::PreviewVoice preview_; // the BROWSE preview (LIB-011), added into aux before the click
     EventQueue events_;
     midi_rt::MidiStage midi_;
     std::int64_t framesOut_ = 0; // engine frames handed to the device (the MIDI anchor's frame)
