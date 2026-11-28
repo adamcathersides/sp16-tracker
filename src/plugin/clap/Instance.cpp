@@ -11,6 +11,8 @@
 #include <clap/ext/latency.h>
 #include <clap/ext/note-ports.h>
 #include <clap/ext/params.h>
+#include <clap/ext/preset-load.h>
+#include <clap/factory/preset-discovery.h>
 #include <clap/ext/render.h>
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
@@ -514,6 +516,24 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
 bool Instance::beginEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::Begin, id, 0.0); }
 bool Instance::edit(clap_id id, double v) noexcept { return queueParam(OutputEvents::Param::Value, id, v); }
 bool Instance::endEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::End, id, 0.0); }
+
+base::Result<void> Instance::loadPreset(std::uint32_t kind, const std::string& location, const std::string& loadKey)
+{
+    checkMain("preset_load.from_location");
+    const auto* ext = static_cast<const clap_plugin_preset_load_t*>(extension(CLAP_EXT_PRESET_LOAD));
+    if (ext == nullptr)
+        ext = static_cast<const clap_plugin_preset_load_t*>(extension(CLAP_EXT_PRESET_LOAD_COMPAT));
+    if (ext == nullptr || ext->from_location == nullptr)
+        return base::Result<void>::failure("The plug-in cannot load presets", info_.id);
+    presetError_.clear();
+    const char* loc = kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE ? location.c_str() : nullptr;
+    if (! ext->from_location(plugin_, kind, loc, loadKey.empty() ? nullptr : loadKey.c_str()))
+        return base::Result<void>::failure(presetError_.empty() ? "The plug-in could not load the preset" : presetError_,
+                                           location + " " + loadKey);
+    refreshParams();
+    dirty_.store(true, std::memory_order_release);
+    return {};
+}
 
 base::Result<std::vector<std::byte>> Instance::saveState()
 {

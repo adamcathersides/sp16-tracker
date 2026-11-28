@@ -8,7 +8,9 @@ app_module(plugin
         clap/Instance.cpp
         clap/InstanceProcess.cpp
         clap/PluginScreen.cpp
+        clap/Presets.cpp
         clap/RemoteControls.cpp
+        clap/StateFiles.cpp
         scan/ElfCheck.cpp
         scan/Probe.cpp
         scan/Scanner.cpp

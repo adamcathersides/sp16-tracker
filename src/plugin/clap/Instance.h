@@ -146,6 +146,9 @@ public:
 
     base::Result<std::vector<std::byte>> saveState();
     base::Result<void> loadState(std::span<const std::byte> bytes);
+    // preset-load: a preset the plug-in's preset-discovery declared (kind FILE: `location` is the file; PLUGIN: the
+    // plug-in's own, location unused). Re-reads the parameters afterwards; marks the state dirty.
+    base::Result<void> loadPreset(std::uint32_t kind, const std::string& location, const std::string& loadKey);
     bool stateDirty() const noexcept { return dirty_.load(std::memory_order_acquire); }
     void clearDirty() noexcept { dirty_.store(false, std::memory_order_release); }
 

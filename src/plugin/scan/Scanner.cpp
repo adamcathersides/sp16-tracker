@@ -1,5 +1,7 @@
 #include "plugin/scan/Scanner.h"
 
+#include "plugin/clap/StateFiles.h"
+
 #include "base/Log.h"
 #include "base/os/File.h"
 #include "base/os/Paths.h"
@@ -52,17 +54,6 @@ std::vector<std::string> lines(const std::vector<std::byte>& bytes)
     return out;
 }
 
-base::Result<void> writeAtomically(const std::string& path, const std::string& text)
-{
-    const std::string tmp = path + ".tmp";
-    const auto* b = reinterpret_cast<const std::byte*>(text.data());
-    if (auto r = base::os::writeFileSynced(tmp, {b, text.size()}); ! r)
-        return r;
-    if (auto r = base::os::replaceFile(tmp, path); ! r)
-        return r;
-    const auto dir = fs::path(path).parent_path().string();
-    return base::os::syncDirectory(dir.empty() ? "." : dir);
-}
 } // namespace
 
 Scanner::Scanner(ScanOptions options) : opt_(std::move(options))
@@ -269,7 +260,7 @@ base::Result<void> Scanner::saveCache() const
             text += pluginLine(p) + "\n";
     }
     text += "end\n";
-    return writeAtomically(opt_.cacheFile, text);
+    return clap::writeFileAtomically(opt_.cacheFile, {reinterpret_cast<const std::byte*>(text.data()), text.size()});
 }
 
 base::Result<void> Scanner::loadCache()

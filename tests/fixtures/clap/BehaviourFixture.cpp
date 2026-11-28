@@ -7,13 +7,20 @@
 // for releaseFrames, then silence and (sendNoteEnd) a NOTE_END. Gain (id 1, 0–2) multiplies it. A note on also
 // outputs the value of "Velocity" (id 5, read-only) as a parameter event. Setting "Restart" (id 2) to 1 calls
 // host->request_restart from process().
+//
+// Presets (preset-discovery + preset-load): a FILE location, $FIXTURE_PRESET_DIR, of "*.tsyp" text files with the
+// lines name=<name>, plugin=<id> (optional) and gain=<value>; loading one sets Gain.
 #include "FixtureIntrospect.h"
 
 #include <clap/clap.h>
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <map>
+#include <string>
 
 namespace
 {
@@ -276,8 +283,23 @@ const clap_plugin_timer_support_t kTimer {[](const clap_plugin_t*, clap_id) { ++
 
 const void* FIXTURE_INTROSPECT_PTR = &gInfo;
 
+// ---- presets ----
+std::map<std::string, std::string> readPreset(const char* path)
+{
+    std::map<std::string, std::string> kv;
+    std::ifstream f(path);
+    for (std::string line; std::getline(f, line);)
+        if (const auto eq = line.find('='); eq != std::string::npos)
+            kv[line.substr(0, eq)] = line.substr(eq + 1);
+    return kv;
+}
+bool presetLoad(const clap_plugin_t* p, std::uint32_t kind, const char* location, const char*);
+const clap_plugin_preset_load_t kPresetLoad {presetLoad};
+
 const void* getExtension(const clap_plugin_t*, const char* id)
 {
+    if (std::strcmp(id, CLAP_EXT_PRESET_LOAD) == 0)
+        return &kPresetLoad;
     if (std::strcmp(id, CLAP_EXT_PARAMS) == 0)
         return &kParams;
     if (std::strcmp(id, CLAP_EXT_STATE) == 0)
@@ -428,6 +450,70 @@ const clap_plugin_factory_t kFactory {[](const clap_plugin_factory_t*) -> std::u
                                       },
                                       create};
 int gInitCount = 0;
+
+bool presetLoad(const clap_plugin_t* p, std::uint32_t kind, const char* location, const char*)
+{
+    if (kind != CLAP_PRESET_DISCOVERY_LOCATION_FILE || location == nullptr)
+        return false;
+    auto kv = readPreset(location);
+    if (kv.count("gain") == 0)
+        return false;
+    auto& s = *static_cast<Synth*>(p->plugin_data);
+    s.gain = std::atof(kv["gain"].c_str());
+    if (const auto* h = static_cast<const clap_host_preset_load_t*>(s.host->get_extension(s.host, CLAP_EXT_PRESET_LOAD)))
+        h->loaded(s.host, kind, location, nullptr);
+    return true;
+}
+
+const clap_preset_discovery_provider_descriptor_t kProviderDesc {CLAP_VERSION, "test.presets", "Test presets", "test"};
+struct Provider
+{
+    clap_preset_discovery_provider_t iface {};
+    const clap_preset_discovery_indexer_t* indexer = nullptr;
+};
+const clap_preset_discovery_provider_t* createProvider(const clap_preset_discovery_factory_t*,
+                                                       const clap_preset_discovery_indexer_t* indexer, const char*)
+{
+    auto* pr = new Provider {};
+    pr->indexer = indexer;
+    pr->iface.desc = &kProviderDesc;
+    pr->iface.provider_data = pr;
+    pr->iface.init = [](const clap_preset_discovery_provider_t* self) {
+        const auto* ix = static_cast<Provider*>(self->provider_data)->indexer;
+        const char* dir = std::getenv("FIXTURE_PRESET_DIR");
+        if (dir == nullptr)
+            return true;
+        clap_preset_discovery_filetype_t type {"Test preset", nullptr, "tsyp"};
+        ix->declare_filetype(ix, &type);
+        clap_preset_discovery_location_t loc {CLAP_PRESET_DISCOVERY_IS_USER_CONTENT, "Test", CLAP_PRESET_DISCOVERY_LOCATION_FILE,
+                                              dir};
+        return ix->declare_location(ix, &loc);
+    };
+    pr->iface.destroy = [](const clap_preset_discovery_provider_t* self) {
+        delete static_cast<Provider*>(self->provider_data);
+    };
+    pr->iface.get_metadata = [](const clap_preset_discovery_provider_t*, std::uint32_t kind, const char* location,
+                                const clap_preset_discovery_metadata_receiver_t* rx) {
+        if (kind != CLAP_PRESET_DISCOVERY_LOCATION_FILE || location == nullptr)
+            return false;
+        auto kv = readPreset(location);
+        if (! rx->begin_preset(rx, kv["name"].c_str(), nullptr))
+            return false;
+        if (kv.count("plugin") != 0)
+        {
+            const clap_universal_plugin_id_t uid {"clap", kv["plugin"].c_str()};
+            rx->add_plugin_id(rx, &uid);
+        }
+        rx->add_creator(rx, "fixture");
+        return true;
+    };
+    pr->iface.get_extension = [](const clap_preset_discovery_provider_t*, const char*) -> const void* { return nullptr; };
+    return &pr->iface;
+}
+const clap_preset_discovery_factory_t kPresetFactory {
+    [](const clap_preset_discovery_factory_t*) -> std::uint32_t { return 1; },
+    [](const clap_preset_discovery_factory_t*, std::uint32_t i) { return i == 0 ? &kProviderDesc : nullptr; },
+    createProvider};
 } // namespace
 
 extern "C" CLAP_EXPORT const clap_plugin_entry_t clap_entry {
@@ -440,6 +526,8 @@ extern "C" CLAP_EXPORT const clap_plugin_entry_t clap_entry {
     [](const char* id) -> const void* {
         if (std::strcmp(id, CLAP_PLUGIN_FACTORY_ID) == 0)
             return &kFactory;
+        if (std::strcmp(id, CLAP_PRESET_DISCOVERY_FACTORY_ID) == 0)
+            return &kPresetFactory;
         if (std::strcmp(id, "org.freesp16.test.init-count") == 0)
             return &gInitCount;
         return nullptr;
