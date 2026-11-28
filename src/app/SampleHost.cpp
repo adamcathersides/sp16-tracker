@@ -115,6 +115,22 @@ void SampleHost::detach()
     engine_ = nullptr;
 }
 
+bool SampleHost::setVolumes(std::vector<lib::Location> volumes, const model::Project* project)
+{
+    if (! browser_->setRemovable(std::move(volumes)))
+        return false;
+    auto roots = browser_->roots();
+    roots.bundle = tracks_->roots().bundle;
+    tracks_->setRoots(std::move(roots));
+    std::string names;
+    for (const auto& l : browser_->locations())
+        names += (names.empty() ? "" : ", ") + l.alias + " = " + l.root.string();
+    APP_LOG_INFO("samples", "locations: %s", names.c_str());
+    if (project != nullptr)
+        tracks_->retryFailed(*project, base::kEngineRate);
+    return true;
+}
+
 void SampleHost::frame()
 {
     workers_->pump();

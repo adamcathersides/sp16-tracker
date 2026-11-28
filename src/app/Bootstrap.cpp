@@ -11,6 +11,7 @@
 #include "app/MidiHost.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
+#include "app/SampleVolumes.h"
 #include "app/StripLive.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
@@ -221,6 +222,10 @@ int run(hal::PlatformSettings settings)
                      base::kEngineRate);
     }
     samples.attach(*engine);
+    // BROWSE's INTERNAL and USB sample folders (the unit's stock disk, sticks), before the resumed project loads its
+    // samples; the frame below follows plugged / pulled volumes.
+    samples.setVolumes(sampleLocations(platform.storage().volumes(), paths.data), nullptr);
+    double volumesAtMs = 0;
 
     if (auto* panel = platform.panel())
         if (auto r = engine->attachPanel(*panel); ! r) // the pads' fast path to the engine (plan §7.3)
@@ -319,6 +324,15 @@ int run(hal::PlatformSettings settings)
     {
         PluginHost::Options o;
         o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
+        // <data>/Plugins first (PR #16's folder; on the unit the data folder is on the stick), then the CLAP paths.
+        if (! paths.data.empty())
+        {
+            const auto folder = std::filesystem::path(paths.data) / "Plugins";
+            std::error_code ec;
+            std::filesystem::create_directories(folder, ec);
+            o.installFolder = folder.string();
+            o.searchPaths.insert(o.searchPaths.begin(), o.installFolder);
+        }
         if (! settingsFile.empty())
             o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();
         plugins = std::make_unique<PluginHost>(
@@ -359,6 +373,7 @@ int run(hal::PlatformSettings settings)
         context.keys = keys;
         context.strip = &strip;
         context.power = &power;
+        context.plugins = plugins.get();
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
@@ -488,6 +503,11 @@ int run(hal::PlatformSettings settings)
             }
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
+            if (nowMs - volumesAtMs >= 2000.0)
+            {
+                volumesAtMs = nowMs;
+                samples.setVolumes(sampleLocations(platform.storage().volumes(), paths.data), &bus.project());
+            }
             samples.frame();
         });
 

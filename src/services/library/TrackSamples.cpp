@@ -62,6 +62,22 @@ void TrackSamples::sync(const model::Project& project, SceneIndex s, TrackIndex 
     start(s, t, wanted, file ? *file : fs::path(), engineRate, false, std::move(done));
 }
 
+int TrackSamples::retryFailed(const model::Project& project, double engineRate, Done done)
+{
+    int n = 0;
+    for (const auto s : base::all<SceneIndex>())
+        for (const auto t : base::all<TrackIndex>())
+        {
+            Slot& sl = slot(s, t);
+            if (sl.error.empty() || sl.request != 0 || sl.buffer)
+                continue;
+            sl.path.clear(); // not "the path it already holds": sync starts the load again
+            sync(project, s, t, engineRate, done);
+            ++n;
+        }
+    return n;
+}
+
 void TrackSamples::syncAll(const model::Project& project, double engineRate, Done done)
 {
     for (const auto s : base::all<SceneIndex>())

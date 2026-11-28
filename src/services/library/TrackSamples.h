@@ -59,6 +59,8 @@ public:
     // is left alone (no done). An id the pool does not list, or an unresolvable path, reports kNotFound.
     void sync(const model::Project&, base::SceneIndex, base::TrackIndex, double engineRate, Done done = {});
     void syncAll(const model::Project&, double engineRate, Done done = {});
+    // Syncs again every slot whose last load failed (new roots: a volume came back); the number tried.
+    int retryFailed(const model::Project&, double engineRate, Done done = {});
 
     void cancel(base::SceneIndex, base::TrackIndex);
     void clear(base::SceneIndex, base::TrackIndex);

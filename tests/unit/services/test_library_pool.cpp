@@ -422,6 +422,32 @@ TEST_CASE("lib.tracks: a BROWSE load hashes the file and makes its pool entry; a
     CHECK(f.tracks.refFor(onDisk, {}).path == "$Ext:INTERNAL/Samples/y.wav");
 }
 
+TEST_CASE("lib.tracks: retryFailed loads the samples that were missing once their volume is back", "[library][tracks]")
+{
+    Fixture f;
+    model::SampleRef ref;
+    ref.id = "sha256:stick";
+    ref.path = "$Ext:sda1/Kicks/k.wav";
+    auto p = projectWith({{3, ref}});
+    f.tracks.sync(*p, sc(0), tr(3), 44100);
+    f.workers.drain();
+    CHECK(f.tracks.current(sc(0), tr(3)) == nullptr);
+    CHECK_FALSE(f.tracks.error(sc(0), tr(3)).empty());
+    f.tracks.syncAll(*p, 44100); // the same path again: left alone
+    CHECK_FALSE(f.tracks.loading(sc(0), tr(3)));
+
+    writeSample(f.tmp.dir() / "stick" / "Kicks" / "k.wav", 700);
+    auto roots = f.tracks.roots();
+    roots.externals["sda1"] = f.tmp.dir() / "stick";
+    f.tracks.setRoots(roots);
+    CHECK(f.tracks.retryFailed(*p, 44100) == 1);
+    f.workers.drain();
+    REQUIRE(f.tracks.current(sc(0), tr(3)) != nullptr);
+    CHECK(f.tracks.current(sc(0), tr(3))->frames == 700);
+    CHECK(f.tracks.error(sc(0), tr(3)).empty());
+    CHECK(f.tracks.retryFailed(*p, 44100) == 0);
+}
+
 TEST_CASE("lib.tracks: a stock .wav.dat sidecar gives the sample's BPM and bars", "[library][tracks]")
 {
     using namespace services::interop::sp16;

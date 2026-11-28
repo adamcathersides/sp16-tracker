@@ -46,6 +46,7 @@ class EngineHost;
 class ControllerHost;
 class ExtAudioHost;
 class MidiHost;
+class PluginHost;
 class PowerHost;
 class SampleHost;
 class SettingsValues;
@@ -67,6 +68,7 @@ struct AppContext
     hal::KeyBindings* keys = nullptr;      // KEYBOARD MAP (null: the platform has no keyboard)
     const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)
     PowerHost* power = nullptr;            // SCREEN SAVER / AUTO STANDBY / LCD BRIGHTNESS (null: tests)
+    PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
     gui::ScreenHost* host = nullptr;
     // The UI's selection (1-based track / scene / pattern as UiState holds them).
     const gui::UiState* state() const;

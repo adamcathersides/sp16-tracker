@@ -53,12 +53,12 @@ inline int trackMode(ScreenHost& host, int track) noexcept
 {
     if (host.values().spec("track.type") != nullptr)
     {
-        static constexpr int kFromType[] = {0, 2, 1, 3, 3};
+        static constexpr int kFromType[] = {0, 2, 1, 3, 4}; // PLUGIN: mode 4 (PR #16's TrackMode::Plugin)
         const int t = static_cast<int>(std::lround(trackParam(host, "track.type", track)));
         if (t > 0) // SAMPLE (0) falls through to the badge, as v1's m1::trackMode did
             return t < 5 ? kFromType[t] : 0;
     }
     const auto badge = host.state().tracks[static_cast<std::size_t>((track - 1) & (base::kTracks - 1))].typeBadge;
-    return badge == "MIDI" ? 1 : badge == "THRU" ? 2 : badge == "AS-1" ? 3 : 0;
+    return badge == "MIDI" ? 1 : badge == "THRU" ? 2 : badge == "AS-1" ? 3 : badge == "PLUG" ? 4 : 0;
 }
 } // namespace gui::screens

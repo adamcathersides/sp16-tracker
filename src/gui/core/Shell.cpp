@@ -410,6 +410,7 @@ void Shell::updateFrameModels(double nowMs)
     // TRACK MENU (UI-225): the type's full name; the badges stay short.
     cb.trackType = tr.typeBadge == "SMPL"   ? std::string_view("SAMPLE")
                    : tr.typeBadge == "AS-1" ? std::string_view("TORAIZ AS-1")
+                   : tr.typeBadge == "PLUG" ? std::string_view("PLUGIN")
                                             : tr.typeBadge;
     cb.stretchBadge = tr.hasContent ? tr.stretchBadge : std::string_view {};
     cb.loopGlyph = tr.hasContent ? tr.loopGlyph : std::string_view {};

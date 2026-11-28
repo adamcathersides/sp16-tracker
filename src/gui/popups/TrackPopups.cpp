@@ -11,6 +11,7 @@
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
 #include "gui/popups/MidiChannelsView.h"
+#include "gui/popups/PluginSelectView.h"
 #include "gui/popups/Popups.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/widgets/ListPopup.h"
@@ -31,14 +32,16 @@ namespace
 using screens::setTrackParam;
 using screens::trackParam;
 
-// TRACK TYPE items in the mockup's order, valued by the catalogue's track.type (SAMPLE 0, THRU 1, MIDI 2, AS-1 3); the
-// AS-1 item is named as in the manual ("Turn the rotary selector to select [TORAIZ AS-1]", p.40).
+// TRACK TYPE items in the mockup's order, valued by the catalogue's track.type (SAMPLE 0, THRU 1, MIDI 2, AS-1 3,
+// PLUGIN 4); the AS-1 item is named as in the manual ("Turn the rotary selector to select [TORAIZ AS-1]", p.40), PLUGIN
+// (a CLAP instrument, freesp16 PR #16) last: choosing it switches the type only, SELECT PLUGIN picks the plug-in.
 void trackTypes(std::string_view, std::vector<ListItem>& out)
 {
     out.push_back({"SAMPLE", {}, {}, 0});
     out.push_back({"THRU", {}, {}, 1});
     out.push_back({"MIDI", {}, {}, 2});
     out.push_back({"TORAIZ AS-1", {}, {}, 3});
+    out.push_back({"PLUGIN", {}, {}, 4});
 }
 constexpr ListSpec kTrackTypeList {
     .id = "track.type", .title = "TRACK TYPE", .source = &trackTypes, .binds = "track.type"};
@@ -192,6 +195,47 @@ std::unique_ptr<PopupWidget> makeProgChange(const PopupSpec&, ScreenHost& h)
 }
 } // namespace
 
+// ---- PLUGIN track (PR #16's plugin.select): NONE, then the scanned instruments ("name · vendor"); a row while the scan
+// runs or finds nothing. The labels are owned by the request's onChoose (it lives as long as the popup).
+std::unique_ptr<PopupWidget> makeSelectPlugin(const PopupSpec&, ScreenHost& h)
+{
+    const auto* view = h.viewAs<PluginSelectView>("plugin.select");
+    auto labels = std::make_shared<std::vector<std::string>>();
+    const std::size_t n = view != nullptr ? view->plugins.size() : 0;
+    labels->reserve(n + 2);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const auto& p = view->plugins[i];
+        std::string text(p.name);
+        if (! p.vendor.empty())
+            text.append(" \xC2\xB7 ").append(p.vendor);
+        labels->push_back(std::move(text));
+    }
+    ListRequest req;
+    req.title = "SELECT PLUGIN";
+    req.items.push_back({"NONE", {}, {}, -1});
+    for (std::size_t i = 0; i < n; ++i)
+        req.items.push_back({(*labels)[i], {}, {}, static_cast<int>(i)});
+    if (view == nullptr)
+        req.items.push_back({"NO PLUG-IN HOST", {}, {}, -2, false});
+    else if (view->scanning)
+        req.items.push_back({"SCANNING FOR PLUG-INS\xE2\x80\xA6", {}, {}, -2, false});
+    else if (n == 0)
+    {
+        labels->push_back("NO .CLAP PLUG-INS IN " + std::string(view->folder.empty() ? "Plugins/" : view->folder));
+        req.items.push_back({labels->back(), {}, {}, -2, false});
+    }
+    req.current = view != nullptr && view->current >= 0 ? view->current + 1 : 0;
+    const int scene0 = (h.state().scene - 1) & (base::kScenes - 1);
+    const int track0 = (h.state().selectedTrack - 1) & (base::kTracks - 1);
+    req.onChoose = [&h, labels, scene0, track0](int, const ListItem& it)
+    {
+        if (it.value >= -1)
+            h.command({"plugin.select", scene0, track0, it.value});
+    };
+    return std::make_unique<ListPopup>(std::move(req));
+}
+
 void registerTrackPopups(PopupRegistry& r)
 {
     using K = PopupSpec::Kind;
@@ -201,5 +245,6 @@ void registerTrackPopups(PopupRegistry& r)
     r.add({.kind = K::Setting, .id = "midi.progChange", .title = "PROG CHANGE", .create = &makeProgChange});
     r.add({.kind = K::List, .id = "as1.bankSelect", .title = "BANK SELECT", .create = &makeAs1Bank});
     r.add({.kind = K::List, .id = "as1.progChange", .title = "PROG CHANGE", .create = &makeAs1Program});
+    r.add({.kind = K::List, .id = "plugin.select", .title = "SELECT PLUGIN", .create = &makeSelectPlugin});
 }
 } // namespace gui::popups

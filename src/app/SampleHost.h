@@ -42,6 +42,9 @@ public:
     void detach(); // before the engine goes: nothing reaches it any more
     // Once per UI frame: completed loads are delivered (and installed), unreferenced buffers beyond the cache freed.
     void frame();
+    // The platform's volumes as BROWSE locations and sample roots (app/SampleVolumes: the internal disk, sticks).
+    // When the list changed, the project's tracks whose sample was missing are loaded again. True when it changed.
+    bool setVolumes(std::vector<services::library::Location> volumes, const model::Project* project);
 
     services::library::TrackSamples& tracks() noexcept { return *tracks_; }
     services::library::SamplePool& pool() noexcept { return *pool_; }

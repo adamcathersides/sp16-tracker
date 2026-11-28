@@ -85,7 +85,7 @@ void TrackGrid::bindStripForMode() const
     if (mode == boundMode_)
         return;
     boundMode_ = mode;
-    host_->bindStrip(mode == 2 ? &kHomeThruStrip : (mode == 0 ? nullptr : &kHomeMidiStrip));
+    host_->bindStrip(mode == 2 ? &kHomeThruStrip : (mode == 0 || mode == 4 ? nullptr : &kHomeMidiStrip));
 }
 
 void TrackGrid::build(DrawList& dl, const UiContext& ctx) const

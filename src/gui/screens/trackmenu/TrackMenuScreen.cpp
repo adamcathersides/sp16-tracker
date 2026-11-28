@@ -5,7 +5,9 @@
 // only between chain neighbours, the wide SEQUENCE card and under it the MOTION bar (a tap opens the MOTION page).
 //   - First tap / rotary focus binds the strip to the focused item (UI-223, UID-155), the second tap or a push opens
 //     it; BACK from a module page returns with the focus on that module (UI-009).
-//   - Opened: focus on BROWSE (SAMPLE, UI-222), SAMPLING/EDIT (THRU), SELECT CH (MIDI / AS-1).
+//   - Opened: focus on BROWSE (SAMPLE, UI-222), SAMPLING/EDIT (THRU), SELECT CH (MIDI / AS-1), SELECT PLUGIN (PLUGIN,
+//     freesp16 PR #16: the PLUGIN card names the track's CLAP instrument, view plugin.select; a tap on it or on SELECT
+//     PLUGIN opens the list).
 //   - While a step is held, cards whose strip holds a lock on that step get the mod corner badge (UID-658).
 //   - BYPASS mode (UI-221, UiState::bypassMode): bypassable cards show the dashed warn outline and a tap or push
 //     toggles their bypass; with BYPASS off a bypassed card focuses but does not open (the manual, p.36).
@@ -14,6 +16,8 @@
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
+
+#include "gui/popups/PluginSelectView.h"
 
 #include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
@@ -73,6 +77,7 @@ constexpr StripSpec kBrowseStrip {"BROWSE", {}}, kLiveStrip {"LIVE SAMPLING", {}
     // v1's mixer.softLimiter was the project's bSoftLimitter: v2's project.softLimiter.
     kLimiterStrip {"SOFT LIMITER", {"project.softLimiter", "", "", "", "", ""}},
     kMotionRecStrip {"MOTION RECORD", {"track.motionRec", "", "", "", "", ""}}, kMotionStrip {"MOTION", {}},
+    kPluginStrip {"PLUGIN", {}}, kSelectPluginStrip {"SELECT PLUGIN", {}},
     kMuteModeStrip {"MUTE MODE", {"track.muteMode", "", "", "", "", ""}},
     // THRU SOURCE: LINE IN (stereo, L, R, L+R) or a USB interface's pair / channel.
     kSourceStrip {"SOURCE", {"track.input", "", "", "", "", ""}};
@@ -119,9 +124,11 @@ constexpr Card kLfo {"lfo", "LFO", Thumb::Lfo, "track.lfo", &kLfoStrip};
 constexpr Card kNote {"note", "NOTE", Thumb::Keys, "track.note", &kNoteStrip};
 constexpr Card kCc1 {"cc1", "CC1", Thumb::Port, "track.cc1", &kCc1Strip, false, 1};
 constexpr Card kCc2 {"cc2", "CC2", Thumb::Port, "track.cc2", &kCc2Strip, false, 2};
+constexpr Card kPlugin {"plugin", "PLUGIN : NONE", Thumb::Keys, "plugin.select", &kPluginStrip};
 
-// By v1's track mode (TrackInfo trackMode: Sample 0, Midi 1, Thru 2, Instrument 3).
-constexpr Chain kChains[4] = {
+// By v1's track mode (TrackInfo trackMode: Sample 0, Midi 1, Thru 2, Instrument 3, Plugin 4).
+constexpr int kModes = 5;
+constexpr Chain kChains[kModes] = {
     // Sample
     {{kPlayback, kAmp, kFx1, kFx2, kMixer, kLfo},
      0b0111,
@@ -157,8 +164,20 @@ constexpr Chain kChains[4] = {
       Action {AK::Value, "PROG CHANGE", "as1.progChange", "P01", &kAs1ProgStrip},
       Action {AK::Button, "SET SCALE", "track.setScaleMidi", {}, &kScaleStrip}},
      0},
+    // Plugin (a CLAP instrument, PR #16): its sound runs through FX1 → FX2 → MIXER. PR #16's PRESETS and OPEN UI
+    // (the plug-in's own page) are not here yet.
+    {{kPlugin, kFx1, kFx2, kNoCard, kMixer, kLfo},
+     0b0011,
+     true,
+     {Action {AK::Toggle, "MOTION RECORD", {}, {}, &kMotionRecStrip, "track.motionRec"}, Action {},
+      Action {AK::Button, "SELECT PLUGIN", "plugin.select", {}, &kSelectPluginStrip}, Action {}},
+     2},
 };
-constexpr std::string_view kTypeBadges[] = {"SMPL", "MIDI", "THRU", "AS-1"};
+constexpr std::string_view kTypeBadges[kModes] = {"SMPL", "MIDI", "THRU", "AS-1", "PLUG"};
+constexpr int modeIndex(int mode) noexcept
+{
+    return mode >= 0 && mode < kModes ? mode : 0;
+}
 
 // The TORAIZ AS-1's preset names (v1 core/util/midi/As1Program.h, UNVERIFIED there): banks U1–U5, F1–F5 at MSB 0,
 // LSB 0–9; programs P01–P99 = Program Change 0–98.
@@ -260,7 +279,7 @@ public:
 private:
     static inline int s_returnFocus = -1; // rt-ok: message thread; the module page opened last (BACK lands on it)
 
-    const Chain& chain() const noexcept { return kChains[mode_ & 3]; }
+    const Chain& chain() const noexcept { return kChains[modeIndex(mode_)]; }
     UiState& state() const noexcept { return host_->state(); }
     static RectF itemRect(int i) noexcept
     {
@@ -483,6 +502,14 @@ private:
             m.title = buf.data();
             m.effect = none ? std::string_view {} : (v.icon.empty() ? v.effect : v.icon);
         }
+        else if (cd.id == "plugin") // "PLUGIN : <name>" — the track's instrument in this scene
+        {
+            const auto* v = host_->viewAs<popups::PluginSelectView>("plugin.select");
+            const auto name = v == nullptr || v->currentName.empty() ? std::string_view("NONE") : v->currentName;
+            std::snprintf(pluginTitle_.data(), pluginTitle_.size(), "PLUGIN : %.*s", static_cast<int>(name.size()),
+                          name.data());
+            m.title = pluginTitle_.data();
+        }
         m.thumb = cd.thumb;
         m.port = cd.port;
         m.state = cd.disabled                                   ? ModuleCardModel::State::Disabled
@@ -546,7 +573,7 @@ private:
         char number[4];
         std::snprintf(number, sizeof number, "%d", t);
         dl.text(48, 185, Align::Centre, TextStyleId::Label, s.hasContent ? p.onAccent : p.text1, number);
-        float x = badge(72, kTypeBadges[mode_ & 3], colour, p.onAccent, 0);
+        float x = badge(72, kTypeBadges[modeIndex(mode_)], colour, p.onAccent, 0);
         if (mode_ == 0 && s.hasContent)
         {
             x = badge(x, s.stretchBadge, p.surface3, p.text2, 0);
@@ -772,6 +799,7 @@ private:
     mutable int mode_ = 0, focus_ = 2, boundFocus_ = -2;
     mutable std::uint32_t boundFx_ = 0;
     mutable std::array<StripSpec, 2> fxStrips_ {};
+    mutable std::array<char, 48> pluginTitle_ {};
     mutable int fxStripIndex_ = 0;
     mutable std::array<std::array<char, 40>, 2> fxTitle_ {};
     mutable SampleView view_ {};

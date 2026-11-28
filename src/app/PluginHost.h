@@ -47,6 +47,7 @@ public:
         std::vector<std::string> searchPaths = plugin::scan::Scanner::defaultSearchPaths();
         bool background = true;                                              // scan on a worker thread
         std::uint32_t autosaveMs = 2000;                                     // how often changed states are written
+        std::string installFolder;                                           // shown where to put .clap files
     };
     using BundleDir = std::function<std::filesystem::path()>; // the open project's bundle (empty = none yet)
 
@@ -63,6 +64,11 @@ public:
     // Writes the changed states now (shutdown, before a save); the number written.
     int save();
     void rescan(); // probe the search path again (a plug-in was installed)
+
+    void requestScan() { startScan(); } // SELECT PLUGIN: the first scan, if none ran yet (cheap otherwise)
+    std::uint64_t scanGeneration() const noexcept { return scanGeneration_; } // +1 per finished scan
+    const plugin::scan::Scanner* scanner() const noexcept { return scanner_.get(); } // the last finished scan
+    const std::string& installFolder() const noexcept { return opt_.installFolder; }
 
     bool scanned() const noexcept { return scanner_ != nullptr; }
     bool scanning() const noexcept { return worker_.joinable(); }

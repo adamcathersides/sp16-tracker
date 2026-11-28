@@ -5,6 +5,7 @@
 // SampleLibrary::searchNow over every location (LIB-014) for the command "browse.search.<text>" (the search dialog's
 // GO). The browse.* preferences are a parameter layer (no catalogue rows), so the screen, its strip and the SETTING
 // popup read and write the same values.
+#include "app/SampleVolumes.h"
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
@@ -408,7 +409,11 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
                      : n.folder ? (n.open ? Row::Kind::OpenFolder : Row::Kind::ClosedFolder)
                                 : Row::Kind::File;
             r.name = n.name;
-            r.usb = n.removable;
+            const bool internal = n.alias.starts_with(kInternalAlias); // the unit's disk: not a USB volume
+            r.usb = n.removable && ! internal;
+            // The tree root's locations carry v1's badge: "Samples [INTERNAL]", "Samples [USB]" (addendum p.80).
+            if (n.level == 0 && n.folder && ! n.message)
+                r.badge = internal ? std::string_view("INTERNAL") : n.removable ? std::string_view("USB") : std::string_view {};
             r.assigned = ! n.folder && ! assigned.empty() && n.alias == assigned;
             r.disabled = ! n.readable;
             info[i] = {! n.folder && ! n.message && n.readable, n.seconds};

@@ -4,6 +4,10 @@
 // a track that is no longer a PLUGIN track is unmounted; a reopened project mounts the saved state.
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
+#include "app/UiRouter.h"
+#include "app/views/track/TrackShared.h"
+#include "gui/core/ScreenHost.h"
+#include "gui/popups/PluginSelectView.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"
 #include "edit/CommandBus.h"
@@ -12,6 +16,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <thread>
@@ -155,5 +160,60 @@ TEST_CASE("PluginHost: the scan runs in the background; slots wait for it")
     }
     REQUIRE(host->scanned());
     CHECK(host->tracks().live(0, kTrack));
+}
+TEST_CASE("PluginHost: SELECT PLUGIN lists the scanned instruments; a choice mounts it on the track")
+{
+    Rig rig;
+    auto host = rig.host(); // the scan runs on the first request, synchronously here
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.plugins = host.get();
+    app::UiRouter router;
+    app::track::Shared shared(ctx);
+    app::track::registerPlugins(router, shared);
+
+    CHECK_FALSE(host->scanned());
+    const auto* view = static_cast<const gui::popups::PluginSelectView*>(router.view("plugin.select"));
+    REQUIRE(view != nullptr);
+    REQUIRE(host->scanned()); // asking for the list started the scan
+    REQUIRE(view->plugins.size() >= 2); // the fixture's instruments, A→Z
+    for (std::size_t i = 1; i < view->plugins.size(); ++i)
+    {
+        auto lower = [](std::string_view v) {
+            std::string t(v);
+            for (auto& c : t)
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return t;
+        };
+        CHECK(lower(view->plugins[i - 1].name) <= lower(view->plugins[i].name)); // A→Z without case
+    }
+    CHECK(view->current == -1);
+    CHECK(view->currentName.empty());
+    int synth = -1;
+    for (std::size_t i = 0; i < view->plugins.size(); ++i)
+        if (view->plugins[i].id == "test.synth.clap")
+            synth = static_cast<int>(i);
+    REQUIRE(synth >= 0);
+
+    // TRACK TYPE = PLUGIN (track 1, scene 1), then SELECT PLUGIN: one undo step, and the host mounts it.
+    auto p = std::make_unique<model::Project>(rig.bus.project());
+    p->scenes[0].tracks[0].type = model::TrackType::Plugin;
+    rig.bus.replaceProject(std::move(p));
+    REQUIRE(router.command({"plugin.select", 0, 0, synth}));
+    CHECK(rig.slot(0, 0).id == "test.synth.clap");
+    CHECK(rig.slot(0, 0).name == "Synth (CLAP notes)");
+    view = static_cast<const gui::popups::PluginSelectView*>(router.view("plugin.select"));
+    CHECK(view->current == synth);
+    CHECK(view->currentName == "Synth (CLAP notes)");
+    host->frame(16, 0, -1);
+    CHECK(host->tracks().mounted(0, 0));
+
+    REQUIRE(router.command({"plugin.select", 0, 0, -1})); // NONE
+    CHECK(rig.slot(0, 0).id.empty());
+    host->frame(32, 0, -1);
+    CHECK_FALSE(host->tracks().mounted(0, 0));
+    REQUIRE(rig.bus.undo());
+    CHECK(rig.slot(0, 0).id == "test.synth.clap");
+    CHECK_FALSE(router.command({"plugin.select", 0, 0, 99}));
 }
 #endif

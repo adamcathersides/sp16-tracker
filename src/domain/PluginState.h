@@ -15,4 +15,7 @@ namespace domain::plugins
 {
 // False when (scene, track) is out of range or already holds `stateId`.
 bool recordPluginState(edit::CommandBus& bus, int scene, int track, const std::string& stateId);
+// SELECT PLUGIN: the track's plug-in in that scene (id "" = none), starting from the plug-in's defaults; one undo step.
+// False when (scene, track) is out of range or already holds `id`.
+bool setTrackPlugin(edit::CommandBus& bus, int scene, int track, const std::string& id, const std::string& name);
 } // namespace domain::plugins

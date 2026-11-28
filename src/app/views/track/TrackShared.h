@@ -58,6 +58,7 @@ struct Shared
 // Area parts (one file each under app/views/track/).
 void registerSequence(UiRouter&, Shared&);
 void registerEffects(UiRouter&, Shared&);
+void registerPlugins(UiRouter&, Shared&);
 void registerBrowse(UiRouter&, Shared&);
 void registerMotion(UiRouter&, Shared&);
 void registerSlices(UiRouter&, Shared&);
