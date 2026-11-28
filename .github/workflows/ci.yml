@@ -42,7 +42,7 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev clang
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev libxi-dev clang
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
       - name: Build

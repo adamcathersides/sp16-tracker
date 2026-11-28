@@ -11,6 +11,8 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConso
                       views/track/TrackMisc.cpp views/track/Sampling.cpp views/track/Plugins.cpp
            DEPS app::platform app::services app::edit app::params app::domain app::surface app::gui app::engine
                 app::midi app::sync app::audio app::plugin)
+# The release version (project() in the top CMakeLists.txt): UTILITY › INFORMATION › Version No. and the start-up log.
+target_compile_definitions(app_app PRIVATE APP_VERSION="${PROJECT_VERSION}")
 add_executable(freesp16 Main.cpp)
 target_link_libraries(freesp16 PRIVATE app::app app::plugin)
 

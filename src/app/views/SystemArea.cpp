@@ -41,7 +41,7 @@
 #include <optional>
 
 #ifndef APP_VERSION
-#define APP_VERSION "2"
+#define APP_VERSION "?" // set by src/app/CMakeLists.txt from the project's version
 #endif
 
 namespace app
