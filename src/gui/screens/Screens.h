@@ -15,6 +15,13 @@ void registerControllers(ScreenRegistry&, BodyRegistry&);  // CONTROLLERS, KEYBO
 void registerTouchStrip(ScreenRegistry&, BodyRegistry&);   // TOUCH STRIP SETTING (USER1 / USER2) (touchstrip/)
 void registerBpmQuantize(ScreenRegistry&, BodyRegistry&); // the BPM/QUANTIZE panel body
 void registerBpmQuantizePopup(PopupRegistry&);            // … and its Modal popup `bpmQuantize`
+void registerMixer(ScreenRegistry&, BodyRegistry&);
+void registerOutput(ScreenRegistry&, BodyRegistry&);
+void registerAfs(ScreenRegistry&, BodyRegistry&);
+void registerArranger(ScreenRegistry&, BodyRegistry&);
+void registerProject(ScreenRegistry&, BodyRegistry&);
+void registerRender(ScreenRegistry&, BodyRegistry&);
+void registerSceneManager(ScreenRegistry&, BodyRegistry&);
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 void registerPopups(PopupRegistry&);
