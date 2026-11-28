@@ -58,7 +58,19 @@ public:
     // The xrun count alone, without stats()'s side effects (it resets the loop peaks): polled by the UI throttle.
     virtual std::uint64_t xruns() const noexcept { return stats().xruns; }
 };
-struct Paths { std::string dataDir, settingsFile, cacheDir; std::vector<std::string> usbMounts; };
+// sharedDir: what every program on the unit shares, named after none of them: Plugins/ (the CLAP plug-ins) and
+// Presets/Plugins/ (their user presets). "" = dataDir.
+struct Paths
+{
+    std::string dataDir, settingsFile, cacheDir, sharedDir;
+    std::vector<std::string> usbMounts;
+};
+// The unit's sharedDir: the stick's root when the boot menu started the app (its BOOTMENU_STICK; /root/data is then
+// the app's own <name>-data/ folder on the stick), else the data volume /root/data itself.
+inline std::string unitSharedDir(const char* bootmenuStick)
+{
+    return bootmenuStick != nullptr && *bootmenuStick != 0 ? std::string(bootmenuStick) : std::string("/root/data");
+}
 class DisplayDevice {
 public:
     virtual ~DisplayDevice() = default;

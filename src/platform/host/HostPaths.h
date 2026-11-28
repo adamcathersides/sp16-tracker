@@ -1,6 +1,7 @@
 // XDG paths of the desktop platforms (host, linux): data ~/.local/share/<name> (<PREFIX>_DATA_DIR
 // overrides it, tests), settings $XDG_CONFIG_HOME/<name>/<name>.conf (default ~/.config), cache
-// $XDG_CACHE_HOME/<name> (default ~/.cache). $HOME falls back to /tmp.
+// $XDG_CACHE_HOME/<name> (default ~/.cache), shared (Plugins/, Presets/Plugins/) <PREFIX>_SHARED_DIR (default the
+// data directory). $HOME falls back to /tmp.
 #pragma once
 
 #include "platform/Platform.h"

@@ -79,6 +79,7 @@ public:
         p.cacheDir = p.dataDir + "/cache";
         const std::string overlay = std::string("/opt/sp16/dev-share/") + identity::name + ".conf";
         p.settingsFile = ::access(overlay.c_str(), F_OK) == 0 ? overlay : p.dataDir + "/" + identity::name + ".conf";
+        p.sharedDir = unitSharedDir(std::getenv("BOOTMENU_STICK")); // plug-ins and their presets, shared by every app
         return p;
     }
 
