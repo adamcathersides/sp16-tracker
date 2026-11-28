@@ -9,6 +9,7 @@
 #include "plugin/scan/Scanner.h"
 
 #include "base/os/Paths.h"
+#include "base/os/Process.h"
 #include "base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 
 using plugin::clap::DsoRegistry;
 using plugin::clap::Instance;
@@ -117,9 +119,25 @@ TEST_CASE("third party: Cardinal Synth plays notes and restores its state", "[pl
         SKIP("CardinalSynth.clap is not installed (CLAP_PATH can point at a Cardinal.clap folder)");
     NoRtAbort relaxed;
     // Cardinal writes its settings under the config directory: keep that out of the user's.
-    const std::string config = base::os::tempDirectory() + "/clap-cardinal-test";
-    std::filesystem::create_directories(config);
-    ::setenv("XDG_CONFIG_HOME", config.c_str(), 1);
+    struct ConfigHome
+    {
+        std::string dir = base::os::tempDirectory() + "/clap-cardinal-test";
+        std::optional<std::string> saved = base::os::environment("XDG_CONFIG_HOME");
+        ConfigHome()
+        {
+            std::filesystem::create_directories(dir);
+            ::setenv("XDG_CONFIG_HOME", dir.c_str(), 1);
+        }
+        ~ConfigHome()
+        {
+            if (saved)
+                ::setenv("XDG_CONFIG_HOME", saved->c_str(), 1);
+            else
+                ::unsetenv("XDG_CONFIG_HOME");
+            std::error_code ec;
+            std::filesystem::remove_all(dir, ec);
+        }
+    } configHome;
     DsoRegistry reg;
     plugintest::AudioThread audio;
     auto made = Instance::create(reg, path, "studio.kx.distrho.cardinal#synth", Role::Instrument);
