@@ -25,7 +25,7 @@ clap_event_transport_t transportOf(const engine::BlockContext& ctx) noexcept
     t.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
     t.header.type = CLAP_EVENT_TRANSPORT;
     t.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_TIME_SIGNATURE |
-              (ctx.playing ? CLAP_TRANSPORT_IS_PLAYING : 0u);
+              (ctx.playing ? static_cast<std::uint32_t>(CLAP_TRANSPORT_IS_PLAYING) : 0u);
     t.tempo = ctx.bpm > 0.0 ? ctx.bpm : 120.0;
     t.song_pos_beats = static_cast<clap_beattime>(std::llround(ctx.ppqStart * static_cast<double>(CLAP_BEATTIME_FACTOR)));
     t.bar_number = static_cast<std::int32_t>(std::floor(ctx.ppqStart * 0.25));

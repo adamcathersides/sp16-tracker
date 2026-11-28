@@ -73,8 +73,8 @@ clap_preset_discovery_metadata_receiver_t receiver(Crawl& c)
     r.set_flags = [](const clap_preset_discovery_metadata_receiver_t* self, std::uint32_t flags) {
         crawl(self).current.flags = flags;
     };
-    r.add_creator = [](const clap_preset_discovery_metadata_receiver_t* self, const char* c) {
-        crawl(self).current.creators.push_back(str(c));
+    r.add_creator = [](const clap_preset_discovery_metadata_receiver_t* self, const char* who) {
+        crawl(self).current.creators.push_back(str(who));
     };
     r.set_description = [](const clap_preset_discovery_metadata_receiver_t* self, const char* d) {
         crawl(self).current.description = str(d);
