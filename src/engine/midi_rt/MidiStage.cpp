@@ -109,9 +109,10 @@ void MidiStage::updateFollowing() noexcept
     const bool midi = (sync_ == SyncSource::DinMidi || sync_ == SyncSource::UsbMidi) &&
                       in_[static_cast<std::size_t>(Enable::Clock)];
     const bool want = midi || (sync_ == SyncSource::ProDjLink);
-    if (midi != following_)
+    if (midi != following_ || (midi && syncPort() != followPort_))
     {
         following_ = midi;
+        followPort_ = syncPort(); // another master (DIN ↔ USB): its ticks start a fresh fit
         follower_.reset();
         pendingStart_ = Pending::None;
         resumePpq_ = -1.0;

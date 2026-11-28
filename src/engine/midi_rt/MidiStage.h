@@ -168,6 +168,7 @@ private:
 
     // Runtime state.
     bool following_ = false, correctionInstalled_ = false;
+    int followPort_ = -1;
     enum class Pending : std::uint8_t { None, Start, Continue } pendingStart_ = Pending::None;
     double startPpq_ = 0.0, resumePpq_ = -1.0;
     bool lostHandled_ = false, bankPending_ = true, startedOnce_ = false;
