@@ -226,6 +226,10 @@ void fromInterleaved(const void* src, snd_pcm_format_t f, unsigned channels, sha
 std::vector<hal::ChannelInfo> channelNames(snd_pcm_t* pcm, unsigned channels, const char* prefix)
 {
     auto numbered = shared::numberedChannels(prefix, static_cast<int>(channels));
+#if ! defined(SND_CHMAP_API_VERSION) // alsa-lib < 1.0.27 (the unit's 1.0.25): no channel maps
+    (void) pcm;
+    return numbered;
+#else
     snd_pcm_chmap_t* map = snd_pcm_get_chmap(pcm);
     if (map == nullptr)
         return numbered;
@@ -243,6 +247,7 @@ std::vector<hal::ChannelInfo> channelNames(snd_pcm_t* pcm, unsigned channels, co
     }
     std::free(map);
     return known ? out : numbered;
+#endif
 }
 } // namespace
 
