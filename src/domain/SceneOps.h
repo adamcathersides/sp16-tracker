@@ -70,6 +70,7 @@ private:
     std::unique_ptr<model::Pattern> pattern_;
     std::unique_ptr<model::Track> track_;
     std::vector<Column> columns_; // Steps: per copied track (one, or kTracks); Track with sequence: per pattern
+    std::vector<std::vector<model::MotionLane>> motion_; // Pattern: each track's lanes of the copied pattern
     int stepsTrack_ = -1, stepsFirst_ = 0, stepsCount_ = 0;
     bool withSequence_ = false;
 };

@@ -84,6 +84,99 @@ private:
     int scene_, pattern_;
 };
 
+// A track's motion lanes, one undo step (SWAP / PASTE / DELETE PATTERN carry the lanes of the pattern they move).
+class SetMotion final : public edit::Command
+{
+public:
+    SetMotion(int scene, int track, std::vector<model::MotionLane> lanes)
+        : Command(edit::CommandKind::Other), scene_(scene), track_(track), lanes_(std::move(lanes))
+    {
+    }
+    std::string_view label() const override { return "MOTION"; }
+    void apply(Project& p) override { p.scenes[at(scene_)].tracks[at(track_)].motion = lanes_; }
+    std::unique_ptr<edit::Command> inverse(const Project& before) const override
+    {
+        return std::make_unique<SetMotion>(scene_, track_, before.scenes[at(scene_)].tracks[at(track_)].motion);
+    }
+    void collectChanges(edit::ChangeSet& c) const override
+    {
+        c.add(edit::StructuralChange {edit::Structure::Motion, base::Scope::ofTrack(sceneIx(scene_), base::TrackIndex {track_}), {}});
+    }
+    std::size_t sizeBytes() const override
+    {
+        std::size_t n = sizeof(*this);
+        for (const auto& l : lanes_)
+            n += sizeof(l) + l.param.capacity() + l.points.capacity() * sizeof(model::MotionPoint);
+        return n;
+    }
+
+private:
+    int scene_, track_;
+    std::vector<model::MotionLane> lanes_;
+};
+
+using Lanes = std::vector<model::MotionLane>;
+
+// The lanes of `pattern` on a track.
+Lanes lanesOf(const Track& t, int pattern)
+{
+    Lanes out;
+    for (const auto& l : t.motion)
+        if (l.pattern == pattern)
+            out.push_back(l);
+    return out;
+}
+
+// `all` with the lanes of `pattern` replaced by `lanes` (re-tagged to it), the others kept in their order.
+Lanes withLanes(const Lanes& all, int pattern, const Lanes& lanes)
+{
+    Lanes out;
+    for (const auto& l : all)
+        if (l.pattern != pattern)
+            out.push_back(l);
+    for (auto l : lanes)
+    {
+        l.pattern = pattern;
+        out.push_back(std::move(l));
+    }
+    return out;
+}
+
+void addMotion(edit::CommandGroup& g, const Project& p, int scene, int track, Lanes next)
+{
+    if (next != p.scenes[at(scene)].tracks[at(track)].motion)
+        g.add(std::make_unique<SetMotion>(scene, track, std::move(next)));
+}
+
+// The same lanes, whichever pattern they are tagged with.
+bool sameLanes(const Lanes& a, const Lanes& b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const model::MotionLane& x, const model::MotionLane& y) {
+        return x.param == y.param && x.points == y.points && x.unknown == y.unknown;
+    });
+}
+
+// Every track's lanes of (scene, pattern) replaced by `lanes[track]` (missing = none), when they differ.
+void putPatternMotion(edit::CommandGroup& g, const Project& p, int scene, int pattern, const std::vector<Lanes>& lanes)
+{
+    static const Lanes kNone;
+    for (int t = 0; t < base::kTracks; ++t)
+    {
+        const auto& track = p.scenes[at(scene)].tracks[at(t)];
+        const Lanes& want = at(t) < lanes.size() ? lanes[at(t)] : kNone;
+        if (! sameLanes(lanesOf(track, pattern), want))
+            addMotion(g, p, scene, t, withLanes(track.motion, pattern, want));
+    }
+}
+
+std::vector<Lanes> patternMotion(const Project& p, int scene, int pattern)
+{
+    std::vector<Lanes> out;
+    for (const auto& t : p.scenes[at(scene)].tracks)
+        out.push_back(lanesOf(t, pattern));
+    return out;
+}
+
 std::unique_ptr<edit::Command> exchangePattern(std::string_view label, int s, int pat, Pattern value)
 {
     return edit::makeExchange(label, edit::patternSlot(sceneIx(s), base::PatternIndex {pat}),
@@ -185,6 +278,7 @@ void Clipboard::clear()
     pattern_.reset();
     track_.reset();
     columns_.clear();
+    motion_.clear();
 }
 
 bool Clipboard::copyScene(const Project& p, int scene)
@@ -203,6 +297,7 @@ bool Clipboard::copyPattern(const Project& p, int scene, int pattern)
         return false;
     clear();
     pattern_ = std::make_unique<Pattern>(patternOf(p, scene, pattern));
+    motion_ = patternMotion(p, scene, pattern);
     kind_ = Kind::Pattern;
     return true;
 }
@@ -252,9 +347,13 @@ std::unique_ptr<edit::Command> Clipboard::pasteScene(const Project& p, int scene
 
 std::unique_ptr<edit::Command> Clipboard::pastePattern(const Project& p, int scene, int pattern) const
 {
-    if (kind_ != Kind::Pattern || ! sceneOk(scene) || ! patternOk(pattern) || *pattern_ == patternOf(p, scene, pattern))
+    if (kind_ != Kind::Pattern || ! sceneOk(scene) || ! patternOk(pattern))
         return nullptr;
-    return exchangePattern("PASTE PATTERN", scene, pattern, *pattern_);
+    auto g = std::make_unique<edit::CommandGroup>("PASTE PATTERN");
+    if (*pattern_ != patternOf(p, scene, pattern))
+        g->add(exchangePattern("PASTE PATTERN", scene, pattern, *pattern_));
+    putPatternMotion(*g, p, scene, pattern, motion_);
+    return finish(std::move(g));
 }
 
 std::unique_ptr<edit::Command> Clipboard::pasteSteps(const Project& p, int scene, int pattern, int track, int first) const
@@ -327,13 +426,31 @@ std::unique_ptr<edit::Command> swapScenes(const Project& p, int a, int b)
 
 std::unique_ptr<edit::Command> swapPatterns(const Project& p, int sa, int pa, int sb, int pb)
 {
-    if (! sceneOk(sa) || ! sceneOk(sb) || ! patternOk(pa) || ! patternOk(pb) || (sa == sb && pa == pb) ||
-        patternOf(p, sa, pa) == patternOf(p, sb, pb))
+    if (! sceneOk(sa) || ! sceneOk(sb) || ! patternOk(pa) || ! patternOk(pb) || (sa == sb && pa == pb))
         return nullptr;
     auto g = std::make_unique<edit::CommandGroup>("SWAP PATTERN");
-    g->add(exchangePattern("SWAP PATTERN", sa, pa, patternOf(p, sb, pb)));
-    g->add(exchangePattern("SWAP PATTERN", sb, pb, patternOf(p, sa, pa)));
-    return g;
+    if (patternOf(p, sa, pa) != patternOf(p, sb, pb))
+    {
+        g->add(exchangePattern("SWAP PATTERN", sa, pa, patternOf(p, sb, pb)));
+        g->add(exchangePattern("SWAP PATTERN", sb, pb, patternOf(p, sa, pa)));
+    }
+    const auto ma = patternMotion(p, sa, pa), mb = patternMotion(p, sb, pb);
+    if (sa == sb)
+    {
+        for (int t = 0; t < base::kTracks; ++t)
+        {
+            const auto& all = p.scenes[at(sa)].tracks[at(t)].motion;
+            if (sameLanes(ma[at(t)], mb[at(t)]))
+                continue;
+            addMotion(*g, p, sa, t, withLanes(withLanes(all, pa, mb[at(t)]), pb, ma[at(t)]));
+        }
+    }
+    else
+    {
+        putPatternMotion(*g, p, sa, pa, mb);
+        putPatternMotion(*g, p, sb, pb, ma);
+    }
+    return finish(std::move(g));
 }
 
 std::unique_ptr<edit::Command> resetScene(const Project& p, int scene)
@@ -348,9 +465,13 @@ std::unique_ptr<edit::Command> resetScene(const Project& p, int scene)
 
 std::unique_ptr<edit::Command> resetPattern(const Project& p, int scene, int pattern)
 {
-    if (! sceneOk(scene) || ! patternOk(pattern) || patternOf(p, scene, pattern) == Pattern {})
+    if (! sceneOk(scene) || ! patternOk(pattern))
         return nullptr;
-    return exchangePattern("DELETE PATTERN", scene, pattern, Pattern {});
+    auto g = std::make_unique<edit::CommandGroup>("DELETE PATTERN");
+    if (patternOf(p, scene, pattern) != Pattern {})
+        g->add(exchangePattern("DELETE PATTERN", scene, pattern, Pattern {}));
+    putPatternMotion(*g, p, scene, pattern, {});
+    return finish(std::move(g));
 }
 
 std::unique_ptr<edit::Command> clearSteps(const Project& p, int scene, int pattern, int track, int first, int count)

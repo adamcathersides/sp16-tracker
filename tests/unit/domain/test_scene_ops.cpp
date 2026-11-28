@@ -7,6 +7,8 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
+
 using namespace domain::scenes;
 
 namespace
@@ -90,6 +92,57 @@ TEST_CASE("scenes: pattern copy / paste / swap / delete")
     CHECK_FALSE(resetScene(bus.project(), 0));
     REQUIRE(bus.undo());
     CHECK(bus.project() == original);
+}
+
+TEST_CASE("scenes: a pattern's motion lanes move with it")
+{
+    auto proj = sample();
+    auto& t3 = proj->scenes[0].tracks[2];
+    t3.motion.push_back(model::MotionLane {"filter.cutoff", 0, {{0.0, 0.25}, {8.0, 0.75}}, {}});
+    t3.motion.push_back(model::MotionLane {"pan", 3, {{2.0, -10.0}}, {}});
+    edit::CommandBus bus(std::move(proj));
+    const auto original = bus.project();
+    const auto lanes = [&](int s, int t) -> const std::vector<model::MotionLane>& {
+        return bus.project().scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)].motion;
+    };
+    const auto count = [&](int s, int t, int pat) {
+        return std::count_if(lanes(s, t).begin(), lanes(s, t).end(), [&](const auto& l) { return l.pattern == pat; });
+    };
+
+    // Swap in one scene: pattern 1's lane goes to 2, pattern 4's lane stays.
+    REQUIRE(run(bus, swapPatterns(bus.project(), 0, 0, 0, 1)));
+    CHECK(count(0, 2, 0) == 0);
+    CHECK(count(0, 2, 1) == 1);
+    CHECK(count(0, 2, 3) == 1);
+    REQUIRE(bus.undo());
+    CHECK(bus.project() == original);
+
+    // Swap across scenes: the lane goes to the other scene's track.
+    REQUIRE(run(bus, swapPatterns(bus.project(), 0, 0, 1, 5)));
+    CHECK(count(0, 2, 0) == 0);
+    REQUIRE(count(1, 2, 5) == 1);
+    CHECK(lanes(1, 2).back().points.size() == 2);
+    REQUIRE(bus.undo());
+    CHECK(bus.project() == original);
+
+    // Paste brings the lanes, delete drops them.
+    Clipboard clip;
+    REQUIRE(clip.copyPattern(bus.project(), 0, 0));
+    REQUIRE(run(bus, clip.pastePattern(bus.project(), 0, 7)));
+    CHECK(count(0, 2, 0) == 1);
+    CHECK(count(0, 2, 7) == 1);
+    CHECK_FALSE(clip.pastePattern(bus.project(), 0, 7)); // nothing left to change
+    REQUIRE(run(bus, resetPattern(bus.project(), 0, 0)));
+    CHECK(count(0, 2, 0) == 0);
+    CHECK(count(0, 2, 7) == 1);
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project() == original);
+
+    // A pattern with lanes but no steps still swaps (the lanes are its content).
+    REQUIRE(run(bus, swapPatterns(bus.project(), 0, 3, 0, 4)));
+    CHECK(count(0, 2, 4) == 1);
+    CHECK_FALSE(swapPatterns(bus.project(), 0, 5, 0, 6)); // both empty
 }
 
 TEST_CASE("scenes: step ranges wrap at the pattern length (EDT-005)")
