@@ -272,3 +272,30 @@ TEST_CASE("TAP sets the project tempo from the second tap; NUDGE holds one side"
     r.perf.nudge(+1, false);
     CHECK(r.perf.nudging() == 0);
 }
+
+TEST_CASE("a switch queued elsewhere (SCENE MANAGER, MIDI) is adopted as pending from the feed")
+{
+    Rig r;
+    auto settleQueued = [&](int blocks)
+    {
+        runBlocks(*r.engine, blocks);
+        r.bridge.collect();
+        const auto f = r.engine->uiFeed();
+        r.perf.observe(f.playing, f.scene, f.pattern, f.blocks);
+        r.perf.observeQueued(f.pendingScene, f.pendingPattern);
+        return f;
+    };
+    settleQueued(int(Performer::kSettleBlocks) + 1);
+    r.bridge.transport(engine::TransportCmd::Play);
+    settleQueued(int(Performer::kSettleBlocks));
+    // Playing: a request waits for the pattern's end. Posted by someone else, not through the Performer.
+    r.bridge.post(engine::bridge::SwitchMsg {engine::bridge::SwitchOp::Request, 0, 5, false, 0.0f});
+    const auto f = settleQueued(4);
+    REQUIRE(f.pendingPattern == 5);
+    CHECK(r.perf.pendingPattern() == 5);
+    CHECK(r.perf.pendingScene() == 0);
+    // The Performer's own request is not overwritten by a feed that has not seen it yet.
+    r.perf.requestPattern(0, 7);
+    r.perf.observeQueued(0, 5);
+    CHECK(r.perf.pendingPattern() == 7);
+}

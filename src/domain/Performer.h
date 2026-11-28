@@ -113,6 +113,9 @@ public:
 
     // Once per UI frame with the engine's feed (blocks = 0: no engine block yet, nothing is adopted).
     void observe(bool playing, int scene, int pattern, std::uint64_t blocks) noexcept;
+    // The switch the engine has queued (feed.pendingScene / pendingPattern, -1 none), after observe(): adopted once
+    // settled, so a switch queued elsewhere (SCENE MANAGER, MIDI, the arranger) flashes the lamps too.
+    void observeQueued(int scene, int pattern) noexcept;
 
     // ---- touch strip, MAIN VOLUME ----
     void nextStripMode() noexcept;

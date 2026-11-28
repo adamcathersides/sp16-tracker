@@ -168,7 +168,10 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
     if (const bool direct = engine_ != nullptr && engine_->padsDirect(); direct != router_.directPads())
         router_.setDirectPads(direct);
     if (feed != nullptr)
+    {
         perf_.observe(feed->playing, feed->scene, feed->pattern, feed->blocks);
+        perf_.observeQueued(feed->pendingScene, feed->pendingPattern);
+    }
     if (engine_ != nullptr)
     {
         engine::EngineEvent ev;

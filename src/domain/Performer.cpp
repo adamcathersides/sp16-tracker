@@ -280,6 +280,19 @@ void Performer::observe(bool playing, int scene, int pattern, std::uint64_t bloc
         state_ = TransportState::Stopped; // stopped elsewhere
 }
 
+void Performer::observeQueued(int scene, int pattern) noexcept
+{
+    if (feedBlocks_ == 0 || feedBlocks_ < postedAt_ + kSettleBlocks)
+        return; // our own request may not be in the feed yet
+    if (pattern < 0)
+    {
+        pendingScene_ = pendingPattern_ = -1;
+        return;
+    }
+    pendingScene_ = scene >= 0 ? wrap(scene, base::kScenes) : currentScene();
+    pendingPattern_ = wrap(pattern, base::kPatterns);
+}
+
 // ---- scenes and patterns ------------------------------------------------------------------------------------------
 
 int Performer::currentScene() const noexcept
@@ -300,6 +313,7 @@ void Performer::requestPattern(int scene, int pattern)
     if (bridge_ != nullptr)
         bridge_->post(engine::bridge::SwitchMsg {engine::bridge::SwitchOp::Request, static_cast<std::uint8_t>(scene),
                                                  static_cast<std::uint8_t>(pattern), false, 0.0f});
+    postedAt_ = feedBlocks_;
     if (current)
         pendingScene_ = pendingPattern_ = -1; // the current pattern again cancels a pending switch (SCN-021)
     else
