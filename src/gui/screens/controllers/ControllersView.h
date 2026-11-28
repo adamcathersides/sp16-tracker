@@ -48,6 +48,8 @@ struct ControllersView
     } learn = Learn::Idle;
     std::string learnPort, learnedText; // "CC 74  CH 1", "NOTE 36  CH 10", "START", …
     std::vector<std::string_view> logicalControls; // LOGICAL CONTROL's choices (the popup layer lists them)
+    std::vector<std::string> profiles; // PROFILE's choices after "AUTO (by port name)" (controllers.setProfile b − 1)
+    int selectedPort = -1;             // the last controllers.selectPort (the PROFILE popup's port)
 };
 
 struct KeyboardMapView

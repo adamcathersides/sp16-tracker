@@ -1,4 +1,5 @@
-// The System area's views and commands (app/views/Areas.h): UTILITY and its pages, TOUCH STRIP SETTING.
+// The System area's views and commands (app/views/Areas.h): UTILITY and its pages, TOUCH STRIP SETTING; CONTROLLERS
+// in app/views/system/Controllers.cpp.
 //
 //   views     "utility"             version, disk space, the master device, AUDIO INTERFACE's options and the chosen
 //                                   interface's rows (app/ExtAudioHost), the MIDI ports (app/MidiHost), the library
@@ -14,6 +15,7 @@
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "app/views/system/SystemViews.h"
 #include "base/os/Time.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
@@ -60,7 +62,8 @@ std::string stateText(const audio::DeviceStatus& st)
     case audio::DeviceState::Present:
     case audio::DeviceState::Opening: return "CONNECTING\xE2\x80\xA6";
     case audio::DeviceState::Running:
-        std::snprintf(t, sizeof t, "RUNNING  %s \xC2\xB7 in %d / out %d", rateText(st.rate).c_str(), st.inputs, st.outputs);
+        std::snprintf(t, sizeof t, "RUNNING  %s \xC2\xB7 in %d / out %d", rateText(st.rate).c_str(), st.inputs,
+                      st.outputs);
         return t;
     case audio::DeviceState::Lost: return "DISCONNECTED";
     case audio::DeviceState::Retiring: return "STOPPING";
@@ -96,7 +99,7 @@ public:
         v.version = APP_VERSION;
         fillAudio(v);
         v.midiPorts = ctx_.midi != nullptr ? ctx_.midi->portNames() : std::vector<std::string> {};
-        v.controllers = -1; // no controller layer yet (CONTROLLERS shows its empty state)
+        v.controllers = controllerCount(ctx_);
         v.keyboard = ctx_.platform == nullptr || ctx_.platform->caps().keyboard;
         fillLibrary(v, now);
         v.selectedLocation = selectedLocation_;
@@ -112,7 +115,8 @@ public:
             for (int k = 0; k < model::kRibbonItems; ++k)
             {
                 auto& place = v.user[static_cast<std::size_t>(s)][static_cast<std::size_t>(k)];
-                const auto& item = ctx_.bus->project().ribbon.user[static_cast<std::size_t>(s)][static_cast<std::size_t>(k)];
+                const auto& item =
+                    ctx_.bus->project().ribbon.user[static_cast<std::size_t>(s)][static_cast<std::size_t>(k)];
                 place.target = item.target;
                 place.path.clear();
                 if (const auto* p = item.target.empty() ? nullptr : params::find(item.target))
@@ -285,5 +289,6 @@ void registerSystemArea(UiRouter& router, AppContext& context)
                            "midi.resetChannels"})
         router.addCommand(id, cmd);
     router.addCommand("ribbon.", cmd);
+    registerControllerPages(router, context);
 }
 } // namespace app

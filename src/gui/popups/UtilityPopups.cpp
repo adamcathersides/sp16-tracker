@@ -9,11 +9,15 @@
 //                                       one marked (NONE on an empty place) → ribbon.assignItem (c = the target) /
 //                                       ribbon.deleteItem
 //   utility.touchStrip.delete           "Remove <MODULE › NAME> from USER<n>?" CANCEL / DELETE → ribbon.deleteItem
+//   utility.controllers.profile         PROFILE: "AUTO (by port name)", then the profiles, the port's marked →
+//                                       controllers.setProfile (a = the port of the last controllers.selectPort)
+//   utility.controllers.learnControl    LOGICAL CONTROL: every logical control → controllers.assignLearned (a = it)
 //
 // The place and the location are the ones the page named just before (ribbon.selectPlace, library.selectLocation),
 // as the views report them.
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
+#include "gui/screens/controllers/ControllersView.h"
 #include "gui/popups/Popups.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
@@ -29,6 +33,8 @@ namespace gui::popups
 {
 namespace
 {
+using screens::controllers::ControllersView;
+using screens::controllers::kControllersView;
 using screens::touchstrip::kTouchStripView;
 using screens::touchstrip::TouchStripView;
 using screens::utility::kUtilityView;
@@ -41,7 +47,8 @@ std::unique_ptr<PopupWidget> confirm(std::string title, std::vector<std::string>
     r.icon = glyph::Kind::Caution;
     r.title = std::move(title);
     r.lines = std::move(lines);
-    r.buttons = {{"CANCEL", ButtonStyle::Plain}, {std::move(action), destructive ? ButtonStyle::Destructive : ButtonStyle::Primary}};
+    r.buttons = {{"CANCEL", ButtonStyle::Plain},
+                 {std::move(action), destructive ? ButtonStyle::Destructive : ButtonStyle::Primary}};
     r.onResult = [yes = std::move(onYes)](int button) {
         if (button == 1 && yes)
             yes();
@@ -142,8 +149,42 @@ std::unique_ptr<PopupWidget> makeStripDelete(const PopupSpec& spec, ScreenHost& 
     const auto& p = v->user[static_cast<std::size_t>(set)][static_cast<std::size_t>(place)];
     if (p.target.empty())
         return unavailable(spec.title);
-    return confirm("DELETE", {"Remove " + (p.path.empty() ? p.target : p.path) + " from USER" + std::to_string(set + 1) + "?"},
+    return confirm("DELETE",
+                   {"Remove " + (p.path.empty() ? p.target : p.path) + " from USER" + std::to_string(set + 1) + "?"},
                    "DELETE", true, [&h, set, place] { h.command({"ribbon.deleteItem", set, place}); });
+}
+std::unique_ptr<PopupWidget> makeControllerProfile(const PopupSpec& spec, ScreenHost& h)
+{
+    const auto* v = h.viewAs<ControllersView>(kControllersView);
+    if (v == nullptr || v->selectedPort < 0 || v->selectedPort >= static_cast<int>(v->ports.size()))
+        return unavailable(spec.title);
+    const int port = v->selectedPort;
+    const auto& pt = v->ports[static_cast<std::size_t>(port)];
+    ListRequest r;
+    r.title = spec.title;
+    r.items.push_back({"AUTO (by port name)", {}, {}, 0});
+    r.current = 0;
+    for (std::size_t i = 0; i < v->profiles.size(); ++i)
+    {
+        r.items.push_back({v->profiles[i], {}, {}, static_cast<int>(i) + 1});
+        if (! pt.profileAuto && pt.profileName.starts_with(v->profiles[i]))
+            r.current = static_cast<int>(i) + 1;
+    }
+    r.onChoose = [&h, port](int, const ListItem& it) { h.command({"controllers.setProfile", port, it.value}); };
+    return std::make_unique<ListPopup>(std::move(r));
+}
+
+std::unique_ptr<PopupWidget> makeLearnControl(const PopupSpec& spec, ScreenHost& h)
+{
+    const auto* v = h.viewAs<ControllersView>(kControllersView);
+    if (v == nullptr || v->logicalControls.empty())
+        return unavailable(spec.title);
+    ListRequest r;
+    r.title = spec.title;
+    for (std::size_t i = 0; i < v->logicalControls.size(); ++i)
+        r.items.push_back({v->logicalControls[i], {}, {}, static_cast<int>(i)}); // static names (hal)
+    r.onChoose = [&h](int, const ListItem& it) { h.command({"controllers.assignLearned", it.value}); };
+    return std::make_unique<ListPopup>(std::move(r));
 }
 } // namespace
 
@@ -161,5 +202,9 @@ void registerUtilityPopups(PopupRegistry& r)
            .create = &makeStripSelect});
     r.add({.kind = PopupSpec::Kind::Message, .id = "utility.touchStrip.delete", .title = "DELETE",
            .create = &makeStripDelete});
+    r.add({.kind = PopupSpec::Kind::List, .id = "utility.controllers.profile", .title = "PROFILE",
+           .create = &makeControllerProfile});
+    r.add({.kind = PopupSpec::Kind::List, .id = "utility.controllers.learnControl", .title = "LOGICAL CONTROL",
+           .create = &makeLearnControl});
 }
 } // namespace gui::popups

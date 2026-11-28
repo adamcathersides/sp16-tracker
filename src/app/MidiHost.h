@@ -15,7 +15,8 @@
 //              LINK (the listener runs only then; MASTER PLAYER and SYNC SETTING follow pdjl.master / pdjl.syncMode).
 //
 // Open: OUTPUT LATENCY (midi.outLatency) is not applied — the writers use the device's measured lead (plan §9.1);
-// LINK SETTING (Ableton Link) does not exist. Message thread only; the port and listener threads are the modules'.
+// LINK SETTING (Ableton Link) does not exist. Controller ports (setTapped) bypass the engine's MIDI IN. Message
+// thread only; the port and listener threads are the modules'.
 #pragma once
 
 #include "base/Limits.h"
@@ -77,6 +78,10 @@ public:
     midi::PortManager& ports() noexcept { return *ports_; }
     pdjl::ProDjLinkListener& proDjLink() noexcept { return *pdjl_; }
     std::string describe() const; // the console's "midi"
+    // The controller ports (bit = slot, app/ControllerHost): their input goes to ports().takeTapped(), not to the
+    // engine's MIDI IN. Applied with the settings (the ports are re-attached).
+    void setTapped(std::uint32_t slots) noexcept { tapped_ = slots; }
+    std::uint32_t tapped() const noexcept { return tapped_; }
 
     // What the settings say (exposed for tests).
     struct Config
@@ -91,6 +96,7 @@ public:
         midi::OwnOutput own {};
         std::array<bool, kSlots> portIn {};
         std::array<std::int64_t, kSlots> offsetNs {};
+        std::array<bool, kSlots> tap {};        // controller ports (setTapped)
         bool pdjl = false;
         int pdjlMaster = 0, pdjlMode = 2;
         friend bool operator== (const Config&, const Config&) noexcept;
@@ -114,5 +120,6 @@ private:
     std::uint64_t lastChange_ = ~std::uint64_t {0};
     double lastScanMs_ = -1e18;
     std::uint64_t posts_ = 0;
+    std::uint32_t tapped_ = 0;
 };
 } // namespace app

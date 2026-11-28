@@ -1,5 +1,6 @@
 #include "app/Bootstrap.h"
 
+#include "app/ControllerHost.h"
 #include "app/DevConsole.h"
 #include "app/Document.h"
 #include "app/EngineHost.h"
@@ -277,6 +278,8 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<MidiHost> midi;
     if (get(settings, "midi", "1") != "0")
         midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
+    // The MIDI controllers (ports whose ROLE is CONTROLLER drive the logical controls).
+    ControllerHost controllers(midi.get(), utility);
 
     // PLUGIN tracks' CLAP plug-ins (plugins=0: none). The scan runs when the first PLUGIN track needs it.
     std::unique_ptr<PluginHost> plugins;
@@ -302,6 +305,7 @@ int run(hal::PlatformSettings settings)
         context.settings = &utility;
         context.midi = midi.get();
         context.extAudio = extAudio.get();
+        context.controllers = &controllers;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
@@ -380,6 +384,11 @@ int run(hal::PlatformSettings settings)
             if (document)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
             const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+            // Controller ports first: their taps follow into this frame's MIDI settings.
+            controllers.frame([&gui, nowMs](const hal::ControlEvent& e) {
+                if (gui)
+                    gui->control(e, nowMs);
+            });
             if (midi)
                 midi->frame(nowMs);
             if (extAudio)

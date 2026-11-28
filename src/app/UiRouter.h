@@ -38,6 +38,7 @@ namespace app
 {
 class Document;
 class EngineHost;
+class ControllerHost;
 class ExtAudioHost;
 class MidiHost;
 class SampleHost;
@@ -55,6 +56,7 @@ struct AppContext
     hal::Platform* platform = nullptr;
     MidiHost* midi = nullptr;          // the MIDI ports (null: midi=0, tests)
     ExtAudioHost* extAudio = nullptr;  // the external audio interface (null: no master device, tests)
+    ControllerHost* controllers = nullptr; // the MIDI controllers (null: no MIDI, tests)
     gui::ScreenHost* host = nullptr;
     // The UI's selection (1-based track / scene / pattern as UiState holds them).
     const gui::UiState* state() const;

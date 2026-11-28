@@ -45,7 +45,7 @@ bool operator== (const MidiHost::Config& a, const MidiHost::Config& b) noexcept
            a.syncSource == b.syncSource && a.dinPort == b.dinPort && a.usbPort == b.usbPort &&
            a.clockLoss == b.clockLoss && a.clockWhileStopped == b.clockWhileStopped &&
            sameRouting(a.routing, b.routing, a.own, b.own) && a.portIn == b.portIn && a.offsetNs == b.offsetNs &&
-           a.pdjl == b.pdjl && a.pdjlMaster == b.pdjlMaster && a.pdjlMode == b.pdjlMode;
+           a.tap == b.tap && a.pdjl == b.pdjl && a.pdjlMaster == b.pdjlMaster && a.pdjlMode == b.pdjlMode;
 }
 
 MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::threads::ThreadMap& map,
@@ -168,14 +168,15 @@ void MidiHost::attachSlot(int slot)
     midi::PortOptions o;
     o.input = intOf(settings_, "midi.portIn", slot) != 0;
     o.offsetNs = static_cast<std::int64_t>(intOf(settings_, "midi.portOffset", slot)) * 1'000'000;
+    o.tap = (tapped_ >> slot & 1u) != 0;
     if (auto r = ports_->attach(slot, std::move(opened.value()), o); ! r)
     {
         APP_LOG_WARN("midi", "%s: %s (%s)", s->name.c_str(), r.error().message.c_str(), r.error().detail.c_str());
         return;
     }
     s->attached = true;
-    APP_LOG_INFO("midi", "port %d: %s%s%s", slot + 1, s->name.c_str(), s->input && o.input ? " in" : "",
-                 s->output ? " out" : "");
+    APP_LOG_INFO("midi", "port %d: %s%s%s%s", slot + 1, s->name.c_str(), s->input && o.input ? " in" : "",
+                 s->output ? " out" : "", o.tap ? " (controller)" : "");
 }
 
 void MidiHost::remember()
@@ -255,6 +256,7 @@ MidiHost::Config MidiHost::wanted() const
     {
         c.portIn[static_cast<std::size_t>(s)] = intOf(settings_, "midi.portIn", s) != 0;
         c.offsetNs[static_cast<std::size_t>(s)] = static_cast<std::int64_t>(intOf(settings_, "midi.portOffset", s)) * 1'000'000;
+        c.tap[static_cast<std::size_t>(s)] = (tapped_ >> s & 1u) != 0;
     }
     return c;
 }
@@ -302,7 +304,8 @@ void MidiHost::apply(const Config& c)
         for (int s = 0; s < kSlots; ++s)
         {
             const auto i = static_cast<std::size_t>(s);
-            if (slots_[i] && (c.portIn[i] != old.portIn[i] || c.offsetNs[i] != old.offsetNs[i]))
+            if (slots_[i] &&
+                (c.portIn[i] != old.portIn[i] || c.offsetNs[i] != old.offsetNs[i] || c.tap[i] != old.tap[i]))
                 attachSlot(s);
         }
     // PRO DJ LINK: the listener runs while it is the sync source.
