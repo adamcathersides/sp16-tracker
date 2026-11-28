@@ -244,7 +244,7 @@ void JackAudioDevice::process(jack::nframes_t frames) noexcept
     base::os::ScopedDenormalsOff denormals;
     const auto woke = base::os::monotonicNs();
     if (midi_)
-        midi_->process(frames);
+        midi_->process(frames, woke, format_.rate);
     if (lost_.load(std::memory_order_relaxed))
     {
         for (auto* p : outPorts_)

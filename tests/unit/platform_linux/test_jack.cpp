@@ -31,6 +31,7 @@ struct FakePort
     unsigned long flags = 0;
     std::vector<float> audio = std::vector<float>(8192, 0.0f);
     std::vector<std::vector<std::uint8_t>> midiIn, midiOut;
+    std::vector<jk::nframes_t> midiInTimes, midiOutTimes; // frame offsets (input: 0 when not given)
     std::size_t midiCapacity = 64;
 };
 
@@ -169,8 +170,9 @@ void fFree(void*) {}
 std::uint32_t fMidiCount(void* buffer) { return static_cast<std::uint32_t>(static_cast<FakePort*>(buffer)->midiIn.size()); }
 int fMidiGet(jk::midi_event_t* ev, void* buffer, std::uint32_t i)
 {
-    auto& e = static_cast<FakePort*>(buffer)->midiIn[i];
-    ev->time = 0;
+    auto* p = static_cast<FakePort*>(buffer);
+    auto& e = p->midiIn[i];
+    ev->time = i < p->midiInTimes.size() ? p->midiInTimes[i] : 0;
     ev->size = e.size();
     ev->buffer = e.data();
     return 0;
@@ -179,14 +181,18 @@ void fMidiClear(void* buffer)
 {
     base::rt::ScopedAllowAllocation fake;
     static_cast<FakePort*>(buffer)->midiOut.clear();
+    static_cast<FakePort*>(buffer)->midiOutTimes.clear();
 }
-int fMidiWrite(void* buffer, jk::nframes_t, const std::uint8_t* data, std::size_t size)
+int fMidiWrite(void* buffer, jk::nframes_t time, const std::uint8_t* data, std::size_t size)
 {
     auto* p = static_cast<FakePort*>(buffer);
     if (p->midiOut.size() >= p->midiCapacity)
         return -1;
+    if (! p->midiOutTimes.empty() && time < p->midiOutTimes.back())
+        return -1; // JACK refuses an event earlier than the last one
     base::rt::ScopedAllowAllocation fake; // the fake server's own bookkeeping
     p->midiOut.emplace_back(data, data + size);
+    p->midiOutTimes.push_back(time);
     return 0;
 }
 
@@ -404,9 +410,12 @@ TEST_CASE("JACK MIDI ports carry bytes both ways inside the process callback", "
     CHECK(::poll(&fd, 1, 0) == 1);
     std::uint8_t buffer[16];
     std::int64_t t = 0;
-    REQUIRE(port->read(buffer, t) == 4);
-    CHECK(std::vector<std::uint8_t>(buffer, buffer + 4) == std::vector<std::uint8_t> {0x90, 0x40, 0x7F, 0xF8});
+    REQUIRE(port->read(buffer, t) == 3); // one event per read, each with its own time
+    CHECK(std::vector<std::uint8_t>(buffer, buffer + 3) == std::vector<std::uint8_t> {0x90, 0x40, 0x7F});
     CHECK(t > 0);
+    REQUIRE(port->read(buffer, t) == 1);
+    CHECK(buffer[0] == 0xF8);
+    CHECK(port->read(buffer, t) == 0);
     in->midiIn.clear();
 
     const std::vector<std::uint8_t> bytes {0xB0, 0x07, 0x40, 0x0A, 0x20, 0xFC};
@@ -427,6 +436,49 @@ TEST_CASE("JACK MIDI ports carry bytes both ways inside the process callback", "
     CHECK(port->lost()); // the device went: the port reports it
     std::uint8_t b = 0xF8;
     CHECK(port->write({&b, 1}) == -1);
+}
+
+TEST_CASE("JACK MIDI is placed by time: input stamped from its frame offset, output at its write time's offset",
+          "[platform_linux][jack]")
+{
+    auto api = fakeApi();
+    FakePort in("midi_in", jk::kMidiType, jk::kPortIsInput), out("midi_out", jk::kMidiType, jk::kPortIsOutput);
+    pl::JackMidiPorts ports(api, reinterpret_cast<jk::port_t*>(&in), reinterpret_cast<jk::port_t*>(&out));
+    constexpr double kRate = 48000;
+    constexpr jk::nframes_t kFrames = 480;            // 10 ms periods
+    constexpr std::int64_t kPeriodNs = 10'000'000;
+    const std::int64_t t0 = 1'000'000'000;
+
+    // Input: offsets 0 and 240 of the period that ended at the wake-up at t0 + 10 ms.
+    in.midiIn = {{0x90, 0x40, 0x7F}, {0x80, 0x40, 0x00}};
+    in.midiInTimes = {0, 240};
+    ports.process(kFrames, t0 + kPeriodNs, kRate);
+    std::uint8_t buffer[16];
+    std::int64_t t = 0;
+    REQUIRE(ports.read(buffer, t) == 3);
+    CHECK(t == t0);
+    REQUIRE(ports.read(buffer, t) == 3);
+    CHECK(t == t0 + 5'000'000);
+    in.midiIn.clear();
+    in.midiInTimes.clear();
+
+    // Output: written 2.5 ms and 7.5 ms after the wake-up at t0 + 10 ms → offsets 120 and 360 in the next period.
+    const std::int64_t wake = t0 + kPeriodNs;
+    CHECK(ports.write(std::vector<std::uint8_t> {0x90, 0x30, 0x64}, wake + 2'500'000) == 3);
+    CHECK(ports.write(std::vector<std::uint8_t> {0x30, 0x00}, wake + 7'500'000) == 2); // running status
+    ports.process(kFrames, wake + kPeriodNs, kRate);
+    using V = std::vector<std::vector<std::uint8_t>>;
+    CHECK(out.midiOut == V {{0x90, 0x30, 0x64}, {0x90, 0x30, 0x00}});
+    CHECK(out.midiOutTimes == std::vector<jk::nframes_t> {120, 360});
+
+    // Written long before the period (queued), or late: frame 0 / the last frame, never out of order.
+    const std::int64_t wake2 = wake + kPeriodNs;
+    CHECK(ports.write(std::vector<std::uint8_t> {0xF8}, wake2 - 1'000'000) == 1);
+    CHECK(ports.write(std::vector<std::uint8_t> {0xFA}, wake2 + 50'000'000) == 1);
+    CHECK(ports.write(std::vector<std::uint8_t> {0xFC}, wake2 + 1'000'000) == 1);
+    ports.process(kFrames, wake2 + kPeriodNs, kRate);
+    CHECK(out.midiOut == V {{0xF8}, {0xFA}, {0xFC}});
+    CHECK(out.midiOutTimes == std::vector<jk::nframes_t> {0, kFrames - 1, kFrames - 1});
 }
 
 TEST_CASE("jack=off keeps libjack unloaded; a live server is used when one runs", "[platform_linux][jack]")
