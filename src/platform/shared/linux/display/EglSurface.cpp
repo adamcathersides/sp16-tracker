@@ -149,9 +149,10 @@ public:
         if (display_ == EGL_NO_DISPLAY || ! egl_.initialize(display_, &major, &minor))
             return R::failure("Cannot start EGL", eglError(egl_, "eglInitialize"));
         egl_.bindApi(EGL_OPENGL_ES_API);
+        const EGLint rb = target_.rgb565 ? 5 : 8, g = target_.rgb565 ? 6 : 8;
         const EGLint attribs[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-                                  EGL_RED_SIZE,     8,              EGL_GREEN_SIZE,      8,
-                                  EGL_BLUE_SIZE,    8,              EGL_NONE};
+                                  EGL_RED_SIZE,     rb,             EGL_GREEN_SIZE,      g,
+                                  EGL_BLUE_SIZE,    rb,             EGL_NONE};
         EGLConfig config = nullptr;
         EGLint count = 0;
         if (! egl_.chooseConfig(display_, attribs, &config, 1, &count) || count < 1)
