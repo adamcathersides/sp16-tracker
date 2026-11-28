@@ -10,6 +10,7 @@
 
 #include "app/ModelParamSource.h"
 #include "app/SettingsValues.h"
+#include "app/UiRouter.h"
 #include "gui/core/Shell.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
@@ -32,8 +33,10 @@ class EngineHost;
 class GuiHost
 {
 public:
-    // `settingsFile`: where the UTILITY settings are kept (empty: not kept).
-    GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile = {});
+    // `settingsFile`: where the UTILITY settings are kept (empty: not kept). `context`: what the screens' view and
+    // command providers may reach (app/UiRouter.h); its bus, engine and settings are filled in here.
+    GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile = {},
+            AppContext context = {});
     ~GuiHost();
 
     void control(const hal::ControlEvent& e, double nowMs);
@@ -42,6 +45,8 @@ public:
     bool frame(hal::RenderSurface& surface, double nowMs);
 
     gui::Shell& shell() noexcept { return *shell_; }
+    UiRouter& router() noexcept { return router_; }
+    AppContext& context() noexcept { return context_; }
     std::uint64_t framesDrawn() const noexcept { return drawn_; }
     // The last drawn canvas as a binary PPM (screenshot=<file> at quit; the console's "shot").
     bool writeScreenshot(const std::string& path) const;
@@ -57,6 +62,8 @@ private:
     gui::PopupRegistry popups_;
     int pattern_ = 0;
     SettingsValues settings_;
+    AppContext context_;
+    UiRouter router_;
     ModelParamSource values_;
     std::unique_ptr<gui::Shell> shell_;
     gui::GlyphAtlas atlas_;

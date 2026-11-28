@@ -257,7 +257,11 @@ int run(hal::PlatformSettings settings)
             paths.data.empty() || get(settings, "document", "1") == "0"
                 ? std::filesystem::path {}
                 : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0 writes no files
-        gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile);
+        AppContext context;
+        context.samples = &samples;
+        context.document = document.get();
+        context.platform = &platform;
+        gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });

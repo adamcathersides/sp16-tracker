@@ -2,6 +2,7 @@
 
 #include "app/EngineHost.h"
 #include "app/UiSync.h"
+#include "app/views/Areas.h"
 #include "base/Log.h"
 #include "edit/CommandBus.h"
 #include "gui/core/Touch.h"
@@ -64,10 +65,14 @@ private:
     hal::RenderSurface* surface_ = nullptr;
 };
 
-GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile)
+GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile,
+                 AppContext context)
     : bus_(bus), engine_(engine), atlasDir_(std::move(atlasDir)), settings_(std::move(settingsFile)),
-      values_(bus, &pattern_)
+      context_(context), values_(bus, &pattern_)
 {
+    context_.bus = &bus;
+    context_.engine = engine;
+    context_.settings = &settings_;
     values_.setFallback(&settings_);
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
@@ -81,12 +86,18 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
         return atlas_.loaded() ? atlas_.measure(s, t) / atlas_.scale() : 9.0f * static_cast<float>(t.size());
     };
     cfg.log = [](const std::string& line) { APP_LOG_DEBUG("gui", "%s", line.c_str()); };
-    cfg.commands = [](const gui::UiCommand& c) {
-        APP_LOG_INFO("gui", "command %.*s (%d, %d, %d): not implemented yet", static_cast<int>(c.id.size()),
-                     c.id.data(), c.a, c.b, c.c);
+    cfg.commands = [this](const gui::UiCommand& c) {
+        if (router_.command(c))
+            return true;
+        if (! router_.hasCommand(c.id))
+            APP_LOG_INFO("gui", "command %.*s (%d, %d, %d): not implemented yet", static_cast<int>(c.id.size()),
+                         c.id.data(), c.a, c.b, c.c);
         return false;
     };
+    cfg.views = [this](std::string_view name) { return router_.view(name); };
     shell_ = std::make_unique<gui::Shell>(std::move(cfg));
+    context_.host = shell_.get();
+    registerAreas(router_, context_);
 }
 
 GuiHost::~GuiHost() = default;
@@ -168,6 +179,7 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     }
     fillUiState(state, bus_.project(), live ? &feed : nullptr);
     pattern_ = state.pattern - 1;
+    router_.frame(nowMs);
     const bool moving = live && feed.playing;
     if (! shell_->dirty(nowMs) && ! moving && drawn_ > 0)
         return false;
