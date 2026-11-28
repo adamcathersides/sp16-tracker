@@ -3,7 +3,13 @@
 // frame() builds one DrawList of the whole canvas; dispatch() takes control events in the hal vocabulary.
 //
 // The frame, in v1's order: canvas background; body (rail items, meter, body component; a screen push/pop slides and
-// fades it over motion.slow); the static chrome (status row, context bar, knob strip); toasts.
+// fades it over motion.slow); the static chrome (status row, context bar, knob strip); the popup stack (a scrim under
+// each modal level, open / close fade + 8 lpx rise, UID-065/914); caution chips and the toast above the scrim.
+//
+// Popups (v1 Shell popup stack, popups-and-feedback.md): open(id) presents a registered PopupSpec (its own factory,
+// else the generic popup of its kind); ScreenHost::showList … push request popups. The top popup takes every
+// non-performance event (pads, transport and unbound encoders reach the screen, UID-913); a popup with bindings
+// rebinds the knob strip (UID-125). Popups allocate when they open.
 //
 // Message thread only. No allocation per frame after warm-up (fixed text buffers, reserved lists).
 #pragma once
@@ -12,6 +18,8 @@
 #include "gui/core/Layout.h"
 #include "gui/core/Navigator.h"
 #include "gui/core/Owners.h"
+#include "gui/core/Popup.h"
+#include "gui/core/PopupSpec.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
 #include "gui/widgets/ContextBar.h"
@@ -27,6 +35,9 @@
 
 namespace gui
 {
+class Toast;
+class Progress;
+
 struct ShellConfig
 {
     const ScreenRegistry* screens = nullptr; // required
@@ -57,6 +68,12 @@ public:
     const ContextBar& contextBar() const noexcept { return contextBar_; }
     Widget* body() noexcept { return body_.get(); }
     EngineFeeds& feeds() noexcept { return feeds_; }
+    int popupDepth() const noexcept; // modal popups open
+    PopupWidget* topPopup() noexcept;
+    int closingPopups() const noexcept { return static_cast<int>(closing_.size()); } // close fades still running
+    // A physical keyboard (host preview): text goes to a text popup (UI-122); false when nothing consumed it.
+    bool typeText(std::string_view utf8);
+    bool textKey(TextKey);
 
     // ScreenHost
     bool open(std::string_view id) override;
@@ -64,8 +81,17 @@ public:
     void home() override;
     void selectTrack(int track1Based) override;
     void bindStrip(const StripSpec*) override;
-    using ScreenHost::showToast;
     void showToast(std::string_view text) override;
+    Toast* showToast(ToastRequest) override;
+    void showList(ListRequest) override;
+    void showSetting(SettingRequest) override;
+    void showGrid(GridRequest) override;
+    void showMessage(MessageRequest) override;
+    void showDialog(DialogRequest) override;
+    Progress* showProgress(ProgressRequest) override;
+    PopupWidget* showPopup(std::unique_ptr<PopupWidget>) override;
+    void setCaution(std::string_view id, std::string_view text) override;
+    void clearCaution(std::string_view id) override;
     void dragColumn(int column0) override;
     bool command(const UiCommand& c) override { return commands_ && commands_(c); }
     const void* view(std::string_view name) const override { return views_ ? views_(name) : nullptr; }
@@ -75,14 +101,19 @@ public:
     const ScreenSpec& current() const override { return nav_.current(); }
 
 private:
-    // PopupPresenter (popups come with the popup stack; none yet)
-    bool present(std::string_view) override { return false; }
-    bool popupOpen() const override { return false; }
-    void dismissTop() override {}
-    void dismissAll() override {}
-    bool popupKnown(std::string_view) const { return false; }
-    void presentEnum(std::string_view key, std::uint16_t scope) { (void) key, (void) scope; }
-    bool popupHandle(const hal::ControlEvent&, UiContext&) { return false; }
+    // PopupPresenter (Navigator::open of a popup id, BACK, HOME)
+    bool present(std::string_view id) override;
+    bool popupOpen() const override;
+    void dismissTop() override;
+    void dismissAll() override;
+    bool popupKnown(std::string_view id) const { return popups_ != nullptr && popups_->find(id) != nullptr; }
+    bool presentSpec(const PopupSpec&);
+    void presentEnum(std::string_view key, std::uint16_t scope); // an Option rail item's enum as a ListPopup
+    bool popupHandle(const hal::ControlEvent&, UiContext&);
+    PopupWidget* pushPopup(std::unique_ptr<PopupWidget>);
+    void eraseClosedPopups();
+    void showCautions();
+    void buildPopups(DrawList&, const tokens::Palette&, UiContext&, double nowMs);
 
     APP_PRINTF_FORMAT(2, 3) void log(const char* fmt, ...) const;
     void enterScreen(double nowMs);
@@ -104,6 +135,7 @@ private:
 
     const ScreenRegistry& screens_;
     const BodyRegistry& bodies_;
+    const PopupRegistry* popups_;
     ParamSource* values_;
     TextMeasure measure_;
     std::function<void(const std::string&)> log_;
@@ -151,11 +183,16 @@ private:
     int dragColumn_ = -1, touchDrags_ = 0;
     float dragY_ = 0, touchY_ = 0;
 
-    struct ToastState
+    std::vector<std::unique_ptr<PopupWidget>> stack_;   // bottom → top; the toast is kept apart
+    std::vector<std::unique_ptr<PopupWidget>> closing_; // closed, still fading out (motion.base, UID-065)
+    std::unique_ptr<Toast> toast_;
+    bool popupStrip_ = false; // the strip is bound to a popup's bindings (not the screen's)
+    struct Caution
     {
-        FixedText<96> text {};
-        double since = -1e9;
-        bool shown = false;
-    } toast_ {};
+        std::string_view id, text;
+    };
+    std::array<Caution, 8> cautions_ {};
+    std::size_t cautionCount_ = 0;
+    FixedText<8> moreText_ {};
 };
 } // namespace gui
