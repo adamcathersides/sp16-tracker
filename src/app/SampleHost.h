@@ -8,6 +8,8 @@
 // detach() before the engine goes. Message thread only.
 #pragma once
 
+#include "services/library/PreviewService.h"
+#include "services/library/SampleLibrary.h"
 #include "services/library/SamplePool.h"
 #include "services/library/TrackSamples.h"
 #include "services/library/Workers.h"
@@ -38,6 +40,10 @@ public:
     services::library::TrackSamples& tracks() noexcept { return *tracks_; }
     services::library::SamplePool& pool() noexcept { return *pool_; }
     services::library::Workers& workers() noexcept { return *workers_; }
+    // BROWSE: the library tree ($Lib = the data root) and the preview feed (installed into the attached engine's
+    // preview voice).
+    services::library::SampleLibrary& library() noexcept { return *browser_; }
+    services::library::PreviewService& preview() noexcept { return *preview_; }
 
 private:
     std::filesystem::path library_;
@@ -45,6 +51,8 @@ private:
     std::unique_ptr<services::library::Workers> workers_;
     std::unique_ptr<services::library::SamplePool> pool_;
     std::unique_ptr<services::library::TrackSamples> tracks_;
+    std::unique_ptr<services::library::SampleLibrary> browser_;
+    std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;
 };
 } // namespace app

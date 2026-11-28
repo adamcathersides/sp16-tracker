@@ -114,6 +114,7 @@ enum class ControlId : std::uint8_t
     MidiCcResend,         // value = midi_rt::CcResend
     MidiNudgeReset,       // RESET of the sync nudge offset (A p.72)
     MidiBankProgram,      // send BANK / PROGRAM of the current scene's MIDI tracks now (popup confirm, type change)
+    PreviewGain,          // value = the BROWSE preview's linear gain (PREVIEW VOLUME)
     Count
 };
 
@@ -137,6 +138,7 @@ enum class InstallKind : std::uint8_t
     Arrangement, // seq::ArrangementPlan
     FxInstance,  // fx::EffectBase prepared for (scene = FX slot, index = type), D7 (EngineBridge::prefetchFx)
     Instrument,  // sources::InstrumentSource of (scene, index = track): a PLUGIN track's instrument (plan §10.2)
+    Preview,     // voice::SampleBuffer for the BROWSE preview voice (LIB-011): a retained reference, null = stop
 };
 
 struct InstallMsg

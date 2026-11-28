@@ -1,0 +1,216 @@
+// The Track area through app::UiRouter (app/views/track/): the screens' commands do the real model edits through the
+// CommandBus (undoable) and the views follow the model — SEQUENCE, the FX slots / SELECT FX / effect knob keys,
+// BROWSE (library tree, load to track, unload), MOTION, SET SLICE, LFO destinations, SELECT CH and the samples view.
+// No shell (AppContext::host null): questions are answered with their affirmative button.
+#include "app/SampleHost.h"
+#include "app/UiRouter.h"
+#include "app/views/Areas.h"
+
+#include "base/threads/ThreadMap.h"
+#include "edit/CommandBus.h"
+#include "gui/popups/FxSelectView.h"
+#include "gui/screens/browse/BrowseView.h"
+#include "gui/screens/effects/FxView.h"
+#include "gui/screens/sequence/SequenceView.h"
+#include "model/Project.h"
+
+#include <catch_amalgamated.hpp>
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+
+namespace fs = std::filesystem;
+
+namespace
+{
+struct Area
+{
+    edit::CommandBus bus;
+    app::AppContext ctx;
+    app::UiRouter router;
+    explicit Area(app::SampleHost* samples = nullptr)
+    {
+        ctx.bus = &bus;
+        ctx.samples = samples;
+        app::registerTrackArea(router, ctx);
+    }
+    bool cmd(std::string_view id, int a = 0, int b = 0, int c = 0) { return router.command({id, a, b, c}); }
+    template <class T>
+    const T* view(std::string_view name) const
+    {
+        return static_cast<const T*>(router.view(name));
+    }
+    model::Project& edit() { return const_cast<model::Project&>(bus.project()); } // test set-up only
+};
+
+void put32(std::ofstream& f, std::uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); }
+void put16(std::ofstream& f, std::uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); }
+void writeWav(const fs::path& file, int frames)
+{
+    std::ofstream f(file, std::ios::binary);
+    f.write("RIFF", 4);
+    put32(f, static_cast<std::uint32_t>(36 + frames * 2));
+    f.write("WAVEfmt ", 8);
+    put32(f, 16);
+    put16(f, 1);
+    put16(f, 1);
+    put32(f, 44100);
+    put32(f, 44100 * 2);
+    put16(f, 2);
+    put16(f, 16);
+    f.write("data", 4);
+    put32(f, static_cast<std::uint32_t>(frames * 2));
+    for (int i = 0; i < frames; ++i)
+        put16(f, static_cast<std::uint16_t>(static_cast<std::int16_t>(8000.0 * std::sin(i * 0.05))));
+}
+} // namespace
+
+TEST_CASE("track area: SEQUENCE view and commands edit the current pattern", "[app][track]")
+{
+    Area a;
+    auto& pat = a.edit().scenes[0].patterns[0];
+    pat.cells[0][0].trig = model::Trig::Full;
+    pat.cells[0][1].trig = model::Trig::Half;
+    pat.cells[0][1].offset = 5;
+    pat.setLock({2, 0, model::LockSlot::RetriggerCount, 4.0, {}});
+
+    const auto* v = a.view<gui::screens::SequenceView>("sequence");
+    REQUIRE(v != nullptr);
+    CHECK(v->length == 16);
+    CHECK(v->cells[0].kind == gui::StepKind::Full);
+    CHECK(v->cells[1].kind == gui::StepKind::Half);
+    CHECK(v->cells[1].offset24 == 5);
+    CHECK(v->cells[2].locked);
+    CHECK(v->cells[2].retrigCount == 4);
+    CHECK(v->playStep == 0);
+
+    CHECK(a.cmd("seq.shift", 0, 0, 1));
+    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
+    CHECK(a.bus.project().scenes[0].patterns[0].lock(3, 0, model::LockSlot::RetriggerCount) != nullptr);
+    CHECK(a.cmd("seq.quantize", 0, 0, 0)); // mask 0 = the whole bar
+    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][2].offset == 0);
+    CHECK(a.cmd("seq.confirmClear", 0, 0, 0b110)); // steps 2–3 hold the shifted triggers
+    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].empty());
+    CHECK_FALSE(a.cmd("seq.confirmClear", 0, 0, 0b110)); // nothing left to clear: the screen's toast
+    REQUIRE(a.bus.undo());
+    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
+    CHECK(a.cmd("seq.showBar", 2));
+    CHECK(a.cmd("seq.triggerType", 1));
+}
+
+TEST_CASE("track area: SELECT FX, bypass, FX mode and the effect knob keys", "[app][track]")
+{
+    Area a;
+    const auto* sel = a.view<gui::popups::FxSelectView>("fx.select");
+    REQUIRE(sel != nullptr);
+    REQUIRE(sel->insert.size() > 1);
+    CHECK(sel->insert[0].label == "NONE");
+    CHECK(sel->current[0] == 0);
+    // Pick the insert list's delay (FX1 of track 1, scene 1).
+    int delay = -1;
+    for (std::size_t i = 0; i < sel->insert.size(); ++i)
+        if (sel->insert[i].icon == "delay")
+            delay = static_cast<int>(i);
+    REQUIRE(delay > 0);
+    CHECK(a.cmd("fx.select", 0, 0, delay));
+    const auto& slot = a.bus.project().scenes[0].tracks[0].insertFx[0];
+    CHECK(slot.type == model::EffectType::InsertDelay);
+    CHECK(a.view<gui::popups::FxSelectView>("fx.select")->current[0] == delay);
+
+    const auto* fxv = a.view<gui::screens::FxSlotsView>("fx.slots");
+    REQUIRE(fxv != nullptr);
+    const auto& s0 = fxv->slots[0];
+    CHECK(s0.effect == "delay");
+    REQUIRE(s0.columns[0] == "fx1.delay.time");
+    auto& values = a.router.values();
+    REQUIRE(values.spec("fx1.delay.time") != nullptr);
+    const float before = values.get("fx1.delay.time", 0);
+    CHECK(before == Catch::Approx(slot.params[0]));
+    values.set("fx1.delay.time", 0, 0.25f);
+    CHECK(slot.params[0] == Catch::Approx(0.25));
+    char text[32];
+    CHECK(values.spec("fx1.delay.time")->formatValue(0.25f, text, sizeof text) > 0);
+    // A lock on step 3 of the current pattern (FX1 knob 1 = Fx1P1).
+    values.setLock("fx1.delay.time", 0, 3, 0.5f);
+    float lock = 0;
+    CHECK(values.lockOf("fx1.delay.time", 0, 3, lock));
+    CHECK(lock == Catch::Approx(0.5f));
+    CHECK(a.bus.project().scenes[0].patterns[0].lock(2, 0, model::LockSlot::Fx1P1) != nullptr);
+
+    CHECK(a.cmd("fx.toggleBypass", 0, 0, 0));
+    CHECK(slot.bypass);
+    CHECK(a.cmd("fx.setMode", 0, 2));
+    CHECK(a.bus.project().scenes[0].routing.fxMode == model::FxMode::Master);
+    REQUIRE(a.bus.undo()); // mode
+    REQUIRE(a.bus.undo()); // bypass
+    CHECK_FALSE(slot.bypass);
+
+    // NONE, then the delay again: its last values come back (FX-006/007).
+    CHECK(a.cmd("fx.select", 0, 0, 0));
+    CHECK(slot.type == model::EffectType::Off);
+    CHECK(a.cmd("fx.select", 0, 0, delay));
+    CHECK(slot.params[0] == Catch::Approx(0.25));
+}
+
+TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and unloads it", "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-browse";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples" / "Drums");
+    writeWav(lib / "Samples" / "Drums" / "kick.wav", 4410);
+    writeWav(lib / "Samples" / "Drums" / "snare.wav", 2205);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+
+    REQUIRE(a.cmd("browse.open", 0));
+    const auto* v = a.view<gui::screens::BrowseView>("browse");
+    REQUIRE(v != nullptr);
+    REQUIRE(v->rows.size() == 1); // the library location
+    CHECK(v->assignedEmpty);
+    auto rowOf = [&](std::string_view name) {
+        const auto* b = a.view<gui::screens::BrowseView>("browse");
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    REQUIRE(a.cmd("browse.toggle", 0, 0));
+    REQUIRE(rowOf("Samples") > 0);
+    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Drums"), 0));
+    const int kick = rowOf("kick.wav");
+    REQUIRE(kick > 0);
+    v = a.view<gui::screens::BrowseView>("browse");
+    CHECK(v->info[static_cast<std::size_t>(kick)].loadable);
+    CHECK(v->info[static_cast<std::size_t>(kick)].seconds == Catch::Approx(0.1f).margin(1e-3));
+
+    REQUIRE(a.cmd("browse.load", 2, kick, 0));
+    samples.workers().drain();
+    samples.frame();
+    const auto& tr = a.bus.project().scenes[0].tracks[2];
+    REQUIRE_FALSE(tr.playback.sample.empty());
+    CHECK(tr.playback.length == 4410);
+    REQUIRE(a.bus.project().sample(tr.playback.sample) != nullptr);
+    CHECK(a.bus.project().sample(tr.playback.sample)->path == "$Lib/Samples/Drums/kick.wav");
+
+    // FOLDER → TRACKS from the snare row: both files of Drums onto tracks 5 and 6.
+    REQUIRE(a.cmd("browse.load", 4, rowOf("snare.wav"), 2));
+    samples.workers().drain();
+    samples.frame();
+    CHECK_FALSE(a.bus.project().scenes[0].tracks[4].playback.sample.empty());
+    CHECK_FALSE(a.bus.project().scenes[0].tracks[5].playback.sample.empty());
+
+    // Re-opening on track 3 opens the tree down to its file and asks the screen to focus it (LIB-018).
+    const auto serial = a.view<gui::screens::BrowseView>("browse")->focusSerial;
+    REQUIRE(a.cmd("browse.open", 2));
+    v = a.view<gui::screens::BrowseView>("browse");
+    CHECK(v->focusSerial == serial + 1);
+    REQUIRE(v->focusRow >= 0);
+    CHECK(v->rows[static_cast<std::size_t>(v->focusRow)].name == "kick.wav");
+
+    REQUIRE(a.cmd("browse.unload", 2));
+    CHECK(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
+    REQUIRE(a.bus.undo());
+    CHECK_FALSE(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
+}

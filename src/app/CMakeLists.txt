@@ -2,7 +2,7 @@
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp UiRouter.cpp UiSync.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp
-                      views/track/Shared.cpp views/track/Sequence.cpp views/track/Effects.cpp views/track/Browse.cpp
+                      views/track/Shared.cpp views/track/Sequence.cpp views/track/Effects.cpp views/track/FxKeys.cpp views/track/Browse.cpp
                       views/track/Motion.cpp views/track/Slices.cpp views/track/Lfo.cpp views/track/TrackMisc.cpp
                       views/track/Sampling.cpp
            DEPS app::platform app::services app::edit app::params app::domain app::gui app::engine)

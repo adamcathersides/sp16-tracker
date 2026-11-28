@@ -39,6 +39,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     const double fs = config.sampleRate > 0.0 ? config.sampleRate : base::kEngineRate;
     config_.sampleRate = fs;
     transport_.prepare(fs);
+    preview_.prepare(fs);
     switcher_.reset();
     sequencer_.prepare(fs);
     perf_.prepare(fs);
@@ -482,6 +483,13 @@ void Engine::stepMaster() noexcept
 {
     auto& b = *b_;
     outputs_.monitor(b, mixer_);
+    if (preview_.active()) // the preview clears aux: before the click, which adds to it
+    {
+        if (! b.auxActive)
+            b.aux.clear();
+        preview_.render(b.aux.l, b.aux.r);
+        b.auxActive = true;
+    }
     transport_.renderClick(ctx_, b);
     mixer_.processMaster(b, hooks_);
 }

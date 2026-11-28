@@ -35,7 +35,7 @@ public:
         if (coalesce_ == Coalesce::No || target_ == nullptr || newer.kind() != CommandKind::SetValue)
             return false;
         const auto& o = static_cast<const SetValueBase&>(newer); // kind SetValue ⇒ a SetValueBase
-        return o.target_ == target_ && o.type_ == type_;
+        return o.coalesce_ == Coalesce::Yes && o.target_ == target_ && o.type_ == type_;
     }
 };
 
