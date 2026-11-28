@@ -132,7 +132,8 @@ BeatTracker::Peak BeatTracker::peakNear(double expected, double halfWidth) const
     // A peak at the window's edge is the slope of a hit outside it.
     if (bestV <= 0.0f || smooth(best - 1) > bestV || smooth(best + 1) > bestV)
         return p;
-    const double a = smooth(best - 1), b = bestV, c = smooth(best + 1);
+    const double a = static_cast<double>(smooth(best - 1)), b = static_cast<double>(bestV),
+                 c = static_cast<double>(smooth(best + 1));
     const double den = a - 2 * b + c;
     p.pos = static_cast<double>(best) + (den < 0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0);
     p.value = b;
