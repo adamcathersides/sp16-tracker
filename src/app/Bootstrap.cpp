@@ -206,8 +206,12 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<audio::MasterRateConverter> converter;
     const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
+    // The unit's own codecs (a device with the analog filter loop) carry PHONES, FILTER SEND and the return too.
+    const auto channelMap = audio && audio->analogLoop() != nullptr ? EngineHost::ChannelMap::UnitCodecs
+                                                                    : EngineHost::ChannelMap::Desktop;
     engine = std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
-                                          convert ? base::kEngineRate : (audio ? format.rate : request.rate));
+                                          convert ? base::kEngineRate : (audio ? format.rate : request.rate),
+                                          channelMap);
     if (convert)
     {
         converter = std::make_unique<audio::MasterRateConverter>(*engine);
@@ -357,13 +361,32 @@ int run(hal::PlatformSettings settings)
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
-        loop.setControlHook([&gui, &strip, now](const hal::ControlEvent& e) {
-            strip.observe(e);
-            gui->control(e, now());
-        });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
         loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
     }
+
+    // Every control event from the loop (panel, keyboard map, the board's strip). The unit's POWER key (a platform with
+    // a standby) ends the program: the shut-down below saves everything, then answers the panel with the standby
+    // handshake. Elsewhere Control::Power goes to the GUI like any key (nothing binds it).
+    bool powerOff = false;
+    const bool powerKey = platform.caps().standby;
+    loop.setControlHook(
+        [&gui, &strip, &loop, &powerOff, powerKey](const hal::ControlEvent& e)
+        {
+            if (powerKey && e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
+            {
+                APP_LOG_INFO("app", "POWER key: saving, then standby");
+                powerOff = true;
+                loop.quit();
+                return;
+            }
+            strip.observe(e);
+            if (gui)
+                gui->control(e, static_cast<double>(base::os::monotonicNs()) / 1e6);
+        });
+    if (auto* s = platform.strip())
+        if (auto r = s->start(); ! r)
+            APP_LOG_WARN("input", "touch strip: %s", r.error().message.c_str());
 
     DevConsole console;
     console.add("quit", "quit the program", [&](std::string_view) {
@@ -480,7 +503,16 @@ int run(hal::PlatformSettings settings)
         plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
     if (document)
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
+    if (powerOff)
+    {
+        // Everything is saved: the outputs mute, the file systems sync and the panel's microcontroller is told it may
+        // cut the power (plan §13.1). The panel link still runs here (before panel->stop()).
+        if (auto r = platform.power().enterStandby(); ! r)
+            APP_LOG_WARN("app", "standby: %s", r.error().message.c_str());
+    }
 
+    if (auto* s = platform.strip())
+        s->stop();
     if (idleInhibited)
         platform.power().inhibitIdle(false);
     if (auto* panel = platform.panel())

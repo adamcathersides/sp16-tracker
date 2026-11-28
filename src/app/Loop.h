@@ -2,6 +2,7 @@
 // Without a draw hook (no GUI) the frame is a plain fill that shows the loop is alive.
 #pragma once
 
+#include "app/StripInput.h"
 #include "base/os/Signals.h"
 #include "hal/Platform.h"
 
@@ -36,7 +37,7 @@ public:
     LoopResult run();
     // Called on the UI thread once per frame, after the platform's events (the console, later the GUI).
     void setFrameHook(std::function<void()> hook) { frameHook_ = std::move(hook); }
-    // The GUI: every control event (panel, keyboard map) and touch event in arrival order, then the frame — the draw
+    // The GUI: every control event (panel, keyboard map, the board's touch strip) and touch event in arrival order, then the frame — the draw
     // hook replaces the loop's own "alive" frame (it returns whether it drew).
     void setControlHook(std::function<void(const hal::ControlEvent&)> hook) { controlHook_ = std::move(hook); }
     void setTouchHook(std::function<void(const hal::TouchEvent&)> hook) { touchHook_ = std::move(hook); }
@@ -56,6 +57,7 @@ private:
     std::function<void(const hal::ControlEvent&)> controlHook_;
     std::function<void(const hal::TouchEvent&)> touchHook_;
     std::function<bool(hal::RenderSurface&)> drawHook_;
+    StripInput stripInput_; // the board's touch strip (Platform::strip) as Control::Strip events
     std::atomic<bool> quit_ {false};
 };
 } // namespace app

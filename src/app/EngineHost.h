@@ -1,8 +1,8 @@
 // The engine in the application (plan §5.1, §7): the Engine, its bridge and the model → engine forwarder, and the
 // device callback that runs it. The device's physical channels map to the engine's logical ports in pairs —
 // outputs 1–2 MAIN, 3–4 OUT 3/4, 5–6 OUT 5/6, 7–8 OUT 7/8 as far as the device has them; inputs 1–2 the engine's
-// first inputs (LINE IN L/R, model/InputCodes.h order) — the desktop's simple fixed map (the unit's comes from its
-// board profile in P7).
+// first inputs (LINE IN L/R, model/InputCodes.h order). The unit's codec group adds 9–10 PHONES, 11–12 FILTER SEND
+// and inputs 3–4 the filter's return (ChannelMap::UnitCodecs).
 //
 // Threads: construct, prepare, collect and the bridge's message-thread calls on the message (UI) thread; process()
 // on the device's audio thread; postNote from any thread.
@@ -29,8 +29,16 @@ namespace app
 class EngineHost final : public hal::AudioCallback
 {
 public:
+    // How the device's channels map to the engine's ports: the desktop's fixed pairs (MAIN, OUT 3/4 … 7/8; LINE IN
+    // L/R), or the unit's codec group, which goes on with PHONES and FILTER SEND (outputs 9–12) and the filter's
+    // return (inputs 3/4).
+    enum class ChannelMap
+    {
+        Desktop,
+        UnitCodecs,
+    };
     // The engine is prepared for `outputChannels` / `inputChannels` device channels (the topology).
-    EngineHost(int outputChannels, int inputChannels, double rate);
+    EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map = ChannelMap::Desktop);
     ~EngineHost() override;
 
     engine::Engine& engine() noexcept { return *engine_; }
@@ -41,6 +49,8 @@ public:
     domain::PadTriggers& triggers() noexcept { return *triggers_; }
     base::Result<void> attachPanel(hal::Panel& panel);
     bool padsDirect() const noexcept { return padsDirect_; }
+    int outputPairs() const noexcept { return pairs_; } // device channel pairs with an engine port
+    int inputChannels() const noexcept { return inputs_; }
     engine::UiFeed feed() const noexcept { return engine_->uiFeed(); }
     // Message thread, once per UI frame: frees what the engine retired, services the FX instances.
     void collect() { bridge_->collect(); }

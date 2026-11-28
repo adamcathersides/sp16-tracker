@@ -138,3 +138,16 @@ TEST_CASE("Frame area + engine: the saved selection and the arrangement")
     CHECK(r.settings().currentScene == 1); // the song's switch reached the model
     CHECK(r.settings().currentPattern == 3);
 }
+
+TEST_CASE("EngineHost: the unit's codec group maps PHONES, FILTER SEND and the filter's return", "[app][engine]")
+{
+    const app::EngineHost desktop {12, 4, 44100.0};
+    CHECK(desktop.outputPairs() == 4); // a 12-channel interface: MAIN … OUT 7/8, the rest silent
+    CHECK(desktop.inputChannels() == 2);
+    const app::EngineHost unit {12, 4, 44100.0, app::EngineHost::ChannelMap::UnitCodecs};
+    CHECK(unit.outputPairs() == 6);
+    CHECK(unit.inputChannels() == 4);
+    const app::EngineHost partial {10, 2, 44100.0, app::EngineHost::ChannelMap::UnitCodecs}; // no loop PCM
+    CHECK(partial.outputPairs() == 5);
+    CHECK(partial.inputChannels() == 2);
+}

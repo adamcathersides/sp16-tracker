@@ -2,6 +2,7 @@
 
 #include "audio/bridge/BridgeSet.h"
 #include "base/Log.h"
+#include "model/InputCodes.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,14 +11,19 @@ namespace app
 {
 namespace
 {
-constexpr engine::OutPort kPairs[] = {engine::OutPort::Main, engine::OutPort::Out34, engine::OutPort::Out56,
-                                      engine::OutPort::Out78};
+// Device channel pairs in order; the desktop's map stops after OUT 7/8, the unit's codec group goes on with PHONES and
+// FILTER SEND (platform/imx6/audio/CodecGroup.h: its logical channels 8/9 and 10/11).
+constexpr engine::OutPort kPairs[] = {engine::OutPort::Main,  engine::OutPort::Out34,  engine::OutPort::Out56,
+                                      engine::OutPort::Out78, engine::OutPort::Phones, engine::OutPort::FilterSend};
+constexpr int kDesktopPairs = 4;
 } // namespace
 
-EngineHost::EngineHost(int outputChannels, int inputChannels, double rate)
+EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map)
 {
-    pairs_ = std::clamp(outputChannels / 2, 1, static_cast<int>(std::size(kPairs)));
-    inputs_ = std::clamp(inputChannels, 0, 2);
+    const bool unit = map == ChannelMap::UnitCodecs;
+    pairs_ = std::clamp(outputChannels / 2, 1, unit ? static_cast<int>(std::size(kPairs)) : kDesktopPairs);
+    // The unit: LINE IN L/R, then the analog filter's return L/R (model/InputCodes.h kInReturnL/R).
+    inputs_ = std::clamp(inputChannels, 0, unit ? model::input::kInReturnR + 1 : model::input::kInLineR + 1);
     engine::EngineConfig config;
     config.sampleRate = base::kEngineRate;
     if (std::abs(rate - base::kEngineRate) > 0.5)
@@ -28,6 +34,8 @@ EngineHost::EngineHost(int outputChannels, int inputChannels, double rate)
     for (int k = 0; k < pairs_; ++k)
         config.topology.outputs |= engine::bit(kPairs[k]);
     config.topology.inputs = static_cast<std::uint8_t>((1u << inputs_) - 1);
+    config.topology.analogLoop = unit && pairs_ == static_cast<int>(std::size(kPairs)) &&
+                                 inputs_ == model::input::kInReturnR + 1;
     engine_ = std::make_unique<engine::Engine>();
     engine_->prepare(config);
     bridge_ = std::make_unique<engine::bridge::EngineBridge>(*engine_);

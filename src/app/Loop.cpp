@@ -112,6 +112,14 @@ LoopResult Loop::run()
                     controlHook_(e);
             }
         }
+        if (auto* strip = platform_.strip(); strip != nullptr)
+        {
+            hal::StripEvent s;
+            hal::ControlEvent e;
+            while (strip->pop(s))
+                if (stripInput_.translate(s, e) && controlHook_)
+                    controlHook_(e);
+        }
         if (auto* touch = platform_.touch(); touch != nullptr)
         {
             hal::TouchEvent t;
