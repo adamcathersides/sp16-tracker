@@ -6,12 +6,14 @@
 // - AS-1: v1's default (−1, no AS-1 bank or program chosen) is the v2 state "MSB not 0 / program past P99", which
 //   draws the same list without a current row.
 // - MIDI: v2 shows "000" where v1 showed "---".
-// - TRACK TYPE lists PLUGIN after v1's four types (freesp16 PR #16); the rows are also checked by name.
+// - TRACK TYPE lists v1's four types: PLUGIN (freesp16 PR #16) is not offered while it is not ready; the rows are also
+//   checked by name.
 #include "gui/popups/FxSelectView.h"
 #include "snapshot/Fixture.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <vector>
@@ -38,10 +40,10 @@ void check(const snapshot::Diff& d)
 
 TEST_CASE("snapshot.popup track.type: v1's frame pixel for pixel", "[snapshot][popup]")
 {
-    check(popupDiff("track.type")); // with PLUGIN (freesp16 PR #16): one row more than v1's four
+    check(popupDiff("track.type")); // v1's four rows (PLUGIN is not offered while it is not ready)
 }
 
-TEST_CASE("snapshot.popup track.type: v1's rows in v1's order, then PLUGIN", "[snapshot][popup]")
+TEST_CASE("snapshot.popup track.type: v1's rows in v1's order, no PLUGIN (not ready)", "[snapshot][popup]")
 {
     snapshot::ShellFixture fx;
     REQUIRE(fx.shell->open("track.type"));
@@ -52,9 +54,10 @@ TEST_CASE("snapshot.popup track.type: v1's rows in v1's order, then PLUGIN", "[s
             for (const char* want : {"SAMPLE", "THRU", "MIDI", "TORAIZ AS-1", "PLUGIN"})
                 if (mine.textOf(c) == want)
                     rows.emplace_back(want);
-    REQUIRE(rows.size() >= 5); // HOME behind the popup draws type badges too: the popup's rows come last
-    CHECK(std::vector<std::string>(rows.end() - 5, rows.end()) ==
-          std::vector<std::string> {"SAMPLE", "THRU", "MIDI", "TORAIZ AS-1", "PLUGIN"});
+    REQUIRE(rows.size() >= 4); // HOME behind the popup draws type badges too: the popup's rows come last
+    CHECK(std::vector<std::string>(rows.end() - 4, rows.end()) ==
+          std::vector<std::string> {"SAMPLE", "THRU", "MIDI", "TORAIZ AS-1"});
+    CHECK(std::find(rows.begin(), rows.end(), "PLUGIN") == rows.end());
 }
 
 TEST_CASE("snapshot.popup track.midiChannel: v1's frame pixel for pixel", "[snapshot][popup]")
