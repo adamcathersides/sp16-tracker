@@ -10,6 +10,7 @@ app_module(services
         store/Resume.cpp
         library/AudioFile.cpp
         library/Decoder.cpp
+        library/FileOps.cpp
         library/Hash.cpp
         library/Locations.cpp
         library/PreviewService.cpp

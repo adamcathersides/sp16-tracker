@@ -13,8 +13,8 @@
 // is not followed (no loops). Budget: 10,000 entries ≤ 300 ms on the A9.
 //
 // Which removable volumes exist is the platform's knowledge (hal storage: mount points never reach services/); the
-// composition root passes them in with setRemovable(). File operations (copy / move / rename / trash) are not ported
-// yet (v1 FileOps). Message thread API; list() / search() run on Workers.
+// composition root passes them in with setRemovable(). File operations (copy / move / rename / trash) live
+// separately (FileOps.h). Message thread API; list() / search() run on Workers.
 #pragma once
 
 #include "base/Result.h"
