@@ -10,6 +10,8 @@
 namespace gui::screens
 {
 void registerHome(ScreenRegistry&, BodyRegistry&);
+void registerBpmQuantize(ScreenRegistry&, BodyRegistry&); // the BPM/QUANTIZE panel body
+void registerBpmQuantizePopup(PopupRegistry&);            // … and its Modal popup `bpmQuantize`
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 void registerPopups(PopupRegistry&);

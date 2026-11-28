@@ -115,3 +115,8 @@ TEST_CASE("snapshot.popup utility.touchStrip.pitchRange: v1's frame pixel for pi
 {
     check(popupDiff("utility.touchStrip.pitchRange"));
 }
+
+TEST_CASE("snapshot.popup bpmQuantize: v1's frame pixel for pixel", "[snapshot][popup]")
+{
+    check(popupDiff("bpmQuantize"));
+}
