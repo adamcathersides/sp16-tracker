@@ -246,6 +246,13 @@ bool EngineBridge::apply(Engine& e, const EngineMsg& m) noexcept
                 return true;
             },
             [&](const TransportCmd& c) noexcept {
+                // Following a MIDI clock with IN START/STOP: only the clock's Start / Continue start the transport (the
+                // domain shows PLAY armed, plan §9.3); STOP still stops it.
+                if (e.midi().clockStarts() && (c.kind == TransportCmd::Play || c.kind == TransportCmd::Continue))
+                {
+                    ignored_.fetch_add(1, std::memory_order_relaxed);
+                    return true;
+                }
                 e.transport().command(c);
                 return true;
             },
@@ -425,6 +432,23 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::SamplingScreen: smp.setScreenOpen(m.flag); break;
         case ControlId::SamplingRec: smp.rec(m.flag, m.a, m.b); break;
         case ControlId::SamplingDrop: smp.drop(m.a, m.b); break;
+        case ControlId::MidiInEnable:
+        case ControlId::MidiOutEnable:
+            if (m.a < 4)
+                e.midi().setEnable(m.id == ControlId::MidiOutEnable, static_cast<midi_rt::Enable>(m.a), m.flag);
+            break;
+        case ControlId::MidiInChannel: e.midi().setInChannel(m.a, v); break;
+        case ControlId::MidiOutChannel: e.midi().setOutChannel(m.a, v); break;
+        case ControlId::MidiSyncSource:
+            e.midi().setSyncSource(static_cast<midi_rt::SyncSource>(v < 0 ? 0 : (v > 3 ? 3 : v)));
+            break;
+        case ControlId::MidiSyncPorts: e.midi().setSyncPorts(m.a, m.b); break;
+        case ControlId::MidiUnitOutPorts: e.midi().setUnitOutPorts(static_cast<std::uint32_t>(v)); break;
+        case ControlId::MidiClockLoss: e.midi().setClockLoss(v != 0 ? midi_rt::ClockLoss::Stop : midi_rt::ClockLoss::KeepTempo); break;
+        case ControlId::MidiClockWhileStopped: e.midi().setClockWhileStopped(m.flag); break;
+        case ControlId::MidiCcResend: e.midi().setCcResend(v != 0 ? midi_rt::CcResend::OnChange : midi_rt::CcResend::EveryTrigger); break;
+        case ControlId::MidiNudgeReset: e.midi().resetNudge(); break;
+        case ControlId::MidiBankProgram: e.midi().requestBankProgram(); break;
         case ControlId::Count: break;
     }
 }

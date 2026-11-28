@@ -18,6 +18,10 @@
 //   Stop(2)     hard stop: Stopped at 0 and hardStop for one block (voices fade, FX tails are cut)       (= HardStop)
 //   SetTempo    40.0–300.0 BPM on the 0.1 grid (project.tempo); takes effect at the block start, the position is kept
 //   Locate(ppq) jumps to ppq ≥ 0 in any state but PreCount (ignored there)
+//   startAt     (not a command: the MIDI stage under external sync, plan §9.3) Playing from `ppq` on frame `frame` of
+//               the next block at the followed tempo — a MIDI Start (0) / Continue (the master's position) on the
+//               frame of the clock tick that follows it. Started while playing it is a restart: the block is a start
+//               edge (ctx.startedThisBlock) and restartedThisBlock() (MIDI clock out sends Stop, then Start)
 //
 // Per block (advance): ctx.ppqStart/ppqEnd = [p0, p1) of this block (equal while stopped or paused), ctx.bpm = the
 // effective tempo (nudge applied), ctx.playing, ctx.startedThisBlock / stoppedThisBlock (Playing entered / left).
@@ -67,6 +71,7 @@ public:
         syncBpm_ = 0.0;
         updateRate();
     }
+    void startAt(double ppq, double frame, double bpm) noexcept; // above; bpm ≤ 0 keeps the rate
     void advance(BlockContext&) noexcept;                  // fills ctx (ppqStart, ppqEnd, bpm, playing, edges)
 
     State state() const noexcept { return state_; }
@@ -79,6 +84,7 @@ public:
     double ppqPerFrame() const noexcept { return ppf_; }    // effective, quarters per frame
     double sampleRate() const noexcept { return sampleRate_; }
     int nudge() const noexcept { return nudgeDir_; }
+    float nudgeAmount() const noexcept { return nudgeAmount_; }
 
     // Edges of the last advance() (one block each).
     StopAction stopAction() const noexcept { return stopEdge_; }
@@ -86,6 +92,8 @@ public:
     bool locatedThisBlock() const noexcept { return locatedEdge_; } // the position jumped (Locate, Stop to 0, Play)
     bool preCountThisBlock() const noexcept { return preCountBlock_; } // the block was (entirely) pre-count
     int startFrame() const noexcept { return startFrame_; }          // frame of the start edge (0 unless pre-count)
+    double startPpq() const noexcept { return startPpq_; }           // the position on startFrame() (0, or startAt's)
+    bool restartedThisBlock() const noexcept { return restartedEdge_; } // started again while it was playing
 
 private:
     double position(std::int64_t extraFrames) const noexcept; // anchor + frames · ppqPerFrame (Transport.cpp)
@@ -107,6 +115,8 @@ private:
     StopAction stopPending_ = StopAction::None, stopEdge_ = StopAction::None;
     bool locatedPending_ = false, locatedEdge_ = false, preCountBlock_ = false;
     int startFrame_ = 0;
+    double startTarget_ = 0.0, startPpq_ = 0.0; // where a PreCount / startAt begins playing; the last start's position
+    bool restartPending_ = false, restartedEdge_ = false, armed_ = false;
     CorrectionFn correction_ = nullptr;
     void* correctionUser_ = nullptr;
 };

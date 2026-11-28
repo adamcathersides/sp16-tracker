@@ -101,6 +101,19 @@ enum class ControlId : std::uint8_t
     SamplingScreen,   // flag
     SamplingRec,      // flag = on, a = scene, b = track
     SamplingDrop,     // a = scene, b = track
+    // MIDI (engine/midi_rt/MidiStage, plan §9; the project's MidiSettingData and the machine settings, A.1)
+    MidiInEnable,         // a = midi_rt::Enable (CLOCK, START/STOP/CONTINUE, NOTE/CC, SONG POSITION), flag
+    MidiOutEnable,        // a = midi_rt::Enable, flag
+    MidiInChannel,        // a = track, value = 0 OFF / 1–16
+    MidiOutChannel,       // a = track, value = 1–16
+    MidiSyncSource,       // value = midi_rt::SyncSource (INTERNAL, PRO DJ LINK, DIN MIDI, USB MIDI)
+    MidiSyncPorts,        // a = the hub slot of "DIN", b = of "USB" (the desktop's port assignment)
+    MidiUnitOutPorts,     // value = mask of the ports whose OUT MODE carries the unit's output (A.2)
+    MidiClockLoss,        // value = midi_rt::ClockLoss
+    MidiClockWhileStopped, // flag
+    MidiCcResend,         // value = midi_rt::CcResend
+    MidiNudgeReset,       // RESET of the sync nudge offset (A p.72)
+    MidiBankProgram,      // send BANK / PROGRAM of the current scene's MIDI tracks now (popup confirm, type change)
     Count
 };
 

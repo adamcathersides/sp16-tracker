@@ -93,6 +93,13 @@ public:
     // ---- audio thread ----
     bool push(const NoteEvent&) noexcept;    // producers; false = this block is full
     bool pushLive(const LiveNote&) noexcept; // false = this block's live share is full (the caller keeps it)
+    // MIDI in (engine/midi_rt, plan §9.4): a note On of the MIDI stage at its frame with the semitones it plays
+    // (A.3: notes 0–15 → 0, notes 24–72 → note − 48), paired by (port, channel, key) like pushLive's MIDI notes;
+    // midiOff releases every track the note plays (several tracks can share a channel, 1.60). False = the block's
+    // live share is full (the note is not played).
+    bool pushMidi(int track, int frame, std::uint8_t key, std::uint8_t channel, std::uint8_t port, std::uint8_t velocity,
+                  int semitones) noexcept;
+    void midiOff(int frame, std::uint8_t key, std::uint8_t channel, std::uint8_t port) noexcept;
     std::int32_t newNoteId() noexcept;       // for producers that pair their own On / Off
 
     void setChoke(int scene, int track, int group) noexcept; // 0 = none, 1–8 (TRK-020)

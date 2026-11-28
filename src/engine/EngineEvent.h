@@ -15,7 +15,12 @@ struct EngineEvent
         ErasedStep,
         SwitchDone,
         LiveSampleMark,
-        Overload
+        Overload,
+        // The MIDI stage (engine/midi_rt, plan §9.4): what MIDI IN changed, for the model and the display.
+        MidiParam,  // a received CC set a parameter: value = params::ParamId, step = scene, track; amount = the value
+                    // in parameter units (already applied in the engine: the domain updates the model, no repost)
+        SyncTempo,  // the followed tempo (MIDI clock / PRO DJ LINK) for BPM/QUANTIZE: amount = BPM (0 = none/lost)
+        MidiActivity // input on port `track` (at most every 50 ms per port): the MIDI indicator
     } kind = Kind::RecordedHit;
     std::uint8_t track = 0, step = 0;
     std::int16_t value = 0;   // velocity, scene × kPatterns + pattern, mark index … per kind
@@ -26,6 +31,7 @@ struct EngineEvent
     // the recorder stores them as the step's PITCH lock (SEQ-041: the step replays what was heard).
     std::int8_t semitones = 0;
     bool pitched = false;
+    float amount = 0.0f; // MidiParam / SyncTempo
 };
 static_assert(std::is_trivially_copyable_v<EngineEvent>);
 

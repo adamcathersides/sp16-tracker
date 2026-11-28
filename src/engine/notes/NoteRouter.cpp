@@ -187,6 +187,44 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
     return true;
 }
 
+bool NoteRouter::pushMidi(int track, int frame, std::uint8_t key, std::uint8_t channel, std::uint8_t port,
+                          std::uint8_t velocity, int semitones) noexcept
+{
+    if (numEvents_ >= kMaxLiveEvents || velocity == 0)
+        return false;
+    NoteEvent e {};
+    e.track = static_cast<std::uint8_t>(track & (kTracks - 1));
+    e.frame = static_cast<std::uint8_t>(frame < 0 ? 0 : (frame >= kBlockFrames ? kBlockFrames - 1 : frame));
+    e.velocity = velocity;
+    e.kind = NoteKind::On;
+    e.source = NoteSource::Midi;
+    e.key = key;
+    e.channel = channel;
+    e.port = port;
+    e.semitones = clampSemis(semitones);
+    return pushLiveNote(e, -1);
+}
+
+void NoteRouter::midiOff(int frame, std::uint8_t key, std::uint8_t channel, std::uint8_t port) noexcept
+{
+    for (auto& h : heldMidi_)
+        if (h.noteId != kNoNote && h.port == port && h.channel == channel && h.key == key)
+        {
+            NoteEvent e {};
+            e.track = h.track;
+            e.frame = static_cast<std::uint8_t>(frame < 0 ? 0 : (frame >= kBlockFrames ? kBlockFrames - 1 : frame));
+            e.kind = NoteKind::Off;
+            e.source = NoteSource::Midi;
+            e.key = key;
+            e.channel = channel;
+            e.port = port;
+            e.semitones = h.semitones;
+            e.noteId = h.noteId;
+            h = HeldMidi {};
+            push(e);
+        }
+}
+
 void NoteRouter::setChoke(int scene, int track, int group) noexcept
 {
     const int s = scene & (kScenes - 1), t = track & (kTracks - 1);
