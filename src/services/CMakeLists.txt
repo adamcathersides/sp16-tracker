@@ -12,6 +12,7 @@ app_module(services
         library/Decoder.cpp
         library/Hash.cpp
         library/Locations.cpp
+        library/PreviewService.cpp
         library/Resampler.cpp
         library/SamplePool.cpp
         library/TrackSamples.cpp
