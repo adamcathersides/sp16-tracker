@@ -16,6 +16,7 @@
 struct wl_display;
 struct wl_seat;
 struct wl_surface;
+struct wp_cursor_shape_manager_v1;
 
 namespace platform::linux_desktop
 {
@@ -53,6 +54,9 @@ public:
     bool dispatch(int timeoutMs = 0);
     bool closeRequested() const noexcept;     // the compositor's close (title bar button, Alt+F4)
     bool serverDecorations() const noexcept;  // the compositor draws the title bar
+    // The cursor-shape manager when the compositor offers it (else null: the cursor over the window is the
+    // compositor's choice).
+    wp_cursor_shape_manager_v1* cursorShapes() const noexcept;
 
     struct Impl;
 

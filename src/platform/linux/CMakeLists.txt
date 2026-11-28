@@ -32,7 +32,14 @@ if(APP_LINUX_WAYLAND)
     pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
     set(gen ${CMAKE_CURRENT_BINARY_DIR}/wayland)
     set(protocol_files "")
-    foreach(xml stable/xdg-shell/xdg-shell.xml unstable/xdg-decoration/xdg-decoration-unstable-v1.xml)
+    set(protocols stable/xdg-shell/xdg-shell.xml unstable/xdg-decoration/xdg-decoration-unstable-v1.xml)
+    # The pointer's cursor (wayland-protocols ≥ 1.32; its get_tablet_tool_v2 request needs the tablet interfaces).
+    set(APP_WAYLAND_CURSOR_SHAPE OFF)
+    if(EXISTS ${WAYLAND_PROTOCOLS_DIR}/staging/cursor-shape/cursor-shape-v1.xml)
+        set(APP_WAYLAND_CURSOR_SHAPE ON)
+        list(APPEND protocols staging/cursor-shape/cursor-shape-v1.xml unstable/tablet/tablet-unstable-v2.xml)
+    endif()
+    foreach(xml ${protocols})
         get_filename_component(stem ${xml} NAME_WE)
         set(in ${WAYLAND_PROTOCOLS_DIR}/${xml})
         add_custom_command(OUTPUT ${gen}/${stem}-client-protocol.h ${gen}/${stem}-protocol.c
@@ -66,3 +73,6 @@ app_module(platform
     LIBS ${LINUX_WAYLAND_LIBS})
 target_compile_definitions(app_platform PUBLIC APP_LINUX_JACK=$<BOOL:${APP_LINUX_JACK}>
                                                APP_LINUX_WAYLAND=$<BOOL:${APP_LINUX_WAYLAND}>)
+if(APP_LINUX_WAYLAND)
+    target_compile_definitions(app_platform PUBLIC APP_WAYLAND_CURSOR_SHAPE=$<BOOL:${APP_WAYLAND_CURSOR_SHAPE}>)
+endif()

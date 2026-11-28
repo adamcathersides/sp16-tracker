@@ -3,6 +3,9 @@
 #include "base/os/Time.h"
 #include "platform/shared/linux/display/EglSurface.h"
 
+#if APP_WAYLAND_CURSOR_SHAPE
+#include "cursor-shape-v1-client-protocol.h"
+#endif
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -31,6 +34,7 @@ struct WaylandWindow::Impl
     wl_shm* shm = nullptr;
     xdg_wm_base* wm = nullptr;
     zxdg_decoration_manager_v1* decorations = nullptr;
+    wp_cursor_shape_manager_v1* cursorShapes = nullptr;
     wl_seat* seat = nullptr;
     wl_surface* surface = nullptr;
     xdg_surface* xdgSurface = nullptr;
@@ -52,6 +56,10 @@ struct WaylandWindow::Impl
             wl_surface_destroy(surface);
         if (decorations != nullptr)
             zxdg_decoration_manager_v1_destroy(decorations);
+#if APP_WAYLAND_CURSOR_SHAPE
+        if (cursorShapes != nullptr)
+            wp_cursor_shape_manager_v1_destroy(cursorShapes);
+#endif
         if (wm != nullptr)
             xdg_wm_base_destroy(wm);
         if (seat != nullptr)
@@ -89,6 +97,11 @@ void onGlobal(void* data, wl_registry* registry, std::uint32_t name, const char*
     else if (std::strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0 && w.decorations == nullptr)
         w.decorations = static_cast<zxdg_decoration_manager_v1*>(
             wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1));
+#if APP_WAYLAND_CURSOR_SHAPE
+    else if (std::strcmp(interface, wp_cursor_shape_manager_v1_interface.name) == 0 && w.cursorShapes == nullptr)
+        w.cursorShapes = static_cast<wp_cursor_shape_manager_v1*>(
+            wl_registry_bind(registry, name, &wp_cursor_shape_manager_v1_interface, 1));
+#endif
     else if (std::strcmp(interface, wl_seat_interface.name) == 0 && w.seat == nullptr)
     {
         // 5: wl_pointer frame / axis_discrete and wl_keyboard repeat_info.
@@ -248,6 +261,7 @@ wl_display* WaylandWindow::display() const noexcept { return impl_->display; }
 wl_surface* WaylandWindow::surface() const noexcept { return impl_->surface; }
 bool WaylandWindow::closeRequested() const noexcept { return impl_->closeRequested; }
 bool WaylandWindow::serverDecorations() const noexcept { return impl_->serverDecorations; }
+wp_cursor_shape_manager_v1* WaylandWindow::cursorShapes() const noexcept { return impl_->cursorShapes; }
 
 bool WaylandWindow::dispatch(int timeoutMs)
 {

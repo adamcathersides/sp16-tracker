@@ -4,6 +4,9 @@
 #include "platform/linux/input/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
 
+#if APP_WAYLAND_CURSOR_SHAPE
+#include "cursor-shape-v1-client-protocol.h"
+#endif
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
@@ -62,6 +65,7 @@ struct WaylandInput::Impl
     {
         if (keyboard != nullptr)
             wl_keyboard_destroy(keyboard);
+        dropCursorShape();
         if (pointer != nullptr)
             wl_pointer_destroy(pointer);
         if (touchDevice != nullptr)
@@ -130,6 +134,27 @@ struct WaylandInput::Impl
     }
 
     // ---- pointer and touch ----
+    // The arrow cursor over the window (the protocol leaves it undefined until the client sets one).
+    void setCursor(std::uint32_t serial)
+    {
+#if APP_WAYLAND_CURSOR_SHAPE
+        if (cursorShape == nullptr && pointer != nullptr && window != nullptr && window->cursorShapes() != nullptr)
+            cursorShape = wp_cursor_shape_manager_v1_get_pointer(window->cursorShapes(), pointer);
+        if (cursorShape != nullptr)
+            wp_cursor_shape_device_v1_set_shape(cursorShape, serial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
+#else
+        (void) serial;
+#endif
+    }
+    void dropCursorShape()
+    {
+#if APP_WAYLAND_CURSOR_SHAPE
+        if (cursorShape != nullptr)
+            wp_cursor_shape_device_v1_destroy(cursorShape);
+        cursorShape = nullptr;
+#endif
+    }
+
     void touchAt(hal::TouchEvent::Kind kind, double sx, double sy, std::int64_t t)
     {
         const int x = static_cast<int>(sx) / scale, y = static_cast<int>(sy) / scale;
@@ -166,6 +191,9 @@ struct WaylandInput::Impl
     wl_keyboard* keyboard = nullptr;
     wl_pointer* pointer = nullptr;
     wl_touch* touchDevice = nullptr;
+#if APP_WAYLAND_CURSOR_SHAPE
+    wp_cursor_shape_device_v1* cursorShape = nullptr;
+#endif
     xkb_context* xkb = nullptr;
     xkb_keymap* keymap = nullptr;
     xkb_state* state = nullptr;
@@ -235,10 +263,11 @@ void onModifiers(void* data, wl_keyboard*, std::uint32_t, std::uint32_t depresse
 void onRepeatInfo(void* data, wl_keyboard*, std::int32_t rate, std::int32_t delay) { self(data).repeater.setInfo(rate, delay); }
 
 // ---- pointer ----
-void onPointerEnter(void* data, wl_pointer*, std::uint32_t, wl_surface*, wl_fixed_t x, wl_fixed_t y)
+void onPointerEnter(void* data, wl_pointer*, std::uint32_t serial, wl_surface*, wl_fixed_t x, wl_fixed_t y)
 {
     self(data).pointerX = wl_fixed_to_double(x);
     self(data).pointerY = wl_fixed_to_double(y);
+    self(data).setCursor(serial);
 }
 void onPointerLeave(void* data, wl_pointer*, std::uint32_t, wl_surface*)
 {
@@ -396,6 +425,7 @@ void onCapabilities(void* data, wl_seat* seat, std::uint32_t caps)
     }
     else if (! pointer && in.pointer != nullptr)
     {
+        in.dropCursorShape();
         wl_pointer_destroy(in.pointer);
         in.pointer = nullptr;
     }
