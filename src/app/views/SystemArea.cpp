@@ -4,6 +4,8 @@
 //   views     "utility"             version, disk space, the master device, AUDIO INTERFACE's options and the chosen
 //                                   interface's rows (app/ExtAudioHost), the MIDI ports (app/MidiHost), the library
 //                                   locations (the data root, the removable volumes, the preference library.locations)
+//             "audio.inputs"        what THRU SOURCE can take: the master's LINE IN channels, the chosen USB
+//                                   interface's name, state and inputs (app/ExtAudioHost; null without it)
 //             "utility.touchStrip"  the project's USER sets, SELECT PARAMETER's targets (the strip targets of the
 //                                   catalogue), the place the popups are about
 //   commands  audio.selectInterface, library.selectLocation / removeLocation, midi.resetChannels,
@@ -22,6 +24,7 @@
 #include "base/os/Time.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
+#include "gui/popups/InputSourcesView.h"
 #include "gui/screens/touchcal/TouchCalibrationView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
@@ -35,6 +38,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 #ifndef APP_VERSION
 #define APP_VERSION "2"
@@ -114,6 +118,35 @@ public:
         v.selectedLocation = selectedLocation_;
         if (! v.addLocation && ctx_.settings != nullptr)
             v.addLocation = [this](std::string_view folder) { addLocation(folder); };
+        return &v;
+    }
+
+    const gui::popups::InputSourcesView* inputsView()
+    {
+        auto* ext = ctx_.extAudio;
+        if (ext == nullptr)
+            return nullptr;
+        const auto now = base::os::monotonicNs();
+        if (now - inputsAt_ < kRefreshNs && inputsAt_ != 0)
+            return &inputs_;
+        inputsAt_ = now;
+        using State = gui::popups::InputSourcesView::State;
+        auto& v = inputs_;
+        v.lineInputs = std::clamp(ext->master().format.inputChannels, 0, 2);
+        v.interfaceName = ext->chosenName();
+        v.state = v.interfaceName.empty() ? State::None : State::NotConnected;
+        v.usbInputs = 0;
+        if (const auto st = v.interfaceName.empty() ? std::nullopt : ext->status())
+            switch (st->state)
+            {
+            case audio::DeviceState::Running:
+                v.state = State::Running;
+                v.usbInputs = st->inputs;
+                break;
+            case audio::DeviceState::Present:
+            case audio::DeviceState::Opening: v.state = State::Connecting; break;
+            default: break;
+            }
         return &v;
     }
 
@@ -315,6 +348,8 @@ private:
 
     AppContext& ctx_;
     utility::UtilityView utility_;
+    gui::popups::InputSourcesView inputs_;
+    std::int64_t inputsAt_ = 0;
     std::int64_t utilityAt_ = 0, diskAt_ = -kDiskNs - 1, volumesAt_ = -kVolumesNs - 1;
     std::vector<hal::Volume> volumes_;
     int selectedLocation_ = -1;
@@ -330,6 +365,7 @@ void registerSystemArea(UiRouter& router, AppContext& context)
     auto area = std::make_shared<SystemArea>(context);
     router.addView(utility::kUtilityView, [area] { return static_cast<const void*>(area->utilityView()); });
     router.addView(touchstrip::kTouchStripView, [area] { return static_cast<const void*>(area->stripView()); });
+    router.addView(gui::popups::kInputSourcesView, [area] { return static_cast<const void*>(area->inputsView()); });
     const auto cmd = [area](const gui::UiCommand& c) { return area->command(c); };
     for (const char* id : {"audio.selectInterface", "library.selectLocation", "library.removeLocation",
                            "midi.resetChannels"})

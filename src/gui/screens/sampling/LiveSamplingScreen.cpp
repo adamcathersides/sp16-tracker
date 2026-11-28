@@ -9,12 +9,15 @@
 //     sub-readout), REC LENGTH, LOOP AFTER REC, NUDGE (shown in ms, one 64-frame step per detent, one frame with
 //     SHIFT; the take window follows live, SMP-024), SAVE TO, MONITOR LEVEL (project.monitorVolume).
 //   - An `UNSAVED TAKE` badge (top right of the ring view) stays until the take is saved (UID-789).
+//   - The SOURCE chip under it (SAMPLING/EDIT's: the side, the device by name, the channel); a tap opens SAMPLING
+//     SOURCE (popup `sampling.source`), not while a take records.
 // While the screen is open live mode and the input monitor are on (`live.screen`); both go off when it closes. The
 // REC key arms / disarms like the rail item. The sampler is the app's (the "sampling" view, sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
 
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
+#include "gui/core/Touch.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/widgets/RingView.h"
@@ -37,6 +40,7 @@ using smp::LiveState;
 
 constexpr int kRailRec = 0, kRailLimiter = 1, kRailUnload = 2, kRailSave = 3;
 constexpr int kColTrack = 0;
+constexpr float kChipRight = 1172, kChipY = 196; // the SOURCE chip: under the bar labels, the ring's top right
 constexpr float kLiveBars[] = {0.25f, 0.5f, 1, 2, 4, 8}; // live.length
 
 class LiveSampling final : public Widget, public RailOwner, public StripOwner
@@ -116,6 +120,10 @@ public:
         }
         TakeStrip::draw(dl, ctx, takeModel(f));
         WaveformEditor::drawZoomGauge(dl, ctx, WaveformEditor::kGaugeX, WaveformEditor::kGaugeY, 0);
+        // SOURCE, under the bar labels at the ring's top right; fixed while a take records (SMP-001).
+        chipRect_ = smp::drawSourceChip(dl, ctx, *host_, kChipRight, kChipY,
+                                        static_cast<int>(std::lround(settings_.get(kSmpSource))),
+                                        ls != LiveState::Recording);
     }
     bool dirty(double) const override { return hub() != nullptr; }
 
@@ -126,6 +134,12 @@ public:
         if (e.control == hal::Control::Rec && e.kind == Kind::Press)
         {
             toggleRec();
+            return true;
+        }
+        if (touch::isTouch(e) && e.value == touch::kDown && contains(chipRect_, touch::x(e), touch::y(e)))
+        {
+            if (liveState() != LiveState::Recording)
+                host_->open(popups::kSamplingSourcePopup);
             return true;
         }
         return false; // the rotary walks the rail
@@ -206,7 +220,7 @@ public:
             const float code = settings_.get(kSmpSource);
             std::array<char, 24> label {};
             const int n = smp::formatSource(nullptr, code, label.data(), static_cast<int>(label.size()));
-            const bool present = smp::sourcePresent(host_->state().inputMask, static_cast<int>(std::lround(code)));
+            const bool present = smp::sourcePresent(*host_, static_cast<int>(std::lround(code)));
             const int m = std::snprintf(source_.data(), source_.size(), "%s%.*s", present ? "" : "/!\\ ",
                                         std::max(0, n), label.data());
             c.subReadout = {source_.data(), static_cast<std::size_t>(std::max(0, m))};
@@ -274,6 +288,7 @@ private:
     ScreenHost* host_;
     smp::Settings settings_;
     mutable RingView ring_;
+    mutable RectF chipRect_ {};
     mutable smp::InputLevel input_ {};
     mutable std::array<std::array<char, 24>, 6> text_ {}; // lint-ok: one per strip column
     mutable std::array<char, 32> caption_ {}, source_ {};

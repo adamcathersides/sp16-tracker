@@ -41,6 +41,7 @@ void registerPopups(PopupRegistry& popups)
     popups::registerTrackPopups(popups);
     popups::registerFxSelect(popups);
     popups::registerPitchRange(popups);
+    popups::registerSourcePopup(popups);
     popups::registerTrackScreenPopups(popups);
     popups::registerUtilityPopups(popups);
 }

@@ -10,7 +10,9 @@
 //     last frame are folded into the 280 column buckets), a 2 lpx `rec` write head, the elapsed chip; standby — the
 //     chip WAITING FOR THRESHOLD / WAITING FOR PLAY / STARTS IN n BEATS; afterwards the track's take in the PLAYBACK
 //     editor with the S / E flags (SELECTION START / END); empty — `Press REC or hit a pad to record` (UID-783).
-//   - Knobs SOURCE, REC THRESHOLD (a warn line on the INPUT meter; inactive while REC QUANTIZE is on), REC LENGTH,
+//   - SOURCE chip at the editor's top right: the side (INT / USB), the device (LINE IN, RESAMPLE or the USB
+//     interface's name) and the channel; a tap opens SAMPLING SOURCE (popup `sampling.source`), not while recording.
+//   - Knobs SOURCE (its device under the value), REC THRESHOLD (a warn line on the INPUT meter; inactive while REC QUANTIZE is on), REC LENGTH,
 //     REC QUANTIZE, SELECTION START, SELECTION END (the take's playback.start / start + length). Every column is
 //     disabled while recording (UI-320).
 //   - Pads (PLAY / TRACK pad mode, no SHIFT): a hit records into that pad's track like REC does; the same pad again
@@ -117,6 +119,7 @@ public:
             drawRecording(dl, ctx, rs);
             WaveformEditor::drawOverview(dl, ctx, kOverview, WaveformModel {});
             WaveformEditor::drawZoomGauge(dl, ctx, WaveformEditor::kGaugeX, WaveformEditor::kGaugeY, 0);
+            sourceChip(dl, ctx);
             return;
         }
         const auto m = editorModel();
@@ -126,6 +129,12 @@ public:
         if (m.overview == nullptr)
             dl.text(kEditor.x + kEditor.w / 2, kEditor.y + kEditor.h / 2, Align::Centre, TextStyleId::Body,
                     ctx.palette.text2, "Press REC or hit a pad to record");
+        sourceChip(dl, ctx);
+    }
+    void sourceChip(DrawList& dl, const UiContext& ctx) const
+    {
+        chipRect_ = smp::drawSourceChip(dl, ctx, *host_, kEditor.right() - 24, kEditor.y + 16,
+                                        asInt(settings_.get(kSmpSource)), ! recording());
     }
     bool dirty(double) const override { return hub() != nullptr; }
 
@@ -223,8 +232,15 @@ public:
             c.inactive = true; // REC QUANTIZE starts the take, not the level
             c.subReadout = "QUANTIZE ON";
         }
-        if (column0 == kColSource && ! smp::sourcePresent(host_->state().inputMask, asInt(c.value)))
-            c.subReadout = "/!\\ NOT CONNECTED"; // an input the running device lacks records silence
+        if (column0 == kColSource) // the device; an input the running devices lack records silence
+        {
+            const auto device = smp::sourceDeviceName(*host_, asInt(c.value)); // copied: the view refills
+            const int n = smp::sourcePresent(*host_, asInt(c.value))
+                              ? std::snprintf(device_.data(), device_.size(), "%.*s", static_cast<int>(device.size()),
+                                              device.data())
+                              : std::snprintf(device_.data(), device_.size(), "/!\\ NOT CONNECTED");
+            c.subReadout = {device_.data(), static_cast<std::size_t>(std::clamp(n, 0, static_cast<int>(device_.size()) - 1))};
+        }
         if (column0 == kColQuantize)
         {
             static constexpr std::string_view kBars[] = {"AT ONCE", "", "", "= 1 BAR", "= 2 BARS", "= 4 BARS"};
@@ -541,6 +557,12 @@ private:
             drag_ = -1;
             return true;
         }
+        if (e.value == touch::kDown && contains(chipRect_, x, y)) // SOURCE: fixed while a take records (SMP-001)
+        {
+            if (! recording())
+                host_->open(popups::kSamplingSourcePopup);
+            return true;
+        }
         const auto m = editorModel();
         const RectF plot {kPlotX, kEditor.y, kPlotW, kEditor.h};
         if (e.value == touch::kDrag && drag_ >= 0 && m.frames > 0 && ! recording())
@@ -574,6 +596,8 @@ private:
     double zoomX_ = 1, centre_ = 0.5;
     int drag_ = -1, active_ = 0;
     mutable smp::InputLevel input_ {};
+    mutable RectF chipRect_ {};
+    mutable std::array<char, 48> device_ {};
     mutable std::array<std::array<char, 32>, 6> text_ {}; // lint-ok: one per strip column
     mutable std::array<char, 48> chip_ {}, end_ {}, hint_ {};
     // the growing take

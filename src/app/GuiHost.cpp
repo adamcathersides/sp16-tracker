@@ -4,6 +4,7 @@
 #include "app/PowerHost.h"
 #include "app/SurfaceHost.h"
 #include "app/UiSync.h"
+#include "gui/popups/InputSourcesView.h"
 #include "app/views/Areas.h"
 #include "base/Log.h"
 #include "edit/CommandBus.h"
@@ -219,7 +220,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         feed = engine_->feed();
         supplyFeeds(shell_->feeds(), feed);
     }
-    fillUiState(state, bus_.project(), live ? &feed : nullptr);
+    fillUiState(state, bus_.project(), live ? &feed : nullptr,
+                static_cast<const gui::popups::InputSourcesView*>(router_.view(gui::popups::kInputSourcesView)));
     pattern_ = state.pattern - 1;
     const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);

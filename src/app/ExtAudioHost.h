@@ -65,6 +65,9 @@ public:
     // AUDIO INTERFACE's options after INTERNAL (the view's `interfaces`).
     std::vector<Choice> choices();
     std::string chosen() const; // the preference ("" = INTERNAL)
+    // The chosen interface's name as the user knows it: the device's while it is listed, else the one saved with the
+    // choice ("" = INTERNAL).
+    std::string chosenName() const;
     // Option a of AUDIO INTERFACE: 0 = INTERNAL, then choices() in order. False: no such option.
     bool select(int option);
 

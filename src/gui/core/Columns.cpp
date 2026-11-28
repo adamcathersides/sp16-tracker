@@ -1,5 +1,6 @@
 #include "gui/core/Columns.h"
 
+#include "gui/popups/InputSourcesView.h"
 #include "params/Display.h"
 #include "params/Params.h"
 
@@ -110,6 +111,12 @@ int formatMuteMode(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%s", std::lround(v) != 0 ? "STOP STEPS" : "STOP SOUND");
 }
 
+// THRU SOURCE (track.input): "LINE IN L", "LINE IN L+R", "USB 3/4", "USB 5" instead of the code.
+int formatThruSource(const void*, float v, char* buf, int n) noexcept
+{
+    return popups::sourceShort(static_cast<int>(std::lround(v)), buf, n);
+}
+
 struct Override
 {
     std::string_view key;
@@ -145,6 +152,7 @@ constexpr Override kOverrides[] = {
     {"midi.scale.root", nullptr, false, "ROOT"},
     {"track.choke", nullptr, true},
     {"track.colour", &formatPadColour, true},
+    {"track.input", &formatThruSource, true},
     {"track.motionRec", nullptr, true},
     {"track.muteMode", &formatMuteMode},
     {"track.pan", &formatPan},

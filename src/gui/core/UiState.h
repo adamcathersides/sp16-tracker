@@ -89,13 +89,8 @@ struct UiState
     // The pads' MUTE key, for the status row's MUTE / SOLO badge: Mute = MUTE pad mode (pads toggle mutes), Solo = the
     // MUTE key held (pads toggle solos). Set by the composition root every frame from the pad controller.
     enum class PadMuteView : std::uint8_t { None, Mute, Solo } padMuteView = PadMuteView::None;
-    // The audio inputs the running device delivers (bit c = AudioIO::in[c], core/audio/InputChannels.h: 0/1 LINE IN,
-    // 4 … a USB interface's inputs). A THRU / sampling SOURCE outside it is marked missing (/!\). Set by the
-    // composition root every frame; all bits = unknown (nothing is marked).
-    std::uint64_t inputMask = ~std::uint64_t {0};
-    // Whether `code` (track.inputSource / sampling.source) can be heard with inputMask (RESAMPLE always can).
-    // The input sources present (bit = an input channel, the app's routing table decides): THRU tiles flag a missing
-    // source. v2: the app computes `missing` per track itself; this mask is kept for the screens that list inputs.
+    // Which THRU / sampling SOURCE the running devices deliver: the view "audio.inputs" (gui/popups/InputSourcesView.h);
+    // a THRU track's `missing` is set by the app from it.
 
     // The pattern step (1–64) the held step key locks: its step in the shown bar; 0 = none held.
     int heldPatternStep() const noexcept

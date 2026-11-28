@@ -8,6 +8,8 @@
 //   - Opened: focus on BROWSE (SAMPLE, UI-222), SAMPLING/EDIT (THRU), SELECT CH (MIDI / AS-1), SELECT PLUGIN (PLUGIN,
 //     freesp16 PR #16: the PLUGIN card names the track's CLAP instrument, view plugin.select; a tap on it or on SELECT
 //     PLUGIN opens the list).
+//   - THRU's SOURCE names the side (INT / USB tag), the device (LINE IN or the USB interface's name) and the channel;
+//     knob 1 steps it, a tap or push opens THRU SOURCE (gui/popups/SourcePopup.cpp: device, then channel).
 //   - While a step is held, cards whose strip holds a lock on that step get the mod corner badge (UID-658).
 //   - BYPASS mode (UI-221, UiState::bypassMode): bypassable cards show the dashed warn outline and a tap or push
 //     toggles their bypass; with BYPASS off a bypassed card focuses but does not open (the manual, p.36).
@@ -17,6 +19,7 @@
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
 
+#include "gui/popups/InputSourcesView.h"
 #include "gui/popups/PluginSelectView.h"
 
 #include "gui/core/Feeds.h"
@@ -151,7 +154,7 @@ constexpr Chain kChains[kModes] = {
     {{kNoCard, kNoCard, kFx1, kFx2, kMixer, kLfo},
      0b0100,
      false,
-     {Action {AK::Value, "SOURCE", {}, "LINE IN", &kSourceStrip, "track.input"}, Action {},
+     {Action {AK::Value, "SOURCE", popups::kSourcePopup, "LINE IN", &kSourceStrip, "track.input"}, Action {},
       Action {AK::Toggle, "SOFT LIMITER", {}, {}, &kLimiterStrip, "project.softLimiter"},
       Action {AK::Button, "SAMPLING/EDIT", "sampling.edit", {}, &kEditStrip}},
      3},
@@ -636,23 +639,20 @@ private:
             return;
         case AK::Value:
             dl.fill(r, p.surface2, tk::radiusM);
-            dl.text(r.x + 80, 184, Align::Centre, TextStyleId::Caption, p.text2, a.label);
-            dl.fill({r.x + 12, 198, 136, 32}, p.surface1, tk::radiusS);
-            if (a.binds == "track.input") // THRU SOURCE; an input the running device lacks: /!\ in warn
-            {
-                const int t = state().selectedTrack;
-                const bool present = ! state().selected().missing;
-                char buf[32];
-                const auto text = trackLabel(*host_, a.binds, t, buf, sizeof buf);
-                dl.text(r.x + (present ? 80 : 90), 214, Align::Centre, TextStyleId::ValueS, present ? p.text1 : p.warn,
-                        text.empty() ? a.value : text);
-                if (! present)
-                    glyph::draw(dl, glyph::Kind::Caution, r.x + 26, 214, tk::sizeIconS, p.warn);
-            }
+            if (a.binds == "track.input")
+                sourceValue(dl, ctx, r);
             else
+            {
+                dl.text(r.x + 80, 184, Align::Centre, TextStyleId::Caption, p.text2, a.label);
+                dl.fill({r.x + 12, 198, 136, 32}, p.surface1, tk::radiusS);
                 dl.text(r.x + 80, 214, Align::Centre, TextStyleId::ValueS, p.text1, valueOf(slot, a));
+            }
             if (focused)
+            {
                 draw::focusRing(dl, p, r, tk::radiusM);
+                if (! a.opens.empty() && a.binds == "track.input")
+                    ModuleCard::cornerTriangle(dl, r, p.accent); // push opens the THRU SOURCE popup
+            }
             return;
         case AK::Toggle:
         {
@@ -669,6 +669,37 @@ private:
             return;
         }
         }
+    }
+
+    // THRU SOURCE: "SOURCE" and the side (INT / USB tag), then the device (LINE IN, the USB interface's name) over the
+    // channel ("L/R STEREO", "IN 3 MONO"). A source the running devices lack: /!\ and the channel in warn.
+    void sourceValue(DrawList& dl, const UiContext& ctx, RectF r) const
+    {
+        const auto& p = ctx.palette;
+        const int code = static_cast<int>(std::lround(trackParam(*host_, "track.input", state().selectedTrack)));
+        const auto* view = host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView);
+        const bool usb = popups::sourceDevice(code) == popups::SourceDevice::External;
+        const bool present = popups::sourcePresent(view, code);
+        dl.text(r.x + 12, 181, Align::Left, TextStyleId::Caption, p.text2, "SOURCE");
+        const std::string_view tag = usb ? "USB" : "INT";
+        const float tw = (ctx.measure ? ctx.measure(TextStyleId::Caption, tag) : 24.0f) + 12;
+        dl.fill({r.right() - 12 - tw, 173, tw, 16}, usb ? p.accentWeak : p.surface3, tk::radiusXs);
+        dl.text(r.right() - 12 - tw / 2, 181, Align::Centre, TextStyleId::Caption, usb ? p.accent : p.text2, tag);
+        const RectF box {r.x + 12, 192, 136, 42};
+        dl.fill(box, p.surface1, tk::radiusS);
+        std::string_view device = "LINE IN";
+        if (usb)
+            device = view != nullptr && ! view->interfaceName.empty() ? std::string_view(view->interfaceName)
+                                                                      : std::string_view("USB INTERFACE");
+        char name[48], channel[24];
+        const float inset = present ? 8.0f : 26.0f;
+        dl.text(box.x + inset, 203, Align::Left, TextStyleId::Caption, p.text3,
+                TrackTile::middleTruncate(device, box.w - inset - 8, TextStyleId::Caption, ctx.measure, name,
+                                          sizeof name));
+        dl.text(box.x + inset, 222, Align::Left, TextStyleId::BodyStrong, present ? p.text1 : p.warn,
+                popups::sourceChannel(code, channel, sizeof channel));
+        if (! present)
+            glyph::draw(dl, glyph::Kind::Caution, box.x + 6, 205, tk::sizeIconS, p.warn);
     }
 
     // BANK SELECT (`M000 L000`) and PROG CHANGE (`000`) of a MIDI track from the midi.* values (UI-293/294; `---` =

@@ -2,7 +2,8 @@
 // components"): the Rec Toggle (a rail Toggle whose LED is `rec` — off `border-strong`, standby blinking 1 Hz,
 // recording solid — with a leading ● glyph), the left INPUT meter column (x 224, between the rail and the content)
 // with the REC THRESHOLD line and the OVER caption, the input level the capture hub publishes (post-limiter peaks,
-// UI-side fall-off and clip latch), and the sampling.* / live.* session values with their strip columns.
+// UI-side fall-off and clip latch), the SOURCE chip (the side, the device by name and the channel; a tap opens
+// SAMPLING SOURCE, gui/popups/SourcePopup.cpp), and the sampling.* / live.* session values with their strip columns.
 // v1 kept those values as catalogue rows (session state); v2 has none, so they are screen-local columns: read through
 // the ParamSource when it knows the key, else from the "sampling" view, else kept here with v1's defaults; a change
 // is also sent as `sampling.set` (sampling/Commands.md). Header-only, message thread, no allocation.
@@ -13,8 +14,11 @@
 #include "gui/core/ColumnSpec.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
+#include "gui/popups/InputSourcesView.h"
 #include "gui/theme/Draw.h"
+#include "gui/theme/Glyphs.h"
 #include "gui/widgets/Meter.h"
+#include "gui/widgets/TrackTile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -118,35 +122,74 @@ inline constexpr std::array<std::string_view, kSamplingSettings> kSettingKeys = 
      "live.loopAfterRec", "live.nudge", "live.saveTo"}};
 
 // SOURCE (SMP-001; v1 core/audio/InputChannels.h): LINE IN stereo, L, R, RESAMPLE, then a USB interface's pairs and
-// channels — code 4 + 3j = USB a/b, 5 + 3j = USB a, 6 + 3j = USB b (a = 2j + 1, b = 2j + 2), j = 0 … 15.
-inline constexpr int kSourceCodeUsbFirst = 4;
-inline constexpr int kSourceUsbPairs = 16; // lint-ok: USB input pairs (32 channels), not a track count
-inline constexpr int kSourceMax = kSourceCodeUsbFirst + 3 * kSourceUsbPairs - 1;
+// channels — code 4 + 3j = USB a/b, 5 + 3j = USB a, 6 + 3j = USB b (a = 2j + 1, b = 2j + 2), j = 0 … 15
+// (gui/popups/InputSourcesView.h decodes them).
+inline constexpr int kSourceMax = popups::kSourceCodeMax;
 inline int formatSource(const void*, float v, char* buf, int n) noexcept
 {
-    const auto size = static_cast<std::size_t>(n > 0 ? n : 0);
-    const int code = std::clamp(static_cast<int>(std::lround(v)), 0, kSourceMax);
-    if (code < kSourceCodeUsbFirst)
-    {
-        static constexpr std::string_view kLine[] = {"LINE IN", "LINE IN L", "LINE IN R", "RESAMPLE"};
-        const auto s = kLine[code];
-        return std::snprintf(buf, size, "%.*s", static_cast<int>(s.size()), s.data());
-    }
-    const int j = (code - kSourceCodeUsbFirst) / 3, k = (code - kSourceCodeUsbFirst) % 3, a = 2 * j + 1;
-    if (k == 0)
-        return std::snprintf(buf, size, "USB %d/%d", a, a + 1);
-    return std::snprintf(buf, size, "USB %d", k == 1 ? a : a + 1);
+    return popups::sourceShort(static_cast<int>(std::lround(v)), buf, n, popups::SourceUse::Sampling);
 }
-// Whether the running device delivers a SOURCE (UiState::inputMask: 0/1 LINE IN, 4 + c = USB input c + 1).
-inline bool sourcePresent(std::uint64_t mask, int code) noexcept
+inline const popups::InputSourcesView* inputSources(const ScreenHost& host)
 {
-    const auto has = [mask](int ch) { return ((mask >> ch) & 1U) != 0; };
-    if (code == 3)
-        return true; // RESAMPLE
-    if (code < kSourceCodeUsbFirst)
-        return code == 0 ? has(0) && has(1) : has(code - 1);
-    const int j = (code - kSourceCodeUsbFirst) / 3, k = (code - kSourceCodeUsbFirst) % 3, l = 4 + 2 * j;
-    return k == 0 ? has(l) && has(l + 1) : has(k == 1 ? l : l + 1);
+    return host.viewAs<popups::InputSourcesView>(popups::kInputSourcesView);
+}
+// Whether the running devices deliver a SOURCE (RESAMPLE always; no "audio.inputs" view: unknown, so yes).
+inline bool sourcePresent(const ScreenHost& host, int code) noexcept
+{
+    return popups::sourcePresent(inputSources(host), code, popups::SourceUse::Sampling);
+}
+// The device a SOURCE is on, for the strip's sub-readout: "INTERNAL", the USB interface's name, "USB INTERFACE".
+inline std::string_view sourceDeviceName(const ScreenHost& host, int code) noexcept
+{
+    if (popups::sourceDevice(code) == popups::SourceDevice::Internal)
+        return "INTERNAL";
+    const auto* v = inputSources(host);
+    return v != nullptr && ! v->interfaceName.empty() ? std::string_view(v->interfaceName) : "USB INTERFACE";
+}
+
+// The SOURCE chip, right-aligned at `right`, 32 tall from `y`: "SOURCE", the INT / USB tag, "LINE IN · L/R STEREO" /
+// "RESAMPLE · MASTER OUT" / "<interface> · IN 3/4 STEREO" and a ⌄ (it opens SAMPLING SOURCE). A source the running
+// devices lack: ⚠ and the text in warn. Disabled (a take records, SMP-001): dimmed. Returns the chip (the tap target).
+inline RectF drawSourceChip(DrawList& dl, const UiContext& ctx, const ScreenHost& host, float right, float y, int code,
+                            bool enabled)
+{
+    namespace tk = ::gui::tokens;
+    const auto& p = ctx.palette;
+    const auto measure = [&](TextStyleId s, std::string_view t)
+    { return ctx.measure ? ctx.measure(s, t) : 8.0f * static_cast<float>(t.size()); };
+    const bool usb = popups::sourceDevice(code) == popups::SourceDevice::External;
+    const bool present = sourcePresent(host, code);
+    const bool resample = popups::clampSource(code) == popups::kSourceLineSum;
+    std::string_view device = resample ? "RESAMPLE" : "LINE IN";
+    if (usb)
+        device = sourceDeviceName(host, code);
+    char channel[24], name[48], text[96];
+    popups::sourceChannel(code, channel, sizeof channel, popups::SourceUse::Sampling);
+    const auto shown = TrackTile::middleTruncate(device, 240, TextStyleId::BodyStrong, ctx.measure, name, sizeof name);
+    std::snprintf(text, sizeof text, "%.*s \xC2\xB7 %s", static_cast<int>(shown.size()), shown.data(), channel);
+    const std::string_view tag = usb ? "USB" : "INT";
+    const float captionW = measure(TextStyleId::Caption, "SOURCE"), tagW = measure(TextStyleId::Caption, tag) + 12;
+    const float textW = measure(TextStyleId::BodyStrong, text), warnW = present ? 0.0f : 22.0f;
+    const float w = 12 + captionW + 10 + tagW + 10 + warnW + textW + 8 + 16 + 10;
+    const RectF r {right - w, y, w, 32};
+    const float cy = y + 16;
+    dl.fill(r, p.surface2, tk::radiusS);
+    dl.stroke(r, present ? p.borderStrong : p.warn, 1, tk::radiusS);
+    const auto dim = [&](std::uint32_t c) { return enabled ? c : theme::withOpacity(c, 0.45f); };
+    float x = r.x + 12;
+    dl.text(x, cy, Align::Left, TextStyleId::Caption, dim(p.text3), "SOURCE");
+    x += captionW + 10;
+    dl.fill({x, cy - 8, tagW, 16}, usb ? p.accentWeak : p.surface3, tk::radiusXs);
+    dl.text(x + tagW / 2, cy, Align::Centre, TextStyleId::Caption, dim(usb ? p.accent : p.text2), tag);
+    x += tagW + 10;
+    if (! present)
+    {
+        glyph::draw(dl, glyph::Kind::Caution, x, cy - 8, tk::sizeIconS, dim(p.warn));
+        x += warnW;
+    }
+    dl.text(x, cy, Align::Left, TextStyleId::BodyStrong, dim(present ? p.text1 : p.warn), text);
+    glyph::draw(dl, glyph::Kind::ChevronDown, r.right() - 26, cy - 8, tk::sizeIconS, dim(p.text2));
+    return r;
 }
 
 template <std::size_t N> int formatLabel(const std::string_view (&labels)[N], float v, char* buf, int n) noexcept

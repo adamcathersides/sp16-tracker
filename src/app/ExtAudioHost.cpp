@@ -59,6 +59,18 @@ std::string ExtAudioHost::chosen() const
     return settings_.text(kInterfacePref);
 }
 
+std::string ExtAudioHost::chosenName() const
+{
+    const auto key = chosen();
+    if (key.empty())
+        return {};
+    for (const auto& d : listed_)
+        if (d.id == key)
+            return d.name.empty() ? d.id : d.name;
+    auto name = settings_.text(kInterfaceNamePref);
+    return name.empty() ? key : name;
+}
+
 std::vector<ExtAudioHost::Choice> ExtAudioHost::choices()
 {
     std::vector<Choice> out;
