@@ -1,7 +1,7 @@
 // The capture ring and the sampler's status (ported from v1 core/util/sampling/CaptureHub.h), shared by the engine
 // (one writer: the audio thread, engine/taps/SamplingStage) and the sampling services (readers: the recorder thread,
 // the take builder's workers, the message thread; services/sampling). It lives in base because both halves include it
-// and neither may include the other (tools/check-deps.py).
+// and neither may include the other (tools/lint/check-deps.py).
 //
 // The hub is created by the services' sampling session (message thread: it allocates the ring) and handed to the
 // engine through the bridge's ObjectSwap. Lifetime: an intrusive count (the session holds one reference, the installed

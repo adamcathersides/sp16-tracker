@@ -50,7 +50,7 @@ RUN mkdir build-gcc && cd build-gcc \
  && make -j"$(nproc)" && make install-strip && cd .. && rm -rf build-gcc
 
 FROM ${DEBIAN}
-# qemu-user runs the ARM unit tests against the sysroot's glibc (tools/armel-check.sh).
+# qemu-user runs the ARM unit tests against the sysroot's glibc (scripts/armel-check.sh).
 RUN apt-get update && apt-get install -y --no-install-recommends make cmake ninja-build pkg-config file python3 git \
       ca-certificates libgmp10 libmpfr6 libmpc3 qemu-user libegl-dev && rm -rf /var/lib/apt/lists/*
 COPY --from=gcc /opt/sp16 /opt/sp16

@@ -7,7 +7,7 @@
 #             it is the file that goes on the stick; build/<build>/… keeps the original with its debug info
 #   Debug     a plain copy (symbols kept)
 #
-# The copy is part of the default build (`cmake --build --preset <p>`, tools/unit-build.sh) and is made again when the
+# The copy is part of the default build (`cmake --build --preset <p>`, scripts/unit-build.sh) and is made again when the
 # program relinks or the copy is missing. The app finds resources/ up to five folders above itself, so
 # deliverables/<build>/freesp16 runs in place. APP_DELIVERABLES_DIR overrides the folder.
 get_filename_component(APP_BUILD_NAME "${CMAKE_BINARY_DIR}" NAME)
