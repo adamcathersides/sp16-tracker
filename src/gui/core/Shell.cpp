@@ -227,7 +227,11 @@ void Shell::resolveStrip()
     for (std::size_t n = 0; n < bound_.size(); ++n)
     {
         boundKey_[n] = strip.columns[n];
-        bound_[n] = strip.columns[n].empty() || values_ == nullptr ? nullptr : values_->spec(strip.columns[n]);
+        const auto* own = stripOwner_ != nullptr && ! strip.columns[n].empty() ? stripOwner_->stripSpec(strip.columns[n])
+                                                                                : nullptr;
+        bound_[n] = own != nullptr                                       ? own
+                    : strip.columns[n].empty() || values_ == nullptr ? nullptr
+                                                                     : values_->spec(strip.columns[n]);
     }
     groupMask_ = strip.groupMask;
     tab_.set(strip.tab);

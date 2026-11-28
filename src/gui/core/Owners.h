@@ -58,6 +58,14 @@ class StripOwner
 {
 public:
     virtual ~StripOwner() = default;
+    // A column key the screen defines itself (a screen setting with no parameter row, v1's UI-only ParamSpecs): its
+    // ColumnSpec (static storage), or null = the ParamSource's. The screen fills such a column's value in stripColumn
+    // and applies its turns in stripTurn.
+    virtual const ColumnSpec* stripSpec(std::string_view key) const
+    {
+        (void) key;
+        return nullptr;
+    }
     // Refines a column the shell filled from its ColumnSpec and value.
     virtual void stripColumn(int column0, ParamColumnModel& column) const { (void) column0, (void) column; }
     // Applies a turn itself: true = handled.

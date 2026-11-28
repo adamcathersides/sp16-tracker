@@ -38,6 +38,7 @@ app_module(gui
         widgets/Meter.cpp
         widgets/ParamColumn.cpp
         widgets/RailItem.cpp
+        widgets/ScaleMap.cpp
         widgets/StatusRow.cpp
         widgets/TrackTile.cpp
         widgets/WaveformEditor.cpp

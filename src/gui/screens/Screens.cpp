@@ -6,5 +6,8 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     registerHome(screens, bodies);
     registerTrackMenu(screens, bodies);
+    registerPlayback(screens, bodies);
+    registerSetScale(screens, bodies);
+    registerSetSlice(screens, bodies);
 }
 } // namespace gui::screens

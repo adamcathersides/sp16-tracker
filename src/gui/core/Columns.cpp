@@ -72,11 +72,13 @@ struct Override
     std::string_view key;
     int (*format)(const void*, float, char*, int) noexcept; // null: the default
     bool asEnum = false; // a Bool v1 drew as an enum (the ‹ › track): v1 typed it Enum OFF / ON
+    std::string_view label {}; // v1's caption where the catalogue's differs
 };
 // Keys whose display differs from the defaults (v1 .format functions and v1 parameter types).
 constexpr Override kOverrides[] = {
     {"playback.loop", nullptr, true},
     {"playback.pitch", &formatPitch},
+    {"midi.scale.root", nullptr, false, "ROOT"},
     {"track.pan", &formatPan},
 };
 
@@ -124,6 +126,8 @@ ColumnSpec make(const params::ParamSpec& s) noexcept
                 c.format = o.format;
             if (o.asEnum)
                 c.kind = ColumnSpec::Kind::Enum;
+            if (! o.label.empty())
+                c.label = o.label;
         }
     return c;
 }
