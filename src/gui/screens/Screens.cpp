@@ -40,5 +40,6 @@ void registerPopups(PopupRegistry& popups)
     popups::registerTrackPopups(popups);
     popups::registerFxSelect(popups);
     popups::registerPitchRange(popups);
+    popups::registerUtilityPopups(popups);
 }
 } // namespace gui::screens

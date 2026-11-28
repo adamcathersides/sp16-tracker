@@ -19,6 +19,7 @@
 
 #include "audio/DeviceManager.h"
 #include "audio/bridge/BridgeSet.h"
+#include "hal/Audio.h"
 
 #include <cstdint>
 #include <functional>
@@ -30,10 +31,6 @@
 namespace edit
 {
 class CommandBus;
-}
-namespace hal
-{
-class AudioSystem;
 }
 namespace model
 {
@@ -71,6 +68,16 @@ public:
     // Option a of AUDIO INTERFACE: 0 = INTERNAL, then choices() in order. False: no such option.
     bool select(int option);
 
+    // The master device as UTILITY › AUDIO DEVICE shows it.
+    struct Master
+    {
+        std::string id, name;
+        hal::AudioFormat format {};
+        bool analogLoop = false; // the unit's filter send / return
+    };
+    void describeMaster(Master m) { masterDesc_ = std::move(m); }
+    const Master& master() const noexcept { return masterDesc_; }
+
     // The chosen interface's status (nullopt: INTERNAL, or not known to the manager yet).
     std::optional<audio::DeviceStatus> status() const;
     audio::DeviceManager& manager() noexcept { return *manager_; }
@@ -85,6 +92,7 @@ private:
     SettingsValues& settings_;
     const edit::CommandBus* bus_;
     std::string masterId_;
+    Master masterDesc_;
     audio::bridge::BridgeSet set_;
     std::unique_ptr<audio::DeviceManager> manager_;
     Notice notice_;

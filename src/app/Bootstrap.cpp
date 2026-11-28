@@ -268,6 +268,7 @@ int run(hal::PlatformSettings settings)
         master.rate = format.rate;
         master.period = format.periodFrames;
         extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
+        extAudio->describeMaster({audio->info().id, audio->info().name, format, audio->analogLoop() != nullptr});
     }
     // MIDI ports and PRO DJ LINK (midi=0: none).
     std::unique_ptr<MidiHost> midi;

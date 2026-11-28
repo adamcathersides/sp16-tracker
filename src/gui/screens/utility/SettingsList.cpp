@@ -173,6 +173,11 @@ constexpr SectionSpec kMidiPorts[] = {{"ALL PORTS", kAllPorts}};
 
 constexpr RowSpec kDevice[] = {
     {kValue, "AUDIO INTERFACE", "settings.audioInterface"},
+    // The chosen interface (plan §8.5), listed while one is chosen.
+    {kInfo, "INTERFACE STATE", {}, {}, "audio.usb.state"},
+    {kInfo, "LATENCY", {}, {}, "audio.usb.latency"},
+    {kInfo, "DRIFT", {}, {}, "audio.usb.drift"},
+    {kInfo, "DROPS", {}, {}, "audio.usb.drops"},
     {kValue, "HYBRID", "audio.hybrid"},
     {kInfo, "DEVICE", {}, {}, "audio.device"},
     {kInfo, "SAMPLE RATE", {}, {}, "audio.format"},
@@ -351,6 +356,8 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
         {
             if (spec.info == "needs:keyboard" && view != nullptr && ! view->keyboard)
                 continue; // KEYBOARD MAP on a platform without a keyboard (the hardware)
+            if (startsWith(spec.info, "audio.usb.") && (view == nullptr || view->interfaceState.empty()))
+                continue; // the interface rows: only while an interface is chosen
             if (spec.info == "needs:sync.pdjl" &&
                 (values.spec("midi.syncSource") == nullptr || values.get("midi.syncSource", 0) < 1.5f))
                 continue;
@@ -539,14 +546,22 @@ public:
     bool dirty(double) const override
     {
         const auto* v = view();
-        return v != nullptr && v->diskBytes != drawnDisk_; // DISK SPACE arrives from a worker
+        // DISK SPACE arrives from a worker; the interface's LATENCY / DRIFT / DROPS change while it runs.
+        return v != nullptr && (v->diskBytes != drawnDisk_ || liveText(*v) != drawnLive_);
+    }
+    static std::string liveText(const UtilityView& v)
+    {
+        return v.interfaceState + v.interfaceLatency + v.interfaceDrift + v.interfaceDrops;
     }
 
     void build(DrawList& dl, const UiContext& ctx) const override
     {
         const auto& p = ctx.palette;
         if (const auto* v = view())
+        {
             drawnDisk_ = v->diskBytes;
+            drawnLive_ = liveText(*v);
+        }
         // PanelTitle (project.md): the page name; right: "n sections" (UTILITY) or the page's note.
         dl.fill({kX, 152, kTitleW, 48}, p.surface2, tk::radiusM);
         dl.fill({kX, 192, kTitleW, 8}, p.surface2);
@@ -923,6 +938,14 @@ private:
             return put(v != nullptr ? std::string_view(v->inputs) : std::string_view());
         if (source == "audio.filter")
             return put(v != nullptr ? std::string_view(v->filter) : std::string_view());
+        if (source == "audio.usb.state")
+            return put(v != nullptr ? std::string_view(v->interfaceState) : std::string_view());
+        if (source == "audio.usb.latency")
+            return put(v != nullptr ? std::string_view(v->interfaceLatency) : std::string_view());
+        if (source == "audio.usb.drift")
+            return put(v != nullptr ? std::string_view(v->interfaceDrift) : std::string_view());
+        if (source == "audio.usb.drops")
+            return put(v != nullptr ? std::string_view(v->interfaceDrops) : std::string_view());
         if (source == "controllers")
         {
             const int c = v != nullptr ? v->controllers : -1;
@@ -951,6 +974,8 @@ private:
         case Binding::Store::Interface: // the app switches the device (an option not connected falls back to INTERNAL)
             host_->command(
                 {"audio.selectInterface", std::clamp(static_cast<int>(std::lround(v)), 0, interfaceCount() - 1)});
+            rows_ = buildRows(page_, values(), view()); // the interface's rows follow the choice (after this row)
+            numberRows();
             return;
         case Binding::Store::Pitch:
         {
@@ -1199,6 +1224,7 @@ private:
     bool editing_ = false;
     float editValue_ = 0, savedValue_ = 0;
     mutable double drawnDisk_ = -1;
+    mutable std::string drawnLive_;
     mutable char text_[kMaxShown][kTextN] {};
     mutable FixedText<48> note_;
 };

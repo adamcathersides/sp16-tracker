@@ -8,6 +8,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace gui::screens::touchstrip
 {
@@ -24,5 +25,13 @@ struct TouchStripView
     std::array<std::array<Place, kPlaces>, 2> user {}; // USER1, USER2
     bool contact = false; // a finger on the strip (any mode)
     int position = 0;     // 0 (bottom) … 127 (top) while touched
+    // SELECT PARAMETER's choices (static storage: the popup keeps the views), grouped by module; ribbon.assignItem's
+    // c is the index into it. selectedSet / selectedPlace = the last ribbon.selectPlace.
+    struct Target
+    {
+        std::string_view key, label, group;
+    };
+    std::vector<Target> targets;
+    int selectedSet = 0, selectedPlace = 0;
 };
 } // namespace gui::screens::touchstrip

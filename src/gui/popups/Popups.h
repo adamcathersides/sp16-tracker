@@ -10,4 +10,5 @@ namespace gui::popups
 void registerTrackPopups(PopupRegistry&); // track.type, track.midiChannel, midi.bankSelect / progChange, as1.*
 void registerFxSelect(PopupRegistry&);    // fx.select
 void registerPitchRange(PopupRegistry&);  // utility.touchStrip.pitchRange
+void registerUtilityPopups(PopupRegistry&); // utility.channelMapReset.*, utility.library.*, utility.touchStrip.*
 } // namespace gui::popups
