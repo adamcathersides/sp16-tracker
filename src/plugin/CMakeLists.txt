@@ -13,6 +13,7 @@ app_module(plugin
         clap/StateFiles.cpp
         scan/ElfCheck.cpp
         scan/Probe.cpp
+        scan/ScanTool.cpp
         scan/Scanner.cpp
         adapters/PluginEffect.cpp
         adapters/PluginInstrument.cpp

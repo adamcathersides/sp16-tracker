@@ -2,6 +2,7 @@
 #include "app/Bootstrap.h"
 #include "app/Settings.h"
 #include "plugin/scan/Probe.h"
+#include "plugin/scan/ScanTool.h"
 
 #include <cstdio>
 #include <span>
@@ -12,6 +13,8 @@ int main(int argc, char** argv)
     // The CLAP scanner's probe process (plugin/scan): load one plug-in binary in isolation, report, exit.
     if (argc > 1 && std::string_view(argv[1]) == plugin::scan::kProbeFlag)
         return plugin::scan::probeMain(std::span<const char* const>(argv + 2, static_cast<std::size_t>(argc - 2)));
+    if (argc > 1 && std::string_view(argv[1]) == plugin::scan::kScanFlag)
+        return plugin::scan::scanMain(std::span<const char* const>(argv + 2, static_cast<std::size_t>(argc - 2)));
     auto settings = app::parseCommandLine(std::span<const char* const>(argv + 1, static_cast<std::size_t>(argc - 1)));
     if (! settings)
     {
