@@ -6,6 +6,7 @@
 #include "gui/core/Columns.h"
 #include "gui/core/Shell.h"
 #include "gui/screens/Screens.h"
+#include "gui/screens/utility/SettingsColumns.h"
 #include "params/Params.h"
 #include "snapshot/Snapshot.h"
 
@@ -16,16 +17,30 @@
 
 namespace snapshot
 {
-// Values by (key, scope); unset values read the catalogue default.
+// Values by (key, scope); unset values read the catalogue default, or for the UTILITY settings (keys outside the
+// catalogue, gui/screens/utility/SettingsColumns.h) the setting's default.
 class TableSource final : public gui::ParamSource
 {
 public:
-    const gui::ColumnSpec* spec(std::string_view key) const override { return gui::columns::find(key); }
+    const gui::ColumnSpec* spec(std::string_view key) const override
+    {
+        if (const auto* c = gui::columns::find(key))
+            return c;
+        const auto* s = gui::screens::utility::findSetting(key); // the UTILITY settings (not catalogue parameters)
+        return s != nullptr ? &s->column : nullptr;
+    }
     float get(std::string_view key, std::uint16_t scope) const override
     {
         const auto* p = params::find(key);
         if (p == nullptr)
-            return 0;
+        {
+            const auto* s = gui::screens::utility::findSetting(key);
+            if (s == nullptr)
+                return 0;
+            if (const auto it = values_.find({std::string(key), scope}); it != values_.end())
+                return it->second;
+            return s->defaultAt(scope);
+        }
         if (const auto it = values_.find({std::string(key), scopeOf(*p, scope)}); it != values_.end())
             return it->second;
         if (key == "track.colour") // the default project's: track t has palette colour t (model::makeDefault)
@@ -36,6 +51,8 @@ public:
     {
         if (const auto* p = params::find(key))
             values_[{std::string(key), scopeOf(*p, scope)}] = static_cast<float>(p->clamp(static_cast<double>(v)));
+        else if (const auto* s = gui::screens::utility::findSetting(key))
+            values_[{std::string(key), scope}] = s->column.clamp(v);
     }
 
 private:

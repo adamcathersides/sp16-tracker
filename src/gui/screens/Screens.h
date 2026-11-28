@@ -8,6 +8,7 @@
 namespace gui::screens
 {
 void registerHome(ScreenRegistry&, BodyRegistry&);
+void registerUtility(ScreenRegistry&, BodyRegistry&);      // UTILITY and its list pages (utility/SettingsList.cpp)
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 } // namespace gui::screens
