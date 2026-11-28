@@ -2,12 +2,12 @@
 // keyboard + mouse as panel and touch; ALSA (the sound server's "default" or any card), JACK (dlopen) and the
 // software devices; ALSA sequencer, raw MIDI and JACK MIDI ports with hot-plug; XDG storage with the removable
 // volumes and USB STOP through udisksctl; idle inhibit and the logind shutdown inhibitor over D-Bus (dlopen); CPU
-// temperature / frequency from sysfs. Still to come (P7L): the multi-device hybrid wiring, Wayland, the virtual panel,
-// rtkit.
+// temperature / frequency from sysfs; real-time through rtkit when the user has no RLIMIT_RTPRIO. Still to come
+// (P7L): the multi-device hybrid wiring, Wayland, the virtual panel.
 //
 // Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
-// data_dir=<dir> (default XDG data), realtime=off, thread_map=…, dbus_library=<path>|off, logind=0 (no shutdown
-// inhibitor), and the JACK settings of LinuxAudioSystem.
+// data_dir=<dir> (default XDG data), realtime=off, rtkit=0, thread_map=…, dbus_library=<path>|off, logind=0 (no
+// shutdown inhibitor), and the JACK settings of LinuxAudioSystem.
 #pragma once
 
 #include "hal/Platform.h"
@@ -17,6 +17,7 @@
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
 #include "platform/linux/system/DesktopPower.h"
+#include "platform/linux/system/Rtkit.h"
 #include "platform/shared/linux/display/X11Window.h"
 #include "platform/shared/linux/system/LinuxStorage.h"
 #include "platform/shared/linux/system/SysfsSensors.h"
@@ -77,6 +78,7 @@ private:
     shared::linux_sys::LinuxStorage storage_;
     DesktopPower power_;
     shared::linux_sys::SysfsSensors sensors_;
+    std::unique_ptr<RtkitBroker> rtkit_; // real-time through rtkit when the process has no rights of its own
     shared::DesktopTuning tuning_;
     shared::QueuedPanel panel_;
     shared::QueuedTouch touch_;

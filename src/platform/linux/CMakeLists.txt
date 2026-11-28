@@ -21,5 +21,6 @@ app_module(platform
         midi/LinuxMidiSystem.cpp
         system/DBus.cpp
         system/DesktopPower.cpp
+        system/Rtkit.cpp
     DEPS app::platform_shared app::platform_shared_linux)
 target_compile_definitions(app_platform PUBLIC APP_LINUX_JACK=$<BOOL:${APP_LINUX_JACK}>)

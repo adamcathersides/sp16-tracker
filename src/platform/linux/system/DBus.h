@@ -30,6 +30,15 @@ inline constexpr int kTypeInvalid = 0;
 inline constexpr int kTypeString = 's';
 inline constexpr int kTypeUint32 = 'u';
 inline constexpr int kTypeBoolean = 'b';
+inline constexpr int kTypeInt32 = 'i';
+inline constexpr int kTypeInt64 = 'x';
+inline constexpr int kTypeVariant = 'v';
+
+// DBusMessageIter: opaque, about 72 bytes on 64-bit; generous storage.
+struct Iter
+{
+    alignas(8) unsigned char storage[128];
+};
 inline constexpr int kTypeUnixFd = 'h';
 
 struct DBusApi
@@ -52,8 +61,18 @@ struct DBusApi
     Bool (*connection_read_write)(Connection*, int timeoutMs) = nullptr;
     Message* (*connection_pop_message)(Connection*) = nullptr;
     Bool (*message_is_signal)(Message*, const char* interface, const char* name) = nullptr;
+    // Reading a variant reply (properties); optional.
+    Bool (*message_iter_init)(Message*, Iter*) = nullptr;
+    int (*message_iter_get_arg_type)(Iter*) = nullptr;
+    void (*message_iter_recurse)(Iter*, Iter*) = nullptr;
+    void (*message_iter_get_basic)(Iter*, void* value) = nullptr;
+    Bool (*threads_init_default)() = nullptr; // libdbus's own locking, for calls from several threads
 
     bool complete() const noexcept;
+    bool hasIterators() const noexcept
+    {
+        return message_iter_init && message_iter_get_arg_type && message_iter_recurse && message_iter_get_basic;
+    }
     bool hasSignals() const noexcept { return bus_add_match && connection_read_write && connection_pop_message && message_is_signal; }
 };
 
