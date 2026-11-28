@@ -85,6 +85,67 @@ TEST_CASE("a pitched hit on a sample track locks PITCH to what was heard (SEQ-04
     CHECK(lock->value == Catch::Approx(7.0));
 }
 
+namespace
+{
+struct LiveRig
+{
+    std::unique_ptr<engine::Engine> eng = [] {
+        auto e = std::make_unique<engine::Engine>();
+        e->prepare(engine::EngineConfig {});
+        return e;
+    }();
+    engine::bridge::EngineBridge bridge {*eng};
+    edit::CommandBus bus;
+    domain::Performer perf {bus, &bridge};
+    domain::Recorder rec {bus};
+    std::vector<std::vector<float>> bufs = std::vector<std::vector<float>>(
+        engine::Engine::kOutputs, std::vector<float>(engine::kBlockFrames));
+
+    void run(int blocks)
+    {
+        std::array<float*, engine::Engine::kOutputs> out {};
+        for (int c = 0; c < engine::Engine::kOutputs; ++c)
+            out[static_cast<std::size_t>(c)] = bufs[static_cast<std::size_t>(c)].data();
+        for (int k = 0; k < blocks; ++k)
+        {
+            engine::AudioIO io;
+            io.out = out.data();
+            io.numOut = engine::Engine::kOutputs;
+            io.frames = engine::kBlockFrames;
+            base::rt::ScopedRealtimeThread rt;
+            eng->process(io);
+        }
+        bridge.collect();
+        const auto f = eng->uiFeed();
+        perf.observe(f.playing, f.scene, f.pattern, f.blocks);
+        engine::EngineEvent e;
+        while (eng->events().pop(e))
+            rec.onEvent(e, perf.currentScene(), perf.currentPattern());
+        rec.update(perf.recArmed(), perf.transport() != domain::TransportState::Stopped);
+    }
+};
+} // namespace
+
+TEST_CASE("PAD STARTS SEQ: the first hit while stopped and armed starts the transport and lands on step 1 (SEQ-047)")
+{
+    LiveRig r;
+    r.eng->sequencer().setPadStartsSequence(true); // the project setting (ParamApply), set before the first block
+    r.perf.toggleRecArm();
+    r.run(2);
+    REQUIRE_FALSE(r.eng->transport().playing());
+    r.perf.padPress(3, 100);
+    r.run(2);
+    CHECK(r.eng->transport().playing());
+    r.perf.padRelease(3);
+    r.run(static_cast<int>(domain::Performer::kSettleBlocks)); // the performer adopts the start made by the engine
+    CHECK(r.perf.transport() == domain::TransportState::Playing);
+    CHECK(r.rec.recorded() == 1);
+    CHECK(cell(r.bus, 0, 0, 3, 0).trig == model::Trig::Full);
+    r.perf.stop();
+    r.run(1);
+    CHECK_FALSE(r.rec.passOpen());
+}
+
 TEST_CASE("end to end: REC armed + PLAY, a pad hit is recorded into the current pattern")
 {
     auto eng = std::make_unique<engine::Engine>();
