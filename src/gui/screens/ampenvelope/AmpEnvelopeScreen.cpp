@@ -75,7 +75,7 @@ public:
                     if (sh.values().spec(id) == nullptr)
                         return fallback;
                     float v = 0;
-                    if (sh.values().lockOf(id, sh.state().trackScope(), sh.state().stepHeld, v))
+                    if (sh.values().lockOf(id, sh.state().trackScope(), sh.state().heldPatternStep(), v))
                     {
                         any = true;
                         return v;

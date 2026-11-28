@@ -66,6 +66,13 @@ public:
     void addCommand(std::string_view idOrPrefix, Command c);
     void addView(std::string_view name, View v);
     void addFrame(Frame f) { frames_.push_back(std::move(f)); }
+    // A parameter layer: keys outside the catalogue an area serves (FX knobs and options, seq.triggerType, browse.*).
+    // Asked in registration order after the catalogue and before the UTILITY settings (GuiHost chains values()).
+    // The layer must outlive the router.
+    void addValues(gui::ParamSource* layer) { layers_.push_back(layer); }
+    // The layers as one ParamSource whose unknown keys go to `fallback` (null: unknown).
+    gui::ParamSource& values() noexcept { return values_; }
+    void setValuesFallback(gui::ParamSource* fallback) noexcept { values_.fallback = fallback; }
 
     // False: no handler, or the handler refused (the screen shows its own refusal).
     bool command(const gui::UiCommand& c) const;
@@ -77,6 +84,21 @@ public:
     std::size_t views() const noexcept { return views_.size(); }
 
 private:
+    struct Layers final : gui::ParamSource
+    {
+        explicit Layers(const std::vector<gui::ParamSource*>& l) noexcept : layers(l) {}
+        const gui::ColumnSpec* spec(std::string_view key) const override;
+        float get(std::string_view key, std::uint16_t scope) const override;
+        void set(std::string_view key, std::uint16_t scope, float value) override;
+        bool lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const override;
+        void setLock(std::string_view key, std::uint16_t scope, int step, float value) override;
+        bool columnDisabled(std::string_view key, std::uint16_t scope) const override;
+        gui::ParamSource* owner(std::string_view key) const;
+        const std::vector<gui::ParamSource*>& layers;
+        gui::ParamSource* fallback = nullptr;
+    };
+    std::vector<gui::ParamSource*> layers_;
+    Layers values_ {layers_};
     std::map<std::string, Command, std::less<>> exact_;
     std::vector<std::pair<std::string, Command>> prefixes_; // longest first
     std::map<std::string, View, std::less<>> views_;

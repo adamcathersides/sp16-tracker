@@ -57,4 +57,48 @@ void UiRouter::frame(double nowMs) const
     for (const auto& f : frames_)
         f(nowMs);
 }
+
+gui::ParamSource* UiRouter::Layers::owner(std::string_view key) const
+{
+    for (auto* l : layers)
+        if (l->spec(key) != nullptr)
+            return l;
+    return fallback;
+}
+
+const gui::ColumnSpec* UiRouter::Layers::spec(std::string_view key) const
+{
+    auto* o = owner(key);
+    return o != nullptr ? o->spec(key) : nullptr;
+}
+
+float UiRouter::Layers::get(std::string_view key, std::uint16_t scope) const
+{
+    auto* o = owner(key);
+    return o != nullptr ? o->get(key, scope) : 0.0f;
+}
+
+void UiRouter::Layers::set(std::string_view key, std::uint16_t scope, float value)
+{
+    if (auto* o = owner(key))
+        o->set(key, scope, value);
+}
+
+bool UiRouter::Layers::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
+{
+    auto* o = owner(key);
+    return o != nullptr && o->lockOf(key, scope, step, value);
+}
+
+void UiRouter::Layers::setLock(std::string_view key, std::uint16_t scope, int step, float value)
+{
+    if (auto* o = owner(key))
+        o->setLock(key, scope, step, value);
+}
+
+bool UiRouter::Layers::columnDisabled(std::string_view key, std::uint16_t scope) const
+{
+    auto* o = owner(key);
+    return o != nullptr && o->columnDisabled(key, scope);
+}
 } // namespace app

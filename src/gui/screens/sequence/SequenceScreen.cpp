@@ -293,7 +293,7 @@ private:
     }
     bool lockNow(int k, int n, float& v) const
     {
-        return host_->values().lockOf(kColumnIds[static_cast<std::size_t>(k)], host_->state().trackScope(), n, v);
+        return host_->values().lockOf(kColumnIds[static_cast<std::size_t>(k)], host_->state().trackScope(), firstStep() + n, v);
     }
     void toggleTarget(int n) { targets_ ^= std::uint64_t {1} << (firstStep() + n - 1); }
     void selectBar(int b)

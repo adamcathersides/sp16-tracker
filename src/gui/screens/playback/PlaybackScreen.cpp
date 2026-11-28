@@ -125,7 +125,7 @@ public:
             for (int k = 0; k < 3; ++k)
             {
                 float v = 0;
-                if (h.values().lockOf(kCursorIds[k], st.trackScope(), st.stepHeld, v))
+                if (h.values().lockOf(kCursorIds[k], st.trackScope(), st.heldPatternStep(), v))
                 {
                     m.ghostMask |= static_cast<std::uint8_t>(1u << k);
                     m.lockGhosts[static_cast<std::size_t>(k)] =
