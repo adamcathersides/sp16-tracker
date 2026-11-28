@@ -5,6 +5,7 @@
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
+#include "audio/bridge/MasterRateConverter.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
 #include "app/PluginHost.h"
@@ -24,6 +25,7 @@
 #include "base/simd/F32x4.h"
 
 #include <charconv>
+#include <cmath>
 #include <filesystem>
 #include <cstdio>
 #include <string>
@@ -198,9 +200,19 @@ int run(hal::PlatformSettings settings)
     else
         APP_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
+    // A master off 44.1 kHz (a 48 kHz-only card, a JACK server at 48/96 kHz) gets the fixed-ratio converter in front of
+    // the engine (plan §8.6), which then runs at 44.1 kHz as everywhere.
+    std::unique_ptr<audio::MasterRateConverter> converter;
+    const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
     engine = std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
-                                          audio ? format.rate : request.rate);
+                                          convert ? base::kEngineRate : (audio ? format.rate : request.rate));
+    if (convert)
+    {
+        converter = std::make_unique<audio::MasterRateConverter>(*engine);
+        APP_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
+                     base::kEngineRate);
+    }
     samples.attach(*engine);
 
     if (auto* panel = platform.panel())
@@ -239,7 +251,9 @@ int run(hal::PlatformSettings settings)
 
     if (audio)
     {
-        hal::AudioCallback& callback = toneHz > 0 ? static_cast<hal::AudioCallback&>(tone) : *engine;
+        hal::AudioCallback& callback = toneHz > 0   ? static_cast<hal::AudioCallback&>(tone)
+                                       : converter ? static_cast<hal::AudioCallback&>(*converter)
+                                                   : *engine;
         if (auto started = audio->start(callback))
             APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(),
                          format.rate, format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
@@ -272,6 +286,11 @@ int run(hal::PlatformSettings settings)
         audio::MasterInfo master;
         master.rate = format.rate;
         master.period = format.periodFrames;
+        if (converter) // the bridges run inside the engine's callback: the engine's rate, ~ the period in its frames
+        {
+            master.rate = base::kEngineRate;
+            master.period = static_cast<int>(std::lround(format.periodFrames * base::kEngineRate / format.rate));
+        }
         extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
         extAudio->describeMaster({audio->info().id, audio->info().name, format, audio->analogLoop() != nullptr});
     }
@@ -388,9 +407,15 @@ int run(hal::PlatformSettings settings)
     if (consoleOn)
         if (auto r = console.start(map); ! r)
             APP_LOG_WARN("console", "%s", r.error().message.c_str());
+    bool idleInhibited = false; // the screensaver is held off while the transport runs (plan §13.2 Power)
     loop.setFrameHook(
         [&]
         {
+            if (const bool playing = engine->feed().playing; playing != idleInhibited)
+            {
+                idleInhibited = playing;
+                platform.power().inhibitIdle(playing);
+            }
             if (consoleOn)
                 console.poll();
             if (document)
@@ -437,6 +462,8 @@ int run(hal::PlatformSettings settings)
     if (document)
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
 
+    if (idleInhibited)
+        platform.power().inhibitIdle(false);
     if (auto* panel = platform.panel())
         panel->stop();
     if (audio)
@@ -449,6 +476,7 @@ int run(hal::PlatformSettings settings)
     audio.reset(); // the device is closed before the engine it called goes
     extAudio.reset(); // the master is stopped: the bridges can go, then the secondaries close
     plugins.reset();  // nothing renders them now
+    converter.reset();
     gui.reset();
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();

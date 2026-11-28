@@ -112,7 +112,9 @@ if(APP_PLATFORM STREQUAL "headless")
     app_unit_tests(platform_headless DEPS app::app)
 endif()
 if(APP_PLATFORM STREQUAL "linux")
-    app_unit_tests(platform_linux DEPS app::platform)
+    # libjack and libdbus (loaded with dlopen) keep allocations of their own for the process's life (libjack's
+    # constructors, libdbus's shared bus connection): LeakSanitizer cannot name them once unloaded.
+    app_unit_tests(platform_linux DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
     app_unit_tests(platform_linux_gpu DEPS app::platform app::gui ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()

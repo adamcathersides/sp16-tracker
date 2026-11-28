@@ -1,5 +1,6 @@
 #include "platform/linux/audio/LinuxAudioSystem.h"
 
+#include "platform/shared/Settings.h"
 #include "platform/shared/audio/SoftwareDevices.h"
 #include "platform/shared/linux/audio/AlsaCards.h"
 #include "platform/shared/linux/audio/AlsaPcmDevice.h"
@@ -7,6 +8,12 @@
 #include <alsa/asoundlib.h>
 
 #include <algorithm>
+
+#include "platform/linux/audio/JackApi.h"
+#if APP_LINUX_JACK
+#include "platform/linux/audio/JackAudioDevice.h"
+#include "platform/linux/audio/JackMidi.h"
+#endif
 
 namespace platform::linux_desktop
 {
@@ -53,9 +60,46 @@ std::vector<hal::RateLayout> probeHw(const std::string& name)
 }
 } // namespace
 
+std::vector<double> masterRateOrder(double requested)
+{
+    std::vector<double> out {requested};
+    for (const double r : {44100.0, 88200.0, 48000.0, 96000.0})
+        if (r != requested)
+            out.push_back(r);
+    return out;
+}
+
+LinuxAudioSystem::LinuxAudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings)
+    : map_(map), settings_(settings), watch_({"sound"})
+{
+}
+
+LinuxAudioSystem::~LinuxAudioSystem() = default;
+
+#if APP_LINUX_JACK
+const jack::JackApi* LinuxAudioSystem::jackApi()
+{
+    if (! jackTried_)
+    {
+        jackTried_ = true;
+        if (shared::settingBool(settings_, "jack", true))
+            if (auto api = jack::loadJack(jackLibrary_, shared::setting(settings_, "jack_library")))
+                jack_ = std::make_unique<jack::JackApi>(api.value());
+    }
+    return jack_.get();
+}
+#else
+const jack::JackApi* LinuxAudioSystem::jackApi() { return nullptr; }
+#endif
+
 std::vector<hal::AudioDeviceInfo> LinuxAudioSystem::list()
 {
     std::vector<hal::AudioDeviceInfo> out {systemDefault()};
+#if APP_LINUX_JACK
+    if (const auto* api = jackApi())
+        if (auto j = probeJack(*api, shared::setting(settings_, "jack_client", "freesp16")))
+            out.push_back(std::move(*j));
+#endif
     const auto cards = alsa::parseAlsaCards(alsa::readProcText("/proc/asound/cards"));
     for (int card = -1; snd_card_next(&card) == 0 && card >= 0;)
     {
@@ -112,6 +156,23 @@ base::Result<std::unique_ptr<hal::AudioDevice>> LinuxAudioSystem::open(const hal
     using R = base::Result<std::unique_ptr<hal::AudioDevice>>;
     if (shared::isSoftwareDevice(request.id))
         return shared::openSoftwareDevice(request, map_);
+#if APP_LINUX_JACK
+    if (request.id == "jack")
+    {
+        const auto* api = jackApi();
+        if (api == nullptr)
+            return R::failure("JACK is not available", "libjack.so.0 not found or jack=off");
+        JackOptions o;
+        o.clientName = shared::setting(settings_, "jack_client", "freesp16");
+        o.autoConnect = shared::settingBool(settings_, "jack_connect", true);
+        o.midi = shared::settingBool(settings_, "jack_midi", true);
+        auto d = JackAudioDevice::open(*api, request, o);
+        if (! d)
+            return d.error();
+        jackMidi_ = d.value()->midi();
+        return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));
+    }
+#endif
     std::string pcm;
     hal::AudioDeviceInfo info;
     if (request.id == "default")
@@ -128,10 +189,23 @@ base::Result<std::unique_ptr<hal::AudioDevice>> LinuxAudioSystem::open(const hal
     }
     else
         return R::failure("Audio device not found", request.id);
-    auto d = alsa::AlsaPcmDevice::open(std::move(info), pcm, request, map_,
-                                       request.secondary ? base::threads::Role::UsbAudio : base::threads::Role::Audio);
-    if (! d)
-        return d.error();
-    return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));
+    const auto role = request.secondary ? base::threads::Role::UsbAudio : base::threads::Role::Audio;
+    // A secondary opens at the rate the device manager chose; a master falls back to the next rate when the card does
+    // not run at the one asked for.
+    const auto rates = request.secondary ? std::vector<double> {request.rate} : masterRateOrder(request.rate);
+    base::Error first;
+    for (const double rate : rates)
+    {
+        auto at = request;
+        at.rate = rate;
+        auto d = alsa::AlsaPcmDevice::open(info, pcm, at, map_, role);
+        if (d)
+            return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));
+        if (rate == rates.front())
+            first = d.error();
+        if (! d.error().message.starts_with("The audio device does not run at"))
+            break; // busy, gone, no format: another rate does not help
+    }
+    return first;
 }
 } // namespace platform::linux_desktop

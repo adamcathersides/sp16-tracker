@@ -77,7 +77,7 @@ const char* usage() noexcept
 {
     return "usage: freesp16 [--config=<file>] [--<key>=<value>] ...\n"
            "\n"
-           "  audio_device=<id>     null | offline | file:<out.wav> | a device id from --list_audio\n"
+           "  audio_device=<id>     null | offline | file:<out.wav> | jack | a device id from --list_audio\n"
            "  audio_rate=<hz>       44100 (default)\n"
            "  audio_period=<frames> 256 (default)\n"
            "  audio_inputs=<n>      input channels to open (default 0; -1 = all)\n"
@@ -99,6 +99,9 @@ const char* usage() noexcept
            "  autosave=0            no autosave copies (System/autosave)\n"
            "  autosave_interval=<s> autosave after s seconds of unsaved changes (default 60)\n"
            "  document=0            no project at all (no files written)\n"
+           "  linux: jack=off, jack_library=<path>, jack_client=<name>, jack_connect=0, jack_midi=0\n"
+           "  linux: display=none|x11|wayland (default wayland when WAYLAND_DISPLAY is set), window_scale=<n>\n"
+           "  linux: network_interface=<name> (PRO DJ LINK), realtime=off, rtkit=0, logind=0, dbus_library=off\n"
            "  headless: display=offscreen, clock=virtual, data_root=<dir>\n";
 }
 } // namespace app
