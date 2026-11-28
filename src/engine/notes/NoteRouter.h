@@ -116,6 +116,22 @@ public:
     void setScene(int scene) noexcept;
     void trackSilent(int track) noexcept; // the track's sound ended (sample end, choke): its TOGGLE latch clears
     void process() noexcept;              // sort by frame, apply the rules, drive the sinks
+    // Before process: drops the pending events `take(e)` claims (the strip's REPEAT quantising pad presses); the
+    // others keep their order. Returns how many were taken.
+    template <class Take>
+    int takePending(Take&& take) noexcept
+    {
+        int kept = 0;
+        for (int i = 0; i < numEvents_; ++i)
+        {
+            const NoteEvent e = events_[static_cast<std::size_t>(i)];
+            if (! take(e))
+                events_[static_cast<std::size_t>(kept++)] = e;
+        }
+        const int taken = numEvents_ - kept;
+        numEvents_ = kept;
+        return taken;
+    }
 
     std::span<const NoteEvent> blockEvents() const noexcept
     {
