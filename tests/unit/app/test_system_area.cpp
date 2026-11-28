@@ -1,8 +1,10 @@
 // app/views/SystemArea: the views "utility" and "utility.touchStrip" and their commands. TOUCH STRIP SETTING's
 // SELECT PARAMETER lists the catalogue's strip targets and assigns / deletes places in the project (undoable); MIDI
 // channel mapping reset; the library locations preference (ADD LOCATION, REMOVE); AUDIO INTERFACE without an external
-// audio host refuses. Without platform, MIDI or audio hosts the view shows its empty state.
+// audio host refuses. Without platform, MIDI or audio hosts the view shows its empty state. The strip's live marker,
+// KEYBOARD MAP from the platform's bindings.
 #include "app/SettingsValues.h"
+#include "app/StripLive.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "domain/SystemSettings.h"
@@ -77,6 +79,19 @@ TEST_CASE("SystemArea: TOUCH STRIP SETTING assigns and deletes the USER places")
     CHECK(f.strip().user[1][0].target.empty());
     f.bus.undo();
     CHECK(f.strip().user[1][0].target == key);
+
+    // The live marker follows the strip's events.
+    CHECK_FALSE(f.strip().contact);
+    app::StripLive live;
+    f.context.strip = &live;
+    live.observe({hal::ControlEvent::Kind::Touch, hal::Control::Strip, 90});
+    CHECK(f.strip().contact);
+    CHECK(f.strip().position == 90);
+    live.observe({hal::ControlEvent::Kind::Value, hal::Control::Strip, 200});
+    CHECK(f.strip().position == 127);
+    live.observe({hal::ControlEvent::Kind::Press, hal::Control::Play});
+    live.observe({hal::ControlEvent::Kind::Release, hal::Control::Strip, 127});
+    CHECK_FALSE(f.strip().contact);
 }
 
 TEST_CASE("SystemArea: MIDI channel mapping reset, library locations, the empty state")

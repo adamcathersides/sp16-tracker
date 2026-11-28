@@ -9,6 +9,7 @@
 #include "app/MidiHost.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
+#include "app/StripLive.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
@@ -300,6 +301,7 @@ int run(hal::PlatformSettings settings)
     }
 
     // The GUI (gui=0: none, the loop's plain frame).
+    StripLive strip; // the strip's live contact, for TOUCH STRIP SETTING
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -312,11 +314,15 @@ int run(hal::PlatformSettings settings)
         context.extAudio = extAudio.get();
         context.controllers = &controllers;
         context.keys = keys;
+        context.strip = &strip;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
-        loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
+        loop.setControlHook([&gui, &strip, now](const hal::ControlEvent& e) {
+            strip.observe(e);
+            gui->control(e, now());
+        });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
         loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
     }
@@ -391,7 +397,8 @@ int run(hal::PlatformSettings settings)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
             const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
             // Controller ports first: their taps follow into this frame's MIDI settings.
-            controllers.frame([&gui, nowMs](const hal::ControlEvent& e) {
+            controllers.frame([&gui, &strip, nowMs](const hal::ControlEvent& e) {
+                strip.observe(e);
                 if (gui)
                     gui->control(e, nowMs);
             });

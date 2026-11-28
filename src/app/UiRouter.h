@@ -44,6 +44,7 @@ class ExtAudioHost;
 class MidiHost;
 class SampleHost;
 class SettingsValues;
+struct StripLive;
 
 // What an area's providers may reach. Pointers may be null (no engine without a device is still an engine; no document
 // with document=0; no platform in tests). `host` is set once the shell exists.
@@ -59,6 +60,7 @@ struct AppContext
     ExtAudioHost* extAudio = nullptr;  // the external audio interface (null: no master device, tests)
     ControllerHost* controllers = nullptr; // the MIDI controllers (null: no MIDI, tests)
     hal::KeyBindings* keys = nullptr;      // KEYBOARD MAP (null: the platform has no keyboard)
+    const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)
     gui::ScreenHost* host = nullptr;
     // The UI's selection (1-based track / scene / pattern as UiState holds them).
     const gui::UiState* state() const;

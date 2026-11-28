@@ -13,6 +13,7 @@
 #include "app/ExtAudioHost.h"
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
+#include "app/StripLive.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/system/SystemViews.h"
@@ -125,6 +126,8 @@ public:
         v.targets = targets_;
         v.selectedSet = set_;
         v.selectedPlace = place_;
+        v.contact = ctx_.strip != nullptr && ctx_.strip->contact;
+        v.position = ctx_.strip != nullptr ? ctx_.strip->position : 0;
         return &v;
     }
 
