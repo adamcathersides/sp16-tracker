@@ -32,6 +32,10 @@ base::Result<DBusApi> loadDBus(base::os::DynLib& library, const std::string& pat
     get(a.connection_send_with_reply_and_block, "dbus_connection_send_with_reply_and_block");
     get(a.message_get_args, "dbus_message_get_args");
     get(a.message_unref, "dbus_message_unref");
+    get(a.bus_add_match, "dbus_bus_add_match");
+    get(a.connection_read_write, "dbus_connection_read_write");
+    get(a.connection_pop_message, "dbus_connection_pop_message");
+    get(a.message_is_signal, "dbus_message_is_signal");
     if (! a.complete())
         return base::Result<DBusApi>::failure("libdbus-1 lacks functions the desktop needs", path);
     return a;

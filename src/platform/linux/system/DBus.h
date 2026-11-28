@@ -29,6 +29,8 @@ inline constexpr int kSystemBus = 1;
 inline constexpr int kTypeInvalid = 0;
 inline constexpr int kTypeString = 's';
 inline constexpr int kTypeUint32 = 'u';
+inline constexpr int kTypeBoolean = 'b';
+inline constexpr int kTypeUnixFd = 'h';
 
 struct DBusApi
 {
@@ -45,8 +47,14 @@ struct DBusApi
     Message* (*connection_send_with_reply_and_block)(Connection*, Message*, int timeoutMs, Error*) = nullptr;
     Bool (*message_get_args)(Message*, Error*, int firstType, ...) = nullptr;
     void (*message_unref)(Message*) = nullptr;
+    // Signals (the logind inhibitor); optional: without them only method calls are possible.
+    void (*bus_add_match)(Connection*, const char* rule, Error*) = nullptr;
+    Bool (*connection_read_write)(Connection*, int timeoutMs) = nullptr;
+    Message* (*connection_pop_message)(Connection*) = nullptr;
+    Bool (*message_is_signal)(Message*, const char* interface, const char* name) = nullptr;
 
     bool complete() const noexcept;
+    bool hasSignals() const noexcept { return bus_add_match && connection_read_write && connection_pop_message && message_is_signal; }
 };
 
 base::Result<DBusApi> loadDBus(base::os::DynLib& library, const std::string& path = {});
