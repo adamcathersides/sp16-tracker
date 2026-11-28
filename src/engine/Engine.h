@@ -167,6 +167,12 @@ public:
     void setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept;
     void setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept;
     void setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept;
+    // The PLUGIN instrument of (scene s, track t) (null = none; owned by the bridge, which retires the one replaced).
+    void setInstrument(int s, int t, sources::InstrumentSource* inst) noexcept;
+    sources::InstrumentSource* instrument(int s, int t) const noexcept
+    {
+        return instruments_[static_cast<std::size_t>(s & (kScenes - 1))][static_cast<std::size_t>(t & (kTracks - 1))];
+    }
     // The slice table of (scene s, track t) (null = the default grid; owned by the bridge, which retires it).
     void setSliceMap(int s, int t, const voice::SliceMap* map) noexcept;
     const voice::SliceMap* sliceMap(int s, int t) const noexcept
@@ -246,6 +252,7 @@ private:
     std::array<std::array<mod::AmpEnvParams, kTracks>, kScenes> env_ {};
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
     std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
+    std::array<std::array<sources::InstrumentSource*, kTracks>, kScenes> instruments_ {};
     voice::SlicePadLocks slicePads_;
     voice::stretch::StretcherBank stretch_;
     std::unique_ptr<std::array<fxbank::FxSlotState, kScenes>> fxScenesStore_;

@@ -123,6 +123,7 @@ enum class InstallKind : std::uint8_t
     Chain,       // seq::ChainPlan
     Arrangement, // seq::ArrangementPlan
     FxInstance,  // fx::EffectBase prepared for (scene = FX slot, index = type), D7 (EngineBridge::prefetchFx)
+    Instrument,  // sources::InstrumentSource of (scene, index = track): a PLUGIN track's instrument (plan §10.2)
 };
 
 struct InstallMsg

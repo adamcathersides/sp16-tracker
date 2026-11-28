@@ -28,6 +28,11 @@ void SourceBank::push(const notes::NoteEvent& e) noexcept
         case notes::TrackType::Midi:
         case notes::TrackType::As1:
         case notes::TrackType::Plugin:
+            if (auto* inst = instruments_[idx(t)]; inst != nullptr)
+            {
+                inst->push(e);
+                return;
+            }
             if (auto* sink = noteSinks_[idx(t)]; sink != nullptr)
                 sink->push(e);
             return;
@@ -41,6 +46,8 @@ void SourceBank::setType(int track, notes::TrackType type) noexcept
         return;
     if (current == notes::TrackType::Sample)
         sample_[idx(track)].stop();
+    else if (current == notes::TrackType::Plugin && instruments_[idx(track)] != nullptr)
+        instruments_[idx(track)]->allNotesOff(0); // its release tail still renders (render: sounding)
     else if (notes::isNoteTrack(current))
         if (auto* sink = noteSinks_[idx(track)]; sink != nullptr)
             sink->allNotesOff(0);
@@ -50,11 +57,90 @@ void SourceBank::setType(int track, notes::TrackType type) noexcept
 
 void SourceBank::setInput(int track, int inputCode) noexcept { thru_[idx(track)].setInput(inputCode); }
 
+void SourceBank::setInstrument(int track, InstrumentSource* inst, bool fade) noexcept
+{
+    auto& cur = instruments_[idx(track)];
+    if (cur == inst)
+        return;
+    forget(inst); // an instrument coming back while it fades takes over from where it is
+    if (cur != nullptr && fade)
+    {
+        cur->allNotesOff(0);
+        auto& f = fading_[idx(track)];
+        for (int i = kFading - 1; i > 0; --i) // the oldest fade is dropped
+            f[static_cast<std::size_t>(i)] = f[static_cast<std::size_t>(i - 1)];
+        f[0] = cur;
+    }
+    cur = inst;
+}
+
+void SourceBank::forget(const InstrumentSource* inst) noexcept
+{
+    if (inst == nullptr)
+        return;
+    for (auto& f : fading_)
+        for (auto& p : f)
+            if (p == inst)
+                p = nullptr;
+}
+
+int SourceBank::fadingInstruments(int track) const noexcept
+{
+    int n = 0;
+    for (const auto* p : fading_[idx(track)])
+        n += p != nullptr ? 1 : 0;
+    return n;
+}
+
+bool SourceBank::sounding(int track) const noexcept
+{
+    const auto t = idx(track);
+    if (sample_[t].sounding() || thru_[t].sounding())
+        return true;
+    if (instruments_[t] != nullptr && instruments_[t]->sounding())
+        return true;
+    return fadingInstruments(track) > 0;
+}
+
+namespace
+{
+// Renders `inst` and writes (wrote = false) or adds its block into l/r. True = something was written.
+bool renderInstrument(InstrumentSource& inst, const BlockContext& ctx, float* l, float* r, bool wrote) noexcept
+{
+    if (! wrote)
+        return inst.render(ctx, l, r);
+    alignas(16) float il[kBlockFrames];
+    alignas(16) float ir[kBlockFrames];
+    if (! inst.render(ctx, il, ir))
+        return false;
+    for (int i = 0; i < kBlockFrames; ++i)
+    {
+        l[i] += il[i];
+        r[i] += ir[i];
+    }
+    return true;
+}
+} // namespace
+
 bool SourceBank::render(int track, const float* const* in, int numIn, float* l, float* r) noexcept
 {
-    bool wrote = sample_[idx(track)].render(l, r); // a SAMPLE note keeps fading after a type change
-    if (thru_[idx(track)].render(in, numIn, l, r, wrote))
+    const auto t = idx(track);
+    bool wrote = sample_[t].render(l, r); // a SAMPLE note keeps fading after a type change
+    if (thru_[t].render(in, numIn, l, r, wrote))
         wrote = true;
+    static const BlockContext kIdle {};
+    const BlockContext& ctx = ctx_ != nullptr ? *ctx_ : kIdle;
+    if (auto* inst = instruments_[t];
+        inst != nullptr && (types_[t] == notes::TrackType::Plugin || inst->sounding()))
+        wrote = renderInstrument(*inst, ctx, l, r, wrote) || wrote;
+    for (auto& f : fading_[t])
+    {
+        if (f == nullptr)
+            continue;
+        wrote = renderInstrument(*f, ctx, l, r, wrote) || wrote;
+        if (! f->sounding())
+            f = nullptr;
+    }
     return wrote;
 }
 } // namespace engine::sources

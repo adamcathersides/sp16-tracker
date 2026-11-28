@@ -43,6 +43,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     perf_.prepare(fs);
     perf_.setSequencer(&sequencer_);
     sources_.prepare(fs, kBlockFrames);
+    sources_.setContext(&ctx_);
     stretch_.prepare(fs, kBlockFrames); // the selected backend's 16 stretchers (allocates)
     for (int t = 0; t < kTracks; ++t)
         sources_.sample(t).voice().attachStretch(&stretch_, t);
@@ -136,6 +137,8 @@ void Engine::activateScene(int s) noexcept
         sources_.sample(t).setSliceMap(m);
         slicePads_.setMap(t, m);
     }
+    for (int t = 0; t < kTracks; ++t) // the outgoing scene's instruments fade (InstrumentSource.h)
+        sources_.setInstrument(t, instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)], true);
     if (((installedScenes_ >> s) & 1u) != 0)
         fx_.applyScene(fxScenes_[static_cast<std::size_t>(s)]);
     outputs_.setScene(s);
@@ -222,6 +225,19 @@ void Engine::setFxMode(int s, int mode) noexcept
     fxScenes_[static_cast<std::size_t>(s)].fxMode = static_cast<std::uint8_t>(mode);
     if (s == currentScene())
         fx_.setFxMode(::fx::fxModeFromValue(mode));
+}
+
+void Engine::setInstrument(int s, int t, sources::InstrumentSource* inst) noexcept
+{
+    s &= kScenes - 1;
+    t &= kTracks - 1;
+    auto& slot = instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
+    sources::InstrumentSource* old = slot;
+    slot = inst;
+    if (s == currentScene())
+        sources_.setInstrument(t, inst, false); // the old one is being retired: no fade
+    if (old != nullptr && old != inst)
+        sources_.forget(old);
 }
 
 void Engine::setSliceMap(int s, int t, const voice::SliceMap* map) noexcept
