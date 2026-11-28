@@ -8,8 +8,9 @@
 
 namespace platform::imx6::io
 {
-CdcStrip::CdcStrip(const base::threads::ThreadMap& map, std::string device, IoctlFn ioctl, int adoptFd)
-    : map_(map), device_("touch strip", std::move(device), ioctl, adoptFd)
+CdcStrip::CdcStrip(const base::threads::ThreadMap& map, std::string device, IoctlFn ioctl, int adoptFd,
+                   std::function<void()> afterStart)
+    : map_(map), device_("touch strip", std::move(device), ioctl, adoptFd), afterStart_(std::move(afterStart))
 {
 }
 
@@ -31,6 +32,8 @@ base::Result<void> CdcStrip::start()
         return base::Result<void>::failure("The touch strip cannot be started", t.error().detail);
     }
     thread_ = std::move(t.value());
+    if (afterStart_)
+        afterStart_();
     return {};
 }
 

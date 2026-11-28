@@ -4,9 +4,13 @@
 app_module(platform_imx6_io
     SOURCES
         CdcStrip.cpp
+        CodecMap.cpp
+        IrqPlan.cpp
         LampSchedule.cpp
         PanelCodec.cpp
         PanelLink.cpp
         SpiDevice.cpp
         TouchDecoder.cpp
-    DEPS app::hal)
+        UnitMidi.cpp
+        UsbGadget.cpp
+    DEPS app::hal app::platform_shared)

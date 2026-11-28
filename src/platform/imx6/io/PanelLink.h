@@ -20,6 +20,7 @@
 #include "platform/imx6/io/TouchDecoder.h"
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -34,6 +35,8 @@ struct PanelLinkOptions
     int adoptFd = -1; // tests: run over this descriptor instead of opening `device`
     DecoderConfig decoder {};
     TouchContact touch {};
+    // Called on the starting thread once the driver's timer runs (the unit pins the driver's kthread then). May be null.
+    std::function<void()> afterStart;
 };
 
 struct PanelStats
