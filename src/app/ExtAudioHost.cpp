@@ -47,6 +47,14 @@ ExtAudioHost::ExtAudioHost(hal::AudioSystem& system, EngineHost& engine, Setting
     manager_ = std::make_unique<audio::DeviceManager>(system_, set_, std::move(clock));
     manager_->setMaster(master);
     engine_.setBridges(&set_);
+    // The app always starts on INTERNAL: an interface opened at boot often came up silent (and PLAY did not start).
+    // The user chooses it again in UTILITY › AUDIO DEVICE › AUDIO INTERFACE once the app runs.
+    if (const auto saved = chosen(); ! saved.empty())
+    {
+        APP_LOG_INFO("audio", "interface: starting on INTERNAL (was %s; choose it again in AUDIO INTERFACE)",
+                     saved.c_str());
+        settings_.setText(kInterfacePref, {});
+    }
 }
 
 ExtAudioHost::~ExtAudioHost()

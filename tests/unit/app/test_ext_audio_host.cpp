@@ -238,3 +238,21 @@ TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SA
     r.step();
     CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4");
 }
+
+TEST_CASE("ExtAudioHost: the app always starts on INTERNAL; the interface is chosen again by hand")
+{
+    Rig r;
+    r.sys.plug();
+    r.host.reset();
+    r.settings.setText("audio.interface", "usb:AudioFuse|1c75:af02"); // chosen in the last session
+    r.host = std::make_unique<app::ExtAudioHost>(r.sys, r.engine, r.settings, &r.bus, audio::MasterInfo {},
+                                                 "alsa:default", [&r] { return r.nowNs; });
+    CHECK(r.host->chosen().empty());
+    CHECK(r.settings.text("audio.interface").empty());
+    for (int i = 0; i < 30; ++i) // 6 s: nothing opens on its own
+        r.step();
+    CHECK(r.sys.opens == 0);
+    REQUIRE(r.host->select(1)); // the user's switch: opens at once
+    r.step();
+    CHECK(r.sys.opens == 1);
+}

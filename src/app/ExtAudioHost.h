@@ -2,6 +2,9 @@
 // (UTILITY › AUDIO DEVICE › AUDIO INTERFACE, the preference "audio.interface") as a secondary of the master device,
 // and its bridges sit around the engine in EngineHost::process (BridgeSet: beginPeriod / collectInputs / endPeriod).
 //
+//   start      always INTERNAL: the saved choice is cleared when the app starts (an interface opened at boot often came
+//              up silent); the user chooses the interface again once the app runs. DeviceManager's start-up settle
+//              and watchdog therefore never arm now (nothing is wanted at its first setWanted()).
 //   choices    INTERNAL, then every device of the platform that can be a secondary (USB interfaces; on the desktop
 //              any other sound device except the master and the file / null devices), then the saved one when it
 //              is not connected ("<name> (NOT CONNECTED)").
