@@ -3,6 +3,7 @@
 # Includes base, hal, dsp and the engine's API only; no OS code (devices come from hal::AudioSystem).
 app_module(audio
     SOURCES
+        Endpoint.cpp
         bridge/DriftController.cpp
         bridge/SecondaryBridge.cpp
     DEPS app::hal app::dsp app::base)
