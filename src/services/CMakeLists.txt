@@ -1,7 +1,8 @@
 # services/: worker-thread services above the engine (plan §3): store (atomic saves, bundle, autosave), library
-# (sample files, decoding, the sample pool), interop. May include base, hal, model, params, edit, dsp.
+# (sample files, decoding, the sample pool), interop, analysis (AUDIO INPUT BPM). May include base, hal, model, params, edit, dsp.
 app_module(services
     SOURCES
+        analysis/BpmDetector.cpp
         store/AtomicWriter.cpp
         store/Autosave.cpp
         store/Bundle.cpp
