@@ -2,6 +2,7 @@
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
                       MidiHost.cpp ExtAudioHost.cpp UtilitySync.cpp PluginHost.cpp ControllerHost.cpp ControllerProfiles.cpp
+                      PowerHost.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp
                       views/frame/ProjectViews.cpp views/frame/RenderViews.cpp
                       views/track/Shared.cpp views/track/Sequence.cpp views/track/Effects.cpp views/track/FxKeys.cpp

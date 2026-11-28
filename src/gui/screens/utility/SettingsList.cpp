@@ -134,6 +134,9 @@ constexpr RowSpec kMachine[] = {
     {kValue, "METRONOME VOLUME", "transport.metronomeVolume"},
     {kValue, "COUNT IN", "transport.preCount"},
     {kValue, "PAD/BUTTON BRIGHTNESS", "lamps.brightness"},
+    {kValue, "LCD BRIGHTNESS", "system.lcdBrightness", {}, "needs:backlight"},
+    {kValue, "SCREEN SAVER", "system.screenSaver", {}, "needs:screen"},
+    {kValue, "AUTO STANDBY", "system.autoStandby", {}, "needs:standby"},
     // Sixteen rows, appended (UID-220).
     {kAction, "AUDIO DEVICE", {}, "utility.audioDevice", "audio.device"},
     {kAction, "OUTPUT CHANNEL MAP", {}, "utility.outputMap"},
@@ -357,6 +360,12 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
         {
             if (spec.info == "needs:keyboard" && view != nullptr && ! view->keyboard)
                 continue; // KEYBOARD MAP on a platform without a keyboard (the hardware)
+            if (spec.info == "needs:backlight" && (view == nullptr || ! view->backlight))
+                continue; // LCD BRIGHTNESS: only where the platform drives the backlight (the unit)
+            if (spec.info == "needs:screen" && (view == nullptr || ! (view->backlight || view->standby)))
+                continue; // SCREEN SAVER: the unit's (a desktop has its own)
+            if (spec.info == "needs:standby" && (view == nullptr || ! view->standby))
+                continue; // AUTO STANDBY: only where the platform has a standby (the unit)
             if (startsWith(spec.info, "audio.usb.") && (view == nullptr || view->interfaceState.empty()))
                 continue; // the interface rows: only while an interface is chosen
             if (spec.info == "needs:sync.pdjl" &&

@@ -56,6 +56,8 @@ public:
 
 private:
     bool ensureRenderer(hal::RenderSurface& surface, std::string& error);
+    // False when the event only ends the screen saver (it, and the rest of its press or touch, go nowhere).
+    bool admit(const hal::ControlEvent& e, double nowMs);
 
     edit::CommandBus& bus_;
     EngineHost* engine_;
@@ -77,6 +79,9 @@ private:
     gui::DrawList dl_;
     int canvasW_ = 0, canvasH_ = 0;
     hal::Size surfaceSize_ {};
+    bool blanked_ = false;      // the screen saver's dark frame is on screen
+    bool swallowTouch_ = false; // the touch that woke the screen, until it lifts
+    hal::Control swallowControl_ = hal::Control::Count; // the press that woke the screen, until its release
     std::uint64_t drawn_ = 0;
     bool atlasFailed_ = false;
 };

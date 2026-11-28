@@ -210,6 +210,10 @@ constexpr Setting kSettings[] = {
     integer("transport.metronomeVolume", "METRONOME VOLUME", 0, 127, 100),
     choice("transport.preCount", "PRE-COUNT", lPreCount, 0),
     choice("lamps.brightness", "PAD/BUTTON BRIGHTNESS", lBrightness, 0),
+    // ---- the display and power (manual p.43–44; app/PowerHost, domain/PowerPolicy)
+    integer("system.lcdBrightness", "LCD BRIGHTNESS", 1, 5, 3),
+    choice("system.screenSaver", "SCREEN SAVER", lOffOn, 1, Kind::Bool),
+    choice("system.autoStandby", "AUTO STANDBY", lOffOn, 1, Kind::Bool),
     // ---- behaviour and display (v1 scene.cpp, project.cpp, settings.cpp, arrangement.cpp, ribbon.cpp, fx.cpp)
     choice("scene.bpmPolicy", "SCENE BPM", lBpmPolicy, 1),
     choice("project.resume", "RESUME", lOffOn, 1, Kind::Bool),

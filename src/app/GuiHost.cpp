@@ -1,6 +1,7 @@
 #include "app/GuiHost.h"
 
 #include "app/EngineHost.h"
+#include "app/PowerHost.h"
 #include "app/SurfaceHost.h"
 #include "app/UiSync.h"
 #include "app/views/Areas.h"
@@ -108,8 +109,50 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
 
 GuiHost::~GuiHost() = default;
 
+bool GuiHost::admit(const hal::ControlEvent& e, double nowMs)
+{
+    if (context_.power == nullptr)
+        return true;
+    using K = hal::ControlEvent::Kind;
+    if (e.kind == K::Touch)
+    {
+        if (e.value == gui::touch::kDown)
+        {
+            swallowTouch_ = ! context_.power->operation(nowMs);
+            return ! swallowTouch_;
+        }
+        if (swallowTouch_) // the rest of the touch that woke the screen
+        {
+            if (e.value == gui::touch::kUp)
+                swallowTouch_ = false;
+            return false;
+        }
+        return true;
+    }
+    if (e.kind == K::Release)
+    {
+        if (e.control == swallowControl_)
+        {
+            swallowControl_ = hal::Control::Count;
+            return false; // the release of the press that woke the screen
+        }
+        return true;
+    }
+    if (e.kind == K::Pressure)
+        return e.control != swallowControl_;
+    if (! context_.power->operation(nowMs))
+    {
+        if (e.kind == K::Press)
+            swallowControl_ = e.control;
+        return false; // the operation that ends the screen saver does nothing else (manual p.43)
+    }
+    return true;
+}
+
 void GuiHost::control(const hal::ControlEvent& e, double nowMs)
 {
+    if (! admit(e, nowMs))
+        return;
     surface_->control(e, nowMs); // the physical UI decides what reaches the engine and the shell
 }
 
@@ -125,6 +168,8 @@ void GuiHost::touch(const hal::TouchEvent& t, double nowMs)
     e.y = static_cast<std::int16_t>(t.y);
     e.timeNs = t.timeNs;
     e.source = hal::kSourceVirtual;
+    if (! admit(e, nowMs))
+        return;
     shell_->dispatch(e, nowMs);
 }
 
@@ -178,8 +223,15 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     pattern_ = state.pattern - 1;
     const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);
+    if (context_.power != nullptr)
+        context_.power->frame(nowMs, live ? &feed : nullptr);
+    // SCREEN SAVER: one dark frame, then nothing until an operation wakes the screen (redrawn in full).
+    const bool blank = context_.power != nullptr && context_.power->dimmed();
+    if (blank && blanked_)
+        return false;
+    const bool unblank = ! blank && blanked_;
     const bool moving = live && feed.playing;
-    if (! shell_->dirty(nowMs) && ! moving && ! input && drawn_ > 0)
+    if (! blank && ! unblank && ! shell_->dirty(nowMs) && ! moving && ! input && drawn_ > 0)
         return false;
     std::string error;
     if (! ensureRenderer(surface, error))
@@ -190,7 +242,13 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         return false;
     }
     dl_.clear();
-    shell_->frame(dl_, nowMs);
+    if (blank)
+        dl_.fill({0, 0, 1280, 768}, 0xFF000000u); // lint-ok: the canvas
+    else
+        shell_->frame(dl_, nowMs);
+    if (unblank)
+        renderer_->invalidate();
+    blanked_ = blank;
     if (presenter_ != nullptr)
         presenter_->setSurface(&surface);
     gui::FrameTiming timing;

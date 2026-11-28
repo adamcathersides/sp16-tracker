@@ -5,6 +5,7 @@
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
+#include "app/PowerHost.h"
 #include "audio/bridge/MasterRateConverter.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
@@ -321,6 +322,23 @@ int run(hal::PlatformSettings settings)
 
     // The GUI (gui=0: none, the loop's plain frame).
     StripLive strip; // the strip's live contact, for TOUCH STRIP SETTING
+    // SCREEN SAVER / AUTO STANDBY / LCD BRIGHTNESS (declared before the GUI, which calls it).
+    PowerHost power(&platform, &utility, static_cast<double>(base::os::monotonicNs()) / 1e6);
+    power.setSources({
+        [&midi] { return midi && midi->wanted().pdjl; },
+        [&platform, &extAudio]
+        {
+            for (const auto& v : platform.storage().volumes())
+                if (v.removable)
+                    return true;
+            if (extAudio)
+                for (const auto& c : extAudio->choices())
+                    if (c.connected)
+                        return true;
+            return false;
+        },
+        {}, // USB MASS STORAGE MODE: not on these platforms yet
+    });
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -334,6 +352,7 @@ int run(hal::PlatformSettings settings)
         context.controllers = &controllers;
         context.keys = keys;
         context.strip = &strip;
+        context.power = &power;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)

@@ -102,6 +102,8 @@ public:
         v.midiPorts = ctx_.midi != nullptr ? ctx_.midi->portNames() : std::vector<std::string> {};
         v.controllers = controllerCount(ctx_);
         v.keyboard = ctx_.platform == nullptr || ctx_.platform->caps().keyboard;
+        v.backlight = ctx_.platform != nullptr && ctx_.platform->caps().backlight;
+        v.standby = ctx_.platform != nullptr && ctx_.platform->caps().standby;
         fillLibrary(v, now);
         v.selectedLocation = selectedLocation_;
         if (! v.addLocation && ctx_.settings != nullptr)

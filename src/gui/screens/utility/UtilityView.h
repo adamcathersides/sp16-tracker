@@ -41,6 +41,8 @@ struct UtilityView
     std::vector<std::string> midiPorts; // output port names, port 1 first (MIDI PORTS, SYNC SOURCE)
     int controllers = -1;               // connected controllers (−1 = unknown, "—")
     bool keyboard = true;               // a computer keyboard drives this platform: the KEYBOARD MAP row is offered
+    bool backlight = false;             // the platform drives the display's backlight: LCD BRIGHTNESS is offered
+    bool standby = false;               // the platform has a standby: AUTO STANDBY is offered
     std::vector<LibraryLocation> libraryLocations; // root first
     std::vector<std::string> savedLocations;       // the preference list "library.locations" (extra folders)
     int selectedLocation = -1;                     // the last library.selectLocation (the REMOVE popup's subject)
