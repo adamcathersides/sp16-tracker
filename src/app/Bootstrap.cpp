@@ -3,6 +3,7 @@
 #include "app/DevConsole.h"
 #include "app/Document.h"
 #include "app/EngineHost.h"
+#include "audio/bridge/MasterRateConverter.h"
 #include "app/GuiHost.h"
 #include "app/SampleHost.h"
 #include "app/Loop.h"
@@ -190,9 +191,19 @@ int run(hal::PlatformSettings settings)
     else
         APP_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
+    // A master off 44.1 kHz (a 48 kHz-only card, a JACK server at 48/96 kHz) gets the fixed-ratio converter in front of
+    // the engine (plan §8.6), which then runs at 44.1 kHz as everywhere.
+    std::unique_ptr<audio::MasterRateConverter> converter;
+    const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
     engine = std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
-                                          audio ? format.rate : request.rate);
+                                          convert ? base::kEngineRate : (audio ? format.rate : request.rate));
+    if (convert)
+    {
+        converter = std::make_unique<audio::MasterRateConverter>(*engine);
+        APP_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
+                     base::kEngineRate);
+    }
     samples.attach(*engine);
 
     if (auto* panel = platform.panel())
@@ -231,7 +242,9 @@ int run(hal::PlatformSettings settings)
 
     if (audio)
     {
-        hal::AudioCallback& callback = toneHz > 0 ? static_cast<hal::AudioCallback&>(tone) : *engine;
+        hal::AudioCallback& callback = toneHz > 0   ? static_cast<hal::AudioCallback&>(tone)
+                                       : converter ? static_cast<hal::AudioCallback&>(*converter)
+                                                   : *engine;
         if (auto started = audio->start(callback))
             APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(),
                          format.rate, format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
@@ -362,6 +375,7 @@ int run(hal::PlatformSettings settings)
                      static_cast<unsigned long long>(s.xruns));
     }
     audio.reset(); // the device is closed before the engine it called goes
+    converter.reset();
     gui.reset();
     samples.detach();
     if (document)

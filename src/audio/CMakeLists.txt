@@ -8,4 +8,5 @@ app_module(audio
         DeviceManager.cpp
         bridge/DriftController.cpp
         bridge/SecondaryBridge.cpp
+        bridge/MasterRateConverter.cpp
     DEPS app::hal app::dsp app::base)
