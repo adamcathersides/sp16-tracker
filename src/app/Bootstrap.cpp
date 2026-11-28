@@ -352,6 +352,13 @@ int run(hal::PlatformSettings settings)
         plugins = std::make_unique<PluginHost>(
             clapLibraries, engine->bridge(), engine->engine().sampleRate(), bus,
             [&document] { return document ? document->bundle() : std::filesystem::path {}; }, std::move(o));
+        if (document) // a user SAVE writes the live plug-in states first (not up to the autosave interval later)
+            document->setBeforeSave(
+                [&plugins](const std::filesystem::path& bundle)
+                {
+                    if (plugins)
+                        plugins->saveFor(bundle);
+                });
     }
 
     // The GUI (gui=0: none, the loop's plain frame).
@@ -539,7 +546,10 @@ int run(hal::PlatformSettings settings)
     if (plugins)
         plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
     if (document)
+    {
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
+        document->setBeforeSave({}); // the plug-in host goes before the document
+    }
     if (powerOff)
     {
         // Everything is saved: the outputs mute, the file systems sync and the panel's microcontroller is told it may

@@ -106,7 +106,14 @@ void PluginHost::reconcile()
                 continue;
             }
             if (m.id == track.plugin.id && m.state == track.plugin.state && (! m.failed || m.scan == scanGeneration_))
+            {
+                if (! m.failed && m.bypass != track.plugin.bypass) // BYPASS alone: the live plug-in stays
+                {
+                    tracks_.setBypass(s, t, track.plugin.bypass);
+                    m.bypass = track.plugin.bypass;
+                }
                 continue;
+            }
             if (scanner_ == nullptr)
                 startScan(); // in the background: the slot waits for it
             if (scanner_ == nullptr)
@@ -114,8 +121,9 @@ void PluginHost::reconcile()
             plugin::host::PluginRef ref;
             ref.pluginId = track.plugin.id;
             ref.stateFile = track.plugin.state;
+            ref.bypass = track.plugin.bypass;
             auto r = tracks_.mount(s, t, ref, *scanner_, store);
-            m = {track.plugin.id, track.plugin.state, ! r, scanGeneration_};
+            m = {track.plugin.id, track.plugin.state, ! r, scanGeneration_, track.plugin.bypass};
             if (! r)
             {
                 tracks_.unmount(s, t);
@@ -131,7 +139,11 @@ void PluginHost::reconcile()
 
 int PluginHost::save()
 {
-    const auto dir = storeDir();
+    return saveInto(storeDir());
+}
+
+int PluginHost::saveInto(const std::filesystem::path& dir)
+{
     if (dir.empty())
         return 0; // no bundle yet: the states stay in memory
     std::error_code ec;
@@ -152,10 +164,42 @@ int PluginHost::save()
             const auto ref = tracks_.ref(s, t);
             if (! ref || ref->stateFile.empty() || ref->stateFile == m.state)
                 continue;
+            const auto& track = bus_.project().scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)];
+            // The project changed since the last frame (a save right after CREATE NEW / OPEN): not this slot's now.
+            if (track.type != model::TrackType::Plugin || track.plugin.id != m.id)
+                continue;
             m.state = ref->stateFile; // before the project changes: not a reason to mount again
             domain::plugins::recordPluginState(bus_, s, t, ref->stateFile);
         }
     return written ? written.value() : 0;
+}
+
+int PluginHost::saveFor(const std::filesystem::path& bundle)
+{
+    const auto current = storeDir();
+    const auto target = bundle.empty() ? current : bundle / "plugins";
+    const int written = saveInto(current.empty() ? target : current);
+    if (current.empty() || target.empty() || target == current)
+        return written;
+    // Another bundle: what the project names comes along from the open one's store (identical states once).
+    std::error_code ec;
+    std::filesystem::create_directories(target, ec);
+    const plugin::clap::StateStore from(current.string()), to(target.string());
+    for (const auto& scene : bus_.project().scenes)
+        for (const auto& track : scene.tracks)
+        {
+            const auto& id = track.plugin.state;
+            if (track.type != model::TrackType::Plugin || id.empty() || std::filesystem::exists(to.pathOf(id), ec))
+                continue;
+            auto bytes = from.get(id);
+            auto put = bytes ? to.put(bytes.value()) : base::Result<std::string>(bytes.error());
+            if (! put)
+            {
+                lastError_ = put.error().message;
+                APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
+            }
+        }
+    return written;
 }
 
 void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)

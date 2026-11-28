@@ -7,7 +7,9 @@
 // (in the background in the app; its cache makes later starts quick); slots wait for it. A plug-in that is not
 // installed stays unmounted until the next scan (rescan()). States live in the bundle's plugins/ store
 // (clap::StateStore); autosave writes the changed ones and records their ids in the project (domain/PluginState, no
-// undo step). A project that has no bundle yet keeps them in memory until it has one. Message thread.
+// undo step). A project that has no bundle yet keeps them in memory until it has one. A user SAVE writes them first
+// (saveFor, the Document's before-save hook), so a save right after a knob turn keeps it. A track's BYPASS
+// (Track::plugin.bypass) reaches its plug-in without mounting it again. Message thread.
 #pragma once
 
 #include "plugin/clap/DsoRegistry.h"
@@ -61,8 +63,14 @@ public:
 
     // The UI frame: current / queued scene (0-based, −1 = none) from the engine's feed.
     void frame(std::uint32_t nowMs, int currentScene, int queuedScene);
-    // Writes the changed states now (shutdown, before a save); the number written.
+    // Writes the changed states now into the open bundle (autosave, shutdown); the number written.
     int save();
+    // A user SAVE / SAVE AS / CREATE NEW into `bundle` (app::Document's before-save hook): the changed states are
+    // written now and their ids recorded in the project, so the chunks the save writes name them. The open bundle's
+    // store is written first (a SAVE AS that fails leaves the open file complete); into another bundle every state the
+    // project's PLUGIN tracks name is then put into that bundle's store too (a never-saved project: straight into it).
+    // The number of states written.
+    int saveFor(const std::filesystem::path& bundle);
     void rescan(); // probe the search path again (a plug-in was installed)
 
     void requestScan() { startScan(); } // SELECT PLUGIN: the first scan, if none ran yet (cheap otherwise)
@@ -81,10 +89,12 @@ private:
         std::string id, state; // what the slot was mounted from ("" id = nothing)
         bool failed = false;   // the mount failed (retried after the next scan)
         std::uint64_t scan = 0;
+        bool bypass = false; // the BYPASS the slot has (a change alone does not mount again)
     };
     void startScan();
     void adoptScan();
     void reconcile();
+    int saveInto(const std::filesystem::path& dir); // the changed states into store `dir`, their ids into the project
     std::filesystem::path storeDir() const;
 
     edit::CommandBus& bus_;

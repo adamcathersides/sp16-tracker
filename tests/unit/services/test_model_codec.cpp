@@ -166,3 +166,30 @@ TEST_CASE("model codec: damaged values keep their defaults and are reported by p
         sawVolume = sawVolume || w == "scenes[3].tracks[2].volume: not an integer";
     CHECK(sawVolume);
 }
+
+TEST_CASE("model codec: a PLUGIN track's BYPASS is written as plugin field 4 and read back; older files read OFF",
+          "[services][codec][plugin]")
+{
+    model::Track t;
+    t.type = model::TrackType::Plugin;
+    t.plugin.id = "org.example.synth";
+    t.plugin.bypass = true;
+    const auto v = toCbor(t);
+    const auto* plugin = v.find(26); // Track::plugin
+    REQUIRE(plugin != nullptr);
+    REQUIRE(plugin->find(4) != nullptr);
+    CHECK(plugin->find(4)->asBool());
+    DecodeReport report;
+    model::Track back;
+    fromCbor(v, back, report);
+    CHECK(report.warnings.empty());
+    CHECK(back.plugin.bypass);
+    CHECK(back == t);
+
+    t.plugin.bypass = false; // the default: left out, so a file of a build before BYPASS reads the same
+    const auto off = toCbor(t);
+    CHECK(off.find(26)->find(4) == nullptr);
+    model::Track older;
+    fromCbor(off, older, report);
+    CHECK_FALSE(older.plugin.bypass);
+}

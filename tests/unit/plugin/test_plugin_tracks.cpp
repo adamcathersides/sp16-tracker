@@ -297,3 +297,38 @@ TEST_CASE("plugin tracks: a project's reference resolves through the scanner; au
     std::error_code ec;
     fs::remove_all(dir, ec);
 }
+
+TEST_CASE("plugin tracks: BYPASS reaches the live instrument and one brought up later", "[plugin][engine][bypass]")
+{
+    DsoRegistry reg;
+    EngineRig rig;
+    const std::string synth = plugintest::behaviourFixture();
+    {
+        PluginTracks tracks(reg, *rig.bridge, 44100.0);
+        REQUIRE(tracks.mount(0, kTrack, synth, "test.synth.clap"));
+        REQUIRE(tracks.mount(1, kTrack, synth, "test.synth.clap"));
+        tracks.setBypass(1, kTrack, true); // stored (not in the window): kept for its bring-up
+        CHECK(tracks.bypassed(1, kTrack));
+        rig.block();
+        rig.note(127);
+        rig.block();
+        REQUIRE(rig.block() > 0.0f);
+        tracks.setBypass(0, kTrack, true);
+        CHECK(tracks.node(0, kTrack)->bypassed());
+        CHECK(tracks.ref(0, kTrack)->bypass);
+        rig.block();
+        CHECK(rig.block() == 0.0f);
+        tracks.setBypass(0, kTrack, false);
+        CHECK_FALSE(tracks.node(0, kTrack)->bypassed());
+        CHECK_FALSE(tracks.ref(0, kTrack)->bypass);
+
+        tracks.setScenes(0, 1); // scene 1's plug-in comes up bypassed, before the engine renders it
+        REQUIRE(tracks.live(1, kTrack));
+        CHECK(tracks.node(1, kTrack)->bypassed());
+        CHECK(tracks.ref(1, kTrack)->bypass);
+        tracks.setBypass(16, kTrack, true); // out of range: nothing
+    }
+    for (int k = 0; k < 4; ++k)
+        rig.block();
+    rig.bridge->collect();
+}

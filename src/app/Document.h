@@ -6,6 +6,10 @@
 //
 // Start-up follows Resume::atStartup: the last project reopens (from its resume copy when the bundle is gone); a newer
 // autosave of it is restored and the document marked unsaved — until the GUI can ask "Restore unsaved changes?".
+//
+// Every save (SAVE, SAVE AS, CREATE NEW) first calls the before-save hook with the bundle it writes, before the
+// project's chunks are taken: what lives beside the project (the PLUGIN tracks' plug-in states,
+// app/PluginHost::saveFor) is written and its ids recorded, so the chunks of this save name them.
 #pragma once
 
 #include "base/Result.h"
@@ -15,6 +19,7 @@
 #include "services/store/Resume.h"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -52,6 +57,9 @@ public:
     void moved(const std::filesystem::path& bundle);
     // Leaving: unsaved changes go to the autosave copy, the resume state keeps the selection, the watch ends.
     void shutdown();
+    // The before-save hook (empty: none); `bundle` is the file the save writes (for SAVE AS, not yet bundle()).
+    using BeforeSave = std::function<void(const std::filesystem::path& bundle)>;
+    void setBeforeSave(BeforeSave hook) { beforeSave_ = std::move(hook); }
 
     edit::CommandBus& bus() noexcept { return bus_; }
     const std::filesystem::path& bundle() const noexcept { return bundle_; }
@@ -73,6 +81,7 @@ private:
     std::string name_ = "Untitled";
     services::store::Selection selection_ {};
     bool readOnly_ = false;
+    BeforeSave beforeSave_;
     double startedMs_ = 0;
     bool settled_ = false;
 };
