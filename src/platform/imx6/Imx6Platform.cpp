@@ -1,5 +1,6 @@
 #include "platform/imx6/Imx6Platform.h"
 
+#include "base/os/Time.h"
 #include "platform/imx6/boards/Sp16Board.h"
 #include "platform/shared/Settings.h"
 
@@ -38,10 +39,27 @@ float brightnessOf(const hal::PlatformSettings& s)
 }
 } // namespace
 
+bool UnitTouch::pop(hal::TouchEvent& out) noexcept
+{
+    if (panel_ != nullptr && panel_->touch().pop(out))
+        return true;
+    if (! display_.nextPointer(out))
+        return false;
+    out.finger = 0;
+    out.timeNs = base::os::monotonicNs();
+    return true;
+}
+
+void UnitTouch::setCalibration(const hal::TouchCalibration& c)
+{
+    if (panel_ != nullptr)
+        panel_->touch().setCalibration(c);
+}
+
 Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings)
     : settings_(settings), map_(base::threads::unitThreadMap()), tuning_(settings), audio_(map_, settings),
       storage_(settings), display_(settings), panel_(makePanel(settings, map_, tuning_)),
-      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_, brightnessOf(settings))
+      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_, brightnessOf(settings)), touch_(panel_.get(), display_)
 {
 }
 

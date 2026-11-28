@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Boots the unit build (tools/unit-build.sh first) for a few seconds under qemu-arm in the toolchain container with the
 # djs1000-emulator's hardware shim (its SP-16 profile) preloaded: the codec PCMs, the panel's SPI link and its deck
-# link stand in for the board. It turns an encoder, taps USB STOP and hits pad 4 through the deck link, then checks the
-# log: the panel link answers, the controls arrive, the audio loop ran without xruns and the app quit cleanly.
+# link stand in for the board. It turns an encoder, taps USB STOP, hits pad 4 and touches MIXER on the screen through
+# the deck link, then checks the log: the panel link answers, the controls arrive, the audio loop ran without xruns
+# and the app quit cleanly.
 # The shim emulates an X display, not the frame buffer: the app draws into an override-redirect window on an Xvfb
 # (installed in the container when missing) whose screen is saved as build/emu-smoke/screen.xwd before the quit.
 #
@@ -34,7 +35,7 @@ docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs
     sleep 4
     exec 3<>/dev/tcp/127.0.0.1/7310
     cat <&3 >/dev/null & # the link streams the lamps and the sound: a client that does not read is dropped
-    for c in "enc 0 3" "tap 5 6" "pad 3 900 400" "pad 3 0 0"; do printf "%s\n" "$c" >&3; sleep 1; done
+    for c in "enc 0 3" "tap 5 6" "pad 3 900 400" "pad 3 0 0" "touch 1 617 52" "touch 0 617 52"; do printf "%s\n" "$c" >&3; sleep 1; done
     sleep 1; cp /out/Xvfb_screen0 /out/screen.xwd
   ) &
   cd /tmp

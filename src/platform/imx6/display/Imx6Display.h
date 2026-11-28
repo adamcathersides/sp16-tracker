@@ -36,6 +36,9 @@ public:
     void restore() noexcept override;
 
     bool hasBacklight() const noexcept { return backlightMax_ > 0; }
+    bool onX11() const noexcept { return window_ != nullptr; }
+    // Under an X server: the window's next pointer event as a touch (see X11Window::nextPointer). [ui]
+    bool nextPointer(hal::TouchEvent& out) noexcept { return window_ && window_->nextPointer(out); }
     std::string describe() const;
 
 private:
