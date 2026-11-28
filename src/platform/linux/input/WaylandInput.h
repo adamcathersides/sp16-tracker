@@ -3,9 +3,9 @@
 //    xkb keysyms are the X keysyms) → KeyMap codes (XKeyMap), modifiers from the xkb state. Wayland sends no
 //    auto-repeat: KeyRepeat makes it from the compositor's repeat_info, checked at every pump. Leaving the window
 //    releases the held keys.
-//  - wl_pointer: the left button = the touch screen at the logical point (surface pixels / scale); the vertical wheel
-//    turns the Selector (WheelSteps: discrete steps, or 10 units per detent for touchpads), Ctrl + wheel plays the
-//    touch strip (StripWheel).
+//  - wl_pointer: the left button = the touch screen at the logical point (surface units mapped onto 800 × 480, also
+//    through a fractional scale's viewport); the vertical wheel turns the Selector (WheelSteps: discrete steps, or 10
+//    units per detent for touchpads), Ctrl + wheel plays the touch strip (StripWheel).
 //  - wl_touch: the first finger = the touch screen.
 // pump() runs on the UI thread (Platform::pumpEvents): it dispatches the connection without blocking.
 #pragma once

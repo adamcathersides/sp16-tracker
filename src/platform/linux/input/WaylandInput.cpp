@@ -56,7 +56,8 @@ int keyCodeForEvdevKey(const std::string& layout, std::uint32_t evdevKey)
 
 struct WaylandInput::Impl
 {
-    Impl(int s, shared::QueuedPanel& p, shared::QueuedTouch& t) : scale(s < 1 ? 1 : s), panel(p), touch(t)
+    Impl(int s, shared::QueuedPanel& p, shared::QueuedTouch& t)
+        : scale(s < 1 ? 1 : s), toScreen(1.0 / scale), panel(p), touch(t)
     {
         events.reserve(64);
         xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
@@ -157,7 +158,7 @@ struct WaylandInput::Impl
 
     void touchAt(hal::TouchEvent::Kind kind, double sx, double sy, std::int64_t t)
     {
-        const int x = static_cast<int>(sx) / scale, y = static_cast<int>(sy) / scale;
+        const int x = static_cast<int>(sx * toScreen), y = static_cast<int>(sy * toScreen);
         if (kind == hal::TouchEvent::Kind::Move && x == lastX && y == lastY)
             return;
         lastX = x;
@@ -184,6 +185,7 @@ struct WaylandInput::Impl
     }
 
     int scale;
+    double toScreen; // surface units (logical) → the 800 × 480 screen: buffer / scale / logical size
     shared::QueuedPanel& panel;
     shared::QueuedTouch& touch;
     WaylandWindow* window = nullptr;
@@ -463,7 +465,13 @@ void WaylandInput::seatOffered(wl_seat* seat)
     wl_seat_add_listener(seat, &l, impl_.get());
 }
 
-void WaylandInput::attach(WaylandWindow& window) noexcept { impl_->window = &window; }
+void WaylandInput::attach(WaylandWindow& window) noexcept
+{
+    impl_->window = &window;
+    const auto logical = window.logicalSize();
+    if (logical.width > 0)
+        impl_->toScreen = static_cast<double>(window.size().width) / impl_->scale / logical.width;
+}
 
 KeyMap& WaylandInput::keyMap() noexcept { return impl_->keyMap; }
 

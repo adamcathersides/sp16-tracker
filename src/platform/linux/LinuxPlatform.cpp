@@ -7,6 +7,7 @@
 #include "platform/shared/system/BasicStorage.h"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace platform::linux_desktop
 {
@@ -138,7 +139,15 @@ bool LinuxPlatform::openWayland(int scale)
     scale_ = scale;
     display_ = std::make_unique<WaylandDisplay>(*wlWindow_, scale_);
     windowNote_ = "Wayland window " + std::to_string(o.width) + "x" + std::to_string(o.height) + " (scale " +
-                  std::to_string(scale_) + (wlWindow_->serverDecorations() ? "" : ", no server decorations") + ")";
+                  std::to_string(scale_);
+    if (const auto logical = wlWindow_->logicalSize(); wlWindow_->fractionalScale() != 1.0)
+    {
+        char text[64];
+        std::snprintf(text, sizeof text, ", %dx%d on a %.2fx desktop", logical.width, logical.height,
+                      wlWindow_->fractionalScale());
+        windowNote_ += text;
+    }
+    windowNote_ += wlWindow_->serverDecorations() ? ")" : ", no server decorations)";
     return true;
 }
 #endif
