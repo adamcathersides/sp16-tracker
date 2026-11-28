@@ -15,6 +15,8 @@
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "gui/screens/setslice/SliceView.h"
+#include "gui/screens/playback/SampleView.h"
+#include "gui/widgets/Dialog.h"
 #include "gui/widgets/ListPopup.h"
 #include "gui/widgets/Message.h"
 #include "gui/widgets/SettingPopup.h"
@@ -305,6 +307,65 @@ std::unique_ptr<PopupWidget> makeSamplingDiscard(const PopupSpec&, ScreenHost& h
     };
     return std::make_unique<Message>(std::move(m));
 }
+// ---- SAMPLING/EDIT: the EDIT list (UID-781) and SAVE SELECTION (UID-780, SMP-009) over the selected track.
+int scene0(const ScreenHost& h) noexcept
+{
+    return (const_cast<ScreenHost&>(h).state().scene - 1) & (base::kScenes - 1);
+}
+
+std::unique_ptr<PopupWidget> makeSaveSelection(const PopupSpec& s, ScreenHost& h)
+{
+    DialogRequest d;
+    d.title.assign(s.title);
+    d.prompt = "Save selection as:";
+    const auto sample = screens::sampleOf(h, h.state().selectedTrack);
+    d.text = sample.name.empty() ? std::string("SELECTION") : std::string(sample.name) + " SEL";
+    d.buttons = {{"CANCEL", ButtonStyle::Plain}, {"SAVE & REPLACE", ButtonStyle::Primary}, {"SAVE", ButtonStyle::Plain}};
+    d.validate = [](std::string_view text) -> std::string
+    {
+        if (text.empty())
+            return "Enter a name";
+        if (text.find_first_of("/\\:") != std::string_view::npos)
+            return "A name cannot contain / \\ or :";
+        return {};
+    };
+    const int t = track0(h), sc = scene0(h);
+    d.onResult = [&h, t, sc](int button, std::string_view text)
+    {
+        if ((button != 1 && button != 2) || text.empty())
+            return;
+        const std::string id = "sampling.saveSelection." + std::string(text); // the name rides on the id
+        h.command({id, t, sc, button == 1 ? 1 : 0});
+    };
+    return std::make_unique<Dialog>(std::move(d));
+}
+
+constexpr std::string_view kEditRows[] = {"SAVE SELECTION", "NORMALIZE", "FADE IN", "FADE OUT"};
+constexpr std::string_view kEditCommands[] = {"", "sampling.normalize", "sampling.fadeIn", "sampling.fadeOut"};
+
+std::unique_ptr<PopupWidget> makeEditList(const PopupSpec& s, ScreenHost& h)
+{
+    SettingRequest req;
+    req.title = s.title;
+    const bool empty = screens::sampleOf(h, h.state().selectedTrack).empty();
+    for (const auto label : kEditRows)
+    {
+        SettingRow row;
+        row.label = label;
+        row.action = true;
+        row.disabled = empty;
+        req.rows.push_back(std::move(row));
+    }
+    const int t = track0(h), sc = scene0(h);
+    req.onCommit = [&h, t, sc](int row, int, float)
+    {
+        if (row == 0)
+            h.open("sampling.saveSelection");
+        else if (row > 0 && row < static_cast<int>(std::size(kEditCommands)))
+            h.command({kEditCommands[static_cast<std::size_t>(row)], t, sc});
+    };
+    return std::make_unique<SettingPopup>(std::move(req));
+}
 } // namespace
 
 void registerTrackScreenPopups(PopupRegistry& r)
@@ -321,5 +382,7 @@ void registerTrackScreenPopups(PopupRegistry& r)
     r.add({.kind = K::List, .id = "browse.filterType", .title = "FILTER TYPE", .create = &makeFilterType});
     r.add({.kind = K::Setting, .id = "browse.setting", .title = "SETTING", .create = &makeBrowseSetting});
     r.add({.kind = K::Message, .id = "sampling.discard", .title = "Unsaved recording", .create = &makeSamplingDiscard});
+    r.add({.kind = K::Setting, .id = "sampling.editList", .title = "EDIT", .create = &makeEditList});
+    r.add({.kind = K::Dialog, .id = "sampling.saveSelection", .title = "SAVE SELECTION", .create = &makeSaveSelection});
 }
 } // namespace gui::popups

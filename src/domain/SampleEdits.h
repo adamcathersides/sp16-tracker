@@ -25,6 +25,8 @@ struct SampleLoad
     std::int64_t frames = 0;               // engine-rate frames of the decoded file
     std::optional<std::int64_t> loopStart; // the file's loop (engine-rate frames), if any
     bool resetSlices = false;              // LOAD TO SLICES
+    bool keepRegion = false;               // an edit of the same sample (NORMALIZE, FADE): START / LOOP START /
+                                           // LENGTH stay (clamped to the new length)
 };
 
 // False: nothing to do (an empty id, or the track already plays exactly this).

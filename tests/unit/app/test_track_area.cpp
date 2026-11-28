@@ -497,3 +497,65 @@ TEST_CASE("track area: PLAYBACK's GRID SNAP is a per-track session value", "[app
     CHECK(values.get("playback.gridSnap", 0x13) == 0.0f);
     CHECK(values.get("playback.gridSnap", 0x02) == 0.0f);
 }
+
+TEST_CASE("track area: SAMPLING's EDIT normalizes / fades the selection and saves it as a new sample",
+          "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-sampling-edit";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    writeWav(lib / "Samples" / "tone.wav", 8000);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+    auto rowOf = [&](std::string_view name) {
+        const auto* b = a.view<gui::screens::BrowseView>("browse");
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    REQUIRE(a.cmd("browse.open", 0));
+    REQUIRE(a.cmd("browse.toggle", 0, 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
+    REQUIRE(a.cmd("browse.load", 1, rowOf("tone.wav"), 0));
+    samples.workers().drain();
+    samples.frame();
+    const auto frames = a.bus.project().scenes[0].tracks[1].playback.length;
+    REQUIRE(frames > 4000);
+    auto& pb = a.edit().scenes[0].tracks[1].playback; // the selection (SELECTION START / END write these)
+    pb.start = 1000;
+    pb.length = 2000;
+    const auto before = pb.sample;
+
+    REQUIRE(a.cmd("sampling.normalize", 1, 0));
+    samples.workers().drain();
+    samples.frame();
+    CHECK(fs::exists(lib / "Recordings" / "tone NORM.wav"));
+    const auto& tr = a.bus.project().scenes[0].tracks[1];
+    CHECK(tr.playback.sample != before);
+    CHECK(tr.playback.start == 1000);
+    CHECK(tr.playback.length == 2000);
+    const auto* buf = samples.tracks().current(base::SceneIndex {0}, base::TrackIndex {1});
+    REQUIRE(buf != nullptr);
+    float peak = 0;
+    for (std::int64_t i = 1000; i < 3000; ++i)
+        peak = std::max(peak, std::abs(buf->ch[0][i]));
+    CHECK(peak == Catch::Approx(1.0f).margin(1e-3));
+    CHECK(std::abs(buf->ch[0][3100]) < 0.3f); // outside the selection: untouched (the tone peaks at 8000 / 32768)
+
+    REQUIRE(a.cmd("sampling.fadeIn", 1, 0));
+    samples.workers().drain();
+    samples.frame();
+    buf = samples.tracks().current(base::SceneIndex {0}, base::TrackIndex {1});
+    REQUIRE(buf != nullptr);
+    CHECK(std::abs(buf->ch[0][1000]) < 1e-3f);
+
+    REQUIRE(a.cmd("sampling.saveSelection.my take", 1, 0, 1)); // SAVE & REPLACE
+    samples.workers().drain();
+    samples.frame();
+    CHECK(fs::exists(lib / "Recordings" / "my take.wav"));
+    CHECK(a.bus.project().scenes[0].tracks[1].playback.length == 2000);
+    CHECK(a.bus.project().scenes[0].tracks[1].playback.start == 0);
+    CHECK_FALSE(a.cmd("sampling.saveSelection.", 1, 0, 0)); // no name
+    CHECK_FALSE(a.cmd("sampling.normalize", 5, 0));         // no sample there
+}

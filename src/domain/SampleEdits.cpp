@@ -26,9 +26,19 @@ bool assignSample(edit::CommandBus& bus, int scene, int track, const SampleLoad&
     const auto& now = trackOf(p, scene, track);
     model::Playback next = now.playback;
     next.sample = load.ref.id;
-    next.start = 0;
-    next.length = std::max<std::int64_t>(0, load.frames);
-    next.loopStart = load.loopStart ? std::clamp<std::int64_t>(*load.loopStart, 0, next.length) : 0;
+    const std::int64_t frames = std::max<std::int64_t>(0, load.frames);
+    if (load.keepRegion)
+    {
+        next.start = std::clamp<std::int64_t>(next.start, 0, frames);
+        next.length = std::clamp<std::int64_t>(next.length > 0 ? next.length : frames, 0, frames - next.start);
+        next.loopStart = std::clamp<std::int64_t>(next.loopStart, 0, frames);
+    }
+    else
+    {
+        next.start = 0;
+        next.length = frames;
+        next.loopStart = load.loopStart ? std::clamp<std::int64_t>(*load.loopStart, 0, next.length) : 0;
+    }
     const bool known = p.sample(load.ref.id) != nullptr;
     const bool slicesDefault = now.slices == model::SliceSettings {};
     if (known && next == now.playback && (! load.resetSlices || slicesDefault))

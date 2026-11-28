@@ -81,7 +81,8 @@ TEST_CASE("track popups: every id the Track screens open is registered and opens
     PopupFixture fx;
     for (const std::string_view id : {"scale.type", "midi.scale.type", "lfo.shape", "env.setting", "lfo.setting",
                                       "slice.grid", "lfo.destination", "motion.addParameter", "browse.filterType",
-                                      "browse.setting", "sampling.discard"})
+                                      "browse.setting", "sampling.discard", "sampling.editList",
+                                      "sampling.saveSelection"})
     {
         INFO(id);
         REQUIRE(fx.shell->open(id));
@@ -166,4 +167,15 @@ TEST_CASE("track popups: SCALE writes its parameter, the leave question sends DI
     fx.selector(hal::ControlEvent::Kind::Press);
     REQUIRE(fx.sent.size() == 1);
     CHECK(fx.sent[0] == "sampling.discard 0 0 0");
+}
+
+TEST_CASE("track popups: SAVE SELECTION proposes a name and sends it on the command id", "[popups]")
+{
+    PopupFixture fx;
+    REQUIRE(fx.shell->open("sampling.saveSelection"));
+    fx.settle();
+    REQUIRE(fx.shell->popupDepth() == 1);
+    fx.selector(hal::ControlEvent::Kind::Press); // the primary: SAVE & REPLACE
+    REQUIRE(fx.sent.size() == 1);
+    CHECK(fx.sent[0] == "sampling.saveSelection.SELECTION 0 0 1");
 }

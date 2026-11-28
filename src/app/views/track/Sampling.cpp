@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <memory>
 #include <new>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -171,20 +172,18 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         }
     }
 
-    // Ring [from, from + frames) → a 16-bit WAV of `channels` (1: the left side). Empty path = failed.
-    fs::path writeTake(int scene, int track, std::int64_t from, std::int64_t frames, int channels)
+    // `frames` frames from `fetch(at, n, l, r)` (false = lost) → a 16-bit WAV of `channels` (1: the left side) at
+    // `file`, written as a part file and renamed. False = failed (nothing left behind).
+    template <class Fetch>
+    static bool writeWav(const fs::path& file, double rate, int channels, std::int64_t frames, Fetch&& fetch)
     {
-        const auto dir = recordings();
-        if (dir.empty() || frames <= 0)
-            return {};
         std::error_code ec;
-        fs::create_directories(dir, ec);
-        const auto file = freeName(dir, scene, track);
+        fs::create_directories(file.parent_path(), ec);
         auto part = file;
         part += ".part";
         platform::shared::WavWriter w;
-        if (! w.open(part.string(), static_cast<int>(hub->sampleRate), channels, platform::shared::WavSampleFormat::Pcm16))
-            return {};
+        if (frames <= 0 || ! w.open(part.string(), static_cast<int>(rate), channels, platform::shared::WavSampleFormat::Pcm16))
+            return false;
         std::vector<float> l(kChunk), r(kChunk);
         std::vector<std::int16_t> out(static_cast<std::size_t>(kChunk * channels));
         const auto pcm = [](float x) {
@@ -194,7 +193,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         for (std::int64_t at = 0; ok && at < frames; at += kChunk)
         {
             const int n = static_cast<int>(std::min<std::int64_t>(kChunk, frames - at));
-            ok = hub->ring.read(from + at, n, l.data(), r.data());
+            ok = fetch(at, n, l.data(), r.data());
             for (int i = 0; ok && i < n; ++i)
             {
                 out[static_cast<std::size_t>(i * channels)] = pcm(l[static_cast<std::size_t>(i)]);
@@ -209,9 +208,24 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         if (! ok || ec)
         {
             fs::remove(part, ec);
-            return {};
+            return false;
         }
-        return file;
+        return true;
+    }
+
+    // Ring [from, from + frames) → Recordings/. Empty path = failed.
+    fs::path writeTake(int scene, int track, std::int64_t from, std::int64_t frames, int channels)
+    {
+        const auto dir = recordings();
+        if (dir.empty() || frames <= 0)
+            return {};
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        const auto file = freeName(dir, scene, track);
+        const bool ok = writeWav(file, hub->sampleRate, channels, frames, [&](std::int64_t at, int n, float* l, float* r) {
+            return hub->ring.read(from + at, n, l, r);
+        });
+        return ok ? file : fs::path {};
     }
 
     // A written take onto its track (decode on the workers, then the model edit). live: tell the LiveSampler.
@@ -237,11 +251,19 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         }
         std::erase_if(takes, [&](const Take& o) { return o.scene == scene && o.track == track; });
         takes.push_back(t);
+        assignFile(scene, track, file, true, false, live, seq); // a new recording starts on the default grid
+    }
+
+    // A file onto a track: decode on the workers, then the model edit (one undo step). live: the LiveSampler hears
+    // that take `seq` is in the slot.
+    void assignFile(int scene, int track, const fs::path& file, bool resetSlices, bool keepRegion, bool live,
+                    std::uint32_t seq)
+    {
         std::weak_ptr<SamplingPart> self = weak_from_this();
         sh.ctx.samples->tracks().loadFile(
             base::SceneIndex {scene}, base::TrackIndex {track}, file, base::kEngineRate,
-            [self, live, seq](base::SceneIndex s, base::TrackIndex tr2, base::Result<lib::SampleHandle> r,
-                              const lib::LoadInfo& info) {
+            [self, resetSlices, keepRegion, live, seq](base::SceneIndex s, base::TrackIndex tr2,
+                                                       base::Result<lib::SampleHandle> r, const lib::LoadInfo& info) {
                 auto part = self.lock();
                 if (! part)
                     return;
@@ -253,11 +275,130 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
                 domain::SampleLoad load;
                 load.ref = part->sh.ctx.samples->tracks().refFor(info.file, info);
                 load.frames = r.value() ? r.value()->frames : 0;
-                load.resetSlices = true; // a new recording starts on the default grid
+                load.resetSlices = resetSlices;
+                load.keepRegion = keepRegion;
                 domain::assignSample(part->sh.bus(), s.value(), tr2.value(), load);
                 if (live)
                     part->control(ControlId::LiveTakeReady, static_cast<float>(seq), false, tr2.value());
             });
+    }
+
+    // ---- EDIT (SMP-009, UID-780/781): the selected track's selection = its START … START + LENGTH.
+    enum class Edit
+    {
+        Save,
+        Normalize,
+        FadeIn,
+        FadeOut
+    };
+
+    static std::string safeName(std::string_view name)
+    {
+        std::string out;
+        for (const char c : name)
+            out.push_back(c == '/' || c == '\\' || c == ':' || static_cast<unsigned char>(c) < 0x20 ? '_' : c);
+        while (! out.empty() && (out.back() == ' ' || out.back() == '.'))
+            out.pop_back();
+        return out;
+    }
+
+    static fs::path freeFile(const fs::path& dir, const std::string& stem)
+    {
+        std::error_code ec;
+        fs::path f = dir / (stem + ".wav");
+        for (int n = 2; fs::exists(f, ec); ++n)
+            f = dir / (stem + " " + std::to_string(n) + ".wav");
+        return f;
+    }
+
+    bool edit(int scene, int track, Edit op, std::string_view name = {}, bool replace = false)
+    {
+        scene &= base::kScenes - 1;
+        track &= base::kTracks - 1;
+        const auto dir = recordings();
+        const auto* b = sh.ctx.samples != nullptr
+                            ? sh.ctx.samples->tracks().current(base::SceneIndex {scene}, base::TrackIndex {track})
+                            : nullptr;
+        if (dir.empty() || b == nullptr || b->frames <= 0)
+        {
+            sh.toast("No sample on this track");
+            return false;
+        }
+        const auto& tr = sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)];
+        const std::int64_t start = std::clamp<std::int64_t>(tr.playback.start, 0, b->frames - 1);
+        const std::int64_t length = tr.playback.length > 0 ? std::min(tr.playback.length, b->frames - start)
+                                                           : b->frames - start;
+        const int channels = b->channels > 1 ? 2 : 1;
+        std::string stem;
+        if (const auto* ref = sh.project().sample(tr.playback.sample))
+            stem = safeName(! ref->name.empty() ? ref->name : fs::path(ref->path).stem().string());
+        if (stem.empty())
+            stem = "SAMPLE";
+        if (op == Edit::Save)
+        {
+            const auto wanted = safeName(name);
+            if (wanted.empty())
+                return false;
+            const auto file = freeFile(dir, wanted);
+            const bool ok = writeWav(file, b->sampleRate, channels, length, [&](std::int64_t at, int n, float* l, float* r) {
+                std::copy_n(b->ch[0] + start + at, n, l);
+                std::copy_n(b->ch[channels > 1 ? 1 : 0] + start + at, n, r);
+                return true;
+            });
+            if (! ok)
+            {
+                sh.toast("The selection could not be saved");
+                return false;
+            }
+            std::erase_if(takes, [&](const Take& t) { return t.scene == scene && t.track == track; }); // now saved
+            if (replace)
+                assignFile(scene, track, file, true, false, false, 0);
+            sh.toast("Saved to Recordings/");
+            return true;
+        }
+        // NORMALIZE: the selection's peak to full scale; FADE IN / OUT: a linear ramp over the selection. The whole
+        // sample is rewritten (a new file); the track keeps its region.
+        float gain = 1.0f;
+        if (op == Edit::Normalize)
+        {
+            float peak = 0;
+            for (int c = 0; c < channels; ++c)
+                for (std::int64_t i = start; i < start + length; ++i)
+                    peak = std::max(peak, std::abs(b->ch[c][i]));
+            if (peak <= 0.0f)
+                return false;
+            gain = 1.0f / peak;
+        }
+        const auto rampAt = [&](std::int64_t i) {
+            if (i < start || i >= start + length)
+                return 1.0f;
+            const float x = static_cast<float>(static_cast<double>(i - start) / static_cast<double>(std::max<std::int64_t>(1, length - 1)));
+            switch (op)
+            {
+            case Edit::Normalize: return gain;
+            case Edit::FadeIn: return x;
+            case Edit::FadeOut: return 1.0f - x;
+            default: return 1.0f;
+            }
+        };
+        const auto file = freeFile(dir, stem + (op == Edit::Normalize ? " NORM" : op == Edit::FadeIn ? " FADE IN" : " FADE OUT"));
+        const bool ok = writeWav(file, b->sampleRate, channels, b->frames, [&](std::int64_t at, int n, float* l, float* r) {
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = rampAt(at + i);
+                l[i] = b->ch[0][at + i] * g;
+                r[i] = b->ch[channels > 1 ? 1 : 0][at + i] * g;
+            }
+            return true;
+        });
+        if (! ok)
+        {
+            sh.toast("The edit could not be saved");
+            return false;
+        }
+        std::erase_if(takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
+        assignFile(scene, track, file, false, true, false, 0);
+        return true;
     }
 
     void frame()
@@ -388,6 +529,20 @@ void registerSampling(UiRouter& r, Shared& sh)
         std::erase_if(part->takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
         part->sh.toast("Saved to Recordings/");
         return true;
+    });
+    // EDIT (sampling.editList): a = track, b = scene. SAVE SELECTION: the name rides on the id, c = 1 SAVE & REPLACE.
+    r.addCommand("sampling.normalize", [part](const gui::UiCommand& c) {
+        return part->edit(c.b, c.a, SamplingPart::Edit::Normalize);
+    });
+    r.addCommand("sampling.fadeIn", [part](const gui::UiCommand& c) {
+        return part->edit(c.b, c.a, SamplingPart::Edit::FadeIn);
+    });
+    r.addCommand("sampling.fadeOut", [part](const gui::UiCommand& c) {
+        return part->edit(c.b, c.a, SamplingPart::Edit::FadeOut);
+    });
+    r.addCommand("sampling.saveSelection.", [part](const gui::UiCommand& c) {
+        const auto name = c.id.substr(std::string_view("sampling.saveSelection.").size());
+        return part->edit(c.b, c.a, SamplingPart::Edit::Save, name, c.c == 1);
     });
     r.addCommand("sampling.set", [part](const gui::UiCommand& c) {
         if (c.a < 0 || c.a >= gui::screens::kSamplingSettings)
