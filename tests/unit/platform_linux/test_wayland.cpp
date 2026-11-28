@@ -6,6 +6,7 @@
 #include "hal/Platform.h"
 #include "platform/linux/display/WaylandWindow.h"
 #include "platform/linux/input/WaylandInput.h"
+#include "unit/platform_linux/WaylandCompositor.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -76,62 +77,10 @@ TEST_CASE("wayland keys: the level-0 keysym of the key position, like the X11 wi
         CHECK(keyCodeForEvdevKey("fr", KEY_Q) == 'a');
 }
 
+using test_wayland::Compositor;
+
 namespace
 {
-// A compositor for the test: a private headless KWin, or the session's.
-struct Compositor
-{
-    std::optional<base::os::Child> kwin;
-    std::string socket; // empty: $WAYLAND_DISPLAY
-    bool ok = false;
-
-    Compositor()
-    {
-        const auto runtime = base::os::environment("XDG_RUNTIME_DIR");
-        // FREESP16_TEST_WAYLAND=session uses the session compositor even when KWin is installed.
-        const bool session = base::os::environment("FREESP16_TEST_WAYLAND").value_or("") == "session";
-        if (runtime && ! session && ::access("/usr/bin/kwin_wayland", X_OK) == 0)
-        {
-            const std::string name = "freesp16-test-" + std::to_string(base::os::processId());
-            auto child = base::os::Child::spawn("/usr/bin/kwin_wayland",
-                                                {"--virtual", "--socket", name, "--width", "1920", "--height", "1200"},
-                                                "/dev/null");
-            if (child)
-            {
-                kwin.emplace(std::move(child.value()));
-                const auto deadline = base::os::monotonicNs() + 10'000'000'000LL;
-                while (base::os::monotonicNs() < deadline && ! ok)
-                {
-                    int w = 0, h = 0;
-                    ok = std::filesystem::exists(*runtime + "/" + name) && waylandScreenSize(w, h, name);
-                    if (! ok)
-                        ::usleep(50'000);
-                }
-                if (ok)
-                {
-                    socket = name;
-                    return;
-                }
-                stop();
-            }
-        }
-        int w = 0, h = 0;
-        ok = base::os::environment("WAYLAND_DISPLAY").has_value() && waylandScreenSize(w, h);
-    }
-    ~Compositor() { stop(); }
-
-    void stop()
-    {
-        if (kwin)
-        {
-            ::kill(static_cast<pid_t>(kwin->pid()), SIGTERM);
-            if (! kwin->wait(5'000'000'000LL))
-                kwin->kill();
-            kwin.reset();
-        }
-    }
-};
-
 struct NoSeat final : WaylandSeatClient
 {
     int offered = 0;
@@ -170,7 +119,6 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
     }
 
     WaylandDisplay display(w, 1);
-    CHECK_FALSE(display.createSurface(hal::RenderBackend::Gles2)); // not yet: a clear refusal
     auto surface = display.createSurface(hal::RenderBackend::Soft);
     REQUIRE(surface);
     auto& s = *surface.value();

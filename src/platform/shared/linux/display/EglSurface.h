@@ -7,6 +7,8 @@
 #include "hal/Display.h"
 #include "platform/shared/linux/display/X11Window.h"
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 
 namespace platform::shared::linux_gl
@@ -24,6 +26,18 @@ inline constexpr GlDriver kVivanteX11 {"vivante-x11", "libGAL-x11.so", "libEGL-x
 // Creates the context and the window surface (vsync on). The context is current on the calling thread afterwards;
 // call makeCurrent() on the render thread before drawing.
 base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(linux_x11::X11Window& window, const GlDriver& driver);
+
+// Any native window (the Wayland window's wl_egl_window): the native display and window handles, the window size, and
+// whether the platform is Wayland (EGL_PLATFORM_WAYLAND_KHR display; swap interval 0, the caller paces the frames
+// with frame callbacks so a hidden window never blocks eglSwapBuffers).
+struct EglTarget
+{
+    void* nativeDisplay = nullptr;
+    std::uintptr_t nativeWindow = 0;
+    std::function<hal::Size()> size;
+    bool wayland = false;
+};
+base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(const EglTarget& target, const GlDriver& driver);
 
 // The flavour loaded in this process (nullptr before the first makeEglSurface).
 const char* loadedFlavour() noexcept;
