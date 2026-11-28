@@ -2,17 +2,21 @@
 //
 //   per device   Absent → Present → Opening → Running → Lost → Retiring → (Absent)
 //   reconcile    on every hal::AudioSystem change (changeCount) and every 2 s: list() → present / absent
-//   open         a wanted, present device: chooseEndpoint (rate first, one rate per attempt; a rate that failed twice
-//                in a row is skipped on the next attempt: a first failure is often the device not being ready),
-//                open, SecondaryBridge (seeded with the device's stored ppm), routing from the RoutingMatrix, start;
+//   open         a wanted, present device: chooseEndpoint (rate first, one rate per attempt; a rate that failed is
+//                skipped on the next attempt; at start-up only after it failed twice in a row, a first failure being
+//                often the device not ready yet), open, SecondaryBridge (seeded with the device's stored ppm), routing from the RoutingMatrix, start;
 //                then the bridge is published to the master's BridgeSet. Never more than one reconfiguration of the
 //                same device per 4 s (the AudioFuse needs that between rate changes).
-//   settle       nothing opens in the manager's first 3 s (at boot the app and a bus-powered interface are both
-//                still starting) nor in a device's first 2 s present (a plug-in is still enumerating).
-//   watchdog     a running device is closed and opened again (as a manual INTERNAL → interface switch would) when
-//                its thread runs no period for 2.5 s, or before it ever worked: its capture is still digital zero
-//                after 3 s (a device opened before it was ready streams zeros and plays nothing), or its bridge has
-//                not started after 8 s. At most twice in a row; a device that worked starts the count again.
+//   start-up     only for the devices wanted by the first setWanted() (the interface chosen when the app starts),
+//                opened within 10 s of the start: at boot the app and a bus-powered interface are both still starting,
+//                and an interface opened too early can stream without working.
+//     settle     they do not open in the manager's first 3 s;
+//     watchdog   a running one is closed and opened again (as a manual INTERNAL → interface switch would) when its
+//                thread runs no period for 5 s, or before it ever worked: its capture is still digital zero after 8 s
+//                (it streams zeros and plays nothing), or its bridge has not started after 15 s. At most twice; once
+//                it has worked (or the user chose another interface, or it was unplugged) it is an ordinary device.
+//   A device chosen later, or plugged in later, opens at once and is never reopened by the manager (it may take a
+//   few seconds to deliver audio; reopening it then only starts it over).
 //   lost         the device's lost() (or the bridge's stopped()): the bridge fades its inputs out on its own; the
 //                manager takes it out of the BridgeSet, waits two master periods (the master may still be inside it),
 //                then closes the PCM and frees the bridge (Retiring). The device's DRIFT is kept as the seed for a
@@ -110,11 +114,12 @@ public:
 
     static constexpr std::int64_t kHoldOffNs = 4'000'000'000;
     static constexpr std::int64_t kReconcileNs = 2'000'000'000;
-    static constexpr std::int64_t kStartupNs = 3'000'000'000;    // settle: from the manager's start
-    static constexpr std::int64_t kSettleNs = 2'000'000'000;     // settle: from a device's arrival
-    static constexpr std::int64_t kStallNs = 2'500'000'000;      // watchdog: no device period
-    static constexpr std::int64_t kSilentNs = 3'000'000'000;     // watchdog: capture still digital zero
-    static constexpr std::int64_t kNoStartNs = 8'000'000'000;    // watchdog: the bridge never started
+    // Start-up only (see above).
+    static constexpr std::int64_t kStartupNs = 3'000'000'000;        // settle: from the manager's start
+    static constexpr std::int64_t kStartupWindowNs = 10'000'000'000; // a first open later than this is not start-up
+    static constexpr std::int64_t kStallNs = 5'000'000'000;          // watchdog: no device period
+    static constexpr std::int64_t kSilentNs = 8'000'000'000;         // watchdog: capture still digital zero
+    static constexpr std::int64_t kNoStartNs = 15'000'000'000;       // watchdog: the bridge never started
     static constexpr int kMaxRestarts = 2;
 
 private:
@@ -127,8 +132,8 @@ private:
         bool attempted = false;
         double failedRate = 0.0;     // skipped on the next attempt (failed twice in a row)
         double lastFailedRate = 0.0; // the rate of the last failed attempt
-        std::int64_t presentSinceNs = 0;
-        // watchdog
+        // start-up watchdog
+        bool startup = false; // armed: opened as the start-up interface and not yet worked
         std::int64_t openedNs = 0, progressNs = 0;
         std::uint64_t periodsSeen = 0;
         bool worked = false; // streamed, with signal on its inputs and its bridge running
@@ -146,6 +151,8 @@ private:
     void beginRetire(Entry& e);
     void finishRetire(Entry& e);
     bool wanted(const std::string& id) const;
+    bool startupDevice(const std::string& id) const;
+    void leaveStartup(Entry& e, const std::string& id);
     bridge::BridgeRoute routeOf(const Entry& e) const;
 
     hal::AudioSystem& system_;
@@ -164,5 +171,7 @@ private:
     std::int64_t lastReconcileNs_ = 0;
     bool reconciled_ = false;
     std::int64_t startNs_ = 0;
+    bool wantedSet_ = false;
+    std::vector<std::string> startup_; // the devices wanted at start (until they worked, were dropped or unplugged)
 };
 } // namespace audio

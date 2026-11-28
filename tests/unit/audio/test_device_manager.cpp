@@ -1,9 +1,10 @@
-// audio/DeviceManager with a fake hal::AudioSystem and an injected clock: nothing opens while the manager or a plugged
-// device settles; plug → open at the preferred rate → Running in the master's BridgeSet; a failed open retries the
-// same rate once, then another, each after the 4 s hold-off; unplug → Lost → out of the BridgeSet → closed after two
-// master periods; re-plug seeded with the stored DRIFT; an unwanted device fades out and closes; hot-plug changes
-// reconcile at once, otherwise every 2 s; the watchdog reopens a device that does not stream, delivers only digital
-// zeros or does not start, at most twice in a row.
+// audio/DeviceManager with a fake hal::AudioSystem and an injected clock: the interface chosen at start waits the
+// start-up settle, one chosen or plugged in later opens at once; plug → open at the preferred rate → Running in the
+// master's BridgeSet; a failed open retries another rate (at start-up the same one once first) after the 4 s hold-off;
+// unplug → Lost → out of the BridgeSet → closed after two master periods; re-plug seeded with the stored DRIFT; an
+// unwanted device fades out and closes; hot-plug changes reconcile at once, otherwise every 2 s; the start-up watchdog
+// reopens the start-up interface when it does not stream, delivers only digital zeros or does not start, at most
+// twice, and never touches an interface chosen later.
 #include "audio/DeviceManager.h"
 
 #include <catch_amalgamated.hpp>
@@ -126,12 +127,10 @@ struct Rig
 
     // Past the manager's start-up settle (a device plugged now still waits its own 2 s).
     void boot() { now += DeviceManager::kStartupNs; }
-    // Plugs the interface and waits out its settle: it opens on the second poll.
+    // Plugs the interface; a wanted one opens on this poll (past the start-up settle).
     void plugSettled()
     {
         sys.plug();
-        mgr.poll();
-        now += DeviceManager::kSettleNs;
         mgr.poll();
     }
     // `seconds` of real time: the newest device thread runs its 128-frame periods (a sine on its inputs when `signal`,
@@ -198,11 +197,12 @@ struct Rig
 const std::string kFuse = "usb:AudioFuse|1c75:af02";
 } // namespace
 
-TEST_CASE("devices: nothing opens in the manager's first 3 s, nor in a plugged device's first 2 s", "[audio][devices]")
+TEST_CASE("devices: the start-up interface waits 3 s; one chosen or plugged in later opens at once",
+          "[audio][devices]")
 {
     Rig r;
-    r.mgr.setWanted({kFuse}, kFuse);
-    r.sys.plug(); // there at boot
+    r.mgr.setWanted({kFuse}, kFuse); // chosen when the app starts
+    r.sys.plug();                    // there at boot
     r.mgr.poll();
     CHECK(r.has(DeviceEvent::Kind::Connected));
     r.now += DeviceManager::kStartupNs - 1;
@@ -218,13 +218,19 @@ TEST_CASE("devices: nothing opens in the manager's first 3 s, nor in a plugged d
     r.masterPeriods(2);
     r.mgr.poll();
     CHECK(r.state() == DeviceState::Absent);
-    r.now += DeviceManager::kHoldOffNs; // the hold-off is over: only the plug-in's settle holds it now
-    r.sys.plug();
-    r.mgr.poll();
-    CHECK(r.sys.opens == 1);
-    r.now += DeviceManager::kSettleNs;
+    r.now += DeviceManager::kHoldOffNs;
+    r.sys.plug(); // plugged in again: opens at once
     r.mgr.poll();
     CHECK(r.sys.opens == 2);
+
+    Rig late; // INTERNAL at start, the interface chosen 1 s later: no settle
+    late.mgr.setWanted({}, "");
+    late.sys.plug();
+    late.mgr.poll();
+    late.now += 1'000'000'000;
+    late.mgr.setWanted({kFuse}, kFuse);
+    late.mgr.poll();
+    CHECK(late.sys.opens == 1);
 }
 
 TEST_CASE("devices: a wanted interface opens rate first and joins the master", "[audio][devices]")
@@ -271,6 +277,16 @@ TEST_CASE("devices: a failed open retries the same rate once, then another, afte
     REQUIRE(r.sys.opens == 3);
     CHECK(r.sys.openedRates[2] == 88200.0); // twice: one rate per attempt; the failed one is skipped once
     CHECK(r.state() == DeviceState::Running);
+
+    Rig late; // chosen after the start: a failed rate is skipped at once
+    late.mgr.setWanted({}, "");
+    late.mgr.setWanted({kFuse}, kFuse);
+    late.sys.failNext = {true};
+    late.plugSettled();
+    late.now += DeviceManager::kHoldOffNs;
+    late.mgr.poll();
+    REQUIRE(late.sys.opens == 2);
+    CHECK(late.sys.openedRates[1] == 88200.0);
 }
 
 TEST_CASE("devices: unplug retires the device after the master let go; re-plug is seeded", "[audio][devices]")
@@ -353,14 +369,14 @@ TEST_CASE("devices: the watchdog reopens an interface that delivers only zeros, 
     r.mgr.setUsbInputMask(0b11);
     r.plugSettled();
     r.mgr.takeEvents();
-    r.run(3.5, false); // zeros for 3 s
+    r.run(8.5, false); // zeros for 8 s
     CHECK(r.has(DeviceEvent::Kind::Restarting));
-    r.run(2.0, false); // retired, then reopened once the 4 s hold-off from the first open is over
+    r.run(1.0, false); // retired, then reopened (the 4 s hold-off from the first open is long over)
     CHECK(r.sys.opens == 2);
     CHECK(r.sys.alive == 1);
-    r.run(14.0, false); // still zeros: a second reopen (at 8 s), then it is left as it is
+    r.run(9.0, false); // still zeros: a second reopen, then it is left as it is
     CHECK(r.sys.opens == 3);
-    r.run(12.0, false);
+    r.run(20.0, false);
     CHECK(r.sys.opens == 3);
     CHECK(r.state() == DeviceState::Running);
 }
@@ -372,7 +388,7 @@ TEST_CASE("devices: the watchdog reopens a zero-only interface and it then works
     r.mgr.setWanted({kFuse}, kFuse);
     r.mgr.setUsbInputMask(0b11);
     r.plugSettled();
-    r.run(5.5, false); // reopened at 4 s
+    r.run(9.0, false); // reopened after 8 s
     REQUIRE(r.sys.opens == 2);
     r.mgr.takeEvents();
     r.run(12.0, true);
@@ -381,19 +397,48 @@ TEST_CASE("devices: the watchdog reopens a zero-only interface and it then works
     CHECK(r.mgr.status().front().bridge.state == audio::bridge::BridgeState::Running);
 }
 
-TEST_CASE("devices: the watchdog reopens an interface whose thread stops running periods", "[audio][devices]")
+TEST_CASE("devices: the watchdog reopens a start-up interface whose thread runs no period", "[audio][devices]")
 {
     Rig r;
     r.boot();
     r.mgr.setWanted({kFuse}, kFuse);
     r.plugSettled();
-    r.run(5.0);
+    r.run(0.05);
     r.mgr.takeEvents();
-    r.run(2.0, true, false); // < 2.5 s without a period: nothing yet
+    r.run(4.5, true, false); // < 5 s without a period: nothing yet
     CHECK_FALSE(r.has(DeviceEvent::Kind::Restarting));
     r.run(1.0, true, false);
     CHECK(r.has(DeviceEvent::Kind::Restarting));
     r.run(5.0);
     CHECK(r.sys.opens == 2);
     CHECK(r.state() == DeviceState::Running);
+}
+
+TEST_CASE("devices: an interface chosen after the start, or plugged in late, is never reopened", "[audio][devices]")
+{
+    // Switched to from INTERNAL it may take a while to deliver audio, and works: a reopen would only start it over.
+    Rig r;
+    r.mgr.setWanted({}, "");
+    r.sys.plug();
+    r.mgr.poll();
+    r.now += 5'000'000'000;
+    r.mgr.setWanted({kFuse}, kFuse);
+    r.mgr.setUsbInputMask(0b11);
+    r.mgr.poll();
+    r.mgr.takeEvents();
+    r.run(25.0, false);
+    CHECK(r.sys.opens == 1);
+    CHECK_FALSE(r.has(DeviceEvent::Kind::Restarting));
+
+    Rig late; // the start-up interface, plugged in 12 s after the start
+    late.mgr.setWanted({kFuse}, kFuse);
+    late.mgr.setUsbInputMask(0b11);
+    late.mgr.poll();
+    late.now += 12'000'000'000;
+    late.plugSettled();
+    REQUIRE(late.sys.opens == 1);
+    late.mgr.takeEvents();
+    late.run(25.0, false);
+    CHECK(late.sys.opens == 1);
+    CHECK_FALSE(late.has(DeviceEvent::Kind::Restarting));
 }

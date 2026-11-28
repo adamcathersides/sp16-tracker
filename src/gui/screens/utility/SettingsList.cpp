@@ -687,6 +687,8 @@ public:
             if (! editingHere && ! value.empty())
                 dl.text(kValueX, y + h / 2, Align::Left, TextStyleId::Body,
                         m.disabled ? p.text3 : (m.focused ? p.text1 : p.text2), value);
+            if (! head && experimental(row, editingHere ? editValue_ : currentValue(row)))
+                dl.text(kX + kW - 24, y + h / 2, Align::Right, TextStyleId::Caption, p.warn, "EXPERIMENTAL");
             if (row.track > 0)
                 dl.fill({kX + 24, y + 12, 4, 20}, theme::trackColour(row.track), 2);
             y += h;
@@ -759,6 +761,22 @@ private:
 
     const UtilityView* view() const { return host_ != nullptr ? host_->viewAs<UtilityView>(kUtilityView) : nullptr; }
     ParamSource& values() const { return host_->values(); }
+    // The EXPERIMENTAL tag (v2) at the right of the value, in the warning colour, also while the value is edited:
+    // SYNC SOURCE SELECT on AUDIO IN, an external AUDIO INTERFACE, HYBRID on.
+    bool experimental(const SettingsRow& row, float v) const
+    {
+        if (row.kind != SettingsRow::Kind::Value)
+            return false;
+        const int o = static_cast<int>(std::lround(v));
+        switch (row.bind.store)
+        {
+        case Binding::Store::Sync:
+            return o >= 0 && o < static_cast<int>(syncPorts_.size()) &&
+                   syncPorts_[static_cast<std::size_t>(o)] == kSyncAudioIn;
+        case Binding::Store::Interface: return o != 0;
+        default: return o != 0 && row.bind.key == "audio.hybrid";
+        }
+    }
     // AUDIO IN SOURCE's code (L+R summed is not offered to an input tap: LINE IN).
     int audioInSource() const
     {

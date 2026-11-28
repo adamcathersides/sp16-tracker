@@ -272,3 +272,36 @@ TEST_CASE("snapshot.utility: PITCH RANGE steps the ribbon's symmetric range", "[
     CHECK(fx.values.get("ribbon.pitchTop", 0) == 400);
     CHECK(fx.values.get("ribbon.pitchBottom", 0) == -400);
 }
+
+TEST_CASE("snapshot.utility: EXPERIMENTAL tags AUDIO IN sync, an external AUDIO INTERFACE and HYBRID on", "[snapshot]")
+{
+    namespace u = gui::screens::utility;
+    const auto tags = [](snapshot::ShellFixture& fx) {
+        int n = 0;
+        const auto& dl = fx.settle();
+        for (const auto& c : dl.commands())
+            if (c.op == gui::DrawCmd::Op::Text && dl.textOf(c) == "EXPERIMENTAL")
+                ++n;
+        return n;
+    };
+    u::forgetUtilityFocus();
+    snapshot::ShellFixture fx;
+    u::UtilityView view;
+    view.interfaces = {{"Scarlett 8i6 USB", "usb:Scarlett 8i6 USB|1235:8213", "", true}};
+    fx.views[std::string(u::kUtilityView)] = &view;
+    REQUIRE(fx.shell->open("utility.audioDevice"));
+    CHECK(tags(fx) == 0); // INTERNAL, HYBRID off
+    view.interfaceKey = view.interfaces[0].key;
+    CHECK(tags(fx) == 1);
+    fx.values.set("audio.hybrid", 0, 1);
+    CHECK(tags(fx) == 2);
+    view.interfaceKey.clear();
+    CHECK(tags(fx) == 1); // HYBRID alone
+
+    REQUIRE(fx.shell->open("utility.sync"));
+    CHECK(tags(fx) == 0); // INTERNAL
+    fx.values.set("midi.syncSource", 0, 3); // AUDIO IN
+    CHECK(tags(fx) == 1);
+    fx.values.set("midi.syncSource", 0, 2); // PRO DJ LINK
+    CHECK(tags(fx) == 0);
+}

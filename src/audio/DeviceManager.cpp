@@ -24,6 +24,16 @@ DeviceManager::~DeviceManager()
 
 void DeviceManager::setWanted(std::vector<std::string> ids, std::string current)
 {
+    // The first call names the start-up devices; any other choice afterwards is the user's: no start-up handling.
+    if (! wantedSet_)
+        startup_ = ids;
+    else if (ids != wanted_)
+    {
+        startup_.clear();
+        for (auto& [id, e] : devices_)
+            e.startup = false;
+    }
+    wantedSet_ = true;
     wanted_ = std::move(ids);
     const bool currentChanged = current != current_;
     current_ = std::move(current);
@@ -46,6 +56,17 @@ void DeviceManager::setUsbInputMask(std::uint64_t mask)
 bool DeviceManager::wanted(const std::string& id) const
 {
     return std::find(wanted_.begin(), wanted_.end(), id) != wanted_.end();
+}
+
+bool DeviceManager::startupDevice(const std::string& id) const
+{
+    return std::find(startup_.begin(), startup_.end(), id) != startup_.end();
+}
+
+void DeviceManager::leaveStartup(Entry& e, const std::string& id)
+{
+    e.startup = false;
+    std::erase(startup_, id);
 }
 
 bridge::BridgeRoute DeviceManager::routeOf(const Entry& e) const
@@ -73,7 +94,6 @@ void DeviceManager::reconcile(std::int64_t now)
         {
             e.state = DeviceState::Present;
             e.failedRate = e.lastFailedRate = 0.0;
-            e.presentSinceNs = now;
             e.restarts = 0;
             events_.push_back({DeviceEvent::Kind::Connected, e.info.id, {}});
         }
@@ -81,6 +101,7 @@ void DeviceManager::reconcile(std::int64_t now)
     for (auto& [id, e] : devices_)
         if (! e.present && (e.state == DeviceState::Present || e.state == DeviceState::Opening))
         {
+            leaveStartup(e, id); // plugged in again later: an ordinary device
             e.state = DeviceState::Absent;
             events_.push_back({DeviceEvent::Kind::Disconnected, id, {}});
         }
@@ -155,6 +176,8 @@ void DeviceManager::tryOpen(Entry& e, std::int64_t now)
     e.openedNs = e.progressNs = now;
     e.periodsSeen = 0;
     e.worked = false;
+    if (! e.startup) // a reopen keeps it armed
+        e.startup = startupDevice(e.info.id) && now - startNs_ <= kStartupWindowNs;
     char text[96];
     std::snprintf(text, sizeof text, "%.0f Hz, %d x %d frames, in %d, out %d", f.rate, f.periodFrames, f.periods,
                   f.inputChannels, f.outputChannels);
@@ -163,8 +186,8 @@ void DeviceManager::tryOpen(Entry& e, std::int64_t now)
 
 void DeviceManager::failedAt(Entry& e, double rate)
 {
-    // Twice in a row at one rate: the device refuses it, try another next time. Once: it may not have been ready.
-    e.failedRate = rate == e.lastFailedRate ? rate : 0.0;
+    // The rate is skipped next time. At start-up only after twice in a row: once, the device may not have been ready.
+    e.failedRate = ! startupDevice(e.info.id) || rate == e.lastFailedRate ? rate : 0.0;
     e.lastFailedRate = rate;
 }
 
@@ -178,18 +201,20 @@ void DeviceManager::watch(Entry& e, std::int64_t now)
     }
     const bool capture = e.device->format().inputChannels > 0;
     if (! e.worked && e.periodsSeen > 0 && (! capture || (st.heardSignal && st.state == bridge::BridgeState::Running)))
-    {
         e.worked = true;
-        e.restarts = 0;
-    }
-    if (e.restarts >= kMaxRestarts)
+    if (! e.startup)
         return;
+    if (e.worked || e.restarts >= kMaxRestarts)
+    {
+        leaveStartup(e, e.info.id); // from now on an ordinary device
+        return;
+    }
     const char* why = nullptr;
     if (now - e.progressNs > kStallNs)
         why = "the device does not stream";
-    else if (! e.worked && capture && ! st.heardSignal && now - e.openedNs > kSilentNs)
+    else if (capture && ! st.heardSignal && now - e.openedNs > kSilentNs)
         why = "its inputs deliver nothing";
-    else if (! e.worked && now - e.openedNs > kNoStartNs)
+    else if (now - e.openedNs > kNoStartNs)
         why = "it did not start";
     if (why == nullptr)
         return;
@@ -236,13 +261,15 @@ void DeviceManager::poll()
             case DeviceState::Absent: break;
             case DeviceState::Present:
             case DeviceState::Opening:
-                // Settle: not while the app (at boot, a bus-powered interface too) or a just-plugged device starts.
-                if (e.present && wanted(id) && now - startNs_ >= kStartupNs && now - e.presentSinceNs >= kSettleNs)
+                // Start-up settle: the interface chosen at start not while the app (and a bus-powered interface)
+                // still starts; any other at once.
+                if (e.present && wanted(id) && (! startupDevice(id) || now - startNs_ >= kStartupNs))
                     tryOpen(e, now);
                 break;
             case DeviceState::Running:
                 if (e.device->lost() || e.bridge->lost() || ! e.present)
                 {
+                    leaveStartup(e, id);
                     e.bridge->markLost();
                     e.state = DeviceState::Lost;
                     e.lastAttemptNs = now; // a re-plug waits out the hold-off too
