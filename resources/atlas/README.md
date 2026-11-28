@@ -12,10 +12,14 @@ Format: v1's atlas cache format 3 (magic `SXATLAS`, endianness tag, builder key,
 the direct table U+0020…U+017F and the sorted symbols of `src/gui/render/Charset.h`, the pixels, an FNV-1a 64
 checksum).
 
-Provenance: written by v1's builder (`ui::GlyphAtlas::build`, JUCE on FreeType) from the font subsets in
-`resources/fonts/` (Inter 4.1, OFL 1.1; DejaVu Sans 2.37 symbol subset, Bitstream Vera terms; licences there), with
-`tools/v1-capture` against `feat/external-audio-interface` e971b41, so v2's text is pixel-identical to v1's
-(`tests/unit/gui/test_render_parity.cpp`). These files are font renderings under the same licences as the fonts.
+Provenance: written by `tools/gen_atlas.py` (Python 3 and Pillow, FreeType underneath) from the text styles of
+`resources/design/tokens.json` (`font.style`) and the font subsets in `resources/fonts/` (Inter 4.1, OFL 1.1; DejaVu
+Sans 2.37 symbol subset, Bitstream Vera terms; licences there). The script follows v1's JUCE builder (one Inter face per
+weight, the symbol font for what Inter lacks, unhinted advances plus tracking, emulated tabular digits, a 1 px margin,
+shelf packing) and rasterises each glyph 8× supersampled; with v1's styles it reproduces v1's metrics and advances, and
+its glyphs differ from v1's by at most a pixel of anti-aliasing. These files are font renderings under the same licences
+as the fonts.
 
-Changing a font, a token text style or the charset means rebuilding these files (and the parity references). A
-JUCE-free `tools/gen_atlas` (plan §3.3) will replace the v1 builder; its first output becomes the new reference.
+Changing a font, a token text style or the charset means running `tools/gen_atlas.py` again and committing both files;
+the unit's build embeds the 0.625 one. v1's own atlases stay in `tests/fixtures/atlas-v1/` for the renderer's pixel
+parity test.

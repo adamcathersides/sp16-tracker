@@ -19,21 +19,24 @@ float textW(const UiContext& ctx, TextStyleId s, std::string_view t)
     return ctx.measure ? ctx.measure(s, t) : 8.0f * static_cast<float>(t.size());
 }
 
-// A header badge 22 tall at y + 13 (mock.py badge()); w = 0 sizes it to the text + 16. Returns the next x.
+// A header badge 28 tall at y + 12, its text in Label (Caption when Label overflows); w = 0 sizes it to the text + 16.
+// Returns the next x.
 float badge(DrawList& dl, const UiContext& ctx, float x, float y, std::string_view text, std::uint32_t fill,
             std::uint32_t ink, float w)
 {
+    const auto style = w > 0 ? fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, text, w - 8)
+                             : TextStyleId::Label;
     if (w <= 0)
-        w = textW(ctx, TextStyleId::Caption, text) + 16;
-    dl.fill({x, y + 13, w, 22}, fill, tk::radiusXs);
-    dl.text(x + w / 2, y + 25, Align::Centre, TextStyleId::Caption, ink, text);
+        w = textW(ctx, style, text) + 16;
+    dl.fill({x, y + 12, w, 28}, fill, tk::radiusXs);
+    dl.text(x + w / 2, y + 26, Align::Centre, style, ink, text);
     return x + w + 6;
 }
 } // namespace
 
 int TrackTile::levelSegments(float db) noexcept
 {
-    return db <= -48 ? 0 : std::min(5, 1 + static_cast<int>((db + 48.0f) / 10.0f));
+    return db <= -48 ? 0 : std::min(kLevelSegments, 1 + static_cast<int>((db + 48.0f) / 5.0f));
 }
 
 std::string_view TrackTile::middleTruncate(std::string_view name, float maxW, TextStyleId style,
@@ -79,31 +82,37 @@ void TrackTile::draw(DrawList& dl, const UiContext& ctx, RectF b, const TrackTil
 
     char number[4];
     std::snprintf(number, sizeof number, "%d", m.track);
-    dl.fill({b.x + 12, b.y + 12, 32, 24}, s.hasContent ? colour : theme::trackColour(colourIndex, true), tk::radiusXs);
-    dl.text(b.x + 28, b.y + 25, Align::Centre, TextStyleId::Label, s.hasContent ? p.onAccent : p.text1, number);
+    dl.fill({b.x + 12, b.y + 12, 36, 28}, s.hasContent ? colour : theme::trackColour(colourIndex, true), tk::radiusXs);
+    dl.text(b.x + 30, b.y + 26, Align::Centre, TextStyleId::Label, s.hasContent ? p.onAccent : p.text1, number);
 
+    // The mini level: a vertical bar of 10 segments along the right edge (lit from the bottom), so the header badges
+    // and the name keep the tile's width.
+    const float meterX = b.x + b.w - 20;
     if (setting)
     {
         const auto ink = s.hasContent ? p.text2 : p.text3;
-        float x = badge(dl, ctx, b.x + 52, b.y, m.velBadge, p.surface1, ink, 72);
+        float x = badge(dl, ctx, b.x + 54, b.y, m.velBadge, p.surface1, ink, 72);
         x = badge(dl, ctx, x, b.y, m.chokeBadge, p.surface1, ink, 80);
         badge(dl, ctx, x, b.y, m.colourBadge, colour, p.onAccent, 48);
     }
     else if (! s.hasContent)
-        badge(dl, ctx, b.x + 52, b.y, "SMPL", p.surface1, p.text3, 0);
+        badge(dl, ctx, b.x + 54, b.y, "SMPL", p.surface1, p.text3, 0);
     else
     {
-        float x = badge(dl, ctx, b.x + 52, b.y, s.typeBadge, p.surface3, p.text1, 0);
+        float x = badge(dl, ctx, b.x + 54, b.y, s.typeBadge, p.surface3, p.text1, 0);
         if (s.typeBadge == "SMPL")
         {
             x = badge(dl, ctx, x, b.y, s.stretchBadge, p.surface1, p.text2, 0);
-            badge(dl, ctx, x, b.y, s.loopGlyph, p.surface1, colour, 32);
+            x = badge(dl, ctx, x, b.y, s.loopGlyph, p.surface1, colour, 32);
         }
-        if (s.missing) // UID-504
-            glyph::draw(dl, glyph::Kind::Caution, b.x + 206, b.y + 16, tk::sizeIconS, p.warn);
+        if (s.missing && x + tk::sizeIconS <= meterX - 4) // UID-504
+            glyph::draw(dl, glyph::Kind::Caution, x, b.y + 18, tk::sizeIconS, p.warn);
         const int segs = levelSegments(m.levelDb);
-        for (int k = 0; k < 5; ++k)
-            dl.fill({b.x + 232 + 8.0f * static_cast<float>(k), b.y + 19, 5, 10}, k < segs ? colour : p.surface3, 1);
+        constexpr float segGap = 2;
+        const float segH = (b.h - 24 - segGap * (kLevelSegments - 1)) / kLevelSegments;
+        for (int k = 0; k < kLevelSegments; ++k)
+            dl.fill({meterX, b.y + b.h - 12 - segH - (segH + segGap) * static_cast<float>(k), 8, segH},
+                    k < segs ? colour : p.surface3, 1);
     }
 
     if (m.loading >= 0) // UI-410: a 4 lpx accent progress bar instead of the name
@@ -115,17 +124,17 @@ void TrackTile::draw(DrawList& dl, const UiContext& ctx, RectF b, const TrackTil
     else if (s.hasContent && ! s.name.empty())
     {
         // sampling.md "Take ready (unsaved)": an UNSAVED TAKE badge at the right of the name row until it is saved.
-        float nameW = b.w - 32;
+        float nameW = (setting ? b.w - 16 : meterX - b.x - 8) - 16;
         if (s.unsavedTake)
         {
             constexpr std::string_view kUnsaved = "UNSAVED TAKE";
             const float w = textW(ctx, TextStyleId::Caption, kUnsaved) + 16;
-            badge(dl, ctx, b.x + b.w - 16 - w, b.y + 45, kUnsaved, p.surface1, p.warn, w);
+            badge(dl, ctx, b.x + 16 + nameW - w, b.y + 45, kUnsaved, p.surface1, p.warn, w);
             nameW -= w + 8;
         }
         char buf[96];
-        const auto name = middleTruncate(s.name, nameW, TextStyleId::BodyStrong, ctx.measure, buf, sizeof buf);
-        dl.text(b.x + 16, b.y + 70, Align::Left, TextStyleId::BodyStrong, s.missing ? p.text3 : p.text1, name);
+        const auto name = middleTruncate(s.name, nameW, TextStyleId::Title, ctx.measure, buf, sizeof buf);
+        dl.text(b.x + 16, b.y + 72, Align::Left, TextStyleId::Title, s.missing ? p.text3 : p.text1, name);
     }
 
     // One thin outline inside the tile (1 device px at x0.625, as on MIXER): the track colour when

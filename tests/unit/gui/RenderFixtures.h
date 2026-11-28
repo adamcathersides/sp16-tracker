@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rendertest
@@ -22,6 +23,11 @@ namespace rendertest
 inline std::string atlasDir()
 {
     return std::string(APP_SOURCE_DIR) + "/resources/atlas";
+}
+// v1's atlases (tests/fixtures/atlas-v1): the text the renderer parity hashes were captured with.
+inline std::string v1AtlasDir()
+{
+    return std::string(APP_SOURCE_DIR) + "/tests/fixtures/atlas-v1";
 }
 
 // The reference frame of the renderer contract: background, rounded fills and outlines of
@@ -105,19 +111,25 @@ inline Compare compare(const std::vector<std::uint32_t>& a, const std::vector<st
     return c;
 }
 
-// The offline atlas of resources/atlas at `scale` (loaded once per scale; REQUIREs that it loads).
-inline const gui::GlyphAtlas& atlas(float scale)
+// The offline atlas of `dir` at `scale` (loaded once per directory and scale; REQUIREs that it loads).
+inline const gui::GlyphAtlas& atlas(float scale, const std::string& dir)
 {
-    static std::map<float, std::unique_ptr<gui::GlyphAtlas>> cache;
-    auto& a = cache[scale];
+    static std::map<std::pair<std::string, float>, std::unique_ptr<gui::GlyphAtlas>> cache;
+    auto& a = cache[{dir, scale}];
     if (! a)
     {
         a = std::make_unique<gui::GlyphAtlas>();
         std::string error;
         INFO(error);
-        REQUIRE(a->loadFrom(atlasDir(), scale, error));
+        REQUIRE(a->loadFrom(dir, scale, error));
     }
     return *a;
+}
+// The same from resources/atlas.
+inline const gui::GlyphAtlas& atlas(float scale)
+{
+    static const std::string dir = atlasDir();
+    return atlas(scale, dir);
 }
 
 inline std::vector<std::uint32_t> rgbOnly(std::vector<std::uint32_t> px)

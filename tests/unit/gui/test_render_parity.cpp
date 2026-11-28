@@ -1,9 +1,9 @@
 // v1 pixel parity of the software renderer (plan §12.1: the GUI's acceptance is pixel identity with v1): the reference
-// DrawList (RenderFixtures.h, every op, radius, stroke, alpha, text style and symbol, fractional edges, shapes past
-// the canvas edge) drawn by v2's soft backend with the offline atlas gives exactly v1's pixels at the panel size
-// (800 × 480, scale 0.625) and the canvas size (1280 × 768, scale 1), with damage tracking off, on (a full frame) and
-// as a partial redraw over the previous variant. The reference hashes are FNV-1a 64 of the 0x00RRGGBB pixels v1's
-// soft renderer drew (feat/external-audio-interface e971b41, tools/v1-capture). Every backend, NEON included
+// DrawList (RenderFixtures.h, every op, radius, stroke, alpha, text style and symbol, fractional edges, shapes past the
+// canvas edge) drawn by v2's soft backend with v1's atlas (tests/fixtures/atlas-v1) gives exactly v1's pixels at the
+// panel size (800 × 480, scale 0.625) and the canvas size (1280 × 768, scale 1), with damage tracking off, on (a full
+// frame) and as a partial redraw over the previous variant. The reference hashes are FNV-1a 64 of the 0x00RRGGBB pixels
+// v1's soft renderer drew (feat/external-audio-interface e971b41, tools/v1-capture). Every backend, NEON included
 // (tools/armel-check.sh), must reproduce them.
 #include "unit/gui/RenderFixtures.h"
 
@@ -48,11 +48,12 @@ constexpr Reference kV1[] = {
 
 TEST_CASE("render parity: the soft backend draws v1's pixels of the reference list", "[render][parity]")
 {
+    const std::string v1Dir = rendertest::v1AtlasDir();
     for (const auto& ref : kV1)
         for (int mode = 0; mode < 3; ++mode) // 0 full redraw, 1 damage tracking (first frame), 2 partial over v0
         {
             INFO(ref.w << "x" << ref.h << " variant " << ref.variant << " mode " << mode);
-            const auto& atlas = rendertest::atlas(gui::CanvasTransform::fit(ref.w, ref.h).scale);
+            const auto& atlas = rendertest::atlas(gui::CanvasTransform::fit(ref.w, ref.h).scale, v1Dir);
             auto r = gui::makeCpuRenderer(gui::makeSoftRasterizer(atlas), gui::makeMemoryPresenter(ref.w, ref.h),
                                           &atlas);
             r->setDamageTracking(mode != 0);

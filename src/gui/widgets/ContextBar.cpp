@@ -3,6 +3,7 @@
 #include "gui/core/Layout.h"
 #include "gui/theme/Draw.h"
 #include "gui/theme/Glyphs.h"
+#include "gui/widgets/TrackTile.h"
 
 #include <cstdio>
 
@@ -28,8 +29,9 @@ void selectedBar(DrawList& dl, const tk::Palette& p, const RectF& r)
     dl.fill({r.x + tk::space[4], r.y, r.w - 2 * tk::space[4], 3}, p.accent, 1); // 2–3 lpx accent top bar
 }
 
-void splitItem(DrawList& dl, const tk::Palette& p, const RectF& r, std::string_view capA, std::string_view valA,
-               std::string_view capB, std::string_view valB, bool selected, bool dim, int pressedHalf)
+void splitItem(DrawList& dl, const tk::Palette& p, const TextMeasure& m, const RectF& r, std::string_view capA,
+               std::string_view valA, std::string_view capB, std::string_view valB, bool selected, bool dim,
+               int pressedHalf)
 {
     dl.fill(r, itemFill(p, selected, pressedHalf >= 0), tk::radiusM);
     if (selected)
@@ -39,19 +41,21 @@ void splitItem(DrawList& dl, const tk::Palette& p, const RectF& r, std::string_v
     for (int i = 0; i < 2; ++i)
     {
         const float cx = r.x + r.w / 4 + r.w / 2 * static_cast<float>(i);
-        dl.text(cx, L::captionY, Align::Centre, TextStyleId::Caption, cap, i == 0 ? capA : capB);
-        dl.text(cx, L::valueY, Align::Centre, TextStyleId::Value, val, i == 0 ? valA : valB);
+        const auto v = i == 0 ? valA : valB;
+        dl.text(cx, L::captionY, Align::Centre, TextStyleId::Label, cap, i == 0 ? capA : capB);
+        dl.text(cx, L::valueY, Align::Centre, fitStyle(m, {TextStyleId::ValueL, TextStyleId::Value}, v, r.w / 2 - 12),
+                val, v);
     }
 }
 
-// A caption badge (surface-3, radius 4, 22 tall) right-aligned to `right`; returns its left edge.
+// A label badge (surface-3, radius 4, 26 tall) right-aligned to `right`; returns its left edge.
 float badgeLeft(DrawList& dl, const tk::Palette& p, const TextMeasure& m, float right, float y, std::string_view text,
                 std::uint32_t ink, bool glyph)
 {
-    const float w = glyph ? 28.0f : (m ? m(TextStyleId::Caption, text) : 8.0f * static_cast<float>(text.size())) + 16;
+    const float w = glyph ? 28.0f : (m ? m(TextStyleId::Label, text) : 9.0f * static_cast<float>(text.size())) + 16;
     const float x = right - w;
-    dl.fill({x, y, w, 22}, p.surface3, tk::radiusXs);
-    dl.text(x + w / 2, y + 12, Align::Centre, TextStyleId::Caption, ink, text);
+    dl.fill({x, y, w, 26}, p.surface3, tk::radiusXs);
+    dl.text(x + w / 2, y + 13, Align::Centre, TextStyleId::Label, ink, text);
     return x;
 }
 } // namespace
@@ -75,12 +79,17 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
     else
         glyph::draw(dl, glyph::Kind::Project, L::slotA.x + 40, L::slotA.y + 22, tk::sizeIcon, p.text1);
 
-    splitItem(dl, p, L::slotB, "BPM", m.bpm, "QUANTIZE", m.quantize, false, false,
+    splitItem(dl, p, ctx.measure, L::slotB, "BPM", m.bpm, "QUANTIZE", m.quantize, false, false,
               m.pressed == Bpm || m.pressed == Quantize ? 0 : -1);
-    splitItem(dl, p, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
+    splitItem(dl, p, ctx.measure, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
               m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
-    dl.text(L::readoutX, L::captionY, Align::Left, TextStyleId::Caption, p.text2, "BAR:BEAT:STEP");
-    dl.text(L::readoutX, L::valueY, Align::Left, TextStyleId::Value, m.playing ? p.play : p.text1, m.position);
+    const float readoutW = L::slotD.x + L::slotD.w - L::readoutX;
+    dl.text(L::readoutX, L::captionY, Align::Left,
+            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, "BAR:BEAT:STEP", readoutW), p.text2,
+            "BAR:BEAT:STEP");
+    dl.text(L::readoutX, L::valueY, Align::Left,
+            fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, m.position, readoutW),
+            m.playing ? p.play : p.text1, m.position);
 
     switch (m.kind)
     {
@@ -97,8 +106,9 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
             if (sel)
                 selectedBar(dl, p, r);
             glyph::draw(dl, icons[i], r.x + 40, r.y + 12, tk::sizeIcon, sel ? p.accent : p.text1);
-            dl.text(r.x + r.w / 2, r.y + 56, Align::Centre, TextStyleId::Caption, sel ? p.accent : p.text2,
-                    captions[i]);
+            dl.text(r.x + r.w / 2, r.y + 54, Align::Centre,
+                    fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, captions[i], r.w - 8),
+                    sel ? p.accent : p.text1, captions[i]);
         }
         break;
     }
@@ -119,23 +129,28 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
             glyph::draw(dl, glyph::Kind::Caution, nameX, r.y + 28, tk::sizeIconS, p.warn);
             nameX += 24;
         }
-        dl.text(nameX, r.y + 36, Align::Left, TextStyleId::Title, m.trackName.empty() ? p.text3 : p.text1,
-                m.trackName.empty() ? std::string_view("No sample") : m.trackName);
         float right = r.x + r.w - 16;
         if (! m.loopGlyph.empty())
-            right = badgeLeft(dl, p, ctx.measure, right, r.y + 25, m.loopGlyph, colour, true) - 6;
+            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.loopGlyph, colour, true) - 6;
         if (! m.stretchBadge.empty())
-            right = badgeLeft(dl, p, ctx.measure, right, r.y + 25, m.stretchBadge, p.text2, false) - 6;
+            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.stretchBadge, p.text2, false) - 6;
         if (! m.typeBadge.empty())
-            badgeLeft(dl, p, ctx.measure, right, r.y + 25, m.typeBadge, p.text2, false);
+            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.typeBadge, p.text2, false) - 6;
+        char buf[96];
+        const auto name = TrackTile::middleTruncate(m.trackName.empty() ? std::string_view("No sample") : m.trackName,
+                                                    right - 8 - nameX, TextStyleId::Title, ctx.measure, buf,
+                                                    sizeof buf);
+        dl.text(nameX, r.y + 36, Align::Left, TextStyleId::Title, m.trackName.empty() ? p.text3 : p.text1, name);
         break;
     }
     case ContextBarKind::TrackTypeBypass:
     {
         const auto& t = L::trackTypeBox;
         dl.fill(t, m.pressed == TrackType ? p.surface3 : p.surface2, tk::radiusM);
-        dl.text(t.x + t.w / 2, L::captionY, Align::Centre, TextStyleId::Caption, p.text2, "TRACK TYPE");
-        dl.text(t.x + t.w / 2, L::valueY, Align::Centre, TextStyleId::ValueS, p.text1, m.trackType);
+        dl.text(t.x + t.w / 2, L::captionY, Align::Centre, TextStyleId::Label, p.text2, "TRACK TYPE");
+        dl.text(t.x + t.w / 2, L::valueY, Align::Centre,
+                fitStyle(ctx.measure, {TextStyleId::Value, TextStyleId::ValueS}, m.trackType, t.w - 16), p.text1,
+                m.trackType);
         // BYPASS: a Toggle-styled item, warn LED bar when active (a bypassed track is a caution state).
         const auto& b = L::bypassBox;
         dl.fill(b, m.pressed == Bypass ? p.surface3 : p.surface2, tk::radiusS);

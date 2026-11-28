@@ -42,7 +42,9 @@ void KnobStrip::build(DrawList& dl, const UiContext& ctx) const
         const int n = std::snprintf(tab, sizeof tab, "STEP %d", model_.stepHeld);
         label = std::string_view(tab, static_cast<std::size_t>(n > 0 ? n : 0));
     }
-    dl.text(tk::space[4], L::stripY + 13, Align::Left, TextStyleId::Caption, step ? p.onAccent : p.text2, label);
+    dl.text(tk::space[4], L::stripY + 13, Align::Left,
+            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, label, L::tabTopW - 2 * tk::space[4]),
+            step ? p.onAccent : p.text1, label);
 
     for (int n = 1; n < base::kKnobs; ++n)
         if (model_.groupMask & (1u << n))

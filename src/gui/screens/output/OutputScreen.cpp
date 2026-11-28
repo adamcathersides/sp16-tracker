@@ -230,7 +230,7 @@ private:
         static constexpr std::string_view lines[] = {"Send and master", "FX process the", "master only.",
                                                      "Direct outputs", "are dry."};
         for (int i = 0; i < 5; ++i)
-            dl.text(28, 285 + 18.0f * static_cast<float>(i), Align::Left, TextStyleId::Body, p.text2, lines[i]);
+            dl.text(28, 285 + 18.0f * static_cast<float>(i), Align::Left, TextStyleId::Caption, p.text2, lines[i]);
     }
 
     // The HEADPHONES meter shows the master feed (no headphone level is published) with the headphone level's fader

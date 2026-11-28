@@ -52,9 +52,9 @@ public:
     // the last bar.
     static void drawBars(DrawList&, const UiContext&, float x, float top, float bottom, float pitch, const MeterModel&);
     // The compact bus pair right of the MIXER / OUTPUT SETTING strips (template rail+content+meters2, its meter and
-    // meter2 columns): two 48-wide columns at kBusX and kBusX + kBusPitch, captions at y 160 and the bars centred under
-    // them over y 184–600 with the fader marker across the bars — bars only, no dB scale (hardware feedback: the
-    // room goes to the strips).
+    // meter2 columns): two 48-wide columns at kBusX and kBusX + kBusPitch, captions at y 160 (156 / 174 when too wide
+    // for one line) and the bars centred under them over y 184–600 with the fader marker across the bars — bars only,
+    // no dB scale (hardware feedback: the room goes to the strips).
     static constexpr float kBusX = 1168, kBusPitch = 48, kBusW = 48;
     static constexpr float kBusTop = 184, kBusBottom = 600;
     static void drawBusPair(DrawList&, const UiContext&, std::string_view leftCaption, const MeterModel& left,

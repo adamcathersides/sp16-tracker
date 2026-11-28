@@ -25,8 +25,8 @@ namespace gui::popups
 namespace
 {
 // Popup-relative geometry of the mockup (_tools/screens/effects.py select_fx, popup at 48, 48): the note after the
-// title, the pager.
-constexpr float kNoteX = 136, kNoteY = 29, kPagerY = 636, kPrevX = 1000, kDotsX = 1032, kCountX = 1144;
+// title (after the Title-style "SELECT FX", 113 lpx), the pager.
+constexpr float kNoteX = 152, kNoteY = 29, kPagerY = 636, kPrevX = 1000, kDotsX = 1032, kCountX = 1144;
 
 constexpr FxChoice kNoneOnly[] = {{"NONE", "none", false}};
 

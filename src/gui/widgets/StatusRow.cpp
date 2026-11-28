@@ -13,17 +13,18 @@ constexpr std::string_view kEllipsis = "\xE2\x80\xA6"; // …
 // A 12 lpx (glyph size) chevron with 8 lpx gaps on both sides (frame.md Breadcrumb), as the mockups place it.
 constexpr float kGap = tk::space[2];
 constexpr float kCpuGap = tk::space[1]; // between the CPU label and its value
+constexpr TextStyleId kCrumb = TextStyleId::Title; // the breadcrumb, large enough to read from a distance
 
 float chevronW(const TextMeasure& m)
 {
-    return m ? m(TextStyleId::Label, kChevron) : 5.0f;
+    return m ? m(kCrumb, kChevron) : 5.0f;
 }
 
 float widthOf(std::span<const std::string_view> crumbs, const int* idx, int n, const TextMeasure& m)
 {
     float w = 0;
     for (int i = 0; i < n; ++i)
-        w += m(TextStyleId::Label, idx[i] < 0 ? kEllipsis : crumbs[static_cast<std::size_t>(idx[i])]);
+        w += m(kCrumb, idx[i] < 0 ? kEllipsis : crumbs[static_cast<std::size_t>(idx[i])]);
     return w + static_cast<float>(n - 1) * (kGap + chevronW(m) + kGap);
 }
 } // namespace
@@ -76,27 +77,27 @@ void StatusRow::build(DrawList& dl, const UiContext& ctx) const
         const auto text = idx[static_cast<std::size_t>(i)] < 0
                               ? kEllipsis
                               : model_.breadcrumb[static_cast<std::size_t>(idx[static_cast<std::size_t>(i)])];
-        dl.text(x, cy, Align::Left, TextStyleId::Label, last ? p.text1 : p.text2, text);
+        dl.text(x, cy, Align::Left, kCrumb, last ? p.text1 : p.text2, text);
         if (last)
             break;
-        x += (ctx.measure ? ctx.measure(TextStyleId::Label, text) : 0) + kGap;
-        dl.text(x, cy, Align::Left, TextStyleId::Label, p.text3, kChevron);
+        x += (ctx.measure ? ctx.measure(kCrumb, text) : 0) + kGap;
+        dl.text(x, cy, Align::Left, kCrumb, p.text3, kChevron);
         x += chevronW(ctx.measure) + kGap;
     }
 
     // Indicators, right to left: PLAY, REC, OUT, IN, then SYNC.
     float ix = layout::indicatorsRight;
     const double now = ctx.nowMs;
-    dl.text(ix, cy, Align::Right, TextStyleId::Caption, model_.playing ? p.play : p.text3, "\xE2\x96\xB6"); // ▶
+    dl.text(ix, cy, Align::Right, TextStyleId::Label, model_.playing ? p.play : p.text3, "\xE2\x96\xB6"); // ▶
     ix -= layout::indicatorPitch;
     // REC: rec while armed; pulsing 1 Hz while armed and stopped (blink-slow).
     const bool recLit = model_.recArmed && (model_.playing || theme::blinkOn(now, tk::motionBlinkSlowMs));
-    dl.text(ix, cy, Align::Right, TextStyleId::Caption, recLit ? p.rec : p.text3, "\xE2\x97\x8F"); // ●
+    dl.text(ix, cy, Align::Right, TextStyleId::Label, recLit ? p.rec : p.text3, "\xE2\x97\x8F"); // ●
     ix -= layout::indicatorPitch;
-    dl.text(ix, cy, Align::Right, TextStyleId::Caption,
+    dl.text(ix, cy, Align::Right, TextStyleId::Label,
             now - model_.midiOutAtMs < timing::midiActivityMs ? p.accent : p.text3, "OUT");
     ix -= layout::indicatorPitch;
-    dl.text(ix, cy, Align::Right, TextStyleId::Caption,
+    dl.text(ix, cy, Align::Right, TextStyleId::Label,
             now - model_.midiInAtMs < timing::midiActivityMs ? p.accent : p.text3, "IN");
     ix -= layout::indicatorPitch;
     if (! model_.syncBadge.empty())
@@ -121,7 +122,7 @@ void StatusRow::build(DrawList& dl, const UiContext& ctx) const
         const bool solo = model_.padMute == UiState::PadMuteView::Solo;
         const std::string_view label = solo ? "SOLO" : "MUTE";
         const auto detail = solo ? std::string_view{} : model_.muteMode;
-        // In the breadcrumb's Label style, so the badge reads as well as the screen's name.
+        // In Label, so the badge reads well beside the screen's name.
         const auto labelW = [&ctx](std::string_view s)
         { return ctx.measure ? ctx.measure(TextStyleId::Label, s) : 9.0f * static_cast<float>(s.size()); };
         float right = ix;

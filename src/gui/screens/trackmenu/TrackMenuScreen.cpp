@@ -617,9 +617,16 @@ private:
         if (steps)
             dl.stroke(r, p.accent, 1, tk::radiusS);
         const float cy = r.y + r.h / 2;
-        dl.text(r.x + 10, cy, Align::Left, TextStyleId::Caption, p.text3, "MUTE");
-        dl.text(r.x + r.w - 10, cy, Align::Right, TextStyleId::Caption, steps ? p.accent : p.text1,
-                steps ? "STEPS" : "SOUND");
+        // Both in Caption while they fit the button with a 4 lpx gap; the mode alone (centred) when not.
+        const auto mode = steps ? std::string_view("STEPS") : std::string_view("SOUND");
+        const auto w = [&ctx](std::string_view s) { return ctx.measure ? ctx.measure(TextStyleId::Caption, s) : 0.0f; };
+        if (w("MUTE") + w(mode) + 20 <= r.w)
+        {
+            dl.text(r.x + 8, cy, Align::Left, TextStyleId::Caption, p.text3, "MUTE");
+            dl.text(r.x + r.w - 8, cy, Align::Right, TextStyleId::Caption, steps ? p.accent : p.text1, mode);
+        }
+        else
+            dl.text(r.x + r.w / 2, cy, Align::Centre, TextStyleId::Caption, steps ? p.accent : p.text1, mode);
         if (focus_ == kMuteItem)
             draw::focusRing(dl, p, r, tk::radiusS);
     }

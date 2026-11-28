@@ -270,8 +270,12 @@ private:
         dl.text(r.x + 16, r.y + 18, Align::Left, TextStyleId::Caption, p.text2, "ANALOG FILTER");
         const RectF box {r.x + 12, r.y + r.h - 48, r.w - 24, 36};
         dl.fill(box, p.surface1, tk::radiusS);
-        dl.text(r.x + 24, box.y + 18, Align::Left, TextStyleId::BodyStrong, st.on ? p.text1 : p.text2,
-                kAnalogValues[insertTrack()]);
+        const auto value = kAnalogValues[insertTrack()];
+        const float offW = ctx.measure ? ctx.measure(TextStyleId::Caption, "OFF") : 24;
+        const float valueW = r.w - 24 - 12 - (st.on ? 32 : offW + 14); // up to the chevron or OFF
+        dl.text(r.x + 24, box.y + 18, Align::Left,
+                fitStyle(ctx.measure, {TextStyleId::BodyStrong, TextStyleId::Caption}, value, valueW),
+                st.on ? p.text1 : p.text2, value);
         if (st.on)
             glyph::draw(dl, glyph::Kind::ChevronDown, r.x + r.w - 38, box.y + 8, 20, p.text3);
         else

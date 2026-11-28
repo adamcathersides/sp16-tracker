@@ -101,10 +101,15 @@ void Meter::drawBusPair(DrawList& dl, const UiContext& ctx, std::string_view lef
         std::string_view caption;
         const MeterModel& m;
     } cols[] = {{leftCaption, left}, {rightCaption, right}};
+    // Captions centred over their bars at y 160; when the two would meet (MASTER is wider than its 48 lpx column), on
+    // two lines instead (y 156 and 174, above the bars' top at 184).
+    const auto w = [&ctx](std::string_view s) { return ctx.measure ? ctx.measure(TextStyleId::Caption, s) : 0.0f; };
+    const bool sideBySide = (w(leftCaption) + w(rightCaption)) / 2 + 6 <= kBusPitch;
     for (int i = 0; i < 2; ++i)
     {
         const float cx = kBusX + kBusPitch * static_cast<float>(i) + kBusW / 2;
-        dl.text(cx, 160, Align::Centre, TextStyleId::Caption, ctx.palette.text2, cols[i].caption);
+        const float y = sideBySide ? 160.0f : (i == 0 ? 156.0f : 174.0f);
+        dl.text(cx, y, Align::Centre, TextStyleId::Caption, ctx.palette.text2, cols[i].caption);
         auto m = cols[i].m;
         m.markerOver = true;
         drawBars(dl, ctx, cx - 9, kBusTop, kBusBottom, 10, m);

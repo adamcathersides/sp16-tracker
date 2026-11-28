@@ -35,14 +35,14 @@ inline constexpr RectF canvas{0, 0, canvasW, canvasH};
 // Status row (frame.md StatusRow): breadcrumb at x 16 (max 560 wide), notification slot x 320–880, indicators to 1264.
 inline constexpr float breadcrumbX = pad, breadcrumbMaxW = 560, statusCentreY = statusH / 2;
 inline constexpr float notifyX0 = 320, notifyX1 = 880;
-inline constexpr float indicatorsRight = canvasW - pad, indicatorPitch = 40;
+inline constexpr float indicatorsRight = canvasW - pad, indicatorPitch = 48;
 
 // Context bar: controls y 52–124 (72 tall, 12 padding), slots A–E (03-layout-grid.md "Context bar slots").
 inline constexpr float ctlY = contextY + tk::space[3], ctlH = 72;
 inline constexpr RectF slotA{16, ctlY, 96, ctlH};
 inline constexpr RectF slotB{120, ctlY, 256, ctlH}; // BPM 120–248 · QUANTIZE 248–376
 inline constexpr RectF slotC{384, ctlY, 256, ctlH}; // SCENE 384–512 · PATTERN 512–640
-inline constexpr RectF slotD{648, ctlY, 160, ctlH}; // BAR:BEAT:STEP readout (text at x 664)
+inline constexpr RectF slotD{648, ctlY, 160, ctlH}; // BAR:BEAT:STEP readout (text at x 656)
 inline constexpr RectF slotE{824, ctlY, 440, ctlH};
 inline constexpr float menuButtonW = 104, menuPitch = menuButtonW + gap; // 824, 936, 1048, 1160
 inline constexpr RectF menuButton(int i) noexcept
@@ -52,7 +52,7 @@ inline constexpr RectF menuButton(int i) noexcept
 inline constexpr float pairW = 216; // TRACK TYPE + BYPASS
 inline constexpr RectF trackTypeBox{slotE.x, ctlY, pairW, ctlH};
 inline constexpr RectF bypassBox{slotE.x + pairW + gap, ctlY, pairW, ctlH};
-inline constexpr float readoutX = 664, captionY = 72, valueY = 104; // context items: caption y+20, value y+52
+inline constexpr float readoutX = 656, captionY = 72, valueY = 104; // context items: caption y+20, value y+52
 
 // Body templates (03-layout-grid.md "Body layouts"). Empty rects (w = 0) mean the template has no such column.
 struct BodyRects

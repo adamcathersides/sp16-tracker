@@ -36,10 +36,13 @@ void ParamColumn::draw(DrawList& dl, const UiContext& ctx, int index0, const Par
     if (c.locked) // 1.5 lpx mod outline inset 4 lpx
         dl.stroke({x + 4, L::stripY + 28, L::columnW - 8, 108}, p.mod, 1.5f, tk::radiusS);
 
-    const float captionW = ctx.measure ? ctx.measure(TextStyleId::Caption, s.label) : 0;
+    // Caption in Label, Caption when it would reach the mod dot / lock glyph room or the FINE flag.
+    const float captionRoom = L::columnW - (c.fine && ! c.disabled ? 2 * 48.0f : 2 * 24.0f);
+    const auto captionStyle = fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, s.label, captionRoom);
+    const float captionW = ctx.measure ? ctx.measure(captionStyle, s.label) : 0;
     if (s.lockable) // 6 lpx mod dot before the caption (UID-014, UID-165)
         dl.fill({cx - captionW / 2 - 13, L::columnCaptionY - 3, 6, 6}, p.mod, 3);
-    dl.text(cx, L::columnCaptionY, Align::Centre, TextStyleId::Caption, grey ? p.text3 : p.text2, s.label);
+    dl.text(cx, L::columnCaptionY, Align::Centre, captionStyle, grey ? p.text3 : p.text1, s.label);
     if (c.locked) // 12 lpx lock glyph after the caption
         glyph::draw(dl, glyph::Kind::Lock, cx + captionW / 2 + 10, L::columnCaptionY - 5.5f, 12, p.mod);
     if (c.fine && ! c.disabled)
@@ -49,8 +52,11 @@ void ParamColumn::draw(DrawList& dl, const UiContext& ctx, int index0, const Par
     const int len = c.valueText.empty()
                         ? std::clamp(s.formatValue(c.value, buf, sizeof buf), 0, static_cast<int>(sizeof buf) - 1)
                         : 0;
-    dl.text(cx, L::columnValueY, Align::Centre, TextStyleId::Value, c.locked ? p.mod : (grey ? p.text3 : p.text1),
-            c.valueText.empty() ? std::string_view(buf, static_cast<std::size_t>(len)) : c.valueText);
+    const auto value = c.valueText.empty() ? std::string_view(buf, static_cast<std::size_t>(len)) : c.valueText;
+    dl.text(cx, L::columnValueY, Align::Centre,
+            fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, value,
+                     L::columnW - 16),
+            c.locked ? p.mod : (grey ? p.text3 : p.text1), value);
     if (c.touched)
         dl.fill({x + 64, L::columnUnderlineY, 80, 2}, p.accent, 1);
     if (! c.subReadout.empty())
