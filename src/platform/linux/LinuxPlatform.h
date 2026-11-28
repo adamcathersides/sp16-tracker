@@ -83,7 +83,7 @@ public:
 private:
     bool openX11(int scale);
 #if APP_LINUX_WAYLAND
-    bool openWayland(int scale);
+    bool openWayland(int scale, bool forced);
 #endif
 
     hal::PlatformSettings settings_;
