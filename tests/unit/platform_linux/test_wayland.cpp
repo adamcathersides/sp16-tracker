@@ -116,6 +116,9 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
     {
         CHECK(w.serverDecorations()); // KWin offers xdg-decoration
         CHECK(seat.offered == 1);
+#if APP_WAYLAND_CURSOR_SHAPE
+        CHECK(w.cursorShapes() != nullptr); // and cursor-shape
+#endif
     }
 
     WaylandDisplay display(w, 1);
