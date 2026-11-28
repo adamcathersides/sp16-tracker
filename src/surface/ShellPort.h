@@ -27,6 +27,7 @@ enum Capture : std::uint32_t
     kCaptureSteps = 1u << 1, // step keys: the screen's step editor (SEQUENCE)
     kCaptureBars = 1u << 2,  // BAR keys (SEQUENCE)
     kCaptureRec = 1u << 3,   // REC: the sampler's (SAMPLING/EDIT, LIVE SAMPLING)
+    kSharePads = 1u << 4,    // the screen sees the pads too; the surface still plays them (SCENE MANAGER's track tab)
 };
 
 class ShellPort
