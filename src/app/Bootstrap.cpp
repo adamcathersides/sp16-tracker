@@ -4,6 +4,7 @@
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/GuiHost.h"
+#include "app/MidiHost.h"
 #include "app/SampleHost.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
@@ -249,18 +250,28 @@ int run(hal::PlatformSettings settings)
     loopOptions.backend = get(settings, "render") == "gles2" ? hal::RenderBackend::Gles2 : hal::RenderBackend::Soft;
     Loop loop(platform, loopOptions, &termination);
 
+    // The UTILITY settings (machine preferences; the project-stored ones through the bus), shared by the GUI and the
+    // subsystems that follow them.
+    const auto settingsFile = paths.data.empty() || get(settings, "document", "1") == "0"
+                                  ? std::filesystem::path {}
+                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: no files
+    SettingsValues utility(settingsFile);
+    utility.attachProject(&bus);
+    // MIDI ports and PRO DJ LINK (midi=0: none).
+    std::unique_ptr<MidiHost> midi;
+    if (get(settings, "midi", "1") != "0")
+        midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
+
     // The GUI (gui=0: none, the loop's plain frame).
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
-        const auto settingsFile =
-            paths.data.empty() || get(settings, "document", "1") == "0"
-                ? std::filesystem::path {}
-                : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0 writes no files
         AppContext context;
         context.samples = &samples;
         context.document = document.get();
         context.platform = &platform;
+        context.settings = &utility;
+        context.midi = midi.get();
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
@@ -290,7 +301,9 @@ int run(hal::PlatformSettings settings)
             out += d.id + "  " + d.name + "\n";
         return out;
     });
-    console.add("midi", "list the MIDI ports", [&](std::string_view) { return describeMidi(platform); });
+    console.add("midi", "the MIDI ports", [&](std::string_view) {
+        return midi ? midi->describe() : describeMidi(platform);
+    });
     console.add("doc", "the open project", [&](std::string_view) {
         return document ? document->describe() : std::string("no document\n");
     });
@@ -334,6 +347,9 @@ int run(hal::PlatformSettings settings)
                 console.poll();
             if (document)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
+            const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+            if (midi)
+                midi->frame(nowMs);
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
             samples.frame();
@@ -363,6 +379,7 @@ int run(hal::PlatformSettings settings)
     }
     audio.reset(); // the device is closed before the engine it called goes
     gui.reset();
+    midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();
     if (document)
         document->bus().setApplyHook({});

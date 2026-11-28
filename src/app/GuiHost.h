@@ -34,7 +34,8 @@ class GuiHost
 {
 public:
     // `settingsFile`: where the UTILITY settings are kept (empty: not kept). `context`: what the screens' view and
-    // command providers may reach (app/UiRouter.h); its bus, engine and settings are filled in here.
+    // command providers may reach (app/UiRouter.h); its bus and engine are filled in here, and its settings when the
+    // application has none of its own (then the GUI keeps them in `settingsFile`).
     GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile = {},
             AppContext context = {});
     ~GuiHost();

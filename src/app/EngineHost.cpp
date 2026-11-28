@@ -67,6 +67,7 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     e.out = out_.data();
     e.numOut = engine::Engine::kOutputs;
     e.frames = io.frames;
+    e.timeNs = io.wakeNs; // the MIDI time anchor (plan §9.1); the output latency is not reported yet (two periods)
     engine_->process(e);
     // Device channels beyond the mapped pairs are silent.
     for (int c = 2 * pairs_; c < devOut; ++c)

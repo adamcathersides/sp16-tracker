@@ -72,8 +72,10 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
 {
     context_.bus = &bus;
     context_.engine = engine;
-    context_.settings = &settings_;
-    values_.setFallback(&settings_);
+    if (context_.settings == nullptr) // the application's (shared with its subsystems), else the GUI's own
+        context_.settings = &settings_;
+    context_.settings->attachProject(&bus);
+    values_.setFallback(context_.settings);
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;
