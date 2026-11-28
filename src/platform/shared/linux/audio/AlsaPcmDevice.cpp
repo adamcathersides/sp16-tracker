@@ -8,6 +8,7 @@
 #include <alsa/asoundlib.h>
 
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 
 namespace platform::shared::linux_alsa
@@ -220,6 +221,29 @@ void fromInterleaved(const void* src, snd_pcm_format_t f, unsigned channels, sha
     }
     }
 }
+// The channel names the driver reports (snd_pcm_get_chmap: "FL", "FR", "RL" …); numbered when it reports none or
+// only unknown positions.
+std::vector<hal::ChannelInfo> channelNames(snd_pcm_t* pcm, unsigned channels, const char* prefix)
+{
+    auto numbered = shared::numberedChannels(prefix, static_cast<int>(channels));
+    snd_pcm_chmap_t* map = snd_pcm_get_chmap(pcm);
+    if (map == nullptr)
+        return numbered;
+    bool known = map->channels == channels;
+    std::vector<hal::ChannelInfo> out;
+    for (unsigned i = 0; known && i < channels; ++i)
+    {
+        const unsigned pos = map->pos[i] & SND_CHMAP_POSITION_MASK;
+        const char* name = pos == SND_CHMAP_UNKNOWN || pos == SND_CHMAP_NA ? nullptr : snd_pcm_chmap_name(
+                                                                                    static_cast<snd_pcm_chmap_position>(pos));
+        if (name == nullptr)
+            known = false;
+        else
+            out.push_back({name});
+    }
+    std::free(map);
+    return known ? out : numbered;
+}
 } // namespace
 
 AlsaPcmDevice::AlsaPcmDevice(hal::AudioDeviceInfo info, const base::threads::ThreadMap& map, base::threads::Role role)
@@ -274,8 +298,9 @@ R AlsaPcmDevice::open(hal::AudioDeviceInfo info, const std::string& name, const 
     f.inputChannels = d->capture_ ? static_cast<int>(d->capture_->channels) : 0;
     f.format = toHal(d->playback_->format);
     d->latencyFrames_ = static_cast<std::int64_t>(p.buffer);
-    d->inputNames_ = shared::numberedChannels("In", f.inputChannels);
-    d->outputNames_ = shared::numberedChannels("Out", f.outputChannels);
+    d->inputNames_ = d->capture_ ? channelNames(d->capture_->pcm, d->capture_->channels, "In")
+                                 : std::vector<hal::ChannelInfo> {};
+    d->outputNames_ = channelNames(d->playback_->pcm, d->playback_->channels, "Out");
     return d;
 }
 
