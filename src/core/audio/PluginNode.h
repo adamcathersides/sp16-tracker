@@ -6,7 +6,8 @@
 // Lifetime: intrusive atomic reference count (mirrors core::audio::SampleBuffer).
 //   - The plugin service owns one reference while the plugin is mounted on a track.
 //   - Posting ObjectSwap{SwapSlot::TrackPlugin, ...} retains one reference for the engine.
-//   - When replaced or cleared, Engine's RetireQueue invokes releasePluginNode() on the message thread.
+//   - When replaced or cleared, the engine calls stopProcessing() on the audio thread, then its RetireQueue invokes
+//     releasePluginNode() on the message thread.
 //   - The instance is destroyed only when the last reference drops (always on the message thread).
 #pragma once
 
@@ -50,6 +51,8 @@ public:
     virtual int effectLatency() const noexcept { return 0; }
     virtual void processEffect(const PluginProcessContext&, float*, float*) noexcept {}
     virtual bool active() const noexcept = 0;
+    // The engine has taken the node out of its slot: no process call follows (a hosted plug-in stops processing).
+    virtual void stopProcessing() noexcept {}
 
 private:
     mutable std::atomic<int> refs_{1};

@@ -13,6 +13,8 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <limits>
+#include <map>
+#include <mutex>
 
 namespace services::plugin
 {
@@ -43,6 +45,50 @@ std::string resolveClapBinary(const juce::File& item)
         }
     }
     return {};
+}
+
+// clap_entry.init runs once per loaded library and is matched by one deinit, not once per scan or per instance: CLAP
+// before 1.2 requires it (a library built for it may refuse a second init, or free on deinit what live instances still
+// use), and 1.2 asks hosts to keep to it. dlopen returns the same library, so the same entry, while any handle is open.
+// The live host and the render worker's offline host create and destroy instances on different threads.
+struct EntryUsers
+{
+    std::mutex lock;
+    std::map<const clap_plugin_entry_t*, int> count;
+};
+
+EntryUsers& entryUsers()
+{
+    static EntryUsers users;
+    return users;
+}
+
+bool acquireEntry(const clap_plugin_entry_t& entry, const char* path)
+{
+    auto& users = entryUsers();
+    const std::lock_guard hold(users.lock);
+    if (const auto it = users.count.find(&entry); it != users.count.end())
+    {
+        ++it->second;
+        return true;
+    }
+    if (entry.init == nullptr || ! entry.init(path))
+        return false;
+    users.count.emplace(&entry, 1);
+    return true;
+}
+
+// Before the caller's dlclose of the same handle.
+void releaseEntry(const clap_plugin_entry_t& entry)
+{
+    auto& users = entryUsers();
+    const std::lock_guard hold(users.lock);
+    const auto it = users.count.find(&entry);
+    if (it == users.count.end() || --it->second > 0)
+        return;
+    users.count.erase(it);
+    if (entry.deinit != nullptr)
+        entry.deinit();
 }
 
 // Host extension callbacks (minimal, RT-safe)
@@ -206,7 +252,7 @@ std::vector<CatalogueEntry> scanPluginDirectory(const std::string& pluginsDir, d
             continue;
         const auto* entry = static_cast<const clap_plugin_entry_t*>(dlsym(handle, "clap_entry"));
         if (entry == nullptr || ! clap_version_is_compatible(entry->clap_version) || entry->get_factory == nullptr ||
-            entry->init == nullptr || ! entry->init(bin.c_str()))
+            ! acquireEntry(*entry, bin.c_str()))
         {
             dlclose(handle);
             continue;
@@ -233,8 +279,7 @@ std::vector<CatalogueEntry> scanPluginDirectory(const std::string& pluginsDir, d
                 out.push_back(std::move(ce));
             }
         }
-        if (entry->deinit != nullptr)
-            entry->deinit();
+        releaseEntry(*entry);
         dlclose(handle);
     }
 
@@ -267,10 +312,12 @@ const void* ClapAudioNode::hostGetExtension(const clap_host* host, const char* e
         static const clap_host_params_t kHostParams = {
             &hostParamsRescan,
             &hostParamsClear,
+            // An active plug-in's flush is the audio thread's call and never runs beside process(): the request wakes
+            // the audio thread for one block, whose process() (or flush, while bypassed) delivers it.
             [](const clap_host_t* h) noexcept
             {
                 if (h != nullptr && h->host_data != nullptr)
-                    static_cast<ClapAudioNode*>(h->host_data)->flushRequested_.store(true, std::memory_order_release);
+                    static_cast<ClapAudioNode*>(h->host_data)->wakeAudio_.store(true, std::memory_order_release);
             },
         };
         return &kHostParams;
@@ -304,7 +351,7 @@ ClapAudioNode* ClapAudioNode::create(const std::string& absPath, const std::stri
     }
     const auto* entry = static_cast<const clap_plugin_entry_t*>(dlsym(handle, "clap_entry"));
     if (entry == nullptr || ! clap_version_is_compatible(entry->clap_version) || entry->get_factory == nullptr ||
-        entry->init == nullptr || ! entry->init(target.c_str()))
+        ! acquireEntry(*entry, target.c_str()))
     {
         dlclose(handle);
         errorOut = "invalid or incompatible clap_entry";
@@ -314,8 +361,7 @@ ClapAudioNode* ClapAudioNode::create(const std::string& absPath, const std::stri
     if (factory == nullptr || factory->create_plugin == nullptr || factory->get_plugin_count == nullptr ||
         factory->get_plugin_descriptor == nullptr)
     {
-        if (entry->deinit != nullptr)
-            entry->deinit();
+        releaseEntry(*entry);
         dlclose(handle);
         errorOut = "missing CLAP plugin factory";
         return nullptr;
@@ -336,8 +382,7 @@ ClapAudioNode* ClapAudioNode::create(const std::string& absPath, const std::stri
     }
     if (chosenDesc == nullptr)
     {
-        if (entry->deinit != nullptr)
-            entry->deinit();
+        releaseEntry(*entry);
         dlclose(handle);
         errorOut = "plugin id not found in bundle";
         return nullptr;
@@ -439,12 +484,10 @@ ClapAudioNode* ClapAudioNode::create(const std::string& absPath, const std::stri
         }
         node->activated_ = true;
     }
-    if (node->activated_ && node->plugin_->start_processing != nullptr)
-        node->processing_ = node->plugin_->start_processing(node->plugin_);
-
-    if (! node->processing_ || ! node->plugin_->process)
+    // start_processing is the audio thread's call (CLAP): processBlock makes it before the first process().
+    if (! node->activated_ || ! node->plugin_->start_processing || ! node->plugin_->process)
     {
-        errorOut = "plugin could not start processing";
+        errorOut = "plugin cannot process audio";
         delete node;
         return nullptr;
     }
@@ -464,6 +507,8 @@ ClapAudioNode::~ClapAudioNode()
     {
         if (screenOpen_ && screenExt_->on_close != nullptr)
             screenExt_->on_close(plugin_);
+        // The engine stops a node on the audio thread when it retires it (stopProcessing); this is for a node destroyed
+        // while still processing, such as one installed in an engine that is torn down.
         if (processing_ && plugin_->stop_processing != nullptr)
             plugin_->stop_processing(plugin_);
         if (activated_ && plugin_->deactivate != nullptr)
@@ -474,8 +519,8 @@ ClapAudioNode::~ClapAudioNode()
     }
     delete hostStorage_;
     hostStorage_ = nullptr;
-    if (entry_ != nullptr && entry_->deinit != nullptr)
-        entry_->deinit();
+    if (entry_ != nullptr)
+        releaseEntry(*entry_);
     entry_ = nullptr;
     if (dlHandle_ != nullptr)
     {
@@ -592,12 +637,24 @@ bool ClapAudioNode::processBlock(const core::audio::PluginProcessContext& ctx, f
         return false;
     }
 
+    // A plug-in that could not start processing gets no notes and no process(); its parameter edits still arrive.
+    const bool cannotStart = startFailed_.load(std::memory_order_relaxed);
+    // Notes stop reaching a bypassed instrument, so a note-off sent under BYPASS would leave its note held: whatever
+    // sounds as BYPASS goes on is choked in one more process() call, whose block is not heard.
+    const bool bypass = bypassed_.load(std::memory_order_acquire);
+    const bool bypassChoke = bypass && ! bypassChoked_ && ! inL && ! cannotStart;
+    bypassChoked_ = bypass;
+    if (bypassChoke)
+    {
+        noteEvs_[0] = {0, 3, 0, 0.0f};
+        noteEvCount_ = 1;
+        heldNotes_ = 0;
+    }
     const bool hasNotes = noteEvCount_ > 0;
     const bool hasParams = paramHead_.load(std::memory_order_acquire) != paramTail_.load(std::memory_order_relaxed);
     const bool woke = wakeAudio_.exchange(false, std::memory_order_acq_rel);
-
-    const bool bypass = bypassed_.load(std::memory_order_acquire);
-    if (bypass && ! hasParams)
+    const bool flushOnly = cannotStart || (bypass && ! bypassChoke);
+    if (flushOnly && ! hasParams && ! woke)
     {
         noteEvCount_ = 0;
         return false;
@@ -617,7 +674,7 @@ bool ClapAudioNode::processBlock(const core::audio::PluginProcessContext& ctx, f
         inEvents.pushParam(0, ev.id, ev.value);
         tail = (tail + 1) & (kParamQueueSize - 1);
     }
-    if (bypass)
+    if (flushOnly) // parameter edits and requested flushes still reach it
     {
         DiscardOutEvents out;
         if (paramsExt_ && paramsExt_->flush)
@@ -664,7 +721,8 @@ bool ClapAudioNode::processBlock(const core::audio::PluginProcessContext& ctx, f
     transport.header.time = 0;
     transport.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
     transport.header.type = CLAP_EVENT_TRANSPORT;
-    transport.flags = static_cast<std::uint32_t>(CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE) |
+    transport.flags = static_cast<std::uint32_t>(CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE |
+                                                 CLAP_TRANSPORT_HAS_TIME_SIGNATURE) |
                       (ctx.playing ? static_cast<std::uint32_t>(CLAP_TRANSPORT_IS_PLAYING) : 0u);
     transport.tempo = ctx.bpm > 0.0 ? ctx.bpm : 120.0;
     transport.song_pos_beats =
@@ -686,13 +744,23 @@ bool ClapAudioNode::processBlock(const core::audio::PluginProcessContext& ctx, f
     proc.in_events = &inEvents.iface;
     proc.out_events = &outEvents.iface;
 
+    if (! processing_)
+    {
+        processing_ = plugin_->start_processing(plugin_);
+        if (! processing_)
+        {
+            // This block's parameter edits stay queued: from the next block on they arrive by flush.
+            startFailed_.store(true, std::memory_order_release);
+            return false;
+        }
+    }
     const clap_process_status st = plugin_->process(plugin_, &proc);
     paramTail_.store(tail, std::memory_order_release);
 
     if (st == CLAP_PROCESS_ERROR)
         return false;
     if (inL)
-        return true;
+        return ! bypassChoke;
     if (outputChannels_ == 1)
         std::copy_n(outL, ctx.frames, outR);
 
@@ -715,7 +783,22 @@ bool ClapAudioNode::processBlock(const core::audio::PluginProcessContext& ctx, f
     else
         silentBlocks_ = 0;
 
-    return peak > 0.0f;
+    return peak > 0.0f && ! bypassChoke;
+}
+
+void ClapAudioNode::stopProcessing() noexcept
+{
+    if (processing_ && plugin_ != nullptr && plugin_->stop_processing != nullptr)
+        plugin_->stop_processing(plugin_);
+    processing_ = false;
+}
+
+bool ClapAudioNode::takeStartRefusal() noexcept
+{
+    if (startRefusalReported_ || ! startFailed_.load(std::memory_order_acquire))
+        return false;
+    startRefusalReported_ = true;
+    return true;
 }
 
 bool ClapAudioNode::pushParamChange(std::uint32_t id, double value) noexcept
@@ -1124,13 +1207,6 @@ void ClapAudioNode::pollMainThread() noexcept
         return;
     if (callbackRequested_.exchange(false, std::memory_order_acq_rel) && plugin_->on_main_thread != nullptr)
         plugin_->on_main_thread(plugin_);
-    if (flushRequested_.exchange(false, std::memory_order_acq_rel) && paramsExt_ != nullptr &&
-        paramsExt_->flush != nullptr && sleeping_.load(std::memory_order_relaxed))
-    {
-        BlockEventList emptyIn;
-        DiscardOutEvents emptyOut;
-        paramsExt_->flush(plugin_, &emptyIn.iface, &emptyOut.iface);
-    }
 }
 
 // ---- ClapHostService ------------------------------------------------------------------------------------------------
@@ -1535,7 +1611,8 @@ void ClapHostService::pollMainThread()
         else if (slot.pendingClear)
             unmount(i / 16, i % 16);
         else if (slot.node)
-            slot.node->pollMainThread();
+            pollNode(*slot.node, {engine::SwapSlot::TrackPlugin, static_cast<std::uint8_t>(i / 16),
+                                  static_cast<std::uint8_t>(i % 16)});
     }
     for (int i = 0; i < static_cast<int>(effects_.size()); ++i)
     {
@@ -1549,7 +1626,19 @@ void ClapHostService::pollMainThread()
         else if (slot.pendingClear)
             clearSlot(slot, swap);
         else if (slot.node)
-            slot.node->pollMainThread();
+            pollNode(*slot.node, swap);
+    }
+}
+
+void ClapHostService::pollNode(ClapAudioNode& node, engine::SwapSlot swapSlot)
+{
+    node.pollMainThread();
+    if (node.takeStartRefusal() && log_)
+    {
+        const int fx = engine::pluginFxIndex(swapSlot);
+        log_("PLUGIN cannot start processing s=" + std::to_string(swapSlot.scene + 1) +
+             (fx < 0 ? " t=" + std::to_string(swapSlot.index + 1) : " fxSlot=" + std::to_string(fx)) +
+             " id=" + node.id());
     }
 }
 } // namespace services::plugin

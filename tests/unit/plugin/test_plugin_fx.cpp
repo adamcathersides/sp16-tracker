@@ -34,7 +34,7 @@ TEST_CASE("CLAP FX discovery and rendering respect descriptor roles and port lay
         if (! node)
             continue;
         std::array<float, 64> left{}, right{};
-        // The effect asked to sleep on a silent block; fresh input while stopped must still be processed.
+        // The effect asked to sleep on a silent block; fresh input while asleep must still be processed.
         node->processEffect({}, left.data(), right.data());
         left.fill(0.75f);
         right.fill(-0.25f);

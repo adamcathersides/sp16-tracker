@@ -585,6 +585,9 @@ bool Engine::apply(const EngineMessage& m, BlockContext& ctx) noexcept
             return true;
         if (old != nullptr && ! bridge_.retire(old, s->slot.kind, ctx.blockIndex))
             return false; // retire queue full: keep the old object installed, retry next block
+        // A plug-in node (a kind accepted with releasePluginNode) gets its last audio-thread call; it is freed later.
+        if (old != nullptr && swaps_.destroyer(s->slot.kind) == &core::audio::releasePluginNode)
+            core::audio::asPluginNode(old)->stopProcessing();
         swaps_.exchange(s->slot, s->object);
         const int fxSlot = pluginFxIndex(s->slot);
         if (fxSlot >= 0 && s->slot.scene == triggerRouter_.scene())

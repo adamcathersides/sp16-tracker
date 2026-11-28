@@ -95,6 +95,8 @@ std::vector<CatalogueEntry> scanPluginDirectory(const std::string& pluginsDir, d
 // One live CLAP plugin instance implementing core::audio::PluginAudioNode.
 // Created via ClapAudioNode::create(...) on the message thread; destroyed on the message thread when
 // the last intrusive atomic reference drops (both UI service and Engine RetireQueue have released it).
+// Processing starts on the audio thread before the first process() call and stops there when the engine retires the
+// node (CLAP start/stop_processing). An offline render's host (OfflineEngine) does all of this on the render's thread.
 class ClapAudioNode final : public core::audio::PluginAudioNode
 {
 public:
@@ -115,6 +117,7 @@ public:
     int effectLatency() const noexcept override { return latencySamples_; }
     void processEffect(const core::audio::PluginProcessContext& ctx, float* left, float* right) noexcept override;
     bool active() const noexcept override;
+    void stopProcessing() noexcept override;
 
     // ---- message thread ----
     const std::string& id() const noexcept { return id_; }
@@ -160,6 +163,8 @@ public:
     bool loadStateBase64(std::string_view b64);
 
     void pollMainThread() noexcept;
+    // True once, after the audio thread found that the plug-in cannot start processing (it stays silent).
+    bool takeStartRefusal() noexcept;
 
 private:
     ClapAudioNode() = default;
@@ -210,7 +215,6 @@ private:
     const sixteen_plugin_screen_t* screenExt_ = nullptr;
     clap_host* hostStorage_ = nullptr; // heap-allocated clap_host_t with host_data = this
     bool activated_ = false;
-    bool processing_ = false;
     double sampleRate_ = 44100.0;
 
     std::string absPath_;
@@ -221,16 +225,19 @@ private:
     std::vector<double> cachedValues_;
     int page_ = 0;
 
-    // Audio-thread state
+    // Audio-thread state (the destructor stops processing for a node the engine never retired)
     std::array<NoteEv, kMaxNoteEv> noteEvs_{};
     int noteEvCount_ = 0;
     int heldNotes_ = 0;
     int silentBlocks_ = 0;
+    bool processing_ = false;
+    bool bypassChoked_ = false;            // the choke for the current BYPASS is sent
+    std::atomic<bool> startFailed_{false}; // start_processing refused: no notes or process() from here on
+    bool startRefusalReported_ = false;    // message thread
     std::atomic<bool> bypassed_{false};
     std::atomic<bool> sleeping_{false};
-    std::atomic<bool> wakeAudio_{true};
+    std::atomic<bool> wakeAudio_{true}; // process (or flush) next block: an edit, a request_process / request_flush
     std::atomic<bool> callbackRequested_{false};
-    std::atomic<bool> flushRequested_{false};
 
     // Lock-free SPSC message -> audio parameter queue
     std::array<ParamEv, kParamQueueSize> paramQueue_{};
@@ -311,6 +318,7 @@ private:
                    bool strictPreset = false);
     bool postMount(Slot&, engine::SwapSlot, PendingMount&);
     void clearSlot(Slot&, engine::SwapSlot);
+    void pollNode(ClapAudioNode&, engine::SwapSlot);
     void syncTrack(const core::model::Project&, int scene, int track, bool fresh = false);
     void syncEffect(const core::model::Project&, int scene, int slot, bool fresh = false);
     std::string resolvePath(const std::string& path) const;
