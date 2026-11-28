@@ -4,8 +4,9 @@
 //   seq:<client>:<port>     any other sequencer port (hardware through the kernel's sequencer clients, programs)
 //   raw:hw:CARD=…           every raw MIDI device of the sound cards (USB interfaces, snd-virmidi, PCI cards), the
 //                           lowest-latency option
+//   jack:midi               the JACK client's midi_in / midi_out, while the JACK audio device is open
 // ("raw:virtual", the P1 name of the virtual port, still opens it.) Hot-plug: the kernel's "sound" uevents and the
-// sequencer's announce events, merged into one pollable handle. JACK MIDI arrives with the JACK MIDI ports.
+// sequencer's announce events, merged into one pollable handle.
 #pragma once
 
 #include "hal/Midi.h"
@@ -14,10 +15,13 @@
 
 namespace platform::linux_desktop
 {
+class LinuxAudioSystem;
+
 class LinuxMidiSystem final : public hal::MidiSystem
 {
 public:
-    LinuxMidiSystem();
+    // `audio` (optional) provides the JACK MIDI ports of its JACK device.
+    explicit LinuxMidiSystem(LinuxAudioSystem* audio = nullptr);
     ~LinuxMidiSystem() override;
     LinuxMidiSystem(const LinuxMidiSystem&) = delete;
     LinuxMidiSystem& operator= (const LinuxMidiSystem&) = delete;
@@ -31,6 +35,7 @@ public:
 private:
     shared::linux_sys::HotplugWatch watch_;
     shared::linux_alsa::SeqAnnounceWatch announce_;
+    [[maybe_unused]] LinuxAudioSystem* audio_;
     int handle_ = -1;
 };
 } // namespace platform::linux_desktop

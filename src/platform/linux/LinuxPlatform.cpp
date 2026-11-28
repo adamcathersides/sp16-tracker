@@ -31,7 +31,7 @@ base::Result<std::unique_ptr<hal::RenderSurface>> X11Display::createSurface(hal:
 }
 
 LinuxPlatform::LinuxPlatform(const hal::PlatformSettings& settings)
-    : settings_(settings), map_(base::threads::desktopThreadMap()), audio_(map_),
+    : settings_(settings), map_(base::threads::desktopThreadMap()), audio_(map_, settings), midi_(&audio_),
       storage_(shared::xdgPaths(shared::setting(settings, "data_dir"))), tuning_(settings),
       panel_(hal::PanelCaps {})
 {
