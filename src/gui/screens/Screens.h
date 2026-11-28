@@ -10,6 +10,9 @@
 namespace gui::screens
 {
 void registerHome(ScreenRegistry&, BodyRegistry&);
+void registerMixer(ScreenRegistry&, BodyRegistry&);
+void registerOutput(ScreenRegistry&, BodyRegistry&);
+void registerAfs(ScreenRegistry&, BodyRegistry&);
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 void registerPopups(PopupRegistry&);
