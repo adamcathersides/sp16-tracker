@@ -40,6 +40,13 @@ TEST_CASE(kName, "[base_os]")
             rlimit rl {0, 0};
             ::setrlimit(RLIMIT_RTPRIO, &rl);
             ::setenv("FREESP16_BROKER_CHILD", "1", 1);
+            // Under qemu-user (tools/armel-check.sh) the test binary is not runnable by itself: exec it through qemu.
+            if (const char* qemu = std::getenv("FREESP16_QEMU"); qemu != nullptr && *qemu != '\0')
+            {
+                const char* sysroot = std::getenv("FREESP16_QEMU_SYSROOT");
+                ::execl(qemu, qemu, "-L", sysroot != nullptr ? sysroot : "/", exe.c_str(), kName,
+                        static_cast<char*>(nullptr));
+            }
             ::execl(exe.c_str(), exe.c_str(), kName, static_cast<char*>(nullptr));
             ::_exit(127);
         }
