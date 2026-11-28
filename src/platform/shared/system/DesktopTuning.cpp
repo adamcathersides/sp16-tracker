@@ -18,8 +18,9 @@ hal::TuningReport DesktopTuning::apply(base::threads::ThreadMap& map)
     map.fitToLimit(limit);
     r.realtimeGranted = limit > 0;
     r.realtimeLimit = limit;
-    r.text += wantRealtime ? (limit > 0 ? "real-time priorities up to " + std::to_string(limit) + "\n"
-                                        : "no real-time rights (RLIMIT_RTPRIO 0): every thread runs normal\n")
+    const char* how = base::os::realtimeByOwnRights() ? "" : " (granted per thread by the system's broker, rtkit)";
+    r.text += wantRealtime ? (limit > 0 ? "real-time priorities up to " + std::to_string(limit) + how + "\n"
+                                        : "no real-time rights (RLIMIT_RTPRIO 0, no rtkit): every thread runs normal\n")
                            : "real-time off (setting)\n";
     if (const auto custom = setting(settings_, "thread_map"); ! custom.empty())
     {

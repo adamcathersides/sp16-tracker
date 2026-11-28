@@ -1,5 +1,6 @@
 #include "platform/linux/LinuxPlatform.h"
 
+#include "base/os/Thread.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/linux/display/EglSurface.h"
 #include "platform/shared/system/BasicStorage.h"
@@ -38,6 +39,14 @@ LinuxPlatform::LinuxPlatform(const hal::PlatformSettings& settings)
       tuning_(settings),
       panel_(hal::PanelCaps {})
 {
+    // Before any thread starts (tuning().apply() reads the limit): rtkit stands in for missing rights of our own.
+    if (shared::settingBool(settings, "realtime", true) && shared::settingBool(settings, "rtkit", true) &&
+        ! base::os::realtimeByOwnRights())
+    {
+        rtkit_ = std::make_unique<RtkitBroker>(power_.api());
+        if (! rtkit_->install())
+            rtkit_.reset();
+    }
 }
 
 LinuxPlatform::~LinuxPlatform() = default;

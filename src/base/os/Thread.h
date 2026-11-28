@@ -67,6 +67,16 @@ std::uint64_t currentThreadId() noexcept;
 // Widens the calling thread's core mask to every online core (the unit's boot scripts leave us on core 0 only).
 bool widenCurrentAffinity() noexcept;
 // Highest real-time priority this process can use: 98 with CAP_SYS_NICE, else RLIMIT_RTPRIO, and 0 when a probe
-// shows the system refuses real-time scheduling anyway (containers, cgroups). Computed once.
+// shows the system refuses real-time scheduling anyway (containers, cgroups) — then the broker's range, if one is
+// installed. The process's own rights are computed once.
 int realtimePriorityLimit() noexcept;
+
+// A second way to real-time scheduling when the process has no rights of its own (the Linux desktop's rtkit): asked
+// with the thread's OS id and the FIFO priority, true when granted. The platform installs it before any thread starts
+// (it blocks for a round trip to the broker, once per thread start; it must be callable from any thread).
+// `maxPriority` is the highest priority it grants. nullptr uninstalls.
+using RealtimeBroker = bool (*)(std::uint64_t threadId, int priority, void* context);
+void setRealtimeBroker(RealtimeBroker broker, void* context, int maxPriority) noexcept;
+// Whether the process's own rights are used (false: none, or only the broker's).
+bool realtimeByOwnRights() noexcept;
 } // namespace base::os

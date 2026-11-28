@@ -4,6 +4,7 @@
 #include <catch_amalgamated.hpp>
 
 #include "platform/linux/system/DesktopPower.h"
+#include "platform/linux/system/Rtkit.h"
 #include "platform/shared/linux/system/LinuxStorage.h"
 #include "platform/shared/linux/system/SysfsSensors.h"
 #include "platform/shared/system/BasicStorage.h"
@@ -224,7 +225,8 @@ void fClose(db::Connection*) {}
 void fUnref(db::Connection*) { --bus->open; }
 db::Message* fNew(const char* dest, const char* path, const char* iface, const char* method)
 {
-    CHECK(std::string(dest) == std::string(iface).substr(0, std::string(dest).size())); // the service owns the interface
+    CHECK(std::string(iface).starts_with("org.freedesktop."));
+    CHECK(std::string(dest).starts_with("org.freedesktop."));
     return reinterpret_cast<db::Message*>(new FakeMessage {path, method, {}, false, 0, {}, 0});
 }
 db::Bool fAppend(db::Message* m, int type, ...)
@@ -237,6 +239,8 @@ db::Bool fAppend(db::Message* m, int type, ...)
             f->args += std::string(" s:") + *va_arg(ap, const char**);
         else if (type == db::kTypeUint32)
             f->args += " u:" + std::to_string(*va_arg(ap, std::uint32_t*));
+        else if (type == 't')
+            f->args += " t:" + std::to_string(*va_arg(ap, std::uint64_t*));
     va_end(ap);
     return 1;
 }
@@ -250,7 +254,8 @@ db::Message* fSend(db::Connection*, db::Message* m, int timeout, db::Error* e)
         e->name = "org.freedesktop.DBus.Error.UnknownObject";
         return nullptr;
     }
-    return reinterpret_cast<db::Message*>(new FakeMessage {f->path, "reply", {}, true, bus->nextCookie, {}, 0});
+    // A property Get answers with the property's name kept for the iterator.
+    return reinterpret_cast<db::Message*>(new FakeMessage {f->path, "reply", f->args, true, bus->nextCookie, {}, 0});
 }
 db::Bool fGetArgs(db::Message* m, db::Error*, int type, ...)
 {
@@ -287,6 +292,38 @@ db::Bool fIsSignal(db::Message* m, const char* iface, const char* name)
 }
 void fMsgUnref(db::Message* m) { delete reinterpret_cast<FakeMessage*>(m); }
 
+struct FakeIter
+{
+    FakeMessage* message;
+    int level;
+};
+db::Bool fIterInit(db::Message* m, db::Iter* it)
+{
+    *reinterpret_cast<FakeIter*>(it->storage) = {reinterpret_cast<FakeMessage*>(m), 0};
+    return 1;
+}
+int fIterType(db::Iter* it)
+{
+    const auto& f = *reinterpret_cast<FakeIter*>(it->storage);
+    if (f.level == 0)
+        return db::kTypeVariant;
+    return f.message->args.find("RTTimeUSecMax") != std::string::npos ? db::kTypeInt64 : db::kTypeInt32;
+}
+void fIterRecurse(db::Iter* it, db::Iter* sub)
+{
+    auto f = *reinterpret_cast<FakeIter*>(it->storage);
+    f.level = 1;
+    *reinterpret_cast<FakeIter*>(sub->storage) = f;
+}
+void fIterBasic(db::Iter* it, void* value)
+{
+    const auto& f = *reinterpret_cast<FakeIter*>(it->storage);
+    if (f.message->args.find("RTTimeUSecMax") != std::string::npos)
+        *static_cast<std::int64_t*>(value) = 150000;
+    else
+        *static_cast<std::int32_t*>(value) = 15;
+}
+
 db::DBusApi fakeDBus()
 {
     db::DBusApi a;
@@ -306,6 +343,10 @@ db::DBusApi fakeDBus()
     a.connection_read_write = fReadWrite;
     a.connection_pop_message = fPop;
     a.message_is_signal = fIsSignal;
+    a.message_iter_init = fIterInit;
+    a.message_iter_get_arg_type = fIterType;
+    a.message_iter_recurse = fIterRecurse;
+    a.message_iter_get_basic = fIterBasic;
     return a;
 }
 } // namespace
@@ -377,6 +418,35 @@ TEST_CASE("the logind delay inhibitor turns PrepareForShutdown into a terminatio
     pl::ShutdownInhibitor none(nullptr);
     CHECK_FALSE(none.held());
     none.poll();
+    bus = nullptr;
+}
+
+TEST_CASE("the rtkit broker reads rtkit's limits and asks for each thread", "[platform_linux][power]")
+{
+    FakeBus fake;
+    bus = &fake;
+    const auto api = fakeDBus();
+    REQUIRE(api.hasIterators());
+    {
+        fake.paths = {"/org/freedesktop/RealtimeKit1"};
+        pl::RtkitBroker broker(&api);
+        REQUIRE(broker.available());
+        CHECK(broker.maxPriority() == 15);
+        CHECK(broker.maxRealtimeUs() == 150000);
+        CHECK(fake.busTypes == std::vector<int> {db::kSystemBus});
+        CHECK(broker.makeRealtime(4711, 18));
+        CHECK(fake.calls.back() == "/org/freedesktop/RealtimeKit1 MakeThreadRealtime t:4711 u:15"); // capped
+    }
+    CHECK(fake.open == 0);
+    fake.paths.clear(); // no rtkit on the bus
+    {
+        pl::RtkitBroker broker(&api);
+        CHECK_FALSE(broker.available());
+        CHECK_FALSE(broker.install());
+        CHECK_FALSE(broker.makeRealtime(1, 1));
+    }
+    pl::RtkitBroker none(nullptr);
+    CHECK_FALSE(none.available());
     bus = nullptr;
 }
 

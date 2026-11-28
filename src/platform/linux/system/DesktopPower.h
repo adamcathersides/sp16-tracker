@@ -74,6 +74,8 @@ public:
     void inhibitIdle(bool on) override;
     bool idleInhibited() const noexcept { return inhibitor_ && inhibitor_->active(); }
     bool shutdownInhibited() const noexcept { return shutdown_ && shutdown_->held(); }
+    // libdbus, loaded on first use (null: none or dbus_library=off). Shared with the rtkit broker.
+    const dbus::DBusApi* api();
     // [ui] once per frame (LinuxPlatform::pumpEvents).
     void poll()
     {
@@ -82,8 +84,6 @@ public:
     }
 
 private:
-    const dbus::DBusApi* api();
-
     std::string library_;
     base::os::DynLib dbus_;
     std::unique_ptr<dbus::DBusApi> api_;
