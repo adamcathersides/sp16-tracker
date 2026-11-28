@@ -12,6 +12,7 @@
 #include "platform/imx6/io/StripCodec.h"
 
 #include <atomic>
+#include <functional>
 #include <string>
 
 namespace platform::imx6::io
@@ -22,7 +23,7 @@ class CdcStrip final : public hal::Strip
 {
 public:
     CdcStrip(const base::threads::ThreadMap& map, std::string device = kStripDevice, IoctlFn ioctl = &systemIoctl,
-             int adoptFd = -1);
+             int adoptFd = -1, std::function<void()> afterStart = {});
     ~CdcStrip() override;
     CdcStrip(const CdcStrip&) = delete;
     CdcStrip& operator= (const CdcStrip&) = delete;
@@ -38,6 +39,7 @@ private:
 
     const base::threads::ThreadMap& map_;
     SpiDevice device_;
+    std::function<void()> afterStart_;
     StripDecoder decoder_;
     base::rt::SpscQueue<hal::StripEvent, 256> queue_;
     base::os::Thread thread_;

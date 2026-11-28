@@ -48,6 +48,8 @@ base::Result<void> PanelLink::start(hal::TriggerSink* triggers)
         return base::Result<void>::failure("The panel cannot be started", t.error().detail);
     }
     thread_ = std::move(t.value());
+    if (options_.afterStart)
+        options_.afterStart();
     return {};
 }
 
