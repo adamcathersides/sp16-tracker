@@ -1,6 +1,7 @@
 #include "platform/linux/input/WaylandInput.h"
 
 #include "base/os/Time.h"
+#include "platform/linux/input/FirstTouch.h"
 #include "platform/linux/input/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
 
@@ -208,7 +209,7 @@ struct WaylandInput::Impl
     unsigned mods = 0;
     double pointerX = 0, pointerY = 0;
     bool pressing = false;        // left button down
-    std::int32_t finger = -1;     // the wl_touch point standing for the touch screen
+    FirstTouch finger;            // the wl_touch point standing for the touch screen
     int lastX = -1, lastY = -1;
 };
 
@@ -323,34 +324,27 @@ void onTouchDown(void* data, wl_touch*, std::uint32_t, std::uint32_t, wl_surface
                  wl_fixed_t y)
 {
     auto& in = self(data);
-    if (in.finger >= 0)
-        return;
-    in.finger = id;
-    in.touchAt(hal::TouchEvent::Kind::Down, wl_fixed_to_double(x), wl_fixed_to_double(y), now());
+    if (in.finger.begin(id))
+        in.touchAt(hal::TouchEvent::Kind::Down, wl_fixed_to_double(x), wl_fixed_to_double(y), now());
 }
 void onTouchUp(void* data, wl_touch*, std::uint32_t, std::uint32_t, std::int32_t id)
 {
     auto& in = self(data);
-    if (id != in.finger)
-        return;
-    in.finger = -1;
-    in.touch.inject({hal::TouchEvent::Kind::Up, in.lastX, in.lastY, 0, now()});
+    if (in.finger.end(id))
+        in.touch.inject({hal::TouchEvent::Kind::Up, in.lastX, in.lastY, 0, now()});
 }
 void onTouchMotion(void* data, wl_touch*, std::uint32_t, std::int32_t id, wl_fixed_t x, wl_fixed_t y)
 {
     auto& in = self(data);
-    if (id == in.finger)
+    if (in.finger.update(id))
         in.touchAt(hal::TouchEvent::Kind::Move, wl_fixed_to_double(x), wl_fixed_to_double(y), now());
 }
 void onTouchFrame(void*, wl_touch*) {}
 void onTouchCancel(void* data, wl_touch*)
 {
     auto& in = self(data);
-    if (in.finger >= 0)
-    {
-        in.finger = -1;
+    if (in.finger.cancel())
         in.touch.inject({hal::TouchEvent::Kind::Up, in.lastX, in.lastY, 0, now()});
-    }
 }
 
 const wl_keyboard_listener& keyboardListener()
