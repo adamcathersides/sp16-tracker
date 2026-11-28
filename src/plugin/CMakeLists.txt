@@ -16,5 +16,6 @@ app_module(plugin
         scan/Scanner.cpp
         adapters/PluginEffect.cpp
         adapters/PluginInstrument.cpp
+        host/PluginTracks.cpp
     DEPS app::engine app::base app::clap)
 target_include_directories(app_plugin SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/include)
