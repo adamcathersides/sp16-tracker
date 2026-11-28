@@ -3,7 +3,8 @@
 // (src/surface: input router, pad modes, key chords) decides *which* action an event is; this class performs it:
 //
 //   pads        padPress / padRelease → EngineBridge::postNote (a LiveNote with the pad; the engine's NoteRouter routes
-//               it by the pad state below, PAD-001), the velocity through the PAD CURVE (domain/VelocityCurve)
+//               it by the pad state below, PAD-001), the velocity through the PAD CURVE (domain/VelocityCurve); with
+//               direct pads the panel's fast path (domain/PadTriggers) posted the note and these only report it
 //   pad state   setPadMode / setSelected / setShift → the engine's ControlIds (the router needs them for its routing)
 //   transport   PLAY: Stopped → Play (with the PRE-COUNT bars while REC is armed, SEQ-044), Playing → Pause, Paused →
 //               Continue, pre-count → Stop; STOP: running → Stop (step 1), Stopped → HardStop (tails cut too).
@@ -76,13 +77,21 @@ public:
     // ---- pads ----
     void setFeel(const PadFeel& feel) noexcept { feel_ = feel; }
     const PadFeel& feel() const noexcept { return feel_; }
-    // The velocity posted (0 = nothing: no hit, or the queue was full).
+    // The velocity posted (0 = nothing: no hit, or the queue was full). With direct pads the velocity the fast path
+    // posted, nothing is posted here.
     int padPress(int pad, int rawVelocity) noexcept;
     void padRelease(int pad) noexcept;
     void setPadMode(PadMode m) noexcept;
     void setSelected(int track) noexcept;
     void setShift(bool held) noexcept;
     PadMode padMode() const noexcept { return mode_; }
+    // The pads' fast path (domain/PadTriggers) played this pad already: padPress / padRelease post nothing.
+    void setDirectPads(bool on) noexcept { direct_ = on; }
+    bool directPads() const noexcept { return direct_; }
+    // The engine's pads silent whatever the mode (its pad mode TRACK; padMode() keeps the surface's): where the surface
+    // uses a pad otherwise (PATTERN + pad, a screen that takes the pads) the fast path's note must not sound.
+    void setPadsSilent(bool silent) noexcept;
+    bool padsSilent() const noexcept { return silent_; }
     int selected() const noexcept { return selected_; }
 
     // ---- transport ----
@@ -139,6 +148,7 @@ private:
     engine::bridge::EngineBridge* bridge_;
     PadFeel feel_ {};
     PadMode mode_ = PadMode::Play;
+    bool direct_ = false, silent_ = false;
     int selected_ = 0;
     bool shift_ = false;
     TransportState state_ = TransportState::Stopped;

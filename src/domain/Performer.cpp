@@ -63,8 +63,8 @@ int Performer::padPress(int pad, int rawVelocity) noexcept
     if (pad < 0 || pad >= base::kPads || bridge_ == nullptr)
         return 0;
     const int v = padVelocity(rawVelocity, feel_);
-    if (v <= 0)
-        return 0;
+    if (v <= 0 || direct_)
+        return v;
     engine::notes::LiveNote n;
     n.pad = static_cast<std::int8_t>(pad);
     n.track = static_cast<std::uint8_t>(pad);
@@ -74,7 +74,7 @@ int Performer::padPress(int pad, int rawVelocity) noexcept
 
 void Performer::padRelease(int pad) noexcept
 {
-    if (pad < 0 || pad >= base::kPads || bridge_ == nullptr)
+    if (pad < 0 || pad >= base::kPads || bridge_ == nullptr || direct_)
         return;
     engine::notes::LiveNote n;
     n.pad = static_cast<std::int8_t>(pad);
@@ -87,7 +87,15 @@ void Performer::setPadMode(PadMode m) noexcept
 {
     mode_ = m;
     if (bridge_ != nullptr)
-        bridge_->control(ControlId::PadMode, static_cast<float>(m));
+        bridge_->control(ControlId::PadMode, static_cast<float>(silent_ ? PadMode::Track : m)); // TRACK: no sound
+}
+
+void Performer::setPadsSilent(bool silent) noexcept
+{
+    if (silent == silent_)
+        return;
+    silent_ = silent;
+    setPadMode(mode_);
 }
 
 void Performer::setSelected(int track) noexcept
