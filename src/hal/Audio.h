@@ -64,6 +64,7 @@ struct AudioRequest
     int periods = 3;
     int inputChannels = -1;  // −1 = all the device has at that rate
     int outputChannels = -1;
+    bool secondary = false;  // a bridged secondary (plan §8.2): its period thread runs as Role::UsbAudio
 };
 
 // What was actually opened.
