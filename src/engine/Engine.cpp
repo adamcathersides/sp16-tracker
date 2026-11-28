@@ -367,6 +367,7 @@ void Engine::publishFeed() noexcept
     feedAcc_.arrangerRow = row.row;
     feedAcc_.arrangerRemaining = row.remaining;
     feedAcc_.blocks = ctx_.blockIndex;
+    fx_.publish(feedAcc_.fx);
     feed_.store(feedAcc_);
     feedAcc_.clip = 0;
     for (auto& k : feedAcc_.peak)

@@ -16,9 +16,13 @@
 //     parameter, its key as the popup id);
 //   - SELECT FX: popup `fx.select` (the grid of the slot shown); BYPASS: command `fx.toggleBypass`; MASTER | SEND and
 //     the bus banner's USE …: command `fx.setMode`. effects/Commands.md.
-//   - The visual zone (VisualModel renderers, v1 screens/effects/visuals) is not ported yet: the zone stays empty.
+//   - the visual zone (UID-834/835): the slot's visual kind (lfoCurve, eqCurve, filterCurve, delayTaps, decayCurve,
+//     meters, duckEnvelope, pitchSplice; effects/visuals/) drawn from the knob values through the kind's adapter;
+//     its live parts (IN/OUT/GR, the duck dot and SOURCE flash, the LIMIT LED) read view "fx.live" of the slot the
+//     panel asks the engine to meter (command `fx.meter` on every rebind).
 // Rotary focus order: SELECT FX → BYPASS → MASTER | SEND → option cells left to right; push activates.
 #include "gui/screens/effects/FxView.h"
+#include "gui/screens/effects/visuals/VisualModel.h"
 
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
@@ -39,6 +43,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 
 namespace gui::screens
 {
@@ -149,12 +154,17 @@ public:
             return;
         }
         paintOptions(dl, ctx);
+        paintVisual(dl, ctx);
         paintKnobs(dl, ctx);
     }
-    bool dirty(double) const override
+    bool dirty(double nowMs) const override
     {
+        if (host_ == nullptr)
+            return false;
+        if (visual_ && visual_->dirty(nowMs)) // animating: the LFO scroll, live meters, the splice clock
+            return true;
         const auto* v = view();
-        return host_ != nullptr && (v != nullptr ? v->changes : 0) != key_.changes;
+        return (v != nullptr ? v->changes : 0) != key_.changes;
     }
 
     bool handle(const hal::ControlEvent& e, UiContext&) override
@@ -276,6 +286,13 @@ private:
         for (std::size_t n = 0; n < strip.columns.size(); ++n)
             strip.columns[n] = columns_[n] != nullptr ? s.columns[n] : std::string_view {};
         host_->bindStrip(&strip);
+        // Visual: keep the renderer while the kind is unchanged (CHORUS → PHASER keeps the lfoCurve).
+        const std::string_view kind = fxIsNone(s.effect) ? std::string_view {} : s.visual;
+        if (! visual_ || visual_->kind() != kind)
+            visual_ = fxvis::makeFxVisual(kind);
+        adapter_ = fxvis::visualAdapter(kind);
+        if (visual_) // the engine meters this slot for the live parts (one slot at a time)
+            host_->command({"fx.meter", static_cast<int>(slot_), k.scene - 1, k.track - 1});
         // Header texts.
         const auto tab = fxTab(slot_);
         if (fxIsInsert(slot_))
@@ -463,6 +480,54 @@ private:
         }
     }
 
+    void paintVisual(DrawList& dl, const UiContext& ctx) const
+    {
+        if (! visual_)
+            return;
+        const auto& sv = slot();
+        const auto& st = host_->state();
+        fxvis::VisualInputs in;
+        for (std::size_t n = 0; n < columns_.size(); ++n)
+            if (const auto* s = columns_[n])
+            {
+                float v = value(sv.columns[n]);
+                lockedValue(*s, sv.columns[n], v);
+                in.knob01[n] = s->normalised(v);
+            }
+        for (std::size_t i = 0; i < in.options.size(); ++i)
+            if (const auto* s = optionSpecs_[i])
+                in.options[i] = static_cast<int>(std::lround(value(sv.options[i].key) - s->minValue));
+        in.sync = sv.sync;
+        in.bus = ! fxIsInsert(slot_);
+        in.bpm = std::strtod(st.bpm.text, nullptr);
+        if (in.bpm <= 0)
+            in.bpm = 120;
+        in.slotColour = ink(ctx.palette);
+        if (const auto* live = host_->viewAs<FxLiveView>("fx.live"); live != nullptr && live->valid)
+        {
+            in.in = live->in;
+            in.out = live->out;
+            in.telemetry = live->telemetry;
+            // The Ducker's chip flashes on its SOURCE track's triggers (option 2: track 1–16 → 0–15).
+            const int source = in.options[1] >= 0 ? in.options[1] : 0;
+            if (sv.visual == "duckEnvelope" && ((live->triggerMask >> source) & 1u) != 0)
+                lastTriggerMs_ = ctx.nowMs;
+        }
+        in.lastTriggerMs = lastTriggerMs_;
+        if (st.playing && ! wasPlaying_)
+            lfoOriginMs_ = ctx.nowMs; // the LFO scroll restarts when the transport starts
+        wasPlaying_ = st.playing;
+        fxvis::VisualModel m;
+        adapter_(in, m);
+        m.colour = in.slotColour;
+        m.playing = st.playing;
+        m.lfoStartMs = lfoOriginMs_;
+        if (fxIsInsert(slot_) && sv.bypass)
+            m.opacity = 0.4f;
+        visual_->setModel(m);
+        visual_->build(dl, ctx);
+    }
+
     void paintKnobs(DrawList& dl, const UiContext& ctx) const
     {
         const auto& p = ctx.palette;
@@ -568,6 +633,10 @@ private:
     mutable std::array<const ColumnSpec*, kKnobs> optionSpecs_ {};
     mutable std::array<std::int8_t, kKnobs> cellOption_ {}; // option index per cell, -1 = empty
     mutable std::array<StripSpec, 2> strips_ {};
+    mutable std::unique_ptr<fxvis::FxVisual> visual_;
+    mutable fxvis::VisualAdapter adapter_ = nullptr;
+    mutable double lfoOriginMs_ = 0, lastTriggerMs_ = -1e9;
+    mutable bool wasPlaying_ = false;
     mutable std::size_t stripIndex_ = 0;
     mutable FixedText<40> caption_, mixText_;
     mutable FixedText<64> bannerText_;

@@ -81,7 +81,8 @@ struct FxSlotView
     int bracketOption = -1;         // UID-828: the option bracketed to knobs (LO-FI PRE | POST), -1 = none
     std::uint8_t bracketKnobs = 0;  // bit n = knob n + 1
     bool mixHint = false;           // UID-837: knob 6 (MIX) defaults to 0 and is 0 now
-    std::string_view visual {};     // the visual kind (meters, eqCurve …); its renderer is not ported yet
+    bool sync = false;              // the effect's SYNC is on (the visual reads rates / times on the beat grid)
+    std::string_view visual {};     // the visual kind (lfoCurve, eqCurve, meters …; effects/visuals/), "none" = none
 };
 
 struct FxSlotsView
@@ -89,6 +90,16 @@ struct FxSlotsView
     std::array<FxSlotView, 4> slots {}; // by FxSlot
     FxMode mode = FxMode::Both;         // the current scene's FX mode (the bus page)
     std::uint32_t changes = 0;          // bumps on every change (strips rebind)
+};
+
+// View "fx.live": the live telemetry of the slot the panel metered with command `fx.meter` (UID-834; the engine
+// measures one slot at a time). Null or !valid = none (no engine, or another slot is metered): the visual draws idle.
+struct FxLiveView
+{
+    bool valid = false;
+    std::array<float, 2> in {}, out {}; // IN / OUT peaks, linear (the engine measures the slot's sum: L = R)
+    std::array<float, 2> telemetry {};  // the effect's telemetry(0), (1): Compressor GR, Ducker envelope, A/D LIMIT
+    std::uint32_t triggerMask = 0;      // bit t = track t + 1 triggered in the last block (the Ducker's SOURCE flash)
 };
 
 inline const FxSlotView& fxSlotOf(const FxSlotsView* v, FxSlot s) noexcept

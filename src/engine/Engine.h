@@ -129,6 +129,7 @@ struct UiFeed
     std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)
     std::uint8_t arrangerRemaining = 0;     // passes left in it, the current one included
     std::uint64_t blocks = 0;               // engine blocks since prepare
+    fxbank::FxMeterFeed fx {};              // the metered FX slot's peaks and telemetry (the effect panel's visual)
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
 

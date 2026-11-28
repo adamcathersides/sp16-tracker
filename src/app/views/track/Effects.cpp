@@ -3,13 +3,17 @@
 // fx.setMode, fx.select over domain/FxEdits, and a parameter layer for the effects' knob and option keys
 // ("fx1.delay.time", "fx1.delay.time.div" while SYNC is on, "send.reverb.type1" …; fx::registerEffect's ids in v1):
 // values from the model's slot when it holds that effect, written through domain/FxEdits; insert knobs lock through
-// the FX lock slots (Fx1P1 … Fx2P6) of the current pattern.
+// the FX lock slots (Fx1P1 … Fx2P6) of the current pattern. The panel's visual: command fx.meter picks the slot the
+// engine meters (FxMeteredSlot), view "fx.live" reads its peaks / telemetry back from the engine's UiFeed.
+#include "app/EngineHost.h"
 #include "app/views/track/FxKeys.h"
 #include "app/views/track/TrackShared.h"
 
 #include "domain/FxEdits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
+#include "engine/Engine.h"
+#include "engine/bridge/EngineBridge.h"
 #include "engine/fx/FxModel.h"
 #include "fx/EffectRegistry.h"
 #include "fx/EffectRegistryOrder.h"
@@ -44,6 +48,8 @@ struct EffectsPart
     std::array<std::vector<const fx::EffectDescriptor*>, 3> lists;
     std::array<std::vector<gui::popups::FxChoice>, 3> choices;
     gui::popups::FxSlot busPage = gui::popups::FxSlot::Send;
+    gui::screens::FxLiveView live;
+    int metered = -1; // the engine slot fx.meter asked for (engine::fxbank slot index), −1 = none
 
     static int kindOf(int slot) noexcept { return slot < 2 ? 0 : slot - 1; }
     static fx::SlotKind slotKind(int kind) noexcept
@@ -88,6 +94,7 @@ struct EffectsPart
         v = {};
         const auto& s = domain::fxSlotOf(sh.project(), slot, scene, track);
         v.bypass = s.bypass;
+        v.sync = s.sync;
         const auto* d = descriptorOf(s);
         if (d == nullptr)
             return;
@@ -135,6 +142,36 @@ struct EffectsPart
         return &slots;
     }
 
+    // fx.meter: a = FxSlot, b = scene, c = track (0-based). The engine meters one slot; the panel asks on every rebind.
+    bool meter(const gui::UiCommand& c)
+    {
+        const int slot = c.a & 3, track = c.c & (base::kTracks - 1);
+        const int index = slot < 2 ? engine::fxbank::insertSlot(track, slot)
+                                   : (slot == 2 ? engine::fxbank::kSendSlot : engine::fxbank::kMasterSlot);
+        if (sh.ctx.engine == nullptr)
+            return false;
+        if (index != metered &&
+            sh.ctx.engine->bridge().control(engine::bridge::ControlId::FxMeteredSlot, static_cast<float>(index)))
+            metered = index;
+        return true;
+    }
+
+    const gui::screens::FxLiveView* fillLive()
+    {
+        live = {};
+        if (sh.ctx.engine == nullptr || metered < 0)
+            return nullptr;
+        const auto feed = sh.ctx.engine->feed();
+        if (feed.fx.meteredSlot != metered)
+            return &live; // the engine has not switched yet
+        live.valid = true;
+        live.in = {feed.fx.inPeak, feed.fx.inPeak};
+        live.out = {feed.fx.outPeak, feed.fx.outPeak};
+        live.telemetry = {feed.fx.telemetry[0], feed.fx.telemetry[1]};
+        live.triggerMask = feed.fx.triggerFlash;
+        return &live;
+    }
+
     const gui::popups::FxSelectView* fillSelect()
     {
         if (choices[0].empty())
@@ -175,6 +212,8 @@ void registerEffects(UiRouter& r, Shared& sh)
     sh.fx = &part->keys;
     r.addView("fx.slots", [part] { return static_cast<const void*>(part->fillSlots()); });
     r.addView("fx.select", [part] { return static_cast<const void*>(part->fillSelect()); });
+    r.addView("fx.live", [part] { return static_cast<const void*>(part->fillLive()); });
+    r.addCommand("fx.meter", [part](const gui::UiCommand& c) { return part->meter(c); });
     r.addCommand("fx.select", [part](const gui::UiCommand& c) { return part->choose(c); });
     r.addCommand("fx.toggleBypass", [part](const gui::UiCommand& c) {
         const int slot = c.a & 3, scene = c.b & (base::kScenes - 1), track = c.c & (base::kTracks - 1);
