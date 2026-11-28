@@ -1,11 +1,13 @@
 // JACK MIDI (plan §13.2): the ports midi_in / midi_out of the JACK backend's client, served inside its process
 // callback, offered to midi/ as one byte-stream hal::MidiPort "jack:midi".
 //
-//   input   every event of the period → a byte queue (whole events only; a full queue drops the event and counts it)
-//           → the port's read(); an Event handle wakes the reader thread
-//   output  write() → a byte queue → the process callback assembles complete messages (running status expanded,
-//           SysEx up to 4 KB, realtime bytes on their own even inside SysEx) and writes them at frame 0 of the period
-//           (midi/'s deadline writer does the timing, as on the other ports)
+//   input   every event of the period → a byte queue + its arrival time (whole events only; a full queue drops the
+//           event and counts it) → the port's read(), one event per call, stamped with the time its frame offset
+//           stands for (the period before the callback's wake-up + offset / rate); an Event handle wakes the reader
+//   output  write() → a byte queue + the time of the write → the process callback assembles complete messages
+//           (running status expanded, SysEx up to 4 KB, realtime bytes on their own even inside SysEx) and places
+//           each at the frame offset of its write time within the previous period: one period of constant latency
+//           and no jitter, instead of every message at frame 0 (midi/'s deadline writer still decides when to write)
 //
 // The ports object is shared by the device and the hal::MidiPort; when the device goes, the port reports lost().
 #pragma once
@@ -50,8 +52,8 @@ public:
     {
     }
 
-    // [rt] the JACK process callback, once per period.
-    void process(jack::nframes_t frames) noexcept;
+    // [rt] the JACK process callback, once per period: its wake-up time (monotonic) and the server's rate.
+    void process(jack::nframes_t frames, std::int64_t wakeNs, double rate) noexcept;
     // [message] the device starts again (a new process thread may take over the queues) / goes.
     void restart() noexcept;
     void markGone() noexcept { gone_.store(true, std::memory_order_relaxed); }
@@ -63,6 +65,7 @@ public:
     int inputHandle() const noexcept { return wake_.nativeHandle(); }
     int read(std::span<std::uint8_t> buffer, std::int64_t& timeNs) noexcept;
     int write(std::span<const std::uint8_t> bytes) noexcept;
+    int write(std::span<const std::uint8_t> bytes, std::int64_t timeNs) noexcept; // a given write time (tests)
     bool gone() const noexcept { return gone_.load(std::memory_order_relaxed); }
     std::uint64_t droppedEvents() const noexcept { return dropped_.load(std::memory_order_relaxed); }
 
@@ -70,9 +73,23 @@ private:
     const jack::JackApi& api_;
     jack::port_t* in_;
     jack::port_t* out_;
+    // The bytes and, per event (input) or per write (output), their time and length.
+    struct Chunk
+    {
+        std::int64_t timeNs = 0;
+        std::uint32_t bytes = 0;
+    };
+    static constexpr std::size_t kChunks = 1024;
+
     base::rt::SpscQueue<std::uint8_t, kQueueBytes> fromJack_, toJack_;
+    base::rt::SpscQueue<Chunk, kChunks> fromJackChunks_, toJackChunks_;
     base::os::Event wake_;
-    MidiAssembler assembler_; // process thread only
+    std::uint32_t inLeft_ = 0;     // reader: bytes left of the event being read
+    std::int64_t inTimeNs_ = 0;
+    MidiAssembler assembler_;      // process thread only
+    std::uint32_t outLeft_ = 0;    // process thread: bytes left of the write being assembled
+    std::int64_t outTimeNs_ = 0;
+    std::int64_t lastWakeNs_ = 0;  // process thread: the previous period's wake-up
     bool pendingWrite_ = false; // a message assembled but not yet written (the out buffer was full)
     int pendingLength_ = 0;
     std::atomic<bool> gone_ {false};
