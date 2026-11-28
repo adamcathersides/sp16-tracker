@@ -71,6 +71,7 @@ void LinuxPlatform::openWindow()
     scale_ = scale;
     display_ = std::make_unique<X11Display>(*window_, scale_);
     input_ = std::make_unique<X11Input>(*window_, scale_, panel_, touch_);
+    input_->keyMap().setResolver(&keys_);
     windowNote_ = "X11 window " + std::to_string(o.width) + "x" + std::to_string(o.height) + " (scale " +
                   std::to_string(scale_) + ")";
 }

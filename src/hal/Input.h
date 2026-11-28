@@ -9,6 +9,9 @@
 #include "hal/Controls.h"
 
 #include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace hal
 {
@@ -94,5 +97,30 @@ public:
     virtual void stop() = 0;
     virtual bool pop(StripEvent& out) noexcept = 0; // [ui]
     virtual void setLeds(std::uint8_t /*mask*/) noexcept {}
+};
+// The computer keyboard's remappable bindings (KEYBOARD MAP, UI-120…122), on a platform with a keyboard
+// (Platform::keyBindings). Message / UI thread.
+class KeyBindings
+{
+public:
+    struct Row
+    {
+        Control control = Control::Count;
+        std::string key;      // the key's name ("Z", "F1", "SPACE"); "—" = none (its key was given to another)
+        bool changed = false; // not the default
+    };
+    virtual ~KeyBindings() = default;
+    // One row per control that has a default key, in the controls' order.
+    virtual std::vector<Row> rows() const = 0;
+    // The next key pressed is bound to `c` (Esc cancels; reserved keys are refused and the capture goes on). False
+    // when `c` has no row.
+    virtual bool capture(Control c) = 0;
+    virtual void cancelCapture() = 0;
+    virtual Control capturing() const = 0; // Control::Count = no capture
+    virtual void reset(Control c) = 0;     // back to its default key
+    // The overrides as one line of text (the preferences) and back; restore() replaces them all.
+    virtual std::string save() const = 0;
+    virtual void restore(std::string_view text) = 0;
+    virtual std::uint64_t revision() const noexcept = 0; // moves on every change of the bindings
 };
 } // namespace hal
