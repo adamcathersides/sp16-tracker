@@ -1,5 +1,9 @@
 #include "platform/linux/midi/LinuxMidiSystem.h"
 
+#include "platform/linux/audio/LinuxAudioSystem.h"
+#if APP_LINUX_JACK
+#include "platform/linux/audio/JackMidi.h"
+#endif
 #include "platform/shared/linux/midi/RawMidi.h"
 
 #include <sys/epoll.h>
@@ -9,7 +13,7 @@ namespace platform::linux_desktop
 {
 namespace alsa = platform::shared::linux_alsa;
 
-LinuxMidiSystem::LinuxMidiSystem() : watch_({"sound"})
+LinuxMidiSystem::LinuxMidiSystem(LinuxAudioSystem* audio) : watch_({"sound"}), audio_(audio)
 {
     const int a = watch_.handle(), b = announce_.handle();
     if (a < 0 || b < 0)
@@ -41,6 +45,10 @@ std::vector<hal::MidiPortInfo> LinuxMidiSystem::list()
         out.push_back(std::move(e.info));
     for (auto& e : alsa::listRawMidi())
         out.push_back(std::move(e.info));
+#if APP_LINUX_JACK
+    if (audio_ != nullptr && audio_->jackMidi())
+        out.push_back(JackMidiPorts::portInfo());
+#endif
     return out;
 }
 
@@ -48,6 +56,14 @@ base::Result<std::unique_ptr<hal::MidiPort>> LinuxMidiSystem::open(const std::st
 {
     if (id == alsa::kSeqVirtualId || id == "raw:virtual")
         return alsa::openSeqVirtual();
+#if APP_LINUX_JACK
+    if (id == kJackMidiId)
+    {
+        if (auto ports = audio_ != nullptr ? audio_->jackMidi() : nullptr)
+            return JackMidiPorts::openPort(std::move(ports));
+        return base::Result<std::unique_ptr<hal::MidiPort>>::failure("JACK MIDI needs the JACK audio device", id);
+    }
+#endif
     if (id.starts_with("seq:"))
     {
         for (const auto& e : alsa::listSequencer())
