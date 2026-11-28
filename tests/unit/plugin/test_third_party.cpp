@@ -3,6 +3,8 @@
 // and the Cardinal synth, and their state survives a round trip into a fresh instance. Skipped when absent; the
 // binaries are only read. Their own allocations on the audio thread are counted, not fatal (not ours to fix).
 #include "PluginTestUtil.h"
+#include "plugin/clap/PluginScreen.h"
+#include "plugin/clap/RemoteControls.h"
 #include "plugin/scan/Probe.h"
 #include "plugin/scan/Scanner.h"
 
@@ -71,6 +73,13 @@ TEST_CASE("third party: an LSP effect processes audio and restores its state", "
     REQUIRE(eq.activate(44100.0));
     CHECK(eq.ports().inChannels == 2);
     CHECK(eq.params().size() > 10);
+    {
+        // No org.sixteen.screen: the encoders page through its parameters (its own remote-controls pages, if any).
+        plugin::clap::RemoteControls rc(eq);
+        CHECK(rc.pageCount() > 1);
+        CHECK(rc.paramFor(0, false) != nullptr);
+        CHECK_FALSE(plugin::clap::PluginScreen(eq).available());
+    }
 
     plugintest::Block in, out;
     engine::BlockContext ctx {};
