@@ -359,8 +359,6 @@ TrackLook Performer::track(int scene, int track) const noexcept
     l.soloed = t.solo;
     l.hasContent = t.type != model::TrackType::Sample || ! t.playback.sample.empty();
     l.noteTrack = t.type == model::TrackType::Midi || t.type == model::TrackType::As1 || t.type == model::TrackType::Plugin;
-    l.scaleMask = model::scales::scaleMask(t.padScale.type);
-    l.scaleWindow = t.padScale.windowOffset;
     return l;
 }
 
@@ -421,5 +419,10 @@ int Performer::sceneColour(int scene) const noexcept
 {
     const int c = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, base::kScenes))].colour;
     return c >= 0 ? wrap(c, base::kTracks) : wrap(scene, base::kTracks); // none: scene n in track colour n (UID-057)
+}
+bool Performer::scaleRoot(int scene, int track, int pad) const noexcept
+{
+    const auto& t = trackAt(bus_.project(), scene, track);
+    return model::scales::isRootPad(wrap(pad, base::kPads), model::scales::scaleMask(t.padScale.type), t.padScale.windowOffset);
 }
 } // namespace domain

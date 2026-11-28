@@ -58,8 +58,6 @@ struct TrackLook
     bool muted = false, soloed = false;
     bool hasContent = false;   // a sample, or a track type that needs none (THRU, MIDI, AS-1, PLUGIN)
     bool noteTrack = false;    // MIDI / AS-1 / PLUGIN: no SLICE mode (manual p.49)
-    std::uint16_t scaleMask = 0; // SCALE pads: the track's scale and window (root pads lit)
-    int scaleWindow = 0;
 };
 
 class Performer
@@ -132,6 +130,7 @@ public:
     int stepTrig(int scene, int pattern, int track, int step) const noexcept; // 0 off, 1 full, 2 half, 3 param
     bool hasLocks(int scene, int pattern, int track, int step) const noexcept;
     int sceneColour(int scene) const noexcept; // the scene colour 0–15
+    bool scaleRoot(int scene, int track, int pad) const noexcept; // SCALE pads: pad plays a root note of the track's scale
 
 private:
     void transportCmd(int kind, double value) noexcept;
