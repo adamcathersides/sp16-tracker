@@ -215,19 +215,19 @@ void PluginHost::recordFxStates()
         }
 }
 
-int PluginHost::save()
+int PluginHost::save(bool settle)
 {
-    return saveInto(storeDir());
+    return saveInto(storeDir(), settle);
 }
 
-int PluginHost::saveInto(const std::filesystem::path& dir)
+int PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
 {
     if (dir.empty())
         return 0; // no bundle yet: the states stay in memory
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     const plugin::clap::StateStore store(dir.string());
-    auto written = tracks_.saveDirty(store);
+    auto written = tracks_.saveDirty(store, settle);
     if (! written)
     {
         lastError_ = written.error().message;
@@ -263,7 +263,7 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
 {
     const auto current = storeDir();
     const auto target = bundle.empty() ? current : bundle / "plugins";
-    const int written = saveInto(current.empty() ? target : current);
+    const int written = saveInto(current.empty() ? target : current, true);
     if (current.empty() || target.empty() || target == current)
         return written;
     // Another bundle: what the project names comes along from the open one's store (identical states once).

@@ -8,8 +8,9 @@
 // installed stays unmounted until the next scan (rescan()). States live in the bundle's plugins/ store
 // (clap::StateStore); autosave writes the changed ones and records their ids in the project (domain/PluginState, no
 // undo step). A project that has no bundle yet keeps them in memory until it has one. A user SAVE writes them first
-// (saveFor, the Document's before-save hook), so a save right after a knob turn keeps it. A track's BYPASS
-// (Track::plugin.bypass) reaches its plug-in without mounting it again. Message thread.
+// (saveFor, the Document's before-save hook), with the knob turns still queued for the audio thread in them
+// (Instance::saveSettledState), so a save right after a knob turn keeps it. A track's BYPASS (Track::plugin.bypass)
+// reaches its plug-in without mounting it again. Message thread.
 //
 // PLUGIN FX slots (FX1 / FX2 of every track, SEND, MASTER whose effect is PLUGIN with a plug-in: EffectSlot::plugin)
 // take the same path through plugin::host::PluginFxSlots (fx()): reconciled from the project every frame, the same
@@ -69,8 +70,9 @@ public:
 
     // The UI frame: current / queued scene (0-based, −1 = none) from the engine's feed.
     void frame(std::uint32_t nowMs, int currentScene, int queuedScene);
-    // Writes the changed states now into the open bundle (autosave, shutdown); the number written.
-    int save();
+    // Writes the changed states now into the open bundle (autosave; `settle`: with the edits still queued for the
+    // audio thread, as at shut-down); the number written.
+    int save(bool settle = false);
     // A user SAVE / SAVE AS / CREATE NEW into `bundle` (app::Document's before-save hook): the changed states are
     // written now and their ids recorded in the project, so the chunks the save writes name them. The open bundle's
     // store is written first (a SAVE AS that fails leaves the open file complete); into another bundle every state the
@@ -101,7 +103,8 @@ private:
     void startScan();
     void adoptScan();
     void reconcile();
-    int saveInto(const std::filesystem::path& dir); // the changed states into store `dir`, their ids into the project
+    // The changed states into store `dir`, their ids into the project (`settle`: Instance::saveSettledState).
+    int saveInto(const std::filesystem::path& dir, bool settle);
     void reconcileFx(const plugin::clap::StateStore& store);
     void keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store);
     void recordFxStates();

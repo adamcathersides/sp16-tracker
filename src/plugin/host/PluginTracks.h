@@ -62,8 +62,10 @@ public:
     // What the project stores for the slot (stateFile: the state saveDirty() last wrote, empty = defaults).
     std::optional<PluginRef> ref(int scene, int track) const;
     // Autosave: writes the states changed since they were last written (live plug-ins that marked themselves dirty
-    // or were edited, slots taken down since) into `store`. The number written; the first failure stops it.
-    base::Result<int> saveDirty(const clap::StateStore& store);
+    // or were edited, slots taken down since) into `store`. The number written; the first failure stops it. A live
+    // state taken while host edits were still queued for the audio thread is written and stays dirty, so the next
+    // autosave writes it again with them; `settle` (a user SAVE) saves it with them now (Instance::saveSettledState).
+    base::Result<int> saveDirty(const clap::StateStore& store, bool settle = false);
     // The engine's current scene and the queued one (−1 = none).
     void setScenes(int current, int queued);
     // The UI frame: instance pumps, the steps of taking slots down, the bridge's collect.
@@ -73,7 +75,7 @@ public:
     bool live(int scene, int track) const noexcept;
     bool busy() const noexcept; // slots still being taken down
     adapters::PluginInstrument* node(int scene, int track) noexcept;
-    // The slot's state: the live instance's (saved now) or the stored bytes.
+    // The slot's state: the live instance's (saved now, with the edits still queued) or the stored bytes.
     base::Result<std::vector<std::byte>> state(int scene, int track);
     const std::string& lastError() const noexcept { return lastError_; }
 

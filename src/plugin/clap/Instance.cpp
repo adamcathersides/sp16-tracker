@@ -3,6 +3,7 @@
 #include "plugin/clap/Instance.h"
 
 #include "base/Log.h"
+#include "base/os/Time.h"
 #include "base/rt/RealtimeContract.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/HostImpl.h"
@@ -59,6 +60,7 @@ base::Result<std::unique_ptr<Instance>> Instance::create(DsoRegistry& registry, 
     inst->role_ = role;
     inst->hostInfo_ = host;
     inst->mainToken_ = base::rt::threadToken();
+    inst->undelivered_.reserve(2 * inst->toAudio_.capacity()); // the queue plus one block's worth being processed
     initHost(inst->host_, *inst, inst->hostInfo_);
 
     const auto* factory = inst->dso_->pluginFactory();
@@ -570,6 +572,18 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
     }
     if (! toAudio_.push({kind, id, v}))
         return false;
+    ++queued_;
+    if (kind == OutputEvents::Param::Value)
+    {
+        // Forget the values the audio thread has delivered (a prefix: the queue is FIFO); the rest stay for
+        // saveThroughCopy. The reserve covers every undelivered value: no allocation here.
+        const std::uint64_t delivered = delivered_.load(std::memory_order_acquire);
+        const auto keep = std::find_if(undelivered_.begin(), undelivered_.end(),
+                                       [delivered](const Queued& q) { return q.seq > delivered; });
+        undelivered_.erase(undelivered_.begin(), keep);
+        if (undelivered_.size() < undelivered_.capacity())
+            undelivered_.push_back({queued_, id, v});
+    }
     processRequested_.store(true, std::memory_order_release);
     return true;
 }
@@ -600,7 +614,61 @@ base::Result<std::vector<std::byte>> Instance::saveState()
 {
     checkMain("state.save");
     if (stateExt_ == nullptr)
+        return saveParamsState(); // from the cache: the queued edits are in it
+    std::uint64_t delivered = 0;
+    return saveClapState(delivered);
+}
+
+base::Result<std::vector<std::byte>> Instance::saveSettledState(std::uint32_t waitMs)
+{
+    checkMain("state.save");
+    if (stateExt_ == nullptr)
         return saveParamsState();
+    // The audio thread takes queued edits at its next block: wait for it while it can (active and attached).
+    const std::uint64_t target = queued_;
+    if (activated_ && delivered_.load(std::memory_order_acquire) != target &&
+        audio_.load(std::memory_order_acquire) != Detached)
+    {
+        const std::int64_t until = base::os::monotonicNs() + static_cast<std::int64_t>(waitMs) * 1000000;
+        while (delivered_.load(std::memory_order_acquire) != target && base::os::monotonicNs() < until)
+            base::os::sleepForNs(250000);
+    }
+    std::uint64_t delivered = 0;
+    auto live = saveClapState(delivered);
+    if (! live || delivered == target)
+        return live;
+    return saveThroughCopy(live.value(), delivered);
+}
+
+base::Result<std::vector<std::byte>> Instance::saveThroughCopy(std::span<const std::byte> live, std::uint64_t delivered)
+{
+    // A temporary inactive instance: the live state, then every value queued after the first `delivered` events (an
+    // edit delivered while the live state was saved is applied again: the same absolute value), then its state. The
+    // live instance keeps its dirty flag (saveClapState saw edits undelivered).
+    auto copy = Instance::create(*registry_, info_.path, info_.id, role_, hostInfo_);
+    if (! copy)
+    {
+        APP_LOG_WARN(kTag, "%s: saved without the edits still queued (no second instance: %s)", info_.id.c_str(),
+                     copy.error().message.c_str());
+        return std::vector<std::byte>(live.begin(), live.end());
+    }
+    auto& c = *copy.value();
+    if (auto r = c.loadState(live); ! r)
+    {
+        APP_LOG_WARN(kTag, "%s: saved without the edits still queued (%s)", info_.id.c_str(),
+                     r.error().message.c_str());
+        return std::vector<std::byte>(live.begin(), live.end());
+    }
+    for (const auto& q : undelivered_)
+        if (q.seq > delivered)
+            c.queueParam(OutputEvents::Param::Value, q.id, q.value); // inactive: a main-thread flush
+    std::uint64_t ignored = 0;
+    return c.saveClapState(ignored);
+}
+
+base::Result<std::vector<std::byte>> Instance::saveClapState(std::uint64_t& delivered)
+{
+    delivered = delivered_.load(std::memory_order_acquire); // edits the plug-in has processed before this call
     std::vector<std::byte> bytes;
     clap_ostream_t os {};
     os.ctx = &bytes;
@@ -619,7 +687,8 @@ base::Result<std::vector<std::byte>> Instance::saveState()
     };
     if (! stateExt_->save(plugin_, &os))
         return base::Result<std::vector<std::byte>>::failure("The plug-in could not save its state", info_.id);
-    clearDirty();
+    if (delivered == queued_)
+        clearDirty(); // else the next save takes the edits the audio thread has not delivered yet
     return bytes;
 }
 

@@ -137,7 +137,7 @@ std::optional<PluginRef> PluginTracks::ref(int scene, int track) const
     return r;
 }
 
-base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store)
+base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store, bool settle)
 {
     int written = 0;
     for (int sc = 0; sc < base::kScenes; ++sc)
@@ -147,12 +147,15 @@ base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store)
                 continue;
             Slot& s = at(sc, t);
             if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
-                if (auto st = s.node->instance().saveState(); st)
+            {
+                // (Both clear the dirty flag unless host edits stayed undelivered: written again next time.)
+                auto& inst = s.node->instance();
+                if (auto st = settle ? inst.saveSettledState() : inst.saveState(); st)
                 {
                     s.state = std::move(st.value());
-                    s.node->instance().clearDirty();
                     s.stateUnsaved = true;
                 }
+            }
             if (! s.stateUnsaved || s.state.empty())
                 continue;
             auto id = store.put(s.state);
@@ -255,9 +258,10 @@ void PluginTracks::beginDown(int scene, int track, bool ringOut)
     Slot& s = at(scene, track);
     if (s.node == nullptr)
         return;
-    // The state now, while the instance is whole (a plug-in may stop answering once detached).
-    if (s.node->instance().stateDirty() || s.state.empty())
-        if (auto st = s.node->instance().saveState(); st)
+    // The state now, while the instance is whole (a plug-in may stop answering once detached), with the edits still
+    // queued for it (a detach of a sleeping plug-in does not deliver them). An unmount drops the slot: no state kept.
+    if (! s.unmountWhenDown && (s.node->instance().stateDirty() || s.state.empty()))
+        if (auto st = s.node->instance().saveSettledState(); st)
         {
             s.state = std::move(st.value());
             s.stateUnsaved = true;
@@ -319,7 +323,7 @@ base::Result<std::vector<std::byte>> PluginTracks::state(int scene, int track)
     Slot& s = at(scene, track);
     if (s.node != nullptr && s.phase == Phase::Live)
     {
-        auto st = s.node->instance().saveState();
+        auto st = s.node->instance().saveSettledState();
         if (st)
             s.state = st.value();
         return st;

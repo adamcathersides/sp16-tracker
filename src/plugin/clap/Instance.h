@@ -30,6 +30,15 @@
 // Parameters The info list and a value cache (main thread). Host edits are queued to the audio thread as gesture
 //            begin / value / end events (frame 0 of the next block); the plug-in's own output events update the
 //            cache (no mirror instance). An instance that is not active is flushed on the main thread directly.
+//
+// State      saveState() asks the plug-in for its clap.state (or writes params-v1 from the cache). Host edits still
+//            queued for the audio thread are not in a plug-in's own state until the block (or flush) that takes them
+//            has returned: the edits are counted (queued on the main thread, delivered by the audio thread after that
+//            call), and a save taken while some are undelivered keeps the dirty flag, so the next autosave writes
+//            them. An explicit save (SAVE, a user preset) uses saveSettledState(): it waits a bounded time for the
+//            audio thread to deliver them, and if it does not (detached, nothing renders), a temporary inactive
+//            instance of the plug-in takes the state and the undelivered values by a main-thread flush (as CLAP
+//            allows for an inactive plug-in; PR #16's state editor) and its state is the one saved.
 #pragma once
 
 #include "base/Result.h"
@@ -161,8 +170,15 @@ public:
 
     // The plug-in's clap.state; for a plug-in without it but with params.flush, its writable parameters as PR #16's
     // params-v1 text (ParamsState.h), which loadState() applies: before activation by a main-thread flush, while
-    // active as edits to the audio thread.
+    // active as edits to the audio thread. Clears the dirty flag unless host edits were still undelivered (State).
     base::Result<std::vector<std::byte>> saveState();
+    // The state with every host edit queued so far in it (State): waits up to `waitMs` for the audio thread to
+    // deliver the undelivered ones, else saves through a temporary inactive instance. Blocks the calling (main)
+    // thread for at most `waitMs` plus that instance's creation; returns at once when nothing is undelivered.
+    static constexpr std::uint32_t kSettleWaitMs = 50; // ≈ 34 blocks of 64 frames at 44.1 kHz
+    base::Result<std::vector<std::byte>> saveSettledState(std::uint32_t waitMs = kSettleWaitMs);
+    // Host edits queued and not yet delivered by a process() or flush() that returned (State).
+    bool editsUndelivered() const noexcept { return delivered_.load(std::memory_order_acquire) != queued_; }
     base::Result<void> loadState(std::span<const std::byte> bytes);
     // preset-load: a preset the plug-in's preset-discovery declared (kind FILE: `location` is the file; PLUGIN: the
     // plug-in's own, location unused). Re-reads the parameters afterwards; marks the state dirty.
@@ -228,6 +244,10 @@ private:
     void queryLatency();
     void refreshParams();
     base::Result<std::vector<std::byte>> saveParamsState();
+    // state.save; `delivered` = the edits delivered before it was called (an edit delivered during it may or may not
+    // be in it).
+    base::Result<std::vector<std::byte>> saveClapState(std::uint64_t& delivered);
+    base::Result<std::vector<std::byte>> saveThroughCopy(std::span<const std::byte> live, std::uint64_t delivered);
     base::Result<void> loadParamsState(std::span<const std::byte> bytes);
     void checkMain(const char* what) const noexcept;
     void checkAudio(const char* what) const noexcept;
@@ -305,6 +325,18 @@ private:
     std::atomic<bool> processing_ {false};
     base::rt::SpscQueue<OutputEvents::Param, 512> toAudio_;
     base::rt::SpscQueue<OutputEvents::Param, 512> fromAudio_;
+    // Delivery of host edits (State): events pushed to toAudio_ (main) / taken by a process() or flush() that has
+    // returned (audio; toAudio_ is FIFO, so the first `delivered_` pushed are the delivered ones). The values pushed
+    // and not known delivered, in order, for saveThroughCopy (main; reserved at creation, pruned as they go).
+    struct Queued
+    {
+        std::uint64_t seq; // queued_ after its push
+        clap_id id;
+        double value;
+    };
+    std::uint64_t queued_ = 0;
+    std::atomic<std::uint64_t> delivered_ {0};
+    std::vector<Queued> undelivered_;
 
     // Audio side (written by the audio thread only).
     InputEvents events_;

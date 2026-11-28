@@ -164,6 +164,7 @@ void Instance::flushInstead() noexcept
         more = n == InputEvents::kCapacity;
         if (paramsExt_ != nullptr && paramsExt_->flush != nullptr)
             paramsExt_->flush(plugin_, events_.list(), out_.list());
+        delivered_.fetch_add(n, std::memory_order_release); // in the plug-in's state now (Instance.h "State")
         for (std::uint32_t k = 0; k < out_.paramCount(); ++k)
         {
             fromAudio_.push(out_.param(k));
@@ -270,8 +271,10 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
 
     // Host edits at frame 0 (before this block's notes, which are at ≥ 0: the list stays sorted).
     OutputEvents::Param p {};
+    std::uint64_t taken = 0;
     while (toAudio_.pop(p))
     {
+        ++taken;
         if (p.kind == OutputEvents::Param::Value)
             events_.paramValue(0, p.id, p.value, nullptr);
         else
@@ -327,6 +330,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
     proc.out_events = out_.list();
     checkAudio("process");
     const clap_process_status st = plugin_->process(plugin_, &proc);
+    delivered_.fetch_add(taken, std::memory_order_release); // the plug-in has them now (Instance.h "State")
     steadyTime_ += frames;
     events_.clear();
 

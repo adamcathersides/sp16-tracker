@@ -544,7 +544,7 @@ int run(hal::PlatformSettings settings)
     console.stop();
     crashContext = "shut-down";
     if (plugins)
-        plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
+        plugins->save(true); // the changed plug-in states (knob turns still queued too), recorded before the autosave
     if (document)
     {
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved

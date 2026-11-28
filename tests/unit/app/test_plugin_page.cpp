@@ -3,7 +3,8 @@
 // fine); the host's pages of six for a plug-in without the extension; the org.sixteen.screen/2 canvas opens with the
 // page, renders on request and hands over its dirty rectangles; input reaches it. BYPASS (plugin.bypass) is an undoable
 // track value that reaches the live instrument without mounting it again and survives a save. A user SAVE / SAVE AS
-// writes the live plug-in states first (app::Document's before-save hook → PluginHost::saveFor).
+// writes the live plug-in states first (app::Document's before-save hook → PluginHost::saveFor), with a knob turn the
+// audio thread has not taken yet in them.
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/ModelParamSource.h"
@@ -396,6 +397,41 @@ TEST_CASE("plugin page: a user SAVE writes the live plug-in states first; SAVE A
     CHECK(fs::is_regular_file(plugin::clap::StateStore((copy / "plugins").string()).pathOf(second)));
     auto reopened = plugin::clap::StateStore((copy / "plugins").string()).get(second);
     CHECK(reopened); // whole and verified against its id
+    doc.setBeforeSave({});
+}
+
+TEST_CASE("plugin page: a user SAVE right after a knob turn, with no audio block in between, keeps it",
+          "[app][plugin][save][queued]")
+{
+    Rig rig;
+    app::Document::Config dc;
+    dc.dataDir = rig.dir / "data";
+    dc.resume = false;
+    app::Document doc(dc);
+    doc.start(0);
+    rig.bus = &doc.bus();
+    rig.where = [&doc] { return doc.bundle(); };
+    auto host = rig.host();
+    doc.setBeforeSave([&host](const fs::path& b) { host->saveFor(b); });
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, kSynth, "Example Synth");
+    host->frame(0, 0, -1);
+    REQUIRE(doc.save().ok()); // a bundle
+    rig.blocks();
+    REQUIRE(page.command("plugin.turn", 2, 25, 0)); // Attack, queued for the audio thread
+    const double turned = host->tracks().node(0, 0)->instance().value(sp16example::Attack);
+    REQUIRE(turned != 5.0);
+    REQUIRE(doc.save().ok()); // SAVE in the same frame: nothing rendered the turn yet
+    auto opened = services::store::openBundle(doc.bundle());
+    REQUIRE(opened);
+    const auto id = opened.value().project->scenes[0].tracks[0].plugin.state;
+    auto st = plugin::clap::StateStore((doc.bundle() / "plugins").string()).get(id);
+    REQUIRE(st);
+    auto check = plugin::clap::Instance::create(rig.libraries, (rig.clapDir / "example.clap").string(), kSynth,
+                                                plugin::clap::Role::Instrument);
+    REQUIRE(check);
+    REQUIRE(check.value()->loadState(st.value()));
+    CHECK(check.value()->value(sp16example::Attack) == Catch::Approx(turned));
     doc.setBeforeSave({});
 }
 #endif
