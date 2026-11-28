@@ -6,7 +6,9 @@
 #if APP_WAYLAND_CURSOR_SHAPE
 #include "cursor-shape-v1-client-protocol.h"
 #endif
+#include "viewporter-client-protocol.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
+#include "xdg-output-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 #include <wayland-client.h>
@@ -19,10 +21,128 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 
 namespace platform::linux_desktop
 {
+namespace
+{
+struct ScreenProbe
+{
+    ScreenInfo info;
+    wl_output* output = nullptr;
+    zxdg_output_manager_v1* outputs = nullptr;
+};
+
+void onOutputGeometry(void*, wl_output*, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
+                      const char*, const char*, std::int32_t)
+{
+}
+void onOutputMode(void* data, wl_output*, std::uint32_t flags, std::int32_t width, std::int32_t height, std::int32_t)
+{
+    if ((flags & WL_OUTPUT_MODE_CURRENT) != 0)
+        static_cast<ScreenProbe*>(data)->info.pixels = {width, height};
+}
+void onOutputDone(void*, wl_output*) {}
+void onOutputScale(void* data, wl_output*, std::int32_t factor)
+{
+    static_cast<ScreenProbe*>(data)->info.integerScale = std::max(1, factor);
+}
+void onLogicalPosition(void*, zxdg_output_v1*, std::int32_t, std::int32_t) {}
+void onLogicalSize(void* data, zxdg_output_v1*, std::int32_t width, std::int32_t height)
+{
+    static_cast<ScreenProbe*>(data)->info.logical = {width, height};
+}
+void onXdgOutputDone(void*, zxdg_output_v1*) {}
+void onXdgOutputName(void*, zxdg_output_v1*, const char*) {}
+void onXdgOutputDescription(void*, zxdg_output_v1*, const char*) {}
+
+void onProbeGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version)
+{
+    auto& p = *static_cast<ScreenProbe*>(data);
+    if (std::strcmp(interface, wl_output_interface.name) == 0 && p.output == nullptr && version >= 2)
+    {
+        p.output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, 2));
+        static const wl_output_listener l = []
+        {
+            wl_output_listener r {};
+            r.geometry = onOutputGeometry;
+            r.mode = onOutputMode;
+            r.done = onOutputDone;
+            r.scale = onOutputScale;
+            return r;
+        }();
+        wl_output_add_listener(p.output, &l, &p);
+    }
+    else if (std::strcmp(interface, zxdg_output_manager_v1_interface.name) == 0 && p.outputs == nullptr)
+        p.outputs = static_cast<zxdg_output_manager_v1*>(
+            wl_registry_bind(registry, name, &zxdg_output_manager_v1_interface, std::min<std::uint32_t>(version, 2)));
+    else if (std::strcmp(interface, wp_viewporter_interface.name) == 0)
+        p.info.viewporter = true;
+}
+void onProbeGlobalRemove(void*, wl_registry*, std::uint32_t) {}
+} // namespace
+
+double ScreenInfo::fractional() const noexcept
+{
+    const int physical = std::max(pixels.width, pixels.height), points = std::max(logical.width, logical.height);
+    if (physical > 0 && points > 0)
+        return static_cast<double>(physical) / points;
+    return integerScale;
+}
+
+hal::Size ScreenInfo::windowPixels() const noexcept
+{
+    // With a viewport the buffer is shown 1:1 on the screen's pixels; without, the compositor scales it by the
+    // output's scale, so only the logical size is available.
+    if (viewporter)
+        return pixels;
+    if (logical.width > 0 && logical.height > 0)
+        return logical;
+    return {pixels.width / integerScale, pixels.height / integerScale};
+}
+
+ScreenInfo probeScreen(wl_display* display)
+{
+    ScreenProbe probe;
+    wl_registry* registry = wl_display_get_registry(display);
+    static const wl_registry_listener l = []
+    {
+        wl_registry_listener r {};
+        r.global = onProbeGlobal;
+        r.global_remove = onProbeGlobalRemove;
+        return r;
+    }();
+    wl_registry_add_listener(registry, &l, &probe);
+    wl_display_roundtrip(display); // the globals
+    zxdg_output_v1* xdgOutput = nullptr;
+    if (probe.output != nullptr && probe.outputs != nullptr)
+    {
+        xdgOutput = zxdg_output_manager_v1_get_xdg_output(probe.outputs, probe.output);
+        static const zxdg_output_v1_listener xl = []
+        {
+            zxdg_output_v1_listener r {};
+            r.logical_position = onLogicalPosition;
+            r.logical_size = onLogicalSize;
+            r.done = onXdgOutputDone;
+            r.name = onXdgOutputName;
+            r.description = onXdgOutputDescription;
+            return r;
+        }();
+        zxdg_output_v1_add_listener(xdgOutput, &xl, &probe);
+    }
+    wl_display_roundtrip(display); // the output's mode, scale and logical size
+    if (xdgOutput != nullptr)
+        zxdg_output_v1_destroy(xdgOutput);
+    if (probe.outputs != nullptr)
+        zxdg_output_manager_v1_destroy(probe.outputs);
+    if (probe.output != nullptr)
+        wl_output_destroy(probe.output);
+    wl_registry_destroy(registry);
+    return probe.info;
+}
+
 // Every listener table is value-initialised and then filled member by member: the tables grow with the protocol
 // versions of the installed headers, and the events of versions we do not bind never arrive.
 struct WaylandWindow::Impl
@@ -34,6 +154,8 @@ struct WaylandWindow::Impl
     wl_shm* shm = nullptr;
     xdg_wm_base* wm = nullptr;
     zxdg_decoration_manager_v1* decorations = nullptr;
+    wp_viewporter* viewporter = nullptr;
+    wp_viewport* viewport = nullptr;
     wp_cursor_shape_manager_v1* cursorShapes = nullptr;
     wl_seat* seat = nullptr;
     wl_surface* surface = nullptr;
@@ -41,13 +163,17 @@ struct WaylandWindow::Impl
     xdg_toplevel* toplevel = nullptr;
     zxdg_toplevel_decoration_v1* decoration = nullptr;
     WaylandSeatClient* seatClient = nullptr;
-    int width = 0, height = 0;
+    int width = 0, height = 0;               // the buffers
+    int logicalWidth = 0, logicalHeight = 0; // the window on the desktop (differs with a fractional scale)
+    double fractional = 1.0;
     bool configured = false, closeRequested = false, serverDecorations = false, broken = false;
 
     ~Impl()
     {
         if (decoration != nullptr)
             zxdg_toplevel_decoration_v1_destroy(decoration);
+        if (viewport != nullptr)
+            wp_viewport_destroy(viewport);
         if (toplevel != nullptr)
             xdg_toplevel_destroy(toplevel);
         if (xdgSurface != nullptr)
@@ -56,6 +182,8 @@ struct WaylandWindow::Impl
             wl_surface_destroy(surface);
         if (decorations != nullptr)
             zxdg_decoration_manager_v1_destroy(decorations);
+        if (viewporter != nullptr)
+            wp_viewporter_destroy(viewporter);
 #if APP_WAYLAND_CURSOR_SHAPE
         if (cursorShapes != nullptr)
             wp_cursor_shape_manager_v1_destroy(cursorShapes);
@@ -97,6 +225,8 @@ void onGlobal(void* data, wl_registry* registry, std::uint32_t name, const char*
     else if (std::strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0 && w.decorations == nullptr)
         w.decorations = static_cast<zxdg_decoration_manager_v1*>(
             wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1));
+    else if (std::strcmp(interface, wp_viewporter_interface.name) == 0 && w.viewporter == nullptr)
+        w.viewporter = static_cast<wp_viewporter*>(wl_registry_bind(registry, name, &wp_viewporter_interface, 1));
 #if APP_WAYLAND_CURSOR_SHAPE
     else if (std::strcmp(interface, wp_cursor_shape_manager_v1_interface.name) == 0 && w.cursorShapes == nullptr)
         w.cursorShapes = static_cast<wp_cursor_shape_manager_v1*>(
@@ -230,16 +360,27 @@ base::Result<std::unique_ptr<WaylandWindow>> WaylandWindow::open(const WaylandWi
     if (w->compositor == nullptr || w->shm == nullptr || w->wm == nullptr)
         return R::failure("The compositor lacks a needed interface", "wl_compositor, wl_shm and xdg_wm_base");
     xdg_wm_base_add_listener(w->wm, &wmListener(), w.get());
+    // A fractional scale (KDE's 1.25, 1.5 …): the window is buffer / scale on the desktop, the viewport maps the buffer
+    // onto it, so every buffer pixel is one screen pixel (sharp, as an X11 window of the same pixel size).
+    w->fractional = w->viewporter != nullptr ? probeScreen(w->display).fractional() : 1.0;
+    const auto logical = logicalWindowSize({w->width, w->height}, w->fractional);
+    w->logicalWidth = logical.width;
+    w->logicalHeight = logical.height;
 
     w->surface = wl_compositor_create_surface(w->compositor);
+    if (w->viewporter != nullptr && (logical.width != w->width || logical.height != w->height))
+    {
+        w->viewport = wp_viewporter_get_viewport(w->viewporter, w->surface);
+        wp_viewport_set_destination(w->viewport, logical.width, logical.height);
+    }
     w->xdgSurface = xdg_wm_base_get_xdg_surface(w->wm, w->surface);
     xdg_surface_add_listener(w->xdgSurface, &surfaceListener(), w.get());
     w->toplevel = xdg_surface_get_toplevel(w->xdgSurface);
     xdg_toplevel_add_listener(w->toplevel, &toplevelListener(), w.get());
     xdg_toplevel_set_title(w->toplevel, options.title.c_str());
     xdg_toplevel_set_app_id(w->toplevel, options.appId.c_str());
-    xdg_toplevel_set_min_size(w->toplevel, w->width, w->height);
-    xdg_toplevel_set_max_size(w->toplevel, w->width, w->height);
+    xdg_toplevel_set_min_size(w->toplevel, w->logicalWidth, w->logicalHeight);
+    xdg_toplevel_set_max_size(w->toplevel, w->logicalWidth, w->logicalHeight);
     if (w->decorations != nullptr)
     {
         w->decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(w->decorations, w->toplevel);
@@ -257,6 +398,8 @@ base::Result<std::unique_ptr<WaylandWindow>> WaylandWindow::open(const WaylandWi
 }
 
 hal::Size WaylandWindow::size() const noexcept { return {impl_->width, impl_->height}; }
+hal::Size WaylandWindow::logicalSize() const noexcept { return {impl_->logicalWidth, impl_->logicalHeight}; }
+double WaylandWindow::fractionalScale() const noexcept { return impl_->viewport != nullptr ? impl_->fractional : 1.0; }
 wl_display* WaylandWindow::display() const noexcept { return impl_->display; }
 wl_surface* WaylandWindow::surface() const noexcept { return impl_->surface; }
 bool WaylandWindow::closeRequested() const noexcept { return impl_->closeRequested; }
@@ -270,79 +413,27 @@ bool WaylandWindow::dispatch(int timeoutMs)
     return ! impl_->broken;
 }
 
-// ---- screen size ----------------------------------------------------------------------------------------------------
-
-namespace
-{
-struct OutputProbe
-{
-    wl_output* output = nullptr;
-    int width = 0, height = 0, scale = 1;
-};
-
-void onOutputGeometry(void*, wl_output*, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
-                      const char*, const char*, std::int32_t)
-{
-}
-void onOutputMode(void* data, wl_output*, std::uint32_t flags, std::int32_t width, std::int32_t height, std::int32_t)
-{
-    if ((flags & WL_OUTPUT_MODE_CURRENT) != 0)
-    {
-        static_cast<OutputProbe*>(data)->width = width;
-        static_cast<OutputProbe*>(data)->height = height;
-    }
-}
-void onOutputDone(void*, wl_output*) {}
-void onOutputScale(void* data, wl_output*, std::int32_t factor) { static_cast<OutputProbe*>(data)->scale = std::max(1, factor); }
-
-void onProbeGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version)
-{
-    auto& p = *static_cast<OutputProbe*>(data);
-    if (std::strcmp(interface, wl_output_interface.name) == 0 && p.output == nullptr && version >= 2)
-    {
-        p.output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, 2));
-        static const wl_output_listener l = []
-        {
-            wl_output_listener r {};
-            r.geometry = onOutputGeometry;
-            r.mode = onOutputMode;
-            r.done = onOutputDone;
-            r.scale = onOutputScale;
-            return r;
-        }();
-        wl_output_add_listener(p.output, &l, &p);
-    }
-}
-} // namespace
-
 bool waylandScreenSize(int& width, int& height, const std::string& socket)
 {
     wl_display* d = wl_display_connect(socket.empty() ? nullptr : socket.c_str());
     if (d == nullptr)
         return false;
-    OutputProbe probe;
-    wl_registry* registry = wl_display_get_registry(d);
-    static const wl_registry_listener l = []
-    {
-        wl_registry_listener r {};
-        r.global = onProbeGlobal;
-        r.global_remove = onGlobalRemove;
-        return r;
-    }();
-    wl_registry_add_listener(registry, &l, &probe);
-    wl_display_roundtrip(d); // the globals
-    wl_display_roundtrip(d); // the output's mode and scale
-    const bool ok = probe.width > 0 && probe.height > 0;
-    if (ok)
-    {
-        width = probe.width / probe.scale;
-        height = probe.height / probe.scale;
-    }
-    if (probe.output != nullptr)
-        wl_output_destroy(probe.output);
-    wl_registry_destroy(registry);
+    const auto screen = probeScreen(d);
     wl_display_disconnect(d);
-    return ok;
+    const auto px = screen.windowPixels();
+    if (px.width <= 0 || px.height <= 0)
+        return false;
+    width = px.width;
+    height = px.height;
+    return true;
+}
+
+hal::Size logicalWindowSize(hal::Size buffer, double fractional) noexcept
+{
+    if (fractional <= 0 || std::abs(fractional - 1.0) < 0.01)
+        return buffer;
+    return {std::max(1, static_cast<int>(std::lround(buffer.width / fractional))),
+            std::max(1, static_cast<int>(std::lround(buffer.height / fractional)))};
 }
 
 // ---- software surface -----------------------------------------------------------------------------------------------

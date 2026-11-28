@@ -38,6 +38,31 @@ TEST_CASE("the wheel: discrete steps of a mouse, 10-unit detents of a touchpad",
     CHECK(w.value(-9.0) == 0);
 }
 
+TEST_CASE("fractional scales: the window is buffer / scale on the desktop, the buffer one screen pixel each",
+          "[wayland]")
+{
+    CHECK(logicalWindowSize({1600, 960}, 1.2) == hal::Size {1333, 800});
+    CHECK(logicalWindowSize({1600, 960}, 2.0) == hal::Size {800, 480}); // lint-ok: the logical screen
+    CHECK(logicalWindowSize({1600, 960}, 1.0) == hal::Size {1600, 960});
+    CHECK(logicalWindowSize({1600, 960}, 1.005) == hal::Size {1600, 960}); // rounding noise is no scale
+    CHECK(logicalWindowSize({1600, 960}, 0.0) == hal::Size {1600, 960});
+
+    ScreenInfo kde; // 2560 × 1440 at 120 %: wl_output says scale 2, xdg-output says 2133 × 1200
+    kde.pixels = {2560, 1440};
+    kde.integerScale = 2;
+    kde.logical = {2133, 1200};
+    kde.viewporter = true;
+    CHECK(kde.fractional() == Catch::Approx(1.2).margin(0.001));
+    CHECK(kde.windowPixels() == hal::Size {2560, 1440}); // with a viewport the window may use every pixel
+    kde.viewporter = false;
+    CHECK(kde.windowPixels() == hal::Size {2133, 1200}); // without, only the logical size
+    ScreenInfo hidpi; // no xdg-output: the integer scale
+    hidpi.pixels = {3840, 2160};
+    hidpi.integerScale = 2;
+    CHECK(hidpi.fractional() == 2.0);
+    CHECK(hidpi.windowPixels() == hal::Size {1920, 1080});
+}
+
 TEST_CASE("key repeat after the delay at the compositor's rate, never in bursts", "[wayland]")
 {
     KeyRepeat r;
@@ -112,9 +137,23 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
     REQUIRE(window);
     auto& w = *window.value();
     CHECK(w.size() == hal::Size {800, 480}); // lint-ok: the logical screen
+    // The session's desktop may be fractionally scaled (the private KWin is not): the window follows the output.
+    {
+        auto* probeDisplay = w.display();
+        const auto screen = probeScreen(probeDisplay);
+        CHECK(screen.pixels.width > 0);
+        if (screen.viewporter)
+            CHECK(w.logicalSize() == logicalWindowSize(w.size(), screen.fractional()));
+        else
+            CHECK(w.logicalSize() == w.size());
+        INFO("fractional scale " << w.fractionalScale() << ", window " << w.logicalSize().width << "x"
+                                 << w.logicalSize().height);
+        CHECK(w.fractionalScale() >= 1.0);
+    }
     if (! compositor.socket.empty())
     {
         CHECK(w.serverDecorations()); // KWin offers xdg-decoration
+        CHECK(w.fractionalScale() == 1.0);
         CHECK(seat.offered == 1);
 #if APP_WAYLAND_CURSOR_SHAPE
         CHECK(w.cursorShapes() != nullptr); // and cursor-shape

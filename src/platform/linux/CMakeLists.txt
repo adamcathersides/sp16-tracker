@@ -32,7 +32,8 @@ if(APP_LINUX_WAYLAND)
     pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
     set(gen ${CMAKE_CURRENT_BINARY_DIR}/wayland)
     set(protocol_files "")
-    set(protocols stable/xdg-shell/xdg-shell.xml unstable/xdg-decoration/xdg-decoration-unstable-v1.xml)
+    set(protocols stable/xdg-shell/xdg-shell.xml stable/viewporter/viewporter.xml
+                  unstable/xdg-decoration/xdg-decoration-unstable-v1.xml unstable/xdg-output/xdg-output-unstable-v1.xml)
     # The pointer's cursor (wayland-protocols ≥ 1.32; its get_tablet_tool_v2 request needs the tablet interfaces).
     set(APP_WAYLAND_CURSOR_SHAPE OFF)
     if(EXISTS ${WAYLAND_PROTOCOLS_DIR}/staging/cursor-shape/cursor-shape-v1.xml)

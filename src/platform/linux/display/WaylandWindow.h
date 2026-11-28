@@ -46,7 +46,9 @@ public:
     WaylandWindow(const WaylandWindow&) = delete;
     WaylandWindow& operator= (const WaylandWindow&) = delete;
 
-    hal::Size size() const noexcept;
+    hal::Size size() const noexcept;        // the buffers' pixels (the requested width × height)
+    hal::Size logicalSize() const noexcept; // the window on the desktop: size() / fractionalScale()
+    double fractionalScale() const noexcept; // 1 unless a viewport maps the buffer onto a fractionally scaled output
     wl_display* display() const noexcept;
     wl_surface* surface() const noexcept;
     // Sends what is queued, reads what arrived (waiting at most timeoutMs, 0 = never blocks) and dispatches it.
@@ -67,8 +69,27 @@ private:
     friend class WaylandEglSurface;
 };
 
-// The first output's size in logical pixels (mode / scale) without opening a window. False without a compositor.
+// The first output: its mode (pixels), integer scale, logical size (xdg-output) and whether the compositor has a
+// viewporter.
+struct ScreenInfo
+{
+    hal::Size pixels;
+    int integerScale = 1;
+    hal::Size logical; // 0 × 0 without xdg-output
+    bool viewporter = false;
+    // Screen pixels per desktop unit: mode / logical size (1.25 …), else the integer scale.
+    double fractional() const noexcept;
+    // The window size in buffer pixels that fills the screen: its pixels with a viewport, else the logical size.
+    hal::Size windowPixels() const noexcept;
+};
+ScreenInfo probeScreen(wl_display* display);
+
+// ScreenInfo::windowPixels() of the first output without opening a window (the window scale is chosen from it, as from
+// the X screen). False without a compositor.
 bool waylandScreenSize(int& width, int& height, const std::string& socket = {});
+
+// The window's size on the desktop for a buffer of `buffer` pixels on an output of that fractional scale (pure).
+hal::Size logicalWindowSize(hal::Size buffer, double fractional) noexcept;
 
 // The software surface: three XRGB8888 wl_shm buffers in one memfd pool; backBuffer() hands out one the compositor
 // released, present() attaches it, damages it whole, asks for a frame callback and commits.
