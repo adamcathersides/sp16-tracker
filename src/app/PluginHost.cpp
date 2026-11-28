@@ -1,6 +1,7 @@
 #include "app/PluginHost.h"
 
 #include "base/Log.h"
+#include "domain/FxEdits.h"
 #include "domain/PluginState.h"
 #include "edit/CommandBus.h"
 #include "model/Project.h"
@@ -27,7 +28,8 @@ std::unique_ptr<plugin::scan::Scanner> runScan(const plugin::scan::ScanOptions& 
 
 PluginHost::PluginHost(plugin::clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
                        edit::CommandBus& bus, BundleDir bundle, Options options)
-    : bus_(bus), bundle_(std::move(bundle)), opt_(std::move(options)), tracks_(registry, bridge, sampleRate)
+    : bus_(bus), bundle_(std::move(bundle)), opt_(std::move(options)), tracks_(registry, bridge, sampleRate),
+      fx_(registry, bridge, sampleRate)
 {
 }
 
@@ -135,6 +137,82 @@ void PluginHost::reconcile()
                 APP_LOG_WARN("plugin", "scene %d track %d: state %s: %s", s + 1, t + 1, track.plugin.state.c_str(),
                              tracks_.lastError().c_str());
         }
+    reconcileFx(store);
+}
+
+void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
+{
+    const auto& project = bus_.project();
+    for (int s = 0; s < base::kScenes; ++s)
+        for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
+        {
+            int slot = 0, track = 0;
+            domain::fxSlotOfEngine(e, slot, track);
+            const auto& fx = domain::fxSlotOf(project, slot, s, track);
+            const bool wanted = fx.type == model::EffectType::Plugin && ! fx.plugin.id.empty();
+            auto& m = mountedFx_[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)];
+            if (! wanted)
+            {
+                if (! m.id.empty())
+                {
+                    if (m.id == fx.plugin.id) // the slot changed type: it keeps the plug-in, with its state of now
+                        keepFxState(s, e, slot, track, store);
+                    fx_.unmount(s, e);
+                    m = {};
+                }
+                continue;
+            }
+            if (m.id == fx.plugin.id && m.state == fx.plugin.state && (! m.failed || m.scan == scanGeneration_))
+                continue;
+            if (scanner_ == nullptr)
+                startScan(); // in the background: the slot waits for it
+            if (scanner_ == nullptr)
+                continue;
+            plugin::host::PluginRef ref;
+            ref.pluginId = fx.plugin.id;
+            ref.pathHint = fx.plugin.path;
+            ref.stateFile = fx.plugin.state;
+            auto r = fx_.mount(s, e, ref, *scanner_, store);
+            m = {fx.plugin.id, fx.plugin.state, ! r, scanGeneration_};
+            if (! r)
+            {
+                fx_.unmount(s, e);
+                lastError_ = r.error().message;
+                APP_LOG_WARN("plugin", "scene %d FX slot %d: %s: %s", s + 1, e, fx.plugin.id.c_str(),
+                             lastError_.c_str());
+            }
+        }
+}
+
+void PluginHost::keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store)
+{
+    if (! fx_.live(scene, engineSlot) || storeDir().empty())
+        return; // stored state is what the project already names (no bundle yet: in memory only, as autosave)
+    auto st = fx_.state(scene, engineSlot);
+    if (! st || st.value().empty())
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(storeDir(), ec);
+    if (auto id = store.put(st.value()); id)
+        domain::recordFxPluginState(bus_, slot, scene, track, id.value());
+}
+
+void PluginHost::recordFxStates()
+{
+    for (int s = 0; s < base::kScenes; ++s)
+        for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
+        {
+            auto& m = mountedFx_[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)];
+            if (m.id.empty() || m.failed)
+                continue;
+            const auto ref = fx_.ref(s, e);
+            if (! ref || ref->stateFile.empty() || ref->stateFile == m.state)
+                continue;
+            m.state = ref->stateFile; // before the project changes: not a reason to mount again
+            int slot = 0, track = 0;
+            domain::fxSlotOfEngine(e, slot, track);
+            domain::recordFxPluginState(bus_, slot, s, track, ref->stateFile);
+        }
 }
 
 int PluginHost::save()
@@ -155,6 +233,13 @@ int PluginHost::saveInto(const std::filesystem::path& dir)
         lastError_ = written.error().message;
         APP_LOG_WARN("plugin", "saving states: %s", lastError_.c_str());
     }
+    auto writtenFx = fx_.saveDirty(store);
+    if (! writtenFx)
+    {
+        lastError_ = writtenFx.error().message;
+        APP_LOG_WARN("plugin", "saving FX states: %s", lastError_.c_str());
+    }
+    recordFxStates();
     for (int s = 0; s < base::kScenes; ++s)
         for (int t = 0; t < base::kTracks; ++t)
         {
@@ -171,7 +256,7 @@ int PluginHost::saveInto(const std::filesystem::path& dir)
             m.state = ref->stateFile; // before the project changes: not a reason to mount again
             domain::plugins::recordPluginState(bus_, s, t, ref->stateFile);
         }
-    return written ? written.value() : 0;
+    return (written ? written.value() : 0) + (writtenFx ? writtenFx.value() : 0);
 }
 
 int PluginHost::saveFor(const std::filesystem::path& bundle)
@@ -206,8 +291,10 @@ void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
 {
     adoptScan();
     tracks_.setScenes(currentScene, queuedScene);
+    fx_.setScenes(currentScene, queuedScene);
     reconcile();
-    tracks_.idle(nowMs);
+    fx_.idle(nowMs);
+    tracks_.idle(nowMs); // and the bridge's collect
     if (nowMs - savedMs_ >= opt_.autosaveMs)
     {
         savedMs_ = nowMs;

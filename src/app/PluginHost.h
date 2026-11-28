@@ -10,13 +10,19 @@
 // undo step). A project that has no bundle yet keeps them in memory until it has one. A user SAVE writes them first
 // (saveFor, the Document's before-save hook), so a save right after a knob turn keeps it. A track's BYPASS
 // (Track::plugin.bypass) reaches its plug-in without mounting it again. Message thread.
+//
+// PLUGIN FX slots (FX1 / FX2 of every track, SEND, MASTER whose effect is PLUGIN with a plug-in: EffectSlot::plugin)
+// take the same path through plugin::host::PluginFxSlots (fx()): reconciled from the project every frame, the same
+// window, the same store; their states are recorded with domain::recordFxPluginState.
 #pragma once
 
 #include "plugin/clap/DsoRegistry.h"
+#include "plugin/host/PluginFxSlots.h"
 #include "plugin/host/PluginTracks.h"
 #include "plugin/scan/Scanner.h"
 
 #include "base/Limits.h"
+#include "engine/fx/FxSlotState.h"
 
 #include <array>
 #include <atomic>
@@ -81,6 +87,7 @@ public:
     bool scanned() const noexcept { return scanner_ != nullptr; }
     bool scanning() const noexcept { return worker_.joinable(); }
     plugin::host::PluginTracks& tracks() noexcept { return tracks_; }
+    plugin::host::PluginFxSlots& fx() noexcept { return fx_; } // PLUGIN FX slots (engine::fxbank slot order)
     const std::string& lastError() const noexcept { return lastError_; }
 
 private:
@@ -95,6 +102,9 @@ private:
     void adoptScan();
     void reconcile();
     int saveInto(const std::filesystem::path& dir); // the changed states into store `dir`, their ids into the project
+    void reconcileFx(const plugin::clap::StateStore& store);
+    void keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store);
+    void recordFxStates();
     std::filesystem::path storeDir() const;
 
     edit::CommandBus& bus_;
@@ -102,6 +112,8 @@ private:
     Options opt_;
     plugin::host::PluginTracks tracks_;
     std::array<std::array<Mounted, base::kTracks>, base::kScenes> mounted_ {};
+    plugin::host::PluginFxSlots fx_;
+    std::array<std::array<Mounted, engine::fxbank::kFxSlots>, base::kScenes> mountedFx_{};
     std::unique_ptr<plugin::scan::Scanner> scanner_;
     std::uint64_t scanGeneration_ = 0;
     std::thread worker_;

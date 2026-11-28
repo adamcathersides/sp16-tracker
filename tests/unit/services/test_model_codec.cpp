@@ -113,6 +113,29 @@ TEST_CASE("model codec: random projects round-trip exactly and deterministically
     }
 }
 
+TEST_CASE("model codec: a PLUGIN FX slot's plug-in round-trips (EffectSlot tag 9)", "[services][codec][plugin]")
+{
+    auto p = model::newProject();
+    auto& fx = p->scenes[3].tracks[7].insertFx[1];
+    fx.type = model::EffectType::Plugin;
+    fx.params[5] = 0.4;
+    fx.bypass = true;
+    fx.plugin = {"org.example.gain", "Gain", "/media/usb/Plugins/gain.clap", "sha256:0123", {}};
+    p->scenes[0].masterFx.type = model::EffectType::Chorus; // a PLUGIN kept while the slot holds another type
+    p->scenes[0].masterFx.plugin.id = "org.example.verb";
+    DecodeReport report;
+    const auto back = roundTrip(*p, report);
+    CHECK(report.warnings.empty());
+    CHECK(back->scenes[3].tracks[7].insertFx[1] == fx);
+    CHECK(back->scenes[3].tracks[7].insertFx[1].type == model::EffectType::Plugin);
+    CHECK(back->scenes[3].tracks[7].insertFx[1].plugin.path == "/media/usb/Plugins/gain.clap");
+    CHECK(back->scenes[0].masterFx.plugin.id == "org.example.verb");
+    CHECK(*back == *p);
+    const auto slot = toCbor(fx);
+    REQUIRE(slot.find(9) != nullptr);
+    CHECK(slot.find(9)->find(4)->asText() == "sha256:0123");
+}
+
 TEST_CASE("model codec: a value equal to its own default is left out, not the type's default", "[services][codec]")
 {
     model::MidiTrack m;

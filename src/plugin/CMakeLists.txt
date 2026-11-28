@@ -19,6 +19,7 @@ app_module(plugin
         scan/Scanner.cpp
         adapters/PluginEffect.cpp
         adapters/PluginInstrument.cpp
+        host/PluginFxSlots.cpp
         host/PluginRef.cpp
         host/PluginTracks.cpp
     DEPS app::engine app::base app::clap)

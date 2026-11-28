@@ -188,6 +188,12 @@ void Instance::stopProcessing() noexcept
         audio_.store(Detached, std::memory_order_release); // a detach was requested meanwhile
 }
 
+void Instance::stopNow() noexcept
+{
+    if (processing_.load(std::memory_order_relaxed))
+        stopProcessing();
+}
+
 void Instance::sleepCheck(clap_process_status st, float peak, bool inputActive, std::uint32_t frames,
                           bool noteEnded) noexcept
 {

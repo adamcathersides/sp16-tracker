@@ -212,6 +212,9 @@ public:
     // start_processing failed (until the next activation): silent, still takes its parameters.
     bool startRefused() const noexcept { return startFailed_.load(std::memory_order_acquire); }
     bool processingNow() const noexcept { return processing_.load(std::memory_order_relaxed); }
+    // The engine stops running it for now (an FX slot's plug-in replaced by another scene's): stop_processing here,
+    // on the audio thread, if it is processing; the next block that wakes it starts it again. Its queued edits wait.
+    void stopNow() noexcept;
     std::uint64_t droppedEvents() const noexcept { return events_.dropped() + droppedNotes_; }
 
 private:

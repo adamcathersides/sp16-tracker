@@ -1,18 +1,24 @@
 // app/PluginHost: the project's PLUGIN tracks become mounted plug-ins (the binary from a scan of the search path, the
 // state from the bundle's plugins/ store); the engine's scene window decides which are live; a plug-in that is not
 // installed stays unmounted; autosave writes a changed state and records its id in the project without an undo step;
-// a track that is no longer a PLUGIN track is unmounted; a reopened project mounts the saved state.
+// a track that is no longer a PLUGIN track is unmounted; a reopened project mounts the saved state. PLUGIN FX slots the
+// same way (a type change away keeps the plug-in in the slot with its state of then; an undoable state remounts it).
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
 #include "app/UiRouter.h"
 #include "app/views/track/TrackShared.h"
-#include "gui/core/ScreenHost.h"
-#include "gui/popups/PluginSelectView.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"
+#include "domain/FxEdits.h"
 #include "edit/CommandBus.h"
+#include "engine/bridge/EngineBridge.h"
+#include "engine/fx/FxSlotState.h"
+#include "engine/scene/SceneImage.h"
+#include "gui/core/ScreenHost.h"
+#include "gui/popups/PluginSelectView.h"
 #include "model/Project.h"
 #include "unit/plugin/PluginTestUtil.h"
+
 
 #include <catch_amalgamated.hpp>
 
@@ -215,5 +221,122 @@ TEST_CASE("PluginHost: SELECT PLUGIN lists the scanned instruments; a choice mou
     REQUIRE(rig.bus.undo());
     CHECK(rig.slot(0, 0).id == "test.synth.clap");
     CHECK_FALSE(router.command({"plugin.select", 0, 0, 99}));
+}
+
+namespace
+{
+// PLUGIN FX slots: the effect fixture next to the instrument.
+struct FxRig : Rig
+{
+    FxRig() { fs::copy_file(fs::path(CLAP_FIXTURE_DIR) / "clap_effect_fixture.clap", clapDir / "effects.clap"); }
+    const model::EffectSlot& fx(int slot, int scene, int track = kTrack) const
+    {
+        return domain::fxSlotOf(bus.project(), slot, scene, track);
+    }
+    // The current scene's FX settings into the engine (what EngineSync installs on an edit), then one block.
+    void block()
+    {
+        REQUIRE(engine.bridge().install(engine::bridge::InstallKind::Scene, 0, 0,
+                                        engine::scene::buildSceneImage(bus.project(), 0, engine.engine().fx())));
+        for (int k = 0; k < 4; ++k)
+            engine.engine().processBlock();
+    }
+};
+
+std::unique_ptr<model::Project> withFxPlugin(const model::Project& from, int slot, int scene, int track, std::string id,
+                                             std::string state = {})
+{
+    auto p = std::make_unique<model::Project>(from);
+    auto& s = const_cast<model::EffectSlot&>(domain::fxSlotOf(*p, slot, scene, track));
+    s.type = model::EffectType::Plugin;
+    s.params[5] = 1.0;
+    s.plugin.id = std::move(id);
+    s.plugin.state = std::move(state);
+    return p;
+}
+} // namespace
+
+TEST_CASE("PluginHost: PLUGIN FX slots are mounted from the project; their states autosave without an undo step")
+{
+    FxRig rig;
+    const int fx1 = engine::fxbank::insertSlot(kTrack, 0);
+    auto p = withFxPlugin(rig.bus.project(), 0, 0, kTrack, "test.stereo"); // FX1
+    p = withFxPlugin(*p, 3, 0, 0, "test.mono");                            // MASTER
+    p = withFxPlugin(*p, 2, 4, 0, "test.stereo");                          // SEND of scene 5
+    p = withFxPlugin(*p, 1, 1, kTrack, "no.such.effect");                  // FX2 of scene 2
+    rig.bus.replaceProject(std::move(p));
+
+    std::string saved;
+    {
+        auto host = rig.host();
+        std::uint32_t now = 0;
+        host->frame(now, 0, -1);
+        auto& fx = host->fx();
+        CHECK(fx.live(0, fx1));
+        CHECK(fx.live(0, engine::fxbank::kMasterSlot));
+        CHECK(fx.mounted(4, engine::fxbank::kSendSlot));
+        CHECK_FALSE(fx.live(4, engine::fxbank::kSendSlot)); // not in the scene window
+        CHECK_FALSE(fx.mounted(1, engine::fxbank::insertSlot(kTrack, 1)));
+        rig.block();
+        CHECK(rig.engine.engine().fxPlugin(0, fx1) == fx.node(0, fx1));
+        CHECK(rig.engine.engine().fx().plugin(fx1) == fx.node(0, fx1));
+
+        // An edit of the plug-in: its state is written once and its id recorded, without an undo step.
+        CHECK(host->save() == 0);
+        REQUIRE(fx.node(0, fx1)->instance().setValue(42, 60.0));
+        rig.block(); // the slot runs the plug-in: the edit reaches it
+        CHECK(host->save() >= 1);
+        saved = rig.fx(0, 0).plugin.state;
+        CHECK(saved.rfind("sha256:", 0) == 0);
+        CHECK_FALSE(rig.bus.canUndo());
+        auto* node = fx.node(0, fx1);
+        host->frame(now += 16, 0, -1);
+        CHECK(fx.node(0, fx1) == node); // its own record is not a reason to mount again
+
+        // An undoable state (a preset loaded, say): the plug-in comes back with the old one on undo.
+        REQUIRE(domain::setFxPluginState(rig.bus, 0, 0, kTrack, ""));
+        host->frame(now += 16, 0, -1);
+        CHECK(fx.node(0, fx1) != node);
+        CHECK(fx.ref(0, fx1)->stateFile.empty());
+        REQUIRE(rig.bus.undo());
+        CHECK(rig.fx(0, 0).plugin.state == saved);
+        host->frame(now += 16, 0, -1);
+        CHECK(fx.ref(0, fx1)->stateFile == saved);
+
+        // An edit not autosaved yet, then the slot becomes CHORUS: unmounted, and the plug-in is kept in the slot
+        // with its state of then; undo (PLUGIN again) mounts it with that state.
+        REQUIRE(fx.node(0, fx1)->instance().setValue(42, 70.0));
+        rig.block();
+        REQUIRE(domain::selectFxType(rig.bus, 0, 0, kTrack, model::EffectType::Chorus));
+        host->frame(now += 16, 0, -1);
+        CHECK_FALSE(fx.mounted(0, fx1));
+        CHECK(rig.fx(0, 0).plugin.id == "test.stereo");
+        const auto kept = rig.fx(0, 0).plugin.state;
+        CHECK(kept.rfind("sha256:", 0) == 0);
+        CHECK(kept != saved);
+        rig.block();
+        CHECK(rig.engine.engine().fxPlugin(0, fx1) == nullptr);
+        REQUIRE(rig.bus.undo());
+        CHECK(rig.fx(0, 0).type == model::EffectType::Plugin);
+        CHECK(rig.fx(0, 0).plugin.state == kept); // the undo kept the state recorded after the edit
+        host->frame(now += 16, 0, -1);
+        REQUIRE(fx.live(0, fx1));
+        CHECK(fx.node(0, fx1)->instance().value(42) == 70.0);
+        REQUIRE(fx.node(0, fx1)->instance().setValue(42, 60.0)); // back to the saved state for the reopen below
+        rig.block();
+        CHECK(host->save() >= 1);
+        CHECK(rig.fx(0, 0).plugin.state == saved); // the same content, the same id
+    }
+    rig.engine.engine().processBlock();
+    rig.engine.bridge().collect();
+
+    // Reopened: the saved state comes back from the bundle.
+    rig.bus.replaceProject(withFxPlugin(model::Project{}, 0, 0, kTrack, "test.stereo", saved));
+    auto host = rig.host();
+    host->frame(0, 0, -1);
+    REQUIRE(host->fx().live(0, fx1));
+    CHECK(host->fx().ref(0, fx1)->stateFile == saved);
+    CHECK(host->fx().lastError().empty());
+    CHECK(host->fx().node(0, fx1)->instance().value(42) == 60.0); // the state as the plug-in loaded it
 }
 #endif
