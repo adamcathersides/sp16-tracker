@@ -24,6 +24,7 @@ What the host does with a plug-in:
 
 - **Scanning.** Each binary is opened in a separate probe process (a crash or hang there blocklists the file with
   the reason, it never takes the app down). Its descriptors are cached by path, size and modification time.
+  `freesp16 --clap-scan [folder...]` prints what the scanner finds, blocklist reasons included.
 - **Threads.** `init`, `activate`, the params/state/preset calls and every `org.sixteen.screen` call are on the
   main thread; `start_processing`, `process` and `stop_processing` on the audio thread. The host checks this and logs
   violations both ways (`thread-check` is available).
@@ -34,9 +35,12 @@ What the host does with a plug-in:
 - **Restart.** `request_restart`, a latency change or a note-port change fades the output out over one block,
   stops processing on the audio thread, deactivates and re-activates on the main thread, and fades back in.
 - **Encoders.** The six encoders follow `remote-controls`: slots 1–6 of the current page, 7–8 with SHIFT. Without
-  the extension the host pages through the automatable, non-hidden parameters six at a time.
-- **Presets.** `preset-discovery` locations of kind PLUGIN and FILE are listed in the track's preset browser and
-  loaded with `preset-load`. User presets are the plug-in's `state` saved by the host.
+  the extension the host pages through the automatable, visible, writable parameters six at a time.
+- **Presets.** `preset-discovery` locations of kind PLUGIN and FILE (walked for the declared file types) are
+  indexed and loaded with `preset-load`; only presets naming the plug-in (or none) are kept. User presets are the
+  plug-in's `state` saved by the host.
+- **Scenes.** Only the current and the queued scene's plug-ins are instances; leaving the window saves the state,
+  lets the voices ring out (an all-notes-off is a wildcard NOTE_OFF / CC 123, not a choke), then destroys it.
 - **Screen.** No `clap.gui`. If the plug-in has `org.sixteen.screen/2` the host gives it a canvas (780 x 285 unless
   it prefers less), calls `render` when the plug-in calls `request_redraw` or an input was consumed, and uploads only
   the dirty rectangles. Otherwise the host draws its own parameter page.
