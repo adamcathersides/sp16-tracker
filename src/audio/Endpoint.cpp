@@ -58,6 +58,7 @@ std::optional<Endpoint> chooseEndpoint(const hal::AudioDeviceInfo& device, const
         e.request.periods = policy.periods;
         e.request.inputChannels = e.inputChannels;
         e.request.outputChannels = e.outputChannels;
+        e.request.secondary = true;
         return e;
     }
     return std::nullopt;

@@ -36,6 +36,7 @@ TEST_CASE("endpoint: the AudioFuse opens at 44.1 kHz with all 18 channels, S24_3
     CHECK(e->request.periodFrames == 128);
     CHECK(e->request.periods == 4);
     CHECK(e->request.id == "usb:AudioFuse|1c75:af02");
+    CHECK(e->request.secondary); // its own period thread (Role::UsbAudio)
 }
 
 TEST_CASE("endpoint: the rate order, one rate per attempt", "[audio][endpoint]")
