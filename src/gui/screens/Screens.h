@@ -10,6 +10,8 @@ namespace gui::screens
 void registerHome(ScreenRegistry&, BodyRegistry&);
 void registerTrackMenu(ScreenRegistry&, BodyRegistry&);
 void registerPlayback(ScreenRegistry&, BodyRegistry&);
+void registerLfo(ScreenRegistry&, BodyRegistry&);
+void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
 void registerSetScale(ScreenRegistry&, BodyRegistry&);
 void registerSetSlice(ScreenRegistry&, BodyRegistry&);
 

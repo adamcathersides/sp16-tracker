@@ -35,6 +35,7 @@ app_module(gui
         widgets/OptionSelector.cpp
         widgets/Toggle.cpp
         widgets/KnobStrip.cpp
+        widgets/LfoGraph.cpp
         widgets/Meter.cpp
         widgets/ParamColumn.cpp
         widgets/RailItem.cpp

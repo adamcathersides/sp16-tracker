@@ -1,5 +1,6 @@
 #include "gui/core/Columns.h"
 
+#include "params/Display.h"
 #include "params/Params.h"
 
 #include "base/Compiler.h"
@@ -43,6 +44,25 @@ int formatPitch(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%+.1f", static_cast<double>(v));
 }
 
+// AMP ENVELOPE times (v1 core/params/catalogue/ampenv.cpp): the model's time law, "0 ms" … "32.0 s", "INF".
+namespace env = ::params::display::ampenv;
+template <env::EnvStage S> int formatEnv(const void*, float v, char* buf, int n) noexcept
+{
+    return env::formatEnvTime(S, env::clampIndex(S, v), false, buf, n);
+}
+
+// LFO SPEED (free: Hz from the model's law; the LFO screen shows the SYNC division itself) and PHASE OFFSET (°).
+namespace lfo = ::params::display::lfo;
+int formatLfoSpeed(const void*, float v, char* buf, int n) noexcept
+{
+    const float hz = lfo::speedHz(v);
+    return put(buf, n, hz < 1.0f ? "%.2f Hz" : (hz < 10.0f ? "%.1f Hz" : "%.0f Hz"), static_cast<double>(hz));
+}
+int formatLfoPhase(const void*, float v, char* buf, int n) noexcept // 0–127 → 0°…357°
+{
+    return put(buf, n, "%d\xC2\xB0", static_cast<int>(lfo::phase01(v) * 360.0f + 0.5f));
+}
+
 // The catalogue row's text (enums, special values, notes), without the unit.
 int formatSpec(const void* ctx, float v, char* buf, int n) noexcept
 {
@@ -76,6 +96,11 @@ struct Override
 };
 // Keys whose display differs from the defaults (v1 .format functions and v1 parameter types).
 constexpr Override kOverrides[] = {
+    {"env.attack", &formatEnv<env::EnvStage::Attack>},
+    {"env.hold", &formatEnv<env::EnvStage::Hold>},
+    {"env.release", &formatEnv<env::EnvStage::Release>},
+    {"lfo.phase", &formatLfoPhase},
+    {"lfo.speed", &formatLfoSpeed},
     {"playback.loop", nullptr, true},
     {"playback.pitch", &formatPitch},
     {"midi.scale.root", nullptr, false, "ROOT"},
