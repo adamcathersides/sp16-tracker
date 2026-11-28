@@ -485,3 +485,15 @@ TEST_CASE("track area: BROWSE preferences are a parameter layer; TEXT search lis
     CHECK(v->title.empty());
     CHECK(v->rows.size() == 1); // the library location
 }
+
+TEST_CASE("track area: PLAYBACK's GRID SNAP is a per-track session value", "[app][track]")
+{
+    Area a;
+    auto& values = a.router.values();
+    REQUIRE(values.spec("playback.gridSnap") != nullptr);
+    CHECK(values.get("playback.gridSnap", 0x12) == 0.0f);
+    values.set("playback.gridSnap", 0x12, 1.0f); // scene 2, track 3
+    CHECK(values.get("playback.gridSnap", 0x12) == 1.0f);
+    CHECK(values.get("playback.gridSnap", 0x13) == 0.0f);
+    CHECK(values.get("playback.gridSnap", 0x02) == 0.0f);
+}
