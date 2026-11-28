@@ -74,7 +74,8 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.bus = &bus;
     context_.engine = engine;
     context_.settings = &settings_;
-    values_.setFallback(&settings_);
+    values_.setFallback(&router_.values()); // the areas' keys (UiRouter::addValues), then the UTILITY settings
+    router_.setValuesFallback(&settings_);
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;

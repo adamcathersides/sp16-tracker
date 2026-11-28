@@ -24,6 +24,7 @@
 #include "gui/core/Touch.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
+#include "gui/screens/mixer/MixerView.h"
 #include "gui/theme/Draw.h"
 #include "gui/theme/Glyphs.h"
 #include "gui/theme/Theme.h"
@@ -487,6 +488,7 @@ private:
             host_->command({"fx.setMode", scene() - 1, page == FxSlot::Send ? 1 : 2, 0});
         slot_ = page;
         busPage() = page;
+        host_->command({"mixer.busPage", page == FxSlot::Master ? 1 : 0}); // MIXER's view follows the page
         bound_ = false;
         refresh();
     }
@@ -576,6 +578,9 @@ private:
 
 std::unique_ptr<Widget> makeEffectPanel(const ScreenSpec& s, const BodyArgs& a)
 {
+    if (s.id == "mixer.busFx" && a.host != nullptr) // the page MIXER asked for ("mixer.busPage"), else the last shown
+        if (const auto* v = a.host->viewAs<MixerView>("mixer"))
+            busPage() = v->busPage != 0 ? FxSlot::Master : FxSlot::Send;
     const auto slot = s.id == "track.fx2" ? FxSlot::Fx2 : s.id == "mixer.busFx" ? busPage() : FxSlot::Fx1;
     return std::make_unique<EffectPanel>(a, slot);
 }

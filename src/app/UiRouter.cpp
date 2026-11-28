@@ -52,6 +52,57 @@ const void* UiRouter::view(std::string_view name) const
     return it != views_.end() && it->second ? it->second() : nullptr;
 }
 
+void UiRouter::addValues(std::string_view prefix, gui::ParamSource* source)
+{
+    values_.layers.emplace_back(std::string(prefix), source);
+    std::stable_sort(values_.layers.begin(), values_.layers.end(),
+                     [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+}
+
+gui::ParamSource* UiRouter::Values::find(std::string_view key) const
+{
+    for (const auto& [prefix, source] : layers)
+        if (key.substr(0, prefix.size()) == prefix)
+            return source;
+    return fallback;
+}
+
+const gui::ColumnSpec* UiRouter::Values::spec(std::string_view key) const
+{
+    const auto* s = find(key);
+    return s != nullptr ? s->spec(key) : nullptr;
+}
+
+float UiRouter::Values::get(std::string_view key, std::uint16_t scope) const
+{
+    const auto* s = find(key);
+    return s != nullptr ? s->get(key, scope) : 0.0f;
+}
+
+void UiRouter::Values::set(std::string_view key, std::uint16_t scope, float value)
+{
+    if (auto* s = find(key))
+        s->set(key, scope, value);
+}
+
+bool UiRouter::Values::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
+{
+    const auto* s = find(key);
+    return s != nullptr && s->lockOf(key, scope, step, value);
+}
+
+void UiRouter::Values::setLock(std::string_view key, std::uint16_t scope, int step, float value)
+{
+    if (auto* s = find(key))
+        s->setLock(key, scope, step, value);
+}
+
+bool UiRouter::Values::columnDisabled(std::string_view key, std::uint16_t scope) const
+{
+    const auto* s = find(key);
+    return s != nullptr && s->columnDisabled(key, scope);
+}
+
 void UiRouter::frame(double nowMs) const
 {
     for (const auto& f : frames_)

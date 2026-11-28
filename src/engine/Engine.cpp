@@ -354,6 +354,11 @@ void Engine::publishFeed() noexcept
     feedAcc_.playing = transport_.playing();
     feedAcc_.scene = b_->timing.scene;
     feedAcc_.pattern = b_->timing.pattern;
+    feedAcc_.pendingScene = switcher_.state().pendingScene;
+    feedAcc_.pendingPattern = switcher_.state().pendingPattern;
+    const auto row = arranger_.playing();
+    feedAcc_.arrangerRow = row.row;
+    feedAcc_.arrangerRemaining = row.remaining;
     feedAcc_.blocks = ctx_.blockIndex;
     feed_.store(feedAcc_);
     feedAcc_.clip = 0;
