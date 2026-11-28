@@ -26,7 +26,7 @@ int octaveOf(int note) noexcept
 void PianoKeyboard::draw(DrawList& dl, const UiContext& ctx, const PianoKeyboardModel& m)
 {
     const auto& p = ctx.palette;
-    char text[8];
+    char text[24];
     for (int band = 0; band < 2; ++band)
     {
         const int octave = m.firstOctave + band;

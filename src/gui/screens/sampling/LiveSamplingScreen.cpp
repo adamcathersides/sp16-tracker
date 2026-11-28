@@ -142,9 +142,9 @@ public:
             toggleRec();
             return true;
         case kRailUnload:
-            if (hasTake())
+            if (const auto* v = settings_.view(); v != nullptr && v->liveTrack >= 0) // hasTake()
             {
-                host_->command({"live.unload", scene(), settings_.view()->liveTrack, 0});
+                host_->command({"live.unload", scene(), v->liveTrack, 0});
                 host_->showToast("Take unloaded");
             }
             return true;
@@ -193,7 +193,8 @@ public:
         int len = 0;
         if (k == kLiveNudge) // frames, shown in ms
         {
-            const double sr = hub() != nullptr ? hub()->sampleRate : 44100.0;
+            const auto* h = hub();
+            const double sr = h != nullptr ? h->sampleRate : 44100.0;
             len = std::snprintf(t.data(), t.size(), "%+.0f ms", static_cast<double>(c.value) / sr * 1000.0);
         }
         else

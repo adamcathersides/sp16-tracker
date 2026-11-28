@@ -120,14 +120,15 @@ bool Writer::writeBytes(std::span<const std::uint8_t> b, std::int64_t now, hal::
     {
         for (std::size_t i = 0; i < b.size() && i < partial_.size(); ++i)
             partial_[i] = b[i];
-        partialLen_ = n < 0 ? 0 : b.size(); // a lost port drops it
+        partialLen_ = n < 0 ? 0 : std::min(b.size(), partial_.size()); // a lost port drops it
         return false;
     }
     budget_.wrote(now, n);
     bytes_ += static_cast<std::uint64_t>(n);
     if (static_cast<std::size_t>(n) < b.size())
     {
-        partialLen_ = b.size() - static_cast<std::size_t>(n);
+        // Channel and system messages are at most 3 bytes; the clamp keeps a longer write from overrunning.
+        partialLen_ = std::min(b.size() - static_cast<std::size_t>(n), partial_.size());
         for (std::size_t i = 0; i < partialLen_; ++i)
             partial_[i] = b[static_cast<std::size_t>(n) + i];
         return false;
