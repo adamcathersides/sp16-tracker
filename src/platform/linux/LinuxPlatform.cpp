@@ -88,7 +88,7 @@ void LinuxPlatform::openWindow()
 #if APP_LINUX_WAYLAND
     if (wayland)
     {
-        if (openWayland(scale))
+        if (openWayland(scale, which == "wayland"))
             return;
         waylandNote = windowNote_;
     }
@@ -121,7 +121,7 @@ bool LinuxPlatform::openX11(int scale)
 }
 
 #if APP_LINUX_WAYLAND
-bool LinuxPlatform::openWayland(int scale)
+bool LinuxPlatform::openWayland(int scale, bool forced)
 {
     WaylandWindowOptions o;
     o.width = kLogicalWidth * scale;
@@ -132,6 +132,11 @@ bool LinuxPlatform::openWayland(int scale)
     if (! w)
     {
         windowNote_ = "no Wayland window: " + w.error().message + " (" + w.error().detail + ")";
+        return false;
+    }
+    if (! keepWaylandWindow(w.value()->serverDecorations(), forced, base::os::environment("DISPLAY").has_value()))
+    {
+        windowNote_ = "the compositor draws no window decorations: X11 window instead (display=wayland keeps it)";
         return false;
     }
     wlWindow_ = std::move(w.value());

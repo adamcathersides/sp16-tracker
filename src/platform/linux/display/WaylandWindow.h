@@ -1,6 +1,6 @@
 // The Wayland window of the Linux desktop (plan §13.2 "Display and input"): an xdg-shell toplevel of fixed size
 // (minimum = maximum), title and app id "freesp16", server-side decorations through xdg-decoration when the
-// compositor offers them (KDE, wlroots; GNOME draws none: the window then has no title bar), the wl_shm software
+// compositor offers them (KDE, wlroots; GNOME draws none: see keepWaylandWindow), the wl_shm software
 // surface and the GLES2 surface. LinuxPlatform picks it when WAYLAND_DISPLAY is set (display=wayland forces it,
 // display=x11 keeps the X11 window, which also runs under XWayland). The platform's pumpEvents() dispatches the
 // connection on the UI thread without blocking; present() waits for the previous frame callback (vsync pacing, at most
@@ -87,6 +87,14 @@ ScreenInfo probeScreen(wl_display* display);
 // ScreenInfo::windowPixels() of the first output without opening a window (the window scale is chosen from it, as from
 // the X screen). False without a compositor.
 bool waylandScreenSize(int& width, int& height, const std::string& socket = {});
+
+// display=auto keeps a Wayland window only when the compositor decorates it (KDE, wlroots) or no X server could take
+// over: on GNOME (no xdg-decoration) the X11 window through XWayland gets a title bar and can be moved.
+// display=wayland always keeps it.
+constexpr bool keepWaylandWindow(bool decorated, bool forced, bool x11Available) noexcept
+{
+    return forced || decorated || ! x11Available;
+}
 
 // The window's size on the desktop for a buffer of `buffer` pixels on an output of that fractional scale (pure).
 hal::Size logicalWindowSize(hal::Size buffer, double fractional) noexcept;

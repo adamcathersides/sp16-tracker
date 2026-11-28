@@ -63,6 +63,14 @@ TEST_CASE("fractional scales: the window is buffer / scale on the desktop, the b
     CHECK(hidpi.windowPixels() == hal::Size {1920, 1080});
 }
 
+TEST_CASE("display=auto leaves an undecorated Wayland window for XWayland's decorated one", "[wayland]")
+{
+    CHECK(keepWaylandWindow(true, false, true));        // KDE: decorated
+    CHECK_FALSE(keepWaylandWindow(false, false, true)); // GNOME with XWayland: the X11 window
+    CHECK(keepWaylandWindow(false, false, false));      // no X server: an undecorated window beats none
+    CHECK(keepWaylandWindow(false, true, true));        // display=wayland
+}
+
 TEST_CASE("key repeat after the delay at the compositor's rate, never in bursts", "[wayland]")
 {
     KeyRepeat r;
