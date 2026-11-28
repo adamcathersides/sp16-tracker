@@ -1,11 +1,13 @@
 #include "platform/linux/display/WaylandWindow.h"
 
 #include "base/os/Time.h"
+#include "platform/shared/linux/display/EglSurface.h"
 
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 #include <wayland-client.h>
+#include <wayland-egl.h>
 
 #include <poll.h>
 #include <sys/mman.h>
@@ -482,11 +484,125 @@ base::Result<std::unique_ptr<hal::RenderSurface>> makeWaylandSoftSurface(Wayland
     return std::unique_ptr<hal::RenderSurface>(std::move(s));
 }
 
+// ---- GLES2 surface --------------------------------------------------------------------------------------------------
+
+// EGL on a wl_egl_window. Swap interval 0 (eglSwapBuffers never waits); the pacing is ours: a frame callback asked for
+// before each swap, on a private event queue so the render thread never dispatches the UI thread's events, waited for
+// (at most 50 ms) before the next swap.
+class WaylandEglSurface final : public hal::RenderSurface
+{
+public:
+    explicit WaylandEglSurface(WaylandWindow& window) : window_(window) {}
+
+    ~WaylandEglSurface() override
+    {
+        inner_.reset(); // the EGL surface before its native window
+        if (frame_ != nullptr)
+            wl_callback_destroy(frame_);
+        if (eglWindow_ != nullptr)
+            wl_egl_window_destroy(eglWindow_);
+        if (wrapper_ != nullptr)
+            wl_proxy_wrapper_destroy(wrapper_);
+        if (queue_ != nullptr)
+            wl_event_queue_destroy(queue_);
+    }
+
+    base::Result<void> init()
+    {
+        auto& w = *window_.impl_;
+        queue_ = wl_display_create_queue(w.display);
+        wrapper_ = static_cast<wl_surface*>(wl_proxy_create_wrapper(w.surface));
+        if (queue_ == nullptr || wrapper_ == nullptr)
+            return base::Result<void>::failure("Cannot prepare the window for GLES2", "wl_event_queue");
+        wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(wrapper_), queue_);
+        eglWindow_ = wl_egl_window_create(w.surface, w.width, w.height);
+        if (eglWindow_ == nullptr)
+            return base::Result<void>::failure("Cannot prepare the window for GLES2", "wl_egl_window_create");
+        shared::linux_gl::EglTarget t;
+        t.nativeDisplay = w.display;
+        t.nativeWindow = reinterpret_cast<std::uintptr_t>(eglWindow_);
+        t.size = [this] { return window_.size(); };
+        t.wayland = true;
+        auto inner = shared::linux_gl::makeEglSurface(t, shared::linux_gl::kMesa);
+        if (! inner)
+            return inner.error();
+        inner_ = std::move(inner.value());
+        return {};
+    }
+
+    hal::RenderBackend backend() const noexcept override { return hal::RenderBackend::Gles2; }
+    hal::Size size() const noexcept override { return window_.size(); }
+    bool makeCurrent() noexcept override { return inner_->makeCurrent(); }
+    const hal::Gles2Api* gles() const noexcept override { return inner_->gles(); }
+
+    void present(std::span<const hal::Rect> damage) override
+    {
+        auto* display = window_.impl_->display;
+        const auto deadline = base::os::monotonicNs() + 50'000'000LL;
+        while (frame_ != nullptr && base::os::monotonicNs() < deadline)
+            if (! waitQueue(display, 5))
+                break;
+        if (frame_ != nullptr)
+        {
+            wl_callback_destroy(frame_);
+            frame_ = nullptr;
+        }
+        static const wl_callback_listener done = []
+        {
+            wl_callback_listener r {};
+            r.done = [](void* data, wl_callback* cb, std::uint32_t)
+            {
+                auto& s = *static_cast<WaylandEglSurface*>(data);
+                if (s.frame_ == cb)
+                    s.frame_ = nullptr;
+                wl_callback_destroy(cb);
+            };
+            return r;
+        }();
+        frame_ = wl_surface_frame(wrapper_); // on our queue; committed by the swap
+        wl_callback_add_listener(frame_, &done, this);
+        inner_->present(damage);
+    }
+
+private:
+    // One read + dispatch of the private queue (the multi-reader protocol of libwayland).
+    bool waitQueue(wl_display* display, int timeoutMs)
+    {
+        while (wl_display_prepare_read_queue(display, queue_) != 0)
+            if (wl_display_dispatch_queue_pending(display, queue_) < 0)
+                return false;
+        wl_display_flush(display);
+        pollfd p {wl_display_get_fd(display), POLLIN, 0};
+        if (::poll(&p, 1, timeoutMs) > 0 && (p.revents & POLLIN) != 0)
+        {
+            if (wl_display_read_events(display) < 0)
+                return false;
+        }
+        else
+            wl_display_cancel_read(display);
+        return wl_display_dispatch_queue_pending(display, queue_) >= 0;
+    }
+
+    WaylandWindow& window_;
+    wl_event_queue* queue_ = nullptr;
+    wl_surface* wrapper_ = nullptr;
+    wl_egl_window* eglWindow_ = nullptr;
+    wl_callback* frame_ = nullptr;
+    std::unique_ptr<hal::RenderSurface> inner_;
+};
+
+base::Result<std::unique_ptr<hal::RenderSurface>> makeWaylandEglSurface(WaylandWindow& window)
+{
+    auto s = std::make_unique<WaylandEglSurface>(window);
+    if (auto r = s->init(); ! r)
+        return r.error();
+    return std::unique_ptr<hal::RenderSurface>(std::move(s));
+}
+
 base::Result<std::unique_ptr<hal::RenderSurface>> WaylandDisplay::createSurface(hal::RenderBackend backend)
 {
     if (backend == hal::RenderBackend::Gles2)
-        return base::Result<std::unique_ptr<hal::RenderSurface>>::failure("GLES2 is not available on Wayland yet",
-                                                                          "use the software renderer");
+        return makeWaylandEglSurface(window_);
     return makeWaylandSoftSurface(window_);
 }
 } // namespace platform::linux_desktop

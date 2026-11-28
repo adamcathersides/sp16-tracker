@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace platform::shared::linux_gl
@@ -116,7 +117,7 @@ std::string eglError(const Egl& egl, const char* what)
 class EglSurface final : public hal::RenderSurface
 {
 public:
-    explicit EglSurface(linux_x11::X11Window& window) : window_(window) {}
+    explicit EglSurface(EglTarget target) : target_(std::move(target)) {}
     ~EglSurface() override
     {
         if (display_ != EGL_NO_DISPLAY)
@@ -135,7 +136,15 @@ public:
         using R = base::Result<void>;
         if (! egl_.load(eglLib()))
             return R::failure("The graphics driver lacks EGL entry points", driver().flavour);
-        display_ = egl_.getDisplay(nativeCast<EGLNativeDisplayType>(window_.nativeDisplay()));
+        using GetPlatformDisplay = EGLDisplay (*)(EGLenum, void*, const EGLint*);
+        constexpr EGLenum kPlatformWayland = 0x31D8; // EGL_PLATFORM_WAYLAND_KHR
+        if (target_.wayland)
+        {
+            if (auto* get = reinterpret_cast<GetPlatformDisplay>(egl_.getProcAddress("eglGetPlatformDisplayEXT")))
+                display_ = get(kPlatformWayland, target_.nativeDisplay, nullptr);
+        }
+        if (display_ == EGL_NO_DISPLAY) // X11, or an EGL without the platform extension (it guesses the platform)
+            display_ = egl_.getDisplay(nativeCast<EGLNativeDisplayType>(target_.nativeDisplay));
         EGLint major = 0, minor = 0;
         if (display_ == EGL_NO_DISPLAY || ! egl_.initialize(display_, &major, &minor))
             return R::failure("Cannot start EGL", eglError(egl_, "eglInitialize"));
@@ -147,7 +156,7 @@ public:
         EGLint count = 0;
         if (! egl_.chooseConfig(display_, attribs, &config, 1, &count) || count < 1)
             return R::failure("No GLES2 configuration on this display", eglError(egl_, "eglChooseConfig"));
-        surface_ = egl_.createWindowSurface(display_, config, nativeCast<EGLNativeWindowType>(window_.nativeWindow()),
+        surface_ = egl_.createWindowSurface(display_, config, nativeCast<EGLNativeWindowType>(target_.nativeWindow),
                                             nullptr);
         if (surface_ == EGL_NO_SURFACE)
             return R::failure("Cannot draw on the window with GLES2", eglError(egl_, "eglCreateWindowSurface"));
@@ -157,7 +166,7 @@ public:
             return R::failure("Cannot create the GLES2 context", eglError(egl_, "eglCreateContext"));
         if (! makeCurrent())
             return R::failure("Cannot use the GLES2 context", eglError(egl_, "eglMakeCurrent"));
-        egl_.swapInterval(display_, 1);
+        egl_.swapInterval(display_, target_.wayland ? 0 : 1);
 
         const auto& gles = glesLib();
 #define APP_GLES_LOAD(member, name, ret, params)                                                                       \
@@ -172,13 +181,13 @@ public:
     }
 
     hal::RenderBackend backend() const noexcept override { return hal::RenderBackend::Gles2; }
-    hal::Size size() const noexcept override { return window_.size(); }
+    hal::Size size() const noexcept override { return target_.size ? target_.size() : hal::Size {}; }
     bool makeCurrent() noexcept override { return egl_.makeCurrent(display_, surface_, surface_, context_) != 0; }
     const hal::Gles2Api* gles() const noexcept override { return &api_; }
     void present(std::span<const hal::Rect>) override { egl_.swapBuffers(display_, surface_); }
 
 private:
-    linux_x11::X11Window& window_;
+    EglTarget target_;
     Egl egl_;
     hal::Gles2Api api_;
     EGLDisplay display_ = EGL_NO_DISPLAY;
@@ -195,9 +204,18 @@ const char* loadedFlavour() noexcept
 
 base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(linux_x11::X11Window& window, const GlDriver& want)
 {
+    EglTarget t;
+    t.nativeDisplay = window.nativeDisplay();
+    t.nativeWindow = static_cast<std::uintptr_t>(window.nativeWindow());
+    t.size = [&window] { return window.size(); };
+    return makeEglSurface(t, want);
+}
+
+base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(const EglTarget& target, const GlDriver& want)
+{
     if (auto r = loadDriver(want); ! r)
         return r.error();
-    auto s = std::make_unique<EglSurface>(window);
+    auto s = std::make_unique<EglSurface>(target);
     if (auto r = s->init(); ! r)
         return r.error();
     return std::unique_ptr<hal::RenderSurface>(std::move(s));

@@ -1,10 +1,10 @@
 // The Wayland window of the Linux desktop (plan §13.2 "Display and input"): an xdg-shell toplevel of fixed size
 // (minimum = maximum), title and app id "freesp16", server-side decorations through xdg-decoration when the
-// compositor offers them (KDE, wlroots; GNOME draws none: the window then has no title bar), and the wl_shm software
-// surface. LinuxPlatform picks it when WAYLAND_DISPLAY is set (display=wayland forces it, display=x11 keeps the X11
-// window, which also runs under XWayland). Everything happens on the UI thread: the platform's pumpEvents() dispatches
-// the connection without blocking, the soft surface's present() waits for the previous frame callback (vsync pacing,
-// at most 50 ms so a hidden window does not stall the loop). The libwayland types stay out of this header.
+// compositor offers them (KDE, wlroots; GNOME draws none: the window then has no title bar), the wl_shm software
+// surface and the GLES2 surface. LinuxPlatform picks it when WAYLAND_DISPLAY is set (display=wayland forces it,
+// display=x11 keeps the X11 window, which also runs under XWayland). The platform's pumpEvents() dispatches the
+// connection on the UI thread without blocking; present() waits for the previous frame callback (vsync pacing, at most
+// 50 ms so a hidden window or a blanked screen does not stall the loop). The libwayland types stay out of this header.
 #pragma once
 
 #include "base/Result.h"
@@ -60,6 +60,7 @@ private:
     explicit WaylandWindow(std::unique_ptr<Impl> impl);
     std::unique_ptr<Impl> impl_;
     friend class WaylandSoftSurface;
+    friend class WaylandEglSurface;
 };
 
 // The first output's size in logical pixels (mode / scale) without opening a window. False without a compositor.
@@ -68,6 +69,10 @@ bool waylandScreenSize(int& width, int& height, const std::string& socket = {});
 // The software surface: three XRGB8888 wl_shm buffers in one memfd pool; backBuffer() hands out one the compositor
 // released, present() attaches it, damages it whole, asks for a frame callback and commits.
 base::Result<std::unique_ptr<hal::RenderSurface>> makeWaylandSoftSurface(WaylandWindow& window);
+// GLES2 through EGL (Mesa, dlopen'ed as on X11) on a wl_egl_window; present() = frame callback + eglSwapBuffers,
+// paced like the soft surface. The frame callbacks go to a private event queue, so present() may run on a render
+// thread while the UI thread pumps the window.
+base::Result<std::unique_ptr<hal::RenderSurface>> makeWaylandEglSurface(WaylandWindow& window);
 
 class WaylandDisplay final : public hal::Display
 {
@@ -77,7 +82,6 @@ public:
     {
         return {window_.size(), 60.0, static_cast<double>(scale_)};
     }
-    // Soft only: GLES2 on Wayland (wl_egl_window) is not there yet.
     base::Result<std::unique_ptr<hal::RenderSurface>> createSurface(hal::RenderBackend backend) override;
 
 private:
