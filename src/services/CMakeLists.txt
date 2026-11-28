@@ -14,6 +14,7 @@ app_module(services
         library/Locations.cpp
         library/PreviewService.cpp
         library/Resampler.cpp
+        library/SampleLibrary.cpp
         library/SamplePool.cpp
         library/TrackSamples.cpp
         library/Workers.cpp
