@@ -8,7 +8,8 @@
 //            captures that period of the test signal and plays one period (recorded).
 //   unplug   from `unplugAt` seconds no more URBs complete; `lostDelay` later the device thread reports stopped().
 //   stop     at `stopAt` the message thread calls requestStop().
-//   stall    from `stallAt` the master runs no period for `stallMs` (then catches up period by period).
+//   stall    from `stallAt` the master runs no period for `stallMs` (then catches up period by period);
+//            from `deviceStallAt` the device thread does the same for `deviceStallMs` (the URBs keep completing).
 //
 // Signals: the device's capture channel 0 is a sine (or DC) in device time; the engine's MAIN L is a sine in master
 // time. Everything runs inside a ScopedRealtimeThread (an allocation would abort under APP_RT_CHECKS).
@@ -44,6 +45,7 @@ struct Scenario
     int deviceInputs = 2;        // 0 = an output-only device (the playback ring steers)
     double stopAt = -1.0;        // seconds: requestStop()
     double stallAt = -1.0, stallMs = 0.0;
+    double deviceStallAt = -1.0, deviceStallMs = 0.0; // the device thread runs no period, then catches up
     unsigned seed = 11;
     bool record = true;
 };
@@ -143,6 +145,9 @@ inline Run simulate(const Scenario& s)
                 if (devWake < 0.0) // data already there when the previous period finished: no new wake-up
                     devWake = static_cast<double>(urbDone) / fd <= prevWake ? prevWake
                                                                             : static_cast<double>(urbDone) / fd + late(rng);
+                if (s.deviceStallAt >= 0.0 && devWake > s.deviceStallAt &&
+                    devWake < s.deviceStallAt + s.deviceStallMs * 1e-3)
+                    devWake = s.deviceStallAt + s.deviceStallMs * 1e-3; // its periods run at the stall's end
                 if (devWake > tMaster)
                     break;
                 const long first = devPeriodIndex * dp;

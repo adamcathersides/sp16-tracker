@@ -21,7 +21,11 @@
 //
 // Clocks: the loops see fills extrapolated on the reader's own clock (ReaderClock of its frame count) from a model of
 // the writer's position (FillEstimator), so neither USB bursts nor wake-up jitter on either side reach the ratio.
-// The first attach waits out the 1 s burst-learning window in silence before it fades in.
+// The first attach waits out the 1 s burst-learning window in silence before it fades in. A stall is not a burst: a
+// delivery gap or run longer than 20 ms (USB bursts are 1–8 ms) seen while learning starts the window again (the
+// device thread often stalls just after the device starts, at boot above all), and a run that long never raises the
+// playback target. The learned burst is capped so that the target always fits the capture ring, else the bridge
+// would never prime (silent both ways until reopened).
 //
 // prepare() allocates (message thread, neither thread running). Everything else is real-time safe.
 #pragma once
@@ -97,6 +101,8 @@ class SecondaryBridge final : public hal::AudioCallback
 public:
     static constexpr int kFadeIn = 256, kFadeOutDrop = 64, kFadeOutLost = 256;
     static constexpr int kMaxPeriod = 4096;
+    static constexpr double kStallSeconds = 0.02; // longer than any USB burst
+    static constexpr int kMaxRelearns = 4;        // then a stalling device learns its (capped) worst
 
     SecondaryBridge();
     ~SecondaryBridge() override;
@@ -156,6 +162,10 @@ private:
     ReaderClock masterClock_;
     std::uint64_t masterFrames_ = 0;
     double pendingMax_ = 0.0;        // the most the device had produced but not delivered (device frames)
+    double stallFrames_ = 0.0;       // a delivery gap or run longer than this is a stall (device frames)
+    double burstCap_ = 0.0;          // the largest burst whose target fits the capture ring (device frames)
+    int relearns_ = 0;               // learning windows restarted after a stall
+    bool learnStalled_ = false;      // the last learning period saw a stall
     double drift_ = 0.0;             // master: the correction averaged over ~2 s (DRIFT)
     bool driftPrimed_ = false;
     std::uint64_t capBase_ = 0;
@@ -199,6 +209,7 @@ private:
     std::atomic<int> devBurstPub_ {0};   // device thread → master: the largest run of periods at one wake (frames)
     std::int64_t devLastWakeNs_ = 0;     // device thread
     int devRun_ = 0, devBurst_ = 0;      // device thread
+    int devStallFrames_ = 0;             // device thread: a run longer than this is a stall (copy of stallFrames_)
     double ratio_ = 1.0;
     std::uint64_t drops_ = 0, periods_ = 0;
     base::rt::SeqLock<BridgeStats> stats_;

@@ -73,6 +73,14 @@ void SecondaryBridge::prepare(const BridgeConfig& config)
     stopGains_.assign(kMaxPeriod, 1.0f);
     devGains_.assign(kMaxPeriod, 0.0f);
 
+    // A target P + B + J (+ the converter's history and one device period of slack) must fit the capture ring.
+    stallFrames_ = kStallSeconds * config_.deviceRate;
+    devStallFrames_ = static_cast<int>(stallFrames_);
+    burstCap_ = std::max(DriftTuning {}.minBurst,
+                         capRing_.capacity() - std::lround(config_.masterPeriod * nominal_) -
+                             kJitterSeconds * config_.deviceRate - tableIn_.history() - config_.devicePeriod);
+    relearns_ = 0;
+    learnStalled_ = false;
     const double seed = config_.seeded ? config_.seedPpm : 0.0;
     if (hasCapture_)
         control_.reset(static_cast<int>(std::lround(config_.masterPeriod * nominal_)), config_.deviceRate,
@@ -181,13 +189,20 @@ void SecondaryBridge::devicePlayback(const hal::AudioIO& io) noexcept
     const std::uint64_t w = playRing_.snapshot(stamp, &skipped);
     int avail = static_cast<int>(w - playBase_);
     // Periods handled less than 1 ms apart are one burst: playback must hold a burst's worth beyond the master period.
-    devRun_ = devLastWakeNs_ != 0 && io.wakeNs - devLastWakeNs_ < kBurstGapNs ? devRun_ + n : n;
-    devLastWakeNs_ = io.wakeNs;
-    if (devRun_ > devBurst_)
+    // A run counts once it has ended, and not at all when it is longer than a stall (a thread catching up after a
+    // stall is not a burst; the ring runs dry and re-primes instead).
+    if (devLastWakeNs_ != 0 && io.wakeNs - devLastWakeNs_ < kBurstGapNs)
+        devRun_ += n;
+    else
     {
-        devBurst_ = devRun_;
-        devBurstPub_.store(devBurst_, std::memory_order_relaxed);
+        if (devRun_ > devBurst_ && devRun_ <= devStallFrames_)
+        {
+            devBurst_ = devRun_;
+            devBurstPub_.store(devBurst_, std::memory_order_relaxed);
+        }
+        devRun_ = n;
     }
+    devLastWakeNs_ = io.wakeNs;
     // The fill estimate's deviation from the raw fill depends only on where the writer is at the reader's time, not
     // on the reader's base: it runs from the first commit on, so it has settled by the time playback starts (a fresh
     // envelope jumps by up to a burst while it finds its edge).
@@ -339,8 +354,9 @@ void SecondaryBridge::updatePlayTarget() noexcept
     if (hasCapture_)
     {
         // The device thread plays in the bursts it captures in (and those it measured itself).
-        const double burst = std::max({static_cast<double>(config_.devicePeriod), control_.burst(),
-                                       static_cast<double>(devBurstPub_.load(std::memory_order_relaxed))});
+        const double burst =
+            std::max({static_cast<double>(config_.devicePeriod), control_.burst(),
+                      std::min(stallFrames_, static_cast<double>(devBurstPub_.load(std::memory_order_relaxed)))});
         playTarget_ = config_.masterPeriod + burst / nominal_ + kJitterSeconds * config_.masterRate;
     }
     else
@@ -391,8 +407,23 @@ void SecondaryBridge::pullCapture(int n) noexcept
     // URB, plus the part of a device period the previous URB left over, plus the device thread's lateness. The burst
     // B of the target is the largest of that and of the largest delivery seen during the learning window.
     if (! control_.learned())
-        pendingMax_ = std::max(pendingMax_, estDev + tableIn_.lookahead());
-    control_.observeBurst(std::max(static_cast<double>(capRing_.maxCommit()), pendingMax_));
+    {
+        // A stall while learning (the device delivered nothing for longer than any burst, or caught up in one run):
+        // learn again from here, as a reopened device would. After a few, the stalls count, capped below.
+        const double pending = estDev + tableIn_.lookahead();
+        const bool stalled = pending > stallFrames_ || capRing_.maxCommit() > stallFrames_;
+        if (stalled && relearns_ < kMaxRelearns)
+        {
+            relearns_ += learnStalled_ ? 0 : 1;
+            pendingMax_ = 0.0;
+            capRing_.clearMaxCommit();
+            control_.relearn();
+        }
+        else
+            pendingMax_ = std::max(pendingMax_, pending);
+        learnStalled_ = stalled;
+    }
+    control_.observeBurst(std::min(std::max(static_cast<double>(capRing_.maxCommit()), pendingMax_), burstCap_));
     updatePlayTarget();
     BridgeState st = state();
     if (st == BridgeState::Priming)

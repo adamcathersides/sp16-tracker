@@ -46,6 +46,13 @@ void DriftController::observeBurst(double frames) noexcept
     target_ = period_ + burst_ + t_.jitterSeconds * rate_;
 }
 
+void DriftController::relearn() noexcept
+{
+    observed_ = 0;
+    burst_ = t_.minBurst;
+    target_ = period_ + burst_ + t_.jitterSeconds * rate_;
+}
+
 double DriftController::update(double fill) noexcept
 {
     const double e = fill - target_;

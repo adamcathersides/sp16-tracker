@@ -70,6 +70,8 @@ public:
     // target that rises under a running loop is an error step the acquisition integrator overshoots on, and the track
     // stage takes tens of seconds to bleed that overshoot off.
     void observeBurst(double frames) noexcept;
+    // Starts the learning window again (a stall seen while learning is not a burst; before the loop runs only).
+    void relearn() noexcept;
     bool learned() const noexcept { return observed_ >= learnPeriods_; }
     double target() const noexcept { return target_; }
     double burst() const noexcept { return burst_; }

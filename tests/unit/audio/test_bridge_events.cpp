@@ -1,6 +1,7 @@
 // SecondaryBridge events in the simulation (plan §8.5): attach fade-in, unplug (lost flag and dry ring), routing
-// change, requested stop, a stalled master (ring overflow), and an output-only device. The capture signal is DC 0.5,
-// so every fade shows directly as the gain curve and a click as a step.
+// change, requested stop, a stalled master (ring overflow), a stalled device thread (at start and while running), and
+// an output-only device. The capture signal is DC 0.5, so every fade shows directly as the gain curve and a click as
+// a step.
 #include "unit/audio/BridgeSim.h"
 
 #include <catch_amalgamated.hpp>
@@ -181,3 +182,47 @@ TEST_CASE("bridge events: an output-only device is steered by its playback ring"
 }
 
 
+
+TEST_CASE("bridge events: a device stall while the burst is learned (boot) is not learned as a burst",
+          "[audio][bridge][events]")
+{
+    // Before: the stall became the burst, the target outgrew the 2048-frame ring and the bridge never primed (no
+    // input, no output) until the device was reopened.
+    for (const double at : {0.05, 0.5, 0.9})
+        for (const double ms : {30.0, 60.0, 300.0})
+        {
+            Scenario s = dcScenario();
+            s.deviceStallAt = at;
+            s.deviceStallMs = ms;
+            const Run r = simulate(s);
+            INFO("stall " << ms << " ms at " << at << " s: target " << r.end.captureTarget << " play target "
+                          << r.end.playTarget);
+            REQUIRE(r.rtClean);
+            CHECK(r.end.state == BridgeState::Running);
+            CHECK(r.end.locked);
+            CHECK(r.end.captureTarget < 600); // as without the stall (532)
+            CHECK(r.end.playTarget < 600);
+            CHECK(r.end.drops == r.dropsAtLock);
+            CHECK(atDc(r.capture.back()));
+        }
+}
+
+TEST_CASE("bridge events: a device stall while running does not raise the playback target", "[audio][bridge][events]")
+{
+    // Before: the device thread's catch-up run counted as a burst; past 45 ms the play target outgrew the ring and
+    // the outputs stayed silent.
+    Scenario s = dcScenario();
+    s.deviceStallAt = 14.0;
+    s.deviceStallMs = 60.0;
+    const Run r = simulate(s);
+    REQUIRE(r.rtClean);
+    CHECK(r.end.state == BridgeState::Running);
+    CHECK(r.end.playTarget < 600);
+    CHECK(r.end.drops > r.dropsAtLock); // the stall itself: fade out, re-prime
+    CHECK(atDc(r.capture.back()));
+    double sum = 0.0;
+    const auto n = r.playback.size();
+    for (std::size_t i = n - 4096; i < n; ++i)
+        sum += static_cast<double>(r.playback[i]) * static_cast<double>(r.playback[i]);
+    CHECK(std::sqrt(sum / 4096.0) > 0.3); // the 0.5 sine plays again (rms 0.35)
+}

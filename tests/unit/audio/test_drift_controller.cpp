@@ -120,6 +120,18 @@ TEST_CASE("drift: target = P + B_burst + J, the burst learned in the first secon
     CHECK(c.learned());
     c.observeBurst(400);
     CHECK(c.burst() == Catch::Approx(45.0));
+    // relearn(): the window starts again from the minimum burst (the bridge saw a stall, not a burst).
+    c.reset(256, 44100.0);
+    for (int i = 0; i < 100; ++i)
+        c.observeBurst(2000.0);
+    c.relearn();
+    CHECK(c.burst() == Catch::Approx(45.0));
+    CHECK(c.target() == Catch::Approx(256 + 45 + 132.3));
+    CHECK_FALSE(c.learned());
+    for (int i = 0; i < 200; ++i) // 1 s at 256
+        c.observeBurst(176.0);
+    CHECK(c.learned());
+    CHECK(c.burst() == Catch::Approx(176.0));
 }
 
 TEST_CASE("drift: the plan's stress matrix: no drop after lock, < 100 ppm rms, bias found", "[audio][drift]")
