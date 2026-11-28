@@ -13,6 +13,7 @@ void registerPlayback(ScreenRegistry&, BodyRegistry&);
 void registerLfo(ScreenRegistry&, BodyRegistry&);
 void registerSequence(ScreenRegistry&, BodyRegistry&);
 void registerMotion(ScreenRegistry&, BodyRegistry&);
+void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
 void registerSetScale(ScreenRegistry&, BodyRegistry&);
 void registerSetSlice(ScreenRegistry&, BodyRegistry&);

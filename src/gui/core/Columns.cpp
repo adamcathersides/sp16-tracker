@@ -87,6 +87,12 @@ int formatContinuous(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%.1f", static_cast<double>(v));
 }
 
+// MIDI NOTE LENGTH in steps (v1 midi.cpp formatSteps).
+int formatSteps(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%.2f", static_cast<double>(v));
+}
+
 struct Override
 {
     std::string_view key;
@@ -103,6 +109,21 @@ constexpr Override kOverrides[] = {
     {"lfo.speed", &formatLfoSpeed},
     {"playback.loop", nullptr, true},
     {"playback.pitch", &formatPitch},
+    {"midi.cc1.p3", nullptr, false, "PARAM 3"},
+    {"midi.cc1.p4", nullptr, false, "PARAM 4"},
+    {"midi.cc1.p5", nullptr, false, "PARAM 5"},
+    {"midi.cc1.p6", nullptr, false, "PARAM 6"},
+    {"midi.cc2.p1", nullptr, false, "PARAM 1"},
+    {"midi.cc2.p2", nullptr, false, "PARAM 2"},
+    {"midi.cc2.p3", nullptr, false, "PARAM 3"},
+    {"midi.cc2.p4", nullptr, false, "PARAM 4"},
+    {"midi.cc2.p5", nullptr, false, "PARAM 5"},
+    {"midi.cc2.p6", nullptr, false, "PARAM 6"},
+    {"midi.length", &formatSteps},
+    {"midi.note", nullptr, false, "NOTE 1"},
+    {"midi.note2", nullptr, false, "NOTE 2"},
+    {"midi.note3", nullptr, false, "NOTE 3"},
+    {"midi.note4", nullptr, false, "NOTE 4"},
     {"midi.scale.root", nullptr, false, "ROOT"},
     {"track.pan", &formatPan},
 };

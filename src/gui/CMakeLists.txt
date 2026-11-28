@@ -28,6 +28,7 @@ app_module(gui
         theme/Draw.cpp
         theme/Glyphs.cpp
         widgets/Button.cpp
+        widgets/CcCard.cpp
         widgets/ContextBar.cpp
         widgets/EffectIcon.cpp
         widgets/EnvelopeEditor.cpp
@@ -38,6 +39,7 @@ app_module(gui
         widgets/LfoGraph.cpp
         widgets/Meter.cpp
         widgets/ParamColumn.cpp
+        widgets/PianoKeyboard.cpp
         widgets/RailItem.cpp
         widgets/ScaleMap.cpp
         widgets/Segmented.cpp
