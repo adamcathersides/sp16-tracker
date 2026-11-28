@@ -47,6 +47,30 @@ unsigned long X11Window::wmDeleteAtom() const noexcept { return impl_->wmDelete;
 int X11Window::connectionHandle() const noexcept { return ConnectionNumber(impl_->dpy); }
 void X11Window::requestFullPresent() noexcept { impl_->fullPresent = true; }
 
+bool X11Window::nextPointer(hal::TouchEvent& out) noexcept
+{
+    while (XPending(impl_->dpy) > 0)
+    {
+        XEvent ev;
+        XNextEvent(impl_->dpy, &ev);
+        if ((ev.type == ButtonPress || ev.type == ButtonRelease) && ev.xbutton.button == Button1)
+        {
+            out.kind = ev.type == ButtonPress ? hal::TouchEvent::Kind::Down : hal::TouchEvent::Kind::Up;
+            out.x = ev.xbutton.x;
+            out.y = ev.xbutton.y;
+            return true;
+        }
+        if (ev.type == MotionNotify && (ev.xmotion.state & Button1Mask) != 0)
+        {
+            out.kind = hal::TouchEvent::Kind::Move;
+            out.x = ev.xmotion.x;
+            out.y = ev.xmotion.y;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool x11ScreenSize(int& w, int& h)
 {
     Display* dpy = XOpenDisplay(nullptr);
@@ -81,6 +105,8 @@ base::Result<std::unique_ptr<X11Window>> X11Window::open(const X11WindowOptions&
     using R = base::Result<std::unique_ptr<X11Window>>;
     const bool inputOnly = o.inputOnly;
     auto x = std::make_unique<Impl>();
+    if (o.threads)
+        XInitThreads(); // must precede every other Xlib call of the process
     x->dpy = XOpenDisplay(nullptr);
     if (x->dpy == nullptr)
         return R::failure("No X display", "XOpenDisplay failed (DISPLAY not set or server unreachable)");

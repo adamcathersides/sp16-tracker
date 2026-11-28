@@ -22,6 +22,20 @@
 
 namespace platform::imx6
 {
+// The touch screen: the panel frame's touch, and under an X server the window's pointer too (the emulator's touch).
+class UnitTouch final : public hal::TouchInput
+{
+public:
+    UnitTouch(io::PanelLink* panel, Imx6Display& display) : panel_(panel), display_(display) {}
+    bool pop(hal::TouchEvent& out) noexcept override;
+    void setCalibration(const hal::TouchCalibration& c) override;
+    bool present() const noexcept { return panel_ != nullptr || display_.onX11(); }
+
+private:
+    io::PanelLink* panel_;
+    Imx6Display& display_;
+};
+
 class Imx6Platform final : public hal::Platform
 {
 public:
@@ -43,7 +57,7 @@ public:
     hal::Network* network() noexcept override { return &network_; }
     base::threads::ThreadMap& threadMap() noexcept override { return map_; }
     hal::Display* display() noexcept override { return &display_; }
-    hal::TouchInput* touch() noexcept override { return panel_ ? &panel_->touch() : nullptr; }
+    hal::TouchInput* touch() noexcept override { return touch_.present() ? &touch_ : nullptr; }
     hal::Panel* panel() noexcept override { return panel_.get(); }
     hal::Strip* strip() noexcept override { return strip_.get(); }
 
@@ -61,5 +75,6 @@ private:
     std::unique_ptr<io::PanelLink> panel_;
     std::unique_ptr<io::CdcStrip> strip_;
     Imx6Power power_;
+    UnitTouch touch_;
 };
 } // namespace platform::imx6

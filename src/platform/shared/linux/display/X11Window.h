@@ -10,6 +10,7 @@
 
 #include "base/Result.h"
 #include "hal/Display.h"
+#include "hal/Input.h"
 
 #include <memory>
 #include <string>
@@ -22,6 +23,7 @@ struct X11WindowOptions
     bool managed = false;      // false: override-redirect, borderless, covering the screen, blank cursor (imx6)
     int width = 0, height = 0; // managed: fixed client size (0 = the screen's)
     std::string title {};      // managed: WM_NAME / _NET_WM_NAME
+    bool threads = false;      // XInitThreads first: another thread uses the connection (the unit's emulator shim)
 };
 
 class X11Window
@@ -41,6 +43,10 @@ public:
     int connectionHandle() const noexcept;       // pollable: readable when events are waiting
     // The next present sends the whole frame (after an Expose).
     void requestFullPresent() noexcept;
+    // Unmanaged windows only (the unit under an X server, where the touch screen is the pointer): the next button-1
+    // press, drag or release already received, in window pixels (never blocks; other events are dropped). False when
+    // none waits. A managed window's events belong to its input reader instead. [ui]
+    bool nextPointer(hal::TouchEvent& out) noexcept;
 
     struct Impl; // Xlib state
 

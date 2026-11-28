@@ -108,6 +108,7 @@ Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
     if (which == "x11" || (which.empty() && fb_ < 0 && std::getenv("DISPLAY") != nullptr))
     {
         shared::linux_x11::X11WindowOptions o; // unmanaged: borderless, covering the screen, no cursor
+        o.threads = true; // the emulator's shim sends the touches from a thread of its own
         auto w = shared::linux_x11::X11Window::open(o);
         if (w)
         {
