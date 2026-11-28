@@ -193,7 +193,7 @@ void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
             ref.pathHint = fx.plugin.path;
             ref.stateFile = fx.plugin.state;
             auto r = fx_.mount(s, e, ref, *scanner_, store);
-            m = {fx.plugin.id, fx.plugin.state, ! r, scanGeneration_};
+            m = {fx.plugin.id, fx.plugin.state, ! r, scanGeneration_, false, {}}; // an FX slot's BYPASS is the slot's
             if (! r)
             {
                 fx_.unmount(s, e);
