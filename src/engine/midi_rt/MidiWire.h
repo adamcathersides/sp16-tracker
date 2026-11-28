@@ -136,6 +136,12 @@ public:
     // Output ports that have a writer (bit p): the engine only queues for those. Inputs need no mask (an empty queue).
     void setOutputMask(std::uint32_t mask) noexcept { outMask_.store(mask, std::memory_order_relaxed); }
     std::uint32_t outputMask() const noexcept { return outMask_.load(std::memory_order_relaxed); }
+    // New reader / writer threads take over the slot's queues (between two threads of a port, never during one).
+    void releasePort(int port) noexcept
+    {
+        in_[slot(port)].releaseOwnership();
+        out_[slot(port)].releaseOwnership();
+    }
     // A port was (re)connected or its role changed: the engine ends the port's sounding notes (hanging-note guard).
     void bumpGeneration(int port) noexcept { generation_[slot(port)].fetch_add(1, std::memory_order_release); }
     std::uint32_t generation(int port) const noexcept { return generation_[slot(port)].load(std::memory_order_acquire); }

@@ -157,6 +157,17 @@ TEST_CASE("writer: a clock tick more than 50 ms late is dropped, a late note is 
     CHECK(w.worstLatenessNs() == 60 * kMs);
 }
 
+TEST_CASE("writer: merged input keeps its arrival order whatever the status")
+{
+    midi::Writer w;
+    w.configure({});
+    FakePort port;
+    for (const auto& m : {std::vector<std::uint8_t> {0x90, 60, 100}, {0xF8}, {0xFA}, {0xF2, 1, 0}})
+        w.pushMerged(5, m);
+    w.service(5, port);
+    CHECK(values(port) == std::vector<std::uint8_t> {0x90, 60, 100, 0xF8, 0xFA, 0xF2, 1, 0});
+}
+
 TEST_CASE("writer: a partial write resumes with the rest before anything else")
 {
     midi::Writer w;

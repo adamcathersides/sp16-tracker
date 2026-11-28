@@ -4,6 +4,7 @@
 app_module(midi
     SOURCES
         Merge.cpp
+        PortManager.cpp
         Profiles.cpp
         Writer.cpp
     DEPS app::engine app::hal app::base)

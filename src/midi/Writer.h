@@ -52,6 +52,9 @@ public:
     // ---- input ----
     bool push(const engine::midi_rt::MidiOutEvent& e, const engine::midi_rt::TimeAnchor& a) noexcept;
     bool pushAt(std::int64_t deadlineNs, std::span<const std::uint8_t> bytes) noexcept; // 1–3 bytes
+    // Merged input (deadline = arrival): kept in arrival order among itself, whatever the status (a merge forwards,
+    // it does not re-sort a device's stream).
+    bool pushMerged(std::int64_t arrivalNs, std::span<const std::uint8_t> bytes) noexcept;
     bool pushSysex(std::span<const std::uint8_t> chunk, bool last, bool aborted) noexcept;
     void clear() noexcept; // drop everything waiting (port closed)
 
@@ -70,6 +73,7 @@ public:
     std::int64_t worstLatenessNs() const noexcept { return worstLate_; }
 
 private:
+    static constexpr std::uint8_t kMergedOrder = 2; // between the engine's Start / Continue and its clock
     struct Entry
     {
         std::int64_t deadline;

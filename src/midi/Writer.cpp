@@ -84,6 +84,17 @@ bool Writer::pushAt(std::int64_t deadlineNs, std::span<const std::uint8_t> bytes
     return insert(en);
 }
 
+bool Writer::pushMerged(std::int64_t arrivalNs, std::span<const std::uint8_t> bytes) noexcept
+{
+    if (bytes.empty() || bytes.size() > 3)
+        return false;
+    Entry en {arrivalNs, seq_++, static_cast<std::uint8_t>(engine::midi_rt::classOf(bytes[0])), kMergedOrder,
+              static_cast<std::uint8_t>(bytes.size()), {}};
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+        en.bytes[i] = bytes[i];
+    return insert(en);
+}
+
 bool Writer::pushSysex(std::span<const std::uint8_t> chunk, bool last, bool aborted) noexcept
 {
     const std::size_t extra = aborted && (chunk.empty() || chunk.back() != 0xF7) ? 1 : 0;
