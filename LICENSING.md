@@ -23,8 +23,8 @@ and prices depend on the use.
 - The plug-in SDK in [`sdk/sp16-clap`](sdk/sp16-clap): MIT ([`sdk/sp16-clap/LICENSE`](sdk/sp16-clap/LICENSE)), so
   plug-ins for PLUGIN tracks can be closed-source and sold without a freesp16 licence.
 - Third-party components keep their own licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
-- Code contributed under GPL-3.0-or-later before the switch to dual licensing (hdslave's v1 PR #16 PLUGIN tracks
-  and later fixes, and the parts of v2 ported from them) stays available under GPL-3.0-or-later; the AGPL covers the
-  combined work (GPLv3 §13). The commercial licence covers that code only once its author has agreed.
+- Code contributed before the switch to dual licensing (hdslave's v1 PR #16 PLUGIN tracks and later fixes, and the
+  parts of v2 ported from them) is covered by both licences: its author agreed to the terms in
+  [CONTRIBUTING.md](CONTRIBUTING.md#licence-of-contributions).
 
 Releases published before the switch remain available under GPL-3.0-or-later.
