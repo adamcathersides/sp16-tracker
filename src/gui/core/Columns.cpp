@@ -93,6 +93,23 @@ int formatSteps(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%.2f", static_cast<double>(v));
 }
 
+// PAD COLOR names (v1 track.cpp colourLabels, model::PaletteColour order).
+constexpr std::string_view kColourNames[] = {"RED",    "VERMILION", "ORANGE", "AMBER",    "GOLD",   "YELLOW",
+                                             "LIME",   "GREEN",     "JADE",   "CYAN",     "SKY BLUE", "PERIWINKLE",
+                                             "VIOLET", "ORCHID",    "PINK",   "ROSE"};
+int formatPadColour(const void*, float v, char* buf, int n) noexcept
+{
+    const auto i = static_cast<std::size_t>(std::clamp(static_cast<int>(std::lround(v)), 0,
+                                                       static_cast<int>(std::size(kColourNames)) - 1));
+    return put(buf, n, "%.*s", static_cast<int>(kColourNames[i].size()), kColourNames[i].data());
+}
+
+// MUTE MODE (v1 mixer.cpp muteModeLabels).
+int formatMuteMode(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%s", std::lround(v) != 0 ? "STOP STEPS" : "STOP SOUND");
+}
+
 struct Override
 {
     std::string_view key;
@@ -105,6 +122,7 @@ constexpr Override kOverrides[] = {
     {"env.attack", &formatEnv<env::EnvStage::Attack>},
     {"env.hold", &formatEnv<env::EnvStage::Hold>},
     {"env.release", &formatEnv<env::EnvStage::Release>},
+    {"env.velocitySensitive", nullptr, true},
     {"lfo.phase", &formatLfoPhase},
     {"lfo.speed", &formatLfoSpeed},
     {"playback.loop", nullptr, true},
@@ -125,6 +143,10 @@ constexpr Override kOverrides[] = {
     {"midi.note3", nullptr, false, "NOTE 3"},
     {"midi.note4", nullptr, false, "NOTE 4"},
     {"midi.scale.root", nullptr, false, "ROOT"},
+    {"track.choke", nullptr, true},
+    {"track.colour", &formatPadColour, true},
+    {"track.motionRec", nullptr, true},
+    {"track.muteMode", &formatMuteMode},
     {"track.pan", &formatPan},
 };
 

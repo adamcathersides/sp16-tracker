@@ -15,6 +15,7 @@ void registerSequence(ScreenRegistry&, BodyRegistry&);
 void registerMotion(ScreenRegistry&, BodyRegistry&);
 void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerEffects(ScreenRegistry&, BodyRegistry&);
+void registerTrackSetting(ScreenRegistry&, BodyRegistry&);
 void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
 void registerSetScale(ScreenRegistry&, BodyRegistry&);
 void registerSetSlice(ScreenRegistry&, BodyRegistry&);

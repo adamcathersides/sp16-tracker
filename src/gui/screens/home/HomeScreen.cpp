@@ -65,7 +65,7 @@ TrackTileModel TrackGrid::model(int t, const UiContext& ctx) const noexcept
         auto& vel = vel_[static_cast<std::size_t>((t - 1) & (kTracks - 1))];
         auto& choke = choke_[static_cast<std::size_t>((t - 1) & (kTracks - 1))];
         char vb[24], cbuf[24];
-        const auto v = trackLabel(*host_, "track.padVelocity", t, vb, sizeof vb);
+        const auto v = trackLabel(*host_, "env.velocitySensitive", t, vb, sizeof vb); // v1 track.padVelocity
         const auto c = trackLabel(*host_, "track.choke", t, cbuf, sizeof cbuf);
         std::snprintf(vel, sizeof vel, "VEL %.*s", static_cast<int>(v.size()), v.data());
         std::snprintf(choke, sizeof choke, "CHOKE %.*s", c.empty() ? 2 : static_cast<int>(c.size()),
