@@ -279,6 +279,14 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
         if (e.kind == Kind::Value)
             perf_.setMainVolume(e.value);
         return;
+    case Control::AfsActive:
+    case Control::AfsDrive:
+    case Control::AfsCutoff:
+    case Control::AfsResonance:
+    case Control::AfsHpCutoff:
+        if (analogFilter)
+            analogFilter(e);
+        return;
     case Control::UsbStop:
         if (release)
         {

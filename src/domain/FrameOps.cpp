@@ -13,8 +13,10 @@ namespace
 {
 std::size_t at(int i) noexcept { return static_cast<std::size_t>(i); }
 
-// Writes the AFS settings of a scene (when it has its own) or of the project. The engine has no analog filter stage
-// yet, so the change is reported as a Name change of that scope: it dirties the right bundle chunk and nothing else.
+// Writes the AFS settings of a scene (when it has its own) or of the project. The scene images carry the analog filter
+// slot's settings: the scene's image is rebuilt (an Effect change of the scene), for the project's settings every
+// scene's (a scene with its own keeps them; rebuilding it changes nothing); the Name change of the project dirties
+// the project chunk.
 class SetAfs final : public edit::Command
 {
 public:
@@ -33,9 +35,11 @@ public:
     }
     void collectChanges(edit::ChangeSet& c) const override
     {
-        c.add(edit::StructuralChange {edit::Structure::Name,
-                                      scene_ >= 0 ? base::Scope::ofScene(base::SceneIndex {scene_}) : base::Scope::project(),
-                                      {}});
+        if (scene_ < 0)
+            c.add(edit::StructuralChange {edit::Structure::Name, base::Scope::project(), {}});
+        for (int s = 0; s < base::kScenes; ++s)
+            if (scene_ < 0 || s == scene_)
+                c.add(edit::StructuralChange {edit::Structure::Effect, base::Scope::ofScene(base::SceneIndex {s}), {}});
     }
     std::size_t sizeBytes() const override { return sizeof(*this); }
 

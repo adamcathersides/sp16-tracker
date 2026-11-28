@@ -565,3 +565,31 @@ TEST_CASE("touch strip: MODE cycles and cancels HOLD, the strip reaches the engi
     CHECK(r.bridge.dropped() == 0);
     CHECK_FALSE(r.shell.forwardedControl(Control::MainVolume));
 }
+
+TEST_CASE("analog filter: ACTIVE and the pots go to the app's handler, not the shell; the lamps follow the feed")
+{
+    Rig r;
+    std::vector<hal::ControlEvent> seen;
+    r.router.analogFilter = [&seen](const hal::ControlEvent& e) { seen.push_back(e); };
+    r.tap(Control::AfsActive);
+    r.ev(Kind::Value, Control::AfsDrive, 512);
+    r.ev(Kind::Value, Control::AfsHpCutoff, 40);
+    REQUIRE(seen.size() == 4); // ACTIVE press + release, DRIVE, HP CUTOFF
+    CHECK(seen[0].control == Control::AfsActive);
+    CHECK(seen[0].kind == Kind::Press);
+    CHECK(seen[2].control == Control::AfsDrive);
+    CHECK(seen[2].value == 512);
+    CHECK_FALSE(r.shell.forwardedControl(Control::AfsActive));
+    CHECK_FALSE(r.shell.forwardedControl(Control::AfsDrive));
+
+    surface::LampFrame f {};
+    r.router.lamps(f, surface::LampFeed {}, r.now);
+    CHECK(f[Control::AfsActive].mode == surface::LampMode::Off);
+    CHECK(f[Control::AfsOver].mode == surface::LampMode::Off);
+    surface::LampFeed feed;
+    feed.afsActive = true;
+    feed.afsOver = true;
+    r.router.lamps(f, feed, r.now);
+    CHECK(f[Control::AfsActive].mode == surface::LampMode::On);
+    CHECK(f[Control::AfsOver].mode == surface::LampMode::On);
+}

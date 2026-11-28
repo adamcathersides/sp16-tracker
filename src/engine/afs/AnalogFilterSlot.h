@@ -1,0 +1,206 @@
+// The analog filter slot (AFS-001…012; ported from v1 engine/afs/AnalogFilterSlot without the digital model: the
+// filter is the unit's own analog Dave Smith board, or any filter wired to an interface's send / return):
+//
+// One instance, a member of engine::Engine, at one point of the signal path:
+//   Master       after the master (step 11: master fader, limiter, meter): MASTER → ANALOG FILTER → MAIN OUT
+//   TrackPreFx   track t: source → AFS → FX1 → FX2 → pan (INSERT ORDER PRE FX)
+//   TrackPostFx  track t: source → FX1 → FX2 → AFS → pan (INSERT ORDER POST FX: the return replaces the track's path)
+// Track points are reached through a wrapper around the mixer's insert hook of that track (wrapHooks): pre point → the
+// FX bank's insert → post point, one virtual call per block. While ACTIVE on a track, the track renders even when its
+// source is silent (keepAliveMask: the return of the loop still sounds).
+//
+// With ACTIVE on: drive gain 1 + 3·(i/1023)² with a 100-sample linear ramp (F107) → OVER detector (the drive output's
+// peak above +5.1 dBFS, held 0.5 s) → the loop: the driven signal goes to the FilterSend output port, the slot's output
+// is the return (engine inputs kInReturnL/R, one block late like every engine input). On the unit FilterSend is the
+// second AK4452's send & return PCM (hw:ak4452audio,1) through the DSF board; on a computer the interface pairs
+// AFS SEND / AFS RETURN. Without both ports the slot passes the driven signal through (no filter to send to; no digital model).
+// ACTIVE off bypasses every stage, except the DRIVE gain, which stays on the master output as on the reference (F107;
+// unity at DRIVE 0, so bit-transparent there).
+//
+// A change of the point, ACTIVE or the loop's presence dips the signal 128 samples down and 128 up (AFS-006, F187),
+// at every path the change touches (the old and the new point); the switch happens at the block boundary where the gain
+// reached 0. A switch to the loop fades the send in over 128 samples, so its return starts from silence.
+//
+// Latency (AFS-005): ping() mutes the send for 2176 frames (the loop empties of program), sends a −20 dBFS click (an
+// 8-sample Hann burst) and captures 4096 frames of the return; the lag of the cross-correlation maximum (computed in
+// 512-lag slices per block) is measuredLatency() in frames (the engine's 64-frame input block included; −1 = failed).
+//
+// Threads: prepare() on the message thread (allocates nothing); the rest on the audio thread (processAt of a track
+// point on the fork-join worker that renders that track), except the atomics read by overLevel(), measuredLatency(),
+// pingCount() and loopAvailable().
+#pragma once
+
+#include "engine/Block.h"
+#include "engine/BlockBuffers.h"
+#include "engine/mix/Mixer.h"
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+
+namespace engine::afs
+{
+enum class Route : std::uint8_t { Master, TrackPreFx, TrackPostFx };
+
+// The slot's settings of a scene (the model's AfsSettings, resolved: scene/SceneImage.cpp afsImageOf).
+struct AfsConfig
+{
+    bool active = false;
+    std::int8_t track = -1; // −1 = MASTER, else the 0-based track
+    bool postFx = false;    // INSERT ORDER POST FX (tracks only)
+    friend bool operator== (const AfsConfig&, const AfsConfig&) = default;
+};
+
+// The drive law (F107): 1 + 3·(i/1023)².
+inline float driveGain(int index1023) noexcept
+{
+    const float x = static_cast<float>(index1023 < 0 ? 0 : (index1023 > 1023 ? 1023 : index1023)) / 1023.0f;
+    return 1.0f + 3.0f * (x * x);
+}
+constexpr float kOverThreshold = 1.7988709f; // +5.1 dBFS on the drive output (AFS-011 [OBS])
+constexpr int kDipSamples = 128;             // AFS-006
+
+// The send / return loop and its latency measurement.
+class ExternalLoop
+{
+public:
+    static constexpr int kPingFrames = 4096;
+    static constexpr int kFlushFrames = 2048 + 2 * kBlockFrames; // the longest loop the measurement accepts, emptied
+    static constexpr int kSendFade = 128;
+    static constexpr int kClickLength = 8;
+    static constexpr int kLagsPerBlock = 512;
+
+    void prepare() noexcept; // settled: no fade-in
+    void reset() noexcept;   // the send fades in from silence; a running measurement fails
+    // l / r: the driven signal in, the return out (silence when there is no return this block).
+    void process(float* l, float* r) noexcept;
+    void setReturn(const float* l, const float* r) noexcept // this block's return (null = none); re-arms the tick
+    {
+        retL_ = l;
+        retR_ = r;
+        ticked_ = false;
+    }
+    const float* sendL() const noexcept { return send_.l; }
+    const float* sendR() const noexcept { return send_.r; }
+    void startPing() noexcept;
+    void failPing() noexcept;
+    bool pinging() const noexcept { return ping_ != Ping::Idle; }
+    void advance() noexcept; // once per block (process() calls it): the measurement keeps time / captures / analyses
+    int measuredLatency() const noexcept { return latency_.load(std::memory_order_acquire); } // −1 failed, 0 none
+    std::uint32_t pingCount() const noexcept { return pings_.load(std::memory_order_acquire); }
+
+    // The cross-correlation lag of `click` in `captured` over [fromLag, toLag) into bestValue / bestLag.
+    static void correlate(const float* captured, int n, const float* click, int clickLen, int fromLag, int toLag,
+                          float& bestValue, int& bestLag) noexcept;
+    static const float* click() noexcept;
+
+private:
+    enum class Ping : std::uint8_t { Idle, Flush, Capture, Analyse };
+    void finishAnalysis() noexcept;
+    StereoBlock send_ {};
+    const float* retL_ = nullptr;
+    const float* retR_ = nullptr;
+    Ping ping_ = Ping::Idle;
+    int flushed_ = 0, captured_ = 0, nextLag_ = 0, bestLag_ = -1, sendRamp_ = 0;
+    float best_ = 0.0f;
+    bool clickSent_ = false, ticked_ = false;
+    alignas(16) float capture_[kPingFrames] {};
+    std::atomic<int> latency_ {0};
+    std::atomic<std::uint32_t> pings_ {0};
+};
+
+class AnalogFilterSlot
+{
+public:
+    AnalogFilterSlot() noexcept;
+
+    // ---- message thread ----
+    void prepare(double sampleRate) noexcept; // the configuration settles at once, the drive at its target
+    // Lock-free reads (any thread).
+    float overLevel() const noexcept { return overLevel_.load(std::memory_order_relaxed); } // the drive out's held peak
+    bool over() const noexcept { return overLevel() >= kOverThreshold; }                      // the OVER lamp
+    int measuredLatency() const noexcept { return loop_.measuredLatency(); }
+    std::uint32_t pingCount() const noexcept { return loop_.pingCount(); }
+    bool loopAvailable() const noexcept { return loopSeen_.load(std::memory_order_relaxed); } // send + return present
+
+    // ---- audio thread ----
+    void setConfig(const AfsConfig& c) noexcept; // the current scene's settings (with the AFS-006 dip on a change)
+    void setDrive(int index1023) noexcept;       // the DRIVE pot (F107 ramp)
+    void ping() noexcept;                        // measure the loop's latency now (fails when the loop does not run)
+
+    // Block, in this order: beginBlock before the tracks (the ports of this block: the FilterSend output present, the
+    // return inputs or null); keepAliveMask and wrapHooks after FxSlotBank::fillHooks; processMaster after step 11;
+    // routeOutputs after the output stage wrote the ports; endBlock last.
+    void beginBlock(bool sendPort, const float* returnL, const float* returnR) noexcept;
+    std::uint32_t keepAliveMask() const noexcept;
+    void wrapHooks(mix::Hooks& h) noexcept;
+    void processAt(Route, int track, float* l, float* r) noexcept; // called at the matching point
+    void processMaster(BlockBuffers& b) noexcept { processAt(Route::Master, -1, b.master.l, b.master.r); }
+    void routeOutputs(BlockBuffers& b) const noexcept; // the FilterSend port while the loop runs
+    void endBlock() noexcept;
+
+    // ---- inspection (tests) ----
+    Route route() const noexcept { return cur_.route; }
+    int track() const noexcept { return cur_.track; } // −1 on Master
+    bool active() const noexcept { return cur_.active; }
+    bool looping() const noexcept { return cur_.active && cur_.loop; } // the loop is in use (else the signal passes)
+    bool dipping() const noexcept { return phase_ != Dip::None; }
+    float dipGain() const noexcept { return static_cast<float>(count_) * (1.0f / kDipSamples); }
+    ExternalLoop& loop() noexcept { return loop_; }
+
+private:
+    struct Point
+    {
+        Route route = Route::Master;
+        std::int8_t track = -1;
+        bool active = false;
+        bool loop = false; // the loop in use (both ports present), else pass-through
+        bool samePoint(const Point& o) const noexcept { return route == o.route && track == o.track; }
+        friend bool operator== (const Point&, const Point&) = default;
+    };
+    enum class Dip : std::uint8_t { None, Down, Up };
+    static constexpr int kMasterPath = 16; // dip path bits: 0…15 tracks (after their inserts), 16 the master
+
+    class TrackHook final : public mix::BusInsert
+    {
+    public:
+        void process(float* l, float* r) noexcept override;
+        AnalogFilterSlot* slot = nullptr;
+        mix::BusInsert* inner = nullptr;
+        int track = 0;
+    };
+
+    Point wanted() const noexcept; // the point the settings and the ports ask for
+    void request() noexcept;       // compare wanted() with the target; start or extend the dip
+    void switchPoint() noexcept;
+    static std::uint32_t pathBit(const Point& p) noexcept
+    {
+        return p.route == Route::Master ? 1u << kMasterPath : 1u << (p.track & (kTracks - 1));
+    }
+    void run(float* l, float* r) noexcept;   // drive → OVER → loop, at the current point
+    void drive(float* l, float* r) noexcept; // the drive gain and its ramp
+    void meterOver(const float* l, const float* r) noexcept;
+    void applyDip(float* l, float* r) const noexcept;
+
+    ExternalLoop loop_;
+    std::array<TrackHook, kTracks> hooks_ {};
+    AfsConfig config_ {};
+    bool sendPort_ = false, returnPort_ = false;
+    std::atomic<bool> loopSeen_ {false};
+
+    Point cur_ {}, target_ {};
+    Dip phase_ = Dip::None;
+    int count_ = kDipSamples;    // gain = count / 128
+    std::uint32_t dipPaths_ = 0; // the paths the running dip applies to
+    alignas(16) float dipGain_[kBlockFrames] {};
+    bool dipBlock_ = false; // this block's dip gain is not all 1
+
+    float driveCur_ = 1.0f, driveStep_ = 0.0f, driveTarget_ = 1.0f;
+    int drive_ = 0, driveLeft_ = 0;
+    alignas(16) float driveGain_[kBlockFrames] {};
+    float overPeak_ = 0.0f;
+    int overHold_ = 0, overHoldSamples_ = 22050;
+    std::atomic<float> overLevel_ {0.0f};
+    bool sent_ = false, visited_ = false, driveRan_ = false, overRan_ = false;
+};
+} // namespace engine::afs

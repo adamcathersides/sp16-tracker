@@ -15,6 +15,7 @@
 #include "hal/Audio.h"
 #include "hal/Input.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <memory>
@@ -57,6 +58,14 @@ public:
     // The secondary devices' bridges around the engine (app/ExtAudioHost; null = none). The set must outlive the
     // device callback (take it out only with the device stopped, or keep it alive two periods longer).
     void setBridges(audio::bridge::BridgeSet* set) noexcept { bridges_.store(set, std::memory_order_release); }
+    // The desktop's analog filter loop (UTILITY AFS SEND / AFS RETURN): the device's output pair that carries FILTER
+    // SEND and the input pair read as the filter's return (1-based pairs, 0 = OFF). A send pair that is also one of the
+    // fixed pairs carries the send instead. The unit's codec group has its own (ignored there). [any]
+    void setLoopPairs(int sendPair, int returnPair) noexcept
+    {
+        sendPair_.store(unit_ ? 0 : std::max(sendPair, 0), std::memory_order_relaxed);
+        returnPair_.store(unit_ ? 0 : std::max(returnPair, 0), std::memory_order_relaxed);
+    }
 
     // hal::AudioCallback
     void prepare(const hal::AudioFormat& format) override;
@@ -71,6 +80,8 @@ private:
     std::array<float*, engine::Engine::kOutputs> out_ {};
     std::array<const float*, engine::Engine::kInputs> in_ {};
     int pairs_ = 1, inputs_ = 0;
+    bool unit_ = false;
+    std::atomic<int> sendPair_ {0}, returnPair_ {0};
     std::atomic<audio::bridge::BridgeSet*> bridges_ {nullptr};
 };
 } // namespace app

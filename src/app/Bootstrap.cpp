@@ -171,6 +171,13 @@ int run(hal::PlatformSettings settings)
     }
     APP_LOG_DEBUG("tuning", "thread map: %s", map.describe().c_str());
 
+    // The UTILITY settings (machine preferences; the project-stored ones through the bus), shared by the GUI and the
+    // subsystems that follow them (read before the audio opens: AFS RETURN asks for inputs).
+    const auto settingsFile = paths.data.empty() || get(settings, "document", "1") == "0"
+                                  ? std::filesystem::path {}
+                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: none
+    SettingsValues utility(settingsFile);
+
     // Audio.
     hal::AudioRequest request;
     request.id = get(settings, "audio_device", defaultAudioDevice(platform));
@@ -180,7 +187,9 @@ int run(hal::PlatformSettings settings)
     // Inputs: on the unit (a board with LINE IN) all of them (LINE IN, the filter's return); on a desktop (a
     // microphone) only when asked for.
     const bool boardInputs = platform.board().has(hal::InputPort::LineIn) && platform.board().analogLoop;
-    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs ? -1 : 0));
+    // On a computer the analog filter's return (UTILITY AFS RETURN with AFS SEND, both set) needs them too.
+    const bool loopInputs = utility.get("audio.in.afsReturn", 0) > 0.5f && utility.get("audio.out.afsSend", 0) > 0.5f;
+    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs || loopInputs ? -1 : 0));
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
     // The device callback: the engine, or a sine for a quick output check (test_tone=<Hz>).
     const double toneHz = getNumber(settings, "test_tone", 0.0);
@@ -283,12 +292,6 @@ int run(hal::PlatformSettings settings)
     loopOptions.backend = get(settings, "render") == "gles2" ? hal::RenderBackend::Gles2 : hal::RenderBackend::Soft;
     Loop loop(platform, loopOptions, &termination);
 
-    // The UTILITY settings (machine preferences; the project-stored ones through the bus), shared by the GUI and the
-    // subsystems that follow them.
-    const auto settingsFile = paths.data.empty() || get(settings, "document", "1") == "0"
-                                  ? std::filesystem::path {}
-                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: none
-    SettingsValues utility(settingsFile);
     utility.attachProject(&bus);
     UtilitySync utilitySync(engine->bridge(), utility, &bus); // the strip's USER sets, metronome volume, …
     // The external audio interface as a secondary of the master device (only with a master).
@@ -374,6 +377,7 @@ int run(hal::PlatformSettings settings)
         context.strip = &strip;
         context.power = &power;
         context.plugins = plugins.get();
+        context.analogLoop = audio ? audio->analogLoop() : nullptr;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)

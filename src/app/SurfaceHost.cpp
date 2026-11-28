@@ -130,6 +130,26 @@ SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* e
       router_(perf_, *port_)
 {
     router_.log = [](const std::string& line) { APP_LOG_DEBUG("surface", "%s", line.c_str()); };
+    // The ANALOG FILTER section: ACTIVE toggles afs.active, DRIVE and HP CUTOFF set their afs.* values (0–1023; LP
+    // CUTOFF / RESONANCE act on the analog board only).
+    router_.analogFilter = [this](const hal::ControlEvent& e)
+    {
+        auto& values = shell_.values();
+        using Kind = hal::ControlEvent::Kind;
+        if (e.control == hal::Control::AfsActive)
+        {
+            if (e.kind == Kind::Press && values.spec("afs.active") != nullptr)
+                values.set("afs.active", 0, values.get("afs.active", 0) >= 0.5f ? 0.0f : 1.0f);
+            return;
+        }
+        if (e.kind != Kind::Value)
+            return;
+        const std::string_view key = e.control == hal::Control::AfsDrive      ? "afs.drive"
+                                     : e.control == hal::Control::AfsHpCutoff ? "afs.hpCutoff"
+                                                                              : std::string_view {};
+        if (! key.empty() && values.spec(key) != nullptr)
+            values.set(key, 0, static_cast<float>(e.value));
+    };
 }
 
 SurfaceHost::~SurfaceHost() = default;
@@ -209,6 +229,9 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
         lf.playStep = static_cast<int>(static_cast<long long>(std::floor(feed->ppq * 4.0)) % length);
         lf.beatPhase = feed->ppq - std::floor(feed->ppq);
     }
+    if (feed != nullptr)
+        lf.afsOver = feed->afsOver >= engine::afs::kOverThreshold;
+    lf.afsActive = shell_.values().spec("afs.active") != nullptr && shell_.values().get("afs.active", 0) >= 0.5f;
     surface::LampFrame f;
     router_.lamps(f, lf, nowMs);
     surface::apply(f, nowMs, router_.options().brightness, *panel);

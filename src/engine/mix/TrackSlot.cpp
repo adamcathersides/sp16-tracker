@@ -12,9 +12,9 @@ void TrackSlots::renderTrack(int track) noexcept
     auto& blk = b_->track[t];
     bool on = sources_ != nullptr &&
               sources_->render(static_cast<int>(t), b_->inputs.data(), static_cast<int>(b_->inputs.size()), blk.l, blk.r);
-    if (! on && fx_ != nullptr && ! fx_->insertIdle(static_cast<int>(t)))
+    if (! on && ((fx_ != nullptr && ! fx_->insertIdle(static_cast<int>(t))) || ((keepAlive_ >> t) & 1u) != 0))
     {
-        blk.clear(); // the inserts still ring: they run on silence
+        blk.clear(); // the inserts still ring, or the analog filter's return sounds: they run on silence
         on = true;
     }
     active_[t] = on;
