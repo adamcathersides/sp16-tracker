@@ -10,6 +10,7 @@
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
+#include "app/UtilitySync.h"
 #include "base/Log.h"
 #include "base/os/Cpu.h"
 #include "base/os/Os.h"
@@ -258,6 +259,7 @@ int run(hal::PlatformSettings settings)
                                   : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: no files
     SettingsValues utility(settingsFile);
     utility.attachProject(&bus);
+    UtilitySync utilitySync(engine->bridge(), utility, &bus); // the strip's USER sets, metronome volume, …
     // The external audio interface as a secondary of the master device (only with a master).
     std::unique_ptr<ExtAudioHost> extAudio;
     if (audio)
@@ -365,6 +367,7 @@ int run(hal::PlatformSettings settings)
                 midi->frame(nowMs);
             if (extAudio)
                 extAudio->frame(nowMs);
+            utilitySync.frame();
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
             samples.frame();

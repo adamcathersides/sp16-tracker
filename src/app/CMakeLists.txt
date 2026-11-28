@@ -2,7 +2,7 @@
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp UiRouter.cpp UiSync.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp
-                      MidiHost.cpp ExtAudioHost.cpp
+                      MidiHost.cpp ExtAudioHost.cpp UtilitySync.cpp
            DEPS app::platform app::services app::edit app::params app::domain app::gui app::engine
                 app::midi app::sync app::audio)
 add_executable(freesp16 Main.cpp)

@@ -438,6 +438,18 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::RibbonHold: e.ribbon().setHold(m.flag); break;
         case ControlId::RibbonApplyTo: e.ribbon().setApplyTo(static_cast<mod::RibbonApplyTo>(v)); break;
         case ControlId::RibbonStrip: e.ribbon().onStrip(v, m.flag); break;
+        case ControlId::RibbonItemTarget:
+        case ControlId::RibbonItemRange:
+        {
+            auto item = e.ribbon().item(m.a, m.b);
+            if (m.id == ControlId::RibbonItemRange)
+                (m.flag ? item.top01 : item.bottom01) = m.value;
+            else
+                item.target = v >= 0 && v < static_cast<int>(params::ParamId::Count_) ? static_cast<params::ParamId>(v)
+                                                                                      : mod::kNoDest;
+            e.ribbon().setItem(m.a, m.b, item);
+            break;
+        }
         case ControlId::SamplingSource: smp.setSource(v); break;
         case ControlId::SamplingThreshold: smp.setThreshold(v); break;
         case ControlId::SamplingLength: smp.setLengthBars(v); break;
