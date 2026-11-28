@@ -68,6 +68,7 @@ app_module(platform
         input/X11Input.cpp
         midi/LinuxMidiSystem.cpp
         system/DBus.cpp
+        system/DesktopNetwork.cpp
         system/DesktopPower.cpp
         system/Rtkit.cpp
     DEPS app::platform_shared app::platform_shared_linux

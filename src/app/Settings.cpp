@@ -99,6 +99,7 @@ const char* usage() noexcept
            "  document=0            no project at all (no files written)\n"
            "  linux: jack=off, jack_library=<path>, jack_client=<name>, jack_connect=0, jack_midi=0\n"
            "  linux: display=none|x11|wayland (default wayland when WAYLAND_DISPLAY is set), window_scale=<n>\n"
+           "  linux: network_interface=<name> (PRO DJ LINK), realtime=off, rtkit=0, logind=0, dbus_library=off\n"
            "  headless: display=offscreen, clock=virtual, data_root=<dir>\n";
 }
 } // namespace app
