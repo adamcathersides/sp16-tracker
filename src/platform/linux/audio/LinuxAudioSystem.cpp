@@ -60,6 +60,15 @@ std::vector<hal::RateLayout> probeHw(const std::string& name)
 }
 } // namespace
 
+std::vector<double> masterRateOrder(double requested)
+{
+    std::vector<double> out {requested};
+    for (const double r : {44100.0, 88200.0, 48000.0, 96000.0})
+        if (r != requested)
+            out.push_back(r);
+    return out;
+}
+
 LinuxAudioSystem::LinuxAudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings)
     : map_(map), settings_(settings), watch_({"sound"})
 {
@@ -180,10 +189,23 @@ base::Result<std::unique_ptr<hal::AudioDevice>> LinuxAudioSystem::open(const hal
     }
     else
         return R::failure("Audio device not found", request.id);
-    auto d = alsa::AlsaPcmDevice::open(std::move(info), pcm, request, map_,
-                                       request.secondary ? base::threads::Role::UsbAudio : base::threads::Role::Audio);
-    if (! d)
-        return d.error();
-    return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));
+    const auto role = request.secondary ? base::threads::Role::UsbAudio : base::threads::Role::Audio;
+    // A secondary opens at the rate the device manager chose; a master falls back to the next rate when the card does
+    // not run at the one asked for.
+    const auto rates = request.secondary ? std::vector<double> {request.rate} : masterRateOrder(request.rate);
+    base::Error first;
+    for (const double rate : rates)
+    {
+        auto at = request;
+        at.rate = rate;
+        auto d = alsa::AlsaPcmDevice::open(info, pcm, at, map_, role);
+        if (d)
+            return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));
+        if (rate == rates.front())
+            first = d.error();
+        if (! d.error().message.starts_with("The audio device does not run at"))
+            break; // busy, gone, no format: another rate does not help
+    }
+    return first;
 }
 } // namespace platform::linux_desktop

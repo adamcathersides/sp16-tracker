@@ -24,6 +24,10 @@ struct JackApi;
 }
 class JackMidiPorts;
 
+// The rates a master ALSA device is tried at, the request's first: a card that cannot run at 44.1 kHz still opens,
+// at the closest engine-friendly rate (88.2 before 48 before 96), and the app converts (plan §8.6). Pure; tested.
+std::vector<double> masterRateOrder(double requested);
+
 class LinuxAudioSystem final : public hal::AudioSystem
 {
 public:
