@@ -114,3 +114,4 @@ endfunction()
 
 app_harness_bench(bench_fx DEPS app::engine app::fx app::dsp app::base)
 app_harness_bench(bench_engine DEPS app::engine app::fx app::dsp app::base)
+app_harness_bench(bench_decode DEPS app::services)

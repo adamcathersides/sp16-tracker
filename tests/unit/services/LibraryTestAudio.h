@@ -14,6 +14,10 @@
 #include <string>
 #include <vector>
 
+#ifndef APP_ARTIFACT_DIR
+ #define APP_ARTIFACT_DIR "." // benches: no artifact folder
+#endif
+
 namespace libtest
 {
 using services::library::PcmEncoding;
