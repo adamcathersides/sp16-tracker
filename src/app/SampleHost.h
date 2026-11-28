@@ -1,0 +1,50 @@
+// The samples in the application (plan §8, LIB-012/013): the library's workers, sample pool and per-track slots, wired
+// between the model and the engine. domain::EngineSync's sample hook asks for a (scene, track) whenever the model's
+// choice may have changed (a project open, a track's sample, a scene copy); TrackSamples loads it on a worker and, on
+// the message thread, the new buffer goes to EngineBridge::installSample (the engine takes its own reference; the old
+// buffer plays until then). Roots: $Lib = the data root (its Samples/, Recordings/, RenderedAudio/), $Bundle = the open project's bundle (asked for per sync).
+//
+// Lifetime: create before the EngineHost and destroy after it (the pool must outlive the engine's references);
+// detach() before the engine goes. Message thread only.
+#pragma once
+
+#include "services/library/SamplePool.h"
+#include "services/library/TrackSamples.h"
+#include "services/library/Workers.h"
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+
+namespace app
+{
+class EngineHost;
+
+class SampleHost
+{
+public:
+    SampleHost(const base::threads::ThreadMap& threads, std::filesystem::path library,
+               std::function<std::filesystem::path()> bundle);
+    ~SampleHost();
+    SampleHost(const SampleHost&) = delete;
+    SampleHost& operator= (const SampleHost&) = delete;
+
+    // Installs loaded buffers into this engine and becomes its sync's sample hook.
+    void attach(EngineHost& engine);
+    void detach(); // before the engine goes: nothing reaches it any more
+    // Once per UI frame: completed loads are delivered (and installed), unreferenced buffers beyond the cache freed.
+    void frame();
+
+    services::library::TrackSamples& tracks() noexcept { return *tracks_; }
+    services::library::SamplePool& pool() noexcept { return *pool_; }
+    services::library::Workers& workers() noexcept { return *workers_; }
+
+private:
+    std::filesystem::path library_;
+    std::function<std::filesystem::path()> bundle_;
+    std::unique_ptr<services::library::Workers> workers_;
+    std::unique_ptr<services::library::SamplePool> pool_;
+    std::unique_ptr<services::library::TrackSamples> tracks_;
+    EngineHost* engine_ = nullptr;
+};
+} // namespace app

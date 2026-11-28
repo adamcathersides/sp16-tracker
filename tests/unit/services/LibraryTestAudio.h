@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <random>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -295,9 +297,13 @@ class TempDir
 public:
     explicit TempDir(const char* name = "lib")
     {
+        // ctest runs every case in its own process, in parallel: the serial alone would repeat across processes.
         static std::atomic<int> serial {0};
+        static const unsigned long long process =
+            (static_cast<unsigned long long>(std::random_device {}()) << 20) ^
+            static_cast<unsigned long long>(std::chrono::steady_clock::now().time_since_epoch().count());
         dir_ = std::filesystem::path(APP_ARTIFACT_DIR) / "library" /
-               (std::string(name) + "-" + std::to_string(serial.fetch_add(1)));
+               (std::string(name) + "-" + std::to_string(process) + "-" + std::to_string(serial.fetch_add(1)));
         std::filesystem::remove_all(dir_);
         std::filesystem::create_directories(dir_);
     }

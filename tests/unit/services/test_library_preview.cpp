@@ -117,7 +117,10 @@ TEST_CASE("lib.preview: PREVIEW off is silent, switching it on plays at once; po
     // A resident file previews from the pool (no decode, no own buffer).
     const auto c = writeSample(f.tmp / "c.wav", 3000, 100);
     SampleHandle pooled;
-    f.pool.request({c, 44100}, [&](base::Result<SampleHandle> r, const LoadInfo&) { pooled = r.value(); });
+    f.pool.request({c, 44100}, [&](base::Result<SampleHandle> r, const LoadInfo&) {
+        if (r)
+            pooled = std::move(r.value());
+    });
     f.workers.drain();
     f.now = 2000;
     f.preview.focus(c);

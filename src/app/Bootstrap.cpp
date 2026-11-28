@@ -4,6 +4,7 @@
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/GuiHost.h"
+#include "app/SampleHost.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
@@ -173,6 +174,12 @@ int run(hal::PlatformSettings settings)
     const double toneHz = getNumber(settings, "test_tone", 0.0);
     TestTone tone(toneHz);
     std::unique_ptr<hal::AudioDevice> audio;
+    // The samples (declared before the engine: the pool outlives the engine's references). $Bundle follows the
+    // document, which exists only further down.
+    std::unique_ptr<Document> document;
+    SampleHost samples(map, std::filesystem::path(paths.data), // $Lib = the data root (Samples/, Recordings/, …)
+                       [&document]
+                       { return document ? document->bundle() : std::filesystem::path {}; });
     std::unique_ptr<EngineHost> engine;
     hal::AudioFormat format;
     if (auto opened = platform.audio().open(request))
@@ -186,6 +193,7 @@ int run(hal::PlatformSettings settings)
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
     engine = std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
                                           audio ? format.rate : request.rate);
+    samples.attach(*engine);
 
     if (auto* panel = platform.panel())
         if (auto r = panel->start(nullptr); ! r)
@@ -193,7 +201,6 @@ int run(hal::PlatformSettings settings)
 
     // The document: the last project (resume), autosave, the save at shutdown. Every applied change reaches the engine
     // (EngineSync), the opened project first. Without a document (document=0): a new project in a bare command bus.
-    std::unique_ptr<Document> document;
     std::unique_ptr<edit::CommandBus> scratchBus;
     const auto engineHook = [&](edit::CommandBus& bus)
     {
@@ -325,6 +332,7 @@ int run(hal::PlatformSettings settings)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
+            samples.frame();
         });
 
     const auto result = loop.run();
@@ -351,6 +359,7 @@ int run(hal::PlatformSettings settings)
     }
     audio.reset(); // the device is closed before the engine it called goes
     gui.reset();
+    samples.detach();
     if (document)
         document->bus().setApplyHook({});
     else

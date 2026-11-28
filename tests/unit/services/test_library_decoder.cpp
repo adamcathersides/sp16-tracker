@@ -318,15 +318,18 @@ TEST_CASE("lib.decoder: damaged and unsupported files are refused with a message
     Spec s;
     std::vector<std::vector<float>> src{libtest::sine(100, 100, 44100)};
     const auto good = libtest::encode(s, src);
+    // (.at(): GCC 13 -O3 cannot see that `good` is non-empty and warns of a null data() under [])
     auto adpcm = good;
-    adpcm[20] = 2; // format tag 2 = MS ADPCM
+    adpcm.at(20) = 2; // format tag 2 = MS ADPCM
     auto noFmt = good;
-    std::memcpy(noFmt.data() + 12, "junk", 4);
+    for (int i = 0; i < 4; ++i)
+        noFmt.at(static_cast<std::size_t>(12 + i)) = static_cast<unsigned char>("junk"[i]);
     std::vector<unsigned char> text = {'h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd', '!', '!'};
     auto zeroChannels = good;
-    zeroChannels[22] = 0;
+    zeroChannels.at(22) = 0;
     auto badRate = good;
-    badRate[24] = badRate[25] = badRate[26] = badRate[27] = 0;
+    for (std::size_t i = 24; i < 28; ++i)
+        badRate.at(i) = 0;
     for (const std::vector<unsigned char>* bytes : {&adpcm, &noFmt, &text, &zeroChannels, &badRate})
     {
         DecodeReport report;

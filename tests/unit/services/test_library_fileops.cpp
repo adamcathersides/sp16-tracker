@@ -8,6 +8,7 @@
 #include <catch_amalgamated.hpp>
 
 #include <fstream>
+#include <sstream>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -24,7 +25,9 @@ void put(const fs::path& f, const std::string& text)
 std::string get(const fs::path& f)
 {
     std::ifstream in(f, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
+    std::ostringstream text; // (not istreambuf_iterator: GCC 13 -O3 sees a null streambuf in its inlined sbumpc)
+    text << in.rdbuf();
+    return text.str();
 }
 bool noTempFiles(const fs::path& folder)
 {

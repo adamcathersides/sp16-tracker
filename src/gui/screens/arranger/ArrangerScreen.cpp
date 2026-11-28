@@ -167,7 +167,10 @@ public:
             DataTable::cell(dl, m, pal, rr, 4, t[4].view(), 0, strong, 4);
             const bool playing = r == m.playing;
             if (playing)
-                t[5].format("%d / %d", std::clamp(view()->remaining, 1, sec.repeats), sec.repeats);
+            {
+                const auto* v = view(); // m.playing ≥ 0 only with a view
+                t[5].format("%d / %d", std::clamp(v != nullptr ? v->remaining : 1, 1, sec.repeats), sec.repeats);
+            }
             else
                 t[5].format("%d", sec.repeats);
             DataTable::cell(dl, m, pal, rr, 5, t[5].view(), playing ? pal.play : 0, strong);
@@ -275,7 +278,10 @@ public:
             st.disabled = focus_ >= n && ! (index == kRailDelete && shift && n > 0);
             break;
         case kRailPaste:
-            st.disabled = view() == nullptr || ! view()->clipboardHasRow;
+        {
+            const auto* v = view();
+            st.disabled = v == nullptr || ! v->clipboardHasRow;
+        }
             break;
         default:
             break;
@@ -455,7 +461,7 @@ private:
     }
     void paste()
     {
-        if (view() != nullptr && view()->clipboardHasRow && host_->command({"arranger.paste", focus_}))
+        if (const auto* v = view(); v != nullptr && v->clipboardHasRow && host_->command({"arranger.paste", focus_}))
             ++focus_; // UI-304: always inserts before the focused row (the focus stays on that row)
     }
     void erase()

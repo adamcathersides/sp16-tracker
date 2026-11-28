@@ -1,6 +1,6 @@
 # app: start-up wiring, the UI loop and the executable.
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
-                      ModelParamSource.cpp SettingsValues.cpp UiSync.cpp
+                      ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp UiSync.cpp
            DEPS app::platform app::services app::edit app::params app::domain app::gui app::engine)
 add_executable(freesp16 Main.cpp)
 target_link_libraries(freesp16 PRIVATE app::app)
