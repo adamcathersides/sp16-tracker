@@ -1,6 +1,7 @@
 # Build outputs
 /build/
 /out/
+/deliverables/
 # Never commit firmware, keys, update files, data images or session captures
 *.UPD
 *.upd

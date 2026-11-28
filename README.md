@@ -83,11 +83,15 @@ checks).
 git clone https://github.com/freesp16/freesp16.git
 cd freesp16
 git submodule update --init --depth 1                       # JUCE 9.0.6
-cmake --preset host-fast && cmake --build --preset host-fast -j8 && ctest --preset host-fast -j8
-build/host-fast/bin/freesp16                                # the desktop app
-scripts/build-armel.sh                                      # the hardware build -> out/armel/freesp16
+cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --preset linux-gcc -j8
+deliverables/linux-gcc/freesp16                             # the desktop app
+tools/unit-build.sh                                         # the hardware build -> deliverables/unit-armel/freesp16
 scripts/host-smoke.sh                                       # headless end-to-end check (Xvfb, file audio, scripted input)
 ```
+
+Every build copies its programs (the app and `sixteen-dump`) to `deliverables/<build>/` (`deliverables/linux-gcc`,
+`deliverables/unit-armel`, …); Release builds copy them stripped, and `build/<build>/` keeps the originals with their
+debug info.
 
 The hardware build runs in a Docker cross toolchain (`toolchain/Dockerfile`: GCC 11, Debian wheezy armel sysroot) and
 checks that the binary needs nothing newer than glibc 2.13. `ci/run-local.sh` runs the same stages as CI: lint, host
