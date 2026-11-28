@@ -7,6 +7,8 @@ app_module(plugin
         clap/HostImpl.cpp
         clap/Instance.cpp
         clap/InstanceProcess.cpp
+        clap/PluginScreen.cpp
+        clap/RemoteControls.cpp
         adapters/PluginInstrument.cpp
     DEPS app::engine app::base app::clap)
 target_include_directories(app_plugin SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/include)

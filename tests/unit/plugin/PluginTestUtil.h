@@ -4,6 +4,7 @@
 
 #include "base/rt/RealtimeContract.h"
 #include "engine/BlockContext.h"
+#include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/Instance.h"
 
 #include "fixtures/clap/FixtureIntrospect.h"
@@ -12,8 +13,10 @@
 #include <array>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <functional>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
@@ -92,6 +95,48 @@ inline engine::notes::NoteEvent note(engine::notes::NoteKind kind, int frame, in
     e.velocity = static_cast<std::uint8_t>(velocity);
     e.noteId = noteId;
     return e;
+}
+
+inline std::string exampleSynth() { return fixture("sp16_example_synth.clap"); }
+
+// One instrument instance, activated at 44.1 kHz, rendered block by block on its own audio thread.
+struct Hosted
+{
+    plugin::clap::DsoRegistry reg;
+    AudioThread audio;
+    std::unique_ptr<plugin::clap::Instance> inst;
+    engine::BlockContext ctx {};
+
+    Hosted(const std::string& path, const char* id)
+    {
+        auto r = plugin::clap::Instance::create(reg, path, id, plugin::clap::Role::Instrument);
+        if (! r)
+            throw std::runtime_error(r.error().message);
+        inst = std::move(r.value());
+        if (! inst->activate(44100.0))
+            throw std::runtime_error("activate failed");
+    }
+    bool block(std::initializer_list<engine::notes::NoteEvent> events, Block& out)
+    {
+        out = Block {};
+        audio.run([&] {
+            for (const auto& e : events)
+                inst->pushNote(e);
+            out.wrote = inst->process(ctx, nullptr, nullptr, out.l.data(), out.r.data());
+        });
+        return out.wrote;
+    }
+    bool block()
+    {
+        Block scratch;
+        return block({}, scratch);
+    }
+};
+
+inline bool sameBlock(const Block& a, const Block& b)
+{
+    return std::memcmp(a.l.data(), b.l.data(), sizeof(float) * a.l.size()) == 0 &&
+           std::memcmp(a.r.data(), b.r.data(), sizeof(float) * a.r.size()) == 0;
 }
 
 inline FixtureIntrospect& introspect(const plugin::clap::Instance& i)

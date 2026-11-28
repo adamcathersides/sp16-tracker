@@ -2,7 +2,6 @@
 // with sample-accurate notes and compared bit for bit against its SynthCore rendered directly, parameter edits,
 // state save / restore (into a fresh instance too), the tail, and going to sleep once every voice has ended.
 #include "PluginTestUtil.h"
-#include "plugin/clap/DsoRegistry.h"
 
 #include "SynthCore.h"
 
@@ -12,17 +11,14 @@
 
 #include <vector>
 
-using plugin::clap::DsoRegistry;
 using plugin::clap::Instance;
 using plugin::clap::NoteDialect;
 using plugin::clap::Role;
-using plugintest::AudioThread;
 using plugintest::Block;
 using NK = engine::notes::NoteKind;
 
 namespace
 {
-std::string exampleSynth() { return plugintest::fixture("sp16_example_synth.clap"); }
 constexpr const char* kId = "org.freesp16.example-synth";
 
 // What the plug-in's process() does with a block's CLAP note events, on the core directly.
@@ -48,37 +44,12 @@ struct Reference
     }
 };
 
-struct Hosted
+struct Hosted : plugintest::Hosted
 {
-    DsoRegistry reg;
-    AudioThread audio;
-    std::unique_ptr<Instance> inst;
-    engine::BlockContext ctx {};
-
-    Hosted()
-    {
-        auto r = Instance::create(reg, exampleSynth(), kId, Role::Instrument);
-        REQUIRE(r);
-        inst = std::move(r.value());
-        REQUIRE(inst->activate(44100.0));
-    }
-    bool block(std::initializer_list<engine::notes::NoteEvent> events, Block& out)
-    {
-        out = Block {};
-        audio.run([&] {
-            for (const auto& e : events)
-                inst->pushNote(e);
-            out.wrote = inst->process(ctx, nullptr, nullptr, out.l.data(), out.r.data());
-        });
-        return out.wrote;
-    }
+    Hosted() : plugintest::Hosted(plugintest::exampleSynth(), kId) {}
+    using plugintest::Hosted::block;
 };
-
-bool same(const Block& a, const Block& b)
-{
-    return std::memcmp(a.l.data(), b.l.data(), sizeof(float) * a.l.size()) == 0 &&
-           std::memcmp(a.r.data(), b.r.data(), sizeof(float) * a.r.size()) == 0;
-}
+bool same(const Block& a, const Block& b) { return plugintest::sameBlock(a, b); }
 } // namespace
 
 TEST_CASE("example synth: loads as a stereo instrument speaking the CLAP note dialect", "[plugin][sdk]")
