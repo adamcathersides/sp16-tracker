@@ -98,6 +98,7 @@ const char* usage() noexcept
            "  autosave_interval=<s> autosave after s seconds of unsaved changes (default 60)\n"
            "  document=0            no project at all (no files written)\n"
            "  linux: jack=off, jack_library=<path>, jack_client=<name>, jack_connect=0, jack_midi=0\n"
+           "  linux: display=none|x11|wayland (default wayland when WAYLAND_DISPLAY is set), window_scale=<n>\n"
            "  headless: display=offscreen, clock=virtual, data_root=<dir>\n";
 }
 } // namespace app

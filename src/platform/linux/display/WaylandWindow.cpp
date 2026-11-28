@@ -1,0 +1,492 @@
+#include "platform/linux/display/WaylandWindow.h"
+
+#include "base/os/Time.h"
+
+#include "xdg-decoration-unstable-v1-client-protocol.h"
+#include "xdg-shell-client-protocol.h"
+
+#include <wayland-client.h>
+
+#include <poll.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <cstring>
+
+namespace platform::linux_desktop
+{
+// Every listener table is value-initialised and then filled member by member: the tables grow with the protocol
+// versions of the installed headers, and the events of versions we do not bind never arrive.
+struct WaylandWindow::Impl
+{
+    wl_display* display = nullptr;
+    wl_registry* registry = nullptr;
+    wl_compositor* compositor = nullptr;
+    std::uint32_t compositorVersion = 0;
+    wl_shm* shm = nullptr;
+    xdg_wm_base* wm = nullptr;
+    zxdg_decoration_manager_v1* decorations = nullptr;
+    wl_seat* seat = nullptr;
+    wl_surface* surface = nullptr;
+    xdg_surface* xdgSurface = nullptr;
+    xdg_toplevel* toplevel = nullptr;
+    zxdg_toplevel_decoration_v1* decoration = nullptr;
+    WaylandSeatClient* seatClient = nullptr;
+    int width = 0, height = 0;
+    bool configured = false, closeRequested = false, serverDecorations = false, broken = false;
+
+    ~Impl()
+    {
+        if (decoration != nullptr)
+            zxdg_toplevel_decoration_v1_destroy(decoration);
+        if (toplevel != nullptr)
+            xdg_toplevel_destroy(toplevel);
+        if (xdgSurface != nullptr)
+            xdg_surface_destroy(xdgSurface);
+        if (surface != nullptr)
+            wl_surface_destroy(surface);
+        if (decorations != nullptr)
+            zxdg_decoration_manager_v1_destroy(decorations);
+        if (wm != nullptr)
+            xdg_wm_base_destroy(wm);
+        if (seat != nullptr)
+            wl_seat_destroy(seat);
+        if (shm != nullptr)
+            wl_shm_destroy(shm);
+        if (compositor != nullptr)
+            wl_compositor_destroy(compositor);
+        if (registry != nullptr)
+            wl_registry_destroy(registry);
+        if (display != nullptr)
+            wl_display_disconnect(display);
+    }
+};
+
+namespace
+{
+using Impl = WaylandWindow::Impl;
+
+Impl& self(void* data) { return *static_cast<Impl*>(data); }
+
+void onGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version)
+{
+    auto& w = self(data);
+    if (std::strcmp(interface, wl_compositor_interface.name) == 0 && w.compositor == nullptr)
+    {
+        w.compositorVersion = std::min<std::uint32_t>(version, 4); // 4: damage_buffer
+        w.compositor = static_cast<wl_compositor*>(
+            wl_registry_bind(registry, name, &wl_compositor_interface, w.compositorVersion));
+    }
+    else if (std::strcmp(interface, wl_shm_interface.name) == 0 && w.shm == nullptr)
+        w.shm = static_cast<wl_shm*>(wl_registry_bind(registry, name, &wl_shm_interface, 1));
+    else if (std::strcmp(interface, xdg_wm_base_interface.name) == 0 && w.wm == nullptr)
+        w.wm = static_cast<xdg_wm_base*>(wl_registry_bind(registry, name, &xdg_wm_base_interface, 1));
+    else if (std::strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0 && w.decorations == nullptr)
+        w.decorations = static_cast<zxdg_decoration_manager_v1*>(
+            wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1));
+    else if (std::strcmp(interface, wl_seat_interface.name) == 0 && w.seat == nullptr)
+    {
+        // 5: wl_pointer frame / axis_discrete and wl_keyboard repeat_info.
+        w.seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, std::min<std::uint32_t>(version, 5)));
+        if (w.seatClient != nullptr)
+            w.seatClient->seatOffered(w.seat);
+    }
+}
+
+void onGlobalRemove(void*, wl_registry*, std::uint32_t) {}
+
+void onPing(void*, xdg_wm_base* wm, std::uint32_t serial) { xdg_wm_base_pong(wm, serial); }
+
+void onSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial)
+{
+    xdg_surface_ack_configure(surface, serial);
+    self(data).configured = true;
+}
+
+void onToplevelConfigure(void*, xdg_toplevel*, std::int32_t, std::int32_t, wl_array*) {} // the size is ours, fixed
+void onToplevelClose(void* data, xdg_toplevel*) { self(data).closeRequested = true; }
+
+void onDecorationConfigure(void* data, zxdg_toplevel_decoration_v1*, std::uint32_t mode)
+{
+    self(data).serverDecorations = mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+}
+
+const wl_registry_listener& registryListener()
+{
+    static const wl_registry_listener l = []
+    {
+        wl_registry_listener r {};
+        r.global = onGlobal;
+        r.global_remove = onGlobalRemove;
+        return r;
+    }();
+    return l;
+}
+
+const xdg_wm_base_listener& wmListener()
+{
+    static const xdg_wm_base_listener l = []
+    {
+        xdg_wm_base_listener r {};
+        r.ping = onPing;
+        return r;
+    }();
+    return l;
+}
+
+const xdg_surface_listener& surfaceListener()
+{
+    static const xdg_surface_listener l = []
+    {
+        xdg_surface_listener r {};
+        r.configure = onSurfaceConfigure;
+        return r;
+    }();
+    return l;
+}
+
+const xdg_toplevel_listener& toplevelListener()
+{
+    static const xdg_toplevel_listener l = []
+    {
+        xdg_toplevel_listener r {};
+        r.configure = onToplevelConfigure;
+        r.close = onToplevelClose;
+        return r;
+    }();
+    return l;
+}
+
+const zxdg_toplevel_decoration_v1_listener& decorationListener()
+{
+    static const zxdg_toplevel_decoration_v1_listener l = []
+    {
+        zxdg_toplevel_decoration_v1_listener r {};
+        r.configure = onDecorationConfigure;
+        return r;
+    }();
+    return l;
+}
+
+// Sends, reads (waiting at most timeoutMs) and dispatches. False when the connection is broken.
+bool pumpDisplay(wl_display* display, int timeoutMs)
+{
+    while (wl_display_prepare_read(display) != 0)
+        if (wl_display_dispatch_pending(display) < 0)
+            return false;
+    if (wl_display_flush(display) < 0 && errno != EAGAIN)
+    {
+        wl_display_cancel_read(display);
+        return false;
+    }
+    pollfd p {wl_display_get_fd(display), POLLIN, 0};
+    if (::poll(&p, 1, timeoutMs) > 0 && (p.revents & POLLIN) != 0)
+    {
+        if (wl_display_read_events(display) < 0)
+            return false;
+    }
+    else
+        wl_display_cancel_read(display);
+    return wl_display_dispatch_pending(display) >= 0;
+}
+} // namespace
+
+WaylandWindow::WaylandWindow(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+WaylandWindow::~WaylandWindow() = default;
+
+base::Result<std::unique_ptr<WaylandWindow>> WaylandWindow::open(const WaylandWindowOptions& options,
+                                                                 WaylandSeatClient* seatClient)
+{
+    using R = base::Result<std::unique_ptr<WaylandWindow>>;
+    auto w = std::make_unique<Impl>();
+    w->seatClient = seatClient;
+    w->width = std::max(1, options.width);
+    w->height = std::max(1, options.height);
+    w->display = wl_display_connect(options.socket.empty() ? nullptr : options.socket.c_str());
+    if (w->display == nullptr)
+        return R::failure("No Wayland compositor", options.socket.empty() ? "WAYLAND_DISPLAY" : options.socket);
+    w->registry = wl_display_get_registry(w->display);
+    wl_registry_add_listener(w->registry, &registryListener(), w.get());
+    if (wl_display_roundtrip(w->display) < 0)
+        return R::failure("The Wayland connection failed", "registry");
+    if (w->compositor == nullptr || w->shm == nullptr || w->wm == nullptr)
+        return R::failure("The compositor lacks a needed interface", "wl_compositor, wl_shm and xdg_wm_base");
+    xdg_wm_base_add_listener(w->wm, &wmListener(), w.get());
+
+    w->surface = wl_compositor_create_surface(w->compositor);
+    w->xdgSurface = xdg_wm_base_get_xdg_surface(w->wm, w->surface);
+    xdg_surface_add_listener(w->xdgSurface, &surfaceListener(), w.get());
+    w->toplevel = xdg_surface_get_toplevel(w->xdgSurface);
+    xdg_toplevel_add_listener(w->toplevel, &toplevelListener(), w.get());
+    xdg_toplevel_set_title(w->toplevel, options.title.c_str());
+    xdg_toplevel_set_app_id(w->toplevel, options.appId.c_str());
+    xdg_toplevel_set_min_size(w->toplevel, w->width, w->height);
+    xdg_toplevel_set_max_size(w->toplevel, w->width, w->height);
+    if (w->decorations != nullptr)
+    {
+        w->decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(w->decorations, w->toplevel);
+        zxdg_toplevel_decoration_v1_add_listener(w->decoration, &decorationListener(), w.get());
+        zxdg_toplevel_decoration_v1_set_mode(w->decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+    }
+    wl_surface_commit(w->surface); // no buffer yet: asks for the first configure
+    const auto deadline = base::os::monotonicNs() + 2'000'000'000LL;
+    while (! w->configured && base::os::monotonicNs() < deadline)
+        if (! pumpDisplay(w->display, 50))
+            return R::failure("The Wayland connection failed", "first configure");
+    if (! w->configured)
+        return R::failure("The compositor did not configure the window", "no xdg_surface.configure in 2 s");
+    return R(std::unique_ptr<WaylandWindow>(new WaylandWindow(std::move(w))));
+}
+
+hal::Size WaylandWindow::size() const noexcept { return {impl_->width, impl_->height}; }
+wl_display* WaylandWindow::display() const noexcept { return impl_->display; }
+wl_surface* WaylandWindow::surface() const noexcept { return impl_->surface; }
+bool WaylandWindow::closeRequested() const noexcept { return impl_->closeRequested; }
+bool WaylandWindow::serverDecorations() const noexcept { return impl_->serverDecorations; }
+
+bool WaylandWindow::dispatch(int timeoutMs)
+{
+    if (! impl_->broken && ! pumpDisplay(impl_->display, timeoutMs))
+        impl_->broken = true;
+    return ! impl_->broken;
+}
+
+// ---- screen size ----------------------------------------------------------------------------------------------------
+
+namespace
+{
+struct OutputProbe
+{
+    wl_output* output = nullptr;
+    int width = 0, height = 0, scale = 1;
+};
+
+void onOutputGeometry(void*, wl_output*, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
+                      const char*, const char*, std::int32_t)
+{
+}
+void onOutputMode(void* data, wl_output*, std::uint32_t flags, std::int32_t width, std::int32_t height, std::int32_t)
+{
+    if ((flags & WL_OUTPUT_MODE_CURRENT) != 0)
+    {
+        static_cast<OutputProbe*>(data)->width = width;
+        static_cast<OutputProbe*>(data)->height = height;
+    }
+}
+void onOutputDone(void*, wl_output*) {}
+void onOutputScale(void* data, wl_output*, std::int32_t factor) { static_cast<OutputProbe*>(data)->scale = std::max(1, factor); }
+
+void onProbeGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version)
+{
+    auto& p = *static_cast<OutputProbe*>(data);
+    if (std::strcmp(interface, wl_output_interface.name) == 0 && p.output == nullptr && version >= 2)
+    {
+        p.output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, 2));
+        static const wl_output_listener l = []
+        {
+            wl_output_listener r {};
+            r.geometry = onOutputGeometry;
+            r.mode = onOutputMode;
+            r.done = onOutputDone;
+            r.scale = onOutputScale;
+            return r;
+        }();
+        wl_output_add_listener(p.output, &l, &p);
+    }
+}
+} // namespace
+
+bool waylandScreenSize(int& width, int& height, const std::string& socket)
+{
+    wl_display* d = wl_display_connect(socket.empty() ? nullptr : socket.c_str());
+    if (d == nullptr)
+        return false;
+    OutputProbe probe;
+    wl_registry* registry = wl_display_get_registry(d);
+    static const wl_registry_listener l = []
+    {
+        wl_registry_listener r {};
+        r.global = onProbeGlobal;
+        r.global_remove = onGlobalRemove;
+        return r;
+    }();
+    wl_registry_add_listener(registry, &l, &probe);
+    wl_display_roundtrip(d); // the globals
+    wl_display_roundtrip(d); // the output's mode and scale
+    const bool ok = probe.width > 0 && probe.height > 0;
+    if (ok)
+    {
+        width = probe.width / probe.scale;
+        height = probe.height / probe.scale;
+    }
+    if (probe.output != nullptr)
+        wl_output_destroy(probe.output);
+    wl_registry_destroy(registry);
+    wl_display_disconnect(d);
+    return ok;
+}
+
+// ---- software surface -----------------------------------------------------------------------------------------------
+
+class WaylandSoftSurface final : public hal::RenderSurface
+{
+public:
+    explicit WaylandSoftSurface(WaylandWindow& window) : window_(window) {}
+
+    ~WaylandSoftSurface() override
+    {
+        auto& w = *window_.impl_;
+        if (frame_ != nullptr)
+            wl_callback_destroy(frame_);
+        wl_surface_attach(w.surface, nullptr, 0, 0);
+        wl_surface_commit(w.surface);
+        for (auto& b : buffers_)
+            if (b.buffer != nullptr)
+                wl_buffer_destroy(b.buffer);
+        if (pool_ != nullptr)
+            wl_shm_pool_destroy(pool_);
+        wl_display_flush(w.display);
+        if (map_ != MAP_FAILED)
+            ::munmap(map_, mapBytes_);
+        if (fd_ >= 0)
+            ::close(fd_);
+    }
+
+    base::Result<void> init()
+    {
+        using R = base::Result<void>;
+        auto& w = *window_.impl_;
+        const int stride = w.width * 4;
+        const std::size_t bytes = static_cast<std::size_t>(stride) * static_cast<std::size_t>(w.height);
+        mapBytes_ = bytes * buffers_.size();
+        fd_ = ::memfd_create("freesp16-wayland", MFD_CLOEXEC);
+        if (fd_ < 0 || ::ftruncate(fd_, static_cast<off_t>(mapBytes_)) != 0)
+            return R::failure("Cannot allocate the window's pixels", std::strerror(errno));
+        map_ = ::mmap(nullptr, mapBytes_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
+        if (map_ == MAP_FAILED)
+            return R::failure("Cannot allocate the window's pixels", std::strerror(errno));
+        pool_ = wl_shm_create_pool(w.shm, fd_, static_cast<std::int32_t>(mapBytes_));
+        static const wl_buffer_listener release = []
+        {
+            wl_buffer_listener r {};
+            r.release = [](void* data, wl_buffer*) { static_cast<Buffer*>(data)->busy = false; };
+            return r;
+        }();
+        for (std::size_t k = 0; k < buffers_.size(); ++k)
+        {
+            auto& b = buffers_[k];
+            b.pixels = static_cast<std::uint8_t*>(map_) + k * bytes;
+            b.buffer = wl_shm_pool_create_buffer(pool_, static_cast<std::int32_t>(k * bytes), w.width, w.height, stride,
+                                                 WL_SHM_FORMAT_XRGB8888);
+            wl_buffer_add_listener(b.buffer, &release, &b);
+        }
+        fb_.size = {w.width, w.height};
+        fb_.strideBytes = stride;
+        fb_.format = hal::PixelFormat::Xrgb8888;
+        return {};
+    }
+
+    hal::RenderBackend backend() const noexcept override { return hal::RenderBackend::Soft; }
+    hal::Size size() const noexcept override { return window_.size(); }
+
+    hal::FrameBuffer* backBuffer() noexcept override
+    {
+        if (current_ < 0)
+        {
+            // All three held by the compositor only when it is far behind: wait a little for a release.
+            for (int tries = 0; tries < 10 && (current_ = freeBuffer()) < 0; ++tries)
+                window_.dispatch(5);
+            if (current_ < 0)
+                return nullptr;
+        }
+        fb_.pixels = buffers_[static_cast<std::size_t>(current_)].pixels;
+        return &fb_;
+    }
+
+    void present(std::span<const hal::Rect>) override
+    {
+        if (current_ < 0)
+            return;
+        auto& w = *window_.impl_;
+        // Pacing: the previous frame was shown (its frame callback came) or 50 ms passed (hidden window).
+        const auto deadline = base::os::monotonicNs() + 50'000'000LL;
+        while (frame_ != nullptr && base::os::monotonicNs() < deadline)
+            if (! window_.dispatch(5))
+                break;
+        if (frame_ != nullptr)
+        {
+            wl_callback_destroy(frame_);
+            frame_ = nullptr;
+        }
+        auto& b = buffers_[static_cast<std::size_t>(current_)];
+        wl_surface_attach(w.surface, b.buffer, 0, 0);
+        if (w.compositorVersion >= 4)
+            wl_surface_damage_buffer(w.surface, 0, 0, w.width, w.height);
+        else
+            wl_surface_damage(w.surface, 0, 0, w.width, w.height);
+        static const wl_callback_listener done = []
+        {
+            wl_callback_listener r {};
+            r.done = [](void* data, wl_callback* cb, std::uint32_t)
+            {
+                auto& s = *static_cast<WaylandSoftSurface*>(data);
+                if (s.frame_ == cb)
+                    s.frame_ = nullptr;
+                wl_callback_destroy(cb);
+            };
+            return r;
+        }();
+        frame_ = wl_surface_frame(w.surface);
+        wl_callback_add_listener(frame_, &done, this);
+        b.busy = true;
+        wl_surface_commit(w.surface);
+        wl_display_flush(w.display);
+        current_ = -1;
+    }
+
+private:
+    struct Buffer
+    {
+        wl_buffer* buffer = nullptr;
+        void* pixels = nullptr;
+        bool busy = false;
+    };
+
+    int freeBuffer() const noexcept
+    {
+        for (std::size_t k = 0; k < buffers_.size(); ++k)
+            if (! buffers_[k].busy)
+                return static_cast<int>(k);
+        return -1;
+    }
+
+    WaylandWindow& window_;
+    int fd_ = -1;
+    void* map_ = MAP_FAILED;
+    std::size_t mapBytes_ = 0;
+    wl_shm_pool* pool_ = nullptr;
+    std::array<Buffer, 3> buffers_ {};
+    hal::FrameBuffer fb_ {};
+    wl_callback* frame_ = nullptr;
+    int current_ = -1;
+};
+
+base::Result<std::unique_ptr<hal::RenderSurface>> makeWaylandSoftSurface(WaylandWindow& window)
+{
+    auto s = std::make_unique<WaylandSoftSurface>(window);
+    if (auto r = s->init(); ! r)
+        return r.error();
+    return std::unique_ptr<hal::RenderSurface>(std::move(s));
+}
+
+base::Result<std::unique_ptr<hal::RenderSurface>> WaylandDisplay::createSurface(hal::RenderBackend backend)
+{
+    if (backend == hal::RenderBackend::Gles2)
+        return base::Result<std::unique_ptr<hal::RenderSurface>>::failure("GLES2 is not available on Wayland yet",
+                                                                          "use the software renderer");
+    return makeWaylandSoftSurface(window_);
+}
+} // namespace platform::linux_desktop

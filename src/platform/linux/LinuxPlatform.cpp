@@ -1,5 +1,6 @@
 #include "platform/linux/LinuxPlatform.h"
 
+#include "base/os/Process.h"
 #include "base/os/Thread.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/linux/display/EglSurface.h"
@@ -53,21 +54,50 @@ LinuxPlatform::~LinuxPlatform() = default;
 
 void LinuxPlatform::openWindow()
 {
-    if (shared::setting(settings_, "display") == "none")
+    const auto which = shared::setting(settings_, "display");
+    if (which == "none")
     {
         windowNote_ = "no window (display=none)";
         return;
     }
+#if APP_LINUX_WAYLAND
+    const bool wayland = which == "wayland" || (which != "x11" && base::os::environment("WAYLAND_DISPLAY").has_value());
+#else
+    [[maybe_unused]] const bool wayland = false;
+#endif
     int sw = 0, sh = 0;
+    bool screen = false;
+#if APP_LINUX_WAYLAND
+    if (wayland)
+        screen = waylandScreenSize(sw, sh);
+#endif
+    if (! screen)
+        screen = shared::linux_x11::x11ScreenSize(sw, sh);
     int scale = shared::settingInt(settings_, "window_scale", 0);
     if (scale <= 0)
     {
         scale = 1;
-        if (shared::linux_x11::x11ScreenSize(sw, sh))
+        if (screen)
             while (scale < 3 && kLogicalWidth * (scale + 1) <= sw * 9 / 10 &&
                    kLogicalHeight * (scale + 1) <= sh * 85 / 100)
                 ++scale;
     }
+    std::string waylandNote; // why Wayland was not used, when it was asked for
+#if APP_LINUX_WAYLAND
+    if (wayland)
+    {
+        if (openWayland(scale))
+            return;
+        waylandNote = windowNote_;
+    }
+#endif
+    const bool x11 = openX11(scale);
+    if (! waylandNote.empty())
+        windowNote_ = x11 ? windowNote_ + "; " + waylandNote : waylandNote + "; " + windowNote_;
+}
+
+bool LinuxPlatform::openX11(int scale)
+{
     shared::linux_x11::X11WindowOptions o;
     o.managed = true;
     o.width = kLogicalWidth * scale;
@@ -77,7 +107,7 @@ void LinuxPlatform::openWindow()
     if (! w)
     {
         windowNote_ = "no window: " + w.error().message + " (" + w.error().detail + ")";
-        return;
+        return false;
     }
     window_ = std::move(w.value());
     scale_ = scale;
@@ -85,7 +115,33 @@ void LinuxPlatform::openWindow()
     input_ = std::make_unique<X11Input>(*window_, scale_, panel_, touch_);
     windowNote_ = "X11 window " + std::to_string(o.width) + "x" + std::to_string(o.height) + " (scale " +
                   std::to_string(scale_) + ")";
+    return true;
 }
+
+#if APP_LINUX_WAYLAND
+bool LinuxPlatform::openWayland(int scale)
+{
+    WaylandWindowOptions o;
+    o.width = kLogicalWidth * scale;
+    o.height = kLogicalHeight * scale;
+    o.title = "freesp16";
+    auto input = std::make_unique<WaylandInput>(scale, panel_, touch_);
+    auto w = WaylandWindow::open(o, input.get());
+    if (! w)
+    {
+        windowNote_ = "no Wayland window: " + w.error().message + " (" + w.error().detail + ")";
+        return false;
+    }
+    wlWindow_ = std::move(w.value());
+    input->attach(*wlWindow_);
+    wlInput_ = std::move(input);
+    scale_ = scale;
+    display_ = std::make_unique<WaylandDisplay>(*wlWindow_, scale_);
+    windowNote_ = "Wayland window " + std::to_string(o.width) + "x" + std::to_string(o.height) + " (scale " +
+                  std::to_string(scale_) + (wlWindow_->serverDecorations() ? "" : ", no server decorations") + ")";
+    return true;
+}
+#endif
 
 std::string LinuxPlatform::describe() const
 {
@@ -96,7 +152,7 @@ hal::Capabilities LinuxPlatform::caps() const noexcept
 {
     hal::Capabilities c;
     c.keyboard = true;
-    c.pointer = window_ != nullptr;
+    c.pointer = display_ != nullptr;
     c.usbHost = true;
     c.multiDevice = true;
     c.safeEject = storage_.canEject();

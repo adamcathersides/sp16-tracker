@@ -2,10 +2,11 @@
 // keyboard + mouse as panel and touch; ALSA (the sound server's "default" or any card), JACK (dlopen) and the
 // software devices; ALSA sequencer, raw MIDI and JACK MIDI ports with hot-plug; XDG storage with the removable
 // volumes and USB STOP through udisksctl; idle inhibit and the logind shutdown inhibitor over D-Bus (dlopen); CPU
-// temperature / frequency from sysfs; real-time through rtkit when the user has no RLIMIT_RTPRIO. Still to come
-// (P7L): the multi-device hybrid wiring, Wayland, the virtual panel.
+// temperature / frequency from sysfs; real-time through rtkit when the user has no RLIMIT_RTPRIO. The window is a
+// Wayland toplevel when WAYLAND_DISPLAY is set (software surface only), the X11 window otherwise or when Wayland
+// fails. Still to come (P7L): the multi-device hybrid wiring, GLES2 on Wayland, the virtual panel.
 //
-// Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
+// Settings: display=none (no window) | x11 | wayland (default: wayland when WAYLAND_DISPLAY is set), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
 // data_dir=<dir> (default XDG data), realtime=off, rtkit=0, thread_map=…, dbus_library=<path>|off, logind=0 (no
 // shutdown inhibitor), and the JACK settings of LinuxAudioSystem.
 #pragma once
@@ -13,6 +14,9 @@
 #include "hal/Platform.h"
 #include "platform/linux/audio/LinuxAudioSystem.h"
 #include "platform/linux/input/X11Input.h"
+#if APP_LINUX_WAYLAND
+#include "platform/linux/input/WaylandInput.h"
+#endif
 #include "platform/linux/midi/LinuxMidiSystem.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
@@ -61,15 +65,24 @@ public:
     hal::SystemTuning& tuning() noexcept override { return tuning_; }
     base::threads::ThreadMap& threadMap() noexcept override { return map_; }
     hal::Display* display() noexcept override { return display_.get(); }
-    hal::TouchInput* touch() noexcept override { return window_ ? &touch_ : nullptr; }
+    hal::TouchInput* touch() noexcept override { return display_ ? &touch_ : nullptr; }
     hal::Panel* panel() noexcept override { return &panel_; }
     bool pumpEvents() override
     {
         power_.poll(); // logind's shutdown announcement
+#if APP_LINUX_WAYLAND
+        if (wlInput_)
+            return wlInput_->pump();
+#endif
         return input_ ? input_->pump() : true;
     }
 
 private:
+    bool openX11(int scale);
+#if APP_LINUX_WAYLAND
+    bool openWayland(int scale);
+#endif
+
     hal::PlatformSettings settings_;
     base::threads::ThreadMap map_;
     hal::SystemClock clock_;
@@ -83,8 +96,14 @@ private:
     shared::QueuedPanel panel_;
     shared::QueuedTouch touch_;
     std::unique_ptr<shared::linux_x11::X11Window> window_;
-    std::unique_ptr<X11Display> display_;
+#if APP_LINUX_WAYLAND
+    std::unique_ptr<WaylandWindow> wlWindow_;
+#endif
+    std::unique_ptr<hal::Display> display_; // on window_ or wlWindow_
     std::unique_ptr<X11Input> input_;
+#if APP_LINUX_WAYLAND
+    std::unique_ptr<WaylandInput> wlInput_;
+#endif
     std::string windowNote_;
     int scale_ = 1;
 };
