@@ -1,11 +1,15 @@
 #include "platform/imx6/Imx6Platform.h"
 
+#include "base/Log.h"
+#include "base/os/File.h"
 #include "base/os/Time.h"
 #include "platform/imx6/boards/Sp16Board.h"
+#include "platform/imx6/io/TouchCalibrationFile.h"
 #include "platform/shared/Settings.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <span>
 
 namespace platform::imx6
 {
@@ -39,6 +43,25 @@ float brightnessOf(const hal::PlatformSettings& s)
 }
 } // namespace
 
+UnitTouch::UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string configDir)
+    : panel_(panel), display_(display), file_(std::move(configDir) + "/" + io::kTouchCalibrationFile)
+{
+    auto bytes = base::os::readFile(file_, 4096);
+    if (! bytes)
+    {
+        note_ = "touch: factory calibration";
+        return;
+    }
+    const std::string text(reinterpret_cast<const char*>(bytes.value().data()), bytes.value().size());
+    if (const auto c = io::parseTouchCalibration(text); c && panel_ != nullptr)
+    {
+        panel_->touch().setCalibration(*c);
+        note_ = "touch: calibration from " + file_;
+    }
+    else
+        note_ = "touch: factory calibration (" + file_ + " ignored)";
+}
+
 bool UnitTouch::pop(hal::TouchEvent& out) noexcept
 {
     if (panel_ != nullptr && panel_->touch().pop(out))
@@ -52,14 +75,25 @@ bool UnitTouch::pop(hal::TouchEvent& out) noexcept
 
 void UnitTouch::setCalibration(const hal::TouchCalibration& c)
 {
-    if (panel_ != nullptr)
-        panel_->touch().setCalibration(c);
+    if (panel_ == nullptr)
+        return;
+    panel_->touch().setCalibration(c);
+    // Written aside, synced, then renamed over the old file: a power cut leaves the old calibration or the new one.
+    const auto text = io::formatTouchCalibration(c);
+    const std::string temp = file_ + ".new";
+    auto r = base::os::writeFileSynced(temp, std::as_bytes(std::span(text.data(), text.size())));
+    if (r)
+        r = base::os::replaceFile(temp, file_);
+    if (r)
+        r = base::os::syncDirectory(file_.substr(0, file_.rfind('/')));
+    if (! r)
+        APP_LOG_WARN("touch", "calibration not saved: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
 }
 
 Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings)
     : settings_(settings), map_(base::threads::unitThreadMap()), tuning_(settings), audio_(map_, settings),
       storage_(settings), display_(settings), panel_(makePanel(settings, map_, tuning_)),
-      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_, brightnessOf(settings)), touch_(panel_.get(), display_)
+      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_, brightnessOf(settings)), touch_(panel_.get(), display_, storage_.paths().config)
 {
 }
 
@@ -77,7 +111,7 @@ std::string Imx6Platform::describe() const
 {
     return "imx6 (SP-16): " + audio_.describe() + "; display " + display_.describe() + "; panel " +
            (panel_ ? panel_->describe() : std::string("off")) + "; strip " + (strip_ ? io::kStripDevice : "off") +
-           "; data " + storage_.paths().data;
+           "; " + touch_.note() + "; data " + storage_.paths().data;
 }
 
 hal::Capabilities Imx6Platform::caps() const noexcept
