@@ -4,6 +4,7 @@
 app_module(audio
     SOURCES
         Endpoint.cpp
+        RoutingMatrix.cpp
         bridge/DriftController.cpp
         bridge/SecondaryBridge.cpp
     DEPS app::hal app::dsp app::base)
