@@ -55,6 +55,9 @@ app_unit_tests(surface DEPS app::surface)
 app_unit_tests(audio DEPS app::audio)
 app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
+if(TARGET app_platform_imx6_io)
+    app_unit_tests(platform_imx6 DEPS app::platform_imx6_io)
+endif()
 
 # CLAP host (src/plugin): the test plug-ins are built as .clap modules next to each other; the tests load them.
 set(APP_CLAP_FIXTURE_DIR ${CMAKE_CURRENT_BINARY_DIR}/clap-fixtures)
