@@ -17,6 +17,8 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerAmpEnvelope(screens, bodies);
     registerSetScale(screens, bodies);
     registerSetSlice(screens, bodies);
+    registerSamplingEdit(screens, bodies);
+    registerLiveSampling(screens, bodies);
     registerUtility(screens, bodies);
     registerControllers(screens, bodies);
     registerTouchStrip(screens, bodies);

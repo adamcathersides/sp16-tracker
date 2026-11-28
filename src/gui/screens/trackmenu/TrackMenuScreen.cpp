@@ -70,8 +70,8 @@ constexpr StripSpec kBrowseStrip {"BROWSE", {}}, kLiveStrip {"LIVE SAMPLING", {}
     kBankStrip {"BANK SELECT", {"midi.bankMsb", "midi.bankLsb", "", "", "", ""}},
     kProgStrip {"PROG CHANGE", {"midi.program", "", "", "", "", ""}},
     kScaleStrip {"SET SCALE", {"midi.scale.area", "", "midi.scale.root", "", "", ""}},
-    // v1's per-track THRU soft limiter (mixer.softLimiter) has no v2 catalogue row yet: the key reads empty.
-    kLimiterStrip {"SOFT LIMITER", {"mixer.softLimiter", "", "", "", "", ""}},
+    // v1's mixer.softLimiter was the project's bSoftLimitter: v2's project.softLimiter.
+    kLimiterStrip {"SOFT LIMITER", {"project.softLimiter", "", "", "", "", ""}},
     kMotionRecStrip {"MOTION RECORD", {"track.motionRec", "", "", "", "", ""}}, kMotionStrip {"MOTION", {}},
     kMuteModeStrip {"MUTE MODE", {"track.muteMode", "", "", "", "", ""}},
     // THRU SOURCE: LINE IN (stereo, L, R, L+R) or a USB interface's pair / channel.
@@ -145,7 +145,7 @@ constexpr Chain kChains[4] = {
      0b0100,
      false,
      {Action {AK::Value, "SOURCE", {}, "LINE IN", &kSourceStrip, "track.input"}, Action {},
-      Action {AK::Toggle, "SOFT LIMITER", {}, {}, &kLimiterStrip, "mixer.softLimiter"},
+      Action {AK::Toggle, "SOFT LIMITER", {}, {}, &kLimiterStrip, "project.softLimiter"},
       Action {AK::Button, "SAMPLING/EDIT", "sampling.edit", {}, &kEditStrip}},
      3},
     // Instrument (AS-1 profile, MID-060)

@@ -20,6 +20,8 @@ void registerBrowse(ScreenRegistry&, BodyRegistry&);
 void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
 void registerSetScale(ScreenRegistry&, BodyRegistry&);
 void registerSetSlice(ScreenRegistry&, BodyRegistry&);
+void registerSamplingEdit(ScreenRegistry&, BodyRegistry&);
+void registerLiveSampling(ScreenRegistry&, BodyRegistry&);
 void registerUtility(ScreenRegistry&, BodyRegistry&);      // UTILITY and its list pages (utility/SettingsList.cpp)
 void registerControllers(ScreenRegistry&, BodyRegistry&);  // CONTROLLERS, KEYBOARD MAP (controllers/)
 void registerTouchStrip(ScreenRegistry&, BodyRegistry&);   // TOUCH STRIP SETTING (USER1 / USER2) (touchstrip/)

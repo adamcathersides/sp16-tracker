@@ -42,6 +42,7 @@ app_module(gui
         widgets/ParamColumn.cpp
         widgets/PianoKeyboard.cpp
         widgets/RailItem.cpp
+        widgets/RingView.cpp
         widgets/ScaleMap.cpp
         widgets/Scrollbar.cpp
         widgets/Segmented.cpp
