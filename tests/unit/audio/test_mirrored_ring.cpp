@@ -30,7 +30,7 @@ TEST_CASE("ring: windows are contiguous across the wrap", "[audio][ring]")
         REQUIRE(r.writable() >= 50);
         r.write(0, a.data(), 50);
         r.write(1, b.data(), 50);
-        r.commit(50, 1000 + round);
+        r.commit(50, 2000000 * (round + 1));
         next += 50.0f;
         // Read everything from base as one window.
         const auto w = r.written();
@@ -44,9 +44,19 @@ TEST_CASE("ring: windows are contiguous across the wrap", "[audio][ring]")
         base = w - 10; // keep 10 frames of history
         r.release(base);
     }
-    CHECK(r.lastCommitNs() == 1009);
+    CHECK(r.lastCommitNs() == 20000000);
     CHECK(r.maxCommit() == 50);
     CHECK(r.commits() == 10);
+    // Commits less than 1 ms apart are one burst (a device thread reading three periods at once).
+    r.clearMaxCommit();
+    for (int i = 0; i < 3; ++i)
+    {
+        r.release(r.written());
+        r.write(0, a.data(), 20);
+        r.write(1, b.data(), 20);
+        r.commit(20, 50000000 + 1000 * i);
+    }
+    CHECK(r.maxCommit() == 60);
 }
 
 TEST_CASE("ring: the writer's room is what the reader released", "[audio][ring]")
@@ -112,4 +122,39 @@ TEST_CASE("ring: one writer and one reader thread see every frame in order", "[a
     }
     writer.join();
     CHECK_FALSE(bad.load());
+}
+
+TEST_CASE("ring: the history before a position is readable at the wrap", "[audio][ring]")
+{
+    MirroredRing r;
+    r.allocate(1, 64);
+    std::vector<float> x(64);
+    for (int i = 0; i < 64; ++i)
+        x[static_cast<std::size_t>(i)] = static_cast<float>(i);
+    r.write(0, x.data(), 64);
+    r.commit(64, 0);
+    r.release(64);
+    r.write(0, x.data(), 3); // frames 64, 65, 66 = 0, 1, 2
+    r.commit(3, 0);
+    const float* p = r.at(0, 65); // frame 65 sits at ring index 1: its history wraps
+    for (int k = -MirroredRing::kHistory + 1; k <= 1; ++k)
+        CHECK(p[k] == static_cast<float>(65 + k < 64 ? 65 + k : 65 + k - 64)); // frame 65 + k
+}
+
+TEST_CASE("ring: skipped frames are counted with their stamp", "[audio][ring]")
+{
+    MirroredRing ring;
+    ring.allocate(1, 64);
+    const float x[16] = {};
+    ring.write(0, x, 16);
+    ring.commit(16, 1000);
+    ring.skip(32, 5000000);
+    std::int64_t stamp = 0;
+    std::uint64_t skipped = 0;
+    CHECK(ring.snapshot(stamp, &skipped) == 16);
+    CHECK(stamp == 5000000);
+    CHECK(skipped == 32);
+    ring.reset();
+    CHECK(ring.snapshot(stamp, &skipped) == 0);
+    CHECK(skipped == 0);
 }

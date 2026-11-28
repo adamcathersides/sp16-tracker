@@ -2,8 +2,8 @@
 // (a secondary device's T_usb for capture, the master's audio thread for playback) and one reader thread.
 //
 //  - Capacity a power of two (2048 frames by default) per channel; every frame is stored twice (at i and i + capacity),
-//    so any window of up to `capacity` frames starting anywhere is contiguous: a converter's filter reads straight from
-//    the ring, no wrap test in the inner loop.
+//    so any window of up to `capacity` frames starting anywhere is contiguous (at() keeps kHistory frames before the
+//    position inside it): a converter's filter reads straight from the ring, no wrap test in the inner loop.
 //  - Positions are 64-bit frame counters. The writer publishes `written` (release) after its samples; the reader
 //    publishes `released` = the oldest frame it may still read (its base minus the converter's history), which is what
 //    bounds the writer's room.
@@ -45,8 +45,11 @@ public:
         written_.store(0, std::memory_order_relaxed);
         released_.store(0, std::memory_order_relaxed);
         stampNs_.store(0, std::memory_order_relaxed);
+        seq_.store(0, std::memory_order_relaxed);
         maxCommit_.store(0, std::memory_order_relaxed);
         commits_.store(0, std::memory_order_relaxed);
+        skipped_.store(0, std::memory_order_relaxed);
+        run_ = 0;
     }
 
     int channels() const noexcept { return channels_; }
@@ -89,23 +92,76 @@ public:
             at = (at + 1) & static_cast<int>(mask_);
         }
     }
-    // Publishes the n frames written to every channel.
+    // Writes n frames of channel c scaled per sample by gains[i] · scale.
+    void writeScaled(int c, const float* src, const float* gains, float scale, int n) noexcept
+    {
+        float* plane = planeOf(c);
+        auto at = static_cast<int>(written_.load(std::memory_order_relaxed) & mask_);
+        for (int i = 0; i < n; ++i)
+        {
+            const float v = src[i] * (gains[i] * scale);
+            plane[at] = v;
+            plane[at + capacity_] = v;
+            at = (at + 1) & static_cast<int>(mask_);
+        }
+    }
+    // Publishes the n frames written to every channel, stamped with the writer's monotonic time.
     void commit(int n, std::int64_t stampNs) noexcept
     {
+        // Commits less than 1 ms apart belong to one burst (a late device thread reading several periods at once).
+        const std::int64_t last = stampNs_.load(std::memory_order_relaxed);
+        run_ = stampNs - last < kBurstGapNs && commits_.load(std::memory_order_relaxed) > 0 ? run_ + n : n;
+        // written and its stamp change together: odd sequence = a commit in progress (snapshot() retries).
+        seq_.store(seq_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_release);
+        stampNs_.store(stampNs, std::memory_order_relaxed);
         written_.store(written_.load(std::memory_order_relaxed) + static_cast<std::uint64_t>(n),
                        std::memory_order_release);
-        stampNs_.store(stampNs, std::memory_order_relaxed);
-        if (n > maxCommit_.load(std::memory_order_relaxed))
-            maxCommit_.store(n, std::memory_order_relaxed);
+        seq_.store(seq_.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+        if (run_ > maxCommit_.load(std::memory_order_relaxed))
+            maxCommit_.store(run_, std::memory_order_relaxed);
         commits_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    // The writer had n frames but no room (the reader stalled): they are dropped, and counted, so that a model of
+    // the writer's position (FillEstimator) can tell frames it never got from frames not yet produced.
+    void skip(int n, std::int64_t stampNs) noexcept
+    {
+        seq_.store(seq_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_release);
+        stampNs_.store(stampNs, std::memory_order_relaxed);
+        skipped_.store(skipped_.load(std::memory_order_relaxed) + static_cast<std::uint64_t>(n),
+                       std::memory_order_relaxed);
+        seq_.store(seq_.load(std::memory_order_relaxed) + 1, std::memory_order_release);
     }
 
     // ---- reader ----
     std::uint64_t written() const noexcept { return written_.load(std::memory_order_acquire); }
-    // Pointer to frame `pos` of channel c; contiguous for `capacity` frames.
+    // written(), the stamp of the last commit (or skip) and the frames skipped so far, consistent with each other.
+    std::uint64_t snapshot(std::int64_t& stampNs, std::uint64_t* skipped = nullptr) const noexcept
+    {
+        for (;;)
+        {
+            const auto a = seq_.load(std::memory_order_acquire);
+            const auto w = written_.load(std::memory_order_acquire);
+            stampNs = stampNs_.load(std::memory_order_relaxed);
+            const auto k = skipped_.load(std::memory_order_relaxed);
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if ((a & 1u) == 0 && seq_.load(std::memory_order_relaxed) == a)
+            {
+                if (skipped != nullptr)
+                    *skipped = k;
+                return w;
+            }
+        }
+    }
+    // Pointer to frame `pos` of channel c. Frames [pos − kHistory, pos + capacity − kHistory) are contiguous around
+    // it (a converter's filter reaches up to kHistory frames back).
+    static constexpr int kHistory = 32;
     const float* at(int c, std::uint64_t pos) const noexcept
     {
-        return planeOf(c) + static_cast<std::ptrdiff_t>(pos & mask_);
+        const auto i = (pos - static_cast<std::uint64_t>(kHistory)) & mask_;
+        return planeOf(c) + static_cast<std::ptrdiff_t>(i) + kHistory;
     }
     // Frames before `oldest` may be overwritten from now on.
     void release(std::uint64_t oldest) noexcept { released_.store(oldest, std::memory_order_release); }
@@ -113,6 +169,7 @@ public:
 
     // ---- diagnostics (any thread) ----
     std::int64_t lastCommitNs() const noexcept { return stampNs_.load(std::memory_order_relaxed); }
+    // The largest burst: frames of commits less than 1 ms apart (or the largest single commit).
     int maxCommit() const noexcept { return maxCommit_.load(std::memory_order_relaxed); }
     void clearMaxCommit() noexcept { maxCommit_.store(0, std::memory_order_relaxed); }
     std::uint64_t commits() const noexcept { return commits_.load(std::memory_order_relaxed); }
@@ -129,9 +186,13 @@ private:
     std::vector<float> data_;
     alignas(64) std::atomic<std::uint64_t> written_ {0};
     alignas(64) std::atomic<std::uint64_t> released_ {0};
+    std::atomic<std::uint32_t> seq_ {0};
     std::atomic<std::int64_t> stampNs_ {0};
+    static constexpr std::int64_t kBurstGapNs = 1000000;
+    int run_ = 0; // writer: frames of the current burst
     std::atomic<int> maxCommit_ {0};
     std::atomic<std::uint64_t> commits_ {0};
+    std::atomic<std::uint64_t> skipped_ {0};
     static_assert(std::atomic<std::uint64_t>::is_always_lock_free);
 };
 } // namespace audio::bridge

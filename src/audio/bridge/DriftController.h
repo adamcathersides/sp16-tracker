@@ -1,27 +1,34 @@
 // The drift controller of one secondary device (plan §8.3): keeps the capture ring's fill at its target by steering
 // the converter's ratio (device frames per master frame) — a two-stage PI loop on a low-passed fill error.
 //
-//   target   P_master + B_burst + J: B_burst = max(largest commit seen, 45 frames), learned during the first second
-//            (USB delivers in URB bursts of 1–8 ms), J = 3 ms of scheduling jitter (132 frames at 44.1 kHz).
-//   error    e = (fill − target) / P_master, sampled once per master period, low-passed by an EMA α = 1/32.
+//   target   P_master + B_burst + J: B_burst = max(what the bridge reports, 45 frames), learned during the first
+//            second (USB delivers in URB bursts of 1–8 ms), J = 3 ms of scheduling jitter (132 frames at 44.1 kHz).
+//            The bridge reports the largest of the largest delivery and the most frames ever undelivered (see
+//            FillEstimator), and starts the loop only after the learning second.
+//   error    e = (fill − target) / P_master, sampled once per master period, low-passed by an EMA α = 1/32. The fill is
+//            FillEstimator's extrapolated one, not the raw count.
 //   acquire  Kp 4e-3, Ki 4e-6 (critically damped, Ki = Kp² / 4; τ ≈ 2.9 s) for 9 s (≈ 3 τ); seeded with a stored
 //            offset, until the error is below P/4 and the integrator has moved < 10 ppm for 1 s (a re-plug: ~1 s).
-//   track    Kp 5e-4, Ki 6.25e-8 (τ ≈ 23 s); the integrator carries over.
+//   track    Kp 5e-4, Ki 6.25e-8 (τ ≈ 23 s); the integrator carries over; the gains glide from the acquisition ones
+//            over 1 s (a Kp step would step the ratio, an audible phase jump).
 //   gains    stated for P = 256 and scaled with the period (Kp · P/256, Ki · (P/256)²), so the time constants are the
 //            same at every BUFFER SIZE.
-//   priming  the owner starts (and re-primes) with the ring at exactly the target, discarding the excess: a start-up
-//            error of a whole burst would wind the integrator up by hundreds of ppm.
-//
-// Deviations from the plan's §8.3 sketch, found in tests/unit/audio/test_drift_controller.cpp: acquisition ends on a
-// settled integrator or after 9 s, not after 3 s (which left 30–50 ppm of bias for the slow track loop); no dead zone on the
-// P term (with it the loop is integral-only near the target and oscillates with a 25 s period); gains scaled with P.
+//   priming  the owner starts (and re-primes) with the estimated fill at exactly the target, discarding the excess: a
+//            start-up error of a whole burst would wind the integrator up by hundreds of ppm.
 //   clamp    ±1000 ppm on the correction; a loop held at the clamp for 2 s is "pinned" (a fault the GUI reports).
 //   seed     the integrator starts from the device's stored ppm, so a re-plug locks in well under a second.
+//
+// Deviations from the plan's §8.3 sketch, found in tests/unit/audio/test_drift_controller.cpp and test_bridge_sim.cpp:
+// acquisition ends on a settled integrator or after 9 s, not after 3 s (which left 30–50 ppm of bias for the slow
+// track loop); no dead zone on the P term (with it the loop is integral-only near the target and oscillates with a
+// 25 s period); gains scaled with P; the burst is learned before the loop runs (a target rising under a running loop
+// is an error step the acquisition overshoots on by hundreds of ppm); the loop sees an extrapolated fill.
 //
 // The playback direction reuses this ratio; its own trim (PlaybackTrim) is a P-only correction on the play ring.
 // Plain arithmetic, no state shared between threads: the owner (the master side of the bridge) calls update().
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 namespace audio::bridge
@@ -58,8 +65,12 @@ public:
     // Restarts the error filter after a re-prime (the integrator, stage and learned burst are kept).
     void rearm() noexcept { primed_ = false; }
 
-    // Reports the largest burst (frames) seen since the last call; only used during the learning window.
+    // Reports the largest burst (frames) seen so far, once per master period; the first learnSeconds of calls set the
+    // target. The bridge makes these calls while it primes and starts the loop only once the target is learned: a
+    // target that rises under a running loop is an error step the acquisition integrator overshoots on, and the track
+    // stage takes tens of seconds to bleed that overshoot off.
     void observeBurst(double frames) noexcept;
+    bool learned() const noexcept { return observed_ >= learnPeriods_; }
     double target() const noexcept { return target_; }
     double burst() const noexcept { return burst_; }
 
@@ -82,8 +93,94 @@ private:
     double m_ = 0.0, integral_ = 0.0, u_ = 0.0, calmRef_ = 0.0;
     bool primed_ = false, seeded_ = false;
     Stage stage_ = Stage::Acquire;
-    std::int64_t periods_ = 0, calmPeriods_ = 0, pinnedPeriods_ = 0;
+    std::int64_t periods_ = 0, calmPeriods_ = 0, pinnedPeriods_ = 0, blendPeriods_ = 0, observed_ = 0;
     std::int64_t acquirePeriods_ = 0, lockPeriods_ = 0, learnPeriods_ = 0, pinnedLimit_ = 0;
+};
+
+// The fill a loop sees. The raw fill jumps by whole bursts (a 4 ms URB = 176 frames) and, sampled by a reader whose
+// period differs from the writer's, beats slowly (the phase between the two walks through a whole writer period every
+// period / offset: 128 frames at 300 ppm = every 10 s, well inside the loop's bandwidth). Fed to the loop, both become
+// ratio ripple, i.e. phase modulation in the converter. So the loop is fed the writer's position extrapolated to the
+// reader's time instead: P(t) = r·t + c with the writer's nominal rate r; data committed at stamp s cannot have been
+// produced after s, so c ≥ written − r·s for every commit and the tightest bound wins: c = max(c − decay, written −
+// r·s); late wake-ups only lower the bound. The returned fill is P(now) − base: the frames the writer has produced
+// by now, committed or not. It is at least the raw fill, by up to a burst plus the writer's lateness, which is what
+// the target P + B + J leaves room for: regulated to the target, the raw fill never falls below about P. Every commit
+// gives a valid bound (a backlog delivered late is still data produced before its stamp), so the envelope needs no
+// warm-up; only a writer clock off its nominal rate moves it, which the decay follows.
+class FillEstimator
+{
+public:
+    void reset() noexcept { primed_ = false; }
+    // `rawFill`: written − the reader's base; `written`/`stampNs`: the ring's last commit; `nowNs`: the reader's time;
+    // `framesPerSecond`: the writer's NOMINAL rate (never the loop's own estimate: fed back, the loop would only see
+    // what it already believes). A real rate up to 1000 ppm off shows as a slow drift of c, which the max follows
+    // upward and the decay downward.
+    // `skipped`: frames the writer dropped for want of room (MirroredRing::skip) — produced, never delivered.
+    double update(double rawFill, std::uint64_t written, std::int64_t stampNs, std::int64_t nowNs,
+                  double framesPerSecond, std::uint64_t skipped = 0) noexcept
+    {
+        if (! primed_)
+        {
+            originNs_ = stampNs;
+            lastNs_ = nowNs;
+        }
+        const double r = framesPerSecond * 1e-9;
+        const double k = static_cast<double>(skipped);
+        // The envelope lives in produced frames (delivered + skipped), where the writer's position is continuous.
+        const double v = static_cast<double>(written) + k - r * static_cast<double>(stampNs - originNs_);
+        const double dt = static_cast<double>(nowNs - lastNs_) * 1e-9;
+        lastNs_ = nowNs;
+        c_ = primed_ ? std::max(c_ - kDecayPerSecond * (dt > 0.0 ? dt : 0.0), v) : v;
+        primed_ = true;
+        const double position = r * static_cast<double>(nowNs - originNs_) + c_ - k; // back in delivered frames
+        // Not clamped to the raw fill: a reader that woke late sees commits made after its own clock's `now`, and
+        // counting them would put its lateness back into the fill.
+        return position - (static_cast<double>(written) - rawFill);
+    }
+
+private:
+    static constexpr double kDecayPerSecond = 60.0; // frames/s: > 1000 ppm of 44.1 kHz
+    std::int64_t originNs_ = 0, lastNs_ = 0;
+    double c_ = 0.0;
+    bool primed_ = false;
+};
+
+// The time a reader's position belongs to, for a reader that runs in bursts (a USB device thread handling several
+// periods at one wake): the wake time is the same for all of them although each period plays later than the one
+// before, which would show the burst as a sawtooth in the fill. The reader's position is linear in its own clock:
+// T(pos) = pos / rate + c, and every period runs at or after its time, so c is the lower envelope of wake − pos / rate
+// (rising by 1500 ppm of elapsed time between hits, more than any real clock offset). A wake more than 20 ms later
+// than its position says is a lost stretch of time, not jitter: the clock re-anchors there.
+class ReaderClock
+{
+public:
+    void reset() noexcept { primed_ = false; }
+    std::int64_t update(std::uint64_t position, std::int64_t wakeNs, double framesPerSecond) noexcept
+    {
+        const double p = static_cast<double>(position) * 1e9 / framesPerSecond;
+        const double off = static_cast<double>(wakeNs) - p;
+        if (! primed_)
+        {
+            c_ = off;
+            lastNs_ = wakeNs;
+            primed_ = true;
+        }
+        const double dt = static_cast<double>(wakeNs - lastNs_);
+        lastNs_ = wakeNs;
+        c_ = std::min(c_ + kRise * (dt > 0.0 ? dt : 0.0), off);
+        // Far later than any jitter: the reader lost time (an xrun, a stall); its position no longer tells the time.
+        if (off - c_ > kStallNs)
+            c_ = off;
+        return static_cast<std::int64_t>(c_ + p);
+    }
+
+private:
+    static constexpr double kRise = 1.5e-3;
+    static constexpr double kStallNs = 20e6;
+    double c_ = 0.0;
+    std::int64_t lastNs_ = 0;
+    bool primed_ = false;
 };
 
 // The playback ring's trim (plan §8.3): P-only on its low-passed fill error, ±50 ppm, on top of the capture ratio.

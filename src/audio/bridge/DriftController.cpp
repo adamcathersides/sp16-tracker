@@ -27,7 +27,7 @@ void DriftController::reset(int masterPeriod, double masterRate, bool seeded, do
     u_ = integral_;
     primed_ = false;
     stage_ = Stage::Acquire;
-    periods_ = calmPeriods_ = pinnedPeriods_ = 0;
+    periods_ = calmPeriods_ = pinnedPeriods_ = blendPeriods_ = observed_ = 0;
     calmRef_ = integral_;
     acquirePeriods_ = periodsIn(t_.acquireSeconds, period_, rate_);
     lockPeriods_ = periodsIn(t_.lockSeconds, period_, rate_);
@@ -37,7 +37,10 @@ void DriftController::reset(int masterPeriod, double masterRate, bool seeded, do
 
 void DriftController::observeBurst(double frames) noexcept
 {
-    if (periods_ > learnPeriods_ || frames <= burst_)
+    if (observed_ >= learnPeriods_)
+        return;
+    ++observed_;
+    if (frames <= burst_)
         return;
     burst_ = frames;
     target_ = period_ + burst_ + t_.jitterSeconds * rate_;
@@ -62,13 +65,20 @@ double DriftController::update(double fill) noexcept
             calmRef_ = integral_;
         }
         if (periods_ >= acquirePeriods_ || (seeded_ && calmPeriods_ >= lockPeriods_))
+        {
             stage_ = Stage::Track;
+            blendPeriods_ = lockPeriods_;
+        }
     }
-    const bool acquiring = stage_ == Stage::Acquire;
     // The gains are stated for a 256-frame period; scaled so the loop's time constants (seconds) do not depend on P.
+    // Leaving acquisition, they glide to the tracking gains over lockSeconds: a step in Kp would step the ratio by
+    // ΔKp · error at once, a phase jump the converter makes audible.
+    double w = stage_ == Stage::Acquire ? 1.0 : 0.0;
+    if (blendPeriods_ > 0 && lockPeriods_ > 0)
+        w = static_cast<double>(blendPeriods_--) / static_cast<double>(lockPeriods_);
     const double g = period_ / t_.referencePeriod;
-    const double kp = (acquiring ? t_.kpAcquire : t_.kpTrack) * g;
-    const double ki = (acquiring ? t_.kiAcquire : t_.kiTrack) * g * g;
+    const double kp = (t_.kpTrack + w * (t_.kpAcquire - t_.kpTrack)) * g;
+    const double ki = (t_.kiTrack + w * (t_.kiAcquire - t_.kiTrack)) * g * g;
 
     const double dz = t_.deadZone * burst_;
     const double mp = m_ > dz ? m_ - dz : (m_ < -dz ? m_ + dz : 0.0);

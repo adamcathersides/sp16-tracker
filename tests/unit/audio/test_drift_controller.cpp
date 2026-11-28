@@ -114,8 +114,10 @@ TEST_CASE("drift: target = P + B_burst + J, the burst learned in the first secon
     c.observeBurst(353); // an 8 ms URB
     CHECK(c.target() == Catch::Approx(256 + 353 + 132.3));
     c.reset(64, 44100.0);
-    for (int i = 0; i < 1000; ++i) // > 1 s of periods: learning is over
-        c.update(c.target());
+    CHECK_FALSE(c.learned());
+    for (int i = 0; i < 1000; ++i) // > 1 s of periods (observations, whether the loop runs or not): learning is over
+        c.observeBurst(10.0);
+    CHECK(c.learned());
     c.observeBurst(400);
     CHECK(c.burst() == Catch::Approx(45.0));
 }

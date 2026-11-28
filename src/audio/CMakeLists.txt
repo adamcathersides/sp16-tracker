@@ -4,4 +4,5 @@
 app_module(audio
     SOURCES
         bridge/DriftController.cpp
+        bridge/SecondaryBridge.cpp
     DEPS app::hal app::dsp app::base)
