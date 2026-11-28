@@ -168,6 +168,21 @@ TEST_CASE("plugin tracks: only the current and queued scenes are live; switches 
         // Scene 0 again: its saved state is restored into a new instance.
         tracks.setScenes(0, -1);
         CHECK(tracks.live(0, kTrack));
+        rig.switchTo(0);
+
+        // Leaving and coming back before the voices rang out keeps the same instance.
+        rig.note(127);
+        rig.block();
+        auto* kept = tracks.node(0, kTrack);
+        tracks.setScenes(1, -1); // (the engine stays on scene 0: the note keeps it processing)
+        rig.block();
+        tracks.idle(now += 10);
+        CHECK(tracks.busy());
+        tracks.setScenes(0, -1);
+        CHECK_FALSE(tracks.busy());
+        CHECK(tracks.node(0, kTrack) == kept);
+        CHECK(tracks.live(0, kTrack));
+        CHECK(rig.block() > 0.0f);
     }
     for (int k = 0; k < 4; ++k)
         rig.block();

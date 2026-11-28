@@ -66,6 +66,7 @@ private:
         bool unmountWhenDown = false;
         bool ringOut = true;          // a scene leaving the window: wait for its voices; an unmount: not
         bool downTimed = false;       // downSinceMs is set
+        bool detachAsked = false;     // past the ring-out: the audio side was asked to let go
         std::uint32_t downSinceMs = 0;
     };
     static bool valid(int scene, int track) noexcept;

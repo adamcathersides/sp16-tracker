@@ -113,6 +113,8 @@ void PluginTracks::setScenes(int current, int queued)
             Slot& s = at(sc, t);
             if (wanted(sc) && s.phase == Phase::Stored)
                 bringUp(sc, t);
+            else if (wanted(sc) && s.phase == Phase::Detaching && ! s.unmountWhenDown && ! s.detachAsked)
+                s.phase = Phase::Live; // back before it rang out: still whole and installed
             else if (! wanted(sc) && s.phase == Phase::Live)
                 beginDown(sc, t, true);
         }
@@ -162,6 +164,7 @@ void PluginTracks::beginDown(int scene, int track, bool ringOut)
     s.phase = Phase::Detaching;
     s.ringOut = ringOut;
     s.downTimed = false;
+    s.detachAsked = false;
     if (! ringOut || ! s.node->instance().processingNow())
         stepDown(scene, track, 0);
 }
@@ -179,6 +182,7 @@ bool PluginTracks::stepDown(int scene, int track, std::uint32_t nowMs)
         if (nowMs - s.downSinceMs < kTailWaitMs)
             return false; // still ringing out
     }
+    s.detachAsked = true;
     if (! s.node->instance().detach())
         return false; // the audio thread lets go at its next render
     if (! bridge_.installRaw(engine::bridge::InstallKind::Instrument, scene, track, nullptr, nullptr))
