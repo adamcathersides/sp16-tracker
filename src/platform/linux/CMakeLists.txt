@@ -7,6 +7,7 @@ app_module(platform
     SOURCES
         LinuxPlatform.cpp
         audio/LinuxAudioSystem.cpp
+        input/KeyBindings.cpp
         input/KeyMap.cpp
         input/XKeyMap.cpp
         input/X11Input.cpp
