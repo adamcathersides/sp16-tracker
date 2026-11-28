@@ -11,12 +11,14 @@
 #include "gui/popups/FxSelectView.h"
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/screens/effects/FxView.h"
+#include "gui/screens/lfo/LfoView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/setslice/SliceView.h"
 #include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/sequence/SequenceView.h"
 #include "model/Project.h"
+#include "params/Params.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -324,4 +326,49 @@ TEST_CASE("track area: SET SLICE over the loaded sample, the samples view and SE
     CHECK_FALSE(a.cmd("midi.outChannel", 3, 17));
     REQUIRE(a.bus.undo());
     CHECK(a.bus.project().midi.output.channels[3] == 4);
+}
+
+TEST_CASE("track area: LFO destinations follow the catalogue and the inserts' effects", "[app][track]")
+{
+    Area a;
+    const auto* v = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+    REQUIRE(v != nullptr);
+    REQUIRE(v->targets.size() > 3);
+    CHECK(v->targets[0].id == -1);
+    CHECK(v->none);
+    auto indexOf = [&](int id) {
+        const auto* t = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+        for (std::size_t i = 0; i < t->targets.size(); ++i)
+            if (t->targets[i].id == id)
+                return static_cast<int>(i);
+        return -1;
+    };
+    const int pitch = static_cast<int>(params::ParamId::PlaybackPitch);
+    const int fx1 = static_cast<int>(params::ParamId::Fx1P1);
+    CHECK(indexOf(pitch) == 1); // PLAYBACK first
+    CHECK(indexOf(fx1) < 0);    // no effect in FX1
+    CHECK(indexOf(static_cast<int>(params::ParamId::MidiVelocity)) < 0);
+
+    // A delay in FX1: its knobs join the list, named by the effect.
+    a.edit().scenes[0].tracks[0].insertFx[0].type = model::EffectType::InsertDelay;
+    REQUIRE(indexOf(fx1) > indexOf(pitch));
+    CHECK(a.view<gui::screens::LfoTargetsView>("lfo.targets")->targets[static_cast<std::size_t>(indexOf(fx1))].name
+              .substr(0, 4) == "FX1 ");
+
+    CHECK(a.cmd("lfo.setDestination", 0, fx1));
+    CHECK(a.bus.project().scenes[0].tracks[0].lfo.destination == "fx1.p1");
+    v = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+    CHECK_FALSE(v->none);
+    CHECK(v->current == indexOf(fx1));
+    CHECK_FALSE(v->stale);
+
+    // The effect leaves its slot: the destination stays, stale (LFO-013).
+    a.edit().scenes[0].tracks[0].insertFx[0].type = model::EffectType::Off;
+    v = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+    CHECK(v->stale);
+    CHECK(v->name == "FX1 P1");
+
+    CHECK(a.cmd("lfo.setDestination", 0, -1));
+    CHECK(a.bus.project().scenes[0].tracks[0].lfo.destination.empty());
+    CHECK(a.bus.history().undoDepth() == 1); // the column-4 walk coalesces into one step
 }
