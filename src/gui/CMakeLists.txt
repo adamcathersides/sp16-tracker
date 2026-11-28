@@ -34,6 +34,7 @@ app_module(gui
         widgets/EnvelopeEditor.cpp
         widgets/KnobStrip.cpp
         widgets/LfoGraph.cpp
+        widgets/ListTable.cpp
         widgets/ListRow.cpp
         widgets/Meter.cpp
         widgets/ModuleCard.cpp
