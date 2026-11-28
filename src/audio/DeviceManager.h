@@ -1,0 +1,144 @@
+// The secondary devices' life cycle (plan §8.2, §8.5) — message thread (the devmgr thread or the app's tick).
+//
+//   per device   Absent → Present → Opening → Running → Lost → Retiring → (Absent)
+//   reconcile    on every hal::AudioSystem change (changeCount) and every 2 s: list() → present / absent
+//   open         a wanted, present device: chooseEndpoint (rate first, one rate per attempt; a rate that failed is
+//                skipped on the next attempt), open, SecondaryBridge (seeded with the device's stored ppm), routing
+//                from the RoutingMatrix, start; then the bridge is published to the master's BridgeSet. Never more
+//                than one reconfiguration of the same device per 4 s (the AudioFuse needs that between rate changes).
+//   lost         the device's lost() (or the bridge's stopped()): the bridge fades its inputs out on its own; the
+//                manager takes it out of the BridgeSet, waits two master periods (the master may still be inside it),
+//                then closes the PCM and frees the bridge (Retiring). The device's DRIFT is kept as the seed for a
+//                re-plug.
+//   unwanted     requestStop(): the bridge fades out (Quiet), then the same retirement.
+//   events       Connected / Disconnected / Running / OpenFailed for the GUI's popups (nothing switches without a
+//                press: the app decides what to want).
+//
+// The master side is bridge::BridgeSet: a fixed table of bridge pointers the engine's audio thread walks once per period
+// (beginPeriod / collectInputs / endPeriod), lock-free; it counts master periods for the retirement grace.
+//
+// Open: retirement runs on the manager's thread, not a separate nice-10 retire thread (device->stop() of a lost
+// device returns at once; a stuck close would hold the manager); inputs of a second interface have no engine slot.
+#pragma once
+
+#include "audio/Endpoint.h"
+#include "audio/RoutingMatrix.h"
+#include "audio/bridge/BridgeSet.h"
+#include "audio/bridge/SecondaryBridge.h"
+#include "hal/Audio.h"
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace audio
+{
+enum class DeviceState : std::uint8_t
+{
+    Absent,
+    Present,  // listed, not (yet) opened
+    Opening,  // an attempt is due (hold-off)
+    Running,
+    Lost,     // gone while running: fading out, waiting for the master to let go
+    Retiring, // stop requested (unwanted): fading out
+};
+
+struct DeviceEvent
+{
+    enum class Kind : std::uint8_t
+    {
+        Connected,
+        Disconnected,
+        Running,
+        OpenFailed,
+    };
+    Kind kind = Kind::Connected;
+    std::string device;
+    std::string message; // OpenFailed: the reason
+};
+
+struct DeviceStatus
+{
+    std::string id, name;
+    DeviceState state = DeviceState::Absent;
+    double rate = 0.0;
+    int inputs = 0, outputs = 0;
+    bridge::BridgeStats bridge; // LATENCY (out includes the device's queue), DRIFT, DROPS
+};
+
+struct MasterInfo
+{
+    double rate = 44100.0;
+    int period = 256;
+    dsp::AsrcQuality quality = dsp::AsrcQuality::Standard;
+};
+
+class DeviceManager
+{
+public:
+    using Clock = std::function<std::int64_t()>; // monotonic ns (injected for tests)
+
+    DeviceManager(hal::AudioSystem& system, bridge::BridgeSet& master, Clock clock);
+    ~DeviceManager();
+
+    void setMaster(const MasterInfo& master) { master_ = master; }
+    RoutingMatrix& routing() noexcept { return routing_; }
+    // The devices to run as secondaries; `current` is the interface whose capture feeds the engine's USB inputs.
+    void setWanted(std::vector<std::string> ids, std::string current);
+    void setUsbInputMask(std::uint64_t mask); // the USB inputs the project uses (re-routes running bridges)
+    void setPolicy(const EndpointPolicy& policy) { policy_ = policy; }
+
+    // One step: reconcile, open, retire. Call every ~100 ms and whenever system.changeHandle() is readable.
+    void poll();
+
+    std::vector<DeviceEvent> takeEvents();
+    std::vector<DeviceStatus> status() const;
+    double storedPpm(const std::string& id) const;
+
+    static constexpr std::int64_t kHoldOffNs = 4'000'000'000;
+    static constexpr std::int64_t kReconcileNs = 2'000'000'000;
+
+private:
+    struct Entry
+    {
+        hal::AudioDeviceInfo info;
+        DeviceState state = DeviceState::Absent;
+        bool present = false;
+        std::int64_t lastAttemptNs = 0;
+        bool attempted = false;
+        double failedRate = 0.0;
+        std::unique_ptr<hal::AudioDevice> device;
+        std::unique_ptr<bridge::SecondaryBridge> bridge;
+        std::uint64_t detachedAt = 0; // master period when it left the BridgeSet
+        bool detached = false;
+    };
+
+    void reconcile(std::int64_t now);
+    void tryOpen(Entry& e, std::int64_t now);
+    void beginRetire(Entry& e);
+    void finishRetire(Entry& e);
+    bool wanted(const std::string& id) const;
+    bridge::BridgeRoute routeOf(const Entry& e) const;
+
+    hal::AudioSystem& system_;
+    bridge::BridgeSet& master_set_;
+    Clock clock_;
+    MasterInfo master_ {};
+    EndpointPolicy policy_ {};
+    RoutingMatrix routing_;
+    std::vector<std::string> wanted_;
+    std::string current_;
+    std::uint64_t usbMask_ = 0;
+    std::map<std::string, Entry> devices_;
+    std::map<std::string, double> ppm_; // DRIFT of each device as last seen (the seed for a re-plug)
+    std::vector<DeviceEvent> events_;
+    std::uint64_t lastChange_ = ~std::uint64_t {0};
+    std::int64_t lastReconcileNs_ = 0;
+    bool reconciled_ = false;
+};
+} // namespace audio

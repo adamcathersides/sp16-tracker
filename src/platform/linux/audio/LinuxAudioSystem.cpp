@@ -128,7 +128,8 @@ base::Result<std::unique_ptr<hal::AudioDevice>> LinuxAudioSystem::open(const hal
     }
     else
         return R::failure("Audio device not found", request.id);
-    auto d = alsa::AlsaPcmDevice::open(std::move(info), pcm, request, map_);
+    auto d = alsa::AlsaPcmDevice::open(std::move(info), pcm, request, map_,
+                                       request.secondary ? base::threads::Role::UsbAudio : base::threads::Role::Audio);
     if (! d)
         return d.error();
     return std::unique_ptr<hal::AudioDevice>(std::move(d.value()));

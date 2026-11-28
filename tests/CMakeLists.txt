@@ -51,6 +51,7 @@ app_unit_tests(midi DEPS app::midi app::platform_shared)
 app_unit_tests(sync DEPS app::sync)
 app_unit_tests(services DEPS app::services)
 app_unit_tests(domain DEPS app::domain)
+app_unit_tests(audio DEPS app::audio)
 app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
 

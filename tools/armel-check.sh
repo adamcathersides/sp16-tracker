@@ -15,6 +15,7 @@ docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)
     build/armel-headless/tests/golden/tests_golden
   command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; } # images before v2
   status=0
+  ulimit -c 0 # the crash-isolation tests crash a probe on purpose: no qemu core files in the tree
   # The CLAP scanner tests spawn the probe as a child: under qemu-user it runs through the emulator.
   export FREESP16_QEMU=$(command -v qemu-arm) FREESP16_QEMU_SYSROOT=/opt/sp16/sysroot
   # tests_golden runs every committed golden case bit-exact (parity) on the NEON build.
