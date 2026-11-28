@@ -178,14 +178,43 @@ int computeRealtimeLimit() noexcept
     ::sched_setscheduler(0, policy, &previous);
     return limit;
 }
-} // namespace
 
-// Highest FIFO priority this process can really use (computed once).
-int realtimePriorityLimit() noexcept
+std::atomic<RealtimeBroker> gBroker {nullptr};
+std::atomic<void*> gBrokerContext {nullptr};
+std::atomic<int> gBrokerMax {0};
+
+int ownRealtimeLimit() noexcept
 {
     static const int limit = computeRealtimeLimit();
     return limit;
 }
+} // namespace
+
+void setRealtimeBroker(RealtimeBroker broker, void* context, int maxPriority) noexcept
+{
+    gBrokerContext.store(context);
+    gBrokerMax.store(broker != nullptr ? (maxPriority > 98 ? 98 : maxPriority) : 0);
+    gBroker.store(broker);
+}
+
+bool realtimeByOwnRights() noexcept { return ownRealtimeLimit() > 0; }
+
+// Highest FIFO priority this process can really use: its own rights, else the broker's.
+int realtimePriorityLimit() noexcept
+{
+    const int own = ownRealtimeLimit();
+    return own > 0 ? own : gBrokerMax.load();
+}
+
+namespace
+{
+// The broker's grant for this thread (no own rights).
+bool brokerRealtime(int prio) noexcept
+{
+    const auto broker = gBroker.load();
+    return broker != nullptr && broker(currentThreadId(), prio, gBrokerContext.load());
+}
+} // namespace
 
 Applied applyToCurrentThread(const ThreadSpec& spec) noexcept
 {
@@ -203,7 +232,12 @@ Applied applyToCurrentThread(const ThreadSpec& spec) noexcept
             prio = limit; // keep the role order inside a smaller granted range is the caller's job (ThreadMap)
         sched_param sp {};
         sp.sched_priority = prio;
-        if (limit > 0 && ::pthread_setschedparam(::pthread_self(), SCHED_FIFO, &sp) == 0)
+        if (limit > 0 && ownRealtimeLimit() > 0 && ::pthread_setschedparam(::pthread_self(), SCHED_FIFO, &sp) == 0)
+        {
+            a.realtime = true;
+            a.priority = prio;
+        }
+        else if (limit > 0 && ownRealtimeLimit() == 0 && brokerRealtime(prio))
         {
             a.realtime = true;
             a.priority = prio;
