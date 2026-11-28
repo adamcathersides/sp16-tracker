@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the layer rules of plan §3.2 on every `#include "..."` under src/.
 
-  tools/check-deps.py            exit 1 and list every forbidden edge
+  tools/lint/check-deps.py            exit 1 and list every forbidden edge
 
 A file's module is the longest matching prefix in MODULES (src/platform/shared/linux before src/platform/shared before
 src/platform/<p>). It may include headers of the modules listed for it, and its own module. Includes of modules that do
@@ -11,7 +11,7 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 
 L0_4 = ["base", "hal", "dsp", "model", "params", "fx", "engine", "edit", "audio", "midi", "sync", "plugin", "services"]

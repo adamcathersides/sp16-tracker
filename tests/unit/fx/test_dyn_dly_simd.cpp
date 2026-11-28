@@ -1,7 +1,7 @@
 // Vector ↔ scalar parity of the dynamics and time effects (bit-exact on normal inputs): the base::simd kernels of
 // dsp/kernels/{compressor,delay,reverb}_kernels.h and processVector() (what process() runs) of Compressor, Ducker,
 // InsertDelay, SendDelay and Reverb against their scalar references, bit for bit, over many blocks with parameter,
-// SYNC, tempo and reset events in both quirk profiles. NEON on the unit (tools/armel-check.sh), SSE2 on x86-64, plain
+// SYNC, tempo and reset events in both quirk profiles. NEON on the unit (scripts/armel-check.sh), SSE2 on x86-64, plain
 // lanes on the scalar backend.
 #include "base/Limits.h"
 #include "base/os/Fpu.h"

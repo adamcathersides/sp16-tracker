@@ -5,7 +5,7 @@
 # deliverables/unit-armel/freesp16 (cmake/Deliverables.cmake). Running it needs the unit (or the emulator), not qemu
 # alone.
 #
-#   tools/unit-build.sh [toolchain image] [-jN]      defaults: sp16-toolchain:v2-gcc13, -j4
+#   scripts/unit-build.sh [toolchain image] [-jN]      defaults: sp16-toolchain:v2-gcc13, -j4
 set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 jobs=${2:--j4}

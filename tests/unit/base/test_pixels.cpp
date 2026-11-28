@@ -1,6 +1,6 @@
 // The soft rasteriser's pixel kernels (base/simd/Pixels.h): the vector versions (NEON on the unit, SSE2 on x86-64) are
 // bit-exact with the scalar references. Exhaustive over coverage × alpha, random destinations, every length 0…37.
-// tools/armel-check.sh runs this on the unit's ABI (NEON). Ported from v1 tests/unit/render/test_blend.cpp.
+// scripts/armel-check.sh runs this on the unit's ABI (NEON). Ported from v1 tests/unit/render/test_blend.cpp.
 #include "base/simd/Pixels.h"
 
 #include <catch_amalgamated.hpp>

@@ -24,7 +24,7 @@
 
 namespace plugintest
 {
-// The probe child the scanner runs. Under user-mode emulation (tools/armel-check.sh sets FREESP16_QEMU and
+// The probe child the scanner runs. Under user-mode emulation (scripts/armel-check.sh sets FREESP16_QEMU and
 // FREESP16_QEMU_SYSROOT) a child cannot exec an ARM binary by itself: it runs through the emulator.
 inline void setProbe(plugin::scan::ScanOptions& o, const char* tool)
 {

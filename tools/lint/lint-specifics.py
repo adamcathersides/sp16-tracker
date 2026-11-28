@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rules 1, 3 and 10 of the plan (§2) that a compiler cannot check, on every C++ file under src/.
 
-  tools/lint-specifics.py        exit 1 and list every finding
+  tools/lint/lint-specifics.py        exit 1 and list every finding
 
   os-header    a non-standard system header (<unistd.h>, <sys/*>, <alsa/*>, <X11/*>, <windows.h> …) outside
                base/os/<os>/ and platform/ (platform/shared itself is OS-neutral: only platform/shared/<os>/ may).
@@ -20,7 +20,7 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 
 # third_party/ libraries built from source for every target, and the plug-in ABI headers (third_party/clap, the SDK's

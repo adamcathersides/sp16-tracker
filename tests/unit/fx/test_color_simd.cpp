@@ -1,7 +1,7 @@
 // Vector ↔ scalar parity of LoFi and Distortion (bit-exact on normal inputs): the same effect run with its base::simd
 // kernels and with its scalar reference kernels (useScalarKernels) gives the same bits for
 // every block, over settings that exercise every stage (preamp ramp and clip, crusher, S&H, every filter type and
-// position, glides, gated jumps and type crossfades; drive, auto-gain, all three one-poles). tools/armel-check.sh runs
+// position, glides, gated jumps and type crossfades; drive, auto-gain, all three one-poles). scripts/armel-check.sh runs
 // them on the unit's ABI (NEON).
 #include "unit/fx/ColorTestUtil.h"
 

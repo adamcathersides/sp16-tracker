@@ -3,7 +3,7 @@
 # checks that no binary needs a glibc symbol newer than 2.13, and runs every unit test and a 1 s boot under qemu-arm
 # with the sysroot's own glibc. The kernel is the host's, so kernel-version specifics (3.0.101) are not covered.
 #
-#   tools/armel-check.sh [toolchain image]      default: sp16-toolchain:v2-gcc13
+#   scripts/armel-check.sh [toolchain image]      default: sp16-toolchain:v2-gcc13
 set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/.." && pwd)

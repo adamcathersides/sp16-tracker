@@ -3,7 +3,7 @@
 // (useScalarKernels) gives the same bits for
 // every block, over settings that exercise every path (Chorus: the ring wrap, negative read positions, the start-up
 // mute ramp, the widest sweep; Flanger: feedback 0.99, the 48-sample knee, the ring wrap; Phaser: the 192-sample
-// ramps, feedback, every corner) in both quirk profiles and at 44.1/48/96 kHz. tools/armel-check.sh runs them on the
+// ramps, feedback, every corner) in both quirk profiles and at 44.1/48/96 kHz. scripts/armel-check.sh runs them on the
 // unit's ABI (NEON).
 #include "unit/fx/ModTestUtil.h"
 

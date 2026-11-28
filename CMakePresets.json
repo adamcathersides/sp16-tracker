@@ -71,7 +71,7 @@
     {
       "name": "armel-headless",
       "inherits": "base",
-      "displayName": "The unit's ABI (armel, glibc 2.13) without the unit: headless + tests, run under qemu-arm (tools/armel-check.sh)",
+      "displayName": "The unit's ABI (armel, glibc 2.13) without the unit: headless + tests, run under qemu-arm (scripts/armel-check.sh)",
       "toolchainFile": "${sourceDir}/toolchain/cross.cmake",
       "cacheVariables": {
         "APP_PLATFORM": "headless",
