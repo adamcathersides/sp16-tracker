@@ -42,6 +42,10 @@ struct PrjBundleImport
 
 // Reads `prj`, imports it (samples through the stock disk) and writes `bundle` (created or replaced).
 Result<PrjBundleImport> importPrjFile(const fs::path& prj, const fs::path& bundle, const PrjBundleOptions& options = {});
+// The same for a project's bytes already in memory (a package's tree): `file` is the name its origin records;
+// options.disk.diskRoot must name the disk its samples are on.
+Result<PrjBundleImport> importPrjBytes(std::span<const std::byte> bytes, const std::string& file, const fs::path& bundle,
+                                       const PrjBundleOptions& options);
 
 // "sha256:<hex>" of the project's canonical CBOR: equal states, equal projects.
 std::string projectState(const model::Project& project);

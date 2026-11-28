@@ -54,18 +54,25 @@ Result<PrjBundleImport> importPrjFile(const fs::path& prj, const fs::path& bundl
     auto bytes = base::os::readFile(prj.string(), kMaxPrjBytes);
     if (! bytes)
         return Result<PrjBundleImport>::failure("Could not read " + prj.filename().string(), bytes.error().detail);
-    auto diskOptions = options.disk;
-    if (diskOptions.diskRoot.empty())
-        diskOptions.diskRoot = inferDiskRoot(fs::absolute(prj));
-    StockDisk disk(diskOptions);
+    auto o = options;
+    if (o.disk.diskRoot.empty())
+        o.disk.diskRoot = inferDiskRoot(fs::absolute(prj));
+    return importPrjBytes(bytes.value(), prj.filename().string(), bundle, o);
+}
+
+Result<PrjBundleImport> importPrjBytes(std::span<const std::byte> bytes, const std::string& file, const fs::path& bundle,
+                                       const PrjBundleOptions& options)
+{
+    StockDisk disk(options.disk);
     ImportOptions io;
     io.samples = disk.resolver();
-    auto im = importPrj(bytes.value(), io);
+    auto im = importPrj(bytes, io);
     if (! im)
         return im.error();
     auto& p = *im.value().project;
-    setOrigin(p, prj.filename().string(), bytes.value());
-    if (auto r = save(p, im.value().report, bundle, options, &bytes.value()); ! r)
+    setOrigin(p, file, bytes);
+    const std::vector<std::byte> original(bytes.begin(), bytes.end());
+    if (auto r = save(p, im.value().report, bundle, options, &original); ! r)
         return r.error();
     return PrjBundleImport {std::move(im.value().project), std::move(im.value().report)};
 }

@@ -27,6 +27,8 @@ app_module(services
         interop/sp16/PropDesc.cpp
         interop/sp16/StepMatrix.cpp
         interop/sp16/StockDisk.cpp
+        interop/sp16/StockPackage.cpp
+        interop/sp16/StockZip.cpp
         interop/sp16/StockIR.cpp
         interop/sp16/ValueTreeCodec.cpp
     DEPS app::base app::dsp app::model app::params app::edit
