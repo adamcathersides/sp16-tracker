@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <fstream>
+#include <cstdio>
 #include <iterator>
 
 namespace platform::shared::linux_alsa
@@ -42,8 +42,16 @@ unsigned toUnsigned(std::string_view s)
 
 std::string readProcText(const std::string& path)
 {
-    std::ifstream in(path);
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // stdio, not istreambuf_iterator: GCC 13 at -O3 flags a potential null dereference inside <streambuf> for that.
+    std::string out;
+    if (std::FILE* f = std::fopen(path.c_str(), "re"))
+    {
+        char chunk[4096];
+        for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, f)) > 0;)
+            out.append(chunk, n);
+        std::fclose(f);
+    }
+    return out;
 }
 
 std::string AlsaCard::usbPath() const
