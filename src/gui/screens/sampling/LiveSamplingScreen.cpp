@@ -1,19 +1,22 @@
 // LIVE SAMPLING (07-ui-design/screens/sampling.md "LIVE SAMPLING", UID-785…789; SMP-020…027; v1
 // ui/screens/livesampling/LiveSamplingScreen.cpp). Screen id `sampling.live`, parent TRACK MENU, the SAMPLING/EDIT
 // geometry (rail · INPUT meter · editor · overview), SCENE | PATTERN enabled (live sampling follows pattern changes).
-//   - Rail: REC (Rec Toggle: off / armed blinking — starts at the next pattern-quantize boundary — / recording),
-//     SOFT LIMITER, UNLOAD (the take leaves the track, undoable), SAVE (the take to SAVE TO; disabled with no take).
+//   - Rail (compact, five items): REC (Rec Toggle: off / armed blinking — starts at the next pattern-quantize
+//     boundary — / recording), SOURCE (the sampler's input: the side's tag and the source; opens the SOURCE picker,
+//     gui/popups/SourcePicker.h, not while a take records), SOFT LIMITER, UNLOAD (the take leaves the track,
+//     undoable), SAVE (the take to SAVE TO; disabled with no take).
 //   - The RingView (gui/widgets/RingView.h: 6 bars back, 2 forward of NOW at 75 %, bar lines, the pending take
 //     region, the countdown chip) and the TakeStrip (LAST TAKE, its window offset by NUDGE, `NUDGE +12 ms`).
 //   - Knobs TRACK (live.track, the selected track on entry; SHIFT + knob 1 = SOURCE, SAMPLING/EDIT's, as the
 //     sub-readout), REC LENGTH, LOOP AFTER REC, NUDGE (shown in ms, one 64-frame step per detent, one frame with
 //     SHIFT; the take window follows live, SMP-024), SAVE TO, MONITOR LEVEL (project.monitorVolume).
 //   - An `UNSAVED TAKE` badge (top right of the ring view) stays until the take is saved (UID-789).
-//   - The SOURCE chip under it (SAMPLING/EDIT's: the side, the device by name, the channel); a tap opens SAMPLING
-//     SOURCE (popup `sampling.source`), not while a take records.
 // While the screen is open live mode and the input monitor are on (`live.screen`); both go off when it closes. The
 // REC key arms / disarms like the rail item. The sampler is the app's (the "sampling" view, sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
+
+#include "gui/popups/SourceButton.h"
+#include "gui/popups/SourcePicker.h"
 
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
@@ -38,9 +41,8 @@ namespace smp = sampling;
 using Kind = hal::ControlEvent::Kind;
 using smp::LiveState;
 
-constexpr int kRailRec = 0, kRailLimiter = 1, kRailUnload = 2, kRailSave = 3;
+constexpr int kRailRec = 0, kRailSource = 1, kRailLimiter = 2, kRailUnload = 3, kRailSave = 4;
 constexpr int kColTrack = 0;
-constexpr float kChipRight = 1172, kChipY = 196; // the SOURCE chip: under the bar labels, the ring's top right
 constexpr float kLiveBars[] = {0.25f, 0.5f, 1, 2, 4, 8}; // live.length
 
 class LiveSampling final : public Widget, public RailOwner, public StripOwner
@@ -120,10 +122,6 @@ public:
         }
         TakeStrip::draw(dl, ctx, takeModel(f));
         WaveformEditor::drawZoomGauge(dl, ctx, WaveformEditor::kGaugeX, WaveformEditor::kGaugeY, 0);
-        // SOURCE, under the bar labels at the ring's top right; fixed while a take records (SMP-001).
-        chipRect_ = smp::drawSourceChip(dl, ctx, *host_, kChipRight, kChipY,
-                                        static_cast<int>(std::lround(settings_.get(kSmpSource))),
-                                        ls != LiveState::Recording);
     }
     bool dirty(double) const override { return hub() != nullptr; }
 
@@ -134,12 +132,6 @@ public:
         if (e.control == hal::Control::Rec && e.kind == Kind::Press)
         {
             toggleRec();
-            return true;
-        }
-        if (touch::isTouch(e) && e.value == touch::kDown && contains(chipRect_, touch::x(e), touch::y(e)))
-        {
-            if (liveState() != LiveState::Recording)
-                host_->open(popups::kSamplingSourcePopup);
             return true;
         }
         return false; // the rotary walks the rail
@@ -154,6 +146,10 @@ public:
         {
         case kRailRec:
             toggleRec();
+            return true;
+        case kRailSource: // fixed while a take records (SMP-001)
+            if (liveState() != LiveState::Recording)
+                popups::openSourcePicker(*host_, popups::samplingSourceRequest(*host_, "LIVE SAMPLING SOURCE"));
             return true;
         case kRailUnload:
             if (const auto* v = settings_.view(); v != nullptr && v->liveTrack >= 0) // hasTake()
@@ -178,14 +174,24 @@ public:
             st.onColour = theme::palette(host_->state().dark).warn;
         else if (index == kRailUnload || index == kRailSave)
             st.disabled = ! hasTake();
+        else if (index == kRailSource)
+            st.disabled = liveState() == LiveState::Recording;
     }
     bool railDraw(int index, const RailItemSpec&, const RailItemState& st, DrawList& dl,
                   const UiContext& ctx) const override
     {
+        if (index == kRailSource)
+        {
+            const int code = static_cast<int>(std::lround(settings_.get(kSmpSource)));
+            const popups::SourceButtonModel m {code, popups::SourceUse::Sampling, smp::sourcePresent(*host_, code),
+                                               ! st.disabled, st.focused};
+            popups::drawSourceButton(dl, ctx, L::railItem(kRailSource, true), m);
+            return true;
+        }
         if (index != kRailRec)
             return false;
         const auto ls = liveState();
-        smp::drawRecItem(dl, ctx, L::railItem(0),
+        smp::drawRecItem(dl, ctx, L::railItem(kRailRec, true),
                          ls == LiveState::Recording ? smp::RecLed::Recording
                          : ls == LiveState::Armed   ? smp::RecLed::Standby
                                                     : smp::RecLed::Off,
@@ -288,7 +294,6 @@ private:
     ScreenHost* host_;
     smp::Settings settings_;
     mutable RingView ring_;
-    mutable RectF chipRect_ {};
     mutable smp::InputLevel input_ {};
     mutable std::array<std::array<char, 24>, 6> text_ {}; // lint-ok: one per strip column
     mutable std::array<char, 32> caption_ {}, source_ {};
@@ -300,6 +305,7 @@ std::unique_ptr<Widget> makeLiveSampling(const ScreenSpec&, const BodyArgs& a)
 }
 
 constexpr RailItemSpec kRail[] = {{RailItemSpec::Kind::Toggle, "REC"},
+                                  {RailItemSpec::Kind::Button, "SOURCE"},
                                   {RailItemSpec::Kind::Toggle, "SOFT LIMITER", {}, "project.softLimiter"},
                                   {RailItemSpec::Kind::Button, "UNLOAD"},
                                   {RailItemSpec::Kind::Button, "SAVE"}};

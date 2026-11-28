@@ -1,7 +1,8 @@
 // BPM/QUANTIZE (v1 ui/screens/bpmquantize; 07-ui-design/screens/bpm-quantize.md; UI-291, UID-625…634): a panel Modal
 // (1104 × 640 at 88, 64) over the dimmed screen, opened by the BPM | QUANTIZE context item (the shell opens the popup
 // id `bpmQuantize`). Three rows under hairline captions: TAP · BPM · SWING (BigValueFields); AUDIO INPUT BPM (drawn
-// the monitored input's tempo, "– – –" until it is known; SET takes it over) · NUDGE ◀ RESET ▶ · metronome toggle with
+// the monitored input's tempo, "– – –" until it is known; SET takes it over; its SOURCE button in the caption row opens
+// the SOURCE picker on the sampler's SOURCE, inputs only) · NUDGE ◀ RESET ▶ · metronome toggle with
 // its LED; QUANTIZE as one Segmented row of the record
 // quantise list; the hint line.
 //   - The BPM field has the focus on open (UID-626); the rotary edits the focused field (BPM ±1, SHIFT ±0.1; SWING;
@@ -20,6 +21,8 @@
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
+#include "gui/popups/SourceButton.h"
+#include "gui/popups/SourcePicker.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/bpmquantize/BpmQuantizeView.h"
 #include "gui/screens/bpmquantize/TapTempo.h"
@@ -89,7 +92,13 @@ public:
         BigValueModel sw {swingText_.view(), "%", true, focus_ == 1, false, {}, 176, 8, 6};
         BigValueField::draw(dl, ctx, kSwing, sw);
 
-        caption(dl, ctx, 120, 356, 336, "AUDIO INPUT BPM");
+        // AUDIO INPUT BPM's caption, and its SOURCE (the sampler's: the monitored input) right-aligned in the caption
+        // row; the button opens the SOURCE picker.
+        const auto src = sourceModel();
+        const float srcW = popups::sourceButtonWidth(ctx, src);
+        sourceRect_ = {kAudio.right() - srcW, 340, srcW, 32};
+        caption(dl, ctx, 120, 356, kAudio.w - srcW - 8, "AUDIO INPUT BPM");
+        popups::drawSourceButton(dl, ctx, sourceRect_, src);
         caption(dl, ctx, 472, 356, 568, "NUDGE");
         dl.fill(kAudio, p.surface2, tk::radiusM);
         builtAt_ = ctx.nowMs;
@@ -202,6 +211,13 @@ public:
             dragY_ = y;
             return true;
         }
+        if (contains({sourceRect_.x - 8, sourceRect_.y - 8, sourceRect_.w + 16, sourceRect_.h + 12}, x, y))
+        {
+            popups::openSourcePicker(*host_,
+                                     popups::samplingSourceRequest(*host_, "AUDIO INPUT BPM SOURCE",
+                                                                   popups::SourceUse::Monitor));
+            return true;
+        }
         if (contains(kSet, x, y))
         {
             if (const auto v = view(); v.audioValid && ! external)
@@ -243,6 +259,20 @@ private:
         return host_ != nullptr && host_->values().spec(key) != nullptr ? host_->values().get(key, 0) : fallback;
     }
     float shownSwing() const { return 2.0f * (value(kSwingKey, 50.0f) - 50.0f); }
+    // The monitored input: the sampler's SOURCE (RESAMPLE: the detector hears LINE IN).
+    popups::SourceButtonModel sourceModel() const
+    {
+        popups::SourceButtonModel m;
+        m.use = popups::SourceUse::Monitor;
+        if (host_ == nullptr)
+            return m;
+        m.code = popups::samplingSource(*host_);
+        if (m.code == popups::kSourceLineSum)
+            m.code = popups::kSourceLine;
+        m.present = popups::sourcePresent(host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView), m.code,
+                                          popups::SourceUse::Monitor);
+        return m;
+    }
     void caption(DrawList& dl, const UiContext& ctx, float x, float y, float w, std::string_view text) const
     {
         const float cw = ctx.measure ? ctx.measure(TextStyleId::Caption, text) : 8.0f * static_cast<float>(text.size());
@@ -311,6 +341,7 @@ private:
     TapTempo tapTempo_;
     mutable FixedText<8> whole_, fraction_, swingText_, audioText_;
     mutable double builtAt_ = -1e9; // the last build (the AUDIO INPUT BPM refresh)
+    mutable RectF sourceRect_ {};   // the AUDIO INPUT BPM SOURCE button (as last drawn)
 };
 
 std::unique_ptr<Widget> makeBpmQuantize(const ScreenSpec&, const BodyArgs& a)
