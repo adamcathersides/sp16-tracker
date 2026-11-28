@@ -1,5 +1,5 @@
-# services/: worker-thread services above the engine (plan §3): store (atomic saves, bundle, autosave), library,
-# interop. May include base, hal, model, params, edit, dsp.
+# services/: worker-thread services above the engine (plan §3): store (atomic saves, bundle, autosave), library
+# (sample files, decoding, the sample pool), interop. May include base, hal, model, params, edit, dsp.
 app_module(services
     SOURCES
         store/AtomicWriter.cpp
@@ -8,6 +8,10 @@ app_module(services
         store/Cbor.cpp
         store/JsonDump.cpp
         store/Resume.cpp
+        library/AudioFile.cpp
+        library/Decoder.cpp
+        library/Hash.cpp
+        library/Resampler.cpp
         interop/sp16/Exporter.cpp
         interop/sp16/Importer.cpp
         interop/sp16/MigrationReport.cpp
@@ -17,5 +21,5 @@ app_module(services
         interop/sp16/StockDisk.cpp
         interop/sp16/StockIR.cpp
         interop/sp16/ValueTreeCodec.cpp
-    DEPS app::base app::model app::params app::edit
+    DEPS app::base app::dsp app::model app::params app::edit
     LIBS app::zlib)
