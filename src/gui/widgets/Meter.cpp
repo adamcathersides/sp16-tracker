@@ -82,9 +82,9 @@ void drawScale(DrawList& dl, const UiContext& ctx, float right, float top, float
 }
 } // namespace
 
-void Meter::drawColumn(DrawList& dl, const UiContext& ctx, float x, const MeterModel& m)
+void Meter::drawColumn(DrawList& dl, const UiContext& ctx, float x, const MeterModel& m, float centre)
 {
-    const float cx = x + kColCentre;
+    const float cx = x + centre;
     dl.text(cx, 160, Align::Centre, TextStyleId::Caption, ctx.palette.text2, m.caption);
     if (m.scale)
         drawScale(dl, ctx, x + kColScaleR, kBusTop, kBusBottom);
@@ -138,7 +138,7 @@ MeterModel Meter::bus(std::string_view binds, const EngineFeeds* feeds, const Ui
 
 void Meter::build(DrawList& dl, const UiContext& ctx) const
 {
-    drawColumn(dl, ctx, column_.x, bus(binds_, feeds_, state_, ctx.nowMs));
+    drawColumn(dl, ctx, column_.x, bus(binds_, feeds_, state_, ctx.nowMs), kColMid);
 }
 
 bool Meter::dirty(double nowMs) const
