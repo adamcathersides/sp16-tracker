@@ -2,6 +2,9 @@
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 find_package(X11 REQUIRED)
+if(NOT TARGET X11::Xi)
+    message(FATAL_ERROR "the Linux desktop needs libXi (XInput2 touch) — install libxi-dev")
+endif()
 
 # The JACK backend: libjack is loaded with dlopen at run time (no build or link dependency).
 option(APP_LINUX_JACK "JACK audio + MIDI backend (libjack loaded at run time)" ON)
@@ -72,7 +75,7 @@ app_module(platform
         system/DesktopPower.cpp
         system/Rtkit.cpp
     DEPS app::platform_shared app::platform_shared_linux
-    LIBS ${LINUX_WAYLAND_LIBS})
+    LIBS X11::Xi ${LINUX_WAYLAND_LIBS})
 target_compile_definitions(app_platform PUBLIC APP_LINUX_JACK=$<BOOL:${APP_LINUX_JACK}>
                                                APP_LINUX_WAYLAND=$<BOOL:${APP_LINUX_WAYLAND}>)
 if(APP_LINUX_WAYLAND)

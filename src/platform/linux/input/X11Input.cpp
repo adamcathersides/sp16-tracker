@@ -5,6 +5,7 @@
 
 #include <X11/XKBlib.h>
 #include <X11/Xlib.h>
+#include <X11/extensions/XInput2.h>
 
 namespace platform::linux_desktop
 {
@@ -13,8 +14,45 @@ X11Input::X11Input(shared::linux_x11::X11Window& window, int scale, shared::Queu
     : window_(window), scale_(scale < 1 ? 1 : scale), panel_(panel), touch_(touch)
 {
     events_.reserve(64);
+    auto* dpy = static_cast<Display*>(window_.nativeDisplay());
     Bool supported = False;
-    XkbSetDetectableAutoRepeat(static_cast<Display*>(window_.nativeDisplay()), True, &supported);
+    XkbSetDetectableAutoRepeat(dpy, True, &supported);
+    // XInput 2.2 touch events on our window (every touch device).
+    int opcode = 0, firstEvent = 0, firstError = 0, major = 2, minor = 2;
+    if (XQueryExtension(dpy, "XInputExtension", &opcode, &firstEvent, &firstError) &&
+        XIQueryVersion(dpy, &major, &minor) == Success && (major > 2 || (major == 2 && minor >= 2)))
+    {
+        unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+        XISetMask(bits, XI_TouchBegin);
+        XISetMask(bits, XI_TouchUpdate);
+        XISetMask(bits, XI_TouchEnd);
+        XIEventMask mask {XIAllMasterDevices, static_cast<int>(sizeof bits), bits};
+        if (XISelectEvents(dpy, static_cast<Window>(window_.nativeWindow()), &mask, 1) == Success)
+            xiOpcode_ = opcode;
+    }
+}
+
+void X11Input::touchEvent(int type, std::int64_t id, double x, double y, std::int64_t t)
+{
+    const int lx = static_cast<int>(x) / scale_, ly = static_cast<int>(y) / scale_;
+    if (type == XI_TouchBegin)
+    {
+        if (! finger_.begin(id))
+            return;
+        lastX_ = lx;
+        lastY_ = ly;
+        touch_.inject({hal::TouchEvent::Kind::Down, lx, ly, 0, t});
+    }
+    else if (type == XI_TouchUpdate)
+    {
+        if (! finger_.update(id) || (lx == lastX_ && ly == lastY_))
+            return;
+        lastX_ = lx;
+        lastY_ = ly;
+        touch_.inject({hal::TouchEvent::Kind::Move, lx, ly, 0, t});
+    }
+    else if (type == XI_TouchEnd && finger_.end(id))
+        touch_.inject({hal::TouchEvent::Kind::Up, lastX_, lastY_, 0, t});
 }
 
 void X11Input::flush()
@@ -33,6 +71,17 @@ bool X11Input::pump()
     {
         XEvent ev;
         XNextEvent(dpy, &ev);
+        if (ev.type == GenericEvent) // XInput2 (no window field: the cookie's data names it)
+        {
+            if (ev.xcookie.extension == xiOpcode_ && XGetEventData(dpy, &ev.xcookie))
+            {
+                const auto* de = static_cast<const XIDeviceEvent*>(ev.xcookie.data);
+                if (de->event == win)
+                    touchEvent(ev.xcookie.evtype, de->detail, de->event_x, de->event_y, base::os::monotonicNs());
+                XFreeEventData(dpy, &ev.xcookie);
+            }
+            continue;
+        }
         if (ev.xany.window != win)
             continue;
         const auto t = base::os::monotonicNs();
