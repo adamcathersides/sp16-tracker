@@ -121,7 +121,60 @@ TEST_CASE("Frame area: SAVE AS PACKAGE writes <name>.tpkg next to the projects")
     REQUIRE(ok);
     CHECK(text == "Saved Live Set.tpkg");
     CHECK(fs::is_regular_file(doc.projectsDir() / "Live Set.tpkg"));
-    CHECK(src.list(gui::screens::ProjectSort::Name).empty()); // a package is not a project bundle
     src.savePackage("a:b", [&](bool k, std::string) { ok = k; });
     CHECK_FALSE(ok);
+
+    // OPEN lists the package as a reference entry and imports it as a new project.
+    auto rows = src.list(gui::screens::ProjectSort::Name);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].name == "Live Set");
+    CHECK(rows[0].foreign);
+    CHECK(rows[0].location == "Live Set.tpkg");
+    std::vector<std::string> missing {"x"};
+    src.open(rows[0], {}, [&](bool k, std::string e, std::vector<std::string> m) { ok = k, text = std::move(e), missing = std::move(m); });
+    INFO(text);
+    REQUIRE(ok);
+    CHECK(missing.empty());
+    CHECK(src.currentName() == "Live Set");
+    CHECK(fs::is_directory(doc.projectsDir() / "Live Set.sixteen"));
+    src.open(rows[0], {}, [&](bool k, std::string, std::vector<std::string>) { ok = k; }); // again: a second copy
+    REQUIRE(ok);
+    CHECK(src.currentName() == "Live Set 2");
+    CHECK(src.list(gui::screens::ProjectSort::Name).size() == 3); // two bundles and the package
+}
+
+TEST_CASE("Frame area: EXPORT SCENE writes Scenes/<name>.scn, IMPORT SCENE lists it and replaces the current scene")
+{
+    const auto dir = scratch("scenes");
+    app::Document::Config dc;
+    dc.dataDir = dir;
+    dc.autosave = false;
+    app::Document doc(dc);
+    (void) doc.start(0);
+    app::AppContext context;
+    context.bus = &doc.bus();
+    context.document = &doc;
+    app::UiRouter router;
+    app::registerFrameArea(router, context);
+    auto& src = *static_cast<const gui::screens::ProjectView*>(router.view("project"))->source;
+
+    CHECK(src.sceneExportName() == "SCENE 1");
+    CHECK(src.scenePacks().empty());
+    bool ok = false;
+    std::string text;
+    src.exportScene("Intro", [&](bool k, std::string t) { ok = k, text = std::move(t); });
+    INFO(text);
+    REQUIRE(ok);
+    CHECK(text == "Saved Intro.scn");
+    CHECK(fs::is_regular_file(dir / "Scenes" / "Intro.scn"));
+    const auto packs = src.scenePacks();
+    REQUIRE(packs.size() == 1);
+    CHECK(packs[0].name == "Intro");
+
+    src.importScene(packs[0], [&](bool k, std::string t) { ok = k, text = std::move(t); });
+    REQUIRE(ok);
+    CHECK(text == "Imported Intro into SCENE 1");
+    CHECK(doc.bus().project().scenes[0].name == "Intro");
+    CHECK(doc.bus().canUndo());
+    CHECK(fs::is_regular_file(dir / "Samples" / "[Imported]" / "Intro" / "uid.spid"));
 }

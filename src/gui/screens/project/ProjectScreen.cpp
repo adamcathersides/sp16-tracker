@@ -334,8 +334,23 @@ public:
             if (! shell.open("project.renderAudio"))
                 notYet(shell, "RENDER AUDIO");
             break;
-        default:
-            notYet(shell, kRows[row]); // PRJ-008 (P2)
+        case 7:
+            nameDialog(shell, "EXPORT SCENE", "Save current SCENE as:", projectSource(shell_).sceneExportName(),
+                       {{"CANCEL", ButtonStyle::Plain}, {"EXPORT", ButtonStyle::Primary}},
+                       [&shell](int b, std::string name)
+                       {
+                           if (b != 1)
+                               return;
+                           auto& source = projectSource(&shell);
+                           if (auto why = source.validateName(name); ! why.empty())
+                               return toast(shell, why);
+                           source.exportScene(name, [&shell](bool, std::string text) { toast(shell, text); });
+                       });
+            break;
+        case 8:
+            shell.open("project.importScene");
+            break;
+        default: // every row has its case above
             break;
         }
     }
@@ -350,12 +365,17 @@ class ProjectTable final : public Widget
 {
 public:
     static constexpr int kVisible = 8;
-    ProjectTable(const BodyArgs& a, bool deleting) : shell_(a.host), deleting_(deleting) { refresh(); }
+    // `importing`: IMPORT SCENE's chooser of scene files (.scn) instead of the projects.
+    ProjectTable(const BodyArgs& a, bool deleting, bool importing = false)
+        : shell_(a.host), deleting_(deleting), importing_(importing)
+    {
+        refresh();
+    }
     RectF bounds() const noexcept override { return {16, L::contentTop, 1248, L::contentH}; }
 
     void refresh()
     {
-        rows_ = projectSource(shell_).list(memory().sort);
+        rows_ = importing_ ? projectSource(shell_).scenePacks() : projectSource(shell_).list(memory().sort);
         if (deleting_) // reference projects (INTERNAL / USB .prj) are read-only: never offered for deletion
             rows_.erase(std::remove_if(rows_.begin(), rows_.end(), [](const ProjectEntry& r) { return r.foreign; }),
                         rows_.end());
@@ -373,9 +393,10 @@ public:
         const auto& p = ctx.palette;
         projectSource(shell_).poll(); // a running load's progress → its Progress popup
         const bool byName = memory().sort == ProjectSort::Name;
-        summary_.format("%d project%s \xC2\xB7 sorted by %s \xE2\x8C\x84", static_cast<int>(rows_.size()),
-                        rows_.size() == 1 ? "" : "s", byName ? "name" : "date");
-        panelTitle(dl, ctx, deleting_ ? "DELETE PROJECT" : "OPEN PROJECT", summary_.view());
+        summary_.format("%d %s%s \xC2\xB7 sorted by %s \xE2\x8C\x84", static_cast<int>(rows_.size()),
+                        importing_ ? "scene file" : "project", rows_.size() == 1 ? "" : "s", byName ? "name" : "date");
+        panelTitle(dl, ctx, importing_ ? "IMPORT SCENE" : (deleting_ ? "DELETE PROJECT" : "OPEN PROJECT"),
+                   summary_.view());
         dl.fill({16, 200, 1248, 48}, p.surface3);
         dl.text(56, 224, Align::Left, TextStyleId::Caption, byName ? p.text1 : p.text2,
                 byName ? "NAME \xE2\x8C\x84" : "NAME");
@@ -386,8 +407,9 @@ public:
         if (rows_.empty())
         {
             dl.text(640, 400, Align::Centre, TextStyleId::Body, p.text3,
-                    deleting_ ? "No projects yet. CREATE NEW makes one."
-                              : "No projects here, on the internal disk or a USB stick. CREATE NEW makes one.");
+                    importing_ ? "No scene files yet. EXPORT SCENE makes one."
+                    : deleting_ ? "No projects yet. CREATE NEW makes one."
+                                : "No projects here, on the internal disk or a USB stick. CREATE NEW makes one.");
             return;
         }
         for (int i = first_; i < static_cast<int>(rows_.size()) && i < first_ + kVisible; ++i)
@@ -447,7 +469,7 @@ public:
         }
         if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
         {
-            if (shell_->state().shift)
+            if (shell_->state().shift && ! importing_)
                 actions(focus_);
             else
                 run(focus_);
@@ -512,16 +534,33 @@ private:
     {
         if (rows_.empty()) // a push on an empty list says so (it did nothing before)
         {
-            toast(*shell_, deleting_ ? "No project to delete" : "No project to open");
+            toast(*shell_, importing_ ? "No scene file to import"
+                           : deleting_ ? "No project to delete" : "No project to open");
             return;
         }
         if (i < 0 || i >= static_cast<int>(rows_.size()) || disabled(i))
             return;
         const auto entry = rows_[static_cast<std::size_t>(i)];
-        if (deleting_)
+        if (importing_)
+            askImport(entry);
+        else if (deleting_)
             askDelete(entry);
         else
             askOpen(entry);
+    }
+
+    // IMPORT SCENE: the file replaces the current scene (one undo step).
+    void askImport(const ProjectEntry& entry)
+    {
+        auto& shell = *shell_;
+        message(shell, glyph::Kind::Caution, "IMPORT SCENE",
+                {"Import " + entry.name + " into the current SCENE?", "It replaces the scene (UNDO brings it back)."},
+                {{"CANCEL", ButtonStyle::Plain}, {"IMPORT", ButtonStyle::Primary}}, -1,
+                [&shell, entry](int b)
+                {
+                    if (b == 1)
+                        projectSource(&shell).importScene(entry, [&shell](bool, std::string text) { toast(shell, text); });
+                });
     }
 
     void askOpen(const ProjectEntry& entry)
@@ -642,6 +681,7 @@ private:
 
     ScreenHost* shell_;
     bool deleting_;
+    bool importing_;
     std::vector<ProjectEntry> rows_;
     std::string current_;
     int focus_ = 0, first_ = 0;
@@ -656,7 +696,7 @@ std::unique_ptr<Widget> makeProjectList(const ScreenSpec&, const BodyArgs& a)
 }
 std::unique_ptr<Widget> makeProjectTable(const ScreenSpec& s, const BodyArgs& a)
 {
-    return std::make_unique<ProjectTable>(a, s.id == "project.delete");
+    return std::make_unique<ProjectTable>(a, s.id == "project.delete", s.id == "project.importScene");
 }
 } // namespace
 
@@ -688,6 +728,14 @@ void registerProject(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "ProjectTable",
                             .strip = {"DELETE PROJECT", {}, 0}});
+    screens.add(ScreenSpec {.id = "project.importScene",
+                            .title = "IMPORT SCENE",
+                            .parent = "project",
+                            .body = BodyTemplate::Full,
+                            .contextBar = ContextBarKind::Menu,
+                            .rail = {},
+                            .bodyComponent = "ProjectTable",
+                            .strip = {"IMPORT SCENE", {}, 0}});
     // RENDER AUDIO (project.renderAudio): gui/screens/render/RenderScreen.cpp.
 }
 } // namespace gui::screens

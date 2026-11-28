@@ -67,6 +67,20 @@ public:
         (void) name;
         done(false, "SAVE AS PACKAGE is not available yet");
     }
+    // EXPORT SCENE / IMPORT SCENE (the PROJECT menu): the current scene as a stock .scn named `name`; the scene files
+    // IMPORT SCENE offers; one of them into the current scene (it replaces it). `done` gets the message to show.
+    virtual std::string sceneExportName() const { return "SCENE 1"; }
+    virtual void exportScene(const std::string& name, std::function<void(bool ok, std::string message)> done)
+    {
+        (void) name;
+        done(false, "EXPORT SCENE is not available yet");
+    }
+    virtual std::vector<ProjectEntry> scenePacks() { return {}; }
+    virtual void importScene(const ProjectEntry& entry, std::function<void(bool ok, std::string message)> done)
+    {
+        (void) entry;
+        done(false, "IMPORT SCENE is not available yet");
+    }
     virtual void cancel() {} // a running open (PRJ-051)
     // Once per frame while the screens show a job's Progress: forwards a polled progress to its callback.
     virtual void poll() {}

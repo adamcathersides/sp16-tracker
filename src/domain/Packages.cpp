@@ -1,10 +1,15 @@
 #include "domain/Packages.h"
 
 #include "base/os/File.h"
+#include "base/Limits.h"
+#include "domain/ModelSlots.h"
 #include "domain/Projects.h"
+#include "edit/Commands.h"
+#include "edit/SetValue.h"
 #include "services/interop/sp16/Exporter.h"
 #include "services/interop/sp16/StockPackage.h"
 
+#include <algorithm>
 #include <map>
 #include <system_error>
 
@@ -19,8 +24,10 @@ constexpr std::size_t kMaxSampleBytes = std::size_t {1} << 30;   // lint-ok: 1 G
 constexpr std::size_t kMaxSidecarBytes = sp::kMaxWavDatBytes;
 } // namespace
 
-base::Result<Saved> savePackage(const model::Project& project, std::string_view name, const fs::path& folder,
-                                const SampleFile& fileOf)
+namespace
+{
+base::Result<Saved> pack(const model::Project& project, int scene, std::string_view name, const fs::path& folder,
+                         std::string_view extension, const SampleFile& fileOf)
 {
     using R = base::Result<Saved>;
     if (const auto why = projects::validateName(name))
@@ -48,7 +55,7 @@ base::Result<Saved> savePackage(const model::Project& project, std::string_view 
     Saved out;
     out.lost = ex.value().report.count(sp::Severity::Lost);
     std::optional<base::Error> readError;
-    auto pack = sp::packTree(
+    auto packed = sp::packTree(
         ex.value().tree, name,
         [&](const std::string& url) -> std::optional<sp::PackSample> {
             const auto it = files.find(url);
@@ -71,17 +78,18 @@ base::Result<Saved> savePackage(const model::Project& project, std::string_view 
                     s.sidecar = std::move(d.value());
             ++out.samples;
             return s;
-        });
+        },
+        scene);
     if (readError)
         return *readError;
-    if (! pack)
-        return pack.error();
-    auto bytes = sp::writePackage(pack.value());
+    if (! packed)
+        return packed.error();
+    auto bytes = sp::writePackage(packed.value());
     if (! bytes)
         return bytes.error();
     std::error_code ec;
     fs::create_directories(folder, ec);
-    out.file = folder / (std::string(name) + std::string(sp::kPackageExtension));
+    out.file = folder / (std::string(name) + std::string(extension));
     const fs::path staging = out.file.string() + ".new";
     if (auto w = base::os::writeFileSynced(staging.string(), bytes.value()); ! w)
         return R::failure("Could not write the package", w.error().detail);
@@ -92,5 +100,43 @@ base::Result<Saved> savePackage(const model::Project& project, std::string_view 
         return R::failure("Could not write the package", ec.message());
     }
     return out;
+}
+} // namespace
+
+base::Result<Saved> savePackage(const model::Project& project, std::string_view name, const fs::path& folder,
+                                const SampleFile& fileOf)
+{
+    return pack(project, -1, name, folder, sp::kPackageExtension, fileOf);
+}
+
+base::Result<Saved> exportScene(const model::Project& project, int scene, std::string_view name, const fs::path& folder,
+                                const SampleFile& fileOf)
+{
+    if (scene < 0 || scene >= base::kScenes)
+        return base::Result<Saved>::failure("There is no such scene");
+    return pack(project, scene, name, folder, sp::kScenePackExtension, fileOf);
+}
+
+bool importScene(edit::CommandBus& bus, int scene, const model::Project& imported)
+{
+    if (scene < 0 || scene >= base::kScenes)
+        return false;
+    const auto& p = bus.project();
+    const auto& incoming = imported.scenes[0];
+    auto group = std::make_unique<edit::CommandGroup>("IMPORT SCENE");
+    auto pool = p.samples;
+    for (const auto& t : incoming.tracks)
+        if (! t.playback.sample.empty() && p.sample(t.playback.sample) == nullptr)
+            if (const auto* ref = imported.sample(t.playback.sample);
+                ref != nullptr && std::none_of(pool.begin(), pool.end(), [&](const auto& r) { return r.id == ref->id; }))
+                pool.push_back(*ref);
+    if (pool.size() != p.samples.size())
+        group->add(edit::makeSetValue("IMPORT SCENE", samplePoolValue(), std::move(pool), edit::Coalesce::No));
+    if (incoming == p.scenes[static_cast<std::size_t>(scene)] && group->empty())
+        return false;
+    group->add(edit::makeExchange("IMPORT SCENE", edit::sceneSlot(base::SceneIndex {scene}),
+                                  std::make_unique<model::Scene>(incoming)));
+    bus.execute(std::move(group));
+    return true;
 }
 } // namespace domain::packages

@@ -90,3 +90,37 @@ TEST_CASE("packages: SAVE AS PACKAGE writes a stock .tpkg the stock path opens a
     CHECK(base::os::readFile((imported / "kick (1).wav").string()).value() == payload(2000, 4));
     CHECK(fs::is_regular_file(imported / "kick.wav.dat"));
 }
+
+TEST_CASE("packages: EXPORT SCENE then IMPORT SCENE brings the scene and its samples into another scene")
+{
+    const auto lib = scratch("scene-lib");
+    const auto out = scratch("scene-out");
+    REQUIRE(base::os::writeFileSynced((lib / "loop.wav").string(), payload(5000, 7)));
+    auto p = model::newProject();
+    p->samples.push_back({"sha256:l", "$Lib/loop.wav", "loop.wav", {}});
+    p->scenes[3].tracks[2].playback.sample = "sha256:l";
+    p->scenes[3].patterns[0].cells[2][4] = {model::Trig::Full, 100, 0, 0};
+    const auto fileOf = [&](const model::SampleRef& ref) -> std::optional<fs::path> { return lib / ref.path.substr(5); };
+
+    auto saved = domain::packages::exportScene(*p, 3, "Groove A", out, fileOf);
+    REQUIRE(saved);
+    CHECK(saved.value().file == out / "Groove A.scn");
+    CHECK(saved.value().samples == 1);
+    CHECK_FALSE(domain::packages::exportScene(*p, 99, "x", out, fileOf));
+
+    const auto disk = scratch("scene-disk");
+    auto im = sp::importScenePackageFile(saved.value().file, disk);
+    REQUIRE(im);
+    edit::CommandBus bus(model::newProject());
+    REQUIRE(domain::packages::importScene(bus, 7, *im.value().project));
+    const auto& q = bus.project();
+    CHECK(q.scenes[7].name == "Groove A");
+    CHECK(q.scenes[7].patterns[0].cells[2][4].trig == model::Trig::Full);
+    const auto* ref = q.sample(q.scenes[7].tracks[2].playback.sample);
+    REQUIRE(ref != nullptr);
+    CHECK(base::os::readFile(ref->path).value() == payload(5000, 7));
+    REQUIRE(bus.canUndo());
+    bus.undo();
+    CHECK(bus.project().scenes[7].name != "Groove A");
+    CHECK(bus.project().samples.empty());
+}

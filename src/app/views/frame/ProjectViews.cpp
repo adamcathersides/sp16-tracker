@@ -1,6 +1,7 @@
 // PROJECT / OPEN / DELETE (PRJ-001…061): the screens' ProjectSource over app::Document (the open document: open,
 // save, save as, create) and domain::projects (the projects folder: list, rename, duplicate, delete into the trash).
-// Every job finishes at once (the bundles open and save synchronously on the message thread); the screens handle
+// SAVE AS PACKAGE writes <name>.tpkg next to the bundles (domain/Packages); OPEN lists those packages too and imports
+// one as a new project (its samples into Samples/[Imported]/<name>/). Every job finishes at once (the bundles open and save synchronously on the message thread); the screens handle
 // completions that run inside the call. Without a document (tests, a tool) the "project" view is not registered and
 // the screens show their unavailable state.
 #include "app/Document.h"
@@ -9,9 +10,13 @@
 #include "app/views/frame/FrameParts.h"
 #include "domain/Packages.h"
 #include "domain/Projects.h"
+#include "gui/core/UiState.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "model/Project.h"
+#include "services/interop/sp16/StockPackage.h"
 #include "services/library/Locations.h"
+
+#include "base/Limits.h"
 
 #include <algorithm>
 #include <chrono>
@@ -24,6 +29,7 @@ namespace
 {
 namespace fs = std::filesystem;
 namespace pj = domain::projects;
+namespace sp = services::interop::sp16;
 using gui::screens::ProjectEntry;
 using gui::screens::ProjectSort;
 using gui::screens::SaveTarget;
@@ -36,7 +42,10 @@ std::int64_t nowSeconds()
 class DocumentProjects final : public gui::screens::ProjectSource
 {
 public:
-    DocumentProjects(Document& doc, SampleHost* samples) : doc_(doc), samples_(samples) {}
+    DocumentProjects(Document& doc, SampleHost* samples, AppContext& context)
+        : doc_(doc), samples_(samples), context_(context)
+    {
+    }
 
     std::vector<ProjectEntry> list(ProjectSort sort) override
     {
@@ -52,6 +61,11 @@ public:
             e.path = info.path.string();
             out.push_back(std::move(e));
         }
+        for (auto& pkg : packages(now)) // SAVE AS PACKAGE files: OPEN imports one as a new project
+            out.push_back(std::move(pkg));
+        if (sort == ProjectSort::Modified)
+            std::stable_sort(out.begin(), out.end(),
+                             [](const auto& a, const auto& b) { return a.modifiedKey > b.modifiedKey; });
         if (sort == ProjectSort::Name)
             std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
         return out; // pj::list: newest first
@@ -84,6 +98,8 @@ public:
     void open(const ProjectEntry& entry, std::function<void(float)> progress,
               std::function<void(bool, std::string, std::vector<std::string>)> done) override
     {
+        if (entry.foreign && fs::path(entry.path).extension() == sp::kPackageExtension)
+            return openPackage(entry, std::move(progress), std::move(done));
         const fs::path path = entry.path.empty() ? pj::bundleFor(doc_.projectsDir(), entry.name) : fs::path(entry.path);
         std::error_code ec;
         if (! fs::is_directory(path, ec))
@@ -123,10 +139,7 @@ public:
 
     void savePackage(const std::string& name, std::function<void(bool, std::string)> done) override
     {
-        services::library::SampleRoots roots;
-        if (samples_ != nullptr)
-            roots = samples_->tracks().roots();
-        roots.bundle = doc_.bundle();
+        const auto roots = sampleRoots();
         const auto r = domain::packages::savePackage(
             doc_.bus().project(), name, doc_.projectsDir(),
             [&roots](const model::SampleRef& ref) { return services::library::resolveSamplePath(ref.path, roots); });
@@ -137,6 +150,46 @@ public:
             text += " (" + std::to_string(r.value().missing) + " missing sample" + (r.value().missing > 1 ? "s" : "") +
                     " left out)";
         done(true, text);
+    }
+
+    std::string sceneExportName() const override
+    {
+        const auto& p = doc_.bus().project();
+        const int s = currentScene();
+        const auto& name = p.scenes[static_cast<std::size_t>(s)].name;
+        return name.empty() ? "SCENE " + std::to_string(s + 1) : name;
+    }
+    void exportScene(const std::string& name, std::function<void(bool, std::string)> done) override
+    {
+        const auto roots = sampleRoots();
+        const auto r = domain::packages::exportScene(
+            doc_.bus().project(), currentScene(), name, scenesDir(),
+            [&roots](const model::SampleRef& ref) { return services::library::resolveSamplePath(ref.path, roots); });
+        if (! r)
+            return done(false, r.error().message);
+        std::string text = "Saved " + r.value().file.filename().string();
+        if (r.value().missing > 0)
+            text += " (" + std::to_string(r.value().missing) + " missing sample" + (r.value().missing > 1 ? "s" : "") +
+                    " left out)";
+        done(true, text);
+    }
+    std::vector<ProjectEntry> scenePacks() override
+    {
+        auto out = filesIn(scenesDir(), sp::kScenePackExtension, nowSeconds());
+        for (auto& e : out)
+            e.scenes = 1;
+        std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.modifiedKey > b.modifiedKey; });
+        return out;
+    }
+    void importScene(const ProjectEntry& entry, std::function<void(bool, std::string)> done) override
+    {
+        auto im = sp::importScenePackageFile(entry.path, dataRoot());
+        if (! im)
+            return done(false, im.error().message);
+        const int scene = currentScene();
+        if (! domain::packages::importScene(doc_.bus(), scene, *im.value().project))
+            return done(true, "SCENE " + std::to_string(scene + 1) + " already holds " + entry.name);
+        done(true, "Imported " + im.value().folder + " into SCENE " + std::to_string(scene + 1));
     }
 
     bool remove(const ProjectEntry& entry, std::string& error) override
@@ -168,6 +221,81 @@ public:
     std::uint32_t revision() const override { return revision_; }
 
 private:
+    // The .tpkg files in the projects folder (manual A p.74: packages are listed with the projects).
+    std::vector<ProjectEntry> packages(std::int64_t now) const
+    {
+        return filesIn(doc_.projectsDir(), sp::kPackageExtension, now);
+    }
+    // <data>: $Lib, where Samples/ is (the stock disk layout: Samples/[Imported]/… for packages and scene files).
+    fs::path dataRoot() const
+    {
+        const auto roots = sampleRoots();
+        return roots.library.empty() ? doc_.projectsDir().parent_path() : roots.library;
+    }
+    fs::path scenesDir() const { return doc_.projectsDir().parent_path() / "Scenes"; } // the unit's Scenes folder
+    services::library::SampleRoots sampleRoots() const
+    {
+        services::library::SampleRoots roots;
+        if (samples_ != nullptr)
+            roots = samples_->tracks().roots();
+        roots.bundle = doc_.bundle();
+        return roots;
+    }
+    // The files `folder` holds with `extension` as reference entries (never written by the screens).
+    static std::vector<ProjectEntry> filesIn(const fs::path& folder, std::string_view extension, std::int64_t now)
+    {
+        std::vector<ProjectEntry> out;
+        std::error_code ec;
+        for (fs::directory_iterator it(folder, ec), end; ! ec && it != end; it.increment(ec))
+        {
+            const auto& p = it->path();
+            if (p.extension() != extension || ! it->is_regular_file(ec) || p.filename().string()[0] == '.')
+                continue;
+            ProjectEntry e;
+            e.name = p.stem().string();
+            const auto when = fs::last_write_time(p, ec);
+            e.modifiedKey = ec ? 0
+                               : std::chrono::duration_cast<std::chrono::seconds>(
+                                     std::chrono::file_clock::to_sys(when).time_since_epoch())
+                                     .count();
+            e.modified = pj::modifiedText(e.modifiedKey, now);
+            e.path = p.string();
+            e.foreign = true; // imported as a new project, never written
+            e.location = p.filename().string();
+            out.push_back(std::move(e));
+        }
+        return out;
+    }
+
+    // OPEN of a package: its samples to <data>/Samples/[Imported]/<name>/, its project into a new bundle
+    // ("<name>", "<name> 2", … when taken), which then opens.
+    void openPackage(const ProjectEntry& entry, std::function<void(float)> progress,
+                     std::function<void(bool, std::string, std::vector<std::string>)> done)
+    {
+        if (progress)
+            progress(0.0f);
+        const fs::path disk = dataRoot();
+        std::string name = entry.name;
+        std::error_code ec;
+        for (int n = 2; fs::exists(pj::bundleFor(doc_.projectsDir(), name), ec); ++n)
+            name = entry.name + " " + std::to_string(n);
+        const auto bundle = pj::bundleFor(doc_.projectsDir(), name);
+        auto im = sp::openPackageFile(entry.path, disk, bundle);
+        if (! im)
+        {
+            if (progress)
+                progress(1.0f);
+            return done(false, im.error().message, {});
+        }
+        const auto r = doc_.open(bundle);
+        if (progress)
+            progress(1.0f);
+        ++revision_;
+        if (! r)
+            return done(false, r.error().message, {});
+        done(true, {}, missingSamples());
+    }
+
     fs::path pathOf(const ProjectEntry& e) const
     {
         return e.path.empty() ? pj::bundleFor(doc_.projectsDir(), e.name) : fs::path(e.path);
@@ -195,8 +323,17 @@ private:
         return missing;
     }
 
+    // The scene the screens show (the context bar's), else the project's stored one.
+    int currentScene() const
+    {
+        if (const auto* st = context_.state())
+            return (st->scene - 1) & (base::kScenes - 1);
+        return std::clamp(doc_.bus().project().settings.currentScene, 0, base::kScenes - 1);
+    }
+
     Document& doc_;
     SampleHost* samples_;
+    AppContext& context_;
     std::uint32_t revision_ = 1;
 };
 
@@ -212,7 +349,7 @@ void registerProjectViews(UiRouter& router, AppContext& context)
     if (context.document == nullptr)
         return;
     auto state = std::make_shared<ProjectState>();
-    state->source = std::make_unique<DocumentProjects>(*context.document, context.samples);
+    state->source = std::make_unique<DocumentProjects>(*context.document, context.samples, context);
     state->view.source = state->source.get();
     router.addView("project", [state] { return static_cast<const void*>(&state->view); });
 }
