@@ -1,5 +1,5 @@
-// MIXER against v1's frame (tests/snapshot/v1/mixer_output.dl): the 16 ChannelStrips, the SEND / MASTER bus pair, the narrow
-// (OUTPUT SETTING) the output-variant strips, the HP / MASTER bus pair, the routing rail and strip, opened from HOME.
+// OUTPUT SETTING against v1's frame (tests/snapshot/v1/mixer_output.dl): the output-variant ChannelStrips, the HP /
+// MASTER bus pair, the routing rail and strip, opened from HOME.
 #include "snapshot/Fixture.h"
 
 #include <catch_amalgamated.hpp>

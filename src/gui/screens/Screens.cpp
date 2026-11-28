@@ -9,6 +9,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerOutput(screens, bodies);
     registerAfs(screens, bodies);
     registerArranger(screens, bodies);
+    registerProject(screens, bodies);
 }
 
 void registerPopups(PopupRegistry& popups)
