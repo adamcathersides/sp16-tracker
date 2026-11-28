@@ -1,12 +1,14 @@
 #include "audio/DeviceManager.h"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace audio
 {
 DeviceManager::DeviceManager(hal::AudioSystem& system, bridge::BridgeSet& master, Clock clock)
     : system_(system), master_set_(master), clock_(std::move(clock))
 {
+    startNs_ = clock_();
 }
 
 DeviceManager::~DeviceManager()
@@ -70,7 +72,9 @@ void DeviceManager::reconcile(std::int64_t now)
         if (! was)
         {
             e.state = DeviceState::Present;
-            e.failedRate = 0.0;
+            e.failedRate = e.lastFailedRate = 0.0;
+            e.presentSinceNs = now;
+            e.restarts = 0;
             events_.push_back({DeviceEvent::Kind::Connected, e.info.id, {}});
         }
     }
@@ -103,8 +107,9 @@ void DeviceManager::tryOpen(Entry& e, std::int64_t now)
     auto opened = system_.open(endpoint->request);
     if (! opened)
     {
-        e.failedRate = endpoint->request.rate;
-        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, opened.error().message});
+        failedAt(e, endpoint->request.rate);
+        events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id,
+                           opened.error().message + " (" + opened.error().detail + ")"});
         e.state = DeviceState::Present;
         return;
     }
@@ -128,7 +133,7 @@ void DeviceManager::tryOpen(Entry& e, std::int64_t now)
     e.bridge->setRoute(routeOf(e));
     if (auto started = e.device->start(*e.bridge); ! started)
     {
-        e.failedRate = endpoint->request.rate;
+        failedAt(e, endpoint->request.rate);
         events_.push_back({DeviceEvent::Kind::OpenFailed, e.info.id, started.error().message});
         e.device.reset();
         e.bridge.reset();
@@ -144,17 +149,62 @@ void DeviceManager::tryOpen(Entry& e, std::int64_t now)
         e.state = DeviceState::Present;
         return;
     }
-    e.failedRate = 0.0;
+    e.failedRate = e.lastFailedRate = 0.0;
     e.detached = false;
     e.state = DeviceState::Running;
-    events_.push_back({DeviceEvent::Kind::Running, e.info.id, {}});
+    e.openedNs = e.progressNs = now;
+    e.periodsSeen = 0;
+    e.worked = false;
+    char text[96];
+    std::snprintf(text, sizeof text, "%.0f Hz, %d x %d frames, in %d, out %d", f.rate, f.periodFrames, f.periods,
+                  f.inputChannels, f.outputChannels);
+    events_.push_back({DeviceEvent::Kind::Running, e.info.id, text});
+}
+
+void DeviceManager::failedAt(Entry& e, double rate)
+{
+    // Twice in a row at one rate: the device refuses it, try another next time. Once: it may not have been ready.
+    e.failedRate = rate == e.lastFailedRate ? rate : 0.0;
+    e.lastFailedRate = rate;
+}
+
+void DeviceManager::watch(Entry& e, std::int64_t now)
+{
+    const auto st = e.bridge->stats();
+    if (st.devicePeriods != e.periodsSeen)
+    {
+        e.periodsSeen = st.devicePeriods;
+        e.progressNs = now;
+    }
+    const bool capture = e.device->format().inputChannels > 0;
+    if (! e.worked && e.periodsSeen > 0 && (! capture || (st.heardSignal && st.state == bridge::BridgeState::Running)))
+    {
+        e.worked = true;
+        e.restarts = 0;
+    }
+    if (e.restarts >= kMaxRestarts)
+        return;
+    const char* why = nullptr;
+    if (now - e.progressNs > kStallNs)
+        why = "the device does not stream";
+    else if (! e.worked && capture && ! st.heardSignal && now - e.openedNs > kSilentNs)
+        why = "its inputs deliver nothing";
+    else if (! e.worked && now - e.openedNs > kNoStartNs)
+        why = "it did not start";
+    if (why == nullptr)
+        return;
+    ++e.restarts;
+    events_.push_back({DeviceEvent::Kind::Restarting, e.info.id, why});
+    e.bridge->requestStop();
+    e.state = DeviceState::Retiring;
 }
 
 void DeviceManager::beginRetire(Entry& e)
 {
     if (e.bridge == nullptr || e.detached)
         return;
-    ppm_[e.info.id] = e.bridge->stats().ppm;
+    if (e.worked) // the seed of a re-plug: only from a bridge that ran
+        ppm_[e.info.id] = e.bridge->stats().ppm;
     master_set_.detach(e.bridge.get());
     e.detached = true;
     e.detachedAt = master_set_.masterPeriods();
@@ -186,7 +236,8 @@ void DeviceManager::poll()
             case DeviceState::Absent: break;
             case DeviceState::Present:
             case DeviceState::Opening:
-                if (e.present && wanted(id))
+                // Settle: not while the app (at boot, a bus-powered interface too) or a just-plugged device starts.
+                if (e.present && wanted(id) && now - startNs_ >= kStartupNs && now - e.presentSinceNs >= kSettleNs)
                     tryOpen(e, now);
                 break;
             case DeviceState::Running:
@@ -202,6 +253,8 @@ void DeviceManager::poll()
                     e.bridge->requestStop();
                     e.state = DeviceState::Retiring;
                 }
+                else
+                    watch(e, now);
                 break;
             case DeviceState::Lost:
             case DeviceState::Retiring:

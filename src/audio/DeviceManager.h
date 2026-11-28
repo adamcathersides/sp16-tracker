@@ -2,10 +2,17 @@
 //
 //   per device   Absent → Present → Opening → Running → Lost → Retiring → (Absent)
 //   reconcile    on every hal::AudioSystem change (changeCount) and every 2 s: list() → present / absent
-//   open         a wanted, present device: chooseEndpoint (rate first, one rate per attempt; a rate that failed is
-//                skipped on the next attempt), open, SecondaryBridge (seeded with the device's stored ppm), routing
-//                from the RoutingMatrix, start; then the bridge is published to the master's BridgeSet. Never more
-//                than one reconfiguration of the same device per 4 s (the AudioFuse needs that between rate changes).
+//   open         a wanted, present device: chooseEndpoint (rate first, one rate per attempt; a rate that failed twice
+//                in a row is skipped on the next attempt: a first failure is often the device not being ready),
+//                open, SecondaryBridge (seeded with the device's stored ppm), routing from the RoutingMatrix, start;
+//                then the bridge is published to the master's BridgeSet. Never more than one reconfiguration of the
+//                same device per 4 s (the AudioFuse needs that between rate changes).
+//   settle       nothing opens in the manager's first 3 s (at boot the app and a bus-powered interface are both
+//                still starting) nor in a device's first 2 s present (a plug-in is still enumerating).
+//   watchdog     a running device is closed and opened again (as a manual INTERNAL → interface switch would) when
+//                its thread runs no period for 2.5 s, or before it ever worked: its capture is still digital zero
+//                after 3 s (a device opened before it was ready streams zeros and plays nothing), or its bridge has
+//                not started after 8 s. At most twice in a row; a device that worked starts the count again.
 //   lost         the device's lost() (or the bridge's stopped()): the bridge fades its inputs out on its own; the
 //                manager takes it out of the BridgeSet, waits two master periods (the master may still be inside it),
 //                then closes the PCM and frees the bridge (Retiring). The device's DRIFT is kept as the seed for a
@@ -56,10 +63,11 @@ struct DeviceEvent
         Disconnected,
         Running,
         OpenFailed,
+        Restarting, // the watchdog closes the device to open it again (message: why)
     };
     Kind kind = Kind::Connected;
     std::string device;
-    std::string message; // OpenFailed: the reason
+    std::string message; // OpenFailed / Restarting: the reason; Running: the format opened
 };
 
 struct DeviceStatus
@@ -102,6 +110,12 @@ public:
 
     static constexpr std::int64_t kHoldOffNs = 4'000'000'000;
     static constexpr std::int64_t kReconcileNs = 2'000'000'000;
+    static constexpr std::int64_t kStartupNs = 3'000'000'000;    // settle: from the manager's start
+    static constexpr std::int64_t kSettleNs = 2'000'000'000;     // settle: from a device's arrival
+    static constexpr std::int64_t kStallNs = 2'500'000'000;      // watchdog: no device period
+    static constexpr std::int64_t kSilentNs = 3'000'000'000;     // watchdog: capture still digital zero
+    static constexpr std::int64_t kNoStartNs = 8'000'000'000;    // watchdog: the bridge never started
+    static constexpr int kMaxRestarts = 2;
 
 private:
     struct Entry
@@ -111,7 +125,14 @@ private:
         bool present = false;
         std::int64_t lastAttemptNs = 0;
         bool attempted = false;
-        double failedRate = 0.0;
+        double failedRate = 0.0;     // skipped on the next attempt (failed twice in a row)
+        double lastFailedRate = 0.0; // the rate of the last failed attempt
+        std::int64_t presentSinceNs = 0;
+        // watchdog
+        std::int64_t openedNs = 0, progressNs = 0;
+        std::uint64_t periodsSeen = 0;
+        bool worked = false; // streamed, with signal on its inputs and its bridge running
+        int restarts = 0;
         std::unique_ptr<hal::AudioDevice> device;
         std::unique_ptr<bridge::SecondaryBridge> bridge;
         std::uint64_t detachedAt = 0; // master period when it left the BridgeSet
@@ -120,6 +141,8 @@ private:
 
     void reconcile(std::int64_t now);
     void tryOpen(Entry& e, std::int64_t now);
+    void failedAt(Entry& e, double rate);
+    void watch(Entry& e, std::int64_t now);
     void beginRetire(Entry& e);
     void finishRetire(Entry& e);
     bool wanted(const std::string& id) const;
@@ -140,5 +163,6 @@ private:
     std::uint64_t lastChange_ = ~std::uint64_t {0};
     std::int64_t lastReconcileNs_ = 0;
     bool reconciled_ = false;
+    std::int64_t startNs_ = 0;
 };
 } // namespace audio

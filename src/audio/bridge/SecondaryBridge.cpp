@@ -126,6 +126,8 @@ void SecondaryBridge::prepare(const BridgeConfig& config)
     overflowed_.store(false, std::memory_order_relaxed);
     playDrops_.store(0, std::memory_order_relaxed);
     overflows_.store(0, std::memory_order_relaxed);
+    devicePeriods_.store(0, std::memory_order_relaxed);
+    heardSignal_.store(false, std::memory_order_relaxed);
     drops_ = periods_ = 0;
     capFill_ = 0;
     capPrimedOnce_ = false;
@@ -147,6 +149,8 @@ BridgeStats SecondaryBridge::stats() const noexcept
     s.playDrops = playDrops_.load(std::memory_order_relaxed);
     s.overflows = overflows_.load(std::memory_order_relaxed);
     s.playFill = playFillPub_.load(std::memory_order_relaxed);
+    s.devicePeriods = devicePeriods_.load(std::memory_order_relaxed);
+    s.heardSignal = heardSignal_.load(std::memory_order_relaxed);
     return s;
 }
 
@@ -154,6 +158,16 @@ BridgeStats SecondaryBridge::stats() const noexcept
 
 void SecondaryBridge::process(const hal::AudioIO& io) noexcept
 {
+    devicePeriods_.fetch_add(1, std::memory_order_relaxed);
+    // Until the first non-zero sample: a device that streams but is not ready delivers digital zeros (seen with
+    // interfaces opened while they were still starting up); the device manager reopens it.
+    if (! heardSignal_.load(std::memory_order_relaxed))
+        for (const float* ch : io.inputs)
+            if (ch != nullptr && std::any_of(ch, ch + io.frames, [](float v) { return v != 0.0f; }))
+            {
+                heardSignal_.store(true, std::memory_order_relaxed);
+                break;
+            }
     deviceCapture(io);
     devicePlayback(io);
 }

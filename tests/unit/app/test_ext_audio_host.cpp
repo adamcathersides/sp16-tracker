@@ -137,6 +137,16 @@ struct Rig
             engine.process(io);
         }
     }
+    // Frames until the chosen interface runs (past the device manager's start-up and plug-in settle; at most 6 s).
+    void untilRunning()
+    {
+        for (int i = 0; i < 30; ++i)
+        {
+            if (const auto st = host->status(); st && st->state == audio::DeviceState::Running)
+                return;
+            step();
+        }
+    }
 };
 } // namespace
 
@@ -159,8 +169,7 @@ TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug
     CHECK_FALSE(r.host->select(2));
     CHECK(r.host->select(1));
     CHECK(r.settings.text("audio.interface") == "usb:AudioFuse|1c75:af02");
-    r.step();
-    r.step();
+    r.untilRunning();
     CHECK(r.sys.opens == 1);
     auto st = r.host->status();
     REQUIRE(st);
@@ -218,8 +227,7 @@ TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SA
     r.sys.plug();
     r.step();
     REQUIRE(r.host->select(1));
-    r.step();
-    r.step();
+    r.untilRunning();
     REQUIRE(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4"); // no THRU track: no input
     REQUIRE(router.command({"sampling.set", gui::screens::kSmpSource, model::input::kCodeUsbFirst + 3}));
     router.frame(r.nowMs);

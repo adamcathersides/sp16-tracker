@@ -203,6 +203,8 @@ private:
     std::atomic<bool> lost_ {false}, stopRequested_ {false}, overflowed_ {false};
     std::atomic<BridgeState> state_ {BridgeState::Idle};
     std::atomic<std::uint64_t> playDrops_ {0}, overflows_ {0};
+    std::atomic<std::uint64_t> devicePeriods_ {0}; // device thread → any: process() calls
+    std::atomic<bool> heardSignal_ {false};        // device thread → any: a non-zero capture sample came in
     std::atomic<int> playFillPub_ {0};
     std::atomic<int> playTargetPub_ {0}; // master → device thread (follows the learned burst)
     std::atomic<bool> playArmed_ {false}; // master → device thread: the burst is learned, playback may prime

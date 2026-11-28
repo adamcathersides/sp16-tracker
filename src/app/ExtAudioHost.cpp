@@ -198,10 +198,14 @@ void ExtAudioHost::frame(double nowMs)
         case audio::DeviceEvent::Kind::Disconnected: text = "Disconnected: " + e.device; break;
         case audio::DeviceEvent::Kind::Running: text = "Running: " + e.device; break;
         case audio::DeviceEvent::Kind::OpenFailed: text = "Could not open " + e.device + ": " + e.message; break;
+        case audio::DeviceEvent::Kind::Restarting: text = "Reopening " + e.device + ": " + e.message; break;
         }
-        APP_LOG_INFO("audio", "%s", text.c_str());
-        // Only the chosen interface concerns the user (the others are merely listed).
-        if (notice_ && e.device == wanted_)
+        if (e.kind == audio::DeviceEvent::Kind::Running && ! e.message.empty())
+            APP_LOG_INFO("audio", "%s (%s)", text.c_str(), e.message.c_str());
+        else
+            APP_LOG_INFO("audio", "%s", text.c_str());
+        // Only the chosen interface concerns the user (the others are merely listed); a reopen ends in Running.
+        if (notice_ && e.device == wanted_ && e.kind != audio::DeviceEvent::Kind::Restarting)
             notice_(text);
     }
 }
