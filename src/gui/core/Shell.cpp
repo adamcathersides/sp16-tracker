@@ -5,12 +5,22 @@
 #include "gui/core/Touch.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
+#include "gui/widgets/Dialog.h"
+#include "gui/widgets/GridPopup.h"
+#include "gui/widgets/ListPopup.h"
+#include "gui/widgets/Message.h"
 #include "gui/widgets/Meter.h"
+#include "gui/widgets/Modal.h"
+#include "gui/widgets/Progress.h"
+#include "gui/widgets/SettingPopup.h"
+#include "gui/widgets/Toast.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <memory>
+#include <string>
 
 namespace gui
 {
@@ -25,6 +35,7 @@ using hal::Control;
 constexpr std::string_view kMenuTargets[] = {"trackSetting", "mixer", "arranger", "utility"};
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
+constexpr int kMaxPopupDepth = 2; // UID-914 (a Message may stack above, errors only)
 
 // UI-102, UI-403: the screen an extension jump key opens; SHIFT gives the neighbouring fixed-area screen that has no
 // key of its own (SHIFT + ext.mixer = ARRANGER, SHIFT + ext.utility = TRACK SETTING). Empty = not a jump key.
@@ -66,19 +77,22 @@ std::string_view ParamSource::label(std::string_view key, std::uint16_t scope, c
 }
 
 Shell::Shell(ShellConfig cfg)
-    : screens_(required(cfg.screens)), bodies_(required(cfg.bodies)), values_(cfg.values),
+    : screens_(required(cfg.screens)), bodies_(required(cfg.bodies)), popups_(cfg.popups), values_(cfg.values),
       measure_(std::move(cfg.measure)), log_(std::move(cfg.log)), commands_(std::move(cfg.commands)), views_(std::move(cfg.views)), nav_(screens_)
 {
     nav_.setPresenter(this);
     rail_.reserve(L::railCompactMax);
     slideList_.reserve(2048, 16384);
+    stack_.reserve(4);
+    closing_.reserve(4);
     state_.tracks[0].hasContent = false;
     enterScreen(0);
 }
 
 Shell::~Shell()
 {
-    // A body may call back into the shell from its destructor (it unbinds its strip override): destroy it first.
+    // A body may call back into the shell from its destructor (it unbinds its strip override, which walks the popup
+    // stack): destroy it first, while every member it reaches is still alive.
     body_.reset();
     meter_.reset();
 }
@@ -133,6 +147,7 @@ void Shell::enterScreen(double nowMs)
         meter_ = std::make_unique<Meter>(rects.meter, s.meter, &state_, &feeds_);
     touchOwner_ = TouchOwner::None;
     dragColumn_ = -1;
+    closing_.clear();           // a fading popup may draw state of the screen it belonged to
     state_.bypassMode = false;  // the BYPASS mode ends with its screen (UI-221)
     state_.sceneLocked = false; // the next body says whether SCENE | PATTERN stays greyed
     state_.samplerRec = false;  // … and whether the status-row REC shows the sampler
@@ -179,6 +194,8 @@ void Shell::back()
 
 void Shell::home()
 {
+    if (const auto* top = topPopup(); top != nullptr && top->blocksHome())
+        return; // a blocking progress ignores HOME until done
     if (! popupOpen() && leaveGuard_ != nullptr && nav_.hasCurrent() && nav_.current().id != Navigator::kRoot &&
         ! leaveGuard_->mayLeave(Navigator::kRoot))
         return;
@@ -203,11 +220,9 @@ void Shell::bindStrip(const StripSpec* strip)
 
 void Shell::showToast(std::string_view text)
 {
-    toast_.text.set(text);
-    toast_.since = nowMs_;
-    toast_.shown = true;
-    changedSinceFrame_ = true;
-    log("TOAST %.*s", static_cast<int>(text.size()), text.data());
+    ToastRequest r;
+    r.text.assign(text);
+    showToast(std::move(r));
 }
 
 // --- strip binding ---------------------------------------------------------------------------------------------------
@@ -215,14 +230,32 @@ void Shell::resolveStrip()
 {
     if (! nav_.hasCurrent())
         return;
-    const void* source = stripOverride_ != nullptr ? static_cast<const void*>(stripOverride_)
-                                                   : static_cast<const void*>(&nav_.current());
+    const PopupWidget* top = nullptr;
+    for (auto it = stack_.rbegin(); it != stack_.rend() && top == nullptr; ++it)
+        if (! (*it)->closed && ! (*it)->bindings().empty())
+            top = it->get();
+    popupStrip_ = top != nullptr;
+    const void* source = top != nullptr              ? static_cast<const void*>(top)
+                         : stripOverride_ != nullptr ? static_cast<const void*>(stripOverride_)
+                                                     : static_cast<const void*>(&nav_.current());
     if (source == boundSource_)
         return;
     boundSource_ = source;
     bound_.fill(nullptr);
     boundKey_.fill({});
     touchedMs_.fill(-1e9);
+    if (top != nullptr) // the popup's own columns (UID-125); no tab
+    {
+        for (const auto& b : top->bindings())
+            if (b.column < base::kKnobs && values_ != nullptr)
+            {
+                boundKey_[b.column] = b.key;
+                bound_[b.column] = values_->spec(b.key);
+            }
+        groupMask_ = 0;
+        tab_.set({});
+        return;
+    }
     const auto& strip = stripOverride_ != nullptr ? *stripOverride_ : nav_.current().strip;
     for (std::size_t n = 0; n < bound_.size(); ++n)
     {
@@ -244,7 +277,7 @@ void Shell::turnEncoder(int n0, int detents, double nowMs)
     if (spec == nullptr || col.disabled || col.readOnly || detents == 0)
         return; // an empty or disabled column ignores its encoder (UI-002/003)
     const auto scope = state_.trackScope();
-    if (stripOwner_ != nullptr && stripOwner_->stripTurn(n0, *spec, detents, state_.shift))
+    if (stripOwner_ != nullptr && ! popupStrip_ && stripOwner_->stripTurn(n0, *spec, detents, state_.shift))
     {
         touchedMs_[n] = nowMs;
         strip_.lastTouchMs = nowMs;
@@ -315,7 +348,7 @@ void Shell::updateStripModel(double nowMs)
             c.disabled = true;
         c.touched = nowMs - touchedMs_[n] < timing::recentlyTouchedMs;
         c.fine = state_.shift;
-        if (stripOwner_ != nullptr)
+        if (stripOwner_ != nullptr && ! popupStrip_)
             stripOwner_->stripColumn(static_cast<int>(n), c);
     }
 }
@@ -410,6 +443,7 @@ void Shell::updateFrameModels(double nowMs)
 void Shell::frame(DrawList& dl, double nowMs)
 {
     nowMs_ = nowMs;
+    eraseClosedPopups();
     if (nav_.changes() != seenChanges_)
         enterScreen(nowMs);
     if (! nav_.hasCurrent())
@@ -461,8 +495,65 @@ void Shell::frame(DrawList& dl, double nowMs)
     // The frame regions never animate (UID-015: static chrome).
     statusRow_.build(dl, ctx);
     contextBar_.build(dl, ctx);
-    strip_.build(dl, ctx);
+    const bool covered = std::any_of(stack_.begin(), stack_.end(), [](const auto& p) { return p->coversStrip(); });
+    if (! covered)
+        strip_.build(dl, ctx);
+    buildPopups(dl, base, ctx, nowMs);
     changedSinceFrame_ = false;
+}
+
+void Shell::buildPopups(DrawList& dl, const tokens::Palette& base, UiContext& ctx, double nowMs)
+{
+    // A scrim under each modal level (a nested popup dims its parent with a second scrim, UID-914).
+    const double baseMs = state_.reduceMotion ? 0 : tk::motionBaseMs;
+    int level = 0;
+    for (const auto& p : stack_)
+    {
+        if (! p->modal() || ! p->visibleAt(nowMs))
+            continue;
+        const float e = theme::ease(theme::progress(nowMs, p->openedMs, baseMs));
+        draw::scrim(dl, theme::faded(base, e), L::canvas);
+        p->dx = level > 0 && p->kind() == PopupSpec::Kind::List ? L::nestedOffset : 0;
+        p->dy = L::popupRise * (1 - e) + p->dx;
+        const auto pal = e < 1 ? theme::faded(base, e) : base;
+        UiContext pctx {pal, measure_, nowMs, focus_};
+        p->build(dl, pctx);
+        ++level;
+    }
+    // Closing popups: the reverse of the open transition (fade + 8 lpx sink), scrim included.
+    for (auto& p : closing_)
+    {
+        const float e = 1 - theme::ease(theme::progress(nowMs, p->closedMs, baseMs));
+        if (e <= 0)
+            continue;
+        draw::scrim(dl, theme::faded(base, e), L::canvas);
+        p->dy = L::popupRise * (1 - e) + p->dx;
+        UiContext pctx {theme::faded(base, e), measure_, nowMs, focus_};
+        p->build(dl, pctx);
+    }
+    closing_.erase(std::remove_if(closing_.begin(), closing_.end(),
+                                  [&](const auto& p) { return nowMs - p->closedMs >= baseMs; }),
+                   closing_.end());
+    // Caution chips and the toast above the scrim (UID-916): at most two chips, then the newest plus "+n" (UID-909).
+    if (cautionCount_ > 0)
+    {
+        float right = L::notifyX1;
+        if (cautionCount_ > 2)
+        {
+            moreText_.format("+%d", static_cast<int>(cautionCount_ - 1));
+            right = Toast::drawCautionChip(dl, ctx, right, moreText_.view()) - tk::space[2];
+            Toast::drawCautionChip(dl, ctx, right, cautions_[cautionCount_ - 1].text);
+        }
+        else
+            for (std::size_t i = cautionCount_; i-- > 0;)
+                right = Toast::drawCautionChip(dl, ctx, right, cautions_[i].text) - tk::space[2];
+    }
+    if (toast_)
+    {
+        toast_->tick(nowMs, measure_);
+        if (! toast_->closed)
+            toast_->build(dl, ctx);
+    }
 }
 
 bool Shell::dirty(double nowMs) const
@@ -470,13 +561,22 @@ bool Shell::dirty(double nowMs) const
     if (changedSinceFrame_ || nowMs - screenSinceMs_ < tk::motionSlowMs + 20 || strip_.dirty(nowMs) ||
         statusRow_.dirty(nowMs) || state_.padMuteView != drawnPadMuteView_)
         return true;
-    return (body_ && body_->dirty(nowMs)) || (meter_ && meter_->dirty(nowMs));
+    if ((body_ && body_->dirty(nowMs)) || (meter_ && meter_->dirty(nowMs)) || (toast_ && ! toast_->closed))
+        return true;
+    for (const auto& p : stack_)
+        if (nowMs - p->openedMs < tk::motionBaseMs + timing::progressDelayMs + 20 || p->dirty(nowMs))
+            return true;
+    return ! closing_.empty();
 }
 
 // --- input -----------------------------------------------------------------------------------------------------------
 void Shell::interruptAnimations() noexcept
 {
     screenSinceMs_ = -1e9; // UID-065: input applies immediately and every running transition jumps to its end
+    closing_.clear();      // a close fade ends at once
+    for (auto& p : stack_)
+        if (p->kind() != PopupSpec::Kind::Message || p->visibleAt(nowMs_))
+            p->openedMs = std::min(p->openedMs, nowMs_ - tk::motionBaseMs);
 }
 
 bool Shell::railFocusable(int i) const noexcept
@@ -656,6 +756,11 @@ void Shell::handleTouch(const hal::ControlEvent& e, UiContext& ctx)
     touchY_ = y;
     touchDrags_ = 0;
     dragColumn_ = -1;
+    if (y < L::statusH && cautionCount_ > 0 && x >= L::notifyX0 && x < L::notifyX1)
+    {
+        showCautions();
+        return;
+    }
     if (y >= L::stripY)
     {
         touchOwner_ = TouchOwner::Strip;
@@ -737,6 +842,7 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
         return;
     changedSinceFrame_ = true;
     interruptAnimations();
+    eraseClosedPopups();
     auto ctx = context(theme::palette(state_.dark), nowMs_);
 
     if (e.control == Control::Shift && (e.kind == Kind::Press || e.kind == Kind::Release))
@@ -792,6 +898,11 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
                 selectTrack(n); // default pad mode: pads play and select (home.md)
             return;
         }
+        if (e.control == Control::Back && state_.shift && cautionCount_ > 0)
+        {
+            showCautions(); // SHIFT + BACK opens the CAUTIONS list (popups-and-feedback.md)
+            return;
+        }
         if (e.control == Control::Back)
         {
             log("INPUT back");
@@ -839,5 +950,340 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
             body_->handle(e, ctx);
         return;
     }
+}
+
+bool Shell::popupHandle(const hal::ControlEvent& e, UiContext& ctx)
+{
+    // The top popup first (UID-913: what it does not consume still reaches the screen).
+    if (toast_ && touch::isTouch(e) && toast_->handle(e, ctx))
+        return true;
+    auto* top = topPopup();
+    if (top == nullptr)
+        return false;
+    const bool encoder = hal::isKnob(e.control) && e.kind == Kind::Turn;
+    if (encoder && ! top->bindings().empty())
+    {
+        if (top->swallowsEncoders() && top->handle(e, ctx))
+            return true;
+        resolveStrip();
+        updateStripModel(nowMs_);
+        turnEncoder(hal::indexOf(e.control) - 1, e.value, nowMs_);
+        return true;
+    }
+    if (encoder || hal::isPad(e.control) || e.control == Control::Play || e.control == Control::Stop ||
+        e.control == Control::Rec)
+        return false; // performance controls and unbound encoders reach the screen behind
+    if (e.control == Control::Back && e.kind == Kind::Press)
+        log("INPUT back (popup)");
+    else if (e.control == Control::SelectorPush && e.kind == Kind::Press)
+        log("INPUT sel.push%s (popup)", state_.shift ? " shift" : "");
+    else if (e.control == Control::Selector && e.kind == Kind::Turn)
+        log("INPUT sel %+d (popup)", e.value);
+    top->handle(e, ctx);
+    eraseClosedPopups();
+    return true; // a modal popup takes every non-performance event
+}
+
+bool Shell::typeText(std::string_view utf8)
+{
+    if (auto* top = topPopup())
+        return top->text(utf8);
+    return false;
+}
+
+bool Shell::textKey(TextKey k)
+{
+    if (auto* top = topPopup())
+    {
+        const bool used = top->textKey(k);
+        eraseClosedPopups();
+        return used;
+    }
+    return false;
+}
+
+// --- popups ----------------------------------------------------------------------------------------------------------
+int Shell::popupDepth() const noexcept
+{
+    int n = 0;
+    for (const auto& p : stack_)
+        n += p->closed ? 0 : 1;
+    return n;
+}
+
+PopupWidget* Shell::topPopup() noexcept
+{
+    for (auto it = stack_.rbegin(); it != stack_.rend(); ++it)
+        if (! (*it)->closed)
+            return it->get();
+    return nullptr;
+}
+
+bool Shell::popupOpen() const
+{
+    return popupDepth() > 0;
+}
+
+void Shell::dismissTop()
+{
+    if (auto* top = topPopup())
+        top->cancel();
+    eraseClosedPopups();
+}
+
+void Shell::dismissAll()
+{
+    for (auto it = stack_.rbegin(); it != stack_.rend(); ++it)
+        if (! (*it)->closed && ! (*it)->blocksHome())
+            (*it)->cancel();
+    for (auto& p : stack_)
+        if (! p->blocksHome())
+            p->closed = true; // HOME closes without applying (UI-005)
+    eraseClosedPopups();
+}
+
+void Shell::eraseClosedPopups()
+{
+    const auto before = stack_.size();
+    // Closed popups fade out (motion.base, popups-and-feedback.md "open/close in base"); input ends the fade.
+    for (auto& p : stack_)
+        if (p->closed && p->modal() && p->visibleAt(nowMs_) && ! state_.reduceMotion && closing_.size() < 4)
+        {
+            p->closedMs = nowMs_;
+            closing_.push_back(std::move(p));
+        }
+    stack_.erase(std::remove_if(stack_.begin(), stack_.end(), [](const auto& p) { return p == nullptr || p->closed; }),
+                 stack_.end());
+    if (stack_.size() != before)
+    {
+        resolveStrip();
+        changedSinceFrame_ = true;
+    }
+    if (toast_ && toast_->closed)
+        toast_.reset();
+}
+
+PopupWidget* Shell::pushPopup(std::unique_ptr<PopupWidget> p)
+{
+    if (p == nullptr)
+        return nullptr;
+    if (popupDepth() >= kMaxPopupDepth && p->kind() != PopupSpec::Kind::Message)
+    {
+        log("POPUP refused: nesting depth %d", kMaxPopupDepth);
+        return nullptr;
+    }
+    p->openedMs = nowMs_;
+    p->state = &state_;
+    p->host = this;
+    auto* raw = p.get();
+    stack_.push_back(std::move(p));
+    resolveStrip();
+    changedSinceFrame_ = true;
+    return raw;
+}
+
+PopupWidget* Shell::showPopup(std::unique_ptr<PopupWidget> p)
+{
+    return pushPopup(std::move(p));
+}
+
+void Shell::showList(ListRequest r)
+{
+    pushPopup(std::make_unique<ListPopup>(std::move(r)));
+}
+void Shell::showSetting(SettingRequest r)
+{
+    pushPopup(std::make_unique<SettingPopup>(std::move(r)));
+}
+void Shell::showGrid(GridRequest r)
+{
+    pushPopup(std::make_unique<GridPopup>(std::move(r)));
+}
+void Shell::showMessage(MessageRequest r)
+{
+    pushPopup(std::make_unique<Message>(std::move(r)));
+}
+void Shell::showDialog(DialogRequest r)
+{
+    pushPopup(std::make_unique<Dialog>(std::move(r)));
+}
+
+Progress* Shell::showProgress(ProgressRequest r)
+{
+    return static_cast<Progress*>(pushPopup(std::make_unique<Progress>(std::move(r))));
+}
+
+Toast* Shell::showToast(ToastRequest r)
+{
+    log("TOAST %s", r.text.c_str()); // one trace line per toast (the live set's evidence of a result)
+    toast_ = std::make_unique<Toast>(std::move(r)); // a new toast replaces the current one
+    toast_->openedMs = nowMs_;
+    toast_->state = &state_;
+    changedSinceFrame_ = true;
+    return toast_.get();
+}
+
+void Shell::setCaution(std::string_view id, std::string_view text)
+{
+    clearCaution(id);
+    if (cautionCount_ == cautions_.size())
+    {
+        std::move(cautions_.begin() + 1, cautions_.end(), cautions_.begin());
+        --cautionCount_;
+    }
+    cautions_[cautionCount_++] = {id, text};
+    changedSinceFrame_ = true;
+}
+
+void Shell::clearCaution(std::string_view id)
+{
+    for (std::size_t i = 0; i < cautionCount_; ++i)
+        if (cautions_[i].id == id)
+        {
+            std::move(cautions_.begin() + static_cast<std::ptrdiff_t>(i) + 1,
+                      cautions_.begin() + static_cast<std::ptrdiff_t>(cautionCount_),
+                      cautions_.begin() + static_cast<std::ptrdiff_t>(i));
+            --cautionCount_;
+            changedSinceFrame_ = true;
+            return;
+        }
+}
+
+void Shell::showCautions()
+{
+    // CAUTIONS list: one row per cause, newest focused (UID-909); the actions per cause belong to the owners.
+    ListRequest r;
+    r.title = "CAUTIONS";
+    for (std::size_t i = 0; i < cautionCount_; ++i)
+        r.items.push_back({cautions_[i].text, {}, {}, static_cast<int>(i)});
+    r.current = static_cast<int>(cautionCount_) - 1;
+    showList(std::move(r));
+}
+
+void Shell::presentEnum(std::string_view key, std::uint16_t scope)
+{
+    const auto* p = values_ != nullptr ? values_->spec(key) : nullptr;
+    if (p == nullptr || p->kind != ColumnSpec::Kind::Enum)
+        return;
+    // The labels are the column's display text; the strings live in the choose callback (the popup's lifetime).
+    auto labels = std::make_shared<std::vector<std::string>>();
+    char buf[48];
+    const int count = static_cast<int>(std::lround(p->maxValue - p->minValue)) + 1;
+    for (int k = 0; k < count; ++k)
+    {
+        const int n = std::clamp(p->formatValue(p->minValue + static_cast<float>(k), buf, sizeof buf), 0,
+                                 static_cast<int>(sizeof buf) - 1);
+        labels->emplace_back(buf, static_cast<std::size_t>(n));
+    }
+    ListRequest req;
+    req.title = p->label;
+    for (int k = 0; k < count; ++k)
+        req.items.push_back({(*labels)[static_cast<std::size_t>(k)], {}, {}, k});
+    req.current = static_cast<int>(std::lround(values_->get(key, scope) - p->minValue));
+    req.onChoose = [this, p, key, scope, labels](int, const ListItem& it)
+    { values_->set(key, scope, p->minValue + static_cast<float>(it.value)); };
+    showList(std::move(req));
+}
+
+bool Shell::present(std::string_view id)
+{
+    const auto* spec = popups_ != nullptr ? popups_->find(id) : nullptr;
+    if (spec == nullptr)
+        return false;
+    log("POPUP %.*s", static_cast<int>(id.size()), id.data());
+    return presentSpec(*spec);
+}
+
+bool Shell::presentSpec(const PopupSpec& spec)
+{
+    // A feature's own popup widget for this id (SELECT FX's populated grid, the AS-1 lists).
+    if (spec.create != nullptr)
+        if (auto popup = spec.create(spec, *this))
+            return pushPopup(std::move(popup)) != nullptr;
+    const auto bindsKey = spec.list != nullptr ? spec.list->binds : std::string_view {};
+    const auto* bound = ! bindsKey.empty() && values_ != nullptr ? values_->spec(bindsKey) : nullptr;
+    const auto scope = state_.trackScope();
+    std::vector<ListItem> items;
+    if (spec.list != nullptr && spec.list->source != nullptr)
+        spec.list->source(spec.list->argument, items);
+    switch (spec.kind)
+    {
+    case PopupSpec::Kind::List:
+    {
+        ListRequest r;
+        r.title = spec.title;
+        r.items = std::move(items);
+        r.grouped = spec.list != nullptr && spec.list->grouped;
+        if (bound != nullptr)
+        {
+            const int v = static_cast<int>(std::lround(values_->get(bindsKey, scope)));
+            for (std::size_t i = 0; i < r.items.size(); ++i)
+                if (r.items[i].value == v)
+                    r.current = static_cast<int>(i);
+            r.onChoose = [this, bindsKey, scope](int, const ListItem& it)
+            { values_->set(bindsKey, scope, static_cast<float>(it.value)); };
+        }
+        showList(std::move(r));
+        return true;
+    }
+    case PopupSpec::Kind::Grid:
+    {
+        GridRequest r;
+        r.title = spec.title;
+        for (const auto& it : items)
+            r.items.push_back({it.label, it.icon, it.enabled});
+        if (bound != nullptr)
+        {
+            const int v = static_cast<int>(std::lround(values_->get(bindsKey, scope)));
+            for (std::size_t i = 0; i < items.size(); ++i)
+                if (items[i].value == v)
+                    r.current = static_cast<int>(i);
+            r.onChoose = [this, bindsKey, scope, items](int i)
+            {
+                if (i >= 0 && i < static_cast<int>(items.size()))
+                    values_->set(bindsKey, scope, static_cast<float>(items[static_cast<std::size_t>(i)].value));
+            };
+        }
+        showGrid(std::move(r));
+        return true;
+    }
+    case PopupSpec::Kind::Setting:
+    {
+        SettingRequest r; // a setting popup without its own factory has no rows (the features build theirs)
+        r.title = spec.title;
+        showSetting(std::move(r));
+        return true;
+    }
+    case PopupSpec::Kind::Modal:
+    {
+        std::unique_ptr<Widget> body;
+        if (const auto make = spec.bodyComponent.empty() ? nullptr : bodies_.find(spec.bodyComponent))
+            body = make(nav_.current(), BodyArgs {L::modalPanel, spec.id, this});
+        pushPopup(std::make_unique<Modal>(spec.title, std::move(body), spec.bindings));
+        return true;
+    }
+    case PopupSpec::Kind::Dialog:
+    {
+        DialogRequest r;
+        r.title.assign(spec.title);
+        showDialog(std::move(r));
+        return true;
+    }
+    case PopupSpec::Kind::Message:
+    {
+        MessageRequest r;
+        r.title.assign(spec.title);
+        showMessage(std::move(r));
+        return true;
+    }
+    case PopupSpec::Kind::Toast:
+    {
+        ToastRequest r;
+        r.text.assign(spec.title);
+        showToast(std::move(r));
+        return true;
+    }
+    }
+    return false;
 }
 } // namespace gui

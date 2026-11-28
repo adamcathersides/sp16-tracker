@@ -139,10 +139,12 @@ TEST_CASE("snapshot.utility: PITCH RANGE steps the ribbon's symmetric range", "[
     snapshot::ShellFixture fx;
     REQUIRE(fx.shell->open("utility"));
     fx.settle();
-    turn(fx, 2); // TOUCH STRIP SETTING (PITCH RANGE): no popup layer here, so inline
+    turn(fx, 2); // TOUCH STRIP SETTING (PITCH RANGE): its list popup opens on ±2
     push(fx);
+    CHECK(fx.shell->popupDepth() == 1);
     turn(fx, 2); // ±2 → ±4
     push(fx);
+    fx.settle();
     CHECK(fx.values.get("ribbon.pitchTop", 0) == 400);
     CHECK(fx.values.get("ribbon.pitchBottom", 0) == -400);
 }

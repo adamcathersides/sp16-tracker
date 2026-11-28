@@ -13,6 +13,10 @@ add_custom_command(
 
 # Screens: one directory per screen (gui/screens/<screen>/), registered by gui/screens/Screens.cpp.
 file(GLOB_RECURSE APP_GUI_SCREENS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/screens/*.cpp)
+# Widgets (gui/widgets/) and the feature popups (gui/popups/, registered by gui/screens/Screens.cpp registerPopups):
+# globbed so the screen lanes add files without touching this list.
+file(GLOB APP_GUI_WIDGETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/widgets/*.cpp)
+file(GLOB_RECURSE APP_GUI_POPUPS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/popups/*.cpp)
 
 app_module(gui
     SOURCES
@@ -27,19 +31,8 @@ app_module(gui
         core/Shell.cpp
         theme/Draw.cpp
         theme/Glyphs.cpp
-        widgets/Button.cpp
-        widgets/ContextBar.cpp
-        widgets/OptionSelector.cpp
-        widgets/Toggle.cpp
-        widgets/KnobStrip.cpp
-        widgets/ListRow.cpp
-        widgets/Meter.cpp
-        widgets/ParamColumn.cpp
-        widgets/RailItem.cpp
-        widgets/Scrollbar.cpp
-        widgets/StatusRow.cpp
-        widgets/StripPreview.cpp
-        widgets/TrackTile.cpp
+        ${APP_GUI_WIDGETS}
+        ${APP_GUI_POPUPS}
         ${APP_GUI_SCREENS}
     DEPS app::base app::hal app::params)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})

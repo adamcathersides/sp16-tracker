@@ -9,6 +9,7 @@
 #pragma once
 
 #include "gui/core/ColumnSpec.h"
+#include "gui/core/Popup.h"
 #include "gui/core/ScreenSpec.h"
 #include "gui/core/Widget.h"
 
@@ -21,6 +22,8 @@ namespace gui
 {
 struct UiState;
 class EngineFeeds;
+class Progress;
+class Toast;
 
 class ParamSource
 {
@@ -80,6 +83,26 @@ public:
     virtual const EngineFeeds& feeds() const = 0;
     virtual ParamSource& values() = 0;
     virtual const ScreenSpec& current() const = 0;
+
+    // Popups and feedback (v1 ShellApi; popups-and-feedback.md). open(id) also presents a registered popup. The
+    // defaults show nothing (a host without a popup stack); the Shell implements them.
+    virtual void showList(ListRequest) {}
+    virtual void showSetting(SettingRequest) {}
+    virtual void showGrid(GridRequest) {}
+    virtual void showMessage(MessageRequest) {}
+    virtual void showDialog(DialogRequest) {}
+    virtual Progress* showProgress(ProgressRequest) { return nullptr; } // valid until it closes (done() / cancel)
+    virtual Toast* showToast(ToastRequest) { return nullptr; }          // replaces the current toast
+    // Pushes a popup widget the screen built itself, with the scrim, strip rebinding and input routing of the
+    // built-in ones. Returns it (valid until it closes) or null when the nesting depth refuses it (UID-914).
+    virtual PopupWidget* showPopup(std::unique_ptr<PopupWidget> popup)
+    {
+        (void) popup;
+        return nullptr;
+    }
+    // Persistent caution chips in the status row (UI-299, UID-909): one per cause id; `text` must outlive it.
+    virtual void setCaution(std::string_view id, std::string_view text) { (void) id, (void) text; }
+    virtual void clearCaution(std::string_view id) { (void) id; }
 };
 
 struct BodyArgs

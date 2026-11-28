@@ -1,7 +1,9 @@
 // The screen catalogue (plan §12.2): every screen registers its descriptor and body factory here, explicitly (v1 used
-// static registrars; v2 forbids them). registerAll fills both registries with every screen of the application.
+// static registrars; v2 forbids them). registerAll fills both registries with every screen of the application;
+// registerPopups fills the popup registry with every popup a feature registers (ids ScreenHost::open presents).
 #pragma once
 
+#include "gui/core/PopupSpec.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/ScreenSpec.h"
 
@@ -11,6 +13,9 @@ void registerHome(ScreenRegistry&, BodyRegistry&);
 void registerUtility(ScreenRegistry&, BodyRegistry&);      // UTILITY and its list pages (utility/SettingsList.cpp)
 void registerControllers(ScreenRegistry&, BodyRegistry&);  // CONTROLLERS, KEYBOARD MAP (controllers/)
 void registerTouchStrip(ScreenRegistry&, BodyRegistry&);   // TOUCH STRIP SETTING (USER1 / USER2) (touchstrip/)
+void registerBpmQuantize(ScreenRegistry&, BodyRegistry&); // the BPM/QUANTIZE panel body
+void registerBpmQuantizePopup(PopupRegistry&);            // … and its Modal popup `bpmQuantize`
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
+void registerPopups(PopupRegistry&);
 } // namespace gui::screens

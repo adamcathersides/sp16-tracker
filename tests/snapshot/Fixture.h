@@ -101,6 +101,7 @@ struct ShellFixture
 {
     gui::ScreenRegistry screens;
     gui::BodyRegistry bodies;
+    gui::PopupRegistry popups;
     TableSource values;
     std::unique_ptr<gui::Shell> shell;
     gui::DrawList dl;
@@ -111,9 +112,11 @@ struct ShellFixture
     ShellFixture()
     {
         gui::screens::registerAll(screens, bodies);
+        gui::screens::registerPopups(popups);
         gui::ShellConfig cfg;
         cfg.screens = &screens;
         cfg.bodies = &bodies;
+        cfg.popups = &popups;
         cfg.values = &values;
         cfg.measure = &snapshot::measure;
         cfg.log = [this](const std::string& l) { log.push_back(l); };
@@ -125,6 +128,10 @@ struct ShellFixture
         homeTracks(shell->state());
         settle();
     }
+    // The shell first: a screen's teardown may still read the views, the values and the log.
+    ~ShellFixture() { shell.reset(); }
+    ShellFixture(const ShellFixture&) = delete;
+    ShellFixture& operator= (const ShellFixture&) = delete;
     gui::DrawList& settle(int frames = 2)
     {
         for (int i = 0; i < frames; ++i)

@@ -70,7 +70,9 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
 {
     values_.setFallback(&settings_);
     gui::screens::registerAll(screens_, bodies_);
+    gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;
+    cfg.popups = &popups_;
     cfg.screens = &screens_;
     cfg.bodies = &bodies_;
     cfg.values = &values_;

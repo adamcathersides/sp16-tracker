@@ -54,6 +54,7 @@ private:
     std::string atlasDir_;
     gui::ScreenRegistry screens_;
     gui::BodyRegistry bodies_;
+    gui::PopupRegistry popups_;
     int pattern_ = 0;
     SettingsValues settings_;
     ModelParamSource values_;
