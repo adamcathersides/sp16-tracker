@@ -53,6 +53,10 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     router_.attach(&sources_, &mixer_);
     router_.prepare();
     router_.setSlicePads(&slicePads_);
+    // Recording (PAD-005, SEQ-013): live hits reach the sequencer's recorder; its RecordedHit / ErasedStep events go
+    // out through the engine's event queue (domain::Recorder writes them into the pattern).
+    router_.setLiveHitSink(&sequencer_);
+    sequencer_.setEventSink(&events_);
     matrix_.prepare();
     lfos_.prepare(fs);
     modSink_.attach(&sources_, &mixer_);

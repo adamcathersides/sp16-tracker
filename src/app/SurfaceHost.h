@@ -2,16 +2,20 @@
 // shell. GuiHost hands it every control event (it decides what reaches the shell) and calls frame() once per UI frame:
 // the engine feed for the transport and the scene / pattern, the UTILITY settings it follows (PAD CURVE, PAD VELOCITY,
 // PAD MODE SELECT RESPONSE, PRE-COUNT, PAD/BUTTON BRIGHTNESS), the timed parts, the lamps on the platform's panel
-// (≤ 60 Hz) and the status row's REC / MUTE / SOLO state.
+// (≤ 60 Hz) and the status row's REC / MUTE / SOLO state. It drains the engine's event queue: the recording events go
+// to the domain's Recorder (one undo step per pass), every other event to `engineEvent` (the one consumer of the
+// queue: other areas hook in there).
 //
 // The shell port maps the surface's Destinations to screen ids and declares which controls a screen takes for itself
 // (kCaptures below: the capture masks of plan §12.2, kept here until ScreenSpec carries them). UI thread only.
 #pragma once
 
 #include "domain/Performer.h"
+#include "domain/Recorder.h"
 #include "surface/InputRouter.h"
 #include "surface/ShellPort.h"
 
+#include <functional>
 #include <memory>
 
 namespace edit
@@ -20,6 +24,7 @@ class CommandBus;
 }
 namespace engine
 {
+struct EngineEvent;
 struct UiFeed;
 }
 namespace gui
@@ -50,6 +55,10 @@ public:
 
     domain::Performer& performer() noexcept { return perf_; }
     surface::InputRouter& router() noexcept { return router_; }
+    domain::Recorder& recorder() noexcept { return recorder_; }
+
+    // The engine events that are not the recorder's (scene switches, MIDI, overloads …).
+    std::function<void(const engine::EngineEvent&)> engineEvent;
 
 private:
     class Port;
@@ -57,9 +66,11 @@ private:
     void paintLamps(double nowMs, const engine::UiFeed* feed);
 
     gui::Shell& shell_;
+    EngineHost* engine_;
     SettingsValues* settings_;
     hal::Platform* platform_;
     domain::Performer perf_;
+    domain::Recorder recorder_;
     std::unique_ptr<Port> port_;
     surface::InputRouter router_;
     double settingsReadMs_ = -1e12, lampsMs_ = -1e12;

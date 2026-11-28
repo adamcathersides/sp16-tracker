@@ -125,8 +125,8 @@ private:
 
 SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* engine, SettingsValues* settings,
                          hal::Platform* platform)
-    : shell_(shell), settings_(settings), platform_(platform),
-      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), port_(std::make_unique<Port>(shell, perf_, platform)),
+    : shell_(shell), engine_(engine), settings_(settings), platform_(platform),
+      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), recorder_(bus), port_(std::make_unique<Port>(shell, perf_, platform)),
       router_(perf_, *port_)
 {
     router_.log = [](const std::string& line) { APP_LOG_DEBUG("surface", "%s", line.c_str()); };
@@ -164,6 +164,14 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
     }
     if (feed != nullptr)
         perf_.observe(feed->playing, feed->scene, feed->pattern, feed->blocks);
+    if (engine_ != nullptr)
+    {
+        engine::EngineEvent ev;
+        while (engine_->engine().events().pop(ev))
+            if (! recorder_.onEvent(ev, perf_.currentScene(), perf_.currentPattern()) && engineEvent)
+                engineEvent(ev);
+    }
+    recorder_.update(perf_.recArmed(), perf_.transport() != domain::TransportState::Stopped);
     router_.frame(nowMs);
     // The status row: REC armed, the pads' MUTE / SOLO badge.
     auto& st = shell_.state();
