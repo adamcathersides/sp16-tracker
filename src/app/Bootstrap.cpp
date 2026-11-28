@@ -337,10 +337,11 @@ int run(hal::PlatformSettings settings)
     {
         PluginHost::Options o;
         o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
-        // <data>/Plugins first (PR #16's folder; on the unit the data folder is on the stick), then the CLAP paths.
-        if (! paths.data.empty())
+        // <shared>/Plugins first (named after no app: on the unit the stick's root under the boot menu, else
+        // /root/data; the desktop's data folder), then the CLAP paths.
+        if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
         {
-            const auto folder = std::filesystem::path(paths.data) / "Plugins";
+            const auto folder = std::filesystem::path(root) / "Plugins";
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             o.installFolder = folder.string();
