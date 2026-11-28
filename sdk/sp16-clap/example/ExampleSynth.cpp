@@ -96,7 +96,12 @@ void handleEvent(Plugin& s, const clap_event_header_t* e, const clap_output_even
             s.core.noteOff(n->note_id, n->key);
             break;
         }
-        case CLAP_EVENT_NOTE_CHOKE: s.core.allOff(); break;
+        case CLAP_EVENT_NOTE_CHOKE:
+        {
+            const auto* n = reinterpret_cast<const clap_event_note_t*>(e);
+            s.core.choke(n->note_id, n->key);
+            break;
+        }
         case CLAP_EVENT_MIDI:
         {
             const auto* m = reinterpret_cast<const clap_event_midi_t*>(e);
@@ -105,7 +110,9 @@ void handleEvent(Plugin& s, const clap_event_header_t* e, const clap_output_even
                 s.core.noteOn(-1, m->data[1], static_cast<float>(m->data[2]) / 127.0f);
             else if (st == 0x80 || st == 0x90)
                 s.core.noteOff(-1, m->data[1]);
-            else if (st == 0xb0 && (m->data[1] == 120 || m->data[1] == 123))
+            else if (st == 0xb0 && m->data[1] == 123) // All Notes Off: released
+                s.core.noteOff(-1, -1);
+            else if (st == 0xb0 && m->data[1] == 120) // All Sound Off: at once
                 s.core.allOff();
             break;
         }

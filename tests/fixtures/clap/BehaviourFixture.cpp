@@ -164,10 +164,14 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
         }
         case CLAP_EVENT_NOTE_OFF:
             ++gInfo.noteOffs;
+            gInfo.lastOffKey = reinterpret_cast<const clap_event_note_t*>(e)->key;
+            gInfo.lastOffNoteId = reinterpret_cast<const clap_event_note_t*>(e)->note_id;
             noteOff();
             break;
         case CLAP_EVENT_NOTE_CHOKE:
             ++gInfo.chokes;
+            gInfo.lastOffKey = reinterpret_cast<const clap_event_note_t*>(e)->key;
+            gInfo.lastOffNoteId = reinterpret_cast<const clap_event_note_t*>(e)->note_id;
             s.held = false;
             s.release = 0;
             break;

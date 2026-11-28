@@ -181,8 +181,17 @@ TEST_CASE("clap: notes in the plug-in's dialect (note-ports)", "[plugin][clap][n
         CHECK(fx.midiCcs == 0);
         CHECK(inst->droppedEvents() == 1);
         play(*inst, {plugintest::note(NK::Off, 0, 67, 0, 42), plugintest::note(NK::AllOff, 1, 60, 0, 0)});
-        CHECK(fx.noteOffs == 1);
+        CHECK(fx.noteOffs == 2); // the note's, then all notes off as a wildcard NOTE_OFF (tails ring)
+        CHECK(fx.lastOffKey == -1);
+        CHECK(fx.lastOffNoteId == -1);
+        CHECK(fx.chokes == 0);
+        play(*inst, {plugintest::note(NK::Choke, 0, 60, 0, 0)});
         CHECK(fx.chokes == 1);
+        CHECK(fx.lastOffNoteId == -1);
+        play(*inst, {plugintest::note(NK::On, 0, 62, 90, 77), plugintest::note(NK::Choke, 4, 62, 0, 77)});
+        CHECK(fx.chokes == 2);
+        CHECK(fx.lastOffNoteId == 77); // one note choked by its id
+        CHECK(fx.lastOffKey == 62);
     }
     SECTION("MIDI dialect: channel messages")
     {
@@ -201,7 +210,10 @@ TEST_CASE("clap: notes in the plug-in's dialect (note-ports)", "[plugin][clap][n
         CHECK(out.l[0] == Catch::Approx(0.5f * 100.0f / 127.0f));
         play(*inst, {plugintest::note(NK::Off, 0, 48, 0, 5), plugintest::note(NK::AllOff, 1, 60, 0, 0)});
         CHECK(fx.midiNoteOffs == 1);
-        CHECK(fx.midiCcs == 3); // all notes off: CC 123 + CC 120
+        CHECK(fx.midiCcs == 2); // all notes off: CC 123 (a release; CC 120 is for chokes)
+        CHECK(fx.lastMidiStatus == 0xb0);
+        play(*inst, {plugintest::note(NK::Choke, 0, 60, 0, 0)});
+        CHECK(fx.midiCcs == 3);
         CHECK(fx.noteOns == 0);
     }
     SECTION("both: notes in CLAP, channel messages in MIDI")

@@ -58,7 +58,8 @@ public:
         values_[p] = kParams[p].stepped ? std::round(v) : v;
     }
 
-    // noteId < 0: none (MIDI dialect); a note off with an id releases that note, otherwise the key's notes.
+    // noteId < 0: none (MIDI dialect). A note off with an id releases that note, otherwise the key's notes; key < 0
+    // too (a CLAP wildcard, MIDI All Notes Off): every note. choke() stops notes at once the same way.
     void noteOn(std::int32_t noteId, int key, float velocity)
     {
         Voice* pick = nullptr;
@@ -84,14 +85,19 @@ public:
     void noteOff(std::int32_t noteId, int key)
     {
         for (auto& v : voices_)
-            if (v.stage != Stage::Off && v.stage != Stage::Release && (noteId >= 0 ? v.id == noteId : v.key == key))
+            if (v.stage != Stage::Off && v.stage != Stage::Release && matches(v, noteId, key))
                 v.stage = Stage::Release;
     }
-    void allOff()
+    void choke(std::int32_t noteId, int key)
     {
         for (auto& v : voices_)
-            v.stage = Stage::Off;
+            if (v.stage != Stage::Off && matches(v, noteId, key))
+            {
+                v.stage = Stage::Off;
+                v.ended = true;
+            }
     }
+    void allOff() { choke(-1, -1); }
     bool active() const
     {
         for (const auto& v : voices_)
@@ -176,6 +182,10 @@ private:
         float inc[2] {0.0f, 0.0f};
         std::uint32_t age = 0;
     };
+    static bool matches(const Voice& v, std::int32_t noteId, int key)
+    {
+        return noteId >= 0 ? v.id == noteId : key < 0 || v.key == key;
+    }
     static float osc(int wave, float ph)
     {
         switch (wave)

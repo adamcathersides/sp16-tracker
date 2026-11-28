@@ -70,6 +70,11 @@ void Instance::pushNote(const engine::notes::NoteEvent& e) noexcept
         ++droppedNotes_;
         return;
     }
+    // A release of nothing: the plug-in sleeps (it stops only with no note held) and nothing is queued for it, so
+    // an Off / Choke / AllOff (a scene switch, transport stop) is not worth waking it for.
+    const bool release = e.kind == NoteKind::Off || e.kind == NoteKind::Choke || e.kind == NoteKind::AllOff;
+    if (release && held_ == 0 && events_.size() == 0 && ! processing_.load(std::memory_order_relaxed))
+        return;
     switch (e.kind)
     {
         case NoteKind::On:
@@ -79,6 +84,11 @@ void Instance::pushNote(const engine::notes::NoteEvent& e) noexcept
             break;
         case NoteKind::Off: heldOff(e.noteId); break;
         case NoteKind::Choke:
+            if (e.noteId > 0)
+                heldOff(e.noteId);
+            else
+                held_ = 0;
+            break;
         case NoteKind::AllOff: held_ = 0; break;
         default: break;
     }
