@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real-time lint (plan §2 rule 5, §7: real-time code never allocates, locks, blocks, logs or touches files).
 
-  tools/rt-lint.py [files...]     default: every file of the real-time modules (src/engine, src/dsp, src/fx) and of
-                                  base/rt (the hand-off primitives)
+  tools/rt-lint.py [files...]     default: every file of the real-time modules (src/engine, src/dsp, src/fx, the
+                                  secondary-device bridge src/audio/bridge) and of base/rt (the hand-off primitives)
 
 Flags, in code (comments and string literals are ignored): new, delete (not `= delete`), malloc/calloc/realloc/free,
 std::make_unique/make_shared, push_back/emplace_back/resize/insert/reserve, std::string (not std::string_view),
@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REALTIME_DIRS = ("src/engine/", "src/dsp/", "src/fx/", "src/base/rt/")
+REALTIME_DIRS = ("src/engine/", "src/dsp/", "src/fx/", "src/base/rt/", "src/audio/bridge/")
 EXCLUDED = ("src/base/rt/RealtimeContract.cpp",)  # the allocation hook itself
 RULES = [
     (re.compile(r"\bnew\b"), "operator new"),

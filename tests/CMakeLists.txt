@@ -48,6 +48,7 @@ app_unit_tests(dsp DEPS app::dsp)
 app_unit_tests(fx DEPS app::fx)
 app_unit_tests(engine DEPS app::engine)
 app_unit_tests(services DEPS app::services)
+app_unit_tests(audio DEPS app::audio)
 app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
 
