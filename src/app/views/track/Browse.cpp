@@ -1,7 +1,10 @@
 // BROWSE (browse/Commands.md, LIB-001…018): the library tree of the app's SampleLibrary flattened into view "browse",
 // the preview through the SampleHost's PreviewService (installed into the engine's preview voice), loads through
 // TrackSamples::loadFile and domain/SampleEdits (one undo step), unload. Listings are read synchronously
-// (SampleLibrary::listNow): a folder opens in the frame it is asked for.
+// (SampleLibrary::listNow): a folder opens in the frame it is asked for. FILTER TYPE = TEXT lists the hits of
+// SampleLibrary::searchNow over every location (LIB-014) for the command "browse.search.<text>" (the search dialog's
+// GO). The browse.* preferences are a parameter layer (no catalogue rows), so the screen, its strip and the SETTING
+// popup read and write the same values.
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
@@ -13,6 +16,7 @@
 #include "model/Project.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -37,6 +41,49 @@ enum Setting : int
     kPreviewVolume,
     kLoadTo
 };
+constexpr int kSettings = 6; // … LOAD TO, INFO (read-only)
+constexpr std::array<std::string_view, kSettings> kKeys = {
+    {"browse.filterType", "browse.sort", "browse.preview", "browse.previewVolume", "browse.loadTo", "browse.info"}};
+constexpr std::array<float, kSettings> kDefaults = {{0, 0, 1, 50, 0, 0}};
+constexpr std::string_view kFilterLabels[] = {"FOLDER", "TEXT"};
+constexpr std::string_view kSortLabels[] = {"A\xE2\x86\x92Z", "Z\xE2\x86\x92"
+                                                              "A"};
+constexpr std::string_view kOffOnLabels[] = {"OFF", "ON"};
+constexpr std::string_view kLoadToLabels[] = {"TRACK", "SLICES", "FOLDER \xE2\x86\x92 TRACKS"};
+
+template <std::size_t N> int formatLabel(const std::string_view (&labels)[N], float v, char* buf, int n) noexcept
+{
+    const auto i = static_cast<std::size_t>(std::clamp(static_cast<int>(std::lround(v)), 0, static_cast<int>(N) - 1));
+    return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "%.*s", static_cast<int>(labels[i].size()),
+                         labels[i].data());
+}
+int formatFilter(const void*, float v, char* buf, int n) noexcept { return formatLabel(kFilterLabels, v, buf, n); }
+int formatSort(const void*, float v, char* buf, int n) noexcept { return formatLabel(kSortLabels, v, buf, n); }
+int formatOffOn(const void*, float v, char* buf, int n) noexcept { return formatLabel(kOffOnLabels, v, buf, n); }
+int formatLoadTo(const void*, float v, char* buf, int n) noexcept { return formatLabel(kLoadToLabels, v, buf, n); }
+int formatInt(const void*, float v, char* buf, int n) noexcept
+{
+    return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "%d", static_cast<int>(std::lround(v)));
+}
+gui::ColumnSpec column(std::string_view label, gui::ColumnSpec::Kind kind, float hi,
+                       int (*format)(const void*, float, char*, int) noexcept)
+{
+    gui::ColumnSpec c;
+    c.label = label;
+    c.kind = kind;
+    c.minValue = 0;
+    c.maxValue = hi;
+    c.format = format;
+    return c;
+}
+const std::array<gui::ColumnSpec, kSettings> kColumns = {
+    {column("FILTER TYPE", gui::ColumnSpec::Kind::Enum, 1, &formatFilter),
+     column("SORT", gui::ColumnSpec::Kind::Enum, 1, &formatSort),
+     column("PREVIEW", gui::ColumnSpec::Kind::Bool, 1, &formatOffOn),
+     column("PREVIEW VOLUME", gui::ColumnSpec::Kind::Integer, 127, &formatInt),
+     column("LOAD TO", gui::ColumnSpec::Kind::Enum, 2, &formatLoadTo),
+     column("INFO", gui::ColumnSpec::Kind::Integer, 0, &formatInt)}};
+
 enum LoadTo : int
 {
     kToTrack,
@@ -68,6 +115,8 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
     // The load in flight: its row, scene and track (−1 = none).
     int loadingRow = -1, loadingScene = -1, loadingTrack = -1;
     int pendingLoads = 0;
+    std::array<float, kSettings> values = kDefaults;
+    std::string query, title; // FILTER TYPE = TEXT: the last search ("" = FOLDER)
 
     SampleHost* host() const noexcept { return sh.ctx.samples; }
     lib::SampleLibrary& library() const noexcept { return host()->library(); }
@@ -85,6 +134,28 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         n.readable = e.readable;
         n.seconds = e.rate > 0 && e.frames > 0 ? static_cast<float>(static_cast<double>(e.frames) / e.rate) : 0.0f;
         return n;
+    }
+
+    // FILTER TYPE = TEXT: the hits as one flat list (or the one message row).
+    void search(std::string_view text)
+    {
+        query = text;
+        nodes.clear();
+        focus = -1;
+        values[kFilterType] = 1;
+        for (const auto& e : library().searchNow(text))
+            if (! e.folder)
+                nodes.push_back(nodeOf(e, 0));
+        if (nodes.empty())
+        {
+            Node none;
+            none.name = "No samples match \"" + query + "\"";
+            none.message = true;
+            nodes.push_back(std::move(none));
+        }
+        title = "TEXT: \"" + query + "\"";
+        view.focusRow = 0;
+        ++view.focusSerial;
     }
 
     void roots()
@@ -209,8 +280,18 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
 
     void setting(int k, int v)
     {
+        if (k >= 0 && k < kSettings)
+            values[static_cast<std::size_t>(k)] = static_cast<float>(v);
         switch (k)
         {
+        case kFilterType:
+            if (v == 0 && ! query.empty()) // back to FOLDER: the tree again
+            {
+                query.clear();
+                title.clear();
+                roots();
+            }
+            break;
         case kSort:
             sort = v == 1 ? lib::SortOrder::ZToA : lib::SortOrder::AToZ;
             break;
@@ -334,7 +415,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         }
         view.rows = rows;
         view.info = info;
-        view.title = {};
+        view.title = title;
         view.freeSpace = freeSpace;
         view.assignedEmpty = assigned.empty();
         const auto& pv = host()->preview();
@@ -352,9 +433,56 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
 };
 } // namespace
 
+namespace
+{
+// The browse.* preferences as a parameter layer (project scope; the values live in the part).
+class BrowseKeys final : public gui::ParamSource
+{
+public:
+    explicit BrowseKeys(BrowsePart& p) noexcept : part_(p) {}
+    const gui::ColumnSpec* spec(std::string_view key) const override
+    {
+        const int k = index(key);
+        return k < 0 ? nullptr : &kColumns[static_cast<std::size_t>(k)];
+    }
+    float get(std::string_view key, std::uint16_t) const override
+    {
+        const int k = index(key);
+        return k < 0 ? 0.0f : part_.values[static_cast<std::size_t>(k)];
+    }
+    void set(std::string_view key, std::uint16_t, float value) override
+    {
+        const int k = index(key);
+        if (k >= 0 && k != kSettings - 1 && part_.host() != nullptr)
+            part_.setting(k, static_cast<int>(std::lround(kColumns[static_cast<std::size_t>(k)].clamp(value))));
+    }
+
+private:
+    static int index(std::string_view key) noexcept
+    {
+        for (int k = 0; k < kSettings; ++k)
+            if (kKeys[static_cast<std::size_t>(k)] == key)
+                return k;
+        return -1;
+    }
+    BrowsePart& part_;
+};
+
+struct BrowseHolder
+{
+    explicit BrowseHolder(Shared& sh) : part(std::make_shared<BrowsePart>(sh)), keys(*part) {}
+    std::shared_ptr<BrowsePart> part;
+    BrowseKeys keys;
+};
+} // namespace
+
 void registerBrowse(UiRouter& r, Shared& sh)
 {
-    auto part = std::make_shared<BrowsePart>(sh);
+    // The layer must outlive the router: the holder is kept alive by the router's own handlers.
+    auto holder = std::make_shared<BrowseHolder>(sh);
+    r.addValues(&holder->keys);
+    auto part = holder->part;
+    r.addFrame([holder](double) {});
     r.addView("browse", [part] { return static_cast<const void*>(part->fill()); });
     auto on = [&r, part](std::string_view id, auto fn) {
         r.addCommand(id, [part, fn](const gui::UiCommand& c) {
@@ -391,6 +519,17 @@ void registerBrowse(UiRouter& r, Shared& sh)
     });
     on("browse.setting", [](BrowsePart& p, const gui::UiCommand& c) {
         p.setting(c.a, c.b);
+        return true;
+    });
+    // The search dialog's GO: the text is the id's tail ("browse.search.kick"); empty = back to FOLDER.
+    on("browse.search.", [](BrowsePart& p, const gui::UiCommand& c) {
+        const auto text = c.id.substr(std::string_view("browse.search.").size());
+        if (text.empty())
+        {
+            p.setting(kFilterType, 0);
+            return true;
+        }
+        p.search(text);
         return true;
     });
 }

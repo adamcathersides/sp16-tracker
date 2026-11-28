@@ -451,3 +451,37 @@ TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; D
     CHECK(a.bus.project().scenes[0].tracks[3].playback.sample.empty());
     CHECK(a.cmd("live.screen", 0));
 }
+
+TEST_CASE("track area: BROWSE preferences are a parameter layer; TEXT search lists the hits", "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-search";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples" / "Drums");
+    writeWav(lib / "Samples" / "Drums" / "kick 01.wav", 441);
+    writeWav(lib / "Samples" / "Drums" / "snare.wav", 441);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+    auto& values = a.router.values();
+    REQUIRE(values.spec("browse.loadTo") != nullptr);
+    CHECK(values.get("browse.previewVolume", 0) == 50.0f);
+    values.set("browse.loadTo", 0, 1.0f);
+    CHECK(values.get("browse.loadTo", 0) == 1.0f);
+    char text[32];
+    CHECK(std::string_view(text, static_cast<std::size_t>(values.spec("browse.loadTo")->formatValue(1.0f, text, 32))) ==
+          "SLICES");
+
+    REQUIRE(a.cmd("browse.search.kick"));
+    const auto* v = a.view<gui::screens::BrowseView>("browse");
+    REQUIRE(v->rows.size() == 1);
+    CHECK(v->rows[0].name == "kick 01.wav");
+    CHECK(v->title == "TEXT: \"kick\"");
+    CHECK(values.get("browse.filterType", 0) == 1.0f);
+    REQUIRE(a.cmd("browse.search.zzz"));
+    v = a.view<gui::screens::BrowseView>("browse");
+    REQUIRE(v->rows.size() == 1);
+    CHECK(v->rows[0].kind == gui::TreeRowModel::Kind::Message);
+    values.set("browse.filterType", 0, 0.0f); // FOLDER: the tree again
+    v = a.view<gui::screens::BrowseView>("browse");
+    CHECK(v->title.empty());
+    CHECK(v->rows.size() == 1); // the library location
+}
