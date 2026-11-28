@@ -12,6 +12,7 @@ session refuses a REC or an arm (for example, no memory for the capture ring), i
 | `sampling.stop` | track | scene | | REC again: stop the take and keep it, or leave standby. Also sent when the screen closes during a take |
 | `sampling.drop` | track | scene | | the take's own pad again: the take is thrown away (standby or recording) and its part file deleted |
 | `sampling.discard` | track | scene | | sent by the `sampling.discard` popup's DISCARD: the unsaved take is thrown away and the replaced sample comes back (SMP-010) |
+| `sampling.keep` | track | scene | | sent by the `sampling.discard` popup's SAVE…: the take (already written to `Recordings/`) stays on the track and is no longer unsaved |
 | `sampling.set` | setting (`SamplingSetting`) | value | | a session value changed (SOURCE, REC THRESHOLD, REC LENGTH, REC QUANTIZE, live TRACK, REC LENGTH, LOOP AFTER REC, NUDGE, SAVE TO). These have no catalogue row; the session keeps them and mirrors them in `SamplingView::settings` |
 | `live.screen` | 1 open / 0 closed | | | LIVE SAMPLING opened or closed: `live.mode` (the live sampler listens) and the input monitor follow it |
 | `live.arm` | scene | track | | REC: arm the track; recording starts at the next pattern-quantize boundary (SMP-022) |

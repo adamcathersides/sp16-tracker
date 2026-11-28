@@ -380,6 +380,15 @@ void registerSampling(UiRouter& r, Shared& sh)
         return true;
     });
     r.addCommand("sampling.discard", [part](const gui::UiCommand& c) { return part->discard(c.a, c.b); });
+    // The leave question's SAVE…: the take is already in Recordings/ — it stays on the track, no longer unsaved.
+    r.addCommand("sampling.keep", [part](const gui::UiCommand& c) {
+        const int track = c.a & (base::kTracks - 1), scene = c.b & (base::kScenes - 1);
+        if (part->takeOf(scene, track) == nullptr)
+            return false;
+        std::erase_if(part->takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
+        part->sh.toast("Saved to Recordings/");
+        return true;
+    });
     r.addCommand("sampling.set", [part](const gui::UiCommand& c) {
         if (c.a < 0 || c.a >= gui::screens::kSamplingSettings)
             return false;

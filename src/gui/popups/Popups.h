@@ -10,4 +10,7 @@ namespace gui::popups
 void registerTrackPopups(PopupRegistry&); // track.type, track.midiChannel, midi.bankSelect / progChange, as1.*
 void registerFxSelect(PopupRegistry&);    // fx.select
 void registerPitchRange(PopupRegistry&);  // utility.touchStrip.pitchRange
+// scale.type, midi.scale.type, lfo.shape / setting / destination, env.setting, slice.grid, motion.addParameter,
+// browse.filterType / setting, sampling.discard
+void registerTrackScreenPopups(PopupRegistry&);
 } // namespace gui::popups
