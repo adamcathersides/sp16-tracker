@@ -1,6 +1,7 @@
 #include "app/GuiHost.h"
 
 #include "app/EngineHost.h"
+#include "app/SurfaceHost.h"
 #include "app/UiSync.h"
 #include "app/views/Areas.h"
 #include "base/Log.h"
@@ -97,6 +98,7 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     cfg.views = [this](std::string_view name) { return router_.view(name); };
     shell_ = std::make_unique<gui::Shell>(std::move(cfg));
     context_.host = shell_.get();
+    surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, &settings_, context_.platform);
     registerAreas(router_, context_);
 }
 
@@ -104,25 +106,7 @@ GuiHost::~GuiHost() = default;
 
 void GuiHost::control(const hal::ControlEvent& e, double nowMs)
 {
-    using Kind = hal::ControlEvent::Kind;
-    if (engine_ != nullptr)
-    {
-        auto& b = engine_->bridge();
-        if (hal::isPad(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
-        {
-            // Default pad mode (home.md): pad n plays track n of the current scene.
-            engine::notes::LiveNote n;
-            n.pad = static_cast<std::int8_t>(hal::indexOf(e.control) - 1);
-            n.track = static_cast<std::uint8_t>(n.pad);
-            n.velocity = e.kind == Kind::Press ? static_cast<std::uint8_t>(std::clamp<int>(e.value, 1, 127)) : 0;
-            b.postNote(n);
-        }
-        else if (e.kind == Kind::Press && e.control == hal::Control::Play)
-            b.transport(engine_->feed().playing ? engine::TransportCmd::Pause : engine::TransportCmd::Play);
-        else if (e.kind == Kind::Press && e.control == hal::Control::Stop)
-            b.transport(engine::TransportCmd::Stop);
-    }
-    shell_->dispatch(e, nowMs);
+    surface_->control(e, nowMs); // the physical UI decides what reaches the engine and the shell
 }
 
 void GuiHost::touch(const hal::TouchEvent& t, double nowMs)
@@ -179,9 +163,10 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     }
     fillUiState(state, bus_.project(), live ? &feed : nullptr);
     pattern_ = state.pattern - 1;
+    const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);
     const bool moving = live && feed.playing;
-    if (! shell_->dirty(nowMs) && ! moving && drawn_ > 0)
+    if (! shell_->dirty(nowMs) && ! moving && ! input && drawn_ > 0)
         return false;
     if (surface.backend() != hal::RenderBackend::Soft)
         return false; // GLES2: the GUI's GL backend is not ported yet (Bootstrap asks for soft)
