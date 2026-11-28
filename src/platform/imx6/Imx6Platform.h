@@ -4,7 +4,8 @@
 // core map with IRQ and kthread pinning, and the LCD (Vivante GLES2 or soft RGB565).
 //
 // Settings (besides those of Imx6AudioSystem, Imx6Display, Imx6Storage and Imx6Tuning): panel=0 (no panel link),
-// strip=0, power_key=high (the emulator's POWER bit reads 1 when pressed), brightness=<0…1> (default 1).
+// strip=0, power_key=high (the emulator's POWER bit reads 1 when pressed), brightness=<0…1> (the backlight at
+// start; default: the system's level).
 #pragma once
 
 #include "hal/Platform.h"

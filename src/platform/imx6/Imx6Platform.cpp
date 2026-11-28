@@ -36,11 +36,6 @@ std::unique_ptr<io::CdcStrip> makeStrip(const hal::PlatformSettings& s, const ba
                                           { (void) tuning.pinInputDriverThreads(map[base::threads::Role::Strip].cores); });
 }
 
-float brightnessOf(const hal::PlatformSettings& s)
-{
-    const auto text = shared::setting(s, "brightness", "1");
-    return std::clamp(static_cast<float>(std::strtod(text.c_str(), nullptr)), 0.0f, 1.0f);
-}
 } // namespace
 
 UnitTouch::UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string configDir)
@@ -93,8 +88,12 @@ void UnitTouch::setCalibration(const hal::TouchCalibration& c)
 Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings)
     : settings_(settings), map_(base::threads::unitThreadMap()), tuning_(settings), audio_(map_, settings),
       storage_(settings), display_(settings), panel_(makePanel(settings, map_, tuning_)),
-      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_, brightnessOf(settings)), touch_(panel_.get(), display_, storage_.paths().config)
+      strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), storage_, &display_),
+      touch_(panel_.get(), display_, storage_.paths().config)
 {
+    // brightness=<0…1>: the backlight at start; without it the system's level stays.
+    if (const auto b = shared::setting(settings, "brightness"); ! b.empty())
+        display_.setBacklight(static_cast<float>(std::strtod(b.c_str(), nullptr)));
 }
 
 Imx6Platform::~Imx6Platform()
