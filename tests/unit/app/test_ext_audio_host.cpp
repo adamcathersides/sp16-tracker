@@ -4,7 +4,10 @@
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
 #include "app/SettingsValues.h"
+#include "app/UiRouter.h"
+#include "app/views/Areas.h"
 #include "edit/CommandBus.h"
+#include "gui/screens/sampling/SamplingView.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
 
@@ -197,4 +200,33 @@ TEST_CASE("ExtAudioHost: the USB inputs the project's THRU tracks use")
     p.scenes[2].tracks[0].inputSource = model::input::kCodeUsbFirst + 3 * 4 + 2; // USB 10 (mono)
     p.scenes[1].tracks[0].inputSource = model::input::kCodeUsbFirst; // not a THRU track: ignored
     CHECK(app::ExtAudioHost::usbInputsOf(p) == ((1u << 2) | (1u << 3) | (1u << 9)));
+}
+
+TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SAMPLING, LIVE SAMPLING, INPUT BPM)")
+{
+    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeLine) == 0);
+    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeSpecial) == 0); // RESAMPLE
+    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeUsbFirst + 3) == 0b1100); // USB 3/4
+
+    Rig r;
+    app::AppContext context;
+    context.bus = &r.bus;
+    context.engine = &r.engine;
+    context.extAudio = r.host.get();
+    app::UiRouter router;
+    app::registerTrackArea(router, context);
+    r.sys.plug();
+    r.step();
+    REQUIRE(r.host->select(1));
+    r.step();
+    r.step();
+    REQUIRE(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4"); // no THRU track: no input
+    REQUIRE(router.command({"sampling.set", gui::screens::kSmpSource, model::input::kCodeUsbFirst + 3}));
+    router.frame(r.nowMs);
+    r.step();
+    CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4 \xC2\xB7 IN 3-4");
+    REQUIRE(router.command({"sampling.set", gui::screens::kSmpSource, model::input::kCodeLine}));
+    router.frame(r.nowMs);
+    r.step();
+    CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4");
 }

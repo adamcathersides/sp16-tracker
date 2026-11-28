@@ -149,18 +149,22 @@ std::string ExtAudioHost::routingText() const
     return out.empty() ? std::string("NONE") : out;
 }
 
+std::uint64_t ExtAudioHost::usbInputsOf(int inputCode) noexcept
+{
+    std::uint64_t mask = 0;
+    const auto c = model::input::decode(inputCode);
+    for (int u = c.usb ? c.usbFirst : 1; c.usb && u <= c.usbLast; ++u)
+        mask |= std::uint64_t {1} << (u - 1);
+    return mask;
+}
+
 std::uint64_t ExtAudioHost::usbInputsOf(const model::Project& p) noexcept
 {
     std::uint64_t mask = 0;
     for (const auto& scene : p.scenes)
         for (const auto& t : scene.tracks)
-        {
-            if (t.type != model::TrackType::Thru)
-                continue;
-            const auto c = model::input::decode(t.inputSource);
-            for (int u = c.usb ? c.usbFirst : 1; c.usb && u <= c.usbLast; ++u)
-                mask |= std::uint64_t {1} << (u - 1);
-        }
+            if (t.type == model::TrackType::Thru)
+                mask |= usbInputsOf(t.inputSource);
     return mask;
 }
 

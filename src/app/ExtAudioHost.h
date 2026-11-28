@@ -54,6 +54,7 @@ public:
     ~ExtAudioHost(); // takes the bridges out of the engine and closes the devices
 
     void setNotice(Notice n) { notice_ = std::move(n); }
+    // USB inputs routed besides the THRU tracks' (the sampler's SOURCE: SAMPLING, LIVE SAMPLING, AUDIO INPUT BPM).
     void setExtraInputs(std::uint64_t usbMask) noexcept { extra_ = usbMask; }
     void frame(double nowMs);
 
@@ -90,6 +91,8 @@ public:
 
     // The USB inputs (bit k = USB k + 1) the project's THRU tracks use.
     static std::uint64_t usbInputsOf(const model::Project& p) noexcept;
+    // The USB inputs of one input code (model/InputCodes.h; 0 for LINE and RESAMPLE).
+    static std::uint64_t usbInputsOf(int inputCode) noexcept;
 
 private:
     hal::AudioSystem& system_;

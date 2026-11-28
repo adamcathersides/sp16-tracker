@@ -12,6 +12,7 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
+#include "app/ExtAudioHost.h"
 #include "app/SampleHost.h"
 #include "base/rt/CaptureHub.h"
 #include "domain/SampleEdits.h"
@@ -415,6 +416,10 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
 
     void frame()
     {
+        // The SOURCE's channels of the external interface are converted whatever THRU tracks use (the ring, the
+        // monitor, the meters and AUDIO INPUT BPM read them, PRE-ROLL and LIVE SAMPLING need their past).
+        if (auto* ext = sh.ctx.extAudio)
+            ext->setExtraInputs(ExtAudioHost::usbInputsOf(setting(gui::screens::kSmpSource)));
         if (hub == nullptr)
             return;
         const auto& st = hub->status;
