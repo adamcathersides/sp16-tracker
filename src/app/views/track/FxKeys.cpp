@@ -219,6 +219,20 @@ std::string_view FxKeys::knobKey(int slot, const fx::EffectDescriptor& d, std::s
     return it == entries_.end() ? std::string_view {} : std::string_view(it->first);
 }
 
+std::string_view FxKeys::keyOfKnob(int slot, std::string_view effect, int k, bool sync) const
+{
+    std::string_view plain;
+    for (const auto& [key, e] : entries_)
+        if (e.slot == (slot & 3) && e.def != nullptr && e.def->k == k && e.effect == effect)
+        {
+            if (e.div == sync)
+                return key;
+            if (! e.div)
+                plain = key;
+        }
+    return plain;
+}
+
 std::string_view FxKeys::optionKey(int slot, std::string_view option) const
 {
     if (option.substr(0, 3) != "fx.")

@@ -23,6 +23,8 @@ struct Project;
 
 namespace app::track
 {
+class FxKeys;
+
 struct Shared
 {
     explicit Shared(AppContext& c) noexcept : ctx(c) {}
@@ -43,6 +45,8 @@ struct Shared
     // SEQUENCE: the bar the step keys address (seq.showBar) and the type step entry writes (seq.triggerType).
     int shownBar = 0;
     model::Trig entryType = model::Trig::Full;
+    // The effects' key layer (set by registerEffects): MOTION and LFO name FX knobs with it.
+    const FxKeys* fx = nullptr;
 };
 
 // Area parts (one file each under app/views/track/).

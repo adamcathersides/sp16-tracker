@@ -40,6 +40,8 @@ public:
     std::string_view knobKey(int slot, const fx::EffectDescriptor&, std::string_view param, bool sync) const;
     std::string_view optionKey(int slot, std::string_view option) const;
     float defaultOf(std::string_view key) const;
+    // The knob key of internal index k (FX-060) of `effect` in slot `slot` (its .div form while SYNC); "" = none.
+    std::string_view keyOfKnob(int slot, std::string_view effect, int k, bool sync) const;
     // The knob's internal index (FX-060) and the effect of a key; −1 / "" when not a knob key.
     int knobOf(std::string_view key) const;
     std::string_view effectOf(std::string_view key) const;

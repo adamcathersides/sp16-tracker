@@ -106,3 +106,34 @@ TEST_CASE("domain: STEP entry sets a trigger of the entry type and clears a set 
     REQUIRE(bus.undo());
     CHECK(bus.project().scenes[1].patterns[2].cells[5][20].trig == model::Trig::Half);
 }
+
+TEST_CASE("domain: MOTION clears a step's lock, a lane, or every lane of the track", "[domain]")
+{
+    edit::CommandBus bus;
+    pat(bus).length = 32;
+    pat(bus).setLock({3, 5, model::LockSlot::Volume, 1.0, {}});
+    pat(bus).setLock({9, 5, model::LockSlot::Volume, 2.0, {}});
+    pat(bus).setLock({9, 5, model::LockSlot::Offset, 4.0, {}});
+    pat(bus).setLock({40, 5, model::LockSlot::Pan, 4.0, {}}); // beyond the length: not a lane
+    pat(bus).setLock({9, 6, model::LockSlot::Volume, 3.0, {}}); // another track
+    const auto before = pat(bus);
+
+    std::uint64_t steps = 0;
+    const auto lanes = domain::lockedSlots(pat(bus), 5, &steps);
+    CHECK(lanes == ((std::uint64_t {1} << static_cast<int>(model::LockSlot::Volume))
+                    | (std::uint64_t {1} << static_cast<int>(model::LockSlot::Offset))));
+    CHECK(steps == ((std::uint64_t {1} << 3) | (std::uint64_t {1} << 9)));
+
+    const int volume = static_cast<int>(model::LockSlot::Volume);
+    CHECK(domain::clearLocks(bus, kAt, volume, 3) == 1);
+    CHECK(bus.project().scenes[1].patterns[2].lock(3, 5, model::LockSlot::Volume) == nullptr);
+    CHECK(domain::clearLocks(bus, kAt, volume, 3) == 0); // nothing there: no command
+    CHECK(domain::clearLocks(bus, kAt, volume) == 1);
+    CHECK(domain::clearAllLocks(bus, kAt) == 2);
+    CHECK(bus.project().scenes[1].patterns[2].lock(9, 6, model::LockSlot::Volume) != nullptr);
+    CHECK(bus.history().undoDepth() == 3);
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().scenes[1].patterns[2] == before);
+}

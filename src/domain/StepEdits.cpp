@@ -149,6 +149,47 @@ int quantizeOffsets(edit::CommandBus& bus, TrackPattern at, std::uint64_t steps)
     return n;
 }
 
+int clearLocks(edit::CommandBus& bus, TrackPattern at, int slot, int step)
+{
+    const auto& now = patternOf(bus.project(), at);
+    model::Pattern next = now;
+    const auto t = static_cast<unsigned>(at.track & (base::kTracks - 1));
+    const auto n = std::erase_if(next.locks, [&](const model::StepLock& l) {
+        return l.track == t && static_cast<int>(l.slot) == slot && (step < 0 || l.step == step);
+    });
+    if (n == 0)
+        return 0;
+    commit(bus, at, std::move(next), "CLEAR MOTION", edit::Coalesce::No);
+    return static_cast<int>(n);
+}
+
+int clearAllLocks(edit::CommandBus& bus, TrackPattern at)
+{
+    const auto& now = patternOf(bus.project(), at);
+    model::Pattern next = now;
+    const auto t = static_cast<unsigned>(at.track & (base::kTracks - 1));
+    const auto n = std::erase_if(next.locks, [&](const model::StepLock& l) { return l.track == t; });
+    if (n == 0)
+        return 0;
+    commit(bus, at, std::move(next), "CLEAR MOTION", edit::Coalesce::No);
+    return static_cast<int>(n);
+}
+
+std::uint64_t lockedSlots(const model::Pattern& p, int track, std::uint64_t* steps) noexcept
+{
+    const auto t = static_cast<unsigned>(track & (base::kTracks - 1));
+    std::uint64_t slots = 0, at = 0;
+    for (const auto& l : p.locks)
+        if (l.track == t && l.step < p.length)
+        {
+            slots |= std::uint64_t {1} << static_cast<int>(l.slot);
+            at |= std::uint64_t {1} << l.step;
+        }
+    if (steps != nullptr)
+        *steps = at;
+    return slots;
+}
+
 bool toggleStep(edit::CommandBus& bus, TrackPattern at, int step, model::Trig entry)
 {
     if (step < 0 || step >= base::kStepsPerPattern)

@@ -172,6 +172,7 @@ void registerEffects(UiRouter& r, Shared& sh)
 {
     auto part = std::make_shared<EffectsPart>(sh);
     r.addValues(&part->keys);
+    sh.fx = &part->keys;
     r.addView("fx.slots", [part] { return static_cast<const void*>(part->fillSlots()); });
     r.addView("fx.select", [part] { return static_cast<const void*>(part->fillSelect()); });
     r.addCommand("fx.select", [part](const gui::UiCommand& c) { return part->choose(c); });

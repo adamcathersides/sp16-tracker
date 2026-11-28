@@ -11,6 +11,7 @@
 #include "gui/popups/FxSelectView.h"
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/screens/effects/FxView.h"
+#include "gui/screens/motion/MotionView.h"
 #include "gui/screens/sequence/SequenceView.h"
 #include "model/Project.h"
 
@@ -213,4 +214,39 @@ TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and u
     CHECK(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
     REQUIRE(a.bus.undo());
     CHECK_FALSE(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
+}
+
+TEST_CASE("track area: MOTION lists the track's lanes and clears them", "[app][track]")
+{
+    Area a;
+    auto& pat = a.edit().scenes[0].patterns[0];
+    pat.setLock({1, 0, model::LockSlot::Volume, 50.0, {}});
+    pat.setLock({4, 0, model::LockSlot::Volume, 60.0, {}});
+    pat.setLock({4, 0, model::LockSlot::Pan, 10.0, {}});
+    const int volume = static_cast<int>(model::LockSlot::Volume);
+    const int pan = static_cast<int>(model::LockSlot::Pan);
+
+    const auto* v = a.view<gui::screens::MotionView>("motion");
+    REQUIRE(v != nullptr);
+    CHECK(v->lanes == ((std::uint64_t {1} << volume) | (std::uint64_t {1} << pan)));
+    CHECK(v->stepsMask == ((std::uint64_t {1} << 1) | (std::uint64_t {1} << 4)));
+    bool hasVolume = false;
+    for (const auto& s : v->slots)
+        hasVolume = hasVolume || (s.slot == volume && ! s.key.empty());
+    CHECK(hasVolume);
+
+    // ADD PARAMETER: an empty lane until a point is written.
+    const int start = static_cast<int>(model::LockSlot::Start);
+    CHECK(a.cmd("motion.addLane", 0, start));
+    CHECK((a.view<gui::screens::MotionView>("motion")->added >> start & 1u) == 1u);
+
+    CHECK(a.cmd("motion.clearStep", 0, volume, 4));
+    CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Volume) == nullptr);
+    CHECK(a.cmd("motion.clear", 0, volume));
+    CHECK((a.view<gui::screens::MotionView>("motion")->lanes >> volume & 1u) == 0u);
+    CHECK(a.cmd("motion.confirmClearAll", 0, 1));
+    CHECK(a.view<gui::screens::MotionView>("motion")->lanes == 0);
+    CHECK(a.view<gui::screens::MotionView>("motion")->added == 0);
+    REQUIRE(a.bus.undo());
+    CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Pan) != nullptr);
 }
