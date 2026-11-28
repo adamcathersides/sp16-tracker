@@ -34,6 +34,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 namespace midi
 {
@@ -42,6 +43,15 @@ struct PortOptions
     bool input = true, output = true; // use the port's input / output (if it has one)
     std::int64_t offsetNs = 0;        // UTILITY › MIDI PORTS offset (−50…+50 ms)
     bool runningStatus = false;
+    bool tap = false; // a controller port: its input goes to takeTapped() instead of the engine (merge / THRU stay)
+};
+
+// A short message of a tapped input (status first; realtime = 1 byte).
+struct TapMessage
+{
+    std::int64_t timeNs = 0;
+    std::uint8_t size = 0;
+    std::array<std::uint8_t, 3> bytes {};
 };
 
 struct PortStats
@@ -75,6 +85,10 @@ public:
     // MIDI OUT MODE (route()) and the unit's own transport outputs (the merge filter). Takes effect at once.
     void setRouting(const Routing& r, const OwnOutput& own) noexcept;
     PortStats stats(int slot) const noexcept;
+    // The messages a tapped input (PortOptions::tap) received since the last call, oldest first; at most out.size().
+    // One consumer thread (the message thread).
+    std::size_t takeTapped(int slot, std::span<TapMessage> out) noexcept;
+    static constexpr std::size_t kTapQueue = 512;
 
 private:
     struct MergeMsg
