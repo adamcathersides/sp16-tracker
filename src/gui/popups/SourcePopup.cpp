@@ -1,6 +1,8 @@
-// THRU SOURCE (popup "track.source", opened by the TRACK MENU's SOURCE of a THRU track) and SAMPLING SOURCE (popup
-// "sampling.source", opened by the SOURCE chip of SAMPLING/EDIT and LIVE SAMPLING): which audio input the track passes
-// through or the sampler records, chosen in two steps on one panel — the device on the left, its channels on the right.
+// The SOURCE picker (gui/popups/SourcePicker.h: makeSourcePicker / openSourcePicker for any screen), registered as THRU
+// SOURCE (popup "track.source", opened by the TRACK MENU's SOURCE of a THRU track) and SAMPLING SOURCE (popup
+// "sampling.source", the SOURCE chip of SAMPLING/EDIT); LIVE SAMPLING's SOURCE button and AUDIO INPUT BPM open it
+// directly: which audio input the track passes through, the sampler records or the BPM detector hears, chosen in two
+// steps on one panel — the device on the left, its channels on the right.
 //
 //   ┌ THRU SOURCE · TRACK 05 ────────────────────────────────────────────────────────── ✕ ┐
 //   │ ┌ INTERNAL ─────────────┐ │ STEREO                                                 │
@@ -29,6 +31,7 @@
 #include "gui/core/UiState.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/popups/Popups.h"
+#include "gui/popups/SourcePicker.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/sampling/SamplingParts.h"
 #include "gui/theme/Draw.h"
@@ -215,7 +218,7 @@ private:
         in.push_back({kSourceLineR, "LINE IN R", missing(kSourceLineR)});
         if (use_ == SourceUse::Thru)
             in.push_back({kSourceLineSum, "LINE IN L+R (SUMMED)", missing(kSourceLineSum)});
-        else
+        else if (use_ == SourceUse::Sampling)
         {
             in.push_back({-1, "RESAMPLE", {}, true});
             in.push_back({kSourceLineSum, "MASTER OUT", {}});
@@ -334,8 +337,8 @@ private:
         std::string_view side = d == 0 ? "INTERNAL" : "EXTERNAL \xC2\xB7 USB";
         dl.text(x, r.y + 20, Align::Left, TextStyleId::Caption, p.text3, side);
         std::string_view name = d == 1                      ? std::string_view(view_.interfaceName)
-                                : use_ == SourceUse::Thru ? std::string_view("LINE IN")
-                                                          : std::string_view("LINE IN \xC2\xB7 MASTER");
+                                : use_ != SourceUse::Sampling ? std::string_view("LINE IN")
+                                                              : std::string_view("LINE IN \xC2\xB7 MASTER");
         if (d == 1 && name.empty())
             name = known_ ? "NO INTERFACE" : "USB AUDIO INTERFACE";
         char nameBuf[64];
@@ -454,32 +457,53 @@ private:
 };
 
 // THRU: the selected track's track.input.
-std::unique_ptr<PopupWidget> makeSourcePopup(const PopupSpec&, ScreenHost& h)
+std::unique_ptr<PopupWidget> makeThruSourcePopup(const PopupSpec&, ScreenHost& h)
 {
     const int track = h.state().selectedTrack;
     char title[40];
     std::snprintf(title, sizeof title, "THRU SOURCE \xC2\xB7 TRACK %02d", track);
     const int current = static_cast<int>(std::lround(screens::trackParam(h, "track.input", track, 0)));
-    return std::make_unique<SourcePopup>(h.viewAs<InputSourcesView>(kInputSourcesView), SourceUse::Thru, current, title,
-                                         [&h, track](int code)
-                                         { screens::setTrackParam(h, "track.input", track, static_cast<float>(code)); });
+    return makeSourcePicker(h, {SourceUse::Thru, current, title, [&h, track](int code) {
+                                    screens::setTrackParam(h, "track.input", track, static_cast<float>(code));
+                                }});
 }
 
-// The sampler: the session's sampling.source (SAMPLING/EDIT and LIVE SAMPLING share it; the screens open this only
-// while no take records, SMP-001).
+// The sampler: the session's sampling.source (the screens open this only while no take records, SMP-001).
 std::unique_ptr<PopupWidget> makeSamplingSourcePopup(const PopupSpec&, ScreenHost& h)
 {
-    namespace smp = screens::sampling;
-    const int current = static_cast<int>(std::lround(smp::Settings(&h).get(screens::kSmpSource)));
-    return std::make_unique<SourcePopup>(h.viewAs<InputSourcesView>(kInputSourcesView), SourceUse::Sampling, current,
-                                         "SAMPLING SOURCE", [&h](int code)
-                                         { smp::Settings(&h).set(screens::kSmpSource, static_cast<float>(code)); });
+    return makeSourcePicker(h, samplingSourceRequest(h));
 }
 } // namespace
 
+std::unique_ptr<PopupWidget> makeSourcePicker(ScreenHost& host, SourceRequest request)
+{
+    return std::make_unique<SourcePopup>(host.viewAs<InputSourcesView>(kInputSourcesView), request.use, request.current,
+                                         request.title, std::move(request.write));
+}
+
+PopupWidget* openSourcePicker(ScreenHost& host, SourceRequest request)
+{
+    return host.showPopup(makeSourcePicker(host, std::move(request)));
+}
+
+int samplingSource(ScreenHost& host)
+{
+    return static_cast<int>(std::lround(screens::sampling::Settings(&host).get(screens::kSmpSource)));
+}
+
+SourceRequest samplingSourceRequest(ScreenHost& host, std::string title, SourceUse use)
+{
+    namespace smp = screens::sampling;
+    int current = samplingSource(host);
+    if (use == SourceUse::Monitor && current == kSourceLineSum)
+        current = kSourceLine; // RESAMPLE: the monitored input is LINE IN
+    return {use, current, std::move(title),
+            [&host](int code) { smp::Settings(&host).set(screens::kSmpSource, static_cast<float>(code)); }};
+}
+
 void registerSourcePopup(PopupRegistry& r)
 {
-    r.add({.kind = PopupSpec::Kind::List, .id = kSourcePopup, .title = "THRU SOURCE", .create = &makeSourcePopup});
+    r.add({.kind = PopupSpec::Kind::List, .id = kSourcePopup, .title = "THRU SOURCE", .create = &makeThruSourcePopup});
     r.add({.kind = PopupSpec::Kind::List,
            .id = kSamplingSourcePopup,
            .title = "SAMPLING SOURCE",

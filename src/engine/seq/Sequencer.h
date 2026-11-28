@@ -151,7 +151,8 @@ private:
     void record(int track, int velocity, double hitPpq, const Where& w, bool current,
                 std::uint8_t origin = EngineEvent::kOriginLive, RecordPitch pitch = {}) noexcept;
     void push(EngineEvent::Kind kind, int track, int step, int value, int offset24,
-              std::uint8_t origin = EngineEvent::kOriginLive, RecordPitch pitch = {}) noexcept;
+              std::uint8_t origin = EngineEvent::kOriginLive, RecordPitch pitch = {}, int scene = -1,
+              int pattern = -1) noexcept;
     void clearSuppress() noexcept;
     void advancePass(long long pass) noexcept;
 
@@ -182,6 +183,8 @@ private:
     double p0_ = 0.0, ppf_ = 0.0;
     std::int64_t blockStart_ = 0, clock_ = 0; // absolute frames of this block / the next one
     Where cur_ {}, prev_ {};
+    Where older_ {};          // the run before the current one (a pattern switch): where a hit heard before it goes
+    bool hasOlder_ = false;
     int playStep_ = 0, pushed_ = 0;
     std::uint64_t routerDropped_ = 0, offsForced_ = 0;
 

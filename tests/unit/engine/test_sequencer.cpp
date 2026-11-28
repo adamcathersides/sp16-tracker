@@ -415,3 +415,79 @@ TEST_CASE("seq.pattern: buildPattern compiles the model pattern", "[seq]")
     CHECK(d->lockOf(d->cells[0][0]) == nullptr);
     engine::seq::destroyPattern(d);
 }
+
+namespace
+{
+// A live pad hit that was heard `ppqBack` before the block being rendered (the output latency back, as
+// Engine::heardOffset says it): its recordFrames.
+engine::notes::LiveNote heardHit(Rig& r, int track, double ppqBack)
+{
+    engine::notes::LiveNote n {.pad = static_cast<std::int8_t>(track), .track = static_cast<std::uint8_t>(track),
+                                .velocity = 100};
+    n.recordFrames = -static_cast<std::int32_t>(std::lround(ppqBack / r.clock.ppqPerFrame()));
+    return n;
+}
+} // namespace
+
+TEST_CASE("seq.record: a pad hit is recorded on the step that was heard, not the one being rendered", "[seq][record]")
+{
+    Rig r;
+    r.setPattern(0, 0, pattern(16, 0, {})); // lint-ok: steps
+    r.seq.setRecordArmed(true);
+    r.seq.setRecordQuantize(model::QuantizeUnit::Step);
+    r.clock.play();
+    // The render is at step 6 (PPQ 1.27); the listener heard step 5 (PPQ 1.06) when the pad was hit, 0.21 PPQ
+    // (≈ 77 ms at 120 BPM: two 1536-frame periods) earlier.
+    r.runUntilPpq(1.27);
+    const double p0 = r.clock.ppqAt(r.clock.block);
+    r.step({heardHit(r, 0, p0 - 1.06)});
+    const auto rec = r.events.of(EngineEvent::Kind::RecordedHit);
+    REQUIRE(rec.size() == 1);
+    CHECK(rec[0].step == 4); // step 5, where it was heard (the render's step 6 without the latency)
+    CHECK(rec[0].scene == 0);
+    CHECK(rec[0].pattern == 0);
+}
+
+TEST_CASE("seq.record: a hit heard on the last step before the wrap and taken after it stays on that step",
+          "[seq][record]")
+{
+    Rig r;
+    r.setPattern(0, 0, pattern(16, 0, {})); // lint-ok: steps
+    r.seq.setRecordArmed(true);
+    r.seq.setRecordQuantize(model::QuantizeUnit::Step);
+    r.clock.play();
+    r.runUntilPpq(4.05); // the second pass has begun
+    const double p0 = r.clock.ppqAt(r.clock.block);
+    r.step({heardHit(r, 0, p0 - 3.76)}); // heard on step 16 of the first pass
+    const auto rec = r.events.of(EngineEvent::Kind::RecordedHit);
+    REQUIRE(rec.size() == 1); // was dropped (taken for a count-in hit)
+    CHECK(rec[0].step == 15);
+}
+
+TEST_CASE("seq.record: a hit heard before a PATTERN switch and taken after it goes to the old pattern",
+          "[seq][record]")
+{
+    Rig r;
+    r.setPattern(0, 0, pattern(16, 0, {})); // lint-ok: steps
+    r.setPattern(0, 1, pattern(16, 0, {})); // lint-ok: steps
+    r.seq.setRecordArmed(true);
+    r.seq.setRecordQuantize(model::QuantizeUnit::Step);
+    r.clock.play();
+    r.runUntilPpq(1.0);
+    r.sw.request(0, 1);
+    r.runUntilPpq(4.08); // pattern 2 plays from PPQ 4
+    const double p0 = r.clock.ppqAt(r.clock.block);
+    r.step({heardHit(r, 0, p0 - 3.78)}); // heard on pattern 1's step 16
+    auto rec = r.events.of(EngineEvent::Kind::RecordedHit);
+    REQUIRE(rec.size() == 1);
+    CHECK(rec[0].pattern == 0);
+    CHECK(rec[0].step == 15);
+    // A hit heard in the new pattern is the new pattern's.
+    r.events.events.clear();
+    r.runUntilPpq(4.6);
+    r.step({heardHit(r, 0, r.clock.ppqAt(r.clock.block - 1) - 4.5)});
+    rec = r.events.of(EngineEvent::Kind::RecordedHit);
+    REQUIRE(rec.size() == 1);
+    CHECK(rec[0].pattern == 1);
+    CHECK(rec[0].step == 2);
+}

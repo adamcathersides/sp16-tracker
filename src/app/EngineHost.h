@@ -61,6 +61,8 @@ public:
     // The desktop's analog filter loop (UTILITY AFS SEND / AFS RETURN): the device's output pair that carries FILTER
     // SEND and the input pair read as the filter's return (1-based pairs, 0 = OFF). A send pair that is also one of the
     // fixed pairs carries the send instead. The unit's codec group has its own (ignored there). [any]
+    // The device's output latency in frames (hal::AudioStats; 0 = unknown: the engine assumes two periods). [any]
+    void setOutputLatency(int frames) noexcept { outputLatency_.store(std::max(frames, 0), std::memory_order_relaxed); }
     void setLoopPairs(int sendPair, int returnPair) noexcept
     {
         sendPair_.store(unit_ ? 0 : std::max(sendPair, 0), std::memory_order_relaxed);
@@ -82,6 +84,7 @@ private:
     int pairs_ = 1, inputs_ = 0;
     bool unit_ = false;
     std::atomic<int> sendPair_ {0}, returnPair_ {0};
+    std::atomic<int> outputLatency_ {0};
     std::atomic<audio::bridge::BridgeSet*> bridges_ {nullptr};
 };
 } // namespace app

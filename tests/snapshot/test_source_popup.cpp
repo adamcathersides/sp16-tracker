@@ -8,6 +8,8 @@
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/InputCodes.h"
 
+#include "gui/core/Layout.h"
+
 #include <catch_amalgamated.hpp>
 
 #include <algorithm>
@@ -304,7 +306,8 @@ TEST_CASE("source popup: SAMPLING/EDIT's SOURCE chip opens SAMPLING SOURCE, RESA
     CHECK(fx.drewText("Scarlett 8i6 USB"));
 }
 
-TEST_CASE("source popup: LIVE SAMPLING's chip marks an unplugged interface's source", "[gui][popup][source]")
+TEST_CASE("source popup: LIVE SAMPLING's SOURCE rail button marks an unplugged interface's source and opens the "
+          "picker", "[gui][popup][source]")
 {
     SamplingFixture fx;
     fx.inputs.interfaceName = "Scarlett 8i6 USB";
@@ -312,12 +315,36 @@ TEST_CASE("source popup: LIVE SAMPLING's chip marks an unplugged interface's sou
     fx.sampling.settings[gui::screens::kSmpSource] = static_cast<float>(pp::usbMonoCode(3));
     REQUIRE(fx.shell->open("sampling.live"));
     fx.settle();
-    CHECK(fx.drewText("Scarlett 8i6 USB \xC2\xB7 IN 3 MONO"));
+    CHECK(fx.drewText("SOURCE")); // the rail button: its caption and the short source
+    CHECK(fx.drewText("USB 3"));
     CHECK(fx.drewText("/!\\ USB 3")); // the TRACK column's SOURCE sub-readout
-    fx.tap(1120, 212);
+    const auto r = gui::layout::railItem(1, true);
+    fx.tap(r.x + r.w / 2, r.y + r.h / 2);
     REQUIRE(fx.shell->popupDepth() == 1);
+    CHECK(fx.drewText("LIVE SAMPLING SOURCE"));
     CHECK(fx.drewText("NOT CONNECTED"));
     fx.turn(-1); // IN 3 → IN 2
     fx.push();
     CHECK(fx.sentCommand("sampling.set 0 " + std::to_string(pp::usbMonoCode(2)) + " 0"));
+}
+
+TEST_CASE("source popup: AUDIO INPUT BPM's SOURCE button opens the picker on the sampler's SOURCE, inputs only",
+          "[gui][popup][source]")
+{
+    SamplingFixture fx;
+    fx.inputs.interfaceName = "Scarlett 8i6 USB";
+    fx.inputs.state = pp::InputSourcesView::State::Running;
+    fx.inputs.usbInputs = 6;
+    fx.sampling.settings[gui::screens::kSmpSource] = static_cast<float>(pp::usbPairCode(3));
+    REQUIRE(fx.shell->open("bpmQuantize"));
+    fx.settle();
+    CHECK(fx.drewText("USB 3/4"));
+    fx.tap(420, 356); // the button, right-aligned in the AUDIO INPUT BPM caption row (ends at x 456)
+    REQUIRE(fx.shell->popupDepth() == 2);
+    CHECK(fx.drewText("AUDIO INPUT BPM SOURCE"));
+    CHECK_FALSE(fx.drewText("MASTER OUT")); // the detector hears the inputs only
+    fx.turn(1); // IN 3/4 → IN 5/6
+    fx.push();
+    CHECK(fx.shell->popupDepth() == 1); // back on BPM/QUANTIZE
+    CHECK(fx.sentCommand("sampling.set 0 " + std::to_string(pp::usbPairCode(5)) + " 0"));
 }

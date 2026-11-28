@@ -111,6 +111,7 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
         return false; // not dropped: the engine keeps it queued for the next block
     NoteEvent e {};
     e.frame = 0; // live notes play at the next block's start (one block of latency)
+    e.recordFrames = t.recordFrames; // …and are recorded where they were heard
     e.velocity = t.velocity;
     e.kind = t.velocity > 0 ? NoteKind::On : NoteKind::Off;
     e.key = t.key;

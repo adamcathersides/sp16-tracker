@@ -29,6 +29,11 @@ bool Recorder::onEvent(const engine::EngineEvent& e, int scene, int pattern)
     using Kind = engine::EngineEvent::Kind;
     if (e.kind != Kind::RecordedHit && e.kind != Kind::ErasedStep)
         return false;
+    if (e.scene >= 0 && e.pattern >= 0) // the pattern the engine recorded into (a hit heard before a switch)
+    {
+        scene = e.scene;
+        pattern = e.pattern;
+    }
     const base::SceneIndex s {((scene % base::kScenes) + base::kScenes) % base::kScenes};
     const base::PatternIndex p {((pattern % base::kPatterns) + base::kPatterns) % base::kPatterns};
     const base::TrackIndex t {e.track % base::kTracks};
