@@ -19,5 +19,7 @@ app_module(platform
         input/XKeyMap.cpp
         input/X11Input.cpp
         midi/LinuxMidiSystem.cpp
+        system/DBus.cpp
+        system/DesktopPower.cpp
     DEPS app::platform_shared app::platform_shared_linux)
 target_compile_definitions(app_platform PUBLIC APP_LINUX_JACK=$<BOOL:${APP_LINUX_JACK}>)
