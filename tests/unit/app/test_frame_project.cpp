@@ -7,10 +7,15 @@
 #include "edit/Commands.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "model/Project.h"
+#include "services/interop/sp16/Exporter.h"
+
+#include "base/os/File.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <filesystem>
+#include <span>
 
 namespace fs = std::filesystem;
 
@@ -177,4 +182,77 @@ TEST_CASE("Frame area: EXPORT SCENE writes Scenes/<name>.scn, IMPORT SCENE lists
     CHECK(doc.bus().project().scenes[0].name == "Intro");
     CHECK(doc.bus().canUndo());
     CHECK(fs::is_regular_file(dir / "Samples" / "[Imported]" / "Intro" / "uid.spid"));
+}
+
+TEST_CASE("Frame area: OPEN lists stock .prj files in the projects folder and re-imports a freesp16 v1 project")
+{
+    namespace sp = services::interop::sp16;
+    const auto dir = scratch("stock");
+    app::Document::Config dc;
+    dc.dataDir = dir;
+    dc.autosave = false;
+    app::Document doc(dc);
+    (void) doc.start(0);
+    app::AppContext context;
+    context.bus = &doc.bus();
+    context.document = &doc;
+    app::UiRouter router;
+    app::registerFrameArea(router, context);
+    auto& src = *static_cast<const gui::screens::ProjectView*>(router.view("project"))->source;
+
+    // A stock project copied into the projects folder, its name in capitals (a FAT stick's 8.3 name).
+    auto stock = model::newProject();
+    stock->settings.tempo = 133;
+    const auto prj = sp::exportPrj(*stock, {});
+    REQUIRE(prj);
+    REQUIRE(base::os::writeFileSynced((doc.projectsDir() / "BASIC.PRJ").string(), prj.value()));
+    // A v1 bundle that was imported from it (v1's NativeCodec: meta.json, project.json with "origin"), and one made in
+    // v1.
+    const auto writeText = [](const fs::path& p, std::string_view t) {
+        fs::create_directories(p.parent_path());
+        REQUIRE(base::os::writeFileSynced(p.string(), std::as_bytes(std::span(t.data(), t.size()))));
+    };
+    writeText(doc.projectsDir() / "Basic.sixteen" / "meta.json", R"({ "format": { "name": "sixteen-project" } })");
+    writeText(doc.projectsDir() / "Basic.sixteen" / "project.json",
+              R"({ "settings": {}, "origin": { "format": "sp16-prj", "file": "Basic.prj", "importer": 2 } })");
+    writeText(doc.projectsDir() / "Mine.sixteen" / "project.json", R"({ "settings": {} })");
+
+    auto rows = src.list(gui::screens::ProjectSort::Name);
+    const auto row = [&rows](std::string_view name, bool v1) {
+        const auto it =
+            std::find_if(rows.begin(), rows.end(), [&](const auto& e) { return e.name == name && e.v1 == v1; });
+        REQUIRE(it != rows.end());
+        return *it;
+    };
+    REQUIRE(rows.size() == 3);
+    const auto prjRow = row("BASIC", false);
+    CHECK(prjRow.foreign);
+    CHECK(prjRow.location == "BASIC.PRJ");
+    const auto v1Row = row("Basic", true);
+    CHECK(v1Row.location == "V1");
+    CHECK_FALSE(v1Row.foreign);
+    const auto mine = row("Mine", true);
+
+    bool ok = false;
+    std::string why;
+    const auto open = [&](const gui::screens::ProjectEntry& e) {
+        src.open(e, {}, [&](bool k, std::string w, std::vector<std::string>) { ok = k, why = std::move(w); });
+    };
+    open(prjRow); // the .PRJ extension in capitals is still a stock project, not "Project not found"
+    INFO(why);
+    REQUIRE(ok);
+    CHECK(src.currentName() == "BASIC");
+    CHECK(doc.bus().project().settings.tempo == 133);
+
+    open(v1Row); // was "This is not a project (no manifest)": now its stock source is imported again
+    INFO(why);
+    REQUIRE(ok);
+    CHECK(src.currentName() == "Basic 2"); // the v1 bundle keeps its folder (v1 still opens it)
+    CHECK(doc.bus().project().settings.tempo == 133);
+    CHECK(fs::is_regular_file(doc.projectsDir() / "Basic.sixteen" / "project.json"));
+
+    open(mine);
+    CHECK_FALSE(ok);
+    CHECK(why.find("freesp16 v1") != std::string::npos);
+    CHECK(why.find("no manifest") == std::string::npos);
 }

@@ -27,6 +27,7 @@ struct ProjectEntry
     std::string location;         // badge text for external entries ("USB" or the volume name)
     std::string path;             // where it is (the source's key: two locations may hold the same name)
     bool foreign = false;         // a reference project (.prj) in a read-only location: OPEN imports it as a copy
+    bool v1 = false;              // saved by freesp16 v1 (V1 badge): OPEN imports its stock project again
 };
 
 enum class ProjectSort : std::uint8_t

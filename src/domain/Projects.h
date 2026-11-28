@@ -17,6 +17,19 @@
 namespace domain::projects
 {
 inline constexpr std::string_view kExtension = ".sixteen";
+
+// True when `path`'s extension is `ext` (".prj"), ASCII case ignored: FAT sticks show "BASIC.PRJ".
+bool extensionIs(const std::filesystem::path& path, std::string_view ext);
+
+// A freesp16 v1 bundle: <name>.sixteen with meta.json / project.json and no manifest.cbor. v2 cannot open it; a stock
+// import keeps its source's file name and content id ("sha256:<hex>") in project.json's "origin", so the stock project
+// can be imported again.
+struct V1Bundle
+{
+    std::string file;      // the stock source's file name ("" = not an import)
+    std::string contentId; // its bytes' "sha256:<hex>" ("" = unknown)
+};
+std::optional<V1Bundle> v1Bundle(const std::filesystem::path& bundle);
 inline constexpr std::size_t kMaxNameLength = 64; // code points (PRJ-004)
 
 // PRJ-004 on UTF-8: 1–64 code points, none of / \ : * ? " < > |, no leading '.'; no control characters, no trailing
@@ -31,6 +44,7 @@ struct Info
     std::filesystem::path path;
     std::int64_t modifiedSeconds = 0; // since the epoch (the bundle's manifest, else the folder)
     int scenesWithContent = 0;        // from the scene chunks' sizes: a scene saved at its defaults is tiny
+    std::optional<V1Bundle> v1;       // a freesp16 v1 bundle (OPEN re-imports its stock source)
 };
 // The bundles in `folder`, newest first. Entries that are not folders ending in .sixteen are skipped.
 std::vector<Info> list(const std::filesystem::path& folder);
@@ -56,6 +70,9 @@ struct StockFile
     bool package = false; // .tpkg
 };
 std::vector<StockFile> stockFiles(const std::filesystem::path& root);
+// The stock project (.prj) among `files` that a v1 bundle was imported from: the same file name (case ignored), the
+// one with the same content first. nullopt when none has that name.
+std::optional<std::filesystem::path> stockSourceOf(const V1Bundle& v1, const std::vector<StockFile>& files);
 
 // Display text of a modification time against `now` (local time): "Today 14:12", "Yesterday 22:40", "18 Nov 2026".
 std::string modifiedText(std::int64_t whenSeconds, std::int64_t nowSeconds);
