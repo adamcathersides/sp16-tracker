@@ -122,6 +122,7 @@ struct UiFeed
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
+    std::int8_t pendingScene = -1;          // the queued scene switch (0-based), −1 = none
     std::uint64_t blocks = 0;               // engine blocks since prepare
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
