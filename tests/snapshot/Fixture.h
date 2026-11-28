@@ -89,6 +89,7 @@ struct ShellFixture
     gui::DrawList dl;
     double now = 10000;
     std::vector<std::string> log;
+    std::map<std::string, const void*, std::less<>> views; // demo view structs by name (the screens' fixtures)
 
     ShellFixture()
     {
@@ -99,6 +100,10 @@ struct ShellFixture
         cfg.values = &values;
         cfg.measure = &snapshot::measure;
         cfg.log = [this](const std::string& l) { log.push_back(l); };
+        cfg.views = [this](std::string_view n) -> const void* {
+            const auto it = views.find(n);
+            return it == views.end() ? nullptr : it->second;
+        };
         shell = std::make_unique<gui::Shell>(std::move(cfg));
         homeTracks(shell->state());
         settle();

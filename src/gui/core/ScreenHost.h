@@ -70,6 +70,12 @@ public:
     virtual void showToast(std::string_view text) = 0;
     virtual void dragColumn(int column0) = 0; // the running touch turns the column (UID-163)
     virtual bool command(const UiCommand&) = 0; // false: no domain to take it (tests, or unknown)
+    // Read-only data a screen shows that is not a parameter value (scene lists, arranger rows, file lists, effect
+    // slots): a plain struct the domain / viewmodel layer keeps current, named by the screen that reads it (the
+    // struct is declared next to the screen, gui/screens/<screen>/<Name>View.h). Null: none (the screen shows its
+    // empty state). Use viewAs<T>(name).
+    virtual const void* view(std::string_view name) const = 0;
+    template <class T> const T* viewAs(std::string_view name) const { return static_cast<const T*>(view(name)); }
     virtual UiState& state() = 0;
     virtual const EngineFeeds& feeds() const = 0;
     virtual ParamSource& values() = 0;

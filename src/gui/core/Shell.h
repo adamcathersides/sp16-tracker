@@ -35,6 +35,7 @@ struct ShellConfig
     TextMeasure measure {};
     std::function<void(const std::string&)> log {}; // one line per navigation / input (emulator traces)
     std::function<bool(const UiCommand&)> commands {}; // the domain's command handler (UiCommand)
+    std::function<const void*(std::string_view)> views {}; // ScreenHost::view (the viewmodel's structs)
 };
 
 class Shell final : public ScreenHost, private PopupPresenter
@@ -65,6 +66,7 @@ public:
     void showToast(std::string_view text) override;
     void dragColumn(int column0) override;
     bool command(const UiCommand& c) override { return commands_ && commands_(c); }
+    const void* view(std::string_view name) const override { return views_ ? views_(name) : nullptr; }
     UiState& state() override { return state_; }
     const EngineFeeds& feeds() const override { return feeds_; }
     ParamSource& values() override { return *values_; }
@@ -104,6 +106,7 @@ private:
     TextMeasure measure_;
     std::function<void(const std::string&)> log_;
     std::function<bool(const UiCommand&)> commands_;
+    std::function<const void*(std::string_view)> views_;
     Navigator nav_;
     UiState state_ {};
     EngineFeeds feeds_ {};

@@ -67,7 +67,7 @@ std::string_view ParamSource::label(std::string_view key, std::uint16_t scope, c
 
 Shell::Shell(ShellConfig cfg)
     : screens_(required(cfg.screens)), bodies_(required(cfg.bodies)), values_(cfg.values),
-      measure_(std::move(cfg.measure)), log_(std::move(cfg.log)), commands_(std::move(cfg.commands)), nav_(screens_)
+      measure_(std::move(cfg.measure)), log_(std::move(cfg.log)), commands_(std::move(cfg.commands)), views_(std::move(cfg.views)), nav_(screens_)
 {
     nav_.setPresenter(this);
     rail_.reserve(L::railCompactMax);
