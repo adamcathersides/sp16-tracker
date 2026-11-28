@@ -45,7 +45,8 @@ struct UtilityView
     std::vector<std::string> savedLocations;       // the preference list "library.locations" (extra folders)
     int selectedLocation = -1;                     // the last library.selectLocation (the REMOVE popup's subject)
     std::function<void(std::string_view)> addLocation; // ADD LOCATION's folder (null: not offered)
-    // AUDIO DEVICE's rows of the chosen interface (empty = not shown): STATE, LATENCY, DRIFT, DROPS.
-    std::string interfaceState, interfaceLatency, interfaceDrift, interfaceDrops;
+    // AUDIO DEVICE's rows of the chosen interface (empty = not shown): STATE, LATENCY, DRIFT, DROPS, USB ROUTING
+    // (which device channels carry the engine's outputs and which USB inputs the project uses).
+    std::string interfaceState, interfaceLatency, interfaceDrift, interfaceDrops, interfaceRouting;
 };
 } // namespace gui::screens::utility

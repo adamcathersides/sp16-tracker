@@ -177,6 +177,7 @@ private:
         v.interfaceLatency.clear();
         v.interfaceDrift.clear();
         v.interfaceDrops.clear();
+        v.interfaceRouting.clear();
         auto* ext = ctx_.extAudio;
         if (ext == nullptr)
             return;
@@ -209,6 +210,7 @@ private:
         v.interfaceDrift = t;
         std::snprintf(t, sizeof t, "%llu", static_cast<unsigned long long>(b.drops + b.playDrops));
         v.interfaceDrops = t;
+        v.interfaceRouting = ext->routingText();
     }
 
     void fillLibrary(utility::UtilityView& v, std::int64_t now)

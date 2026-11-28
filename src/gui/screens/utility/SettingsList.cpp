@@ -178,6 +178,7 @@ constexpr RowSpec kDevice[] = {
     {kInfo, "LATENCY", {}, {}, "audio.usb.latency"},
     {kInfo, "DRIFT", {}, {}, "audio.usb.drift"},
     {kInfo, "DROPS", {}, {}, "audio.usb.drops"},
+    {kInfo, "USB ROUTING", {}, {}, "audio.usb.routing"},
     {kValue, "HYBRID", "audio.hybrid"},
     {kInfo, "DEVICE", {}, {}, "audio.device"},
     {kInfo, "SAMPLE RATE", {}, {}, "audio.format"},
@@ -551,7 +552,7 @@ public:
     }
     static std::string liveText(const UtilityView& v)
     {
-        return v.interfaceState + v.interfaceLatency + v.interfaceDrift + v.interfaceDrops;
+        return v.interfaceState + v.interfaceLatency + v.interfaceDrift + v.interfaceDrops + v.interfaceRouting;
     }
 
     void build(DrawList& dl, const UiContext& ctx) const override
@@ -946,6 +947,8 @@ private:
             return put(v != nullptr ? std::string_view(v->interfaceDrift) : std::string_view());
         if (source == "audio.usb.drops")
             return put(v != nullptr ? std::string_view(v->interfaceDrops) : std::string_view());
+        if (source == "audio.usb.routing")
+            return put(v != nullptr ? std::string_view(v->interfaceRouting) : std::string_view());
         if (source == "controllers")
         {
             const int c = v != nullptr ? v->controllers : -1;

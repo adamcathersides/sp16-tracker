@@ -5,11 +5,13 @@
 #include "base/Log.h"
 #include "base/os/Time.h"
 #include "edit/CommandBus.h"
+#include "engine/Topology.h"
 #include "hal/Audio.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace app
 {
@@ -106,6 +108,35 @@ std::optional<audio::DeviceStatus> ExtAudioHost::status() const
     return std::nullopt;
 }
 
+std::string ExtAudioHost::routingText() const
+{
+    const auto st = status();
+    if (! st || st->state != audio::DeviceState::Running)
+        return {};
+    static constexpr std::string_view kPortNames[] = {"MAIN", "OUT 3-4", "OUT 5-6", "OUT 7-8", "PHONES", "FILTER"};
+    static_assert(std::size(kPortNames) == engine::kPorts);
+    std::string out;
+    const auto add = [&](std::string part) { out += (out.empty() ? "" : " \xC2\xB7 ") + part; };
+    for (int p = 0; p < engine::kPorts; ++p)
+        for (const auto& d : manager_->routing().outputsOf(st->id, static_cast<engine::OutPort>(p), st->outputs))
+            add(std::string(kPortNames[p]) + " " + std::to_string(d.chL) +
+                (d.chR > 0 ? "/" + std::to_string(d.chR) : std::string {}));
+    // The USB inputs the project uses, as ranges ("IN 1-2, 5").
+    std::string in;
+    for (int u = 0; u < audio::kEngineUsbInputs; ++u)
+    {
+        if ((usbMask_ >> u & 1u) == 0 || (u > 0 && (usbMask_ >> (u - 1) & 1u) != 0))
+            continue;
+        int last = u;
+        while (last + 1 < audio::kEngineUsbInputs && (usbMask_ >> (last + 1) & 1u) != 0)
+            ++last;
+        in += (in.empty() ? "IN " : ", ") + std::to_string(u + 1) + (last > u ? "-" + std::to_string(last + 1) : "");
+    }
+    if (! in.empty())
+        add(in);
+    return out.empty() ? std::string("NONE") : out;
+}
+
 std::uint64_t ExtAudioHost::usbInputsOf(const model::Project& p) noexcept
 {
     std::uint64_t mask = 0;
@@ -135,7 +166,8 @@ void ExtAudioHost::frame(double nowMs)
         manager_->setWanted(key.empty() ? std::vector<std::string> {} : std::vector<std::string> {key}, key);
         APP_LOG_INFO("audio", "interface: %s", key.empty() ? "INTERNAL" : key.c_str());
     }
-    manager_->setUsbInputMask((bus_ != nullptr ? usbInputsOf(bus_->project()) : 0) | extra_);
+    usbMask_ = (bus_ != nullptr ? usbInputsOf(bus_->project()) : 0) | extra_;
+    manager_->setUsbInputMask(usbMask_);
     if (change == lastChange_ && nowMs - lastPollMs_ < kPollMs)
         return;
     lastChange_ = change;

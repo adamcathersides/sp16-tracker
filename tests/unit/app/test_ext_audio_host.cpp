@@ -164,6 +164,12 @@ TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug
     CHECK(st->state == audio::DeviceState::Running);
     CHECK(st->outputs == 4);
     CHECK(std::find(r.notices.begin(), r.notices.end(), "Running: usb:AudioFuse|1c75:af02") != r.notices.end());
+    // USB ROUTING: the default map of a 4-channel interface; extra inputs as ranges.
+    CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4");
+    r.host->setExtraInputs(0b10111);
+    r.step();
+    CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4 \xC2\xB7 IN 1-3, 5");
+    r.host->setExtraInputs(0);
 
     // Unplugged: a notice, the saved choice stays and is offered as NOT CONNECTED.
     r.sys.unplug();
@@ -174,6 +180,7 @@ TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug
     REQUIRE(c.size() == 1);
     CHECK_FALSE(c[0].connected);
     CHECK(c[0].label == "AudioFuse (NOT CONNECTED)");
+    CHECK(r.host->routingText().empty());
     CHECK(r.host->select(0));
     CHECK(r.host->chosen().empty());
     r.step();

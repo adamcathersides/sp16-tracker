@@ -80,6 +80,8 @@ public:
 
     // The chosen interface's status (nullopt: INTERNAL, or not known to the manager yet).
     std::optional<audio::DeviceStatus> status() const;
+    // USB ROUTING of the chosen, running interface: "MAIN 1/2 · OUT 3-4 3/4 · IN 1-2" ("" = none running).
+    std::string routingText() const;
     audio::DeviceManager& manager() noexcept { return *manager_; }
     audio::bridge::BridgeSet& bridges() noexcept { return set_; }
 
@@ -97,6 +99,7 @@ private:
     std::unique_ptr<audio::DeviceManager> manager_;
     Notice notice_;
     std::uint64_t extra_ = 0;
+    std::uint64_t usbMask_ = 0; // the USB inputs last routed (the project's | extra_)
     std::string wanted_ = "\x01"; // what the manager was told (never a real id at first)
     double lastPollMs_ = -1e18;
     std::uint64_t lastChange_ = ~std::uint64_t {0};
