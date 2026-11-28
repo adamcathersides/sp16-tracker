@@ -4,9 +4,10 @@
 #   packaging/linux/make-appdir.sh <build dir> <AppDir> [<output .AppImage>]
 # Layout: usr/bin/freesp16, usr/share/freesp16/resources/{atlas,controllers,fonts,icons} (the program finds them
 # from its own path, see app/Bootstrap.cpp), the .desktop file and the icon at the top and under usr/share, AppRun.
-# Nothing is bundled: the program links only libasound and libX11 (both on the AppImage exclude list) besides the C
-# and C++ runtimes; libjack and libdbus are loaded with dlopen. Build on the distribution baseline (glibc 2.31) for
-# a release, so the C++ runtime of the oldest supported system is new enough.
+# Nothing is bundled: besides the C and C++ runtimes the program links libasound, libX11 and (with APP_LINUX_WAYLAND)
+# libwayland-client + libxkbcommon, which every desktop distribution has; libjack and libdbus are loaded with dlopen.
+# Build on the distribution baseline (glibc 2.31) for a release, so the C++ runtime of the oldest supported system is
+# new enough.
 set -eu
 
 if [ $# -lt 2 ]; then
