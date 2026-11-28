@@ -9,6 +9,7 @@
 #pragma once
 
 #include "app/ModelParamSource.h"
+#include "app/SettingsValues.h"
 #include "gui/core/Shell.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
@@ -31,7 +32,8 @@ class EngineHost;
 class GuiHost
 {
 public:
-    GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir);
+    // `settingsFile`: where the UTILITY settings are kept (empty: not kept).
+    GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile = {});
     ~GuiHost();
 
     void control(const hal::ControlEvent& e, double nowMs);
@@ -53,6 +55,7 @@ private:
     gui::ScreenRegistry screens_;
     gui::BodyRegistry bodies_;
     int pattern_ = 0;
+    SettingsValues settings_;
     ModelParamSource values_;
     std::unique_ptr<gui::Shell> shell_;
     gui::GlyphAtlas atlas_;

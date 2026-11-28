@@ -64,9 +64,11 @@ private:
     hal::RenderSurface* surface_ = nullptr;
 };
 
-GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir)
-    : bus_(bus), engine_(engine), atlasDir_(std::move(atlasDir)), values_(bus, &pattern_)
+GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile)
+    : bus_(bus), engine_(engine), atlasDir_(std::move(atlasDir)), settings_(std::move(settingsFile)),
+      values_(bus, &pattern_)
 {
+    values_.setFallback(&settings_);
     gui::screens::registerAll(screens_, bodies_);
     gui::ShellConfig cfg;
     cfg.screens = &screens_;
