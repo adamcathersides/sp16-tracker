@@ -7,6 +7,9 @@
 
 #include <catch_amalgamated.hpp>
 
+#include "base/os/File.h"
+#include "base/os/Process.h"
+
 #include <filesystem>
 #include <thread>
 
@@ -94,4 +97,25 @@ TEST_CASE("projects: modification time texts")
     CHECK(modifiedText(now - 24 * 3600, now).rfind("Yesterday ", 0) == 0);
     const auto old = modifiedText(now - 30 * 24 * 3600, now);
     CHECK(old.size() == 11); // "18 Nov 2026"
+}
+
+
+TEST_CASE("projects: the stock files of a USB stick are its .prj and its .tpkg packages")
+{
+    const auto root = std::filesystem::temp_directory_path() / ("freesp16-stockfiles-" + std::to_string(base::os::processId()));
+    std::filesystem::remove_all(root);
+    const auto disk = root / "PIONEER DJ SAMPLER";
+    std::filesystem::create_directories(disk / "Projects" / "Old");
+    std::filesystem::create_directories(disk / "System");
+    const std::vector<std::byte> none;
+    for (const auto& p : {disk / "Projects" / "A.prj", disk / "Projects" / "Old" / "B.prj", disk / "Projects" / ".C.prj",
+                          disk / "System" / "data.rsm", disk / "Projects" / "Set.tpkg", disk / "Projects" / "._Set.tpkg",
+                          disk / "Projects" / "notes.txt"})
+        REQUIRE(base::os::writeFileSynced(p.string(), none));
+    const auto files = domain::projects::stockFiles(root);
+    std::vector<std::string> names;
+    for (const auto& f : files)
+        names.push_back(f.name + (f.package ? " (package)" : ""));
+    CHECK(names == std::vector<std::string> {"A", "B", "Set (package)"});
+    std::filesystem::remove_all(root);
 }

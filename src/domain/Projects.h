@@ -44,6 +44,19 @@ base::Result<std::filesystem::path> duplicate(const std::filesystem::path& bundl
 // Moves the bundle into `trashFolder` (a unique name there).
 base::Result<void> remove(const std::filesystem::path& bundle, const std::filesystem::path& trashFolder);
 
+// Stock files on a disk (a USB stick from the stock firmware, PRJ-060): every .prj under `root`
+// (services::interop::sp16::findStockProjects: the resume file, hidden staging copies and macOS metadata left out)
+// and the .tpkg packages in the folders that hold them and in "PIONEER DJ SAMPLER/Projects". OPEN imports one as a
+// new project. Sorted by path.
+struct StockFile
+{
+    std::string name; // the file's stem
+    std::filesystem::path path;
+    std::int64_t modifiedSeconds = 0;
+    bool package = false; // .tpkg
+};
+std::vector<StockFile> stockFiles(const std::filesystem::path& root);
+
 // Display text of a modification time against `now` (local time): "Today 14:12", "Yesterday 22:40", "18 Nov 2026".
 std::string modifiedText(std::int64_t whenSeconds, std::int64_t nowSeconds);
 } // namespace domain::projects

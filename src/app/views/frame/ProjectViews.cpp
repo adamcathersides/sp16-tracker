@@ -1,7 +1,8 @@
 // PROJECT / OPEN / DELETE (PRJ-001…061): the screens' ProjectSource over app::Document (the open document: open,
 // save, save as, create) and domain::projects (the projects folder: list, rename, duplicate, delete into the trash).
 // SAVE AS PACKAGE writes <name>.tpkg next to the bundles (domain/Packages); OPEN lists those packages too and imports
-// one as a new project (its samples into Samples/[Imported]/<name>/). Every job finishes at once (the bundles open and save synchronously on the message thread); the screens handle
+// one as a new project (its samples into Samples/[Imported]/<name>/), and the stock .prj / .tpkg files of the removable
+// volumes (a stick from the stock firmware): OPEN imports a .prj as a new project, its samples used where they are. Every job finishes at once (the bundles open and save synchronously on the message thread); the screens handle
 // completions that run inside the call. Without a document (tests, a tool) the "project" view is not registered and
 // the screens show their unavailable state.
 #include "app/Document.h"
@@ -11,6 +12,7 @@
 #include "domain/Packages.h"
 #include "domain/Projects.h"
 #include "gui/core/UiState.h"
+#include "hal/Platform.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "model/Project.h"
 #include "services/interop/sp16/StockPackage.h"
@@ -63,6 +65,8 @@ public:
         }
         for (auto& pkg : packages(now)) // SAVE AS PACKAGE files: OPEN imports one as a new project
             out.push_back(std::move(pkg));
+        for (auto& stock : stockOnVolumes(now)) // a stock USB stick's projects and packages (PRJ-060)
+            out.push_back(std::move(stock));
         if (sort == ProjectSort::Modified)
             std::stable_sort(out.begin(), out.end(),
                              [](const auto& a, const auto& b) { return a.modifiedKey > b.modifiedKey; });
@@ -100,6 +104,8 @@ public:
     {
         if (entry.foreign && fs::path(entry.path).extension() == sp::kPackageExtension)
             return openPackage(entry, std::move(progress), std::move(done));
+        if (entry.foreign && fs::path(entry.path).extension() == ".prj")
+            return openStock(entry, std::move(progress), std::move(done));
         const fs::path path = entry.path.empty() ? pj::bundleFor(doc_.projectsDir(), entry.name) : fs::path(entry.path);
         std::error_code ec;
         if (! fs::is_directory(path, ec))
@@ -267,6 +273,61 @@ private:
         return out;
     }
 
+    // The stock files on the removable volumes, as reference entries with the volume's badge.
+    std::vector<ProjectEntry> stockOnVolumes(std::int64_t now) const
+    {
+        std::vector<ProjectEntry> out;
+        if (context_.platform == nullptr)
+            return out;
+        for (const auto& v : context_.platform->storage().volumes())
+        {
+            if (! v.removable || v.mountPoint.empty())
+                continue;
+            for (const auto& f : pj::stockFiles(v.mountPoint))
+            {
+                ProjectEntry e;
+                e.name = f.name;
+                e.modifiedKey = f.modifiedSeconds;
+                e.modified = pj::modifiedText(f.modifiedSeconds, now);
+                e.path = f.path.string();
+                e.foreign = true;
+                e.external = true;
+                e.location = v.label.empty() ? std::string("USB") : v.label;
+                out.push_back(std::move(e));
+            }
+        }
+        return out;
+    }
+
+    // A free bundle name for an import: "<name>", "<name> 2", …
+    fs::path newBundle(const std::string& base) const
+    {
+        std::string name = base;
+        std::error_code ec;
+        for (int n = 2; fs::exists(pj::bundleFor(doc_.projectsDir(), name), ec); ++n)
+            name = base + " " + std::to_string(n);
+        return pj::bundleFor(doc_.projectsDir(), name);
+    }
+
+    // OPEN of a stock .prj: imported into a new bundle (its samples used where they are, on the stick), then opened.
+    void openStock(const ProjectEntry& entry, std::function<void(float)> progress,
+                   std::function<void(bool, std::string, std::vector<std::string>)> done)
+    {
+        if (progress)
+            progress(0.0f);
+        const auto bundle = newBundle(entry.name);
+        auto im = sp::importPrjFile(entry.path, bundle);
+        if (im)
+            if (const auto r = doc_.open(bundle); ! r)
+                im = r.error();
+        if (progress)
+            progress(1.0f);
+        ++revision_;
+        if (! im)
+            return done(false, im.error().message, {});
+        done(true, {}, missingSamples());
+    }
+
     // OPEN of a package: its samples to <data>/Samples/[Imported]/<name>/, its project into a new bundle
     // ("<name>", "<name> 2", … when taken), which then opens.
     void openPackage(const ProjectEntry& entry, std::function<void(float)> progress,
@@ -275,11 +336,7 @@ private:
         if (progress)
             progress(0.0f);
         const fs::path disk = dataRoot();
-        std::string name = entry.name;
-        std::error_code ec;
-        for (int n = 2; fs::exists(pj::bundleFor(doc_.projectsDir(), name), ec); ++n)
-            name = entry.name + " " + std::to_string(n);
-        const auto bundle = pj::bundleFor(doc_.projectsDir(), name);
+        const auto bundle = newBundle(entry.name);
         auto im = sp::openPackageFile(entry.path, disk, bundle);
         if (! im)
         {

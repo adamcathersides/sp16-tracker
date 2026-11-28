@@ -1,6 +1,8 @@
 #include "domain/Projects.h"
 
 #include "domain/SceneOps.h"
+#include "services/interop/sp16/StockDisk.h"
+#include "services/interop/sp16/StockPackage.h"
 #include "services/library/FileOps.h"
 #include "services/store/Bundle.h"
 #include "services/store/Cbor.h"
@@ -11,6 +13,7 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <set>
 #include <system_error>
 
 namespace domain::projects
@@ -234,5 +237,44 @@ std::string modifiedText(std::int64_t when, std::int64_t now)
     else
         std::strftime(buf, sizeof buf, "%d %b %Y", &w);
     return buf;
+}
+std::vector<StockFile> stockFiles(const fs::path& root)
+{
+    namespace sp = services::interop::sp16;
+    std::vector<StockFile> out;
+    std::set<fs::path> folders;
+    std::error_code ec;
+    const auto add = [&](const fs::path& p, bool package) {
+        StockFile f;
+        f.name = p.stem().string();
+        f.path = p;
+        const auto t = fs::last_write_time(p, ec);
+        f.modifiedSeconds = ec ? 0 : seconds(t);
+        f.package = package;
+        out.push_back(std::move(f));
+    };
+    if (auto found = sp::findStockProjects(root))
+        for (const auto& p : found.value().projects)
+        {
+            if (p.filename() == "data.rsm")
+                continue; // the resume file: not a project of its own
+            add(p, false);
+            folders.insert(p.parent_path());
+        }
+    for (const char* disk : {"PIONEER DJ SAMPLER", ""})
+        if (const auto dir = root / disk / "Projects"; fs::is_directory(dir, ec))
+            folders.insert(dir);
+    for (const auto& dir : folders)
+        for (fs::directory_iterator it(dir, ec), end; ! ec && it != end; it.increment(ec))
+        {
+            const auto& p = it->path();
+            const auto leaf = p.filename().string();
+            if (p.extension() == sp::kPackageExtension && ! leaf.starts_with(".") && it->is_regular_file(ec))
+                add(p, true);
+        }
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.path < b.path; });
+    out.erase(std::unique(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.path == b.path; }),
+              out.end());
+    return out;
 }
 } // namespace domain::projects
