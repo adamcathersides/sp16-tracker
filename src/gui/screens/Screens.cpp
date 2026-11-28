@@ -9,6 +9,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerPlayback(screens, bodies);
     registerLfo(screens, bodies);
     registerSequence(screens, bodies);
+    registerMotion(screens, bodies);
     registerAmpEnvelope(screens, bodies);
     registerSetScale(screens, bodies);
     registerSetSlice(screens, bodies);
