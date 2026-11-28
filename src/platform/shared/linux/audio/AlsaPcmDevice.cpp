@@ -367,6 +367,15 @@ void AlsaPcmDevice::prefill() noexcept
         snd_pcm_start(capture_->pcm);
 }
 
+// A running stream: waits up to kWaitMs for room / data; false = none came (a blocking read or write could hang the
+// thread for good on a device that stopped delivering). Any other state: true (the call itself starts the stream,
+// or reports what is wrong).
+static bool ready(snd_pcm_t* pcm) noexcept
+{
+    constexpr int kWaitMs = 200;
+    return snd_pcm_state(pcm) != SND_PCM_STATE_RUNNING || snd_pcm_wait(pcm, kWaitMs) != 0;
+}
+
 // Writes one period (blocking). False when the device is gone.
 bool AlsaPcmDevice::writePeriod(const void* data) noexcept
 {
@@ -375,6 +384,8 @@ bool AlsaPcmDevice::writePeriod(const void* data) noexcept
     auto left = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
     while (left > 0 && ! quit_.load(std::memory_order_relaxed))
     {
+        if (! ready(playback_->pcm))
+            continue; // nothing moved for kWaitMs: look at quit_ again (stop() must never wait on a stuck device)
         const auto n = snd_pcm_writei(playback_->pcm, p, left);
         if (n >= 0)
         {
@@ -404,6 +415,8 @@ bool AlsaPcmDevice::readPeriod() noexcept
     auto left = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
     while (left > 0 && ! quit_.load(std::memory_order_relaxed))
     {
+        if (! ready(capture_->pcm))
+            continue;
         const auto n = snd_pcm_readi(capture_->pcm, p, left);
         if (n >= 0)
         {
