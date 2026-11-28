@@ -298,9 +298,25 @@ TEST_CASE("the desktop MIDI system lists the virtual port first, unique ids, ann
         CHECK(ids.insert(p.id).second);
         CHECK((p.id.starts_with("seq:") || p.id.starts_with("raw:")));
     }
-    // Our own clients are not listed.
+    // Our own clients are not listed (other test processes running in parallel may have clients named freesp16 too:
+    // only this process's count).
+    std::set<std::string> ours, theirs; // a name both use is ambiguous: not checked
+    {
+        snd_seq_t* seq = nullptr;
+        REQUIRE(snd_seq_open(&seq, "default", SND_SEQ_OPEN_DUPLEX, 0) == 0);
+        snd_seq_client_info_t* info = nullptr;
+        snd_seq_client_info_alloca(&info);
+        snd_seq_client_info_set_client(info, -1);
+        while (snd_seq_query_next_client(seq, info) >= 0)
+            (snd_seq_client_info_get_pid(info) == ::getpid() ? ours : theirs)
+                .insert(std::string("seq:") + snd_seq_client_info_get_name(info) + ":");
+        snd_seq_close(seq);
+    }
+    for (const auto& name : theirs)
+        ours.erase(name);
     for (const auto& p : ports)
-        CHECK_FALSE(p.id.starts_with("seq:freesp16"));
+        for (const auto& prefix : ours)
+            CHECK_FALSE(p.id.starts_with(prefix));
 
     REQUIRE(midi.changeHandle() >= 0);
     const auto before = midi.changeCount();
