@@ -6,6 +6,7 @@
 #include "base/rt/RealtimeContract.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/HostImpl.h"
+#include "plugin/clap/ParamsState.h"
 
 #include <clap/ext/audio-ports.h>
 #include <clap/ext/latency.h>
@@ -411,7 +412,11 @@ void Instance::idle(std::uint32_t nowMs)
         plugin_->on_main_thread(plugin_);
     drainFromAudio();
     if (rescanParams_.exchange(false, std::memory_order_acq_rel))
+    {
         refreshParams();
+        if (stateExt_ == nullptr)
+            dirty_.store(true, std::memory_order_release); // its values may have moved: the host keeps them
+    }
     if (rescanNotePorts_.exchange(false, std::memory_order_acq_rel))
     {
         if (activated_)
@@ -457,6 +462,10 @@ void Instance::drainFromAudio()
             }
     if (any)
         ++paramsSerial_;
+    // A plug-in without clap.state that changed its own values (not the engine's automation): the host's params-v1
+    // state is out of date.
+    if (pluginEdited_.exchange(false, std::memory_order_acq_rel) && stateExt_ == nullptr)
+        dirty_.store(true, std::memory_order_release);
 }
 
 const ParamInfo* Instance::param(clap_id id) const noexcept
@@ -576,7 +585,7 @@ base::Result<std::vector<std::byte>> Instance::saveState()
 {
     checkMain("state.save");
     if (stateExt_ == nullptr)
-        return base::Result<std::vector<std::byte>>::failure("The plug-in cannot save its state", info_.id);
+        return saveParamsState();
     std::vector<std::byte> bytes;
     clap_ostream_t os {};
     os.ctx = &bytes;
@@ -602,6 +611,8 @@ base::Result<std::vector<std::byte>> Instance::saveState()
 base::Result<void> Instance::loadState(std::span<const std::byte> bytes)
 {
     checkMain("state.load");
+    if (isParamsState(bytes)) // as PR #16: before the plug-in's own format, whether it has one or not
+        return loadParamsState(bytes);
     if (stateExt_ == nullptr)
         return base::Result<void>::failure("The plug-in cannot load a state", info_.id);
     struct Reader
@@ -622,6 +633,66 @@ base::Result<void> Instance::loadState(std::span<const std::byte> bytes)
     if (! stateExt_->load(plugin_, &is))
         return base::Result<void>::failure("The plug-in rejected the saved state", info_.id);
     refreshParams();
+    clearDirty();
+    processRequested_.store(true, std::memory_order_release);
+    return {};
+}
+
+base::Result<std::vector<std::byte>> Instance::saveParamsState()
+{
+    using R = base::Result<std::vector<std::byte>>;
+    // Only a plug-in that can take the values back (flush) is given a params-v1 state, as in PR #16.
+    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+        return R::failure("The plug-in cannot save its state", info_.id);
+    std::vector<ParamValue> values;
+    for (std::size_t k = 0; k < params_.size(); ++k)
+        if (! params_[k].readOnly())
+            values.push_back({params_[k].id, values_[k]}); // the cache: host edits not yet processed included
+    if (values.empty())
+        return R::failure("The plug-in cannot save its state", info_.id);
+    const std::string text = encodeParamsState(values);
+    const auto* b = reinterpret_cast<const std::byte*>(text.data());
+    clearDirty();
+    return std::vector<std::byte>(b, b + text.size());
+}
+
+base::Result<void> Instance::loadParamsState(std::span<const std::byte> bytes)
+{
+    using R = base::Result<void>;
+    std::vector<ParamValue> saved;
+    if (! decodeParamsState({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, saved))
+        return R::failure("The plug-in rejected the saved state", info_.id);
+    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+        return R::failure("The plug-in cannot load a state", info_.id);
+    std::vector<ParamValue> apply; // the writable parameters it still has, clamped (PR #16; unknown ids are skipped)
+    for (const auto& v : saved)
+        if (const ParamInfo* p = param(v.id); p != nullptr && ! p->readOnly())
+            apply.push_back({v.id, std::clamp(v.value, p->minValue, p->maxValue)});
+    if (apply.empty())
+        return R::failure("The plug-in rejected the saved state", info_.id);
+    if (! activated_)
+    {
+        // Not active: one main-thread flush, as CLAP allows (bringUp loads the state before activate()), in lists
+        // the event list holds.
+        for (std::size_t from = 0; from < apply.size(); from += InputEvents::kCapacity)
+        {
+            InputEvents in;
+            OutputEvents out;
+            const std::size_t to = std::min(apply.size(), from + InputEvents::kCapacity);
+            for (std::size_t k = from; k < to; ++k)
+                in.paramValue(0, apply[k].id, apply[k].value, param(apply[k].id)->cookie);
+            paramsExt_->flush(plugin_, in.list(), out.list());
+        }
+        refreshParams();
+    }
+    else
+    {
+        // Active: host edits to the audio thread (process() or, if it cannot start, its flush), all or none.
+        if (apply.size() > toAudio_.capacity() - toAudio_.sizeApprox())
+            return R::failure("The plug-in is busy", info_.id);
+        for (const auto& v : apply)
+            queueParam(OutputEvents::Param::Value, v.id, v.value);
+    }
     clearDirty();
     processRequested_.store(true, std::memory_order_release);
     return {};

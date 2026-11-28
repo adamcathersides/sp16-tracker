@@ -270,7 +270,11 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
 
     bool noteEnded = false;
     for (std::uint32_t k = 0; k < out_.paramCount(); ++k)
+    {
         fromAudio_.push(out_.param(k)); // full: the cache catches up on the next rescan
+        if (out_.param(k).kind == OutputEvents::Param::Value)
+            pluginEdited_.store(true, std::memory_order_relaxed);
+    }
     for (std::uint32_t k = 0; k < out_.noteEnds(); ++k)
     {
         --voices_;

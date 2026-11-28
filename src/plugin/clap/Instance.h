@@ -152,6 +152,9 @@ public:
     // match the parameter list.
     int adoptPluginValues(std::span<const double> before);
 
+    // The plug-in's clap.state; for a plug-in without it but with params.flush, its writable parameters as PR #16's
+    // params-v1 text (ParamsState.h), which loadState() applies: before activation by a main-thread flush, while
+    // active as edits to the audio thread.
     base::Result<std::vector<std::byte>> saveState();
     base::Result<void> loadState(std::span<const std::byte> bytes);
     // preset-load: a preset the plug-in's preset-discovery declared (kind FILE: `location` is the file; PLUGIN: the
@@ -212,6 +215,8 @@ private:
     void queryNotePorts();
     void queryLatency();
     void refreshParams();
+    base::Result<std::vector<std::byte>> saveParamsState();
+    base::Result<void> loadParamsState(std::span<const std::byte> bytes);
     void checkMain(const char* what) const noexcept;
     void checkAudio(const char* what) const noexcept;
     bool detachForMainThread() noexcept; // true when the audio side is detached (may need further idle() calls)
@@ -272,6 +277,7 @@ private:
     std::atomic<bool> restartRequested_ {false}, callbackRequested_ {false}, processRequested_ {false};
     std::atomic<bool> rescanParams_ {false}, rescanNotePorts_ {false}, latencyChanged_ {false},
         tailChanged_ {true}, dirty_ {false}, remoteChanged_ {false}, redraw_ {false}, presetLoaded_ {false};
+    std::atomic<bool> pluginEdited_ = false; // the plug-in's output events changed a value (audio → main)
     std::atomic<clap_id> suggestedPage_ {CLAP_INVALID_ID};
     std::string presetError_;
     mutable std::atomic<std::uint64_t> hostViolations_ {0}, pluginViolations_ {0};

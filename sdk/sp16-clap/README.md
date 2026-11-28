@@ -49,5 +49,8 @@ What the host does with a plug-in:
   changed render is uploaded whole, the values the plug-in changes on its own screen are read back after each input,
   and while its `knobs()` offers a bank, that bank (its tab as the page name) is what the six encoders control. A
   plug-in that has both is hosted through `/2`. Without either, the host draws its own parameter page.
+- **State without `state`.** A plug-in without the `state` extension but with `params.flush` keeps its settings: the
+  host stores its writable parameters as PR #16 did (`params-v1:` and a JSON array of `[id, value]`) and gives them
+  back by `flush` before activating it.
 - **ABI on the unit.** 32-bit ARM, soft-float calling convention, nothing newer than glibc 2.13, libstdc++ and
   libgcc linked statically, only `clap_entry` exported. `check-plugin.sh --unit` checks all of it.
