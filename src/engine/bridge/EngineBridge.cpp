@@ -37,6 +37,7 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     if (hasPending_)
         freeMsg(pending_);
     EngineMsg m;
+    msgs_.releaseOwnership(); // the audio thread that consumed the queue has stopped: this thread drains it now
     while (msgs_.pop(m))
         freeMsg(m);
     auto drop = [](Held& h) noexcept {

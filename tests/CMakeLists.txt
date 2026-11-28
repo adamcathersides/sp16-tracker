@@ -51,6 +51,24 @@ app_unit_tests(services DEPS app::services)
 app_unit_tests(gui DEPS app::gui)
 app_unit_tests(platform_shared DEPS app::platform_shared)
 
+# CLAP host (src/plugin): the test plug-ins are built as .clap modules next to each other; the tests load them.
+set(APP_CLAP_FIXTURE_DIR ${CMAKE_CURRENT_BINARY_DIR}/clap-fixtures)
+function(app_clap_fixture name)
+    add_library(${name} MODULE ${ARGN})
+    target_link_libraries(${name} PRIVATE app::clap)
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/include ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Wno-missing-field-initializers -Wno-missing-designated-field-initializers ${APP_FP_FLAGS})
+    set_target_properties(${name} PROPERTIES PREFIX "" SUFFIX ".clap" CXX_VISIBILITY_PRESET hidden
+                                             LIBRARY_OUTPUT_DIRECTORY ${APP_CLAP_FIXTURE_DIR})
+endfunction()
+app_clap_fixture(clap_effect_fixture fixtures/clap/EffectFixture.cpp)
+app_clap_fixture(clap_behaviour_fixture fixtures/clap/BehaviourFixture.cpp)
+app_unit_tests(plugin DEPS app::plugin)
+if(TARGET tests_plugin)
+    add_dependencies(tests_plugin clap_effect_fixture clap_behaviour_fixture)
+    target_compile_definitions(tests_plugin PRIVATE CLAP_FIXTURE_DIR="${APP_CLAP_FIXTURE_DIR}")
+endif()
+
 # GUI snapshots (tests/snapshot): v2's frames against v1's (tests/snapshot/v1/*.dl), pixel for pixel.
 file(GLOB APP_SNAPSHOT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/snapshot/*.cpp)
 add_executable(tests_snapshot ${APP_SNAPSHOT_SOURCES})
