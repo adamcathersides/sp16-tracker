@@ -11,7 +11,11 @@ app_module(services
         library/AudioFile.cpp
         library/Decoder.cpp
         library/Hash.cpp
+        library/Locations.cpp
         library/Resampler.cpp
+        library/SamplePool.cpp
+        library/TrackSamples.cpp
+        library/Workers.cpp
         interop/sp16/Exporter.cpp
         interop/sp16/Importer.cpp
         interop/sp16/MigrationReport.cpp
