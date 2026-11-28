@@ -11,6 +11,7 @@
 #include "model/Project.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace app
@@ -182,7 +183,9 @@ void ExtAudioHost::frame(double nowMs)
         manager_->setWanted(key.empty() ? std::vector<std::string> {} : std::vector<std::string> {key}, key);
         APP_LOG_INFO("audio", "interface: %s", key.empty() ? "INTERNAL" : key.c_str());
     }
-    usbMask_ = (bus_ != nullptr ? usbInputsOf(bus_->project()) : 0) | extra_;
+    // The THRU tracks', the sampler's SOURCE (extra_) and AUDIO IN SOURCE (the input tap: AUDIO INPUT BPM, AUDIO IN).
+    const auto tapSource = static_cast<int>(std::lround(settings_.get("sync.audioSource", 0)));
+    usbMask_ = (bus_ != nullptr ? usbInputsOf(bus_->project()) : 0) | extra_ | usbInputsOf(tapSource);
     manager_->setUsbInputMask(usbMask_);
     if (change == lastChange_ && nowMs - lastPollMs_ < kPollMs)
         return;

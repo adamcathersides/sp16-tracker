@@ -45,7 +45,8 @@ bool operator== (const MidiHost::Config& a, const MidiHost::Config& b) noexcept
            a.syncSource == b.syncSource && a.dinPort == b.dinPort && a.usbPort == b.usbPort &&
            a.clockLoss == b.clockLoss && a.clockWhileStopped == b.clockWhileStopped &&
            sameRouting(a.routing, b.routing, a.own, b.own) && a.portIn == b.portIn && a.offsetNs == b.offsetNs &&
-           a.tap == b.tap && a.pdjl == b.pdjl && a.pdjlMaster == b.pdjlMaster && a.pdjlMode == b.pdjlMode;
+           a.tap == b.tap && a.pdjl == b.pdjl && a.pdjlMaster == b.pdjlMaster && a.pdjlMode == b.pdjlMode &&
+           a.audioSync == b.audioSync && a.audioOffsetMs == b.audioOffsetMs && a.audioSource == b.audioSource;
 }
 
 MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::threads::ThreadMap& map,
@@ -55,11 +56,13 @@ MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::thre
     auto& hub = engine_.engine().midi().hub();
     ports_ = std::make_unique<midi::PortManager>(hub, map);
     pdjl_ = std::make_unique<pdjl::ProDjLinkListener>(hub, map);
+    audio_ = std::make_unique<AudioBeatSync>(engine_.engine(), map);
 }
 
 MidiHost::~MidiHost()
 {
     pdjl_->stop();
+    audio_->stop();
     ports_.reset(); // detaches every port: the threads end before the engine's hub goes
 }
 
@@ -208,14 +211,19 @@ MidiHost::Config MidiHost::wanted() const
         e = {port.clock, port.startStop, port.noteCc, port.songPosition};
         (k == 0 ? c.inChannel : c.outChannel) = port.channels;
     }
-    // SYNC SOURCE: INTERNAL | MIDI CLOCK on SYNC PORT p | PRO DJ LINK.
+    // SYNC SOURCE: INTERNAL | MIDI CLOCK on SYNC PORT p | PRO DJ LINK | AUDIO IN.
     const int source = intOf(settings_, "midi.syncSource");
     const int port = std::clamp(intOf(settings_, "midi.syncPort"), 1, kSlots);
     c.pdjl = source == 2;
+    c.audioSync = source == 3;
     if (source == 1)
         c.syncSource = static_cast<int>(port == 2 ? mrt::SyncSource::UsbMidi : mrt::SyncSource::DinMidi);
     else
-        c.syncSource = static_cast<int>(c.pdjl ? mrt::SyncSource::ProDjLink : mrt::SyncSource::Internal);
+        c.syncSource = static_cast<int>(c.pdjl        ? mrt::SyncSource::ProDjLink
+                                        : c.audioSync ? mrt::SyncSource::AudioIn
+                                                      : mrt::SyncSource::Internal);
+    c.audioOffsetMs = intOf(settings_, "sync.audioOffset");
+    c.audioSource = intOf(settings_, "sync.audioSource");
     c.dinPort = port == 2 ? 0 : port - 1; // a further port follows as "DIN"
     c.usbPort = 1;
     c.clockLoss = intOf(settings_, "midi.clockLoss");
@@ -320,6 +328,19 @@ void MidiHost::apply(const Config& c)
     }
     else if (! c.pdjl && pdjl_->running())
         pdjl_->stop();
+    // AUDIO IN: the beat tracker's thread runs while it is the sync source. AUDIO IN SOURCE is the input tap's, which
+    // AUDIO INPUT BPM hears too.
+    audio_->setOffsetMs(c.audioOffsetMs);
+    engine_.engine().setInputTapSource(c.audioSource);
+    if (c.audioSync && ! audio_->running() && (all || ! old.audioSync))
+    {
+        if (auto r = audio_->start(); ! r)
+            APP_LOG_WARN("sync", "AUDIO IN: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+        else
+            APP_LOG_INFO("sync", "AUDIO IN: following the input's beat");
+    }
+    else if (! c.audioSync && audio_->running())
+        audio_->stop();
     // A message the bridge could not take: everything again next frame (the messages are idempotent).
     if (ok)
         applied_ = c;
@@ -349,6 +370,14 @@ std::string MidiHost::describe() const
     {
         std::snprintf(line, sizeof line, "PRO DJ LINK: %llu packets, master %d\n",
                       static_cast<unsigned long long>(pdjl_->packets()), pdjl_->followedMaster());
+        out += line;
+    }
+    if (audio_->running())
+    {
+        static constexpr const char* kStates[] = {"searching", "locked", "holding"};
+        const auto st = audio_->status();
+        std::snprintf(line, sizeof line, "AUDIO IN: %s, %.2f BPM%s\n", kStates[static_cast<int>(st.state) % 3],
+                      static_cast<double>(st.bpm), st.bar ? ", beat 1 marked" : "");
         out += line;
     }
     return out;

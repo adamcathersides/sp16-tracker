@@ -24,7 +24,7 @@ InputBpm::~InputBpm() { stop(); }
 void InputBpm::stop()
 {
     if (engine_ != nullptr && on_)
-        engine_->setInputTap(false);
+        engine_->releaseInputTap();
     on_ = false;
     next_ = -1;
     detector_.reset();
@@ -39,7 +39,7 @@ void InputBpm::poll(double nowMs)
     const auto& tap = engine_->inputTap();
     if (! on_)
     {
-        engine_->setInputTap(true);
+        engine_->acquireInputTap();
         on_ = true;
         next_ = tap.head();
         lastEstimate_ = nowMs;

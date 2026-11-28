@@ -10,8 +10,8 @@
 //   validate(registry, paramIds)  one readable line per problem (bad slot mask, > 6 / unknown parameters or options,
 //       no factory, bad id), "" lines never; paramIds = every ParamSpec id (core::ParamRegistry order).
 //
-// Data only and no engine state, like EffectRegistry.h: the UI may use it (it needs a tools/check-deps.py entry next
-// to EffectRegistry.h). Message thread only (allocates).
+// Data only and no engine state, like EffectRegistry.h: the UI may use it (it needs a tools/lint/check-deps.py entry
+// next to EffectRegistry.h). Message thread only (allocates).
 //
 // Parameter ids. A descriptor names its knobs and options slot-independently as "fx.<effect>.<key>"; the
 // ParamSpecs of one slot are "<slot>.<effect>.<key>" with slot ∈ {fx1, fx2, send, master}

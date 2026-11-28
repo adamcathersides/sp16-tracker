@@ -1,5 +1,5 @@
 // The SOURCE button: the input in use as a small control that opens the SOURCE picker (gui/popups/SourcePicker.h).
-// Reused where a screen offers its source: LIVE SAMPLING's rail item, AUDIO INPUT BPM's button (BPM/QUANTIZE).
+// Reused where a screen offers its source: LIVE SAMPLING's rail item.
 //
 //   tall (h ≥ 56, a rail item)   SOURCE                ˅      the caption, the chevron
 //                                [USB] USB 3/4                the side's tag (INT / USB), the short source text

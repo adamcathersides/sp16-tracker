@@ -4,7 +4,7 @@
 // panel size (800 × 480, scale 0.625) and the canvas size (1280 × 768, scale 1), with damage tracking off, on (a full
 // frame) and as a partial redraw over the previous variant. The reference hashes are FNV-1a 64 of the 0x00RRGGBB pixels
 // v1's soft renderer drew (feat/external-audio-interface e971b41, tools/v1-capture). Every backend, NEON included
-// (tools/armel-check.sh), must reproduce them.
+// (scripts/armel-check.sh), must reproduce them.
 #include "unit/gui/RenderFixtures.h"
 
 #include "gui/render/GlyphAtlas.h"

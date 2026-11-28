@@ -417,7 +417,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     void frame()
     {
         // The SOURCE's channels of the external interface are converted whatever THRU tracks use (the ring, the
-        // monitor, the meters and AUDIO INPUT BPM read them, PRE-ROLL and LIVE SAMPLING need their past).
+        // monitor and the meters read them, PRE-ROLL and LIVE SAMPLING need their past).
         if (auto* ext = sh.ctx.extAudio)
             ext->setExtraInputs(ExtAudioHost::usbInputsOf(setting(gui::screens::kSmpSource)));
         if (hub == nullptr)

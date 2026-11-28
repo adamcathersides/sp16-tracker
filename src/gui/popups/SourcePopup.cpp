@@ -1,8 +1,9 @@
 // The SOURCE picker (gui/popups/SourcePicker.h: makeSourcePicker / openSourcePicker for any screen), registered as THRU
 // SOURCE (popup "track.source", opened by the TRACK MENU's SOURCE of a THRU track) and SAMPLING SOURCE (popup
-// "sampling.source", the SOURCE chip of SAMPLING/EDIT); LIVE SAMPLING's SOURCE button and AUDIO INPUT BPM open it
-// directly: which audio input the track passes through, the sampler records or the BPM detector hears, chosen in two
-// steps on one panel — the device on the left, its channels on the right.
+// "sampling.source", the SOURCE chip of SAMPLING/EDIT); LIVE SAMPLING's SOURCE button and UTILITY › SYNC › AUDIO IN
+// SOURCE open it directly: which audio input the track passes through, the sampler records or the input tap (AUDIO
+// INPUT BPM, AUDIO IN sync) hears, chosen in two steps on one panel — the device on the left, its channels on the
+// right.
 //
 //   ┌ THRU SOURCE · TRACK 05 ────────────────────────────────────────────────────────── ✕ ┐
 //   │ ┌ INTERNAL ─────────────┐ │ STEREO                                                 │

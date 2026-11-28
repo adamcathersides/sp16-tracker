@@ -12,13 +12,17 @@
 //              routing to the PortManager, a port re-attached when its IN switch or CLOCK OFFSET changed). Undo,
 //              project open and the UTILITY screens all land here the same way.
 //   sync       SYNC SOURCE: INTERNAL | MIDI CLOCK on SYNC PORT p (1 = DIN, 2 = USB, ≥ 3 a further port) | PRO DJ
-//              LINK (the listener runs only then; MASTER PLAYER and SYNC SETTING follow pdjl.master / pdjl.syncMode).
+//              LINK (the listener runs only then; MASTER PLAYER and SYNC SETTING follow pdjl.master / pdjl.syncMode) |
+//              AUDIO IN (v2, midi.syncSource 3: the beat tracker's thread runs only then; AUDIO IN OFFSET follows
+//              sync.audioOffset; app/AudioBeatSync). AUDIO IN SOURCE (sync.audioSource) is the input the engine's
+//              input tap takes, for the AUDIO IN sync and AUDIO INPUT BPM alike, whatever the SYNC SOURCE.
 //
 // Open: OUTPUT LATENCY (midi.outLatency) is not applied — the writers use the device's measured lead (plan §9.1);
 // LINK SETTING (Ableton Link) does not exist. Controller ports (setTapped) bypass the engine's MIDI IN. Message
 // thread only; the port and listener threads are the modules'.
 #pragma once
 
+#include "app/AudioBeatSync.h"
 #include "base/Limits.h"
 #include "midi/Merge.h"
 #include "midi/PortManager.h"
@@ -77,6 +81,7 @@ public:
     std::vector<std::string> portNames() const;
     midi::PortManager& ports() noexcept { return *ports_; }
     pdjl::ProDjLinkListener& proDjLink() noexcept { return *pdjl_; }
+    AudioBeatSync& audioSync() noexcept { return *audio_; }
     std::string describe() const; // the console's "midi"
     // The controller ports (bit = slot, app/ControllerHost): their input goes to ports().takeTapped(), not to the
     // engine's MIDI IN. Applied with the settings (the ports are re-attached).
@@ -99,6 +104,9 @@ public:
         std::array<bool, kSlots> tap {};        // controller ports (setTapped)
         bool pdjl = false;
         int pdjlMaster = 0, pdjlMode = 2;
+        bool audioSync = false;
+        int audioOffsetMs = 0;
+        int audioSource = 0; // AUDIO IN SOURCE (sync.audioSource): the engine's input tap
         friend bool operator== (const Config&, const Config&) noexcept;
     };
     Config wanted() const;
@@ -115,6 +123,7 @@ private:
     const edit::CommandBus* bus_;
     std::unique_ptr<midi::PortManager> ports_;
     std::unique_ptr<pdjl::ProDjLinkListener> pdjl_;
+    std::unique_ptr<AudioBeatSync> audio_;
     std::array<std::optional<Slot>, kSlots> slots_ {};
     std::optional<Config> applied_;
     std::uint64_t lastChange_ = ~std::uint64_t {0};

@@ -4,13 +4,14 @@
 // BPM/QUANTIZE; PROJECT (app/views/frame/ProjectViews.cpp) and RENDER AUDIO (app/views/frame/RenderViews.cpp). The
 // edits are domain:: operations through the CommandBus; this file only translates UiCommand ↔ domain and fills views.
 #include "app/EngineHost.h"
+#include "app/MidiHost.h"
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/frame/FrameParts.h"
-#include "domain/InputBpm.h"
 #include "domain/Arrangement.h"
 #include "domain/FrameOps.h"
+#include "domain/InputBpm.h"
 #include "domain/SceneOps.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
@@ -365,6 +366,14 @@ struct FrameState
         const auto reading = inputBpm->reading();
         bpm.audioValid = reading.valid;
         bpm.audioBpm = static_cast<float>(reading.bpm);
+        bpm.audioSync = ctx.midi != nullptr && ctx.midi->audioSync().running();
+        if (bpm.audioSync)
+        {
+            const auto st = ctx.midi->audioSync().status();
+            bpm.syncState = static_cast<int>(st.state);
+            bpm.syncBpm = st.bpm;
+            bpm.barMarked = st.bar;
+        }
         return &bpm;
     }
 };
@@ -484,6 +493,12 @@ void registerMixerAndTransport(UiRouter& r, const std::shared_ptr<FrameState>& s
         s->bpm.metronome = c.a != 0;
         if (s->ctx.engine != nullptr)
             s->ctx.engine->bridge().control(engine::bridge::ControlId::Metronome, 0.0f, s->bpm.metronome);
+        return true;
+    });
+    r.addCommand("sync.beatOne", [s](const UiCommand&) { // AUDIO IN sync: the beat heard now is beat 1
+        if (s->ctx.midi == nullptr || ! s->ctx.midi->audioSync().running())
+            return false;
+        s->ctx.midi->audioSync().markDownbeat();
         return true;
     });
     r.addCommand("transport.nudge", [s](const UiCommand& c) {

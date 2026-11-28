@@ -6,7 +6,8 @@
 //              any other sound device except the master and the file / null devices), then the saved one when it
 //              is not connected ("<name> (NOT CONNECTED)").
 //   inputs     the engine's USB inputs 1 … 32 come from the chosen interface; only the channels the project's THRU
-//              tracks use are converted (plus setExtraInputs(): the sampling source).
+//              tracks use are converted (plus setExtraInputs(): the sampling source; and AUDIO IN SOURCE, the
+//              preference "sync.audioSource").
 //   outputs    the RoutingMatrix's map of the interface (v1 default: USB 1/2 = MAIN, 3/4 = OUT 3-4, …).
 //   frame()    every UI frame: the choice, the input mask, DeviceManager::poll at most every 100 ms (and whenever the
 //              system reports a change); the manager's events (connected, running, disconnected, open failed) go to
@@ -54,7 +55,7 @@ public:
     ~ExtAudioHost(); // takes the bridges out of the engine and closes the devices
 
     void setNotice(Notice n) { notice_ = std::move(n); }
-    // USB inputs routed besides the THRU tracks' (the sampler's SOURCE: SAMPLING, LIVE SAMPLING, AUDIO INPUT BPM).
+    // USB inputs routed besides the THRU tracks' (the sampler's SOURCE: SAMPLING, LIVE SAMPLING).
     void setExtraInputs(std::uint64_t usbMask) noexcept { extra_ = usbMask; }
     void frame(double nowMs);
 

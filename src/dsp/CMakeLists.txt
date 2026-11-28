@@ -1,6 +1,6 @@
 # dsp/: pure signal kernels (plan §3.3): gain law, block operations, filters, delay lines, oscillators, ramps, the
 # effects' kernels (kernels/), the sample buffer and the time-stretch backends (stretch/). Includes base only;
-# real-time safe (tools/rt-lint.py). SIMD only through base/simd.
+# real-time safe (tools/lint/rt-lint.py). SIMD only through base/simd.
 app_module(dsp
     SOURCES
         Asrc.cpp

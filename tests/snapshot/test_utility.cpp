@@ -186,7 +186,8 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
         {"utility.playback",
          {"PATTERN QUANTIZE", "PAD STARTS SEQUENCE", "PATTERN SWITCH", "SCENE BPM", "SONG END",
           "RESTART FX LFOS ON PLAY", "MONITOR", "VOLUME", "COUNT IN"}},
-        {"utility.sync", {"SYNC SOURCE SELECT", "LINK SETTING"}}, // PRO DJ LINK's rows: only while it is the source
+        // PRO DJ LINK's and AUDIO IN OFFSET: only while it is the source; AUDIO IN SOURCE (AUDIO INPUT BPM too) always
+        {"utility.sync", {"SYNC SOURCE SELECT", "AUDIO IN SOURCE", "LINK SETTING"}},
         {"utility.midi",
          {"CLOCK", "START/STOP/CONTINUE", "NOTE/CC", "CHANNEL MAPPING", "CHANNEL MAPPING RESET", "SONG POSITION",
           "CLOCK", "START/STOP/CONTINUE", "NOTE/CC", "CHANNEL MAPPING RESET", "SONG POSITION", "CHANNEL MAPPING",
@@ -212,7 +213,10 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     }
     values.set("midi.syncSource", 0, 2); // PRO DJ LINK
     CHECK(u::rowLabels("utility.sync", values, &view) ==
-          List {"SYNC SOURCE SELECT", "MASTER PLAYER", "PRO DJ LINK SYNC SETTING", "LINK SETTING"});
+          List {"SYNC SOURCE SELECT", "MASTER PLAYER", "PRO DJ LINK SYNC SETTING", "AUDIO IN SOURCE", "LINK SETTING"});
+    values.set("midi.syncSource", 0, 3); // AUDIO IN
+    CHECK(u::rowLabels("utility.sync", values, &view) ==
+          List {"SYNC SOURCE SELECT", "AUDIO IN SOURCE", "AUDIO IN OFFSET", "LINK SETTING"});
     const u::UtilityView desktop {}; // no backlight, standby or touch panel
     CHECK(u::rowLabels("utility.display", values, &desktop) ==
           List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "CPU USAGE"});

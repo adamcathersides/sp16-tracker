@@ -2,7 +2,7 @@
 #
 # app_module(<name> [SOURCES ...] [DEPS ...] [OS_SOURCES ...])
 #   A static library app_<name> (alias app::<name>) with src/ on the include path. DEPS are other app::<module>
-#   targets; tools/check-deps.py checks that #include lines respect the same layer rules (plan §3.2).
+#   targets; tools/lint/check-deps.py checks that #include lines respect the same layer rules (plan §3.2).
 
 set(APP_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wcast-align -Wunused -Woverloaded-virtual
                  -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough)

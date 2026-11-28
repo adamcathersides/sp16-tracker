@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/gen_theme.py is strict (UID-050): the pinned tokens generate; an unknown token in a known
+"""tools/gen/gen_theme.py is strict (UID-050): the pinned tokens generate; an unknown token in a known
 group, a missing token the UI uses, or an unknown top-level group fails the build. Ported from v1
 tests/unit/ui/test_gen_theme.py."""
 import copy
@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 root = pathlib.Path(os.environ.get("APP_SOURCE_DIR", pathlib.Path(__file__).resolve().parents[3]))
-gen = root / "tools" / "gen_theme.py"
+gen = root / "tools" / "gen" / "gen_theme.py"
 tokens = json.loads((root / "resources" / "design" / "tokens.json").read_text(encoding="utf-8"))
 
 

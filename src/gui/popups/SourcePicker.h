@@ -4,7 +4,7 @@
 // title and where the chosen code goes; choosing writes once and closes, BACK / ✕ change nothing.
 //
 // Openers: TRACK MENU › SOURCE of a THRU track (popup id "track.source"), the SOURCE chip of SAMPLING/EDIT (id
-// "sampling.source"), LIVE SAMPLING's SOURCE rail button and AUDIO INPUT BPM's SOURCE button (openSourcePicker).
+// "sampling.source"), LIVE SAMPLING's SOURCE rail button and UTILITY › SYNC › AUDIO IN SOURCE (openSourcePicker).
 #pragma once
 
 #include "gui/core/Popup.h"
@@ -34,8 +34,7 @@ std::unique_ptr<PopupWidget> makeSourcePicker(ScreenHost& host, SourceRequest re
 // Pushes it over the current screen or popup (null when the nesting depth refuses it).
 PopupWidget* openSourcePicker(ScreenHost& host, SourceRequest request);
 
-// The sampler's SOURCE (the session's sampling.source): SAMPLING/EDIT, LIVE SAMPLING, and the monitored input AUDIO
-// INPUT BPM listens to (use Monitor: no RESAMPLE, the detector hears inputs only).
+// The sampler's SOURCE (the session's sampling.source): SAMPLING/EDIT, LIVE SAMPLING (use Monitor: no RESAMPLE).
 SourceRequest samplingSourceRequest(ScreenHost& host, std::string title = "SAMPLING SOURCE",
                                     SourceUse use = SourceUse::Sampling);
 // The sampler's SOURCE code now.

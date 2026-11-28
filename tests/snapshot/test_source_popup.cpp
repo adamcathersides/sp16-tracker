@@ -5,6 +5,7 @@
 #include "snapshot/Fixture.h"
 
 #include "gui/popups/InputSourcesView.h"
+#include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/InputCodes.h"
 
@@ -328,23 +329,35 @@ TEST_CASE("source popup: LIVE SAMPLING's SOURCE rail button marks an unplugged i
     CHECK(fx.sentCommand("sampling.set 0 " + std::to_string(pp::usbMonoCode(2)) + " 0"));
 }
 
-TEST_CASE("source popup: AUDIO INPUT BPM's SOURCE button opens the picker on the sampler's SOURCE, inputs only",
+TEST_CASE("source popup: UTILITY › SYNC › AUDIO IN SOURCE picks the input tap's input, inputs only",
           "[gui][popup][source]")
 {
-    SamplingFixture fx;
+    // AUDIO INPUT BPM and the AUDIO IN sync hear one input, set here; BPM/QUANTIZE no longer has a SOURCE button and
+    // the sampler's SOURCE plays no part.
+    gui::screens::utility::forgetUtilityFocus();
+    SourceFixture fx;
     fx.inputs.interfaceName = "Scarlett 8i6 USB";
     fx.inputs.state = pp::InputSourcesView::State::Running;
     fx.inputs.usbInputs = 6;
-    fx.sampling.settings[gui::screens::kSmpSource] = static_cast<float>(pp::usbPairCode(3));
+    fx.values.set("sync.audioSource", 0, static_cast<float>(pp::usbPairCode(3)));
     REQUIRE(fx.shell->open("bpmQuantize"));
     fx.settle();
-    CHECK(fx.drewText("USB 3/4"));
-    fx.tap(420, 356); // the button, right-aligned in the AUDIO INPUT BPM caption row (ends at x 456)
-    REQUIRE(fx.shell->popupDepth() == 2);
-    CHECK(fx.drewText("AUDIO INPUT BPM SOURCE"));
-    CHECK_FALSE(fx.drewText("MASTER OUT")); // the detector hears the inputs only
+    CHECK_FALSE(fx.drewText("USB 3/4"));
+    fx.back();
+    REQUIRE(fx.shell->open("utility.sync"));
+    fx.settle();
+    CHECK(fx.drewText("USB 3/4 \xC2\xB7 Scarlett 8i6 USB"));
+    fx.turn(1); // SYNC SOURCE SELECT → AUDIO IN SOURCE
+    fx.push();
+    REQUIRE(fx.shell->popupDepth() == 1);
+    CHECK(fx.drewText("AUDIO IN SOURCE"));
+    CHECK_FALSE(fx.drewText("L+R MONO")); // an input tap hears the inputs only
     fx.turn(1); // IN 3/4 → IN 5/6
     fx.push();
-    CHECK(fx.shell->popupDepth() == 1); // back on BPM/QUANTIZE
-    CHECK(fx.sentCommand("sampling.set 0 " + std::to_string(pp::usbPairCode(5)) + " 0"));
+    CHECK(fx.shell->popupDepth() == 0);
+    CHECK(fx.values.get("sync.audioSource", 0) == static_cast<float>(pp::usbPairCode(5)));
+    CHECK(fx.drewText("USB 5/6 \xC2\xB7 Scarlett 8i6 USB"));
+    fx.inputs.usbInputs = 4; // 5/6 gone
+    fx.settle();
+    CHECK(fx.drewText("USB 5/6 \xC2\xB7 Scarlett 8i6 USB (NOT CONNECTED)"));
 }

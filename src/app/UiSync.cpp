@@ -61,7 +61,14 @@ void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed
         s.stretchBadge = kStretch[static_cast<std::size_t>(x.playback.stretch) % std::size(kStretch)];
         s.loopGlyph = x.playback.loop ? kLoop : kOneShot;
     }
-    const double bpm = feed != nullptr && feed->bpm > 0 ? static_cast<double>(feed->bpm) : p.settings.tempo;
+    double bpm = feed != nullptr && feed->bpm > 0 ? static_cast<double>(feed->bpm) : p.settings.tempo;
+    // The followed source (midi_rt::SyncSource order): its badge, lost state and tempo (UID-630).
+    static constexpr std::string_view kSyncBadges[] = {{}, "LINK", "MIDI", "MIDI", "AUDIO"};
+    const auto source = feed != nullptr ? static_cast<std::size_t>(feed->syncSource) : 0;
+    st.syncBadge = source < std::size(kSyncBadges) ? kSyncBadges[source] : std::string_view {};
+    st.syncLost = ! st.syncBadge.empty() && feed->syncLost;
+    if (! st.syncBadge.empty() && feed->syncBpm > 0)
+        bpm = static_cast<double>(feed->syncBpm);
     st.bpm.format("%.1f", bpm);
     st.playing = feed != nullptr && feed->playing;
     if (feed != nullptr)

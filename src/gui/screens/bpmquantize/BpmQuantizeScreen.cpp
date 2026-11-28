@@ -1,10 +1,9 @@
 // BPM/QUANTIZE (v1 ui/screens/bpmquantize; 07-ui-design/screens/bpm-quantize.md; UI-291, UID-625…634): a panel Modal
 // (1104 × 640 at 88, 64) over the dimmed screen, opened by the BPM | QUANTIZE context item (the shell opens the popup
 // id `bpmQuantize`). Three rows under hairline captions: TAP · BPM · SWING (BigValueFields); AUDIO INPUT BPM (drawn
-// the monitored input's tempo, "– – –" until it is known; SET takes it over; its SOURCE button in the caption row opens
-// the SOURCE picker on the sampler's SOURCE, inputs only) · NUDGE ◀ RESET ▶ · metronome toggle with
-// its LED; QUANTIZE as one Segmented row of the record
-// quantise list; the hint line.
+// the tempo of AUDIO IN SOURCE, the input UTILITY › SYNC sets for the audio tempo and the AUDIO IN sync alike, "– – –"
+// until it is known; SET takes it over) · NUDGE ◀ RESET ▶ · metronome toggle with its LED; QUANTIZE as one Segmented
+// row of the record quantise list; the hint line.
 //   - The BPM field has the focus on open (UID-626); the rotary edits the focused field (BPM ±1, SHIFT ±0.1; SWING;
 //     QUANTIZE one segment per detent), push moves the focus BPM → SWING → QUANTIZE (UID-631); SHIFT + push toggles
 //     the metronome. A tap focuses a field; a tap on its stepper's + / − half steps it; a tap on a QUANTIZE segment
@@ -13,6 +12,10 @@
 //     intervals (UID-627, SYN-003; 2 s without a tap restarts).
 //   - ◀ / ▶ act while held (nudge −1 / +1, 0 on release, SYN-005); RESET stays disabled. An external clock
 //     (UiState::syncBadge) disables BPM (with the source badge), TAP and NUDGE (UID-630).
+//   - AUDIO IN sync (v2, BpmQuantizeView::audioSync): the AUDIO INPUT BPM box shows the followed grid's tempo
+//     ("– – –" while searching, in the warning colour while holding) and TAP becomes BEAT 1: pressed (on screen or
+//     the TAP key) on a downbeat it marks the beat heard as the bar's beat 1 (command sync.beatOne), and the box
+//     shows BAR once one is marked.
 // Values: project.tempo and project.swing (stored 50–75 %, shown 0–50 % = 2 × (stored − 50), as v1 and the stock
 // screen); the record quantise grid and the metronome come from the view "bpmQuantize" and change by commands
 // (BpmQuantizeView.h, Commands.md). The panel writes the context bar's BPM / QUANTIZE texts (UiState) until the
@@ -21,8 +24,6 @@
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
-#include "gui/popups/SourceButton.h"
-#include "gui/popups/SourcePicker.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/bpmquantize/BpmQuantizeView.h"
 #include "gui/screens/bpmquantize/TapTempo.h"
@@ -71,12 +72,14 @@ public:
 
         caption(dl, ctx, 120, 148, 688, "BPM");
         caption(dl, ctx, 824, 148, 336, "SWING");
+        const auto v = view();
         const bool flash = ctx.nowMs - tapAtMs_ < tk::motionFastMs;
-        Button::draw(dl, ctx, kTap, {"TAP", ButtonStyle::Plain, external, flash});
+        const std::string_view tapLabel = v.audioSync ? "BEAT 1" : "TAP";
+        Button::draw(dl, ctx, kTap, {tapLabel, ButtonStyle::Plain, ! tapEnabled(v, external), flash});
         if (flash)
         {
             dl.fill(kTap, p.accentWeak, tk::radiusS);
-            dl.text(kTap.x + kTap.w / 2, kTap.y + kTap.h / 2 + 1, Align::Centre, TextStyleId::Label, p.text1, "TAP");
+            dl.text(kTap.x + kTap.w / 2, kTap.y + kTap.h / 2 + 1, Align::Centre, TextStyleId::Label, p.text1, tapLabel);
         }
 
         // Under an external clock the followed tempo (the context bar's text), not the project's stored one.
@@ -92,18 +95,18 @@ public:
         BigValueModel sw {swingText_.view(), "%", true, focus_ == 1, false, {}, 176, 8, 6};
         BigValueField::draw(dl, ctx, kSwing, sw);
 
-        // AUDIO INPUT BPM's caption, and its SOURCE (the sampler's: the monitored input) right-aligned in the caption
-        // row; the button opens the SOURCE picker.
-        const auto src = sourceModel();
-        const float srcW = popups::sourceButtonWidth(ctx, src);
-        sourceRect_ = {kAudio.right() - srcW, 340, srcW, 32};
-        caption(dl, ctx, 120, 356, kAudio.w - srcW - 8, "AUDIO INPUT BPM");
-        popups::drawSourceButton(dl, ctx, sourceRect_, src);
+        caption(dl, ctx, 120, 356, kAudio.w, "AUDIO INPUT BPM");
         caption(dl, ctx, 472, 356, 568, "NUDGE");
         dl.fill(kAudio, p.surface2, tk::radiusM);
         builtAt_ = ctx.nowMs;
-        const auto v = view();
-        if (v.audioValid) // the monitored input's tempo (manual A p.16); SET takes it over (not under an external clock)
+        if (v.audioSync && v.syncState != 0) // AUDIO IN sync: the followed grid's tempo (warning colour: holding)
+        {
+            audioText_.format("%.1f", static_cast<double>(v.syncBpm));
+            dl.text(152, 420, Align::Left, TextStyleId::ValueL, v.syncState == 2 ? p.warn : p.text1, audioText_.view());
+            if (v.barMarked)
+                dl.text(152, 452, Align::Left, TextStyleId::Caption, p.text2, "BAR");
+        }
+        else if (v.audioValid && ! v.audioSync) // the monitored input's tempo (manual A p.16); SET takes it over
         {
             audioText_.format("%.1f", static_cast<double>(v.audioBpm));
             dl.text(152, 420, Align::Left, TextStyleId::ValueL, p.text1, audioText_.view());
@@ -156,7 +159,7 @@ public:
                 focus_ = (focus_ + 1) % 3; // BPM → SWING → QUANTIZE → BPM
             return true;
         }
-        if (e.control == hal::Control::ExtTap && e.kind == Kind::Press && ! external)
+        if (e.control == hal::Control::ExtTap && e.kind == Kind::Press && tapEnabled(view(), external))
         {
             tap(ctx.nowMs);
             return true;
@@ -191,7 +194,7 @@ public:
             return false;
         if (contains(kTap, x, y))
         {
-            if (! external)
+            if (tapEnabled(view(), external))
                 tap(ctx.nowMs);
             return true;
         }
@@ -209,13 +212,6 @@ public:
             focus_ = field;
             dragField_ = field;
             dragY_ = y;
-            return true;
-        }
-        if (contains({sourceRect_.x - 8, sourceRect_.y - 8, sourceRect_.w + 16, sourceRect_.h + 12}, x, y))
-        {
-            popups::openSourcePicker(*host_,
-                                     popups::samplingSourceRequest(*host_, "AUDIO INPUT BPM SOURCE",
-                                                                   popups::SourceUse::Monitor));
             return true;
         }
         if (contains(kSet, x, y))
@@ -259,20 +255,6 @@ private:
         return host_ != nullptr && host_->values().spec(key) != nullptr ? host_->values().get(key, 0) : fallback;
     }
     float shownSwing() const { return 2.0f * (value(kSwingKey, 50.0f) - 50.0f); }
-    // The monitored input: the sampler's SOURCE (RESAMPLE: the detector hears LINE IN).
-    popups::SourceButtonModel sourceModel() const
-    {
-        popups::SourceButtonModel m;
-        m.use = popups::SourceUse::Monitor;
-        if (host_ == nullptr)
-            return m;
-        m.code = popups::samplingSource(*host_);
-        if (m.code == popups::kSourceLineSum)
-            m.code = popups::kSourceLine;
-        m.present = popups::sourcePresent(host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView), m.code,
-                                          popups::SourceUse::Monitor);
-        return m;
-    }
     void caption(DrawList& dl, const UiContext& ctx, float x, float y, float w, std::string_view text) const
     {
         const float cw = ctx.measure ? ctx.measure(TextStyleId::Caption, text) : 8.0f * static_cast<float>(text.size());
@@ -316,9 +298,19 @@ private:
         publish();
     }
     void toggleMetronome() { host_->command({"transport.metronome", view().metronome ? 0 : 1}); }
+    // TAP sets the tempo (not under an external clock); under AUDIO IN sync it is BEAT 1, once the grid is found.
+    static bool tapEnabled(const BpmQuantizeView& v, bool external)
+    {
+        return v.audioSync ? v.syncState != 0 : ! external;
+    }
     void tap(double nowMs)
     {
         tapAtMs_ = nowMs;
+        if (view().audioSync)
+        {
+            host_->command({"sync.beatOne", 0});
+            return;
+        }
         if (const auto bpm = tapTempo_.tap(nowMs); bpm && host_->values().spec(kTempo) != nullptr)
             set(kTempo, static_cast<float>(std::round(*bpm * 10.0) / 10.0));
         publish();
@@ -341,7 +333,6 @@ private:
     TapTempo tapTempo_;
     mutable FixedText<8> whole_, fraction_, swingText_, audioText_;
     mutable double builtAt_ = -1e9; // the last build (the AUDIO INPUT BPM refresh)
-    mutable RectF sourceRect_ {};   // the AUDIO INPUT BPM SOURCE button (as last drawn)
 };
 
 std::unique_ptr<Widget> makeBpmQuantize(const ScreenSpec&, const BodyArgs& a)

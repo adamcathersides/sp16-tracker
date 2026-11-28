@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Layer rules (tools/check-deps.py)
-        run: python3 tools/check-deps.py
-      - name: OS headers, OS macros, literal counts (tools/lint-specifics.py)
-        run: python3 tools/lint-specifics.py
-      - name: Real-time lint (tools/rt-lint.py)
-        run: python3 tools/rt-lint.py
+      - name: Layer rules (tools/lint/check-deps.py)
+        run: python3 tools/lint/check-deps.py
+      - name: OS headers, OS macros, literal counts (tools/lint/lint-specifics.py)
+        run: python3 tools/lint/lint-specifics.py
+      - name: Real-time lint (tools/lint/rt-lint.py)
+        run: python3 tools/lint/rt-lint.py
 
   build:
     name: ${{ matrix.preset }}
@@ -50,7 +50,7 @@ jobs:
       - name: Unit tests
         run: ctest --preset ${{ matrix.preset }}
       - name: Boot smoke (2 s, tone into a WAV file)
-        run: tools/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none
+        run: scripts/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none
 
   sdk:
     name: CLAP SDK example

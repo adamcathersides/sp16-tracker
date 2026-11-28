@@ -9,8 +9,8 @@ or join the [Discord server](https://discord.gg/DedpwtE6EK) first.
 - **Pull requests:** small, focused changes with tests are easiest to review. Every change passes
   `ci/run-local.sh lint host`; changes that affect the hardware build also pass `ci/run-local.sh armel glibc`.
 - **Audio thread:** new audio-path code adds a benchmark under `tests/bench/` and stays within its time budget. No
-  allocation, locks or I/O on the audio thread: the tests and `tools/rt-lint.py` check this.
-- **Modules:** a module only depends on the modules below it (`tools/check-deps.py`). New screens, effects and
+  allocation, locks or I/O on the audio thread: the tests and `tools/lint/rt-lint.py` check this.
+- **Modules:** a module only depends on the modules below it (`tools/lint/check-deps.py`). New screens, effects and
   controllers register themselves instead of editing shared files.
 - **Commit messages:** an imperative subject of at most 72 characters; the body says why.
 - **Name:** the project's name, display name and id are written only in `cmake/ProjectIdentity.cmake`

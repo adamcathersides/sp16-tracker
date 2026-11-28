@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the offline glyph atlases of resources/atlas (gui/render/GlyphAtlas.h) without JUCE.
 
-    tools/gen_atlas.py [--out resources/atlas] [--scale 0.625 --scale 1]
+    tools/gen/gen_atlas.py [--out resources/atlas] [--scale 0.625 --scale 1]
 
 Inputs: the text styles of resources/design/tokens.json (font.style.*: size, weight, tracking, tnum), the Inter
 subsets and the DejaVu symbol subset of resources/fonts and the code points of src/gui/render/Charset.h. Output: v1's
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 STYLE_ORDER = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display"]
 DIRECT_FIRST, DIRECT_LAST = 0x20, 0x17F
 SS = 8  # supersampling factor

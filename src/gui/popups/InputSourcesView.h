@@ -24,7 +24,7 @@ inline constexpr std::string_view kSourcePopup = "track.source";            // T
 inline constexpr std::string_view kSamplingSourcePopup = "sampling.source"; // SAMPLING SOURCE
 
 // Who takes the input: code 3 means L+R summed for a THRU track, RESAMPLE (the master, always there) for the sampler;
-// a monitored input (AUDIO INPUT BPM) is not offered code 3 (its detector hears the inputs only).
+// an input tap (AUDIO IN SOURCE: AUDIO INPUT BPM, AUDIO IN sync) is not offered code 3 (it hears the inputs only).
 enum class SourceUse : std::uint8_t
 {
     Thru,

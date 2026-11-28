@@ -94,7 +94,8 @@ struct TimeAnchor
     }
 };
 
-// A beat grid from PRO DJ LINK (sync/ProDjLink, published through MidiHub::publishGrid): the master's beat at `beatNs`.
+// A beat grid to follow: from PRO DJ LINK (sync/ProDjLink, MidiHub::publishGrid: the master's beat at `beatNs`) or
+// from the audio input (app/AudioBeatSync, MidiHub::publishAudioGrid: the beat at engine frame `beatFrame`).
 struct BeatGrid
 {
     bool valid = false;
@@ -102,6 +103,8 @@ struct BeatGrid
     int beatInBar = 1;       // 1–4 of that beat
     double bpm = 0.0;        // the master's effective tempo (pitch applied)
     enum Mode : std::uint8_t { Bpm, Beat, Bar } mode = Bar; // PRO DJ LINK SYNC SETTING (A p.73)
+    double beatFrame = -1.0; // ≥ 0: the engine frame rendered on that beat (used instead of beatNs; the audio input)
+    bool holding = false;    // the audio input's beats are not heard now: the grid runs on (shown as a lost sync)
 };
 
 class MidiHub
@@ -133,6 +136,9 @@ public:
     // The PRO DJ LINK master's grid (audio thread: read when gridSeq() moved).
     BeatGrid grid() const noexcept { return grid_.load(); }
     std::uint32_t gridSeq() const noexcept { return gridSeq_.load(std::memory_order_acquire); }
+    // The audio input's grid (AUDIO IN sync), the same way.
+    BeatGrid audioGrid() const noexcept { return audioGrid_.load(); }
+    std::uint32_t audioGridSeq() const noexcept { return audioGridSeq_.load(std::memory_order_acquire); }
     // Wakes the port's writer after a block queued messages for it (one eventfd write, real-time safe).
     void signalOut(int port) noexcept
     {
@@ -150,6 +156,12 @@ public:
     {
         grid_.store(g);
         gridSeq_.fetch_add(1, std::memory_order_release);
+    }
+    // ---- the audio input's beat tracker (app/AudioBeatSync's thread) ----
+    void publishAudioGrid(const BeatGrid& g) noexcept
+    {
+        audioGrid_.store(g);
+        audioGridSeq_.fetch_add(1, std::memory_order_release);
     }
 
     // ---- the port manager (message thread) ----
@@ -176,8 +188,8 @@ private:
     std::array<base::rt::SpscQueue<MidiOutEvent, kOutQueue>, kMaxPorts> out_;
     std::array<base::os::Event, kMaxPorts> outReady_;
     base::rt::SeqLock<TimeAnchor> anchor_;
-    base::rt::SeqLock<BeatGrid> grid_;
-    std::atomic<std::uint32_t> gridSeq_ {0};
+    base::rt::SeqLock<BeatGrid> grid_, audioGrid_;
+    std::atomic<std::uint32_t> gridSeq_ {0}, audioGridSeq_ {0};
     std::atomic<std::uint32_t> outMask_ {0};
     std::array<std::atomic<std::uint32_t>, kMaxPorts> generation_ {};
     std::atomic<std::uint64_t> inDropped_ {0}, outDropped_ {0};
