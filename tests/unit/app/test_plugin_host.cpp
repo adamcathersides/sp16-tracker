@@ -8,6 +8,7 @@
 #include "base/os/Process.h"
 #include "edit/CommandBus.h"
 #include "model/Project.h"
+#include "unit/plugin/PluginTestUtil.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -51,7 +52,7 @@ struct Rig
     app::PluginHost::Options options(bool background = false) const
     {
         app::PluginHost::Options o;
-        o.scan.probeExe = CLAP_PROBE_TOOL;
+        plugintest::setProbe(o.scan, CLAP_PROBE_TOOL); // through qemu-arm in the armel check
         o.scan.workDir = dir.string();
         o.searchPaths = {clapDir.string()};
         o.background = background;
