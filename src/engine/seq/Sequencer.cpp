@@ -127,7 +127,7 @@ void Sequencer::setErase(int track, bool held) noexcept
 }
 
 void Sequencer::push(EngineEvent::Kind kind, int track, int step, int value, int offset24, std::uint8_t origin,
-                     RecordPitch pitch) noexcept
+                     RecordPitch pitch, int scene, int pattern) noexcept
 {
     if (events_ == nullptr)
         return;
@@ -140,6 +140,8 @@ void Sequencer::push(EngineEvent::Kind kind, int track, int step, int value, int
     e.origin = origin;
     e.semitones = pitch.semitones;
     e.pitched = pitch.pitched;
+    e.scene = static_cast<std::int8_t>(scene);
+    e.pattern = static_cast<std::int8_t>(pattern);
     events_->pushEvent(e); // a full queue counts the drop
 }
 
@@ -216,6 +218,15 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     blockStart_ = clock_;
     clock_ += frames;
     const Where now = follow(ctx, timing);
+    // The run before a pattern switch, for hits heard before it and taken after it (onLiveHit).
+    if (ctx.startedThisBlock || ! ctx.playing)
+        hasOlder_ = false;
+    else if (hasPrev_ && now.first &&
+             (now.scene != cur_.scene || now.pattern != cur_.pattern || now.start != cur_.start))
+    {
+        older_ = cur_;
+        hasOlder_ = true;
+    }
     // A new run (another pattern, a locate) drops the "recorded this pass" bits of the one that was recording; a start
     // edge keeps them (stopping cleared them; PAD STARTS SEQ set step 1's while stopped).
     if (hasPrev_ && (now.scene != cur_.scene || now.pattern != cur_.pattern ||
@@ -404,7 +415,8 @@ void Sequencer::onLiveHit(const notes::NoteEvent& e, bool pitched) noexcept
         // SEQ-044 (our choice): a hit late in the count-in (closer to step 1 than to the count-in's last grid point) is
         // recorded onto step 1 of the first pass, which starts at PPQ 0.
         const Where first {cur_.scene, cur_.pattern, 0.0, 0, true};
-        record(track, e.velocity, p0_ + e.frame * ppf_, first, true, EngineEvent::kOriginLive, pitch);
+        const double hit = p0_ + (e.frame + e.recordFrames) * ppf_; // where it was heard
+        record(track, e.velocity, hit, first, true, EngineEvent::kOriginLive, pitch);
         return;
     }
     if (! playing_)
@@ -415,11 +427,20 @@ void Sequencer::onLiveHit(const notes::NoteEvent& e, bool pitched) noexcept
         // step 1 must not sound again when the pass starts).
         startRequest_ = true;
         suppress_[static_cast<std::size_t>(track)] |= 1u;
-        push(EngineEvent::Kind::RecordedHit, track, 0, e.velocity, 0, EngineEvent::kOriginLive, pitch);
+        push(EngineEvent::Kind::RecordedHit, track, 0, e.velocity, 0, EngineEvent::kOriginLive, pitch, cur_.scene,
+             cur_.pattern);
         return;
     }
-    const double hit = p0_ + e.frame * ppf_;
-    const bool before = boundary_ && e.frame < boundaryFrame_; // recorded into the old pattern's grid
+    // Where the hit was heard (a pad's recordFrames: the output latency back, Engine::heardOffset), not where the
+    // render is when the engine takes it.
+    const int at = e.frame + e.recordFrames;
+    const double hit = p0_ + at * ppf_;
+    const bool before = boundary_ && at < boundaryFrame_; // recorded into the old pattern's grid
+    if (! before && hasOlder_ && cur_.first && hit < cur_.start - kEpsPpq)
+    {
+        record(track, e.velocity, hit, older_, false, EngineEvent::kOriginLive, pitch); // heard before the switch
+        return;
+    }
     record(track, e.velocity, hit, before ? prev_ : cur_, ! before, EngineEvent::kOriginLive, pitch);
 }
 
@@ -429,9 +450,10 @@ void Sequencer::record(int track, int velocity, double hitPpq, const Where& w, b
     const PatternData* pd = installed(w.scene, w.pattern);
     const int len = pd != nullptr && pd->length > 0 ? pd->length : kDefaultLength;
     const double steps = (hitPpq - w.start) / kStepPpq;
-    // Before the pattern's first step (the count-in's end, the sub-frame before a RESTART boundary): quantised as the
-    // end of a "pass −1", kept only when it lands on step 1 (wrapped); up to one step early.
-    const bool early = steps < 0.0;
+    // Before the run's first step (the count-in's end, the sub-frame before a RESTART boundary): quantised as the end
+    // of a "pass −1", kept only when it lands on step 1 (wrapped); up to one step early. In a later pass a hit before
+    // the pass start (heard before the wrap, taken after it) is the previous pass's: the grid continues.
+    const bool early = steps < 0.0 && w.first;
     if (early && steps < -1.0)
         return;
     const double passBase = early ? -static_cast<double>(len) : std::floor(steps / len) * len;
@@ -457,6 +479,6 @@ void Sequencer::record(int track, int velocity, double hitPpq, const Where& w, b
         else if (pass == supBase_ + 1)
             suppressNext_[static_cast<std::size_t>(track)] |= bit;
     }
-    push(EngineEvent::Kind::RecordedHit, track, q.step, velocity, q.offset24, origin, pitch);
+    push(EngineEvent::Kind::RecordedHit, track, q.step, velocity, q.offset24, origin, pitch, w.scene, w.pattern);
 }
 } // namespace engine::seq

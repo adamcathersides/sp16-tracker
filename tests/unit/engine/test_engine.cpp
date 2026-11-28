@@ -155,3 +155,33 @@ TEST_CASE("engine.forkjoin: the whole engine renders bit-identically with a dsp 
         peak = std::max(peak, std::fabs(v));
     CHECK(peak > 0.1f);
 }
+
+TEST_CASE("engine.heard: a pad hit's heard frame is the device clock's frame less the output latency",
+          "[engine][skeleton]")
+{
+    auto e = makeEngine();
+    CHECK(e->heardOffset(123456789) == 0); // no device clock yet (synthetic time): no compensation
+    constexpr int kPeriod = 256, kLatency = 1024;
+    constexpr std::int64_t kStart = 5'000'000'000;
+    const double nsPerFrame = 1e9 / 44100.0;
+    std::vector<float> l(kPeriod), r(kPeriod);
+    std::array<float*, Engine::kOutputs> outs {};
+    outs[0] = l.data();
+    outs[1] = r.data();
+    std::int64_t lastWake = 0;
+    for (int p = 0; p < 64; ++p)
+    {
+        AudioIO io;
+        io.out = outs.data();
+        io.numOut = Engine::kOutputs;
+        io.frames = kPeriod;
+        io.timeNs = lastWake = kStart + std::llround(p * kPeriod * nsPerFrame);
+        io.outputLatencyFrames = kLatency;
+        e->process(io);
+    }
+    // Now (the next block starts the next period): the frame heard is the latency back.
+    CHECK(e->heardOffset(0) == -kLatency);
+    // A hit at the last callback's wake-up: one period earlier still.
+    CHECK(std::abs(e->heardOffset(lastWake) - (-kLatency - kPeriod)) <= 1);
+    CHECK(e->heardOffset(lastWake - 2'000'000'000) == -Engine::kMaxHeardLag); // 2 s back: clamped
+}

@@ -292,6 +292,18 @@ void Engine::setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept
         sources_.envelopes().setParams(t, p, ctx_.bpm > 0.0 ? ctx_.bpm : transport_.bpm());
 }
 
+int Engine::heardOffset(std::int64_t timeNs) const noexcept
+{
+    const auto& clock = midi_.clock();
+    const auto& a = clock.anchor();
+    if (clock.synthetic() || ! a.valid || a.nsPerFrame <= 0.0)
+        return 0;
+    const double blockStart = static_cast<double>(ctx_.blockIndex) * kBlockFrames;
+    const double produced = timeNs > 0 ? clock.frameOf(timeNs) : blockStart; // the frame being rendered then
+    const double heard = produced - static_cast<double>(a.leadNs) / a.nsPerFrame;
+    return static_cast<int>(std::lround(std::clamp(heard - blockStart, -static_cast<double>(kMaxHeardLag), 0.0)));
+}
+
 // ---- the period adapter ----
 
 void Engine::process(const AudioIO& io) noexcept
@@ -365,6 +377,16 @@ void Engine::publishFeed() noexcept
     for (int t = 0; t < kTracks; ++t)
         feedAcc_.position[static_cast<std::size_t>(t)] = sources_.sample(t).playPosition();
     feedAcc_.ppq = transport_.ppq();
+    feedAcc_.patternStartPpq = b_->timing.patternStartPpq;
+    {
+        // The playhead is what is heard: the render's position less the output latency (the MIDI clock's lead).
+        const auto& a = midi_.clock().anchor();
+        const double lead = midi_.clock().synthetic() || a.nsPerFrame <= 0.0
+                                ? 0.0
+                                : static_cast<double>(a.leadNs) / a.nsPerFrame;
+        const double ppf = transport_.bpm() / (60.0 * config_.sampleRate);
+        feedAcc_.heardPpq = transport_.playing() ? std::max(0.0, feedAcc_.ppq - lead * ppf) : feedAcc_.ppq;
+    }
     feedAcc_.bpm = static_cast<float>(transport_.bpm());
     feedAcc_.playing = transport_.playing();
     feedAcc_.scene = b_->timing.scene;

@@ -111,7 +111,8 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
     e.out = out_.data();
     e.numOut = engine::Engine::kOutputs;
     e.frames = io.frames;
-    e.timeNs = io.wakeNs; // the MIDI time anchor (plan §9.1); the output latency is not reported yet (two periods)
+    e.timeNs = io.wakeNs; // the MIDI time anchor (plan §9.1) and the device's output latency (0: two periods)
+    e.outputLatencyFrames = outputLatency_.load(std::memory_order_relaxed);
     engine_->process(e);
     if (secondaries != nullptr)
         secondaries->endPeriod(out_.data(), engine::Engine::kOutputs, io.frames);

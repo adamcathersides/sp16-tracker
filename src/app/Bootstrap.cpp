@@ -276,8 +276,12 @@ int run(hal::PlatformSettings settings)
                                        : converter ? static_cast<hal::AudioCallback&>(*converter)
                                                    : *engine;
         if (auto started = audio->start(callback))
+        {
             APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(),
                          format.rate, format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
+            // The frames from a rendered frame to the speaker: the playhead and a pad hit's recorded step use it.
+            engine->setOutputLatency(static_cast<int>(audio->stats().outputLatencyFrames));
+        }
         else
         {
             APP_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),

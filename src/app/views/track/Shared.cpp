@@ -54,11 +54,14 @@ int Shared::playStep(int length, float* fraction) const noexcept
     if (! feed.playing || feed.scene != scene() || feed.pattern != pattern())
         return 0;
     constexpr double kStepsPerQuarter = 4; // a step is a 16th note
-    const double steps = std::max(0.0, feed.ppq * kStepsPerQuarter);
+    // The step being heard, from the pattern's pass start (a pass that began off the bar, a chain, a RESTART): the
+    // grid the recorder records into.
+    const double steps = (feed.heardPpq - feed.patternStartPpq) * kStepsPerQuarter;
     const double whole = std::floor(steps);
     if (fraction != nullptr)
         *fraction = static_cast<float>(steps - whole);
-    return static_cast<int>(std::fmod(whole, static_cast<double>(length))) + 1;
+    const auto len = static_cast<long long>(length);
+    return static_cast<int>(((static_cast<long long>(whole) % len) + len) % len) + 1;
 }
 
 void Shared::toast(std::string_view text) const

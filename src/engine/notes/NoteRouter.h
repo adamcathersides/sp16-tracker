@@ -48,10 +48,15 @@ class SlicePadLocks;
 namespace engine::notes
 {
 // A live note from the surface (pad ≥ 0) or the MIDI-in stage (pad < 0, track already mapped). velocity 0 = release.
+// timeNs: when the pad was hit (monotonic; 0 = unknown: when the engine takes it). recordFrames: where a recording
+// places it, in frames from the block's start (≤ 0: the frame that was being heard at the hit, Engine::heardOffset;
+// the engine fills it as it takes the note).
 struct LiveNote
 {
     std::int8_t pad = -1;
     std::uint8_t track = 0, velocity = 0, key = 60, channel = 0, port = 0;
+    std::int32_t recordFrames = 0;
+    std::int64_t timeNs = 0;
 };
 
 // The tracks' sinks as the router drives them (engine/sources/SourceBank, test rigs).

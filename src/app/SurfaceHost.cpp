@@ -222,12 +222,13 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
     surface::LampFeed lf;
     if (feed != nullptr && feed->playing && feed->ppq >= 0.0)
     {
-        // The step of the current pattern (16ths from the transport's start: exact while the pattern started at 0;
-        // the switcher's pattern start is not in the feed yet).
-        const int length = std::max(1, perf_.patternLength(perf_.currentScene(), perf_.currentPattern()));
+        // The step being heard of the current pattern (from its pass start, less the output latency): the step a
+        // pad hit is recorded on.
+        const long long length = std::max(1, perf_.patternLength(perf_.currentScene(), perf_.currentPattern()));
+        const auto step = static_cast<long long>(std::floor((feed->heardPpq - feed->patternStartPpq) * 4.0));
         lf.playing = true;
-        lf.playStep = static_cast<int>(static_cast<long long>(std::floor(feed->ppq * 4.0)) % length);
-        lf.beatPhase = feed->ppq - std::floor(feed->ppq);
+        lf.playStep = static_cast<int>((step % length + length) % length);
+        lf.beatPhase = feed->heardPpq - std::floor(feed->heardPpq);
     }
     if (feed != nullptr)
         lf.afsOver = feed->afsOver >= engine::afs::kOverThreshold;

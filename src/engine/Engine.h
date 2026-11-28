@@ -122,7 +122,9 @@ struct UiFeed
     float peak[mix::kMeters][2] {};
     std::uint32_t clip = 0;
     std::array<float, kTracks> position {}; // play position 0–1 of each track's sample voice, −1 idle
-    double ppq = 0.0;                       // the transport's position
+    double ppq = 0.0;                       // the transport's position (the render's)
+    double heardPpq = 0.0;                  // the position being heard (ppq less the output latency): the playhead
+    double patternStartPpq = 0.0;           // where the current pattern's pass started (its step 1)
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
@@ -247,6 +249,13 @@ public:
     // Plans installed with the chain / arrangement (bridge swaps; null = none).
     void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
     void setArrangementPlan(const seq::ArrangementPlan* p) noexcept { arrangementPlan_ = p; }
+
+    // ---- live recording (audio thread) ----
+    // Frames from the current block's start back to the frame that was being heard at monotonic time `timeNs` (0 =
+    // now): the device clock's anchor (the MIDI stage's AudioClock) and its lead, the output latency. 0 without a
+    // device clock (tests, offline renders); at most kMaxHeardLag back.
+    static constexpr int kMaxHeardLag = 44100;
+    int heardOffset(std::int64_t timeNs) const noexcept;
 
     // ---- the UI feed (any thread) ----
     UiFeed uiFeed() const noexcept { return feed_.load(); }

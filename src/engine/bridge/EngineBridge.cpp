@@ -200,6 +200,7 @@ void EngineBridge::drain(Engine& e) noexcept
     // Live notes first (latency): the router takes what fits its live share; the rest waits for the next block.
     if (hasPendingNote_)
     {
+        pendingNote_.recordFrames = e.heardOffset(pendingNote_.timeNs);
         if (! e.router().pushLive(pendingNote_))
             deferred_.fetch_add(1, std::memory_order_relaxed);
         else
@@ -209,6 +210,8 @@ void EngineBridge::drain(Engine& e) noexcept
     {
         notes::LiveNote n;
         while (notes_.pop(n))
+        {
+            n.recordFrames = e.heardOffset(n.timeNs);
             if (! e.router().pushLive(n))
             {
                 pendingNote_ = n;
@@ -216,6 +219,7 @@ void EngineBridge::drain(Engine& e) noexcept
                 deferred_.fetch_add(1, std::memory_order_relaxed);
                 break;
             }
+        }
     }
 
     int budget = kMaxPerBlock;
