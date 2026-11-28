@@ -6,9 +6,10 @@
 // Wayland toplevel when WAYLAND_DISPLAY is set, the X11 window otherwise or when Wayland fails (both with the software
 // or GLES2 surface). Still to come (P7L): the multi-device hybrid wiring, the virtual panel.
 //
-// Settings: display=none (no window) | x11 | wayland (default: wayland when WAYLAND_DISPLAY is set), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
-// data_dir=<dir> (default XDG data), realtime=off, rtkit=0, thread_map=…, dbus_library=<path>|off, logind=0 (no
-// shutdown inhibitor), and the JACK settings of LinuxAudioSystem.
+// Settings: display=none (no window) | x11 | wayland (default: wayland when WAYLAND_DISPLAY is set),
+// window_scale=<n> (default: the largest that fits the screen, ≤ 3), data_dir=<dir> (default XDG data),
+// network_interface=<name> (PRO DJ LINK's interface first), realtime=off, rtkit=0, thread_map=…,
+// dbus_library=<path>|off, logind=0 (no shutdown inhibitor), and the JACK settings of LinuxAudioSystem.
 #pragma once
 
 #include "hal/Platform.h"
@@ -20,6 +21,7 @@
 #include "platform/linux/midi/LinuxMidiSystem.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
+#include "platform/linux/system/DesktopNetwork.h"
 #include "platform/linux/system/DesktopPower.h"
 #include "platform/linux/system/Rtkit.h"
 #include "platform/shared/linux/display/X11Window.h"
@@ -63,6 +65,7 @@ public:
     hal::Power& power() noexcept override { return power_; }
     hal::Sensors& sensors() noexcept override { return sensors_; }
     hal::SystemTuning& tuning() noexcept override { return tuning_; }
+    hal::Network* network() noexcept override { return &network_; }
     base::threads::ThreadMap& threadMap() noexcept override { return map_; }
     hal::Display* display() noexcept override { return display_.get(); }
     hal::TouchInput* touch() noexcept override { return display_ ? &touch_ : nullptr; }
@@ -91,6 +94,7 @@ private:
     shared::linux_sys::LinuxStorage storage_;
     DesktopPower power_;
     shared::linux_sys::SysfsSensors sensors_;
+    DesktopNetwork network_;
     std::unique_ptr<RtkitBroker> rtkit_; // real-time through rtkit when the process has no rights of its own
     shared::DesktopTuning tuning_;
     shared::QueuedPanel panel_;
