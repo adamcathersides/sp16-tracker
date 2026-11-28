@@ -175,6 +175,38 @@ Diff compare(const Image& a, const Image& b, std::string_view name)
     return d;
 }
 
+void writeDl(const gui::DrawList& dl, const std::string& path)
+{
+    std::FILE* f = std::fopen(path.c_str(), "w");
+    if (f == nullptr)
+        return;
+    std::fprintf(f, "# v2\n");
+    for (const auto& c : dl.commands())
+    {
+        const auto& r = c.rect;
+        switch (c.op)
+        {
+        case gui::DrawCmd::Op::Fill:
+            std::fprintf(f, "F %.9g %.9g %.9g %.9g %.9g %08x\n", static_cast<double>(r.x), static_cast<double>(r.y),
+                         static_cast<double>(r.w), static_cast<double>(r.h), static_cast<double>(c.radius), c.argb);
+            break;
+        case gui::DrawCmd::Op::Stroke:
+            std::fprintf(f, "S %.9g %.9g %.9g %.9g %.9g %.9g %08x\n", static_cast<double>(r.x),
+                         static_cast<double>(r.y), static_cast<double>(r.w), static_cast<double>(r.h),
+                         static_cast<double>(c.radius), static_cast<double>(c.strokeWidth), c.argb);
+            break;
+        case gui::DrawCmd::Op::Text:
+            std::fprintf(f, "T %.9g %.9g %d %d %08x ", static_cast<double>(r.x), static_cast<double>(r.y),
+                         static_cast<int>(c.align), static_cast<int>(c.style), c.argb);
+            for (const char ch : dl.textOf(c))
+                std::fprintf(f, "%02x", static_cast<unsigned>(static_cast<unsigned char>(ch)));
+            std::fprintf(f, "\n");
+            break;
+        }
+    }
+    std::fclose(f);
+}
+
 float measure(gui::TextStyleId style, std::string_view utf8)
 {
     static const auto m = offscreen(1280, 768).measure();

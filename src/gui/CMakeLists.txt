@@ -11,6 +11,9 @@ add_custom_command(
     COMMENT "Generating the theme from tokens.json"
     VERBATIM)
 
+# Screens: one directory per screen (gui/screens/<screen>/), registered by gui/screens/Screens.cpp.
+file(GLOB_RECURSE APP_GUI_SCREENS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/screens/*.cpp)
+
 app_module(gui
     SOURCES
         ${APP_THEME_HEADER}
@@ -18,5 +21,22 @@ app_module(gui
         render/GlyphAtlas.cpp
         render/OffscreenRenderer.cpp
         render/SoftRasterizer.cpp
-    DEPS app::base)
+        core/Columns.cpp
+        core/Feeds.cpp
+        core/Navigator.cpp
+        core/Shell.cpp
+        theme/Draw.cpp
+        theme/Glyphs.cpp
+        widgets/Button.cpp
+        widgets/ContextBar.cpp
+        widgets/OptionSelector.cpp
+        widgets/Toggle.cpp
+        widgets/KnobStrip.cpp
+        widgets/Meter.cpp
+        widgets/ParamColumn.cpp
+        widgets/RailItem.cpp
+        widgets/StatusRow.cpp
+        widgets/TrackTile.cpp
+        ${APP_GUI_SCREENS}
+    DEPS app::base app::hal app::params)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})

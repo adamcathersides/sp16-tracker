@@ -35,6 +35,8 @@ Image render(const gui::DrawList& dl, int w = 1280, int h = 768);
 // Pixel comparison; on a difference writes the artifacts for `name`.
 Diff compare(const Image& v1, const Image& v2, std::string_view name);
 void writePpm(const Image& img, const std::string& path);
+// The DrawList in the golden text format (for a command-level diff against tests/snapshot/v1/<name>.dl).
+void writeDl(const gui::DrawList& dl, const std::string& path);
 // The canvas text metrics the shell measures with (the 1280 × 768 atlas, as v1's snapshot tests).
 float measure(gui::TextStyleId style, std::string_view utf8);
 } // namespace snapshot

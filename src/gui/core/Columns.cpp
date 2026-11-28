@@ -1,0 +1,176 @@
+#include "gui/core/Columns.h"
+
+#include "params/Params.h"
+
+#include "base/Compiler.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+
+namespace gui::columns
+{
+namespace
+{
+using params::ParamType;
+
+int put(char* buf, int n, const char* fmt, ...) APP_PRINTF_FORMAT(3, 4);
+int put(char* buf, int n, const char* fmt, ...)
+{
+    std::va_list args;
+    va_start(args, fmt);
+    const int r = std::vsnprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), fmt, args);
+    va_end(args);
+    return r;
+}
+
+// ---- display formats (v1 core/params/catalogue/*.cpp wording)
+int formatPan(const void*, float v, char* buf, int n) noexcept
+{
+    const long p = std::lround(v);
+    if (p == 0)
+        return put(buf, n, "C");
+    return put(buf, n, "%c%ld", p < 0 ? 'L' : 'R', p < 0 ? -p : p);
+}
+
+int formatPitch(const void*, float v, char* buf, int n) noexcept
+{
+    if (std::fabs(v) < 0.05f)
+        return put(buf, n, "0.0");
+    return put(buf, n, "%+.1f", static_cast<double>(v));
+}
+
+// The catalogue row's text (enums, special values, notes), without the unit.
+int formatSpec(const void* ctx, float v, char* buf, int n) noexcept
+{
+    const auto& s = *static_cast<const params::ParamSpec*>(ctx);
+    if (! s.unit.empty() && s.type != ParamType::Enum && s.type != ParamType::Bool &&
+        ! (s.specialValue && static_cast<double>(v) == *s.specialValue))
+    {
+        auto copy = s;
+        copy.unit = {};
+        return copy.format(static_cast<double>(v), buf, n);
+    }
+    return s.format(static_cast<double>(v), buf, n);
+}
+
+// v1 ParamSpec::formatValue's defaults: Integer "%ld", Bool OFF / ON, Continuous "%.1f".
+int formatInteger(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%ld", std::lround(v));
+}
+int formatContinuous(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%.1f", static_cast<double>(v));
+}
+
+struct Override
+{
+    std::string_view key;
+    int (*format)(const void*, float, char*, int) noexcept; // null: the default
+    bool asEnum = false; // a Bool v1 drew as an enum (the ‹ › track): v1 typed it Enum OFF / ON
+};
+// Keys whose display differs from the defaults (v1 .format functions and v1 parameter types).
+constexpr Override kOverrides[] = {
+    {"playback.loop", nullptr, true},
+    {"playback.pitch", &formatPitch},
+    {"track.pan", &formatPan},
+};
+
+ColumnSpec make(const params::ParamSpec& s) noexcept
+{
+    ColumnSpec c;
+    c.label = s.label;
+    switch (s.type)
+    {
+    case ParamType::Continuous:
+        c.kind = ColumnSpec::Kind::Continuous;
+        break;
+    case ParamType::Enum:
+        c.kind = ColumnSpec::Kind::Enum;
+        break;
+    case ParamType::Bool:
+        c.kind = ColumnSpec::Kind::Bool;
+        break;
+    case ParamType::Integer:
+    case ParamType::Note:
+    case ParamType::Frames:
+        c.kind = ColumnSpec::Kind::Integer;
+        break;
+    }
+    c.minValue = static_cast<float>(s.minValue);
+    c.maxValue = static_cast<float>(s.maxValue);
+    c.lockable = s.has(params::kLockable);
+    c.bipolar = s.has(params::kBipolar);
+    c.coarseStep = static_cast<float>(s.coarseStep);
+    c.fineStep = static_cast<float>(s.fineStep);
+    c.ctx = &s;
+    const bool special = s.specialValue.has_value();
+    if (s.type == ParamType::Enum || s.type == ParamType::Bool || s.type == ParamType::Note || special)
+        c.format = &formatSpec;
+    else if (s.type == ParamType::Continuous)
+        c.format = &formatContinuous;
+    else if (s.type == ParamType::Frames)
+        c.format = &formatSpec;
+    else
+        c.format = &formatInteger;
+    for (const auto& o : kOverrides)
+        if (o.key == s.key)
+        {
+            if (o.format != nullptr)
+                c.format = o.format;
+            if (o.asEnum)
+                c.kind = ColumnSpec::Kind::Enum;
+        }
+    return c;
+}
+
+struct Table
+{
+    std::array<ColumnSpec, params::kParamCount> columns {};
+    std::array<std::uint16_t, params::kParamCount> byKey {}; // indices sorted by key
+    Table()
+    {
+        const auto cat = params::catalogue();
+        for (std::size_t i = 0; i < cat.size(); ++i)
+        {
+            columns[i] = make(cat[i]);
+            byKey[i] = static_cast<std::uint16_t>(i);
+        }
+        std::sort(byKey.begin(), byKey.end(), [&](auto a, auto b) { return cat[a].key < cat[b].key; });
+    }
+};
+
+const Table& table()
+{
+    static const Table t; // rt-ok: message thread, built once
+    return t;
+}
+} // namespace
+
+const ColumnSpec* find(std::string_view key) noexcept
+{
+    const auto& t = table();
+    const auto cat = params::catalogue();
+    const auto it = std::lower_bound(t.byKey.begin(), t.byKey.end(), key,
+                                     [&](std::uint16_t i, std::string_view k) { return cat[i].key < k; });
+    if (it == t.byKey.end() || cat[*it].key != key)
+        return nullptr;
+    return &t.columns[*it];
+}
+
+ColumnSpec of(const params::ParamSpec& s) noexcept
+{
+    if (const auto* c = find(s.key); c != nullptr && c->ctx == &s)
+        return *c;
+    return make(s);
+}
+
+std::span<const ColumnSpec> all() noexcept
+{
+    return table().columns;
+}
+} // namespace gui::columns
