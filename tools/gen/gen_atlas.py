@@ -7,7 +7,7 @@ Inputs: the text styles of resources/design/tokens.json (font.style.*: size, wei
 subsets and the DejaVu symbol subset of resources/fonts and the code points of src/gui/render/Charset.h. Output: v1's
 atlas cache format 3, the layout GlyphAtlas::loadBytes reads.
 
-Rasterisation follows v1's builder (legacy/src/ui/render/GlyphAtlas.cpp): one face per weight (Light ≤ 350, Regular
+Rasterisation follows v1's atlas builder: one face per weight (Light ≤ 350, Regular
 < 450, Medium < 550, SemiBold), the em at style.size × scale px, the symbol font for code points Inter lacks, unhinted
 float advances plus tracking, tabular digits centred in the widest digit's cell, a 1 px margin around the ink, shelf
 packing tallest first. Glyphs are drawn 8× supersampled by FreeType (Pillow) and box-filtered down, which gives the

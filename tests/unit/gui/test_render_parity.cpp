@@ -3,7 +3,7 @@
 // canvas edge) drawn by v2's soft backend with v1's atlas (tests/fixtures/atlas-v1) gives exactly v1's pixels at the
 // panel size (800 × 480, scale 0.625) and the canvas size (1280 × 768, scale 1), with damage tracking off, on (a full
 // frame) and as a partial redraw over the previous variant. The reference hashes are FNV-1a 64 of the 0x00RRGGBB pixels
-// v1's soft renderer drew (feat/external-audio-interface e971b41, tools/v1-capture). Every backend, NEON included
+// v1's soft renderer drew (feat/external-audio-interface e971b41). Every backend, NEON included
 // (scripts/armel-check.sh), must reproduce them.
 #include "unit/gui/RenderFixtures.h"
 

@@ -3,12 +3,12 @@
 A free, open-source sampler and groovebox app for the Pioneer DJ TORAIZ SP-16. It runs on the instrument from a USB
 stick, without flashing or changing anything on the instrument, and on the Linux desktop.
 
-![The home screen](docs/screenshot.png)
+![The home screen](.github/screenshot.png)
 
 **Website, downloads and user guide: [freesp16.github.io](https://freesp16.github.io)**
 ([source](https://github.com/freesp16/freesp16.github.io)) · **Chat:** [Discord](https://discord.gg/DedpwtE6EK)
 
-- Sixteen tracks: Sample, Thru (the audio input through the track's effects), MIDI and instrument tracks.
+- Sixteen tracks: Sample, Thru (the audio input through the track's effects), MIDI and TORAIZ AS-1 tracks.
 - A step sequencer with parameter locks, retriggers, micro-offsets, swing and real-time recording.
 - 16 scenes of 16 patterns, pattern chains and an arranger.
 - A mixer with sends, separate outputs, headphone cue and the analog-filter loop.
@@ -62,7 +62,7 @@ The app still reads the projects and samples made with the stock software, on th
 1. Format a USB stick as **FAT32**.
 2. Download `autoexec.bin` from the [boot menu's latest release](https://github.com/freesp16/bootmenu/releases/latest)
    and `freesp16` from [this project's latest release](https://github.com/freesp16/freesp16/releases/latest) (or
-   build it, see below: `out/armel/freesp16`).
+   build it, see below: `deliverables/unit-armel/freesp16`).
 3. Copy both files to the **root** of the stick. Keep the name `autoexec.bin` exactly; `freesp16` may be renamed (the
    name, without `.bin`, `.elf`, `.app` or `.enc`, names its data folder and settings file).
 4. Switch the instrument on without the stick and wait for the home screen of the stock software.
@@ -85,17 +85,16 @@ through `default`), the computer keyboard laid out like the panel and the mouse 
 ## Build
 
 Requirements: CMake 3.25 or newer, Ninja, Python 3, a C++20 compiler, and Docker for the hardware build. For the
-desktop build on Debian / Ubuntu: `libasound2-dev libx11-dev libegl-dev libgles-dev` (and `xvfb` for the headless
-checks).
+desktop build on Debian / Ubuntu: `libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev` (Wayland:
+also `libwayland-dev libxkbcommon-dev wayland-protocols`).
 
 ```bash
 git clone https://github.com/freesp16/freesp16.git
 cd freesp16
-git submodule update --init --depth 1                       # JUCE 9.0.6
 cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --preset linux-gcc -j8
 deliverables/linux-gcc/freesp16                             # the desktop app
-scripts/unit-build.sh                                         # the hardware build -> deliverables/unit-armel/freesp16
-scripts/host-smoke.sh                                       # headless end-to-end check (Xvfb, file audio, scripted input)
+scripts/unit-build.sh                                       # the hardware build -> deliverables/unit-armel/freesp16
+scripts/smoke-boot.sh build/linux-gcc/src/app/freesp16 --display=none   # boots, plays a test tone into a WAV file
 ```
 
 Every build copies its programs (the app and `sixteen-dump`) to `deliverables/<build>/` (`deliverables/linux-gcc`,
@@ -103,22 +102,22 @@ Every build copies its programs (the app and `sixteen-dump`) to `deliverables/<b
 debug info.
 
 The hardware build runs in a Docker cross toolchain (`toolchain/Dockerfile`: GCC 11, Debian wheezy armel sysroot) and
-checks that the binary needs nothing newer than glibc 2.13. `ci/run-local.sh` runs the same stages as CI: lint, host
-build and tests, golden audio tests, the ARM build, the glibc check and packaging.
+checks that the binary needs nothing newer than glibc 2.13. CI (`.github/workflows/ci.yml`) runs the layer and lint
+checks (`tools/lint/`), the desktop and headless builds with their tests and the boot smoke check.
 
 ### Desktop settings
 
-Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, or environment variables with the `FREESP16_`
-prefix (for example `FREESP16_SCALE=2`):
+Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, environment variables with the `FREESP16_`
+prefix (for example `FREESP16_WINDOW_SCALE=1.6`) or `--key=value` on the command line (`freesp16 --help` lists them
+all):
 
 | Setting | Values |
 |---|---|
-| `render` | `soft` (default on the desktop), `gl-x11` (OpenGL ES 2 through EGL) |
-| `scale` | `1` … `4` (1 = 800 × 480) |
-| `audio_device` | an ALSA PCM, or `file:<path.wav>` to record the output in real time |
-| `input_script` | a file of timed input events (format in `src/io/controllers/ScriptedInput.h`) |
-| `screenshot`, `screenshot_frame` | write a PNG of frame N |
-| `platform` | `host`: headless, no window, offline audio |
+| `display` | `x11`, `wayland` (the default when `WAYLAND_DISPLAY` is set), `none` |
+| `window_scale` | `1` (800 × 480) or `1.6` (1280 × 768); by default the largest that fits the screen |
+| `render` | `soft` (default) or `gles2` (OpenGL ES 2 through EGL) |
+| `audio_device` | a device id from `--list_audio`, `jack`, or `file:<path.wav>` to record the output in real time |
+| `screenshot` | write the last frame (PPM) when the app quits |
 
 On the desktop, **Ctrl + mouse wheel** plays the touch strip (releasing Ctrl lifts the finger), **F11** is the strip's
 MODE and **F12** its HOLD.
@@ -127,20 +126,22 @@ MODE and **F12** its HOLD.
 
 | Folder | What's in it |
 |---|---|
-| `src/core` | data model, parameters, commands, undo |
-| `src/engine` | the real-time audio engine: voices, effects, mixer, sequencer, MIDI |
-| `src/services` | sample library, projects, import / export, rendering |
-| `src/io` | controllers, MIDI devices, scripted input |
-| `src/ui` | screens, widgets and the UI framework |
-| `src/platform` | everything that knows the machine: `imx6` (the instrument), `linux` (the desktop), `host` (headless), `common` |
+| `src/base` | threads, real-time helpers, OS wrappers, logging |
+| `src/model`, `src/params`, `src/edit` | the data model, the parameter catalogue, commands and undo |
+| `src/dsp`, `src/fx`, `src/engine` | DSP kernels, the effects and the real-time audio engine (voices, mixer, sequencer) |
+| `src/midi`, `src/sync`, `src/audio` | MIDI ports, PRO DJ LINK, USB audio interfaces |
+| `src/domain`, `src/services` | the instrument's operations; sample library, projects, stock import / export, rendering |
+| `src/surface`, `src/gui` | the panel's controls; screens, popups, widgets and the renderers |
+| `src/plugin` | the CLAP host |
+| `src/hal`, `src/platform` | the hardware interfaces and their implementations: `imx6` (the instrument), `linux` (the desktop), `headless` |
 | `src/app` | the composition root |
-| `tests/` | unit, snapshot, golden audio, benchmark and end-to-end tests |
-| `toolchain/`, `cmake/`, `scripts/`, `tools/`, `ci/` | build, packaging and checks |
+| `tests/` | unit, snapshot, golden audio and benchmark tests |
+| `sdk/sp16-clap` | the plug-in SDK (MIT) |
+| `toolchain/`, `cmake/`, `scripts/`, `tools/`, `packaging/` | build, packaging and checks |
 
 `src/` is the include root. Modules register themselves, so new screens, effects and controllers don't require
 editing shared files; `tools/lint/check-deps.py` and `tools/lint/rt-lint.py` enforce the dependency rules between modules and the
-real-time rules of the audio thread. The project's name, display name and id live only in
-`cmake/ProjectIdentity.cmake`.
+real-time rules of the audio thread.
 
 ## Contributing
 

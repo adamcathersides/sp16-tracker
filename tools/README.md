@@ -9,4 +9,3 @@ run everything from the repository root.
 | `gen/` | generators: `gen_theme.py` (theme header, run by the build), `gen_app_info.py` (app-info note, run by the build), `gen_atlas.py` (glyph atlases in `resources/atlas/`, run by hand) |
 | `prj-dump/` | reference project reader / synthesiser (the interop tests' fixtures) |
 | `sixteen-dump/` | canonical JSON dump of a project (C++, built by `tools/CMakeLists.txt`) |
-| `v1-capture/` | v1 atlas / render / screen captures for the parity tests (`build.sh` builds it against a v1 checkout) |

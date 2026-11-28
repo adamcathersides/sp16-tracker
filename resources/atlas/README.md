@@ -14,7 +14,7 @@ checksum).
 
 Provenance: written by `tools/gen/gen_atlas.py` (Python 3 and Pillow, FreeType underneath) from the text styles of
 `resources/design/tokens.json` (`font.style`) and the font subsets in `resources/fonts/` (Inter 4.1, OFL 1.1; DejaVu
-Sans 2.37 symbol subset, Bitstream Vera terms; licences there). The script follows v1's JUCE builder (one Inter face per
+Sans 2.37 symbol subset, Bitstream Vera terms; licences there). The script follows v1's atlas builder (one Inter face per
 weight, the symbol font for what Inter lacks, unhinted advances plus tracking, emulated tabular digits, a 1 px margin,
 shelf packing) and rasterises each glyph 8× supersampled; with v1's styles it reproduces v1's metrics and advances, and
 its glyphs differ from v1's by at most a pixel of anti-aliasing. These files are font renderings under the same licences

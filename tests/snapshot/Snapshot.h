@@ -1,5 +1,5 @@
 // The GUI snapshot harness (plan §12.1: acceptance = v1's pixels per screen). tests/snapshot/v1/*.dl are v1's own
-// frames (tools/v1-capture/screens.cpp, v1 e971b41, the m1 snapshot fixture's demo data): this harness reads them back
+// frames (captured from v1 e971b41, the m1 snapshot fixture's demo data): this harness reads them back
 // into a DrawList, renders them and v2's frame with the same soft renderer and offline atlas, and compares the pixels
 // exactly. A failure writes <name>-v1.ppm, <name>-v2.ppm and <name>-diff.ppm into the build's artifacts folder.
 #pragma once
