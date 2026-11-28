@@ -51,3 +51,17 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
       - name: Boot smoke (2 s, tone into a WAV file)
         run: tools/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none
+
+  sdk:
+    name: CLAP SDK example
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Build the example synth on its own (sdk/sp16-clap)
+        run: |
+          cmake -S sdk/sp16-clap -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror
+          cmake --build build/sdk
+      - name: Scanner checks (exports, ELF)
+        run: sdk/sp16-clap/check-plugin.sh build/sdk/sp16_example_synth.clap

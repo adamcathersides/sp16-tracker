@@ -59,7 +59,9 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
         for (int t = 0; t < kTracks; ++t)
         {
             engine_.setSliceMap(s, t, nullptr);
+            engine_.setInstrument(s, t, nullptr);
             drop(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
+            drop(instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
         }
     engine_.sampling().install(nullptr);
     engine_.setChainPlan(nullptr);
@@ -335,6 +337,19 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             if (! swapHeld(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(i)], m))
                 return false;
             e.setSliceMap(s, i, static_cast<const voice::SliceMap*>(m.object));
+            return true;
+        }
+        case InstallKind::Instrument:
+        {
+            if (! validScene(s) || i < 0 || i >= kTracks)
+            {
+                retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+                return true;
+            }
+            if (! swapHeld(instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(i)], m))
+                return false;
+            e.setInstrument(s, i, const_cast<sources::InstrumentSource*>( // lint-ok: the track renders it
+                                      static_cast<const sources::InstrumentSource*>(m.object)));
             return true;
         }
         case InstallKind::CaptureHub:

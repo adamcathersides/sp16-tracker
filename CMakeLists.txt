@@ -27,6 +27,7 @@ include(cmake/Platform.cmake) # validates APP_PLATFORM, sets APP_OS
 include(cmake/Flags.cmake)    # app_target_defaults(), app_module()
 
 add_subdirectory(third_party/zlib) # stock project import/export
+add_subdirectory(third_party/clap) # PLUGIN tracks (header-only)
 add_subdirectory(src)
 add_subdirectory(tools)
 
