@@ -5,6 +5,7 @@
 #include "engine/bridge/EngineBridge.h"
 #include "model/MusicTime.h"
 #include "model/Project.h"
+#include "model/RibbonLaw.h"
 #include "model/Scales.h"
 #include "params/Params.h"
 
@@ -55,6 +56,69 @@ Performer::Performer(edit::CommandBus& bus, engine::bridge::EngineBridge* bridge
 }
 
 Performer::~Performer() = default;
+
+// ---- touch strip, MAIN VOLUME -------------------------------------------------------------------------------------
+
+void Performer::nextStripMode() noexcept
+{
+    stripMode_ = static_cast<int>(model::ribbon::nextMode(static_cast<model::ribbon::Mode>(stripMode_))); // RIB-001
+    stripHold_ = false; // RIB-005: a MODE change cancels HOLD (the engine's ribbon does the same)
+    stripLatched_ = -1;
+    if (bridge_ != nullptr)
+        bridge_->control(ControlId::RibbonMode, static_cast<float>(stripMode_));
+}
+
+void Performer::toggleStripHold() noexcept
+{
+    stripHold_ = ! stripHold_;
+    if (! stripHold_)
+        stripLatched_ = -1;
+    if (bridge_ != nullptr)
+        bridge_->control(ControlId::RibbonHold, 0.0f, stripHold_);
+}
+
+void Performer::strip(int position, bool contact) noexcept
+{
+    const int p = model::ribbon::clampPosition(position);
+    if (contact)
+        stripPos_ = p;
+    else if (stripContact_ && stripHold_)
+        stripLatched_ = stripPos_; // HOLD keeps the last value and its LEDs (RIB-005)
+    stripContact_ = contact;
+    if (bridge_ != nullptr)
+        bridge_->control(ControlId::RibbonStrip, static_cast<float>(stripPos_), contact);
+}
+
+void Performer::setStripApplyTo(int applyTo) noexcept
+{
+    const int v = std::clamp(applyTo, 0, static_cast<int>(model::ribbon::ApplyTo::AllTracks));
+    if (v == stripApplyTo_)
+        return;
+    stripApplyTo_ = v;
+    if (bridge_ != nullptr)
+        bridge_->control(ControlId::RibbonApplyTo, static_cast<float>(v));
+}
+
+void Performer::setMainVolume(int value) noexcept
+{
+    const int v = std::clamp(value, 0, 1023);
+    if (v == mainVolume_)
+        return;
+    mainVolume_ = v;
+    if (bridge_ != nullptr)
+        bridge_->control(ControlId::MainKnob, static_cast<float>(v));
+}
+
+int Performer::stripPosition() const noexcept
+{
+    return stripContact_ ? stripPos_ : (stripHold_ ? stripLatched_ : -1);
+}
+
+std::uint8_t Performer::stripLeds() const noexcept
+{
+    const int p = stripPosition();
+    return model::ribbon::ledMask(static_cast<model::ribbon::Mode>(stripMode_), p < 0 ? 0 : p, p >= 0);
+}
 
 // ---- pads ---------------------------------------------------------------------------------------------------------
 

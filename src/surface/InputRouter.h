@@ -7,7 +7,8 @@
 //   3. capture      what the current screen takes for itself (ShellPort::captures: pads, step keys, BAR keys, REC)
 //                   goes to the shell only
 //   4. surface      pads and pad-mode keys → PadModes; SCENE / PATTERN / step / BAR keys → StepKeys; PLAY / STOP /
-//                   REC, TAP, NUDGE, ERASE, UNDO / REDO → domain::Performer; the knob encoders are accelerated
+//                   REC, TAP, NUDGE, ERASE, UNDO / REDO, the touch strip (MODE, HOLD, the strip), MAIN VOLUME →
+//                   domain::Performer; the knob encoders are accelerated
 //                   (Encoders, the hardware panel's only) and passed on with the scaled detents
 //   5. shell        everything else (navigation, BACK / HOME, the rotary, touch, jump keys) → ShellPort::forward
 //
@@ -45,6 +46,7 @@ struct SurfaceOptions
     int preCountBars = 0;   // PRE-COUNT
     LampBrightness brightness = LampBrightness::Normal;
     bool accelerate = true; // knob acceleration on the hardware panel's encoders
+    int stripApplyTo = 0;   // STRIP ACTS ON (model::ribbon::ApplyTo: HELD PADS, SELECTED TRACK, ALL TRACKS)
 };
 
 // What the lamps need of the engine beyond the model (the app fills it from the engine feed).

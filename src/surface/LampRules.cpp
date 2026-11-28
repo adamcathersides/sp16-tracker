@@ -137,17 +137,10 @@ void modeLamps(const ModeLamps& m, LampFrame& f) noexcept
         f[modes[i]] = lit(static_cast<int>(m.stripMode) == i, lampcolour::white);
 }
 
-int stripSegment(int position) noexcept { return std::clamp(position, 0, 127) * kStripLeds / 128; }
-
-void stripLamps(int position, bool contact, bool hold, StripMode mode, LampFrame& f) noexcept
+void stripLamps(std::uint8_t mask, LampFrame& f) noexcept
 {
-    const bool show = contact || hold;
-    const int seg = stripSegment(position);
     for (int i = 0; i < kStripLeds; ++i)
-    {
-        const bool l = show && (mode == StripMode::Repeat ? i == seg : i <= seg);
-        f[static_cast<Control>(static_cast<int>(Control::StripLed1) + i)] = lit(l, lampcolour::white);
-    }
+        f[static_cast<Control>(static_cast<int>(Control::StripLed1) + i)] = lit((mask >> i & 1u) != 0, lampcolour::white);
 }
 
 LampState padLamp(LampPadMode mode, const PadLamp& p) noexcept

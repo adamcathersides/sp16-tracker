@@ -514,3 +514,54 @@ TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; 
     CHECK(r.playedTracks() == std::vector<int> {7});
     r.release(Control::Pad8);
 }
+
+TEST_CASE("touch strip: MODE cycles and cancels HOLD, the strip reaches the engine's ribbon, HOLD keeps the LEDs "
+          "(RIB-001/005/006)")
+{
+    Rig r;
+    const auto strip = [&](Kind k, int position) { r.ev(k, Control::Strip, position, hal::kSourceKeyboard); };
+    strip(Kind::Touch, 100);
+    runBlocks(*r.engine, 1);
+    CHECK(r.engine->ribbon().contact());
+    CHECK(r.engine->ribbon().position() == 100);
+    CHECK(r.perf.stripLeds() == r.engine->ribbon().ledMask()); // the lamps and the engine agree
+    CHECK(r.perf.stripLeds() == 0x7F);                          // PITCH: up to the touched segment
+    strip(Kind::Value, 20);
+    strip(Kind::Release, 0);
+    runBlocks(*r.engine, 1);
+    CHECK_FALSE(r.engine->ribbon().contact());
+    CHECK(r.perf.stripPosition() == -1); // no HOLD: springs back, LEDs off
+    CHECK(r.perf.stripLeds() == 0);
+
+    r.tap(Control::StripHold);
+    strip(Kind::Touch, 40);
+    strip(Kind::Release, 0);
+    runBlocks(*r.engine, 1);
+    CHECK(r.engine->ribbon().hold());
+    CHECK(r.perf.stripPosition() == 40); // HOLD keeps the value
+    CHECK(r.perf.stripLeds() == r.engine->ribbon().ledMask());
+
+    r.tap(Control::StripMode);
+    runBlocks(*r.engine, 1);
+    CHECK(r.perf.stripMode() == 1);
+    CHECK(r.engine->ribbon().mode() == engine::mod::RibbonMode::Repeat);
+    CHECK_FALSE(r.perf.stripHold()); // MODE cancels HOLD
+    CHECK_FALSE(r.engine->ribbon().hold());
+    for (int k = 0; k < 3; ++k)
+        r.tap(Control::StripMode);
+    CHECK(r.perf.stripMode() == 0); // USER2 → PITCH
+
+    surface::LampFrame f {};
+    strip(Kind::Touch, 127);
+    r.router.lamps(f, surface::LampFeed {}, r.now);
+    CHECK(f[Control::StripModePitch].mode == surface::LampMode::On);
+    CHECK(f[Control::StripModeRepeat].mode == surface::LampMode::Off);
+    CHECK(f[Control::StripLed8].mode == surface::LampMode::On);
+    strip(Kind::Release, 0);
+    CHECK(r.shell.forwarded.empty()); // the strip is the surface's
+
+    r.ev(Kind::Value, Control::MainVolume, 700);
+    r.ev(Kind::Value, Control::MainVolume, 2000); // clamped
+    CHECK(r.bridge.dropped() == 0);
+    CHECK_FALSE(r.shell.forwardedControl(Control::MainVolume));
+}

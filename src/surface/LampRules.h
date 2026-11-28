@@ -103,9 +103,9 @@ struct ModeLamps
 };
 void modeLamps(const ModeLamps&, LampFrame&) noexcept;
 
-// UI-157: the 8 strip LEDs (bottom → top) show the touched position, or the held one while HOLD is on.
-void stripLamps(int position, bool contact, bool hold, StripMode, LampFrame&) noexcept;
-int stripSegment(int position) noexcept; // 0…7
+// UI-157: the 8 strip LEDs (bottom → top), bit i = LED i: the mask the engine and the screens use too
+// (domain::Performer::stripLeds, model::ribbon::ledMask: the touched position, the held one under HOLD).
+void stripLamps(std::uint8_t mask, LampFrame&) noexcept;
 
 // UI-151/152: one pad by the ladder above.
 struct PadLamp

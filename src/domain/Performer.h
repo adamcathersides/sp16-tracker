@@ -10,6 +10,9 @@
 //               Continue, pre-count → Stop; STOP: running → Stop (step 1), Stopped → HardStop (tails cut too).
 //               REC toggles the record arm (ControlId::RecordArm). TAP → the project tempo through the bus (SYN-003);
 //               NUDGE −1 / +1 while held (ControlId::Nudge); ERASE held for a track (SEQ-046)
+//   strip       MODE cycles PITCH → REPEAT → USER1 → USER2 and cancels HOLD (RIB-001/005), HOLD toggles, the strip's
+//               touch / move / release → the engine's ribbon (ControlId::Ribbon*); STRIP ACTS ON (ribbon.applyTo);
+//               the LED mask the lamps show (model::ribbon::ledMask, RIB-006). MAIN VOLUME → ControlId::MainKnob
 //   follow      observe(feed) once per frame: a start / stop by someone else (MIDI, project open) is adopted once the
 //               engine had time to report the last command (kSettleBlocks); the requested scene / pattern is pending
 //               until the engine reports it current
@@ -111,6 +114,18 @@ public:
     // Once per UI frame with the engine's feed (blocks = 0: no engine block yet, nothing is adopted).
     void observe(bool playing, int scene, int pattern, std::uint64_t blocks) noexcept;
 
+    // ---- touch strip, MAIN VOLUME ----
+    void nextStripMode() noexcept;
+    void toggleStripHold() noexcept;
+    void strip(int position, bool contact) noexcept; // position 0…127 (bottom → top)
+    void setStripApplyTo(int applyTo) noexcept;      // model::ribbon::ApplyTo; posted when it changes
+    void setMainVolume(int value) noexcept;          // 0–1023: PHONES + OUT 3–8 level, the MAIN gate
+    int stripMode() const noexcept { return stripMode_; } // model::ribbon::Mode: 0 PITCH … 3 USER2
+    bool stripHold() const noexcept { return stripHold_; }
+    bool stripTouched() const noexcept { return stripContact_; }
+    int stripPosition() const noexcept; // the position shown: touched, or latched under HOLD; −1 = none
+    std::uint8_t stripLeds() const noexcept;
+
     // ---- scenes and patterns ----
     void requestPattern(int scene, int pattern);
     int currentScene() const noexcept;
@@ -158,5 +173,7 @@ private:
     int feedScene_ = -1, feedPattern_ = -1;
     int pendingScene_ = -1, pendingPattern_ = -1;
     std::unique_ptr<model::musictime::TapTempo> tap_;
+    int stripMode_ = 0, stripPos_ = 0, stripLatched_ = -1, stripApplyTo_ = -1, mainVolume_ = -1;
+    bool stripHold_ = false, stripContact_ = false;
 };
 } // namespace domain

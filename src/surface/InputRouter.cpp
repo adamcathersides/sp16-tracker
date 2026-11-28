@@ -44,6 +44,7 @@ void InputRouter::setOptions(const SurfaceOptions& o)
     options_ = o;
     perf_.setFeel(o.feel);
     perf_.setPreCountBars(o.preCountBars);
+    perf_.setStripApplyTo(o.stripApplyTo);
     pads_.setModeHoldMs(o.modeHoldMs);
 }
 
@@ -255,6 +256,28 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
     case Control::ExtErase:
         if (press || release)
             perf_.erase(shell_.selectedTrack(), press);
+        return;
+    case Control::StripMode:
+        if (press)
+        {
+            perf_.nextStripMode();
+            trace("RIBBON mode %d", perf_.stripMode());
+        }
+        return;
+    case Control::StripHold:
+        if (press)
+            perf_.toggleStripHold();
+        return;
+    case Control::Strip:
+        // Touch = contact at a position, Value = a move, Release = lifted (the position stays the last touched).
+        if (e.kind == Kind::Touch || e.kind == Kind::Value || press)
+            perf_.strip(e.value, true);
+        else if (release)
+            perf_.strip(e.value, false);
+        return;
+    case Control::MainVolume:
+        if (e.kind == Kind::Value)
+            perf_.setMainVolume(e.value);
         return;
     case Control::UsbStop:
         if (release)

@@ -39,7 +39,10 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     const auto km = steps_.mode();
     m.sceneMode = km == KeyMode::Scene || km == KeyMode::ScenePatterns;
     m.patternMode = km == KeyMode::Pattern || km == KeyMode::Length;
+    m.hold = perf_.stripHold();
+    m.stripMode = static_cast<StripMode>(perf_.stripMode());
     modeLamps(m, f);
+    stripLamps(perf_.stripLeds(), f);
 
     const int scene = perf_.currentScene();
     const int selected = shell_.selectedTrack();
