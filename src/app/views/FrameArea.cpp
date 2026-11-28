@@ -191,7 +191,12 @@ struct FrameState
     // A project was opened: the engine starts from its saved selection.
     void opened_(const edit::ChangeSet& changes)
     {
-        if (! changes.touches(edit::Structure::Project) || ctx.engine == nullptr || playing())
+        if (changes.touches(edit::Structure::Project))
+            selectSaved();
+    }
+    void selectSaved()
+    {
+        if (ctx.engine == nullptr || playing())
             return;
         const auto& s = project().settings;
         SwitchMsg m;
@@ -345,6 +350,7 @@ void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
     };
     r.addView("sceneManager", [s] { return static_cast<const void*>(s->sceneManagerView()); });
     r.addFrame([s](double) { s->follow(); });
+    s->selectSaved(); // the project opened before the GUI (resume)
     s->opened = s->ctx.bus->subscribe([w = std::weak_ptr<FrameState>(s)](const edit::ChangeSet& c) {
         if (auto st = w.lock())
             st->opened_(c);
