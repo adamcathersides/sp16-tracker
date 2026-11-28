@@ -1,7 +1,8 @@
 // BPM/QUANTIZE (v1 ui/screens/bpmquantize; 07-ui-design/screens/bpm-quantize.md; UI-291, UID-625…634): a panel Modal
 // (1104 × 640 at 88, 64) over the dimmed screen, opened by the BPM | QUANTIZE context item (the shell opens the popup
 // id `bpmQuantize`). Three rows under hairline captions: TAP · BPM · SWING (BigValueFields); AUDIO INPUT BPM (drawn
-// disabled, P2/P3) · NUDGE ◀ RESET ▶ · metronome toggle with its LED; QUANTIZE as one Segmented row of the record
+// the monitored input's tempo, "– – –" until it is known; SET takes it over) · NUDGE ◀ RESET ▶ · metronome toggle with
+// its LED; QUANTIZE as one Segmented row of the record
 // quantise list; the hint line.
 //   - The BPM field has the focus on open (UID-626); the rotary edits the focused field (BPM ±1, SHIFT ±0.1; SWING;
 //     QUANTIZE one segment per detent), push moves the focus BPM → SWING → QUANTIZE (UID-631); SHIFT + push toggles
@@ -46,6 +47,7 @@ constexpr RectF kTap {120, 164, 336, 160}, kBpm {472, 164, 336, 160}, kSwing {82
 constexpr std::string_view kQuantizeLabels[] = {"OFF", "1/32", "1/16T", "1/16", "1/8T", "1/8"};
 constexpr int kQuantizeCount = 6;
 constexpr std::string_view kTempo = "project.tempo", kSwingKey = "project.swing";
+constexpr double kAudioRefreshMs = 250.0;
 
 class BpmQuantizePanel final : public Widget
 {
@@ -90,8 +92,16 @@ public:
         caption(dl, ctx, 120, 356, 336, "AUDIO INPUT BPM");
         caption(dl, ctx, 472, 356, 568, "NUDGE");
         dl.fill(kAudio, p.surface2, tk::radiusM);
-        dl.text(152, 420, Align::Left, TextStyleId::ValueL, p.text3, "\xE2\x80\x93 \xE2\x80\x93 \xE2\x80\x93");
-        Button::draw(dl, ctx, kSet, {"SET", ButtonStyle::Plain, true}); // P2/P3: no audio-input tempo yet (UID-633)
+        builtAt_ = ctx.nowMs;
+        const auto v = view();
+        if (v.audioValid) // the monitored input's tempo (manual A p.16); SET takes it over (not under an external clock)
+        {
+            audioText_.format("%.1f", static_cast<double>(v.audioBpm));
+            dl.text(152, 420, Align::Left, TextStyleId::ValueL, p.text1, audioText_.view());
+        }
+        else
+            dl.text(152, 420, Align::Left, TextStyleId::ValueL, p.text3, "\xE2\x80\x93 \xE2\x80\x93 \xE2\x80\x93");
+        Button::draw(dl, ctx, kSet, {"SET", ButtonStyle::Plain, ! v.audioValid || external}); // UID-633
         Button::draw(dl, ctx, kSlower, {"\xE2\x97\x80", ButtonStyle::Plain, external, held_ < 0});
         Button::draw(dl, ctx, kReset, {"RESET", ButtonStyle::Plain, true});
         Button::draw(dl, ctx, kFaster, {"\xE2\x96\xB6", ButtonStyle::Plain, external, held_ > 0});
@@ -112,7 +122,11 @@ public:
         dl.text(640, 664, Align::Centre, TextStyleId::Body, p.text3,
                 "Turn the selector to change the focused value \xC2\xB7 SHIFT + turn for 0.1 BPM \xC2\xB7 BACK closes");
     }
-    bool dirty(double nowMs) const override { return nowMs - tapAtMs_ < tk::motionFastMs + 20 || held_ != 0; }
+    // The AUDIO INPUT BPM reading refreshes four times per second (domain/InputBpm polls as the view is read).
+    bool dirty(double nowMs) const override
+    {
+        return nowMs - tapAtMs_ < tk::motionFastMs + 20 || held_ != 0 || nowMs - builtAt_ >= kAudioRefreshMs;
+    }
 
     bool handle(const hal::ControlEvent& e, UiContext& ctx) override
     {
@@ -186,6 +200,13 @@ public:
             focus_ = field;
             dragField_ = field;
             dragY_ = y;
+            return true;
+        }
+        if (contains(kSet, x, y))
+        {
+            if (const auto v = view(); v.audioValid && ! external)
+                if (const auto* s = host_->values().spec(kTempo))
+                    set(kTempo, std::round(s->clamp(v.audioBpm) * 10.0f) / 10.0f);
             return true;
         }
         if (contains(kQuantize, x, y))
@@ -288,7 +309,8 @@ private:
     float dragY_ = 0;
     double tapAtMs_ = -1e9;
     TapTempo tapTempo_;
-    mutable FixedText<8> whole_, fraction_, swingText_;
+    mutable FixedText<8> whole_, fraction_, swingText_, audioText_;
+    mutable double builtAt_ = -1e9; // the last build (the AUDIO INPUT BPM refresh)
 };
 
 std::unique_ptr<Widget> makeBpmQuantize(const ScreenSpec&, const BodyArgs& a)

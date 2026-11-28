@@ -27,6 +27,7 @@
 // on the audio thread; the fork-join helper (optional) runs ForkJoin::workerLoop() on its own thread.
 #pragma once
 
+#include "base/rt/CaptureHub.h"
 #include "base/rt/SeqLock.h"
 #include "base/rt/SpscQueue.h"
 #include "engine/BlockBuffers.h"
@@ -59,6 +60,7 @@
 #include "model/InputCodes.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <type_traits>
@@ -241,11 +243,21 @@ public:
     // ---- the UI feed (any thread) ----
     UiFeed uiFeed() const noexcept { return feed_.load(); }
 
+    // ---- the input tap (AUDIO INPUT BPM: domain/InputBpm) ----
+    // The monitored input (the sampler's SOURCE, BlockBuffers::inputL / R; silence when there is none), one engine
+    // block at a time, written by the audio thread while enabled (any thread enables it). kInputTapFrames long.
+    static constexpr int kInputTapFrames = 65536; // ≈ 1.5 s at 44.1 kHz
+    void setInputTap(bool on) noexcept { inputTapOn_.store(on, std::memory_order_relaxed); }
+    const base::capture::CaptureRing& inputTap() const noexcept { return *inputTap_; }
+
 private:
     void accumulateFeed() noexcept; // end of every block
     void publishFeed() noexcept;    // end of every process()
     base::rt::SeqLock<UiFeed> feed_ {};
     UiFeed feedAcc_ {};
+    std::unique_ptr<base::capture::CaptureRing> inputTap_;
+    std::atomic<bool> inputTapOn_ {false};
+    std::array<float, kBlockFrames> silence_ {};
     void stepDrain() noexcept;
     void stepInputs() noexcept;
     void stepMidiIn() noexcept;

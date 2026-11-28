@@ -7,6 +7,7 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/frame/FrameParts.h"
+#include "domain/InputBpm.h"
 #include "domain/Arrangement.h"
 #include "domain/FrameOps.h"
 #include "domain/SceneOps.h"
@@ -127,6 +128,8 @@ struct FrameState
     gui::screens::MixerView mixer;
     int busPage = 0;
     gui::screens::BpmQuantizeView bpm;
+    std::unique_ptr<domain::InputBpm> inputBpm; // AUDIO INPUT BPM: made on the panel's first read
+    double nowMs = 0;                           // the last UI frame's time
     int rememberedQuantize = domain::frame::kRecordQuantizeDefault;
     AfsValues afs;
 
@@ -300,6 +303,12 @@ struct FrameState
     const gui::screens::BpmQuantizeView* bpmView()
     {
         bpm.recordQuantize = domain::frame::recordQuantizeIndex(project().settings.padQuantize, rememberedQuantize);
+        if (! inputBpm)
+            inputBpm = std::make_unique<domain::InputBpm>(ctx.engine != nullptr ? &ctx.engine->engine() : nullptr);
+        inputBpm->poll(nowMs);
+        const auto reading = inputBpm->reading();
+        bpm.audioValid = reading.valid;
+        bpm.audioBpm = static_cast<float>(reading.bpm);
         return &bpm;
     }
 };
@@ -349,7 +358,12 @@ void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
             st->run(sc::renameScene(st->project(), scene, name));
     };
     r.addView("sceneManager", [s] { return static_cast<const void*>(s->sceneManagerView()); });
-    r.addFrame([s](double) { s->follow(); });
+    r.addFrame([s](double now) {
+        s->nowMs = now;
+        if (s->inputBpm)
+            s->inputBpm->idle(now); // the panel closed: the tap goes off
+        s->follow();
+    });
     s->selectSaved(); // the project opened before the GUI (resume)
     s->opened = s->ctx.bus->subscribe([w = std::weak_ptr<FrameState>(s)](const edit::ChangeSet& c) {
         if (auto st = w.lock())

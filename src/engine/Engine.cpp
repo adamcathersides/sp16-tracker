@@ -16,6 +16,8 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
       fxScenes_(*fxScenesStore_)
 {
     b_ = std::make_unique<BlockBuffers>();                    // rt-ok: constructor
+    inputTap_ = std::make_unique<base::capture::CaptureRing>(); // rt-ok: constructor
+    inputTap_->allocate(kInputTapFrames);                       // rt-ok: constructor (no memory: no tap, never a reading)
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
     outBlock_ = std::make_unique<std::array<Block, kOutputs>>(); // rt-ok: constructor
@@ -404,6 +406,13 @@ void Engine::stepInputs() noexcept
         b.inputs[static_cast<std::size_t>(c)] =
             inPresentReady_[static_cast<std::size_t>(c)] ? (*inReady_)[static_cast<std::size_t>(c)].data() : nullptr;
     sampling_.input(b);
+    if (inputTapOn_.load(std::memory_order_relaxed)) // AUDIO INPUT BPM
+    {
+        if (b.inputL != nullptr)
+            inputTap_->write(b.inputL, b.inputR, kBlockFrames);
+        else
+            inputTap_->write(silence_.data(), nullptr, kBlockFrames);
+    }
 }
 
 void Engine::stepMidiIn() noexcept { midi_.processIn(ctx_); }
