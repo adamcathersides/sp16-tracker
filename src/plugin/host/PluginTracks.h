@@ -47,10 +47,10 @@ public:
     PluginTracks(const PluginTracks&) = delete;
     PluginTracks& operator= (const PluginTracks&) = delete;
 
-    // Puts plug-in `pluginId` of `path` on (scene, track) with `state` (empty = its defaults); live at once when the
-    // scene is in the window. Replaces what the slot held.
+    // Puts plug-in `pluginId` of `path` on (scene, track) with `state` (empty = its defaults) and `bypass`; live at
+    // once when the scene is in the window (bypassed from its first block). Replaces what the slot held.
     base::Result<void> mount(int scene, int track, const std::string& path, const std::string& pluginId,
-                             std::span<const std::byte> state = {});
+                             std::span<const std::byte> state = {}, bool bypass = false);
     // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (a missing or damaged
     // state file mounts the plug-in with its defaults and sets lastError()).
     base::Result<void> mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,

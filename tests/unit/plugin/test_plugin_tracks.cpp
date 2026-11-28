@@ -298,6 +298,26 @@ TEST_CASE("plugin tracks: a project's reference resolves through the scanner; au
     fs::remove_all(dir, ec);
 }
 
+TEST_CASE("plugin tracks: a plug-in mounted bypassed is never rendered un-bypassed", "[plugin][engine][bypass]")
+{
+    DsoRegistry reg;
+    EngineRig rig;
+    const std::string synth = plugintest::behaviourFixture();
+    {
+        PluginTracks tracks(reg, *rig.bridge, 44100.0);
+        rig.note(127); // already waiting when the plug-in is installed
+        REQUIRE(tracks.mount(0, kTrack, synth, "test.synth.clap", {}, true));
+        REQUIRE(tracks.live(0, kTrack));
+        CHECK(tracks.node(0, kTrack)->bypassed()); // bypassed as it was installed, not after
+        CHECK(tracks.ref(0, kTrack)->bypass);
+        for (int k = 0; k < 3; ++k)
+            CHECK(rig.block() == 0.0f);
+    }
+    for (int k = 0; k < 4; ++k)
+        rig.block();
+    rig.bridge->collect();
+}
+
 TEST_CASE("plugin tracks: BYPASS reaches the live instrument and one brought up later", "[plugin][engine][bypass]")
 {
     DsoRegistry reg;

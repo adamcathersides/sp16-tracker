@@ -60,7 +60,7 @@ adapters::PluginInstrument* PluginTracks::node(int scene, int track) noexcept
 }
 
 base::Result<void> PluginTracks::mount(int scene, int track, const std::string& path, const std::string& pluginId,
-                                       std::span<const std::byte> state)
+                                       std::span<const std::byte> state, bool bypass)
 {
     if (! valid(scene, track))
         return base::Result<void>::failure("No such track", std::to_string(scene) + "/" + std::to_string(track));
@@ -81,7 +81,7 @@ base::Result<void> PluginTracks::mount(int scene, int track, const std::string& 
     s.state.assign(state.begin(), state.end());
     s.stateFile.clear();
     s.presetRef.clear();
-    s.bypass = false;
+    s.bypass = bypass; // before the bring-up: the engine never renders it un-bypassed
     s.stateUnsaved = ! s.state.empty();
     if (s.phase == Phase::Empty)
         s.phase = Phase::Stored;
@@ -105,13 +105,10 @@ base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& re
         else
             stateError = st.error().message;
     }
-    if (auto r = mount(scene, track, path.value(), ref.pluginId, state); ! r)
+    if (auto r = mount(scene, track, path.value(), ref.pluginId, state, ref.bypass); ! r)
         return r;
     Slot& s = at(scene, track);
     s.presetRef = ref.presetRef;
-    s.bypass = ref.bypass;
-    if (s.node != nullptr)
-        s.node->setBypass(s.bypass);
     if (stateError.empty())
     {
         s.stateFile = ref.stateFile;
