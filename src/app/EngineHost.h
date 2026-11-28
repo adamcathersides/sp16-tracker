@@ -9,9 +9,11 @@
 #pragma once
 
 #include "domain/EngineSync.h"
+#include "domain/PadTriggers.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "hal/Audio.h"
+#include "hal/Input.h"
 
 #include <array>
 #include <memory>
@@ -28,6 +30,11 @@ public:
     engine::Engine& engine() noexcept { return *engine_; }
     engine::bridge::EngineBridge& bridge() noexcept { return *bridge_; }
     domain::EngineSync& sync() noexcept { return *sync_; }
+    // The pads' fast path (domain/PadTriggers): the panel's reader thread posts the pad notes itself. attachPanel
+    // starts the panel with it; padsDirect() tells the surface the pads no longer need the UI loop to sound. [message]
+    domain::PadTriggers& triggers() noexcept { return *triggers_; }
+    base::Result<void> attachPanel(hal::Panel& panel);
+    bool padsDirect() const noexcept { return padsDirect_; }
     engine::UiFeed feed() const noexcept { return engine_->uiFeed(); }
     // Message thread, once per UI frame: frees what the engine retired, services the FX instances.
     void collect() { bridge_->collect(); }
@@ -40,6 +47,8 @@ private:
     std::unique_ptr<engine::Engine> engine_;
     std::unique_ptr<engine::bridge::EngineBridge> bridge_;
     std::unique_ptr<domain::EngineSync> sync_;
+    std::unique_ptr<domain::PadTriggers> triggers_;
+    bool padsDirect_ = false;
     std::array<float*, engine::Engine::kOutputs> out_ {};
     std::array<const float*, engine::Engine::kInputs> in_ {};
     int pairs_ = 1, inputs_ = 0;

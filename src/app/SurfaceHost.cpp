@@ -153,6 +153,8 @@ void SurfaceHost::readSettings()
     o.preCountBars = get("transport.preCount");
     o.brightness = static_cast<surface::LampBrightness>(std::clamp(get("lamps.brightness"), 0, 3));
     router_.setOptions(o);
+    if (engine_ != nullptr)
+        engine_->triggers().setFeel(o.feel); // the fast path's pad curve
 }
 
 bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
@@ -162,6 +164,8 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
         settingsReadMs_ = nowMs;
         readSettings();
     }
+    if (const bool direct = engine_ != nullptr && engine_->padsDirect(); direct != router_.directPads())
+        router_.setDirectPads(direct);
     if (feed != nullptr)
         perf_.observe(feed->playing, feed->scene, feed->pattern, feed->blocks);
     if (engine_ != nullptr)

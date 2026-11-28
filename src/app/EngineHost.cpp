@@ -31,12 +31,21 @@ EngineHost::EngineHost(int outputChannels, int inputChannels, double rate)
     engine_->prepare(config);
     bridge_ = std::make_unique<engine::bridge::EngineBridge>(*engine_);
     sync_ = std::make_unique<domain::EngineSync>(*bridge_, engine_->fx());
+    triggers_ = std::make_unique<domain::PadTriggers>(*bridge_);
+}
+
+base::Result<void> EngineHost::attachPanel(hal::Panel& panel)
+{
+    auto r = panel.start(triggers_.get());
+    padsDirect_ = r.ok();
+    return r;
 }
 
 EngineHost::~EngineHost()
 {
     // The device is stopped before the host goes (Bootstrap): the bridge frees what it holds, then the engine.
     sync_.reset();
+    triggers_.reset(); // the panel was stopped first (Bootstrap)
     bridge_.reset();
     engine_.reset();
 }

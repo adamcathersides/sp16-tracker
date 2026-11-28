@@ -4,6 +4,7 @@
 #include "surface/InputRouter.h"
 
 #include "base/rt/RealtimeContract.h"
+#include "domain/PadTriggers.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/Engine.h"
@@ -459,4 +460,57 @@ TEST_CASE("ext keys: undo / redo, TAP, NUDGE")
     CHECK(r.perf.nudging() == 1);
     r.release(Control::ExtNudgeUp);
     CHECK(r.perf.nudging() == 0);
+}
+
+TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; PATTERN held or a capturing screen "
+          "silence the engine's pads")
+{
+    Rig r;
+    domain::PadTriggers triggers(r.bridge);
+    r.router.setDirectPads(true);
+    // A panel pad: the reader thread's hit first, then the event through the UI loop.
+    const auto pad = [&](int n, bool down) {
+        if (down)
+            triggers.padHit(base::PadIndex::fromNumber(n), 100, 0);
+        else
+            triggers.padRelease(base::PadIndex::fromNumber(n), 0);
+        r.ev(down ? Kind::Press : Kind::Release, hal::pad(n), down ? 100 : 0, hal::kSourcePanel);
+    };
+    pad(5, true);
+    CHECK(r.playedTracks() == std::vector<int> {4}); // once: the surface posted nothing of its own
+    CHECK(r.shell.selected == 4);
+    CHECK(r.shell.hits == std::vector<int> {4}); // the HOME flash still comes from the surface
+    pad(5, false);
+    CHECK(r.playedTracks().empty());
+
+    r.press(Control::Pattern);
+    runBlocks(*r.engine, 1); // the silence reaches the engine before the next pad
+    CHECK(r.perf.padsSilent());
+    CHECK(r.perf.padMode() == PadMode::Play);
+    pad(2, true);
+    CHECK(r.playedTracks().empty());
+    pad(2, false);
+    r.release(Control::Pattern);
+    CHECK_FALSE(r.perf.padsSilent());
+
+    r.shell.capture = surface::kCapturePads;
+    r.router.frame(r.now);
+    runBlocks(*r.engine, 1);
+    pad(3, true);
+    CHECK(r.playedTracks().empty());
+    CHECK(r.shell.forwardedControl(Control::Pad3)); // the screen's
+    pad(3, false);
+    r.shell.capture = 0;
+    r.router.frame(r.now);
+    runBlocks(*r.engine, 1);
+
+    // A MIDI controller's pad never takes the fast path: the surface posts its note.
+    r.ev(Kind::Press, Control::Pad7, 100, hal::kSourceMidi);
+    CHECK(r.playedTracks() == std::vector<int> {6});
+    r.ev(Kind::Release, Control::Pad7, 0, hal::kSourceMidi);
+
+    r.router.setDirectPads(false);
+    r.press(Control::Pad8);
+    CHECK(r.playedTracks() == std::vector<int> {7});
+    r.release(Control::Pad8);
 }

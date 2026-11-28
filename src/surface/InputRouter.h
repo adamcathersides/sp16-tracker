@@ -11,6 +11,11 @@
 //                   (Encoders, the hardware panel's only) and passed on with the scaled detents
 //   5. shell        everything else (navigation, BACK / HOME, the rotary, touch, jump keys) → ShellPort::forward
 //
+// Direct pads (setDirectPads; the app's when the panel runs the pads' fast path, domain/PadTriggers): the reader thread
+// played a pad already, so the surface posts no note for it (it still selects, flashes, solos, …), and keeps the
+// engine's pads silent while a pad means something else (PATTERN held, a screen that takes the pads). MIDI sources
+// (hal::kSourceMidi and up) never take the fast path.
+//
 // frame() runs the timed parts once per UI frame (PAD MODE SELECT RESPONSE, USB STOP's 2 s hold, the selection made
 // on the screen reaching the engine); lamps() fills a lamp frame (surface/LampModel). Message thread.
 #pragma once
@@ -60,6 +65,8 @@ public:
     void setOptions(const SurfaceOptions& o);
     const SurfaceOptions& options() const noexcept { return options_; }
     void handle(const hal::ControlEvent& e, double nowMs);
+    void setDirectPads(bool on) noexcept;
+    bool directPads() const noexcept { return direct_; }
     void frame(double nowMs);
     void lamps(LampFrame& f, const LampFeed& feed, double nowMs) const;
 
@@ -72,6 +79,8 @@ public:
     domain::Performer& performer() noexcept { return perf_; }
 
 private:
+    void route(const hal::ControlEvent& e, double nowMs);
+    void updateSilence();
     bool chord(const Chord& ch, const hal::ControlEvent& e, double nowMs);
     void knob(const hal::ControlEvent& e, double nowMs);
     APP_PRINTF_FORMAT(2, 3) void trace(const char* fmt, ...) const;
@@ -83,6 +92,7 @@ private:
     EncoderAccel accel_;
     SurfaceOptions options_ {};
     bool shift_ = false;
+    bool direct_ = false;
     double usbStopDownMs_ = -1; // USB STOP held since, −1 = up
     bool ejected_ = false;
 };

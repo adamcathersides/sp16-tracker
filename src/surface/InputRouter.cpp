@@ -129,7 +129,28 @@ bool InputRouter::chord(const Chord& ch, const hal::ControlEvent& e, double nowM
     return false;
 }
 
+void InputRouter::setDirectPads(bool on) noexcept
+{
+    direct_ = on;
+    if (! on)
+        perf_.setDirectPads(false);
+    updateSilence();
+}
+
+void InputRouter::updateSilence()
+{
+    perf_.setPadsSilent(direct_ && (steps_.patternHeld() || (shell_.captures() & kCapturePads) != 0));
+}
+
 void InputRouter::handle(const hal::ControlEvent& e, double nowMs)
+{
+    if (hal::isPad(e.control))
+        perf_.setDirectPads(direct_ && e.source < hal::kSourceMidi); // the fast path played it already
+    route(e, nowMs);
+    updateSilence(); // PATTERN went down / up, a screen opened that takes the pads
+}
+
+void InputRouter::route(const hal::ControlEvent& e, double nowMs)
 {
     const bool press = e.kind == Kind::Press, release = e.kind == Kind::Release;
     const auto c = e.control;
@@ -250,6 +271,7 @@ void InputRouter::handle(const hal::ControlEvent& e, double nowMs)
 void InputRouter::frame(double nowMs)
 {
     pads_.tick(nowMs);
+    updateSilence(); // the screen changed without a key (touch)
     if (usbStopDownMs_ >= 0 && ! ejected_ && nowMs - usbStopDownMs_ >= kSafeEjectHoldMs)
     {
         ejected_ = true;
