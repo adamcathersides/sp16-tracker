@@ -8,6 +8,7 @@
 namespace gui::screens
 {
 void registerHome(ScreenRegistry&, BodyRegistry&);
+void registerTrackMenu(ScreenRegistry&, BodyRegistry&);
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 } // namespace gui::screens

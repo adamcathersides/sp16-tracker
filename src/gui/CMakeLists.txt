@@ -29,6 +29,9 @@ app_module(gui
         theme/Glyphs.cpp
         widgets/Button.cpp
         widgets/ContextBar.cpp
+        widgets/EffectIcon.cpp
+        widgets/EnvelopeEditor.cpp
+        widgets/ModuleCard.cpp
         widgets/OptionSelector.cpp
         widgets/Toggle.cpp
         widgets/KnobStrip.cpp
@@ -37,6 +40,7 @@ app_module(gui
         widgets/RailItem.cpp
         widgets/StatusRow.cpp
         widgets/TrackTile.cpp
+        widgets/WaveformEditor.cpp
         ${APP_GUI_SCREENS}
     DEPS app::base app::hal app::params)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
