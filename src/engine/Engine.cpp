@@ -19,6 +19,7 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
     outBlock_ = std::make_unique<std::array<Block, kOutputs>>(); // rt-ok: constructor
+    midi_.attach(this);
 }
 
 Engine::~Engine()
@@ -61,6 +62,8 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     outputs_.prepare(fs);
     outputs_.setTopology(config.topology);
     sampling_.prepare(fs);
+    midi_.prepare(fs);
+    framesOut_ = 0;
     ctx_ = {};
     ctx_.sampleRate = fs;
     inFill_ = 0;
@@ -101,6 +104,7 @@ void Engine::installScene(const scene::SceneImage& im) noexcept
         outputs_.set(mix::RoutingParam::OutAssign, ts, tr.outAssign);
         outputs_.set(mix::RoutingParam::ThruBypass, ts, tr.thruBypass ? 1.0f : 0.0f);
         playback_.at(s, t) = tr.playback;
+        midi_.setTrack(s, t, tr.midi);
         env_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)] = tr.env;
     }
     for (int p = 0; p < seq::kPatterns; ++p)
@@ -263,6 +267,8 @@ void Engine::setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept
 
 void Engine::process(const AudioIO& io) noexcept
 {
+    midi_.beginPeriod(framesOut_, io.timeNs, io.frames, io.outputLatencyFrames);
+    framesOut_ += io.frames > 0 ? io.frames : 0;
     const int numIn = std::min(io.numIn, kInputs);
     const int numOut = std::min(io.numOut, kOutputs);
     int done = 0;
@@ -318,9 +324,11 @@ void Engine::processBlock() noexcept
 {
     stepDrain();      // 1
     stepInputs();     // 2
-    stepTransport();  // 3–5 (MIDI in and sync: later)
+    stepMidiIn();     // 3
+    stepTransport();  // 4–5 (the sync correction runs inside the transport's advance)
     stepProducers();  // 6
-    stepModulation(); // 7 (MIDI out: later)
+    stepModulation(); // 7
+    stepMidiOut();    // 8
     stepTracks();     // 9
     stepSend();       // 10
     stepMaster();     // 11
@@ -343,6 +351,10 @@ void Engine::stepInputs() noexcept
             inPresentReady_[static_cast<std::size_t>(c)] ? (*inReady_)[static_cast<std::size_t>(c)].data() : nullptr;
     sampling_.input(b);
 }
+
+void Engine::stepMidiIn() noexcept { midi_.processIn(ctx_); }
+
+void Engine::stepMidiOut() noexcept { midi_.processOut(ctx_); }
 
 void Engine::stepTransport() noexcept
 {

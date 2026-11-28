@@ -91,6 +91,7 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
         if (! t.ok)
             return false;
         e.router().setTrackParam(t.scene, t.track, f, v);
+        e.midi().setTrackParam(t.scene, t.track, id, v); // NOTE 1 is also what the MIDI stage sends
         return true;
     }
     // ---- sample playback (the engine's per-scene table)
@@ -156,6 +157,7 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
                 return false;
             e.sequencer().setGateSteps(t.scene, t.track,
                                        notes::isNoteTrack(e.router().settings(t.scene, t.track).type) ? v : 0.0f);
+            e.midi().setTrackParam(t.scene, t.track, id, v);
             return true;
 
         // ---- outputs
@@ -216,10 +218,9 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
         case ParamId::RibbonPitchBottom: e.setRibbonPitch(false, roundi(v)); return true;
         case ParamId::RibbonPitchTop: e.setRibbonPitch(true, roundi(v)); return true;
 
-        // ---- no engine effect here: UI-only values, the recorder's own settings, the MIDI track's CC / program /
-        // bank / pitch-bend / velocity values (midi_rt, P8), the second to fourth notes (the MIDI writer), and
-        // lock-only values (they reach the engine as step locks).
-        default: return false;
+        // ---- no engine effect here: UI-only values, the recorder's own settings and lock-only values (they reach
+        // the engine as step locks). The MIDI track's transmit values go to the MIDI stage (midi_rt/TxTrack).
+        default: return t.ok && e.midi().setTrackParam(t.scene, t.track, id, v);
     }
 }
 

@@ -8,6 +8,14 @@ app_module(engine
         bridge/EngineBridge.cpp
         bridge/ParamApply.cpp
         fx/FxSlotBank.cpp
+        midi_rt/ClockFollower.cpp
+        midi_rt/ClockOut.cpp
+        midi_rt/InQueue.cpp
+        midi_rt/MidiInApply.cpp
+        midi_rt/MidiOutGen.cpp
+        midi_rt/MidiStage.cpp
+        midi_rt/OutScheduler.cpp
+        midi_rt/TxTrack.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp
         mix/Metronome.cpp

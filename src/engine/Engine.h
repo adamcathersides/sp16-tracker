@@ -8,13 +8,14 @@
 //      1 drain        the bridge's messages and swaps (drainHook; engine/bridge wires it)
 //      2 inputs       BlockBuffers::inputs ← the previous device block; SamplingStage::input (limiter, meters,
 //                     the monitored input)
-//      3 MIDI in      (engine/midi_rt, P4 later)
-//      4 sync         (engine/midi_rt clock follower / PRO DJ LINK, later)
+//      3 MIDI in      midi_rt::MidiStage::processIn (Appendix A.3: notes, CCs, scene select, Start / Stop / SPP,
+//                     the clock follower's ticks)
+//      4 sync         the transport's correction hook (MIDI clock follower / PRO DJ LINK beat grid), run by step 5
 //      5 transport    TransportStage; ChainPlayer / Arranger; ScenePatternSwitcher (PATTERN QUANTIZE)
 //      6 producers    live sampling boundaries, Sequencer, PerfStage (ratchets), Ribbon REPEAT, live pads →
 //                     NoteRouter::process (choke, mute, scale, transpose → the sources)
 //      7 modulation   LFO, MotionPlayer, Ribbon contributions, the FX step locks, ModMatrix::applyBlock
-//      8 MIDI out     (later)
+//      8 MIDI out     midi_rt::MidiStage::processOut (Appendix A.4: MIDI / AS-1 tracks, bank / program, clock out)
 //      9 tracks       FxSlotBank::beginBlock + hooks; TrackSlots (source → FX1 → FX2 → strip), fork-join
 //     10 send         Mixer::processSend
 //     11 master       the input monitor, the metronome click (aux), Mixer::processMaster
@@ -32,6 +33,7 @@
 #include "engine/EngineEvent.h"
 #include "engine/Topology.h"
 #include "engine/fx/FxSlotBank.h"
+#include "engine/midi_rt/MidiStage.h"
 #include "engine/mix/Mixer.h"
 #include "engine/mix/OutputRouterStage.h"
 #include "engine/mix/TrackSlot.h"
@@ -70,6 +72,10 @@ struct AudioIO
     float* const* out = nullptr;
     int numOut = 0;
     int frames = 0;
+    // The MIDI time anchor (plan §9.1): the callback's monotonic time (0 = none: synthetic time, offline renders and
+    // tests) and the frames until the period's first output frame is heard (0 = unknown: two periods).
+    std::int64_t timeNs = 0;
+    int outputLatencyFrames = 0;
 };
 
 // The engine's events to the message thread (lossless as long as the UI drains them; a full queue counts drops).
@@ -148,6 +154,8 @@ public:
     mix::TrackSlots& tracks() noexcept { return slots_; }
     mix::OutputRouterStage& outputs() noexcept { return outputs_; }
     taps::SamplingStage& sampling() noexcept { return sampling_; }
+    midi_rt::MidiStage& midi() noexcept { return midi_; }
+    const midi_rt::MidiStage& midi() const noexcept { return midi_; }
     EventQueue& events() noexcept { return events_; }
     const BlockBuffers& buffers() const noexcept { return *b_; }
     const BlockContext& context() const noexcept { return ctx_; }
@@ -203,9 +211,11 @@ public:
 private:
     void stepDrain() noexcept;
     void stepInputs() noexcept;
+    void stepMidiIn() noexcept;
     void stepTransport() noexcept;
     void stepProducers() noexcept;
     void stepModulation() noexcept;
+    void stepMidiOut() noexcept;
     void stepTracks() noexcept;
     void stepSend() noexcept;
     void stepMaster() noexcept;
@@ -238,6 +248,8 @@ private:
     mix::OutputRouterStage outputs_;
     taps::SamplingStage sampling_;
     EventQueue events_;
+    midi_rt::MidiStage midi_;
+    std::int64_t framesOut_ = 0; // engine frames handed to the device (the MIDI anchor's frame)
     const seq::ChainPlan* chainPlan_ = nullptr;
     const seq::ArrangementPlan* arrangementPlan_ = nullptr;
 

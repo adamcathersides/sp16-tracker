@@ -17,6 +17,7 @@
 
 #include "base/Limits.h"
 #include "engine/fx/FxSlotState.h"
+#include "engine/midi_rt/TxTrack.h"
 #include "engine/mix/Mixer.h"
 #include "engine/mod/AmpEnvelopeParams.h"
 #include "engine/mod/LfoStage.h"
@@ -59,6 +60,7 @@ struct TrackImage
     mod::LfoParams lfo {};
     seq::RetrigSpec retrig {};
     float gateSteps = 0.0f; // the note length of note tracks (steps); 0 = sample tracks (no Off)
+    midi_rt::TxTrack midi {}; // what a MIDI / AS-1 track transmits (A.4)
     std::int16_t offset24 = 0;
 };
 
