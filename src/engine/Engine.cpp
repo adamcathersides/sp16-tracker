@@ -458,8 +458,13 @@ void Engine::stepInputs() noexcept
         const auto origin = static_cast<std::int64_t>(ctx_.blockIndex) * kBlockFrames - inputTap_->head();
         if (origin != inputTapOrigin_.load(std::memory_order_relaxed))
             inputTapOrigin_.store(origin, std::memory_order_release); // before the write publishes the head
-        if (b.inputL != nullptr)
-            inputTap_->write(b.inputL, b.inputR, kBlockFrames);
+        auto c = model::input::decode(inputTapSource_.load(std::memory_order_relaxed));
+        if (c.special) // L+R summed / RESAMPLE: not a tap source
+            c = model::input::decode(model::input::kCodeLine);
+        const float* l = b.inputs[static_cast<std::size_t>(c.left)];
+        const float* r = b.inputs[static_cast<std::size_t>(c.right)];
+        if (l != nullptr && r != nullptr)
+            inputTap_->write(l, r, kBlockFrames);
         else
             inputTap_->write(silence_.data(), nullptr, kBlockFrames);
     }

@@ -1,5 +1,6 @@
 // domain::InputBpm (AUDIO INPUT BPM, manual A p.16): the engine's input tap runs only while BPM/QUANTIZE polls it, the
-// monitored input (LINE IN by default) reaches the detector through it, and the reading follows the input's tempo.
+// tap's input (AUDIO IN SOURCE, LINE IN by default; Engine::setInputTapSource) reaches the detector through it, and
+// the reading follows the input's tempo.
 #include "base/rt/CaptureHub.h"
 #include "base/rt/RealtimeContract.h"
 #include "domain/InputBpm.h"
@@ -39,11 +40,15 @@ float click(std::int64_t f, double bpm)
     return static_cast<float>(0.5 * std::exp(-into / (0.005 * kRate)) * std::sin(2.0 * std::numbers::pi * 1000.0 * into / kRate));
 }
 
-// Runs `seconds` of input in device periods, polling the reader after each one (UI time = audio time).
-void run(Engine& e, domain::InputBpm* reader, double seconds, double bpm, std::int64_t& pos, bool poll = true)
+// Runs `seconds` of input in device periods, polling the reader after each one (UI time = audio time). The clicks are
+// on engine inputs `first`, `first` + 1 (0 = LINE IN, 4 = USB 1/2); the others are absent.
+void run(Engine& e, domain::InputBpm* reader, double seconds, double bpm, std::int64_t& pos, bool poll = true,
+         int first = 0)
 {
     std::vector<float> inL(kPeriod), inR(kPeriod), oL(kPeriod), oR(kPeriod);
-    std::array<const float*, 2> in {inL.data(), inR.data()};
+    std::array<const float*, 6> in {};
+    in[static_cast<std::size_t>(first)] = inL.data();
+    in[static_cast<std::size_t>(first + 1)] = inR.data();
     std::array<float*, Engine::kOutputs> out {};
     out[0] = oL.data();
     out[1] = oR.data();
@@ -54,7 +59,7 @@ void run(Engine& e, domain::InputBpm* reader, double seconds, double bpm, std::i
             inL[static_cast<std::size_t>(i)] = inR[static_cast<std::size_t>(i)] = click(pos + i, bpm);
         AudioIO io;
         io.in = in.data();
-        io.numIn = 2;
+        io.numIn = first + 2;
         io.out = out.data();
         io.numOut = Engine::kOutputs;
         io.frames = kPeriod;
@@ -106,6 +111,19 @@ TEST_CASE("input bpm: a click track on LINE IN reads as its tempo")
     run(*e, &reader, 9.0, bpm, pos);
     REQUIRE(reader.reading().valid);
     CHECK(reader.reading().bpm == Catch::Approx(bpm).margin(0.3));
+}
+
+TEST_CASE("input bpm: the tap hears AUDIO IN SOURCE, not LINE IN, once it is set")
+{
+    auto e = makeEngine();
+    domain::InputBpm reader(e.get());
+    std::int64_t pos = 0;
+    run(*e, &reader, 10.0, 128.0, pos, true, 4); // the clicks on USB 1/2, the tap on LINE IN (silent)
+    CHECK_FALSE(reader.reading().valid);
+    e->setInputTapSource(model::input::kCodeUsbFirst); // USB 1/2
+    run(*e, &reader, 10.0, 128.0, pos, true, 4);
+    REQUIRE(reader.reading().valid);
+    CHECK(reader.reading().bpm == Catch::Approx(128.0).margin(0.3));
 }
 
 TEST_CASE("input bpm: no engine, no reading")

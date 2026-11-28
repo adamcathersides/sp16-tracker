@@ -267,14 +267,17 @@ public:
     UiFeed uiFeed() const noexcept { return feed_.load(); }
 
     // ---- the input tap (AUDIO INPUT BPM: domain/InputBpm; AUDIO IN sync: app/AudioBeatSync) ----
-    // The monitored input (the sampler's SOURCE, BlockBuffers::inputL / R; silence when there is none), one engine
-    // block at a time, written by the audio thread while anyone uses it (any thread; every acquire is released once).
+    // AUDIO IN SOURCE (an input code, model/InputCodes.h; UTILITY › SYNC, not the sampler's SOURCE; a mono code is
+    // heard on both sides, code 3 means LINE IN; silence while its channels are missing), one engine block at a
+    // time, written by the audio thread while anyone uses it (any thread; every acquire is released once).
     // kInputTapFrames long. inputTapOrigin(): the engine frame of tap frame 0 (tap frame f was processed in the
     // block that rendered frame f + origin), published before the head; it changes when the tap starts again.
     static constexpr int kInputTapFrames = 65536; // ≈ 1.5 s at 44.1 kHz
     void acquireInputTap() noexcept { inputTapUsers_.fetch_add(1, std::memory_order_relaxed); }
     void releaseInputTap() noexcept { inputTapUsers_.fetch_sub(1, std::memory_order_relaxed); }
     bool inputTapOn() const noexcept { return inputTapUsers_.load(std::memory_order_relaxed) > 0; }
+    void setInputTapSource(int code) noexcept { inputTapSource_.store(code, std::memory_order_relaxed); }
+    int inputTapSource() const noexcept { return inputTapSource_.load(std::memory_order_relaxed); }
     const base::capture::CaptureRing& inputTap() const noexcept { return *inputTap_; }
     std::int64_t inputTapOrigin() const noexcept { return inputTapOrigin_.load(std::memory_order_acquire); }
 
@@ -285,6 +288,7 @@ private:
     UiFeed feedAcc_ {};
     std::unique_ptr<base::capture::CaptureRing> inputTap_;
     std::atomic<int> inputTapUsers_ {0};
+    std::atomic<int> inputTapSource_ {0}; // LINE IN
     std::atomic<std::int64_t> inputTapOrigin_ {0};
     std::array<float, kBlockFrames> silence_ {};
     void stepDrain() noexcept;

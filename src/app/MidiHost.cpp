@@ -46,7 +46,7 @@ bool operator== (const MidiHost::Config& a, const MidiHost::Config& b) noexcept
            a.clockLoss == b.clockLoss && a.clockWhileStopped == b.clockWhileStopped &&
            sameRouting(a.routing, b.routing, a.own, b.own) && a.portIn == b.portIn && a.offsetNs == b.offsetNs &&
            a.tap == b.tap && a.pdjl == b.pdjl && a.pdjlMaster == b.pdjlMaster && a.pdjlMode == b.pdjlMode &&
-           a.audioSync == b.audioSync && a.audioOffsetMs == b.audioOffsetMs;
+           a.audioSync == b.audioSync && a.audioOffsetMs == b.audioOffsetMs && a.audioSource == b.audioSource;
 }
 
 MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::threads::ThreadMap& map,
@@ -223,6 +223,7 @@ MidiHost::Config MidiHost::wanted() const
                                         : c.audioSync ? mrt::SyncSource::AudioIn
                                                       : mrt::SyncSource::Internal);
     c.audioOffsetMs = intOf(settings_, "sync.audioOffset");
+    c.audioSource = intOf(settings_, "sync.audioSource");
     c.dinPort = port == 2 ? 0 : port - 1; // a further port follows as "DIN"
     c.usbPort = 1;
     c.clockLoss = intOf(settings_, "midi.clockLoss");
@@ -327,8 +328,10 @@ void MidiHost::apply(const Config& c)
     }
     else if (! c.pdjl && pdjl_->running())
         pdjl_->stop();
-    // AUDIO IN: the beat tracker's thread runs while it is the sync source.
+    // AUDIO IN: the beat tracker's thread runs while it is the sync source. AUDIO IN SOURCE is the input tap's, which
+    // AUDIO INPUT BPM hears too.
     audio_->setOffsetMs(c.audioOffsetMs);
+    engine_.engine().setInputTapSource(c.audioSource);
     if (c.audioSync && ! audio_->running() && (all || ! old.audioSync))
     {
         if (auto r = audio_->start(); ! r)

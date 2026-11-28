@@ -201,6 +201,8 @@ constexpr Setting kSettings[] = {
     choice("pdjl.master", "MASTER PLAYER", lPdjlMaster, 0),
     choice("pdjl.syncMode", "PRO DJ LINK SYNC SETTING", lPdjlSync, 2),
     integer("sync.audioOffset", "AUDIO IN OFFSET", -50, 50, 0, &formatOffsetMs), // v2: AUDIO IN (app/AudioBeatSync)
+    // v2: the input AUDIO INPUT BPM and the AUDIO IN sync hear (an input code, model/InputCodes.h; 0 = LINE IN).
+    integer("sync.audioSource", "AUDIO IN SOURCE", 0, 51, 0),
     // ---- pads, metronome, lamps (v1 track.cpp, settings.cpp, transport.cpp)
     choice("pads.velocity", "PAD VELOCITY", lOffOn, 0),
     choice("pads.velocityCurve", "PAD CURVE", lCurve, 3),

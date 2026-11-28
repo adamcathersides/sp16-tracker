@@ -35,6 +35,8 @@
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
+#include "gui/popups/InputSourcesView.h"
+#include "gui/popups/SourcePicker.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/utility/UtilityView.h"
 #include "gui/theme/Draw.h"
@@ -119,7 +121,9 @@ constexpr RowSpec kSyncRows[] = {
     // PRO DJ LINK's own settings (A p.72–73), listed while it is the SYNC SOURCE.
     {kValue, "MASTER PLAYER", "pdjl.master", {}, "needs:sync.pdjl"},
     {kValue, "PRO DJ LINK SYNC SETTING", "pdjl.syncMode", {}, "needs:sync.pdjl"},
-    // AUDIO IN's (v2), listed while it is the SYNC SOURCE.
+    // AUDIO IN SOURCE (v2): the input AUDIO INPUT BPM and the AUDIO IN sync hear, whatever the SYNC SOURCE (push:
+    // the SOURCE picker, inputs only). AUDIO IN OFFSET is listed while AUDIO IN is the SYNC SOURCE.
+    {kAction, "AUDIO IN SOURCE", {}, "action:sync.audioSource", "sync.audioSource"},
     {kValue, "AUDIO IN OFFSET", "sync.audioOffset", {}, "needs:sync.audio"},
     {kValue, "LINK SETTING", "settings.linkStartStop", {}, "needs:sync.link"},
 };
@@ -755,6 +759,14 @@ private:
 
     const UtilityView* view() const { return host_ != nullptr ? host_->viewAs<UtilityView>(kUtilityView) : nullptr; }
     ParamSource& values() const { return host_->values(); }
+    // AUDIO IN SOURCE's code (L+R summed is not offered to an input tap: LINE IN).
+    int audioInSource() const
+    {
+        if (values().spec("sync.audioSource") == nullptr)
+            return popups::kSourceLine;
+        const int code = popups::clampSource(static_cast<int>(std::lround(values().get("sync.audioSource", 0))));
+        return code == popups::kSourceLineSum ? popups::kSourceLine : code;
+    }
 
     // SYNC SOURCE SELECT (manual 1.60 p.13): INTERNAL / PRO DJ LINK / AUDIO IN / DIN MIDI / USB MIDI whatever is
     // connected (SYNC PORT 1 = DIN, 2 = USB), then any further port by name (ours), and a SYNC PORT saved for a port
@@ -1029,6 +1041,18 @@ private:
             return put(v != nullptr ? std::string_view(v->interfaceDrops) : std::string_view());
         if (source == "audio.usb.routing")
             return put(v != nullptr ? std::string_view(v->interfaceRouting) : std::string_view());
+        if (source == "sync.audioSource") // "LINE IN", "USB 3/4 · Scarlett 8i6 USB", "… (NOT CONNECTED)"
+        {
+            const int code = audioInSource();
+            const auto* inputs = host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView);
+            char shortText[24];
+            popups::sourceShort(code, shortText, sizeof shortText, popups::SourceUse::Monitor);
+            const bool usb = popups::decodeSource(code).usb;
+            const bool present = popups::sourcePresent(inputs, code, popups::SourceUse::Monitor);
+            const std::string_view device = usb && inputs != nullptr ? std::string_view(inputs->interfaceName) : "";
+            return std::snprintf(buf, size, "%s%s%.*s%s", shortText, device.empty() ? "" : " \xC2\xB7 ",
+                                 static_cast<int>(device.size()), device.data(), present ? "" : " (NOT CONNECTED)");
+        }
         if (source == "controllers")
         {
             const int c = v != nullptr ? v->controllers : -1;
@@ -1281,6 +1305,14 @@ private:
         if (row.action == "reset.midiIn" || row.action == "reset.midiOut") // SET-002: asks first
         {
             host_->open(row.action == "reset.midiIn" ? "utility.channelMapReset.in" : "utility.channelMapReset.out");
+            return;
+        }
+        if (row.action == "sync.audioSource")
+        {
+            popups::openSourcePicker(*host_, {popups::SourceUse::Monitor, audioInSource(), "AUDIO IN SOURCE",
+                                              [host = host_](int code) {
+                                                  host->values().set("sync.audioSource", 0, static_cast<float>(code));
+                                              }});
             return;
         }
         if (row.action == "library.add")

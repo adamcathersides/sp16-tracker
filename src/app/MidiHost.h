@@ -14,7 +14,8 @@
 //   sync       SYNC SOURCE: INTERNAL | MIDI CLOCK on SYNC PORT p (1 = DIN, 2 = USB, ≥ 3 a further port) | PRO DJ
 //              LINK (the listener runs only then; MASTER PLAYER and SYNC SETTING follow pdjl.master / pdjl.syncMode) |
 //              AUDIO IN (v2, midi.syncSource 3: the beat tracker's thread runs only then; AUDIO IN OFFSET follows
-//              sync.audioOffset; app/AudioBeatSync).
+//              sync.audioOffset; app/AudioBeatSync). AUDIO IN SOURCE (sync.audioSource) is the input the engine's
+//              input tap takes, for the AUDIO IN sync and AUDIO INPUT BPM alike, whatever the SYNC SOURCE.
 //
 // Open: OUTPUT LATENCY (midi.outLatency) is not applied — the writers use the device's measured lead (plan §9.1);
 // LINK SETTING (Ableton Link) does not exist. Controller ports (setTapped) bypass the engine's MIDI IN. Message
@@ -105,6 +106,7 @@ public:
         int pdjlMaster = 0, pdjlMode = 2;
         bool audioSync = false;
         int audioOffsetMs = 0;
+        int audioSource = 0; // AUDIO IN SOURCE (sync.audioSource): the engine's input tap
         friend bool operator== (const Config&, const Config&) noexcept;
     };
     Config wanted() const;

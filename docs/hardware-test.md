@@ -194,7 +194,10 @@ with a kick on every beat: it must stay on the music's kick (no flam) for a minu
 few percent. If it flams by a steady amount, change AUDIO IN OFFSET (shown in the SYNC page with AUDIO IN) until it
 does not, and **report that offset** (it calibrates the latency estimate). Press TAP (BEAT 1 on BPM/QUANTIZE) on a
 downbeat: the box shows `BAR` and our bar starts with the music's. Fade the music out for 8 bars: `AUDIO` turns to
-the warning colour and the tempo is kept; fade it back in on the beat: locked again without a jump.
+the warning colour and the tempo is kept; fade it back in on the beat: locked again without a jump. Then move the
+music to a USB interface pair and set UTILITY › SYNC › AUDIO IN SOURCE to it (the row is there whatever the SYNC
+SOURCE; AUDIO INPUT BPM hears the same input, the sampler's SOURCE plays no part): it locks again; set it back to
+LINE IN.
 
 ## 9. Import of the unit's own project — `08-import`
 
