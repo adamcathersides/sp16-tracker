@@ -1,6 +1,7 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
+#include "app/SampleHost.h"
 #include "edit/CommandBus.h"
 #include "gui/core/ScreenHost.h"
 #include "model/Project.h"
@@ -13,6 +14,13 @@ namespace app::track
 const model::Project& Shared::project() const noexcept
 {
     return ctx.bus->project();
+}
+
+const dsp::SampleBuffer* Shared::buffer(int track) const noexcept
+{
+    if (ctx.samples == nullptr)
+        return nullptr;
+    return ctx.samples->tracks().current(base::SceneIndex(scene()), base::TrackIndex(track & (base::kTracks - 1)));
 }
 
 int Shared::scene() const noexcept

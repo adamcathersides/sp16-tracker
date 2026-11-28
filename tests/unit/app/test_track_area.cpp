@@ -12,6 +12,9 @@
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/motion/MotionView.h"
+#include "gui/screens/playback/SampleView.h"
+#include "gui/screens/setslice/SliceView.h"
+#include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/sequence/SequenceView.h"
 #include "model/Project.h"
 
@@ -249,4 +252,76 @@ TEST_CASE("track area: MOTION lists the track's lanes and clears them", "[app][t
     CHECK(a.view<gui::screens::MotionView>("motion")->added == 0);
     REQUIRE(a.bus.undo());
     CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Pan) != nullptr);
+}
+
+TEST_CASE("track area: SET SLICE over the loaded sample, the samples view and SELECT CH", "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-slices";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    writeWav(lib / "Samples" / "loop.wav", 16000);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+    auto rowOf = [&](std::string_view name) {
+        const auto* b = a.view<gui::screens::BrowseView>("browse");
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    REQUIRE(a.cmd("browse.open", 0));
+    REQUIRE(a.cmd("browse.toggle", 0, 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
+    REQUIRE(a.cmd("browse.load", 0, rowOf("loop.wav"), 0));
+    samples.workers().drain();
+    samples.frame();
+    samples.workers().drain(); // the overview
+    samples.frame();
+
+    const auto* sv = a.view<gui::screens::SampleViews>("samples");
+    REQUIRE(sv != nullptr);
+    const auto& s0 = sv->tracks[0];
+    REQUIRE_FALSE(s0.empty());
+    CHECK(s0.frames == 16000 * base::kEngineRate / 44100);
+    CHECK(s0.name == "loop");
+    CHECK(sv->tracks[1].empty());
+
+    const auto frames = s0.frames;
+    const auto* v = a.view<gui::screens::SliceView>("slices");
+    REQUIRE(v != nullptr);
+    CHECK(v->gridCount == 16);
+    REQUIRE(v->starts.size() == 16);
+    CHECK_FALSE(v->customPoints);
+    CHECK(v->canAdd);
+
+    CHECK(a.cmd("slice.add", 0, 0, -1)); // the mid-point of slice 1
+    v = a.view<gui::screens::SliceView>("slices");
+    REQUIRE(v->starts.size() == 17);
+    CHECK(v->starts[1] == (frames / 16) / 2);
+    CHECK(v->customPoints);
+    CHECK((v->deletable >> 1 & 1u) == 1u);
+    CHECK(a.cmd("slice.moveFine", 0, 1, static_cast<int>(v->starts[1] + 3)));
+    CHECK(a.view<gui::screens::SliceView>("slices")->starts[1] == (frames / 16) / 2 + 3);
+    CHECK(a.cmd("slice.move", 0, 2, static_cast<int>(frames / 16 + 100))); // a grid point, snapped near its target
+    CHECK((a.view<gui::screens::SliceView>("slices")->edited >> 2 & 1u) == 1u);
+    CHECK(a.cmd("slice.delete", 0, 1));
+    CHECK(a.view<gui::screens::SliceView>("slices")->starts.size() == 16);
+    CHECK_FALSE(a.cmd("slice.delete", 0, 3)); // a grid point
+    CHECK(a.cmd("slice.setCount", 0, 32));
+    CHECK(a.view<gui::screens::SliceView>("slices")->starts.size() == 32);
+    CHECK(a.cmd("slice.area", 0, 1));
+    CHECK(a.view<gui::screens::SliceView>("slices")->area == 1);
+    REQUIRE(a.bus.undo());
+    REQUIRE(a.bus.undo());
+    CHECK(a.view<gui::screens::SliceView>("slices")->gridCount == 16);
+
+    const auto* ch = a.view<gui::popups::MidiChannelsView>("midi.outChannels");
+    REQUIRE(ch != nullptr);
+    CHECK(ch->out[3] == 4);
+    CHECK(a.cmd("midi.outChannel", 3, 10));
+    CHECK(a.bus.project().midi.output.channels[3] == 10);
+    CHECK(a.view<gui::popups::MidiChannelsView>("midi.outChannels")->out[3] == 10);
+    CHECK_FALSE(a.cmd("midi.outChannel", 3, 17));
+    REQUIRE(a.bus.undo());
+    CHECK(a.bus.project().midi.output.channels[3] == 4);
 }

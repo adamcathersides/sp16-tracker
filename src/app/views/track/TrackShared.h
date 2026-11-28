@@ -11,6 +11,10 @@
 
 #include <string>
 
+namespace dsp
+{
+struct SampleBuffer;
+}
 namespace edit
 {
 class CommandBus;
@@ -39,6 +43,8 @@ struct Shared
     // The transport's step in the current pattern (1–length) while it plays the current scene / pattern, else 0;
     // `fraction` = the position inside that step.
     int playStep(int length, float* fraction = nullptr) const noexcept;
+    // The buffer track `track` (0-based) of the current scene plays now (null: no library, nothing loaded yet).
+    const dsp::SampleBuffer* buffer(int track) const noexcept;
     // A toast on the shell (none in tests without one).
     void toast(std::string_view text) const;
 

@@ -3,6 +3,10 @@
 #include "app/EngineHost.h"
 #include "base/Limits.h"
 #include "base/Log.h"
+#include "domain/SliceEdits.h"
+#include "engine/bridge/EngineBridge.h"
+
+#include <algorithm>
 
 namespace app
 {
@@ -10,7 +14,10 @@ namespace lib = services::library;
 
 SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem::path library,
                        std::function<std::filesystem::path()> bundle)
-    : library_(std::move(library)), bundle_(std::move(bundle))
+    : library_(std::move(library)), bundle_(std::move(bundle)),
+      sliceSettings_(static_cast<std::size_t>(base::kScenes * base::kTracks)),
+      slicesSent_(static_cast<std::size_t>(base::kScenes * base::kTracks)),
+      slicesValid_(static_cast<std::size_t>(base::kScenes * base::kTracks), false)
 {
     workers_ = std::make_unique<lib::Workers>(threads);
     pool_ = std::make_unique<lib::SamplePool>(*workers_);
@@ -43,6 +50,7 @@ void SampleHost::attach(EngineHost& engine)
         if (engine_ != nullptr && ! engine_->bridge().installSample(s.value(), t.value(), buffer))
             APP_LOG_WARN("samples", "scene %d track %d: the engine's queue is full, the sample waits for a re-sync",
                          s.value() + 1, t.value() + 1);
+        installSlices(s.value(), t.value()); // the table follows the new frame count
     };
     preview_->onPlay = [this](const dsp::SampleBuffer* b) {
         return engine_ != nullptr && engine_->bridge().installPreview(b);
@@ -61,11 +69,40 @@ void SampleHost::attach(EngineHost& engine)
                                   APP_LOG_WARN("samples", "scene %d track %d: %s", s.value() + 1, t.value() + 1,
                                                r.error().message.c_str());
                           });
+            const auto at = static_cast<std::size_t>((scene & (base::kScenes - 1)) * base::kTracks +
+                                                     (track & (base::kTracks - 1)));
+            sliceSettings_[at] = p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))]
+                                     .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))]
+                                     .slices;
+            installSlices(scene, track);
         });
+}
+
+void SampleHost::installSlices(int scene, int track)
+{
+    if (engine_ == nullptr)
+        return;
+    scene &= base::kScenes - 1;
+    track &= base::kTracks - 1;
+    const auto at = static_cast<std::size_t>(scene * base::kTracks + track);
+    const auto* buffer = tracks_->current(base::SceneIndex(scene), base::TrackIndex(track));
+    const auto table = domain::slice::buildTable(sliceSettings_[at], buffer != nullptr ? buffer->frames : 0);
+    if (slicesValid_[at] && slicesSent_[at].slices == table.slices && slicesSent_[at].window == table.window &&
+        slicesSent_[at].frames == table.frames && slicesSent_[at].points == table.points)
+        return;
+    if (! engine_->bridge().install(engine::bridge::InstallKind::SliceMap, scene, track,
+                                    std::make_unique<model::slice::SliceTable>(table)))
+    {
+        slicesValid_[at] = false; // the next sync posts it again
+        return;
+    }
+    slicesSent_[at] = table;
+    slicesValid_[at] = true;
 }
 
 void SampleHost::detach()
 {
+    std::fill(slicesValid_.begin(), slicesValid_.end(), false); // another engine starts without tables
     if (engine_ != nullptr)
         engine_->sync().setSampleHook({});
     if (tracks_)
