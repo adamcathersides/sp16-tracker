@@ -139,6 +139,38 @@ base::Result<void> Document::save()
     return {};
 }
 
+base::Result<void> Document::saveAs(const fs::path& bundle)
+{
+    if (readOnly_)
+        return base::Result<void>::failure("This project is read-only (saved by a newer freesp16)");
+    const auto previous = bundle_;
+    target(bundle);
+    bus_.flush();
+    const auto chunks = bus_.takeDirtyChunks();
+    if (auto r = store::saveBundle(bus_.project(), bundle_); ! r) // every chunk: a new file
+    {
+        bus_.markModified(chunks);
+        target(previous);
+        return r;
+    }
+    bus_.checkpoint();
+    autosave_.onSaved();
+    (void) resume_.markLoaded(bundle_, selection_);
+    return {};
+}
+
+base::Result<void> Document::create(const fs::path& bundle)
+{
+    newProject();
+    return saveAs(bundle);
+}
+
+void Document::moved(const fs::path& bundle)
+{
+    target(bundle);
+    (void) resume_.markLoaded(bundle_, selection_);
+}
+
 void Document::shutdown()
 {
     if (bus_.dirty())

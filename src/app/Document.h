@@ -44,6 +44,12 @@ public:
     base::Result<void> save();
     base::Result<void> open(const std::filesystem::path& bundle);
     void newProject();
+    // Writes every chunk to `bundle` and makes it the document's file (SAVE AS; SAVE of a never-saved project).
+    base::Result<void> saveAs(const std::filesystem::path& bundle);
+    // CREATE NEW (PRJ-002): a new default project, saved at once as `bundle`.
+    base::Result<void> create(const std::filesystem::path& bundle);
+    // The document's bundle was renamed on disk: the document, the autosave and the resume state follow it.
+    void moved(const std::filesystem::path& bundle);
     // Leaving: unsaved changes go to the autosave copy, the resume state keeps the selection, the watch ends.
     void shutdown();
 
