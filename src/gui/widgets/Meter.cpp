@@ -14,12 +14,12 @@ namespace tk = ::gui::tokens;
 constexpr double kClipLatchMs = EngineFeeds::kClipLatchMs;
 } // namespace
 
-float meterY(float db, float top, float bottom) noexcept
+float meterY(float db, float top, float bottom, float topDb) noexcept
 {
     const float span = bottom - top - 12.0f;
     if (db <= -50.0f)
         return bottom - 12.0f + std::min(12.0f, (-50.0f - db) * 0.4f);
-    return top + (3.0f - std::min(db, 3.0f)) * span / 53.0f;
+    return top + (topDb - std::min(db, topDb)) * span / (topDb + 50.0f);
 }
 
 // --- drawing ---------------------------------------------------------------------------------------------------------
@@ -32,11 +32,11 @@ void Meter::drawBars(DrawList& dl, const UiContext& ctx, float x, float top, flo
     {
         const float bx = x + pitch * static_cast<float>(ch);
         dl.fill({bx, top, 8, bottom - top}, p.surface3, 2);
-        const float db = std::clamp(m.db[ch], -120.0f, 3.0f);
+        const float db = std::clamp(m.db[ch], -120.0f, m.topDb);
         if (db > -119.0f)
         {
-            const float y = meterY(db, top, bottom), yMid = meterY(-6.0f, top, bottom),
-                        yHigh = meterY(-1.0f, top, bottom);
+            const float y = meterY(db, top, bottom, m.topDb), yMid = meterY(-6.0f, top, bottom, m.topDb),
+                        yHigh = meterY(-1.0f, top, bottom, m.topDb);
             const float lowTop = std::max(y, yMid);
             dl.fill({bx, lowTop, 8, bottom - lowTop}, theme::withOpacity(p.meterLow, op), 2);
             if (y < yMid)
@@ -45,19 +45,19 @@ void Meter::drawBars(DrawList& dl, const UiContext& ctx, float x, float top, flo
                 dl.fill({bx, y, 8, yHigh - y}, theme::withOpacity(p.meterHigh, op));
         }
         if (m.peakDb[ch] > -50.0f)
-            dl.fill({bx, meterY(m.peakDb[ch], top, bottom) - 1, 8, 2}, theme::withOpacity(p.text1, op));
+            dl.fill({bx, meterY(m.peakDb[ch], top, bottom, m.topDb) - 1, 8, 2}, theme::withOpacity(p.text1, op));
         if (m.clip[ch])
             dl.fill({bx, top, 8, 4}, p.meterHigh, 2);
     }
     if (m.faderDb > -119.0f && m.markerOver) // a 3 lpx cap 4 lpx wider than the bars each side, outlined in bg
     {
-        const float fy = meterY(m.faderDb, top, bottom), w = pitch + 8 + 8;
+        const float fy = meterY(m.faderDb, top, bottom, m.topDb), w = pitch + 8 + 8;
         dl.fill({x - 4, fy - 2.5f, w + 2, 5}, p.bg, 1.5f);
         dl.fill({x - 3, fy - 1.5f, w, 3}, theme::withOpacity(p.text1, m.dim ? 0.6f : 1.0f), 1.0f);
     }
     else if (m.faderDb > -119.0f) // left-pointing triangle 10 × 12 right of the bars
     {
-        const float fy = meterY(m.faderDb, top, bottom), fx = x + pitch + 8 + (pitch - 8);
+        const float fy = meterY(m.faderDb, top, bottom, m.topDb), fx = x + pitch + 8 + (pitch - 8);
         for (int k = 0; k < 6; ++k) // lint-ok: the triangle's six rows, not a count
         {
             const float w = 10.0f * static_cast<float>(k + 1) / 6.0f;

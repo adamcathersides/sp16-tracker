@@ -85,6 +85,7 @@ void ChannelStrip::draw(DrawList& dl, const UiContext& ctx, const ChannelStripMo
     mm.faderDb = m.faderDb;
     mm.dim = dim || m.otherSolo;
     mm.markerOver = true;
+    mm.topDb = kMeterTopDb;
     Meter::drawBars(dl, ctx, x + (kW - kBarsW) / 2, kMeterTop, kMeterBottom, 10, mm);
 
     const auto chip = m.hasContent ? m.colour : m.colourDim;

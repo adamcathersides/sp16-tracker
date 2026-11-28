@@ -3,6 +3,9 @@
 // −120 for silence (the meters' floor).
 #pragma once
 
+#include "gui/widgets/ChannelStrip.h"
+#include "gui/widgets/Meter.h"
+
 #include <cmath>
 
 namespace gui::screens
@@ -20,5 +23,25 @@ inline float volumeDb(float index) noexcept
     else
         g = std::exp2(std::log(static_cast<double>(i > 127 ? 127 : i) / 100.0) / std::log(1.27));
     return static_cast<float>(20.0 * std::log10(g));
+}
+
+// The 0–127 fader index whose marker sits nearest y on a ChannelStrip meter (MIXER, OUTPUT SETTING touch fader). The
+// strip's scale reaches volumeDb(127), so the top of the meter is 127.
+inline int volumeIndexAtY(float y) noexcept
+{
+    int best = 100;
+    float bestD = 1e9f;
+    for (int i = 0; i <= 127; ++i)
+    {
+        const float d = std::fabs(meterY(volumeDb(static_cast<float>(i)), ChannelStrip::kMeterTop,
+                                         ChannelStrip::kMeterBottom, ChannelStrip::kMeterTopDb) -
+                                  y);
+        if (d < bestD)
+        {
+            bestD = d;
+            best = i;
+        }
+    }
+    return best;
 }
 } // namespace gui::screens

@@ -41,6 +41,8 @@ public:
     static constexpr float kX0 = 168, kPitch = 62, kW = 58;
     static constexpr float kBarsW = 18; // two 8 lpx bars on a 10 lpx pitch, centred in the strip
     static constexpr float kMeterTop = 356, kMeterBottom = 560;
+    // The strip meter's top: the fader's full travel, volume 127 = ×2 (+6.02 dB), so every 0–127 step has its own y.
+    static constexpr float kMeterTopDb = 6.0206f;
     static constexpr RectF rect(int track1Based) noexcept
     {
         return {kX0 + kPitch * static_cast<float>(track1Based - 1), 152, kW, 456};

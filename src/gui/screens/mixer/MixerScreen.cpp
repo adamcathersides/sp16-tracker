@@ -443,19 +443,7 @@ private:
 
     void setFaderFromY(int t, float y)
     {
-        int best = 100;
-        float bestD = 1e9f;
-        for (int i = 0; i <= 127; ++i)
-        {
-            const float d = std::fabs(
-                meterY(volumeDb(static_cast<float>(i)), ChannelStrip::kMeterTop, ChannelStrip::kMeterBottom) - y);
-            if (d < bestD)
-            {
-                bestD = d;
-                best = i;
-            }
-        }
-        setTrackParam(*host_, "track.volume", t, static_cast<float>(best));
+        setTrackParam(*host_, "track.volume", t, static_cast<float>(volumeIndexAtY(y)));
     }
 
     ScreenHost* host_;

@@ -18,8 +18,10 @@ namespace gui
 {
 struct UiState;
 
-// dB ↔ y on a meter column whose bars span [top, bottom]: +3 dB at top, −50 dB at bottom − 12, −∞ at bottom.
-float meterY(float db, float top, float bottom) noexcept;
+// dB ↔ y on a meter column whose bars span [top, bottom]: topDb (+3 dB by default) at top, −50 dB at bottom − 12, −∞
+// at bottom.
+constexpr float kMeterTopDb = 3.0f;
+float meterY(float db, float top, float bottom, float topDb = kMeterTopDb) noexcept;
 
 struct MeterModel
 {
@@ -30,6 +32,7 @@ struct MeterModel
     bool scale = true;    // dB labels right of the bars
     bool dim = false;     // 40 % (muted strip, non-soloed strip while a solo is on)
     bool markerOver = false; // fader marker as a cap across the bars instead of a triangle right of them
+    float topDb = kMeterTopDb; // the dB at the top of the bars (meterY)
 };
 
 class Meter final : public Widget
