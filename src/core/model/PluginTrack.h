@@ -8,7 +8,7 @@ namespace core::model
 {
 struct PluginTrack // A hosted CLAP instance on an instrument track or in an FX slot
 {
-    std::string path{};        // relative to <data>/Plugins/ (e.g. "Anvil.clap"), or absolute
+    std::string path{};        // relative to <shared>/Plugins/ (e.g. "Anvil.clap"), or absolute
     std::string pluginId{};    // CLAP plugin descriptor id (e.g. "com.hdslave.anvil")
     std::string name{};        // cached display name (e.g. "Anvil")
     std::string presetKey{};   // last selected preset key / name

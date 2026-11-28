@@ -45,7 +45,7 @@ struct PluginEntry
     std::string id{};     // CLAP plugin descriptor id (e.g. "com.hdslave.anvil")
     std::string name{};   // display name (e.g. "Anvil")
     std::string vendor{}; // vendor string (optional)
-    std::string path{};   // path relative to <data>/Plugins/ (or absolute)
+    std::string path{};   // path relative to <shared>/Plugins/ (or absolute)
     bool hasCustomScreen = false;
     bool trackCompatible = true;
     bool effectCompatible = false;

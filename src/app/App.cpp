@@ -664,15 +664,16 @@ int run()
                                 : static_cast<double>(platform::AudioConfig {}.sampleRate);
     auto appLog = [](const std::string& line) { logLine("%s", line.c_str()); };
     auto document = std::make_unique<Document>(
-        bridge, DocumentConfig {.dataDir = machine->paths().dataDir,
-                                .device = machine->id() == "imx6",
-                                .sampleRate = engineRate,
-                                .devKit = settings["dev_kit"],
-                                .devKitScenes = std::max(1, std::atoi(settings["dev_kit_scenes"].c_str())),
-                                .internalDisk = settings["internal_disk"],
-                                .log = appLog,
-                                .audioDevice = audio != nullptr ? std::string(audio->id()) : std::string(),
-                                .testTone = setup.testTone});
+        bridge, DocumentConfig{.dataDir = machine->paths().dataDir,
+                               .sharedDir = machine->paths().sharedDir,
+                               .device = machine->id() == "imx6",
+                               .sampleRate = engineRate,
+                               .devKit = settings["dev_kit"],
+                               .devKitScenes = std::max(1, std::atoi(settings["dev_kit_scenes"].c_str())),
+                               .internalDisk = settings["internal_disk"],
+                               .log = appLog,
+                               .audioDevice = audio != nullptr ? std::string(audio->id()) : std::string(),
+                               .testTone = setup.testTone});
     auto root = ui::createRoot({core::builtinParams(), measureWith(atlas), &bridge, appLog, &document->values(),
                                 document->summaries()});
     document->attach(*root);

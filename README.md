@@ -28,6 +28,8 @@ USB stick (FAT32)
 ├── autoexec.bin       the boot menu (from github.com/freesp16/bootmenu)
 ├── freesp16           this app: the hardware build, a plain ARM executable
 ├── freesp16-data/     created by the app: its projects, samples and settings
+├── Plugins/           optional: CLAP plugins (.clap), shared with other apps on the stick
+├── Presets/Plugins/   created by the app: the plugins' user presets, shared the same way
 ├── freesp16.conf      optional settings
 └── bootmenu.log       written by the boot menu
 ```
@@ -73,9 +75,11 @@ Open **PRESETS** on a plugin track or a plugin FX slot. Choose **SAVE PRESET...*
 The same plugin can recall that sound under **USER** in any project on the stick. Insert, send and master FX
 share the same library. Reusing a name asks for confirmation before replacing it.
 
-User presets live in `freesp16-data/freesp16/Presets/Plugins/` on the USB stick. Copy that directory to another stick to
-transfer the library. Install the matching plugins on the destination stick. Saving a project embeds its current
-plugin settings, so replacing a library preset later leaves saved projects intact.
+Plugins go in `Plugins/` at the root of the USB stick, and user presets live in `Presets/Plugins/` beside it. Neither
+folder is named after an app, so any app on the stick that hosts CLAP plugins the same way finds the same plugins and
+presets. Copy `Presets/Plugins/` to another stick to transfer the library. Install the matching plugins on the
+destination stick. Saving a project embeds its current plugin settings, so replacing a library preset later leaves
+saved projects intact.
 
 ## Run on the Linux desktop
 

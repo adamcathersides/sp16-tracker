@@ -36,6 +36,7 @@ namespace app
 struct DocumentConfig
 {
     std::string dataDir;           // platform::Paths::dataDir
+    std::string sharedDir;         // platform::Paths::sharedDir: Plugins/ and Presets/Plugins/ ("" = dataDir)
     bool device = false;           // imx6: /proc/mounts volumes, in-app trash
     double sampleRate = 44100;     // the engine's rate (SamplePool resamples to it)
     std::string devKit;            // dev_kit setting ("" = none)

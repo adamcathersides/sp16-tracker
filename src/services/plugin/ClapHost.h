@@ -1,6 +1,6 @@
 // Dynamic CLAP plugin loader and host service (message thread + lock-free RT audio node).
 //
-// Scans <data>/Plugins/ recursively for *.clap binaries, loads plugins via dlopen / clap_entry,
+// Scans <shared>/Plugins/ recursively for *.clap binaries, loads plugins via dlopen / clap_entry,
 // wraps each mounted instance in a ref-counted ClapAudioNode (core::audio::PluginAudioNode) swapped
 // into Engine via SwapSlot::TrackPlugin, and bridges CLAP parameters, state blobs, and the optional
 // custom body screen extension (org.sixteen.screen/1) to the UI layer.

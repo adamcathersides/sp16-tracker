@@ -251,6 +251,9 @@ struct Document::Impl
     {
         strip.log = [this](const std::string& line) { log("%s", line.c_str()); };
         const juce::File dataDir(config.dataDir);
+        const juce::File pluginsDir =
+            juce::File(config.sharedDir.empty() ? config.dataDir : config.sharedDir)
+                .getChildFile("Plugins"); // <shared>/Plugins, presets in <shared>/Presets/Plugins
         loadPreferences(dataDir); // before the session reads RESUME / AUTOSAVE
         if (auto r = library.setRoot(dataDir); ! r)
             log("LIBRARY root %s: %s", config.dataDir.c_str(), r.error().message.c_str());
@@ -265,7 +268,7 @@ struct Document::Impl
         // The offline render service (its own Engine on its own worker; REN-001…005). The live engine is
         // muted while a job runs; render to track loads the file with the undoable LOAD (TrackLoader, REN-004).
         renderer.emplace(services::render::RenderService::Env{
-            .pluginsDir = dataDir.getChildFile("Plugins").getFullPathName().toStdString(),
+            .pluginsDir = pluginsDir.getFullPathName().toStdString(),
             .capturePluginStates =
                 [this](auto& snapshot)
             {
@@ -441,7 +444,7 @@ struct Document::Impl
         ui::m2::ProjectSource::install(&*projectLog); // every save logs SAVED (panel and `cmd save-as`)
         ui::fx::environment().slots = &fxSlots;
         fxMeters.install(ui::fx::environment());
-        plugins.emplace(bridge, dataDir.getChildFile("Plugins").getFullPathName().toStdString(), config.sampleRate,
+        plugins.emplace(bridge, pluginsDir.getFullPathName().toStdString(), config.sampleRate,
                         [this](const std::string& line) { log("%s", line.c_str()); });
         const auto capturePluginStates = [this](core::model::Project& snapshot) { plugins->snapshotStates(snapshot); };
         session->store().captureRuntimeState = capturePluginStates;

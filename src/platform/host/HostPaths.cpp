@@ -20,6 +20,7 @@ Paths xdgPaths()
     p.dataDir = envOr(std::string(identity::envPrefix) + "_DATA_DIR", home + "/.local/share/" + name);
     p.settingsFile = envOr("XDG_CONFIG_HOME", home + "/.config") + "/" + name + "/" + name + ".conf";
     p.cacheDir = envOr("XDG_CACHE_HOME", home + "/.cache") + "/" + name;
+    p.sharedDir = envOr(std::string(identity::envPrefix) + "_SHARED_DIR", p.dataDir); // Plugins/, Presets/Plugins/
     return p;
 }
 } // namespace platform::host
