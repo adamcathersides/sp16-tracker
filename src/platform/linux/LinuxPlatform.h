@@ -1,10 +1,12 @@
-// The Linux desktop platform (APP_PLATFORM=linux, plan §13.2). P1 scope: an X11 window with the software surface,
-// keyboard + mouse as panel and touch, ALSA output (the sound server's "default" or any card) and the software
-// devices, raw MIDI ports and the kernel's hot-plug events. P7L completes it: JACK, the multi-device hybrid, the ALSA
-// sequencer client and JACK MIDI, Wayland, the virtual panel, udisks, rtkit.
+// The Linux desktop platform (APP_PLATFORM=linux, plan §13.2): an X11 window with the software or GLES2 surface,
+// keyboard + mouse as panel and touch; ALSA (the sound server's "default" or any card), JACK (dlopen) and the
+// software devices; ALSA sequencer, raw MIDI and JACK MIDI ports with hot-plug; XDG storage with the removable
+// volumes and USB STOP through udisksctl; idle inhibit over D-Bus (dlopen); CPU temperature / frequency from sysfs.
+// Still to come (P7L): the multi-device hybrid wiring, Wayland, the virtual panel, rtkit, the logind inhibitor.
 //
 // Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
-// data_dir=<dir> (default XDG data), realtime=off, thread_map=…
+// data_dir=<dir> (default XDG data), realtime=off, thread_map=…, dbus_library=<path>|off, and the JACK settings of
+// LinuxAudioSystem.
 #pragma once
 
 #include "hal/Platform.h"
@@ -13,8 +15,10 @@
 #include "platform/linux/midi/LinuxMidiSystem.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
+#include "platform/linux/system/DesktopPower.h"
 #include "platform/shared/linux/display/X11Window.h"
-#include "platform/shared/system/BasicStorage.h"
+#include "platform/shared/linux/system/LinuxStorage.h"
+#include "platform/shared/linux/system/SysfsSensors.h"
 #include "platform/shared/system/DesktopTuning.h"
 
 #include <memory>
@@ -65,9 +69,9 @@ private:
     hal::SystemClock clock_;
     LinuxAudioSystem audio_;
     LinuxMidiSystem midi_;
-    shared::BasicStorage storage_;
-    hal::Power power_;
-    hal::Sensors sensors_;
+    shared::linux_sys::LinuxStorage storage_;
+    DesktopPower power_;
+    shared::linux_sys::SysfsSensors sensors_;
     shared::DesktopTuning tuning_;
     shared::QueuedPanel panel_;
     shared::QueuedTouch touch_;

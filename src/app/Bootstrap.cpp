@@ -340,9 +340,15 @@ int run(hal::PlatformSettings settings)
     if (consoleOn)
         if (auto r = console.start(map); ! r)
             APP_LOG_WARN("console", "%s", r.error().message.c_str());
+    bool idleInhibited = false; // the screensaver is held off while the transport runs (plan §13.2 Power)
     loop.setFrameHook(
         [&]
         {
+            if (const bool playing = engine->feed().playing; playing != idleInhibited)
+            {
+                idleInhibited = playing;
+                platform.power().inhibitIdle(playing);
+            }
             if (consoleOn)
                 console.poll();
             if (document)
@@ -365,6 +371,8 @@ int run(hal::PlatformSettings settings)
     if (document)
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
 
+    if (idleInhibited)
+        platform.power().inhibitIdle(false);
     if (auto* panel = platform.panel())
         panel->stop();
     if (audio)

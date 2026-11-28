@@ -11,6 +11,8 @@ app_module(platform_shared_linux
         display/X11Window.cpp
         midi/RawMidi.cpp
         midi/SeqMidi.cpp
+        system/LinuxStorage.cpp
+        system/SysfsSensors.cpp
         system/Uevent.cpp
     DEPS app::platform_shared
     LIBS PkgConfig::ALSA X11::X11 X11::Xext)
