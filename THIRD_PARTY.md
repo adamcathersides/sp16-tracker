@@ -1,7 +1,10 @@
 # Third-party components
 
-The repository's own code is GPL-3.0-or-later (`LICENSE`). v2 links no JUCE (decision D1). Only GPLv3-compatible
-dependencies may be added; add a row here in the same change. Rows that only concern the v1 tree in `legacy/` are kept
+The repository's own code is dual-licensed, AGPL-3.0-only (`LICENSE`) or commercial (`LICENSING.md`); the plug-in SDK
+(`sdk/sp16-clap`) is MIT. v2 links no JUCE (decision D1). So that the code can also be sold under the commercial
+licence, only dependencies under permissive licences (MIT, BSD, zlib, BSL-1.0, Apache-2.0, OFL, …) may be linked or
+bundled; a copyleft one (GPL, AGPL, statically linked LGPL) needs a commercial licence from its owner first. Add a row
+here in the same change. Rows that only concern the v1 tree in `legacy/` are kept
 until it is deleted.
 
 | Component | Version / pin | Licence | Where | Used for |
@@ -21,13 +24,13 @@ until it is deleted.
 | QEMU user mode (`qemu-arm`) | Debian bookworm `qemu-user` (toolchain image only) | GPLv2 | toolchain image | runs the armel NEON kernel tests (`scripts/neon-tests.sh`); a build tool, never linked or shipped |
 | FreeType | 2.13.3 (build tool only, v2: `tools/gen_atlas`) | FreeType License (BSD-style) or GPLv2 | developer system / toolchain image | rasterising the glyph atlas at build time; not linked into the app |
 | fdlibm `logf` / `log10f` / `powf` (float versions, as in glibc ≤ 2.27) | the public algorithm (Sun Microsystems 1993, float conversion by Ian Lance Taylor, Cygnus Support), ported in C++ from the research's MIT transliteration `tools/fx/fdlibm_powf.py` at `8901c97` | fdlibm notice (permissive: use, copy, modify, distribute with the notice kept), kept in the file | `src/engine/fx/dsp/filter_fdlibm.h` → linked | exact glide step counts of the Filter and 2-band EQ, and the EQ's parity-maths frequency law (FX-054) |
-| Design tokens and mockups | Sixteen spec, `07-ui-design/tokens.json`, `mockups/*.svg` (pinned copies listed with their SHA-256 in `resources/design/SPEC_VERSION`, checked by `tools/check-spec-sync.sh`) | GPL-3.0-or-later, like this repository (the spec is the project's own design document) | `resources/design/` | theme generation, snapshot test |
+| Design tokens and mockups | Sixteen spec, `07-ui-design/tokens.json`, `mockups/*.svg` (pinned copies listed with their SHA-256 in `resources/design/SPEC_VERSION`, checked by `tools/check-spec-sync.sh`) | AGPL-3.0-only or commercial, like this repository (the spec is the project's own design document) | `resources/design/` | theme generation, snapshot test |
 
-Planned: Ableton Link (GPLv2+).
+Planned: Ableton Link (GPLv2+, or Ableton's proprietary licence; commercially licensed builds need the latter).
 
 Time-stretch: no third-party library. The MASTER TEMPO backends are the project's own code
 (`src/engine/voice/stretch/`: `pvoc` phase vocoder with its own FFT, `wsola` time-domain, `none` resample only).
-Signalsmith Stretch (MIT) and Rubber Band (GPLv2+, R2 engine) stay candidates should the device bench and a
+Signalsmith Stretch (MIT) and Rubber Band (GPLv2+ or a commercial licence from its authors, R2 engine) stay candidates should the device bench and a
 listening test reject the own backends; either would then be vendored at a pinned release and listed above.
 
 Research inputs used only to generate test data, never shipped: the research repository's `docs/` (CC BY 4.0) and

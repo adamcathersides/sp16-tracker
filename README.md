@@ -140,9 +140,11 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBU
 
 ## License
 
-The code of this repository is GPL-3.0-or-later ([LICENSE](LICENSE)). It is built with
-[JUCE](https://juce.com), which is AGPLv3, so distributed binaries also follow the AGPLv3 for the JUCE part. Fonts
-and other components are listed with their licences in [THIRD_PARTY.md](THIRD_PARTY.md).
+freesp16 is dual-licensed: AGPL-3.0-only ([LICENSE](LICENSE)), free of charge, or a paid commercial licence for
+products that cannot follow the AGPL. Making and selling music with it needs no commercial licence. See
+[LICENSING.md](LICENSING.md) for what each covers and how to buy one. The plug-in SDK
+([`sdk/sp16-clap`](sdk/sp16-clap)) is MIT. Fonts and other components are listed with their licences in
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
 This is an independent community project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta.
 TORAIZ and SP-16 are their trademarks, used here only to say which hardware this runs on. No firmware, firmware data
