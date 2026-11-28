@@ -32,10 +32,13 @@ app_module(gui
         widgets/OptionSelector.cpp
         widgets/Toggle.cpp
         widgets/KnobStrip.cpp
+        widgets/ListRow.cpp
         widgets/Meter.cpp
         widgets/ParamColumn.cpp
         widgets/RailItem.cpp
+        widgets/Scrollbar.cpp
         widgets/StatusRow.cpp
+        widgets/StripPreview.cpp
         widgets/TrackTile.cpp
         ${APP_GUI_SCREENS}
     DEPS app::base app::hal app::params)
