@@ -32,20 +32,23 @@ app_module(gui
         widgets/ContextBar.cpp
         widgets/EffectIcon.cpp
         widgets/EnvelopeEditor.cpp
-        widgets/ModuleCard.cpp
-        widgets/OptionSelector.cpp
-        widgets/Toggle.cpp
         widgets/KnobStrip.cpp
         widgets/LfoGraph.cpp
+        widgets/ListRow.cpp
         widgets/Meter.cpp
+        widgets/ModuleCard.cpp
+        widgets/OptionSelector.cpp
         widgets/ParamColumn.cpp
         widgets/PianoKeyboard.cpp
         widgets/RailItem.cpp
         widgets/ScaleMap.cpp
+        widgets/Scrollbar.cpp
         widgets/Segmented.cpp
         widgets/StatusRow.cpp
         widgets/StepGrid.cpp
         widgets/StepRuler.cpp
+        widgets/StripPreview.cpp
+        widgets/Toggle.cpp
         widgets/TrackTile.cpp
         widgets/WaveformEditor.cpp
         ${APP_GUI_SCREENS}

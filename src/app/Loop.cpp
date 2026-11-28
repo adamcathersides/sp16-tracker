@@ -55,6 +55,11 @@ void Loop::drawFrame(std::uint64_t frame)
 {
     if (! surface_)
         return;
+    if (drawHook_)
+    {
+        drawHook_(*surface_);
+        return;
+    }
     if (surface_->backend() == hal::RenderBackend::Gles2)
     {
         drawGles(frame);
@@ -103,7 +108,16 @@ LoopResult Loop::run()
                 APP_LOG_DEBUG("input", "%s %.*s %d (source %u)", hal::kindName(e.kind).data(),
                               static_cast<int>(hal::nameOf(e.control).size()), hal::nameOf(e.control).data(), e.value,
                               e.source);
+                if (controlHook_)
+                    controlHook_(e);
             }
+        }
+        if (auto* touch = platform_.touch(); touch != nullptr)
+        {
+            hal::TouchEvent t;
+            while (touch->pop(t))
+                if (touchHook_)
+                    touchHook_(t);
         }
         if (frameHook_)
             frameHook_();

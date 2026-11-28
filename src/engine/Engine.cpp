@@ -310,6 +310,32 @@ void Engine::process(const AudioIO& io) noexcept
             inFill_ = 0;
         }
     }
+    publishFeed();
+}
+
+void Engine::accumulateFeed() noexcept
+{
+    const auto& m = mixer_.meters();
+    for (int k = 0; k < mix::kMeters; ++k)
+        for (int c = 0; c < 2; ++c)
+            feedAcc_.peak[k][c] = std::max(feedAcc_.peak[k][c], m.peak[k][c]);
+    feedAcc_.clip |= m.clip;
+}
+
+void Engine::publishFeed() noexcept
+{
+    for (int t = 0; t < kTracks; ++t)
+        feedAcc_.position[static_cast<std::size_t>(t)] = sources_.sample(t).playPosition();
+    feedAcc_.ppq = transport_.ppq();
+    feedAcc_.bpm = static_cast<float>(transport_.bpm());
+    feedAcc_.playing = transport_.playing();
+    feedAcc_.scene = b_->timing.scene;
+    feedAcc_.pattern = b_->timing.pattern;
+    feedAcc_.blocks = ctx_.blockIndex;
+    feed_.store(feedAcc_);
+    feedAcc_.clip = 0;
+    for (auto& k : feedAcc_.peak)
+        k[0] = k[1] = 0.0f;
 }
 
 // ---- one engine block ----
@@ -326,6 +352,7 @@ void Engine::processBlock() noexcept
     stepMaster();     // 11
     stepOutputs();    // 12
     stepTaps();       // 13 (14: the events are pushed by the stages as they happen)
+    accumulateFeed();
     ++ctx_.blockIndex;
 }
 

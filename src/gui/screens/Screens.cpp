@@ -16,5 +16,8 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerAmpEnvelope(screens, bodies);
     registerSetScale(screens, bodies);
     registerSetSlice(screens, bodies);
+    registerUtility(screens, bodies);
+    registerControllers(screens, bodies);
+    registerTouchStrip(screens, bodies);
 }
 } // namespace gui::screens

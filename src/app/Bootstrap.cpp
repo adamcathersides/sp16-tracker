@@ -2,18 +2,22 @@
 
 #include "app/DevConsole.h"
 #include "app/Document.h"
+#include "app/EngineHost.h"
+#include "app/GuiHost.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
 #include "app/TestTone.h"
 #include "base/Log.h"
 #include "base/os/Cpu.h"
 #include "base/os/Os.h"
+#include "base/os/Process.h"
 #include "base/os/Signals.h"
 #include "base/os/Thread.h"
 #include "base/os/Time.h"
 #include "base/simd/F32x4.h"
 
 #include <charconv>
+#include <filesystem>
 #include <cstdio>
 #include <string>
 
@@ -70,6 +74,29 @@ std::string describeMidi(hal::Platform& platform)
 const char* defaultAudioDevice(const hal::Platform& platform)
 {
     return platform.id() == "headless" ? "null" : "default";
+}
+
+// The glyph atlases: the "resources" setting, else resources/ next to the program or up to three levels above it (an
+// installed tree, a build tree), else the working directory's.
+std::string atlasDirectory(const hal::PlatformSettings& settings)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (const auto r = get(settings, "resources"); ! r.empty())
+        return (fs::path(r) / "atlas").string();
+    if (const auto exe = base::os::executablePath(); ! exe.empty())
+    {
+        auto dir = fs::path(exe).parent_path();
+        for (int up = 0; up < 5 && ! dir.empty(); ++up, dir = dir.parent_path())
+        {
+            for (const char* sub : {"resources/atlas", "share/freesp16/resources/atlas"})
+                if (fs::is_directory(dir / sub, ec))
+                    return (dir / sub).string();
+            if (dir == dir.parent_path())
+                break;
+        }
+    }
+    return "resources/atlas";
 }
 } // namespace
 
@@ -142,32 +169,37 @@ int run(hal::PlatformSettings settings)
     // Inputs (a microphone) only when asked for.
     request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0));
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
-    TestTone tone(getNumber(settings, "test_tone", 0.0));
+    // The device callback: the engine, or a sine for a quick output check (test_tone=<Hz>).
+    const double toneHz = getNumber(settings, "test_tone", 0.0);
+    TestTone tone(toneHz);
     std::unique_ptr<hal::AudioDevice> audio;
+    std::unique_ptr<EngineHost> engine;
+    hal::AudioFormat format;
     if (auto opened = platform.audio().open(request))
     {
         audio = std::move(opened.value());
-        const auto& f = audio->format();
-        if (auto started = audio->start(tone))
-            APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(), f.rate,
-                         f.periodFrames, f.periods, f.inputChannels, f.outputChannels);
-        else
-        {
-            APP_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),
-                          started.error().detail.c_str());
-            audio.reset();
-        }
+        format = audio->format();
     }
     else
         APP_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
+    // Without a device the engine still runs the model (the GUI's state), only not the sound.
+    engine = std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
+                                          audio ? format.rate : request.rate);
 
     if (auto* panel = platform.panel())
         if (auto r = panel->start(nullptr); ! r)
             APP_LOG_WARN("input", "panel: %s", r.error().message.c_str());
 
-    // The document: the last project (resume), autosave, the save at shutdown.
+    // The document: the last project (resume), autosave, the save at shutdown. Every applied change reaches the engine
+    // (EngineSync), the opened project first. Without a document (document=0): a new project in a bare command bus.
     std::unique_ptr<Document> document;
+    std::unique_ptr<edit::CommandBus> scratchBus;
+    const auto engineHook = [&](edit::CommandBus& bus)
+    {
+        bus.setApplyHook([sync = &engine->sync()](const edit::ChangeSet& c, const model::Project& p)
+                         { sync->apply(c, p); });
+    };
     if (get(settings, "document", "1") != "0" && ! paths.data.empty())
     {
         Document::Config dc;
@@ -177,9 +209,31 @@ int run(hal::PlatformSettings settings)
         dc.autosaveIdleMs = getNumber(settings, "autosave_interval", 60.0) * 1000.0;
         dc.threads = &map;
         document = std::make_unique<Document>(std::move(dc));
+        engineHook(document->bus());
         const auto nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
         for (const auto& line : document->start(nowMs))
             APP_LOG_INFO("doc", "%s", line.c_str());
+    }
+    else
+        scratchBus = std::make_unique<edit::CommandBus>();
+    auto& bus = document ? document->bus() : *scratchBus;
+    if (! document)
+        engineHook(bus);
+    if (engine->sync().stats().scenes == 0) // start() opened nothing through the bus: install the project as it is
+        engine->sync().installProject(bus.project());
+
+    if (audio)
+    {
+        hal::AudioCallback& callback = toneHz > 0 ? static_cast<hal::AudioCallback&>(tone) : *engine;
+        if (auto started = audio->start(callback))
+            APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(),
+                         format.rate, format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
+        else
+        {
+            APP_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),
+                          started.error().detail.c_str());
+            audio.reset();
+        }
     }
 
     crashContext = "running";
@@ -187,6 +241,21 @@ int run(hal::PlatformSettings settings)
     loopOptions.runSeconds = getNumber(settings, "run_seconds", 0.0);
     loopOptions.backend = get(settings, "render") == "gles2" ? hal::RenderBackend::Gles2 : hal::RenderBackend::Soft;
     Loop loop(platform, loopOptions, &termination);
+
+    // The GUI (gui=0: none, the loop's plain frame).
+    std::unique_ptr<GuiHost> gui;
+    if (get(settings, "gui", "1") != "0")
+    {
+        const auto settingsFile =
+            paths.data.empty() || get(settings, "document", "1") == "0"
+                ? std::filesystem::path {}
+                : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0 writes no files
+        gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile);
+        const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
+        loop.setControlHook([&gui, now](const hal::ControlEvent& e) { gui->control(e, now()); });
+        loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
+        loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
+    }
 
     DevConsole console;
     console.add("quit", "quit the program", [&](std::string_view) {
@@ -220,6 +289,24 @@ int run(hal::PlatformSettings settings)
         const auto r = document->save();
         return r ? "saved " + document->bundle().string() + "\n" : r.error().message + "\n";
     });
+    console.add("engine", "the engine's sync counters", [&](std::string_view) {
+        const auto st = engine->sync().stats();
+        const auto f = engine->feed();
+        char text[256];
+        std::snprintf(text, sizeof text,
+                      "blocks %llu, %s, %.2f bpm, scene %d pattern %d; sent params %llu scenes %llu patterns %llu "
+                      "failed %llu\n",
+                      static_cast<unsigned long long>(f.blocks), f.playing ? "playing" : "stopped",
+                      static_cast<double>(f.bpm), f.scene + 1, f.pattern + 1,
+                      static_cast<unsigned long long>(st.params), static_cast<unsigned long long>(st.scenes),
+                      static_cast<unsigned long long>(st.patterns), static_cast<unsigned long long>(st.failed));
+        return std::string(text);
+    });
+    console.add("shot", "shot <file.ppm>: write the last GUI frame", [&](std::string_view file) {
+        if (! gui)
+            return std::string("no GUI\n");
+        return gui->writeScreenshot(std::string(file)) ? std::string("ok\n") : std::string("failed\n");
+    });
     console.add("threads", "the thread map in use", [&](std::string_view) { return map.describe() + "\n"; });
     console.add("log", "log <debug|info|warn|error>: set the log level", [&](std::string_view level) {
         log.setLevel(levelFrom(std::string(level)));
@@ -236,9 +323,18 @@ int run(hal::PlatformSettings settings)
                 console.poll();
             if (document)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
+            if (! gui)
+                engine->collect(); // the GUI's frame collects otherwise
         });
 
     const auto result = loop.run();
+    if (const auto shot = get(settings, "screenshot"); gui && ! shot.empty())
+    {
+        if (gui->writeScreenshot(shot))
+            APP_LOG_INFO("gui", "screenshot %s", shot.c_str());
+        else
+            APP_LOG_WARN("gui", "screenshot %s: no frame or not writable", shot.c_str());
+    }
     console.stop();
     crashContext = "shut-down";
     if (document)
@@ -253,6 +349,13 @@ int run(hal::PlatformSettings settings)
         APP_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
                      static_cast<unsigned long long>(s.xruns));
     }
+    audio.reset(); // the device is closed before the engine it called goes
+    gui.reset();
+    if (document)
+        document->bus().setApplyHook({});
+    else
+        scratchBus->setApplyHook({});
+    engine.reset();
     APP_LOG_INFO("app", "quit (%s) after %llu frames",
                  result.signal != 0 ? "signal" : (result.windowClosed ? "window closed" : "done"),
                  static_cast<unsigned long long>(result.frames));

@@ -36,6 +36,8 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     engine_.setDrainHook(nullptr, nullptr);
     if (hasPending_)
         freeMsg(pending_);
+    // The audio thread was this queue's consumer; it is stopped, so the message thread drains what it left.
+    msgs_.releaseOwnership();
     EngineMsg m;
     while (msgs_.pop(m))
         freeMsg(m);
