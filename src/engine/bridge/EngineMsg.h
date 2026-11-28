@@ -115,6 +115,15 @@ enum class ControlId : std::uint8_t
     MidiNudgeReset,       // RESET of the sync nudge offset (A p.72)
     MidiBankProgram,      // send BANK / PROGRAM of the current scene's MIDI tracks now (popup confirm, type change)
     PreviewGain,          // value = the BROWSE preview's linear gain (PREVIEW VOLUME)
+    // Live sampling (engine/taps/LiveSampler, SMP-020…027)
+    LiveMode,             // flag = LIVE SAMPLING open (off disarms an armed track)
+    LiveArm,              // a = scene, b = track
+    LiveDisarm,           // Armed → Idle, Recording → stops now
+    LiveLength,           // value = LiveSampler length index (kLiveBeats, kLiveManual)
+    LiveLoopAfterRec,     // flag
+    LiveNudge,            // value = frames
+    LiveTakeReady,        // a = track, value = the take's liveSeq: its buffer is installed in the track's slot
+    LiveUnload,           // a = track: the take left the track (no more loop triggers)
     Count
 };
 

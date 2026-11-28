@@ -57,4 +57,19 @@ bool unloadSample(edit::CommandBus& bus, int scene, int track)
     bus.execute(edit::makeSetValue("UNLOAD SAMPLE", playbackValue(scene, track), std::move(next), edit::Coalesce::No));
     return true;
 }
+
+bool restoreSample(edit::CommandBus& bus, int scene, int track, const model::Playback& playback,
+                   const model::SliceSettings& slices, std::string_view label)
+{
+    const auto& now = trackOf(bus.project(), scene, track);
+    if (now.playback == playback && now.slices == slices)
+        return false;
+    auto group = std::make_unique<edit::CommandGroup>(std::string(label));
+    if (now.slices != slices)
+        group->add(edit::makeSetValue(label, sliceValue(scene, track), slices, edit::Coalesce::No));
+    if (now.playback != playback)
+        group->add(edit::makeSetValue(label, playbackValue(scene, track), playback, edit::Coalesce::No));
+    bus.execute(std::move(group));
+    return true;
+}
 } // namespace domain

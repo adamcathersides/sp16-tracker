@@ -30,4 +30,8 @@ struct SampleLoad
 // False: nothing to do (an empty id, or the track already plays exactly this).
 bool assignSample(edit::CommandBus&, int scene, int track, const SampleLoad&);
 bool unloadSample(edit::CommandBus&, int scene, int track);
+// DISCARD of an unsaved take (SMP-010): the track's playback and slices back to what they were before the take
+// (one undo step, `label`). False when they already are.
+bool restoreSample(edit::CommandBus&, int scene, int track, const model::Playback&, const model::SliceSettings&,
+                   std::string_view label);
 } // namespace domain

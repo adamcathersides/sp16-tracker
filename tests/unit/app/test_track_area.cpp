@@ -14,6 +14,7 @@
 #include "gui/screens/lfo/LfoView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
+#include "gui/screens/sampling/SamplingView.h"
 #include "gui/screens/setslice/SliceView.h"
 #include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/sequence/SequenceView.h"
@@ -371,4 +372,82 @@ TEST_CASE("track area: LFO destinations follow the catalogue and the inserts' ef
     CHECK(a.cmd("lfo.setDestination", 0, -1));
     CHECK(a.bus.project().scenes[0].tracks[0].lfo.destination.empty());
     CHECK(a.bus.history().undoDepth() == 1); // the column-4 walk coalesces into one step
+}
+
+TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; DISCARD puts the old one back",
+          "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-sampling";
+    fs::remove_all(lib);
+    fs::create_directories(lib);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+    CHECK(a.cmd("sampling.screen", 1));
+    CHECK(a.cmd("sampling.set", gui::screens::kSmpLength, 2));
+    const auto* v = a.view<gui::screens::SamplingView>("sampling");
+    REQUIRE(v != nullptr);
+    CHECK(v->hub == nullptr); // allocated on the first REC
+    CHECK(v->settings[gui::screens::kSmpLength] == 2.0f);
+
+    REQUIRE(a.cmd("sampling.record", 1, 0));
+    v = a.view<gui::screens::SamplingView>("sampling");
+    REQUIRE(v->hub != nullptr);
+    // What the engine's SamplingStage would do (no engine here): fill the ring, publish a finished take on track 2.
+    auto* hub = const_cast<base::capture::CaptureHub*>(v->hub); // test only: the stage's side
+    std::vector<float> block(4096);
+    for (int b = 0; b < 3; ++b)
+    {
+        for (std::size_t i = 0; i < block.size(); ++i)
+            block[i] = 0.25f * static_cast<float>(std::sin(0.01 * static_cast<double>(b * 4096 + static_cast<int>(i))));
+        hub->ring.write(block.data(), nullptr, 4096);
+    }
+    auto& st = hub->status;
+    st.takeStart = 100;
+    st.takeEnd = 10100;
+    st.takeTrack = 1;
+    st.takeScene = 0;
+    st.takeChannels = 1;
+    st.takeSeq = 1;
+    st.state = static_cast<std::int32_t>(base::capture::RecState::Done);
+    a.router.frame(0);
+    const auto file = lib / "Recordings" / "REC S01 T02 001.wav";
+    REQUIRE(fs::exists(file));
+    samples.workers().drain();
+    samples.frame();
+    const auto& tr = a.bus.project().scenes[0].tracks[1];
+    REQUIRE_FALSE(tr.playback.sample.empty());
+    CHECK(tr.playback.length == 10000);
+    CHECK((a.view<gui::screens::SamplingView>("sampling")->unsaved >> 1 & 1u) == 1u);
+    a.router.frame(0); // the same take is built once
+    CHECK_FALSE(fs::exists(lib / "Recordings" / "REC S01 T02 002.wav"));
+
+    CHECK(a.cmd("sampling.discard", 1, 0));
+    CHECK(a.bus.project().scenes[0].tracks[1].playback.sample.empty());
+    CHECK_FALSE(fs::exists(file));
+    CHECK(a.view<gui::screens::SamplingView>("sampling")->unsaved == 0);
+    CHECK_FALSE(a.cmd("sampling.discard", 1, 0));
+
+    // LIVE SAMPLING: a complete window (with its one-beat margins) becomes the live take of track 4.
+    CHECK(a.cmd("live.screen", 1));
+    REQUIRE(a.cmd("live.arm", 0, 3));
+    st.liveStart = 2000;
+    st.liveLength = 4000;
+    st.liveMargin = 500;
+    st.liveTrack = 3;
+    st.liveScene = 0;
+    st.ringChannels = 1;
+    st.liveSeq = 1;
+    st.liveState = static_cast<std::int32_t>(base::capture::LiveState::Done);
+    a.router.frame(0);
+    samples.workers().drain();
+    samples.frame();
+    CHECK(a.bus.project().scenes[0].tracks[3].playback.length == 5000);
+    v = a.view<gui::screens::SamplingView>("sampling");
+    CHECK(v->liveTrack == 3);
+    CHECK(v->liveUnsaved);
+    CHECK(a.cmd("live.save", 0));
+    CHECK_FALSE(a.view<gui::screens::SamplingView>("sampling")->liveUnsaved);
+    CHECK(a.cmd("live.unload", 0, 3));
+    CHECK(a.bus.project().scenes[0].tracks[3].playback.sample.empty());
+    CHECK(a.cmd("live.screen", 0));
 }

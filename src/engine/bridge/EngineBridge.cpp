@@ -480,6 +480,14 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::MidiNudgeReset: e.midi().resetNudge(); break;
         case ControlId::MidiBankProgram: e.midi().requestBankProgram(); break;
         case ControlId::PreviewGain: e.preview().setGain(m.value); break;
+        case ControlId::LiveMode: smp.live().setMode(m.flag); break;
+        case ControlId::LiveArm: smp.live().arm(m.a, m.b); break;
+        case ControlId::LiveDisarm: smp.live().disarm(); break;
+        case ControlId::LiveLength: smp.live().setLengthIndex(v); break;
+        case ControlId::LiveLoopAfterRec: smp.live().setLoopAfterRec(m.flag); break;
+        case ControlId::LiveNudge: smp.live().setNudge(v); break;
+        case ControlId::LiveTakeReady: smp.live().takeReady(m.a, static_cast<std::uint32_t>(m.value)); break;
+        case ControlId::LiveUnload: smp.live().unload(m.a); break;
         case ControlId::Count: break;
     }
 }
