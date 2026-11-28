@@ -8,6 +8,10 @@
 // "arranger.*"); an exact registration wins over a prefix. Frame hooks run once per GUI frame before the shell builds
 // (state that must follow the engine: queued scene switches, capture progress).
 //
+// Keys a screen reads that are neither catalogue parameters nor UTILITY settings (afs.*, render.*, seq.* …) are served
+// by the area that owns them: addValues(prefix, source) puts a ParamSource for "prefix…" keys into values(), the layer
+// the GUI's ModelParamSource falls back to (and which itself falls back to the UTILITY settings).
+//
 // Message thread only. Providers return pointers valid until the next call of the same provider.
 #pragma once
 
@@ -66,6 +70,10 @@ public:
     void addCommand(std::string_view idOrPrefix, Command c);
     void addView(std::string_view name, View v);
     void addFrame(Frame f) { frames_.push_back(std::move(f)); }
+    // `source` serves every key starting with `prefix` (e.g. "afs."); it must outlive the router.
+    void addValues(std::string_view prefix, gui::ParamSource* source);
+    gui::ParamSource& values() noexcept { return values_; }
+    void setValuesFallback(gui::ParamSource* f) noexcept { values_.fallback = f; }
 
     // False: no handler, or the handler refused (the screen shows its own refusal).
     bool command(const gui::UiCommand& c) const;
@@ -77,9 +85,24 @@ public:
     std::size_t views() const noexcept { return views_.size(); }
 
 private:
+    class Values final : public gui::ParamSource
+    {
+    public:
+        const gui::ColumnSpec* spec(std::string_view key) const override;
+        float get(std::string_view key, std::uint16_t scope) const override;
+        void set(std::string_view key, std::uint16_t scope, float value) override;
+        bool lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const override;
+        void setLock(std::string_view key, std::uint16_t scope, int step, float value) override;
+        bool columnDisabled(std::string_view key, std::uint16_t scope) const override;
+        gui::ParamSource* find(std::string_view key) const;
+        std::vector<std::pair<std::string, gui::ParamSource*>> layers; // longest prefix first
+        gui::ParamSource* fallback = nullptr;
+    };
+
     std::map<std::string, Command, std::less<>> exact_;
     std::vector<std::pair<std::string, Command>> prefixes_; // longest first
     std::map<std::string, View, std::less<>> views_;
     std::vector<Frame> frames_;
+    Values values_;
 };
 } // namespace app
