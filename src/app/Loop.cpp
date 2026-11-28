@@ -117,8 +117,13 @@ LoopResult Loop::run()
             hal::StripEvent s;
             hal::ControlEvent e;
             while (strip->pop(s))
-                if (stripInput_.translate(s, e) && controlHook_)
+            {
+                if (! stripInput_.translate(s, e))
+                    continue;
+                APP_LOG_DEBUG("input", "%s strip %d (source %u)", hal::kindName(e.kind).data(), e.value, e.source);
+                if (controlHook_)
                     controlHook_(e);
+            }
         }
         if (auto* touch = platform_.touch(); touch != nullptr)
         {
