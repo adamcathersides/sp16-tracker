@@ -94,6 +94,16 @@ struct TimeAnchor
     }
 };
 
+// A beat grid from PRO DJ LINK (sync/ProDjLink, published through MidiHub::publishGrid): the master's beat at `beatNs`.
+struct BeatGrid
+{
+    bool valid = false;
+    std::int64_t beatNs = 0; // monotonic time of a beat
+    int beatInBar = 1;       // 1–4 of that beat
+    double bpm = 0.0;        // the master's effective tempo (pitch applied)
+    enum Mode : std::uint8_t { Bpm, Beat, Bar } mode = Bar; // PRO DJ LINK SYNC SETTING (A p.73)
+};
+
 class MidiHub
 {
 public:
@@ -120,6 +130,9 @@ public:
         return false;
     }
     void publishAnchor(const TimeAnchor& a) noexcept { anchor_.store(a); }
+    // The PRO DJ LINK master's grid (audio thread: read when gridSeq() moved).
+    BeatGrid grid() const noexcept { return grid_.load(); }
+    std::uint32_t gridSeq() const noexcept { return gridSeq_.load(std::memory_order_acquire); }
     // Wakes the port's writer after a block queued messages for it (one eventfd write, real-time safe).
     void signalOut(int port) noexcept
     {
@@ -131,6 +144,13 @@ public:
     int outHandle(int port) const noexcept { return outReady_[slot(port)].nativeHandle(); } // pollable
     void consumeOut(int port) noexcept { outReady_[slot(port)].consume(); }
     TimeAnchor anchor() const noexcept { return anchor_.load(); }
+
+    // ---- the PRO DJ LINK listener (its thread) ----
+    void publishGrid(const BeatGrid& g) noexcept
+    {
+        grid_.store(g);
+        gridSeq_.fetch_add(1, std::memory_order_release);
+    }
 
     // ---- the port manager (message thread) ----
     // Output ports that have a writer (bit p): the engine only queues for those. Inputs need no mask (an empty queue).
@@ -156,6 +176,8 @@ private:
     std::array<base::rt::SpscQueue<MidiOutEvent, kOutQueue>, kMaxPorts> out_;
     std::array<base::os::Event, kMaxPorts> outReady_;
     base::rt::SeqLock<TimeAnchor> anchor_;
+    base::rt::SeqLock<BeatGrid> grid_;
+    std::atomic<std::uint32_t> gridSeq_ {0};
     std::atomic<std::uint32_t> outMask_ {0};
     std::array<std::atomic<std::uint32_t>, kMaxPorts> generation_ {};
     std::atomic<std::uint64_t> inDropped_ {0}, outDropped_ {0};

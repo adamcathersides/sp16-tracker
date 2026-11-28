@@ -48,6 +48,11 @@ void MidiStage::processIn(const BlockContext& ctx) noexcept
     if (following_ && ! in_[static_cast<std::size_t>(Enable::StartStop)] && pendingStart_ == Pending::None &&
         tr != nullptr && ! tr->playing() && ! tr->preCount())
         follower_.clearPosition(false);
+    if (const auto seq = hub_.gridSeq(); seq != gridSeq_)
+    {
+        gridSeq_ = seq; // a new PRO DJ LINK beat / tempo (sync/ProDjLink)
+        grid_ = hub_.grid();
+    }
     queue_.collect(hub_, clock_, blockStart_, inputLatency());
     for (const DueEvent* d = queue_.begin(); d != queue_.end(); ++d)
         handle(*d);

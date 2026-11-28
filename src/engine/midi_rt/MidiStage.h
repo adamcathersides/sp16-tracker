@@ -50,16 +50,6 @@ enum class Enable : std::uint8_t { Clock, StartStop, NoteCc, SongPosition };    
 enum class CcResend : std::uint8_t { EveryTrigger, OnChange };                   // §9.2 (EVERY TRIGGER = manual)
 enum class ClockLoss : std::uint8_t { KeepTempo, Stop };                         // SYN-013
 
-// A beat grid from PRO DJ LINK (sync/ProDjLink, published through setBeatGrid): the master's beat at `beatNs`.
-struct BeatGrid
-{
-    bool valid = false;
-    std::int64_t beatNs = 0; // monotonic time of a beat
-    int beatInBar = 1;       // 1–4 of that beat
-    double bpm = 0.0;        // the master's effective tempo (pitch applied)
-    enum Mode : std::uint8_t { Bpm, Beat, Bar } mode = Bar; // PRO DJ LINK SYNC SETTING (A p.73)
-};
-
 struct MidiStats
 {
     std::uint64_t received = 0, late = 0, notesIn = 0, ccsIn = 0, ticksIn = 0, sent = 0, dropped = 0, ignored = 0;
@@ -94,7 +84,7 @@ public:
     void setCcResend(CcResend r) noexcept;
     void resetNudge() noexcept { nudgeOffset_ = 0.0; } // RESET (A p.72)
     void requestBankProgram() noexcept { bankPending_ = true; } // popup confirm, type change, project load
-    void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; }
+    void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; } // tests; the listener publishes through the hub
     // MIDI / AS-1 track values per [scene][track] (Engine::installScene, ParamApply).
     void setTrack(int scene, int track, const TxTrack& t) noexcept;
     bool setTrackParam(int scene, int track, params::ParamId id, float value) noexcept;
@@ -174,6 +164,7 @@ private:
     bool lostHandled_ = false, bankPending_ = true, startedOnce_ = false;
     double nudgeOffset_ = 0.0;
     BeatGrid grid_ {};
+    std::uint32_t gridSeq_ = 0;
     std::int64_t blockStart_ = 0;
     std::uint16_t noteMask_ = 0; // tracks that were MIDI / AS-1 last block
     std::array<std::uint32_t, kMaxPorts> generation_ {};
