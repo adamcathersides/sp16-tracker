@@ -11,6 +11,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerSequence(screens, bodies);
     registerMotion(screens, bodies);
     registerMidiTrack(screens, bodies);
+    registerEffects(screens, bodies);
     registerAmpEnvelope(screens, bodies);
     registerSetScale(screens, bodies);
     registerSetSlice(screens, bodies);

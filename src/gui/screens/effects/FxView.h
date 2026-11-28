@@ -33,6 +33,42 @@ constexpr bool fxIsNone(std::string_view id) noexcept
     return id.empty() || id == "none";
 }
 
+// FX mode of the scene (FX-008: SEND disables MASTER, MASTER disables SEND; BOTH is the default).
+enum class FxMode : std::uint8_t
+{
+    Both,
+    Send,
+    Master
+};
+constexpr bool fxIsInsert(FxSlot s) noexcept
+{
+    return s == FxSlot::Fx1 || s == FxSlot::Fx2;
+}
+constexpr bool fxActive(FxSlot s, FxMode m) noexcept // the slot runs in FX mode m
+{
+    return fxIsInsert(s) || m == FxMode::Both || (s == FxSlot::Send) == (m == FxMode::Send);
+}
+constexpr std::string_view fxModeName(FxMode m) noexcept
+{
+    constexpr std::string_view n[] = {"BOTH", "SEND", "MASTER"};
+    return n[static_cast<int>(m)];
+}
+
+// One option of the effect's option row (enum / bool parameter), as the effect's UI spec shows it (UID-215/827).
+struct FxOptionView
+{
+    enum class Control : std::uint8_t
+    {
+        None, // no option here
+        Toggle,
+        Segmented,
+        Selector
+    };
+    std::string_view key {}; // the parameter
+    Control control = Control::None;
+    int cell = -1; // 0–5, the option cell it sits in
+};
+
 struct FxSlotView
 {
     std::string_view effect {}; // descriptor id; empty / "none" = NONE
@@ -41,11 +77,17 @@ struct FxSlotView
     bool bypass = false;
     // The strip's six knob keys (the synced forms while the effect's SYNC is on); empty = an empty column.
     std::array<std::string_view, base::kKnobs> columns {};
+    std::array<FxOptionView, base::kKnobs> options {}; // descriptor option order (≤ 6)
+    int bracketOption = -1;         // UID-828: the option bracketed to knobs (LO-FI PRE | POST), -1 = none
+    std::uint8_t bracketKnobs = 0;  // bit n = knob n + 1
+    bool mixHint = false;           // UID-837: knob 6 (MIX) defaults to 0 and is 0 now
+    std::string_view visual {};     // the visual kind (meters, eqCurve …); its renderer is not ported yet
 };
 
 struct FxSlotsView
 {
     std::array<FxSlotView, 4> slots {}; // by FxSlot
+    FxMode mode = FxMode::Both;         // the current scene's FX mode (the bus page)
     std::uint32_t changes = 0;          // bumps on every change (strips rebind)
 };
 
