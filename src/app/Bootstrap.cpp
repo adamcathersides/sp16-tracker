@@ -6,6 +6,7 @@
 #include "app/ExtAudioHost.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
+#include "app/PluginHost.h"
 #include "app/SampleHost.h"
 #include "app/Loop.h"
 #include "app/Settings.h"
@@ -183,6 +184,8 @@ int run(hal::PlatformSettings settings)
     SampleHost samples(map, std::filesystem::path(paths.data), // $Lib = the data root (Samples/, Recordings/, …)
                        [&document]
                        { return document ? document->bundle() : std::filesystem::path {}; });
+    // The CLAP libraries (app/PluginHost) outlive the engine: its queues may still hold plug-ins to release.
+    plugin::clap::DsoRegistry clapLibraries;
     std::unique_ptr<EngineHost> engine;
     hal::AudioFormat format;
     if (auto opened = platform.audio().open(request))
@@ -274,6 +277,19 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<MidiHost> midi;
     if (get(settings, "midi", "1") != "0")
         midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
+
+    // PLUGIN tracks' CLAP plug-ins (plugins=0: none). The scan runs when the first PLUGIN track needs it.
+    std::unique_ptr<PluginHost> plugins;
+    if (get(settings, "plugins", "1") != "0")
+    {
+        PluginHost::Options o;
+        o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
+        if (! settingsFile.empty())
+            o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();
+        plugins = std::make_unique<PluginHost>(
+            clapLibraries, engine->bridge(), engine->engine().sampleRate(), bus,
+            [&document] { return document ? document->bundle() : std::filesystem::path {}; }, std::move(o));
+    }
 
     // The GUI (gui=0: none, the loop's plain frame).
     std::unique_ptr<GuiHost> gui;
@@ -369,6 +385,11 @@ int run(hal::PlatformSettings settings)
             if (extAudio)
                 extAudio->frame(nowMs);
             utilitySync.frame();
+            if (plugins)
+            {
+                const auto f = engine->feed();
+                plugins->frame(static_cast<std::uint32_t>(static_cast<std::uint64_t>(nowMs)), f.scene, f.pendingScene);
+            }
             if (! gui)
                 engine->collect(); // the GUI's frame collects otherwise
             samples.frame();
@@ -384,6 +405,8 @@ int run(hal::PlatformSettings settings)
     }
     console.stop();
     crashContext = "shut-down";
+    if (plugins)
+        plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
     if (document)
         document->shutdown(); // quit, window closed or a termination signal: unsaved changes are autosaved
 
@@ -398,6 +421,7 @@ int run(hal::PlatformSettings settings)
     }
     audio.reset(); // the device is closed before the engine it called goes
     extAudio.reset(); // the master is stopped: the bridges can go, then the secondaries close
+    plugins.reset();  // nothing renders them now
     gui.reset();
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();

@@ -86,6 +86,7 @@ const char* usage() noexcept
            "  list_audio=1          print the audio devices and quit\n"
            "  list_midi=1           print the MIDI ports and quit\n"
            "  midi=0                no MIDI ports and no PRO DJ LINK\n"
+           "  plugins=0             no CLAP plug-ins (PLUGIN tracks stay silent)\n"
            "  console=1             developer console on standard input (type help)\n"
            "  render=soft|gles2     the renderer (default soft)\n"
            "  gui=0                 no GUI (a plain frame; the engine and the document still run)\n"

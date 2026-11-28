@@ -101,6 +101,12 @@ app_target_defaults(tests_snapshot)
 catch_discover_tests(tests_snapshot TEST_PREFIX "snapshot: " DISCOVERY_MODE ${APP_DISCOVERY_MODE}
                      PROPERTIES LABELS "snapshot")
 app_unit_tests(app DEPS app::app)
+if(TARGET tests_app AND TARGET clap_probe_tool)
+    # app/PluginHost mounts the CLAP test plug-in through the scanner's probe.
+    add_dependencies(tests_app clap_behaviour_fixture clap_probe_tool)
+    target_compile_definitions(tests_app PRIVATE CLAP_PROBE_TOOL="$<TARGET_FILE:clap_probe_tool>"
+                                                 CLAP_FIXTURE_DIR="${APP_CLAP_FIXTURE_DIR}")
+endif()
 if(APP_PLATFORM STREQUAL "headless")
     app_unit_tests(platform_headless DEPS app::app)
 endif()
