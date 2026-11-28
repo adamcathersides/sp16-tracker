@@ -1,20 +1,30 @@
-// A PLUGIN track's app side over real plug-ins: BYPASS (plugin.bypass) is an undoable track value that reaches the
-// live instrument without mounting it again and survives a save; a user SAVE / SAVE AS writes the live plug-in states
-// first (app::Document's before-save hook → PluginHost::saveFor).
+// The PLUGIN page's app side (app/views/track/PluginPage.cpp) over real plug-ins: the view follows the selected
+// track's live instance; the encoders turn its parameters through the remote-controls page (SHIFT: slots 7–8, else
+// fine); the host's pages of six for a plug-in without the extension; the org.sixteen.screen/2 canvas opens with the
+// page, renders on request and hands over its dirty rectangles; input reaches it. BYPASS (plugin.bypass) is an undoable
+// track value that reaches the live instrument without mounting it again and survives a save. A user SAVE / SAVE AS
+// writes the live plug-in states first (app::Document's before-save hook → PluginHost::saveFor).
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/ModelParamSource.h"
 #include "app/PluginHost.h"
+#include "app/UiRouter.h"
+#include "app/views/track/TrackShared.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"
 #include "domain/PluginState.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
+#include "gui/screens/plugin/PluginView.h"
 #include "model/Project.h"
 #include "params/Params.h"
+#include "plugin/clap/PluginScreen.h"
+#include "plugin/clap/RemoteControls.h"
 #include "plugin/clap/StateFiles.h"
 #include "services/store/Bundle.h"
 #include "unit/plugin/PluginTestUtil.h"
+
+#include "SynthCore.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -24,6 +34,9 @@
 namespace
 {
 namespace fs = std::filesystem;
+using gui::screens::PluginPageView;
+using Status = PluginPageView::Status;
+constexpr const char* kSynth = "org.freesp16.example-synth";
 constexpr const char* kTestSynth = "test.synth.clap";
 
 // Track 1 (0-based 0) of scene 1: the track the Track area's parts read without a shell. The engine here is not
@@ -53,6 +66,8 @@ struct Rig
         fs::create_directories(clapDir);
         fs::create_directories(bundle);
         fs::copy_file(fs::path(CLAP_FIXTURE_DIR) / "clap_behaviour_fixture.clap", clapDir / "synth.clap");
+        fs::copy_file(fs::path(CLAP_FIXTURE_DIR) / "sp16_example_synth.clap", clapDir / "example.clap");
+        fs::copy_file(fs::path(CLAP_FIXTURE_DIR) / "clap_screen1_fixture.clap", clapDir / "screen1.clap");
     }
     ~Rig() { fs::remove_all(dir); }
     std::unique_ptr<app::PluginHost> host()
@@ -72,7 +87,214 @@ struct Rig
     }
     const model::PluginInstrument& slot() const { return bus->project().scenes[0].tracks[0].plugin; }
 };
+
+// The Track area's PLUGIN page part over a host, as the GUI reaches it.
+struct Page
+{
+    app::AppContext ctx;
+    std::unique_ptr<app::track::Shared> shared;
+    std::unique_ptr<app::UiRouter> router;
+    Page(edit::CommandBus& bus, app::PluginHost& host)
+    {
+        ctx.bus = &bus;
+        ctx.plugins = &host;
+        shared = std::make_unique<app::track::Shared>(ctx);
+        router = std::make_unique<app::UiRouter>();
+        app::track::registerPlugins(*router, *shared);
+        app::track::registerPluginPage(*router, *shared);
+    }
+    ~Page() { router.reset(); } // the part lets go of the instance before the host goes
+    const PluginPageView* view() const { return static_cast<const PluginPageView*>(router->view("plugin.page")); }
+    bool command(std::string_view id, int a = 0, int b = 0, int c = 0) const { return router->command({id, a, b, c}); }
+};
 } // namespace
+
+TEST_CASE("plugin page: the encoders turn the live plug-in's remote-controls page; SHIFT turns slots 7 and 8",
+          "[app][plugin][page]")
+{
+    Rig rig;
+    auto host = rig.host();
+    Page page(*rig.bus, *host);
+    const auto* v = page.view();
+    REQUIRE(v != nullptr);
+    CHECK(v->status == Status::None); // a SAMPLE track
+    CHECK_FALSE(page.command("plugin.turn", 0, 1, 0));
+
+    makePlugin(*rig.bus, rig.engine, kSynth, "Example Synth");
+    host->frame(0, 0, -1);
+    page.router->frame(0);
+    v = page.view();
+    REQUIRE(v->status == Status::Live);
+    CHECK(v->name == "Example Synth");
+    CHECK(v->vendor == "freesp16 SDK");
+    CHECK(v->pages == 1);
+    CHECK(v->pageName == "Main");
+    CHECK(v->slots[0].name == "Wave");
+    CHECK(v->slots[0].stepped);
+    CHECK(v->slots[1].name == "Cutoff");
+    CHECK(v->slots[5].name == "Volume");
+    CHECK(v->slots[6].name == "Width");
+    CHECK(v->slots[7].name == "Octave");
+    CHECK(v->slots[7].bipolar);
+    CHECK(v->shiftSlots);
+    CHECK(v->hasScreen);
+    CHECK_FALSE(v->screenOpen);
+    auto& inst = host->tracks().node(0, 0)->instance();
+
+    // Encoder 2 = Cutoff: 1/100 of its range per detent, the text as the plug-in writes it.
+    const auto changes = v->changes;
+    const auto cutoffText = std::string(v->slots[1].value);
+    REQUIRE(page.command("plugin.turn", 1, 5, 0));
+    CHECK(inst.value(sp16example::Cutoff) == Catch::Approx(4000.0 + 5 * 159.0));
+    v = page.view();
+    CHECK(v->changes != changes);
+    CHECK(v->slots[1].value != cutoffText);
+    CHECK(v->slots[1].norm == Catch::Approx((4795.0 - 100.0) / 15900.0));
+    // SHIFT: encoder 1 turns slot 7 (Width); encoder 4 has no slot of its own there, so it turns finely.
+    REQUIRE(page.command("plugin.turn", 0, 1, 1));
+    CHECK(inst.value(sp16example::Width) == Catch::Approx(0.51));
+    CHECK(inst.value(sp16example::Wave) == 0.0);
+    REQUIRE(page.command("plugin.turn", 3, 10, 1)); // Release (1–4000 ms): 10 fine detents of 3.999
+    CHECK(inst.value(sp16example::Release) == Catch::Approx(200.0 + 39.99));
+    REQUIRE(page.command("plugin.turn", 3, 10, 0)); // 10 coarse detents of 39.99
+    CHECK(inst.value(sp16example::Release) == Catch::Approx(200.0 + 39.99 + 399.9));
+    CHECK_FALSE(page.command("plugin.page", 1, 0, 0)); // one page only
+    CHECK_FALSE(page.command("plugin.turn", 2, 0, 0)); // no detents
+
+    // Another track, or the plug-in removed: the view lets go.
+    REQUIRE(domain::plugins::setTrackPlugin(*rig.bus, 0, 0, {}, {}));
+    host->frame(16, 0, -1);
+    page.router->frame(16);
+    CHECK(page.view()->status == Status::None);
+    CHECK_FALSE(page.command("plugin.turn", 1, 1, 0));
+}
+
+TEST_CASE("plugin page: the host's pages of six for a plug-in without remote controls; a missing plug-in says so",
+          "[app][plugin][page]")
+{
+    Rig rig;
+    auto host = rig.host();
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, "no.such.plugin", "Gone");
+    host->frame(0, 0, -1);
+    const auto* v = page.view();
+    REQUIRE(v->status == Status::Missing);
+    CHECK(v->name == "Gone");
+    CHECK(v->error == "NOT INSTALLED");
+
+    REQUIRE(domain::plugins::setTrackPlugin(*rig.bus, 0, 0, kTestSynth, "Synth (CLAP notes)"));
+    host->frame(16, 0, -1);
+    page.router->frame(16);
+    v = page.view();
+    REQUIRE(v->status == Status::Live);
+    CHECK(v->pages == 1);
+    CHECK(v->slots[0].name == "Gain"); // the one automatable, writable, visible parameter
+    CHECK(v->slots[1].name.empty());
+    CHECK_FALSE(v->shiftSlots);
+    CHECK_FALSE(v->hasScreen);
+    auto& fx = plugintest::introspect(host->tracks().node(0, 0)->instance());
+    fx.reset();
+    REQUIRE(page.command("plugin.turn", 0, 10, 0));
+    REQUIRE(page.command("plugin.turn", 0, 10, 1)); // no SHIFT slots: fine
+    CHECK(host->tracks().node(0, 0)->instance().value(1) == Catch::Approx(1.0 + 0.2 + 0.02));
+    CHECK_FALSE(page.command("plugin.turn", 1, 1, 0)); // an empty slot
+    rig.blocks();
+    CHECK(fx.gestures == 1); // one gesture for the turns
+    page.router->frame(16 + plugin::clap::RemoteControls::kGestureEndMs);
+    rig.blocks();
+    CHECK(fx.gestures == 2); // ended after the pause
+    REQUIRE(page.command("plugin.screen", 1));
+    CHECK_FALSE(page.view()->screenOpen); // no canvas to open
+}
+
+TEST_CASE("plugin page: the canvas opens with the page, renders on request with its dirty rectangles, takes input",
+          "[app][plugin][page][screen]")
+{
+    Rig rig;
+    auto host = rig.host();
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, kSynth, "Example Synth");
+    host->frame(0, 0, -1);
+    page.router->frame(0);
+    REQUIRE(page.view()->status == Status::Live);
+    CHECK_FALSE(page.command("plugin.touch", 0, 10, 10)); // closed: nothing to touch
+
+    REQUIRE(page.command("plugin.screen", 1));
+    const auto* v = page.view();
+    REQUIRE(v->screenOpen);
+    const auto opened = v->screen.serial;
+    page.router->frame(100); // the first frame paints everything
+    v = page.view();
+    REQUIRE(v->screen.pixels != nullptr);
+    CHECK(v->screen.width == SIXTEEN_SCREEN_DEFAULT_WIDTH);
+    CHECK(v->screen.height == SIXTEEN_SCREEN_DEFAULT_HEIGHT);
+    CHECK(v->screen.stride >= v->screen.width);
+    CHECK(v->screen.serial == opened + 1);
+    REQUIRE(v->screen.dirty.size() == 1);
+    CHECK(v->screen.dirty[0].w == v->screen.width);
+    CHECK(v->screen.pixels[0] == 0xff101418u);
+    page.router->frame(200); // nothing asked for: the same picture
+    CHECK(page.view()->screen.serial == opened + 1);
+
+    // A parameter edit: the plug-in asks for a redraw from process(); one bar changes.
+    REQUIRE(page.command("plugin.turn", 1, 100, 0));
+    rig.blocks();
+    page.router->frame(300);
+    v = page.view();
+    CHECK(v->screen.serial == opened + 2);
+    REQUIRE(v->screen.dirty.size() == 1);
+    CHECK(v->screen.dirty[0].x > 0);
+    CHECK(v->screen.dirty[0].w < v->screen.width / 4);
+
+    // The rotary and a touch reach the plug-in (they move its highlight: two bars change); a push it ignores.
+    CHECK(page.command("plugin.selector", 1));
+    page.router->frame(400);
+    CHECK(page.view()->screen.dirty.size() == 2);
+    CHECK(page.command("plugin.touch", 0, v->screen.width - 1, 10));
+    CHECK_FALSE(page.command("plugin.push"));
+
+    // Leaving the page closes it; the next view starts over (a new serial run, drawn whole).
+    REQUIRE(page.command("plugin.screen", 0));
+    v = page.view();
+    CHECK_FALSE(v->screenOpen);
+    CHECK(v->screen.pixels == nullptr);
+    CHECK_FALSE(page.command("plugin.selector", 1));
+}
+
+TEST_CASE("plugin page: an org.sixteen.screen/1 plug-in's knob bank names the encoders; its screen input switches it",
+          "[app][plugin][page][screen]")
+{
+    Rig rig;
+    auto host = rig.host();
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, "test.screen1", "Screen one");
+    host->frame(0, 0, -1);
+    page.router->frame(0);
+    const auto* v = page.view();
+    REQUIRE(v->status == Status::Live);
+    CHECK(v->hasScreen);
+    CHECK(v->pages == 1);
+    CHECK(v->pageName == "FILTER"); // the bank's tab
+    CHECK(v->slots[0].name == "Cutoff");
+    CHECK(v->slots[3].name == "Mode");
+    CHECK(v->slots[5].name == "Pan");
+    CHECK_FALSE(v->shiftSlots);
+    REQUIRE(page.command("plugin.screen", 1));
+    page.router->frame(100);
+    v = page.view();
+    REQUIRE(v->screenOpen);
+    CHECK(v->screen.width == 780);
+    CHECK(v->screen.height == 285);
+    // A turn of the plug-in's own selector steps its tab: the encoders follow at once, without waiting for a frame.
+    REQUIRE(page.command("plugin.selector", 1));
+    v = page.view();
+    CHECK(v->pageName == "FX");
+    CHECK(v->slots[0].name == "Delay");
+    CHECK(v->slots[1].name.empty());
+    REQUIRE(page.command("plugin.turn", 0, 10, 0));
+    CHECK(host->tracks().node(0, 0)->instance().value(16) == Catch::Approx(0.1 + 0.1));
+    CHECK_FALSE(page.command("plugin.turn", 1, 1, 0)); // an empty knob
+}
 
 TEST_CASE("plugin page: BYPASS is an undoable track value that reaches the live instrument and survives a save",
           "[app][plugin][bypass]")

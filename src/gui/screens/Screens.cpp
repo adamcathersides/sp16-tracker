@@ -33,6 +33,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerProject(screens, bodies);
     registerRender(screens, bodies);
     registerSceneManager(screens, bodies);
+    registerPluginPage(screens, bodies);
 }
 
 void registerPopups(PopupRegistry& popups)
