@@ -46,11 +46,12 @@ public:
     void build(DrawList&, const UiContext&) const override;
     bool dirty(double nowMs) const override;
 
-    // A full 88-wide meter column at x, y 152–608: caption and bars centred at x + kColCentre (two 8 lpx bars on a
+    // A full 88-wide meter column at x, y 152–608: caption and bars centred at x + centre (two 8 lpx bars on a
     // 10 lpx pitch, the fader marker a cap across them), the dB scale right-aligned at x + kColScaleR — the same
-    // look as the MIXER's bus meters (drawBusPair).
-    static constexpr float kColCentre = 28, kColScaleR = 86;
-    static void drawColumn(DrawList&, const UiContext&, float x, const MeterModel&);
+    // look as the MIXER's bus meters (drawBusPair). The template's meter column (HOME, TRACK SETTING, ARRANGER)
+    // centres them in the column (kColMid: the caption clears the content's tiles on its left).
+    static constexpr float kColCentre = 28, kColMid = 44, kColScaleR = 86;
+    static void drawColumn(DrawList&, const UiContext&, float x, const MeterModel&, float centre = kColCentre);
     // Two bars of width 8 at x and x + pitch over [top, bottom] (+ peak lines, clip caps); the fader marker right of
     // the last bar.
     static void drawBars(DrawList&, const UiContext&, float x, float top, float bottom, float pitch, const MeterModel&);

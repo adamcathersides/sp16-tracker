@@ -112,6 +112,26 @@ engine::BlockContext block(long n, double bpm, bool playing, double rate = 44100
     return c;
 }
 
+// The router's pending events as Ribbon::quantizePadHits sees them (NoteRouter::takePending).
+struct Pending
+{
+    std::vector<NoteEvent> events;
+    template <class Take>
+    int takePending(Take&& take)
+    {
+        std::vector<NoteEvent> kept;
+        for (const auto& e : events)
+            if (! take(e))
+                kept.push_back(e);
+        const int n = static_cast<int>(events.size() - kept.size());
+        events = kept;
+        return n;
+    }
+};
+
+// A hit's absolute frame (block n of the run).
+long at(long n, const NoteEvent& e) { return n * engine::kBlockFrames + e.frame; }
+
 // Compile check against the real ModMatrix.
 [[maybe_unused]] void publishesToTheRealMatrix(Ribbon& r, engine::mod::ModMatrix& m) { r.publish(m); }
 
@@ -548,4 +568,177 @@ TEST_CASE("ribbon.repeat: STOP silences held repeats and a fresh pad can still r
     REQUIRE_FALSE(after.events.empty());
     for (const auto& event : after.events)
         CHECK(event.track == 1);
+}
+
+TEST_CASE("ribbon.repeat: running, a pad press plays on the next grid line, not at once", "[ribbon]")
+{
+    auto r = makeRibbon();
+    r.setMode(Mode::Repeat);
+    r.onStrip(10, true); // 1/4 = 22050 frames at 120 BPM
+    std::vector<std::pair<long, NoteEvent>> hits;
+    for (long n = 0; n < 1100; ++n)
+    {
+        const auto ctx = block(n, 120.0, true);
+        Pending router;
+        if (n == 100) // pressed 0.145 s into the bar
+            router.events.push_back(padEvent(4, true, 90));
+        if (n == 101)
+            router.events.push_back(padEvent(4, true, 70)); // pressed again before its line: still one note
+        r.quantizePadHits(ctx, router);
+        if (n == 100)
+            CHECK(router.events.empty()); // the press does not sound itself
+        Hits h;
+        r.collect(ctx, h);
+        idle(r);
+        for (const auto& e : h.events)
+            hits.emplace_back(n, e);
+    }
+    REQUIRE(hits.size() == 3); // PPQ 1, 2, 3
+    for (std::size_t i = 0; i < hits.size(); ++i)
+    {
+        CHECK(at(hits[i].first, hits[i].second) == 22050 * static_cast<long>(i + 1));
+        CHECK(hits[i].second.track == 4);
+        CHECK(hits[i].second.source == NoteSource::Repeat);
+        CHECK(hits[i].second.recordFrames == 0);
+    }
+    CHECK(hits[0].second.velocity == 70); // the last press's velocity
+}
+
+TEST_CASE("ribbon.repeat: a press heard just after a line plays at once, recorded on that line", "[ribbon]")
+{
+    for (const int lateFrames : {441, 4410}) // 10 ms: that line's; 100 ms: the next one's
+    {
+        INFO("late " << lateFrames);
+        auto r = makeRibbon();
+        r.setMode(Mode::Repeat);
+        r.onStrip(10, true); // 1/4
+        std::vector<std::pair<long, NoteEvent>> hits;
+        const long heard = 22050 + lateFrames;
+        const long taken = heard / engine::kBlockFrames + 2; // the engine takes it a little later
+        for (long n = 0; n < 1100; ++n)
+        {
+            const auto ctx = block(n, 120.0, true);
+            Pending router;
+            if (n == taken)
+            {
+                auto e = padEvent(2, true, 100);
+                e.recordFrames = static_cast<std::int32_t>(heard - n * engine::kBlockFrames); // < 0: heard earlier
+                router.events.push_back(e);
+            }
+            r.quantizePadHits(ctx, router);
+            Hits h;
+            r.collect(ctx, h);
+            idle(r);
+            for (const auto& e : h.events)
+                hits.emplace_back(n, e);
+        }
+        REQUIRE(hits.size() >= 2);
+        if (lateFrames == 441)
+        {
+            CHECK(hits[0].first == taken);
+            CHECK(hits[0].second.frame == 0);
+            CHECK(at(hits[0].first, hits[0].second) + hits[0].second.recordFrames == 22050);
+            CHECK(at(hits[1].first, hits[1].second) == 44100); // the next line is not taken for a flam
+        }
+        else
+        {
+            CHECK(at(hits[0].first, hits[0].second) == 44100);
+            CHECK(hits[0].second.recordFrames == 0);
+        }
+    }
+}
+
+TEST_CASE("ribbon.repeat: the grid follows the pattern's passes (odd length)", "[ribbon]")
+{
+    auto r = makeRibbon();
+    r.setMode(Mode::Repeat);
+    r.onStrip(10, true); // 1/4
+    press(r, 0, true);
+    const double len = 13 * 0.25; // a 13-step pattern: every pass starts off the beat
+    std::vector<double> ppq;
+    for (long n = 1; n < 3000; ++n) // ≈ 8.7 quarters
+    {
+        const auto ctx = block(n, 120.0, true);
+        r.setGrid(std::floor(ctx.ppqStart / len + 1e-9) * len, len, false, 0.0, false);
+        Hits h;
+        r.collect(ctx, h);
+        idle(r);
+        for (const auto& e : h.events)
+            ppq.push_back(static_cast<double>(at(n, e)) / 22050.0);
+    }
+    const std::vector<double> want {1, 2, 3, 3.25, 4.25, 5.25, 6.25, 6.5, 7.5, 8.5};
+    REQUIRE(ppq.size() == want.size());
+    for (std::size_t i = 0; i < want.size(); ++i)
+        CHECK(ppq[i] == Catch::Approx(want[i]).margin(1.0 / 22050.0));
+}
+
+TEST_CASE("ribbon.repeat: a quantised tap lifted before its line still plays once; stopped, pads play at once",
+          "[ribbon]")
+{
+    auto r = makeRibbon();
+    r.setMode(Mode::Repeat);
+    r.onStrip(10, true);
+    int count = 0;
+    for (long n = 0; n < 1100; ++n)
+    {
+        const auto ctx = block(n, 120.0, true);
+        Pending router;
+        if (n == 100)
+            router.events.push_back(padEvent(5, true));
+        r.quantizePadHits(ctx, router);
+        Hits h;
+        r.collect(ctx, h);
+        if (n == 102)
+            press(r, 5, false); // lifted 2 blocks later
+        else
+            idle(r);
+        for (const auto& e : h.events)
+        {
+            CHECK(at(n, e) == 22050);
+            ++count;
+        }
+    }
+    CHECK(count == 1);
+
+    Pending router; // stopped: the press stays the router's (it sounds at once)
+    router.events.push_back(padEvent(5, true));
+    r.quantizePadHits(block(0, 120.0, false), router);
+    CHECK(router.events.size() == 1);
+}
+
+TEST_CASE("ribbon.repeat: a quantised SLICE press carries its slice to its repeats", "[ribbon]")
+{
+    auto r = makeRibbon();
+    r.setMode(Mode::Repeat);
+    r.onStrip(80, true); // 1/16
+    constexpr int slot = static_cast<int>(model::LockSlot::Slice);
+    std::array<float, model::kLockSlotCount> values {};
+    const engine::notes::LockSet lock {std::uint64_t {1} << slot, values.data(), nullptr};
+    std::vector<NoteEvent> hits;
+    for (long n = 0; n < 500; ++n)
+    {
+        const auto ctx = block(n, 120.0, true);
+        Pending router;
+        if (n == 100)
+        {
+            values[slot] = 9;
+            auto e = padEvent(1, true);
+            e.locks = &lock;
+            router.events.push_back(e);
+        }
+        r.quantizePadHits(ctx, router);
+        values[slot] = 0; // the slice-pad bank is reused: the ribbon kept its own copy
+        Hits h;
+        r.collect(ctx, h);
+        idle(r);
+        hits.insert(hits.end(), h.events.begin(), h.events.end());
+    }
+    REQUIRE(hits.size() >= 3);
+    for (const auto& e : hits)
+    {
+        float v = -1;
+        REQUIRE(e.locks != nullptr);
+        CHECK(e.locks->get(slot, v));
+        CHECK(v == 9.0f);
+    }
 }

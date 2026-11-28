@@ -475,6 +475,9 @@ void Engine::stepTransport() noexcept
 void Engine::stepProducers() noexcept
 {
     auto& b = *b_;
+    const auto& tm = b.timing;
+    ribbon_.setGrid(tm.patternStartPpq, switcher_.currentLength() * 0.25, tm.boundary.has, tm.boundary.ppq, tm.preCount);
+    ribbon_.quantizePadHits(ctx_, router_); // REPEAT engaged: a pad press plays on the grid (before any stage sees it)
     sampling_.schedule(ctx_, b.timing, switcher_, &router_);
     sequencer_.collect(ctx_, b.timing, router_);
     perf_.process(ctx_, b.timing, router_);

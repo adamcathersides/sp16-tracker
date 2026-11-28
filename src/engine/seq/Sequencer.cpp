@@ -400,16 +400,11 @@ void Sequencer::onLiveHit(const notes::NoteEvent& e, bool pitched) noexcept
     const int track = e.track & kTrackMask;
     // A pitched hit (a MIDI note, a SCALE pad or the touch strip's REPEAT of a held SCALE pad) keeps its semitones.
     const RecordPitch pitch {pitched, pitched ? e.semitones : std::int8_t {0}};
-    if (repeat) // a repeat is recorded into the running pass only: it never starts the transport or fills a count-in
-    {
-        if (playing_ && ! preCount_)
-        {
-            const double hit = p0_ + e.frame * ppf_;
-            const bool before = boundary_ && e.frame < boundaryFrame_;
-            record(track, e.velocity, hit, before ? prev_ : cur_, ! before, EngineEvent::kOriginRepeat, pitch);
-        }
+    // A repeat is recorded into the running pass only: it never starts the transport or fills a count-in. Its
+    // recordFrames is 0, or (a quantised pad press played late) back to the grid line it belongs to.
+    if (repeat && (! playing_ || preCount_))
         return;
-    }
+    const std::uint8_t origin = repeat ? EngineEvent::kOriginRepeat : EngineEvent::kOriginLive;
     if (preCount_)
     {
         // SEQ-044 (our choice): a hit late in the count-in (closer to step 1 than to the count-in's last grid point) is
@@ -438,10 +433,10 @@ void Sequencer::onLiveHit(const notes::NoteEvent& e, bool pitched) noexcept
     const bool before = boundary_ && at < boundaryFrame_; // recorded into the old pattern's grid
     if (! before && hasOlder_ && cur_.first && hit < cur_.start - kEpsPpq)
     {
-        record(track, e.velocity, hit, older_, false, EngineEvent::kOriginLive, pitch); // heard before the switch
+        record(track, e.velocity, hit, older_, false, origin, pitch); // heard before the switch
         return;
     }
-    record(track, e.velocity, hit, before ? prev_ : cur_, ! before, EngineEvent::kOriginLive, pitch);
+    record(track, e.velocity, hit, before ? prev_ : cur_, ! before, origin, pitch);
 }
 
 void Sequencer::record(int track, int velocity, double hitPpq, const Where& w, bool current, std::uint8_t origin,

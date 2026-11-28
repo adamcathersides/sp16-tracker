@@ -24,9 +24,14 @@
 //     it even when their pads are released, and pads pressed later receive it too. HOLD off releases everything; a
 //     MODE change cancels HOLD (and the UI turns the HOLD lamp off).
 //   - REPEAT repeats the held pads only (RIB-003 "while a pad is held"), also under HOLD (the latched rate). Running:
-//     hits on the transport grid (k · interval in PPQ, the sequencer's frame rounding); stopped: free-running from the
-//     moment REPEAT became active (first hit one interval later; the pad hit itself is the first note). A rate change
-//     applies from the last hit. A pad newly held skips repeats within half an interval of its own hit (no flam).
+//     hits on the pattern's grid (k · interval from the pass start, every pass start a grid line: odd lengths,
+//     CONTINUE switches; the sequencer's frame rounding); stopped: free-running from the moment REPEAT became active
+//     (first hit one interval later; the pad hit itself is the first note). A rate change applies from the last hit.
+//     A pad newly held skips repeats within half an interval of its own hit (no flam).
+//   - Running with REPEAT engaged (touched or latched), a pad press is quantised (quantizePadHits): it does not sound
+//     itself, its first note is the next grid line after where the press was heard — or the line just before it when
+//     the press was heard at most kLateMs (≤ 1/4 interval) late, or a line the render had already passed: that note
+//     plays at once and is recorded on its line. A press lifted before its line still plays that one note.
 //     Velocity = the pad's last pressure (pressure 0 → 1), the hit's velocity until a pressure arrives (RIB-003).
 //     A repeat replays the last pad hit of its track: its scale note (SCALE pad mode: the hit's semitones) and, in
 //     the track source, its slice (SLICE pad mode). With REC armed the sequencer records the repeats (RIB-008, ours).
@@ -39,6 +44,7 @@
 #include "engine/mod/ModMatrix.h"
 #include "engine/notes/NoteEvent.h"
 #include "engine/notes/TrackSettings.h"
+#include "model/Enums.h"
 #include "model/RibbonLaw.h"
 
 #include <array>
@@ -81,6 +87,23 @@ public:
     void setPitchRange(int bottomCents, int topCents) noexcept;
     void setItem(int set, int item, const UserItem&) noexcept;
 
+    // Step 5's timing (BlockBuffers::timing; the current pattern's pass length in quarters): the grid REPEAT follows
+    // while running. Never called (tests): the plain PPQ grid from 0.
+    void setGrid(double patternStartPpq, double lengthQuarters, bool boundary, double boundaryPpq, bool preCount) noexcept;
+    // Step 6, before collect: with REPEAT engaged and the transport running, takes this block's pad presses out of the
+    // router (Router: NoteRouter's takePending) — each one's first note becomes its track's next grid hit.
+    template <class Router>
+    void quantizePadHits(const BlockContext& ctx, Router& router) noexcept
+    {
+        if (! quantizing(ctx))
+            return;
+        router.takePending([&](const notes::NoteEvent& e) {
+            if (e.source != notes::NoteSource::Pad || e.kind != notes::NoteKind::On || e.track >= kTracks)
+                return false;
+            deferPress(ctx, e);
+            return true;
+        });
+    }
     // Step 6, before the router: this block's REPEAT hits (frame-accurate), at most kMaxHits; returns the count.
     void stopRepeats() noexcept;
     int collectHits(const BlockContext&, std::span<notes::NoteEvent, kMaxHits> out) noexcept;
@@ -129,6 +152,10 @@ private:
     // The wanted contributions of every target track (≤ kMaxOut), from mode / position / items.
     int wanted(std::array<Out, kMaxOut>& out) const noexcept;
     void changed() noexcept { dirty_ = true; }
+    bool quantizing(const BlockContext&) const noexcept;
+    void deferPress(const BlockContext&, const notes::NoteEvent&) noexcept;
+    double gridAfter(double ppq, double quarters) const noexcept;  // the first grid line ≥ ppq
+    double gridBefore(double ppq, double quarters) const noexcept; // the last grid line ≤ ppq
     void releaseAll() noexcept; // HOLD off / mode change: nothing latched, nothing sticky
 
     static constexpr params::ParamId pitchId_ = params::ParamId::PlaybackPitch;
@@ -155,6 +182,22 @@ private:
     bool repeatActive_ = false;
     double phase_ = 0.0; // frames since the last repeat hit (or since REPEAT became active)
     std::uint64_t dropped_ = 0;
+    struct Grid
+    {
+        double start = 0.0, lengthQ = 0.0; // a pass start and length (0 = no wrap: the PPQ grid from `start`)
+    };
+    Grid grid_ {}, before_ {};          // this block's pattern, the previous block's (before a boundary)
+    bool gridBoundary_ = false, gridPreCount_ = false;
+    double boundaryPpq_ = 0.0;
+    double lastQuarters_ = 1.0;         // the rate of the last engaged block (a deferred press after the release)
+    std::uint16_t deferred_ = 0;        // quantised presses whose first note is still to come
+    std::uint16_t catchUp_ = 0;         // …on a line before this block: they play at once
+    std::array<double, kTracks> catchUpPpq_ {};
+    // The SLICE pad's slice of a quantised press (its lock bank lasts two blocks): the track's repeats carry it.
+    static constexpr int kSliceSlot = static_cast<int>(model::LockSlot::Slice);
+    std::array<std::array<float, model::kLockSlotCount>, kTracks> sliceValues_ {};
+    std::array<notes::LockSet, kTracks> sliceLock_ {};
+    std::uint16_t sliceMask_ = 0;
 
     // Published contributions (publish's diff).
     std::array<std::array<Out, kMaxOut>, kTracks> pub_ {};

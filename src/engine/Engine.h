@@ -12,7 +12,8 @@
 //                     the clock follower's ticks)
 //      4 sync         the transport's correction hook (MIDI clock follower / PRO DJ LINK beat grid), run by step 5
 //      5 transport    TransportStage; ChainPlayer / Arranger; ScenePatternSwitcher (PATTERN QUANTIZE)
-//      6 producers    live sampling boundaries, Sequencer, PerfStage (ratchets), Ribbon REPEAT, live pads →
+//      6 producers    Ribbon REPEAT quantising pad presses, live sampling boundaries, Sequencer, PerfStage
+//                     (ratchets), Ribbon REPEAT hits, live pads →
 //                     NoteRouter::process (choke, mute, scale, transpose → the sources)
 //      7 modulation   LFO, MotionPlayer, Ribbon contributions, the FX step locks, ModMatrix::applyBlock
 //      8 MIDI out     midi_rt::MidiStage::processOut (Appendix A.4: MIDI / AS-1 tracks, bank / program, clock out)

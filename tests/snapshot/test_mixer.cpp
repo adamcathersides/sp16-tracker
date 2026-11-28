@@ -67,3 +67,35 @@ TEST_CASE("snapshot.mixer: the touch fader covers the whole 0-127 volume range",
         CHECK(gui::screens::volumeIndexAtY(y) == i);
     }
 }
+
+TEST_CASE("snapshot.mixer: a tap on FX SETTING › TYPE opens the MASTER/SEND FX page", "[snapshot]")
+{
+    for (const float y : {400.0f, 450.0f}) // the SEND row, the MASTER row (FX MODE BOTH)
+    {
+        INFO(y);
+        snapshot::ShellFixture fx;
+        REQUIRE(fx.shell->open("mixer"));
+        fx.settle();
+        hal::ControlEvent e;
+        e.kind = hal::ControlEvent::Kind::Touch;
+        e.control = hal::Control::Screen;
+        e.x = static_cast<std::int16_t>(std::lround(80 / gui::touch::kToCanvas));
+        e.y = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        e.value = gui::touch::kDown;
+        fx.shell->dispatch(e, fx.now);
+        e.value = gui::touch::kUp;
+        fx.shell->dispatch(e, fx.now);
+        fx.settle();
+        CHECK(fx.shell->current().id == "mixer.busFx"); // it was never registered: the tap did nothing
+    }
+}
+
+TEST_CASE("snapshot.mixer.busFx: the MASTER/SEND FX page", "[snapshot]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("mixer"));
+    REQUIRE(fx.shell->open("mixer.busFx"));
+    const auto d = fx.against("mixer_busFx");
+    INFO("differing " << d.differing << " in [" << d.x0 << "," << d.y0 << " – " << d.x1 << "," << d.y1 << "]");
+    CHECK(d.same());
+}

@@ -8,6 +8,7 @@ namespace
 {
 constexpr double kEpsPpq = 1e-9; // the sequencer's window epsilon (engine/seq/Sequencer.cpp)
 constexpr int kMaxLevel = 127;   // lint-ok: pressure / velocity 0–127
+constexpr double kLateMs = 25.0; // a press heard this late after a grid line is that line's (≤ 1/4 interval)
 
 // The sequencer's / scene switcher's frame of a PPQ t in the block (engine/seq/ScenePatternSwitcher.h frameAt).
 int frameAt(double t, double p0, double ppqPerFrame) noexcept
@@ -19,7 +20,94 @@ int frameAt(double t, double p0, double ppqPerFrame) noexcept
     return i > kBlockFrames - 1 ? kBlockFrames - 1 : i;
 }
 
+// The start of the pass of a pattern (start, length in quarters) that holds t; length 0 = one endless pass.
+double passStart(double t, double start, double lengthQ) noexcept
+{
+    return lengthQ > 0.0 ? start + std::floor((t - start + kEpsPpq) / lengthQ) * lengthQ : start;
+}
 } // namespace
+
+void Ribbon::setGrid(double patternStartPpq, double lengthQuarters, bool boundary, double boundaryPpq, bool preCount) noexcept
+{
+    before_ = grid_; // frames before a boundary still play the previous block's pattern
+    grid_ = {patternStartPpq, lengthQuarters > 0.0 ? lengthQuarters : 0.0};
+    gridBoundary_ = boundary;
+    boundaryPpq_ = boundaryPpq;
+    gridPreCount_ = preCount;
+}
+
+// Grid lines of one pattern: k · q from each pass start, the pass end (the next start) always one of them.
+double Ribbon::gridAfter(double t, double q) const noexcept
+{
+    auto after = [q](double at, const Grid& g) {
+        const double s = passStart(at, g.start, g.lengthQ);
+        const double line = s + std::ceil((at - s - kEpsPpq) / q) * q;
+        return g.lengthQ > 0.0 && line > s + g.lengthQ - kEpsPpq ? s + g.lengthQ : line;
+    };
+    if (gridPreCount_) // the count-in plays no pattern: the PPQ grid, which reaches step 1 at PPQ 0
+        return after(t, Grid {});
+    if (gridBoundary_ && t < boundaryPpq_ - kEpsPpq)
+    {
+        const double line = after(t, before_);
+        if (line < boundaryPpq_ - kEpsPpq)
+            return line;
+        t = boundaryPpq_;
+    }
+    return after(t, grid_);
+}
+
+double Ribbon::gridBefore(double t, double q) const noexcept
+{
+    const Grid& g = gridPreCount_ ? Grid {} : (gridBoundary_ && t < boundaryPpq_ - kEpsPpq ? before_ : grid_);
+    const double s = passStart(t, g.start, g.lengthQ);
+    return s + std::floor((t - s + kEpsPpq) / q) * q;
+}
+
+bool Ribbon::quantizing(const BlockContext& ctx) const noexcept
+{
+    return mode_ == Mode::Repeat && effectivePosition() >= 0 && ctx.playing && ctx.ppqEnd > ctx.ppqStart
+           && ! gridPreCount_;
+}
+
+// A pad press taken out of the router: held like observe() counts it, its first note one grid line away.
+void Ribbon::deferPress(const BlockContext& ctx, const notes::NoteEvent& e) noexcept
+{
+    const auto t = static_cast<std::size_t>(e.track);
+    const auto bit = static_cast<std::uint16_t>(1u << e.track);
+    stoppedRepeats_ = static_cast<std::uint16_t>(stoppedRepeats_ & ~bit);
+    if (heldCount_[t] < 255)
+        ++heldCount_[t];
+    held_ = static_cast<std::uint16_t>(held_ | bit);
+    velocity_[t] = e.velocity;
+    semitones_[t] = e.semitones;
+    pressure_[t] = -1;
+    float slice = 0.0f;
+    if (e.locks != nullptr && e.locks->values != nullptr && e.locks->get(kSliceSlot, slice))
+    {
+        sliceValues_[t][static_cast<std::size_t>(kSliceSlot)] = slice;
+        sliceLock_[t] = notes::LockSet {std::uint64_t {1} << kSliceSlot, sliceValues_[t].data(), nullptr};
+        sliceMask_ = static_cast<std::uint16_t>(sliceMask_ | bit);
+    }
+    else
+        sliceMask_ = static_cast<std::uint16_t>(sliceMask_ & ~bit);
+
+    const double p0 = ctx.ppqStart;
+    const double ppf = (ctx.ppqEnd - p0) / (ctx.frames > 0 ? ctx.frames : kBlockFrames);
+    const double bpm = ctx.bpm > 0.0 ? ctx.bpm : 120.0;
+    const double q = model::ribbon::repeatQuarters(model::ribbon::repeatZone(effectivePosition()));
+    const double heard = p0 + (e.frame + e.recordFrames) * ppf; // where the press was heard (Engine::heardOffset)
+    const double late = std::fmin(0.25 * q, kLateMs / 1000.0 * bpm / 60.0);
+    const double last = gridBefore(heard, q);
+    const double line = heard - last <= late ? last : gridAfter(heard, q);
+    deferred_ = static_cast<std::uint16_t>(deferred_ | bit);
+    if (line < p0 - kEpsPpq) // already rendered: the note plays now and is recorded on its line
+    {
+        catchUp_ = static_cast<std::uint16_t>(catchUp_ | bit);
+        catchUpPpq_[t] = line;
+    }
+    else
+        catchUp_ = static_cast<std::uint16_t>(catchUp_ & ~bit);
+}
 
 void Ribbon::prepare(double sampleRate) noexcept
 {
@@ -28,7 +116,7 @@ void Ribbon::prepare(double sampleRate) noexcept
     phase_ = 0.0;
     // The router forgets its held pads in prepare (their releases never come): so does the ribbon.
     heldCount_.fill(0);
-    held_ = sticky_ = targets_ = stoppedRepeats_ = 0;
+    held_ = sticky_ = targets_ = stoppedRepeats_ = deferred_ = catchUp_ = sliceMask_ = 0;
     changed();
 }
 
@@ -99,6 +187,7 @@ void Ribbon::setMode(Mode m) noexcept
     hold_ = false; // RIB-005: changing MODE cancels HOLD
     releaseAll();
     repeatActive_ = false;
+    deferred_ = catchUp_ = 0;
     if (m != Mode::Pitch && bendMask_ != 0) // incoming pitch bend acts in PITCH mode only
     {
         bendMask_ = 0;
@@ -173,16 +262,20 @@ void Ribbon::stopRepeats() noexcept
         stoppedRepeats_ = held_;
         repeatActive_ = false;
     }
+    deferred_ = catchUp_ = 0;
 }
 
 int Ribbon::collectHits(const BlockContext& ctx, std::span<notes::NoteEvent, kMaxHits> out) noexcept
 {
     const int p = effectivePosition();
-    const auto repeatTracks = static_cast<std::uint16_t>(held_ & ~stoppedRepeats_);
-    const bool active = mode_ == Mode::Repeat && p >= 0 && repeatTracks != 0;
+    const bool engaged = mode_ == Mode::Repeat && p >= 0;
     for (auto& s : sincePress_)
         s += kBlockFrames;
-    if (! active)
+    if (! ctx.playing) // a quantised press waits for the running transport's grid only
+        deferred_ = catchUp_ = 0;
+    const auto repeatTracks = static_cast<std::uint16_t>(engaged ? held_ & ~stoppedRepeats_ : 0);
+    const auto fire = static_cast<std::uint16_t>(repeatTracks | deferred_);
+    if (fire == 0)
     {
         repeatActive_ = false;
         return 0;
@@ -192,17 +285,20 @@ int Ribbon::collectHits(const BlockContext& ctx, std::span<notes::NoteEvent, kMa
         repeatActive_ = true;
         phase_ = 0.0; // free run: the first repeat one interval after REPEAT became active
     }
+    if (engaged)
+        lastQuarters_ = model::ribbon::repeatQuarters(model::ribbon::repeatZone(p));
     const double bpm = ctx.bpm > 0.0 ? ctx.bpm : 120.0;
-    const double quarters = model::ribbon::repeatQuarters(model::ribbon::repeatZone(p));
+    const double quarters = lastQuarters_;
     const double interval = quarters * 60.0 / bpm * sampleRate_;
 
     int hitFrame = -1;
     double hitAt = 0.0; // the exact hit time in frames from the block start (the phase keeps the fraction)
-    if (ctx.playing && ctx.ppqEnd > ctx.ppqStart) // on the transport grid, like the sequencer's steps
+    double ppf = 0.0;
+    if (ctx.playing && ctx.ppqEnd > ctx.ppqStart) // on the pattern's grid, like the sequencer's steps
     {
         const double p0 = ctx.ppqStart, p1 = ctx.ppqEnd;
-        const double ppf = (p1 - p0) / (ctx.frames > 0 ? ctx.frames : kBlockFrames);
-        const double at = std::ceil((p0 - kEpsPpq) / quarters) * quarters;
+        ppf = (p1 - p0) / (ctx.frames > 0 ? ctx.frames : kBlockFrames);
+        const double at = gridAfter(p0, quarters);
         if (at < p1 - kEpsPpq)
         {
             hitFrame = frameAt(at, p0, ppf);
@@ -217,16 +313,21 @@ int Ribbon::collectHits(const BlockContext& ctx, std::span<notes::NoteEvent, kMa
             hitFrame = static_cast<int>(hitAt);
     }
     phase_ = hitFrame >= 0 ? static_cast<double>(kBlockFrames) - hitAt : phase_ + kBlockFrames;
-    if (hitFrame < 0)
+    // A grid line in this block plays the late presses too (a catch-up a few frames before it would flam).
+    const auto now = static_cast<std::uint16_t>(hitFrame >= 0 ? fire : catchUp_);
+    if (now == 0)
         return 0;
 
     int n = 0;
     for (int t = 0; t < kTracks; ++t)
     {
-        if (! (repeatTracks >> t & 1u))
+        if (! (now >> t & 1u))
             continue;
         const auto ti = static_cast<std::size_t>(t);
-        if (sincePress_[ti] - kBlockFrames + hitFrame < 0.5 * interval) // the pad's own hit is that note (no flam)
+        const auto bit = static_cast<std::uint16_t>(1u << t);
+        const bool first = (deferred_ & bit) != 0, late = hitFrame < 0;
+        // the pad's own hit is that note (no flam); a quantised press has none
+        if (! first && sincePress_[ti] - kBlockFrames + hitFrame < 0.5 * interval)
             continue;
         notes::NoteEvent& e = out[static_cast<std::size_t>(n++)];
         e = notes::NoteEvent {};
@@ -236,9 +337,19 @@ int Ribbon::collectHits(const BlockContext& ctx, std::span<notes::NoteEvent, kMa
         e.semitones = semitones_[ti]; // the held pad's scale note (0 in PLAY / SLICE)
         e.kind = notes::NoteKind::On;
         e.source = notes::NoteSource::Repeat;
-        e.frame = static_cast<std::uint8_t>(hitFrame);
+        e.frame = static_cast<std::uint8_t>(late ? 0 : hitFrame);
         e.ducks = false; // the router sets it
-        e.locks = nullptr;
+        e.locks = (sliceMask_ & bit) != 0 ? &sliceLock_[ti] : nullptr;
+        if (first)
+        {
+            const double line = late ? catchUpPpq_[ti] : ctx.ppqStart + hitAt * ppf;
+            if (late) // recorded on its line (the sequencer places a hit at frame + recordFrames)
+                e.recordFrames = static_cast<std::int32_t>(std::lround((line - ctx.ppqStart) / ppf));
+            // the next repeat is one interval after the line, never skipped as a flam
+            sincePress_[ti] = static_cast<double>(kBlockFrames) - (late ? (line - ctx.ppqStart) / ppf : hitAt);
+            deferred_ = static_cast<std::uint16_t>(deferred_ & ~bit);
+            catchUp_ = static_cast<std::uint16_t>(catchUp_ & ~bit);
+        }
     }
     return n;
 }
@@ -253,6 +364,7 @@ void Ribbon::observe(std::span<const notes::NoteEvent> events, const notes::PadS
         if (e.kind == notes::NoteKind::On)
         {
             stoppedRepeats_ = static_cast<std::uint16_t>(stoppedRepeats_ & ~(1u << t));
+            sliceMask_ = static_cast<std::uint16_t>(sliceMask_ & ~(1u << t)); // the instrument keeps this hit's slice
             if (heldCount_[t] < 255)
                 ++heldCount_[t];
             velocity_[t] = e.velocity;

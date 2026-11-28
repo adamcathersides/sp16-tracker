@@ -2,8 +2,8 @@
 // ui/widgets/EffectPanel): FX1 / FX2 insert pages under TRACK MENU, each a full-width EffectPanel body. The strip
 // descriptor carries only the tab: the panel binds the six columns to the slot's current effect (UID-125, UID-826).
 //   track.fx1 / track.fx2: Full template, track context bar, breadcrumb HOME › TRACK MENU › FX1.
-// The panel also serves MIXER's MASTER/SEND FX page (`mixer.busFx`, the MIXER lane registers the screen; the body
-// factory picks the bus page for it).
+//   mixer.busFx: MIXER's MASTER/SEND FX page (FX SETTING › TYPE): Full template, menu context bar, breadcrumb
+//     HOME › MIXER › MASTER/SEND FX; BACK returns to MIXER. The body factory picks the bus page for it.
 //
 // EffectPanel (components/visuals.md "EffectPanel"; UID-825…842): the one panel every effect in every slot is edited
 // on, generated from what the "fx.slots" view says of the slot's effect — no effect has a bespoke screen (UID-217).
@@ -674,5 +674,13 @@ void registerEffects(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "EffectPanel",
                             .strip = {"FX2", {}}});
+    screens.add(ScreenSpec {.id = "mixer.busFx",
+                            .title = "MASTER/SEND FX",
+                            .parent = "mixer",
+                            .body = BodyTemplate::Full,
+                            .contextBar = ContextBarKind::Menu,
+                            .rail = {},
+                            .bodyComponent = "EffectPanel",
+                            .strip = {"SEND FX", {}}});
 }
 } // namespace gui::screens
