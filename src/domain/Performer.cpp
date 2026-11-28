@@ -27,7 +27,9 @@ static_assert(static_cast<int>(PadMode::Scale) == static_cast<int>(engine::notes
               static_cast<int>(PadMode::Slice) == static_cast<int>(engine::notes::PadMode::Slice));
 
 constexpr std::string_view kRecordLabel = "RECORD"; // edit::CommandGroup's recording-pass label
-constexpr int kMinLength = 8, kMaxLength = base::kStepsPerPattern; // SCN-011: the panel's range (files hold 1–64)
+// The panel's range: 4 steps to 4 bars (manual A p.83, the correction of p.10: "a minimum of 4 steps", not 8; SCN-011).
+// Files hold 1–64.
+constexpr int kMinLength = 4, kMaxLength = base::kStepsPerPattern;
 
 int wrap(int v, int n) noexcept { return ((v % n) + n) % n; }
 base::SceneIndex sceneOf(int s) noexcept { return base::SceneIndex {wrap(s, base::kScenes)}; }

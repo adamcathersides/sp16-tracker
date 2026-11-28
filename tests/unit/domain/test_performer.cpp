@@ -223,7 +223,10 @@ TEST_CASE("step entry toggles a trigger; PATTERN + pad clears a track's triggers
     CHECK(r.perf.patternLength(0, 0) == 32);
     CHECK(r.perf.stepTrig(0, 0, 3, 16 + 5) == 2); // the new bar repeats the first
     CHECK(r.perf.setPatternLength(0, 0, 2));
-    CHECK(r.perf.patternLength(0, 0) == 8); // the panel's minimum
+    CHECK(r.perf.patternLength(0, 0) == 4); // the panel's minimum (manual A p.83: 4 steps)
+    CHECK_FALSE(r.perf.setPatternLength(0, 0, 4)); // already 4: no edit
+    CHECK(r.perf.setPatternLength(0, 0, 6));
+    CHECK(r.perf.patternLength(0, 0) == 6);
 }
 
 TEST_CASE("scene / pattern requests are pending until the engine switched; the current one cancels (SCN-020/021)")

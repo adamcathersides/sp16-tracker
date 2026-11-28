@@ -9,7 +9,7 @@
 //   SCENE            toggles SCENE mode: the keys show the 16 scenes; a scene key shows that scene's patterns, a
 //                    pattern key commits scene + pattern; leaving without one sends nothing (SCN-027).
 //   SHIFT + PATTERN  pattern-length mode (A p.89): BAR key n = n bars; step key k = (bars − 1) × 16 + k in the last
-//                    bar of the current length, 8–64 (SCN-011); PATTERN leaves.
+//                    bar of the current length, 4–64 (SCN-011; manual A p.83); PATTERN leaves.
 //   step entry       no mode on and the screen does not take the step keys: a short press of step key n toggles a
 //                    trigger of the selected track on step (bar × 16 + n) of the current pattern (SEQ-040). Holding the
 //                    key and turning a knob writes a lock instead (the shell's UID-166); its release then does not
