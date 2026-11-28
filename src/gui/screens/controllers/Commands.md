@@ -16,7 +16,7 @@ The controller layer applies these and keeps the views `utility.controllers` / `
   (sent by the LOGICAL CONTROL popup); learning goes on (`learn` = Waiting).
 - `controllers.startLearn` — arms MIDI LEARN on the port (false = refused: the page stays in the list).
 - `controllers.cancelLearn` — ends MIDI LEARN (the page's ‹ CONTROLLERS row, leaving the page).
-KEYBOARD MAP's commands are refused by the app for now (no hal access to the platform's key map):
+KEYBOARD MAP's rows are the platform's hal::KeyBindings rows (a desktop's keyboard; none elsewhere):
 
 - `keyboard.capture` — a = the KEYBOARD MAP row: wait for a key (`capturing` = a until it arrives or Esc cancels).
 - `keyboard.reset` — a = the row: back to its default key (SHIFT + push, CLEAR).

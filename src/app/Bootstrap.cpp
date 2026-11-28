@@ -260,7 +260,7 @@ int run(hal::PlatformSettings settings)
     // subsystems that follow them.
     const auto settingsFile = paths.data.empty() || get(settings, "document", "1") == "0"
                                   ? std::filesystem::path {}
-                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: no files
+                                  : std::filesystem::path(paths.data) / "System" / "settings.txt"; // document=0: none
     SettingsValues utility(settingsFile);
     utility.attachProject(&bus);
     UtilitySync utilitySync(engine->bridge(), utility, &bus); // the strip's USER sets, metronome volume, …
@@ -280,6 +280,11 @@ int run(hal::PlatformSettings settings)
         midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
     // The MIDI controllers (ports whose ROLE is CONTROLLER drive the logical controls).
     ControllerHost controllers(midi.get(), utility);
+    // KEYBOARD MAP: the user's key bindings live in the preferences.
+    auto* keys = platform.keyBindings();
+    if (keys != nullptr)
+        keys->restore(utility.text("keyboard.map"));
+    std::uint64_t keysSaved = keys != nullptr ? keys->revision() : 0;
 
     // PLUGIN tracks' CLAP plug-ins (plugins=0: none). The scan runs when the first PLUGIN track needs it.
     std::unique_ptr<PluginHost> plugins;
@@ -306,6 +311,7 @@ int run(hal::PlatformSettings settings)
         context.midi = midi.get();
         context.extAudio = extAudio.get();
         context.controllers = &controllers;
+        context.keys = keys;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
@@ -389,6 +395,11 @@ int run(hal::PlatformSettings settings)
                 if (gui)
                     gui->control(e, nowMs);
             });
+            if (keys != nullptr && keys->revision() != keysSaved)
+            {
+                keysSaved = keys->revision();
+                utility.setText("keyboard.map", keys->save());
+            }
             if (midi)
                 midi->frame(nowMs);
             if (extAudio)

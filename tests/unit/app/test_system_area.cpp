@@ -7,7 +7,9 @@
 #include "app/views/Areas.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
+#include "gui/screens/controllers/ControllersView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
+#include "hal/Input.h"
 #include "gui/screens/utility/UtilityView.h"
 #include "model/Project.h"
 #include "params/Params.h"
@@ -111,4 +113,61 @@ TEST_CASE("SystemArea: MIDI channel mapping reset, library locations, the empty 
     CHECK(f.settings.list("library.locations") == std::vector<std::string> {here});
     CHECK(f.utility().selectedLocation == -1);
     CHECK_FALSE(f.router.command({"library.removeLocation", 4}));
+}
+
+namespace
+{
+// Two rows; capture binds "K" at once (the platform would wait for the key).
+class FakeKeys final : public hal::KeyBindings
+{
+public:
+    std::vector<Row> rows() const override
+    {
+        return {{hal::pad(1), padKey, padKey != "Z"}, {hal::Control::Play, "SPACE", false}};
+    }
+    bool capture(hal::Control c) override
+    {
+        capturing_ = c;
+        return true;
+    }
+    void cancelCapture() override { capturing_ = hal::Control::Count; }
+    hal::Control capturing() const override { return capturing_; }
+    void reset(hal::Control c) override
+    {
+        if (c == hal::pad(1))
+            padKey = "Z";
+    }
+    std::string save() const override { return {}; }
+    void restore(std::string_view) override {}
+    std::uint64_t revision() const noexcept override { return 0; }
+    std::string padKey = "K";
+    hal::Control capturing_ = hal::Control::Count;
+};
+} // namespace
+
+TEST_CASE("SystemArea: KEYBOARD MAP from the platform's key bindings; CONTROLLERS without a controller layer")
+{
+    Fixture f;
+    using gui::screens::controllers::KeyboardMapView;
+    const auto map = [&] { return *static_cast<const KeyboardMapView*>(f.router.view("utility.keyboardMap")); };
+    CHECK(map().rows.empty()); // no keyboard
+    CHECK_FALSE(f.router.command({"keyboard.capture", 0}));
+    CHECK_FALSE(f.router.command({"controllers.setRole", 0, 1}));
+    CHECK(f.utility().controllers == -1);
+
+    FakeKeys keys;
+    f.context.keys = &keys;
+    auto v = map();
+    REQUIRE(v.rows.size() == 2);
+    CHECK(v.rows[0].control == "pad.1");
+    CHECK(v.rows[0].key == "K");
+    CHECK(v.changed == 1);
+    CHECK(v.capturing == -1);
+    CHECK(f.router.command({"keyboard.capture", 1}));
+    CHECK(map().capturing == 1);
+    CHECK(f.router.command({"keyboard.cancel"}));
+    CHECK(map().capturing == -1);
+    CHECK(f.router.command({"keyboard.reset", 0}));
+    CHECK(map().changed == 0);
+    CHECK_FALSE(f.router.command({"keyboard.reset", 5}));
 }

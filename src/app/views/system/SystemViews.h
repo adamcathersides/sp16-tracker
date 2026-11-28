@@ -6,7 +6,8 @@ namespace app
 class UiRouter;
 struct AppContext;
 
-// UTILITY › CONTROLLERS (Controllers.cpp): the view "utility.controllers", the controllers.* commands.
+// UTILITY › CONTROLLERS and KEYBOARD MAP (Controllers.cpp): the views "utility.controllers" / "utility.keyboardMap",
+// the controllers.* and keyboard.* commands.
 void registerControllerPages(UiRouter&, AppContext&);
 // UTILITY's CONTROLLERS row: connected controllers, −1 = no controller layer.
 int controllerCount(const AppContext&);

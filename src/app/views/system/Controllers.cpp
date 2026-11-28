@@ -1,11 +1,12 @@
-// UTILITY › CONTROLLERS (app/views/Areas.h, the System area): the view "utility.controllers" from app/ControllerHost
-// and the controllers.* commands (gui/screens/controllers/Commands.md). a = the port index into the view's ports.
-// KEYBOARD MAP (keyboard.*) is not served: the platform's key map has no hal access yet, so the page shows its
-// empty state and the commands are refused.
+// UTILITY › CONTROLLERS and KEYBOARD MAP (app/views/Areas.h, the System area): the view "utility.controllers" from
+// app/ControllerHost and the controllers.* commands (a = the port index into the view's ports), the view
+// "utility.keyboardMap" from the platform's hal::KeyBindings and the keyboard.* commands (a = the row)
+// (gui/screens/controllers/Commands.md).
 #include "app/ControllerHost.h"
 #include "app/UiRouter.h"
 #include "app/views/system/SystemViews.h"
 #include "gui/screens/controllers/ControllersView.h"
+#include "hal/Input.h"
 
 #include <algorithm>
 #include <memory>
@@ -128,6 +129,61 @@ private:
     std::vector<std::string_view> logical_;
     cv::ControllersView view_;
 };
+class KeyboardMapArea
+{
+public:
+    explicit KeyboardMapArea(AppContext& c) : ctx_(c) {}
+
+    const cv::KeyboardMapView* view()
+    {
+        auto& v = view_;
+        v.rows.clear();
+        v.changed = 0;
+        v.capturing = -1;
+        rows_.clear();
+        if (ctx_.keys == nullptr)
+            return &v;
+        rows_ = ctx_.keys->rows();
+        const auto capturing = ctx_.keys->capturing();
+        for (const auto& r : rows_)
+        {
+            if (r.control == capturing)
+                v.capturing = static_cast<int>(v.rows.size());
+            v.rows.push_back({hal::nameOf(r.control), r.key});
+            v.changed += r.changed ? 1 : 0;
+        }
+        return &v;
+    }
+
+    bool command(const gui::UiCommand& c)
+    {
+        auto* keys = ctx_.keys;
+        if (keys == nullptr)
+            return false;
+        if (c.id == "keyboard.cancel")
+        {
+            keys->cancelCapture();
+            return true;
+        }
+        const auto rows = keys->rows();
+        if (c.a < 0 || c.a >= static_cast<int>(rows.size()))
+            return false;
+        const auto control = rows[static_cast<std::size_t>(c.a)].control;
+        if (c.id == "keyboard.capture")
+            return keys->capture(control);
+        if (c.id == "keyboard.reset")
+        {
+            keys->reset(control);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    AppContext& ctx_;
+    std::vector<hal::KeyBindings::Row> rows_;
+    cv::KeyboardMapView view_;
+};
 } // namespace
 
 int controllerCount(const AppContext& context)
@@ -140,5 +196,8 @@ void registerControllerPages(UiRouter& router, AppContext& context)
     auto area = std::make_shared<ControllersArea>(context);
     router.addView(cv::kControllersView, [area] { return static_cast<const void*>(area->view()); });
     router.addCommand("controllers.", [area](const gui::UiCommand& c) { return area->command(c); });
+    auto keys = std::make_shared<KeyboardMapArea>(context);
+    router.addView(cv::kKeyboardMapView, [keys] { return static_cast<const void*>(keys->view()); });
+    router.addCommand("keyboard.", [keys](const gui::UiCommand& c) { return keys->command(c); });
 }
 } // namespace app
