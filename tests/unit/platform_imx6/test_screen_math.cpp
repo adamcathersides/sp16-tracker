@@ -33,3 +33,27 @@ TEST_CASE("The backlight's raw value: rounded, never black above zero, clamped")
     CHECK(backlightValue(-1.0f, 7) == 0);
     CHECK(backlightValue(0.5f, 0) == 0); // no device
 }
+
+#include "platform/imx6/io/TouchCalibrationFile.h"
+#include "platform/imx6/io/TouchDecoder.h"
+
+TEST_CASE("The saved touch calibration round-trips and refuses damaged or impossible maps")
+{
+    const auto factory = factoryTouchCalibration();
+    const auto text = formatTouchCalibration(factory);
+    const auto back = parseTouchCalibration(text);
+    REQUIRE(back.has_value());
+    CHECK(back->a == Catch::Approx(factory.a));
+    CHECK(back->b == Catch::Approx(factory.b));
+    CHECK(back->c == Catch::Approx(factory.c));
+    CHECK(back->d == Catch::Approx(factory.d));
+    CHECK(back->e == Catch::Approx(factory.e));
+    CHECK(back->f == Catch::Approx(factory.f));
+
+    CHECK_FALSE(parseTouchCalibration(""));
+    CHECK_FALSE(parseTouchCalibration("1 0 0 0 1 0\n"));                                  // no header
+    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 0 0 1\n"));     // five numbers
+    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 0 nan 1 0\n")); // not finite
+    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 2 0 2 4 0\n"));   // folded flat
+    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 5000 0 1 0\n")); // centre off the screen
+}

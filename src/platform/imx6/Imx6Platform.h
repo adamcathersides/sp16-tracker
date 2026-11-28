@@ -23,17 +23,21 @@
 namespace platform::imx6
 {
 // The touch screen: the panel frame's touch, and under an X server the window's pointer too (the emulator's touch).
+// The calibration is kept in <config>/touch-calibration (io/TouchCalibrationFile.h): applied at start, written on
+// every setCalibration().
 class UnitTouch final : public hal::TouchInput
 {
 public:
-    UnitTouch(io::PanelLink* panel, Imx6Display& display) : panel_(panel), display_(display) {}
+    UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string configDir);
     bool pop(hal::TouchEvent& out) noexcept override;
     void setCalibration(const hal::TouchCalibration& c) override;
     bool present() const noexcept { return panel_ != nullptr || display_.onX11(); }
+    const std::string& note() const noexcept { return note_; }
 
 private:
     io::PanelLink* panel_;
     Imx6Display& display_;
+    std::string file_, note_;
 };
 
 class Imx6Platform final : public hal::Platform
