@@ -176,6 +176,41 @@ void draw(DrawList& dl, Kind kind, float x, float y, float size, std::uint32_t c
             p.l(12 + 7 * std::cos(a), 12 + 7 * std::sin(a), 12 + 10 * std::cos(a), 12 + 10 * std::sin(a));
         }
         break;
+    case Kind::Play: // ▶ in a ring
+        p.ring(12, 12, 10);
+        p.poly({10, 8, 16, 12, 10, 16}, true);
+        break;
+    case Kind::Sync: // two arrows chasing round a circle
+        p.arc(12, 12, 8, -0.9f * pi, -0.15f * pi);
+        p.poly({15, 8, 19.4f, 8.4f, 20, 4});
+        p.arc(12, 12, 8, 0.1f * pi, 0.85f * pi);
+        p.poly({9, 16, 4.6f, 15.6f, 4, 20});
+        break;
+    case Kind::Midi: // a DIN socket: five pins on the upper arc and the key notch
+        p.ring(12, 12, 10);
+        for (int i = 0; i < 5; ++i)
+        {
+            const float a = pi + static_cast<float>(i) * pi / 4;
+            p.dot(12 + 6 * std::cos(a), 13 + 6 * std::sin(a), 1.4f);
+        }
+        p.box(10.5f, 18, 3, 2.5f, 0.5f);
+        break;
+    case Kind::Pads: // 2 × 2 pads
+        p.box(3, 3, 8, 8, 2);
+        p.box(13, 3, 8, 8, 2);
+        p.box(3, 13, 8, 8, 2);
+        p.box(13, 13, 8, 8, 2);
+        break;
+    case Kind::Speaker: // a cone and two waves
+        p.poly({3, 9, 7, 9, 12, 4, 12, 20, 7, 15, 3, 15}, true);
+        p.arc(13, 12, 4, -0.3f * pi, 0.3f * pi);
+        p.arc(13, 12, 8, -0.3f * pi, 0.3f * pi);
+        break;
+    case Kind::Display: // a monitor on its stand
+        p.poly({2, 4, 22, 4, 22, 17, 2, 17}, true);
+        p.l(12, 17, 12, 21);
+        p.l(7, 21, 17, 21);
+        break;
     }
 }
 } // namespace gui::glyph

@@ -1,10 +1,18 @@
-// UTILITY and its list pages against v1's frames (tests/snapshot/v1/utility*.dl): the SettingsList body with v1's
-// rows, the UTILITY settings' defaults (gui/screens/utility/SettingsColumns.h) and the device data v1's capture had
-// (no providers: no audio device, no MIDI port, no library location — the UtilityView below is empty).
+// UTILITY's list pages against v1's frames (tests/snapshot/v1/utility*.dl): the SettingsList body with v1's rows, the
+// UTILITY settings' defaults (gui/screens/utility/SettingsColumns.h) and the device data v1's capture had (no
+// providers: no audio device, no MIDI port, no library location — the UtilityView below is empty). The breadcrumb
+// differs: a sub-page's parent is now its category (UTILITY › MIDI › MIDI PORTS). UTILITY itself is the category panel
+// (SettingsHub.cpp), not v1's single list, so its v1 frame (utility.dl) is not compared; the behaviour cases below
+// cover it.
 #include "snapshot/Fixture.h"
 
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/utility/UtilityView.h"
+#include "gui/core/Touch.h"
+
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <catch_amalgamated.hpp>
 
@@ -22,35 +30,31 @@ void checkPage(std::string_view id, std::string_view golden)
     const auto d = fx.against(golden);
     INFO(golden << ": differing " << d.differing << " in [" << d.x0 << "," << d.y0 << " – " << d.x1 << "," << d.y1
                 << "]");
-    CHECK(d.same());
+    CHECK(d.sameBelowStatusRow());
 }
 } // namespace
 
-TEST_CASE("snapshot.utility: UTILITY is v1's frame pixel for pixel", "[snapshot]")
-{
-    checkPage("utility", "utility");
-}
-TEST_CASE("snapshot.utility: AUDIO DEVICE is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: AUDIO DEVICE is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.audioDevice", "utility_audioDevice");
 }
-TEST_CASE("snapshot.utility: CHANNEL MAPPING (MIDI IN) is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: CHANNEL MAPPING (MIDI IN) is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.channelMapIn", "utility_channelMapIn");
 }
-TEST_CASE("snapshot.utility: CHANNEL MAPPING (MIDI OUT) is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: CHANNEL MAPPING (MIDI OUT) is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.channelMapOut", "utility_channelMapOut");
 }
-TEST_CASE("snapshot.utility: MIDI PORTS is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: MIDI PORTS is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.midiPorts", "utility_midiPorts");
 }
-TEST_CASE("snapshot.utility: OUTPUT CHANNEL MAP is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: OUTPUT CHANNEL MAP is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.outputMap", "utility_outputMap");
 }
-TEST_CASE("snapshot.utility: LIBRARY LOCATIONS is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.utility: LIBRARY LOCATIONS is v1's frame below the breadcrumb", "[snapshot]")
 {
     checkPage("utility.library", "utility_library");
 }
@@ -84,19 +88,134 @@ void back(snapshot::ShellFixture& fx)
 }
 } // namespace
 
-TEST_CASE("snapshot.utility: push on a › row opens its page, BACK returns to the row", "[snapshot]")
+void shiftTurn(snapshot::ShellFixture& fx, int detents)
+{
+    send(fx, Kind::Press, hal::Control::Shift);
+    turn(fx, detents);
+    send(fx, Kind::Release, hal::Control::Shift);
+}
+void tap(snapshot::ShellFixture& fx, float canvasX, float canvasY)
+{
+    hal::ControlEvent e;
+    e.kind = Kind::Touch;
+    e.control = hal::Control::Screen;
+    e.x = static_cast<std::int16_t>(canvasX / gui::touch::kToCanvas);
+    e.y = static_cast<std::int16_t>(canvasY / gui::touch::kToCanvas);
+    e.value = gui::touch::kDown;
+    fx.shell->dispatch(e, fx.now);
+    e.value = gui::touch::kUp;
+    fx.shell->dispatch(e, fx.now);
+    fx.settle();
+}
+
+TEST_CASE("snapshot.utility: UTILITY is a panel of categories; BACK returns to the category's tile", "[snapshot]")
 {
     gui::screens::utility::forgetUtilityFocus();
     snapshot::ShellFixture fx;
     REQUIRE(fx.shell->open("utility"));
     fx.settle();
-    turn(fx, 1); // USER1 → USER2
+    push(fx); // the first tile
+    CHECK(fx.shell->current().id == "utility.playback");
+    back(fx);
+    REQUIRE(fx.shell->current().id == "utility");
+    turn(fx, 3); // PLAYBACK → SYNC → MIDI → PADS & STRIP
+    push(fx);
+    CHECK(fx.shell->current().id == "utility.pads");
+    back(fx);
+    REQUIRE(fx.shell->current().id == "utility");
+    push(fx); // the remembered tile
+    CHECK(fx.shell->current().id == "utility.pads");
+    back(fx);
+    shiftTurn(fx, 1); // SHIFT + turn: the tile below (PADS & STRIP → INFORMATION)
+    push(fx);
+    CHECK(fx.shell->current().id == "utility.info");
+    back(fx);
+    turn(fx, 20); // clamps on the last tile
+    push(fx);
+    CHECK(fx.shell->current().id == "utility.info");
+}
+
+TEST_CASE("snapshot.utility: a tap on a tile opens its category", "[snapshot]")
+{
+    gui::screens::utility::forgetUtilityFocus();
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("utility"));
+    fx.settle();
+    tap(fx, 16 + 1 * 316 + 150, 216 + 184 + 16 + 92); // second row, second column: DISPLAY
+    CHECK(fx.shell->current().id == "utility.display");
+    back(fx);
+    tap(fx, 16 + 2 * 316 + 150, 216 + 92); // MIDI
+    CHECK(fx.shell->current().id == "utility.midi");
+    back(fx);
+    tap(fx, 640, 170); // the title band: nothing
+    CHECK(fx.shell->current().id == "utility");
+}
+
+TEST_CASE("snapshot.utility: push on a › row opens its page, BACK returns through the category", "[snapshot]")
+{
+    gui::screens::utility::forgetUtilityFocus();
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("utility.pads"));
+    fx.settle();
+    shiftTurn(fx, 1); // TOUCH STRIP: USER1 SETTING
+    turn(fx, 1);      // USER2 SETTING
     push(fx);
     CHECK(fx.shell->current().id == "utility.touchStrip.user2");
     back(fx);
-    REQUIRE(fx.shell->current().id == "utility");
+    REQUIRE(fx.shell->current().id == "utility.pads");
     push(fx); // the remembered row (UID-879)
     CHECK(fx.shell->current().id == "utility.touchStrip.user2");
+    back(fx);
+    back(fx);
+    CHECK(fx.shell->current().id == "utility");
+
+    REQUIRE(fx.shell->open("utility.channelMapIn"));
+    fx.settle();
+    back(fx);
+    CHECK(fx.shell->current().id == "utility.midi");
+}
+
+TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]")
+{
+    namespace u = gui::screens::utility;
+    snapshot::TableSource values;
+    u::UtilityView view; // a unit with a keyboard: every platform row offered
+    view.backlight = view.standby = view.touchCalibration = true;
+    using List = std::vector<std::string>;
+    const std::pair<std::string_view, List> pages[] = {
+        {"utility.playback",
+         {"PATTERN QUANTIZE", "PAD STARTS SEQUENCE", "PATTERN SWITCH", "SCENE BPM", "SONG END",
+          "RESTART FX LFOS ON PLAY", "MONITOR", "VOLUME", "COUNT IN"}},
+        {"utility.sync", {"SYNC SOURCE SELECT", "LINK SETTING"}}, // PRO DJ LINK's rows: only while it is the source
+        {"utility.midi",
+         {"CLOCK", "START/STOP/CONTINUE", "NOTE/CC", "CHANNEL MAPPING", "CHANNEL MAPPING RESET", "SONG POSITION",
+          "CLOCK", "START/STOP/CONTINUE", "NOTE/CC", "CHANNEL MAPPING RESET", "SONG POSITION", "CHANNEL MAPPING",
+          "MIDI OUT MODE (DIN)", "MIDI OUT MODE (USB)", "MIDI PORTS", "CONTROLLERS"}},
+        {"utility.pads",
+         {"VELOCITY", "CURVE", "THRESHOLD", "SENSITIVITY", "MODE SELECT RESPONSE", "PAD/BUTTON BRIGHTNESS",
+          "USER1 SETTING", "USER2 SETTING", "PITCH RANGE", "STRIP ACTS ON"}},
+        {"utility.audio",
+         {"AUDIO INTERFACE", "HYBRID", "DEVICE", "SAMPLE RATE", "BUFFER SIZE", "INPUT CHANNELS", "FILTER",
+          "PARITY MODE", "INPUT LATENCY", "STRETCH ENGINE", "MAIN", "ASSIGN 3/4", "ASSIGN 5/6", "ASSIGN 7/8",
+          "HEADPHONES", "AFS SEND", "AFS RETURN"}},
+        {"utility.display",
+         {"LCD BRIGHTNESS", "SCREEN SAVER", "THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "CPU USAGE",
+          "TOUCH PANEL CALIBRATION"}},
+        {"utility.system",
+         {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS"}},
+        {"utility.info", {"Version No.", "DISK SPACE"}},
+    };
+    for (const auto& [page, labels] : pages)
+    {
+        INFO(page);
+        CHECK(u::rowLabels(page, values, &view) == labels);
+    }
+    values.set("midi.syncSource", 0, 2); // PRO DJ LINK
+    CHECK(u::rowLabels("utility.sync", values, &view) ==
+          List {"SYNC SOURCE SELECT", "MASTER PLAYER", "PRO DJ LINK SYNC SETTING", "LINK SETTING"});
+    const u::UtilityView desktop {}; // no backlight, standby or touch panel
+    CHECK(u::rowLabels("utility.display", values, &desktop) ==
+          List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "CPU USAGE"});
 }
 
 TEST_CASE("snapshot.utility: a preference edits live, BACK restores it and stays on the page", "[snapshot]")
@@ -137,9 +256,10 @@ TEST_CASE("snapshot.utility: PITCH RANGE steps the ribbon's symmetric range", "[
 {
     gui::screens::utility::forgetUtilityFocus();
     snapshot::ShellFixture fx;
-    REQUIRE(fx.shell->open("utility"));
+    REQUIRE(fx.shell->open("utility.pads"));
     fx.settle();
-    turn(fx, 2); // TOUCH STRIP SETTING (PITCH RANGE): its list popup opens on ±2
+    shiftTurn(fx, 1); // TOUCH STRIP: USER1 SETTING
+    turn(fx, 2);      // PITCH RANGE: its list popup opens on ±2
     push(fx);
     CHECK(fx.shell->popupDepth() == 1);
     turn(fx, 2); // ±2 → ±4

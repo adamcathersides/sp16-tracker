@@ -295,7 +295,7 @@ void registerTouchStrip(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("TouchStripSetting", &touchstrip::makeTouchStrip);
     screens.add(ScreenSpec {.id = "utility.touchStrip.user1",
                             .title = "TOUCH STRIP SETTING (USER1)",
-                            .parent = "utility",
+                            .parent = "utility.pads",
                             .body = BodyTemplate::RailContent,
                             .contextBar = ContextBarKind::Menu,
                             .rail = touchstrip::kStripRail,
@@ -303,7 +303,7 @@ void registerTouchStrip(ScreenRegistry& screens, BodyRegistry& bodies)
                             .strip = {"USER1", {"ribbon.userBottom", "ribbon.userTop", "", "", "", ""}}});
     screens.add(ScreenSpec {.id = "utility.touchStrip.user2",
                             .title = "TOUCH STRIP SETTING (USER2)",
-                            .parent = "utility",
+                            .parent = "utility.pads",
                             .body = BodyTemplate::RailContent,
                             .contextBar = ContextBarKind::Menu,
                             .rail = touchstrip::kStripRail,

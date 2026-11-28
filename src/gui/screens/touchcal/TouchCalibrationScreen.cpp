@@ -107,7 +107,7 @@ void registerTouchCalibration(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("TouchCalibration", &touchcal::makeTouchCalibration);
     screens.add(ScreenSpec {.id = "utility.touchCalibration",
                             .title = "TOUCH PANEL CALIBRATION",
-                            .parent = "utility",
+                            .parent = "utility.display",
                             .body = BodyTemplate::Full,
                             .contextBar = ContextBarKind::Menu,
                             .rail = {},

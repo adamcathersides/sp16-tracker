@@ -1,7 +1,8 @@
-// The UTILITY list (07-ui-design/screens/utility.md "Layout — UTILITY", UID-875…880, UI-326, SET-011/014; v1
-// ui/screens/utility/SettingsList.cpp, Utility.cpp, SubPages.cpp): one body, "SettingsList", for UTILITY and every
-// sub-page (UID-880: CHANNEL MAPPING, MIDI PORTS, AUDIO DEVICE, OUTPUT CHANNEL MAP, LIBRARY LOCATIONS reuse the layout
-// with the page name in the title band and the breadcrumb).
+// The UTILITY lists (07-ui-design/screens/utility.md "Layout — UTILITY", UID-875…880, UI-326, SET-011/014; v1
+// ui/screens/utility/SettingsList.cpp, Utility.cpp, SubPages.cpp): one body, "SettingsList", for every category page
+// of the UTILITY panel (Categories.h, SettingsHub.cpp) and every sub-page (UID-880: CHANNEL MAPPING, MIDI PORTS, AUDIO
+// DEVICE, OUTPUT CHANNEL MAP, LIBRARY LOCATIONS reuse the layout with the page name in the title band and the
+// breadcrumb).
 //
 // Layout (template full): PanelTitle 16, 152, 1248, 48 (page name; right: "n sections" / the page's note); the list
 // from y 200 to 608: section headers 36 tall (surface-3, caption, not focusable), rows 44 (zebra per section, name at
@@ -9,8 +10,8 @@
 // whole rows drawn; Scrollbar 1256, 204, 4, 400. Editing (UID-877): the focused row's value cell becomes the inset
 // box (ListRow editing: 648, y+4, 600 × 36, accent border, ‹ ›, value body-strong).
 //
-// Rows: the sections and rows of v1's registrations (1.60 order, Sixteen's rows appended, UID-220; INFORMATION last),
-// as tables here (v2 has no settings registry), and for the pages whose rows are data (CHANNEL MAPPING: 16 tracks;
+// Rows: v1's registrations (1.60 rows and Sixteen's, UID-220) regrouped by category, as tables here (v2 has no
+// settings registry), and for the pages whose rows are data (CHANNEL MAPPING: 16 tracks;
 // MIDI PORTS: one group per port; LIBRARY LOCATIONS: one row per location) from the UtilityView. A value row binds a
 // key of the host's ParamSource (the UTILITY settings of SettingsColumns.h, or a catalogue parameter); the composite
 // SYNC SOURCE (midi.syncSource + midi.syncPort), the value lists of a parameter (MIDI OUT MODE (DIN) / (USB) of
@@ -27,6 +28,8 @@
 // popup layer (Commands.md); on an info row does nothing. Touch: tap a row = focus; tap the focused row = push; in
 // editing, tap ‹ / › = step, elsewhere = commit.
 #include "gui/screens/utility/SettingsList.h"
+
+#include "gui/screens/utility/Categories.h"
 
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
@@ -93,13 +96,32 @@ constexpr auto kValue = RowSpec::Kind::Value;
 constexpr auto kAction = RowSpec::Kind::Action;
 constexpr auto kInfo = RowSpec::Kind::Info;
 
-constexpr RowSpec kProjectCommon[] = {
-    {kAction, "TOUCH STRIP SETTING (USER1)", {}, "utility.touchStrip.user1"},
-    {kAction, "TOUCH STRIP SETTING (USER2)", {}, "utility.touchStrip.user2"},
-    {kValue, "TOUCH STRIP SETTING (PITCH RANGE)", "settings.pitchRange"},
+// The category pages (Categories.h), regrouped from v1's PROJECT SETTING / MACHINE SETTING / SYSTEM / INFORMATION
+// sections. Every v1 row is on exactly one page; a row's label drops the words its section header already says.
+constexpr RowSpec kSequence[] = {
     {kValue, "PATTERN QUANTIZE", "settings.patternQuantize"},
     {kValue, "PAD STARTS SEQUENCE", "project.padStartsSequence"},
+    {kValue, "PATTERN SWITCH", "scene.switchMode"},
+    {kValue, "SCENE BPM", "scene.bpmPolicy"},
+    {kValue, "SONG END", "arrangement.loop"},
+    {kValue, "RESTART FX LFOS ON PLAY", "fx.restartLfoOnPlay"},
 };
+constexpr RowSpec kMetronome[] = {
+    {kValue, "MONITOR", "transport.metronomeMonitor"},
+    {kValue, "VOLUME", "transport.metronomeVolume"},
+    {kValue, "COUNT IN", "transport.preCount"},
+};
+constexpr SectionSpec kPlayback[] = {{"SEQUENCE", kSequence}, {"METRONOME", kMetronome}};
+
+constexpr RowSpec kSyncRows[] = {
+    {kValue, "SYNC SOURCE SELECT", "settings.syncSource"},
+    // PRO DJ LINK's own settings (A p.72–73), listed while it is the SYNC SOURCE.
+    {kValue, "MASTER PLAYER", "pdjl.master", {}, "needs:sync.pdjl"},
+    {kValue, "PRO DJ LINK SYNC SETTING", "pdjl.syncMode", {}, "needs:sync.pdjl"},
+    {kValue, "LINK SETTING", "settings.linkStartStop", {}, "needs:sync.link"},
+};
+constexpr SectionSpec kSync[] = {{{}, kSyncRows}};
+
 constexpr RowSpec kMidiIn[] = {
     {kValue, "CLOCK", "midi.in.clock"},
     {kValue, "START/STOP/CONTINUE", "midi.in.startStop"},
@@ -116,57 +138,61 @@ constexpr RowSpec kMidiOut[] = {
     {kValue, "SONG POSITION", "midi.out.songPosition"},
     {kAction, "CHANNEL MAPPING", {}, "utility.channelMapOut"}, // MID-011, appended
 };
-constexpr RowSpec kMachine[] = {
-    {kValue, "SYNC SOURCE SELECT", "settings.syncSource"},
-    // PRO DJ LINK's own settings (A p.72–73), listed while it is the SYNC SOURCE.
-    {kValue, "MASTER PLAYER", "pdjl.master", {}, "needs:sync.pdjl"},
-    {kValue, "PRO DJ LINK SYNC SETTING", "pdjl.syncMode", {}, "needs:sync.pdjl"},
+constexpr RowSpec kMidiConnections[] = {
     {kValue, "MIDI OUT MODE (DIN)", "settings.midiOutModeDin"},
     {kValue, "MIDI OUT MODE (USB)", "settings.midiOutModeUsb"},
     {kAction, "MIDI PORTS", {}, "utility.midiPorts", "midi.count"},
-    {kValue, "LINK SETTING", "settings.linkStartStop", {}, "needs:sync.link"},
-    {kValue, "PAD VELOCITY", "pads.velocity"},
-    {kValue, "PAD CURVE", "pads.velocityCurve"},
-    {kValue, "PAD THRESHOLD", "pads.threshold"},
-    {kValue, "PAD SENSITIVITY", "pads.sensitivity"},
-    {kValue, "PAD MODE SELECT RESPONSE", "pads.modeSelectResponse"},
-    {kValue, "METRONOME MONITOR", "transport.metronomeMonitor"},
-    {kValue, "METRONOME VOLUME", "transport.metronomeVolume"},
-    {kValue, "COUNT IN", "transport.preCount"},
+    {kAction, "CONTROLLERS", {}, "utility.controllers", "controllers"},
+};
+constexpr SectionSpec kMidi[] = {
+    {"PROJECT SETTING (MIDI IN)", kMidiIn},
+    {"PROJECT SETTING (MIDI OUT)", kMidiOut},
+    {"PORTS", kMidiConnections},
+};
+
+constexpr RowSpec kPadRows[] = {
+    {kValue, "VELOCITY", "pads.velocity"},
+    {kValue, "CURVE", "pads.velocityCurve"},
+    {kValue, "THRESHOLD", "pads.threshold"},
+    {kValue, "SENSITIVITY", "pads.sensitivity"},
+    {kValue, "MODE SELECT RESPONSE", "pads.modeSelectResponse"},
     {kValue, "PAD/BUTTON BRIGHTNESS", "lamps.brightness"},
+};
+constexpr RowSpec kStripRows[] = {
+    {kAction, "USER1 SETTING", {}, "utility.touchStrip.user1"},
+    {kAction, "USER2 SETTING", {}, "utility.touchStrip.user2"},
+    {kValue, "PITCH RANGE", "settings.pitchRange"},
+    {kValue, "STRIP ACTS ON", "ribbon.applyTo"},
+};
+constexpr SectionSpec kPads[] = {{"PADS", kPadRows}, {"TOUCH STRIP", kStripRows}};
+
+constexpr RowSpec kDisplayRows[] = {
     {kValue, "LCD BRIGHTNESS", "system.lcdBrightness", {}, "needs:backlight"},
     {kValue, "SCREEN SAVER", "system.screenSaver", {}, "needs:screen"},
-    {kValue, "AUTO STANDBY", "system.autoStandby", {}, "needs:standby"},
-    {kAction, "TOUCH PANEL CALIBRATION", {}, "utility.touchCalibration", "needs:touchCalibration"},
-    // Sixteen rows, appended (UID-220).
-    {kAction, "AUDIO DEVICE", {}, "utility.audioDevice", "audio.device"},
-    {kAction, "OUTPUT CHANNEL MAP", {}, "utility.outputMap"},
-    {kAction, "CONTROLLERS", {}, "utility.controllers", "controllers"},
-    {kAction, "KEYBOARD MAP", {}, "utility.keyboardMap", "needs:keyboard"},
-    {kValue, "SCENE BPM", "scene.bpmPolicy"},
-    {kValue, "RESUME", "project.resume"},
-    {kValue, "AUTOSAVE", "settings.autosave"},
     {kValue, "THEME", "ui.theme"},
     {kValue, "UI SCALE", "ui.scale"},
     {kValue, "AMP ENV AUTO ZOOM", "ui.envAutoZoom"},
     {kValue, "CPU USAGE", "ui.showCpu"},
-    {kValue, "PATTERN SWITCH", "scene.switchMode"},
-    {kValue, "SONG END", "arrangement.loop"},
-    {kValue, "STRIP ACTS ON", "ribbon.applyTo"},
-    {kValue, "RESTART FX LFOS ON PLAY", "fx.restartLfoOnPlay"},
+    {kAction, "TOUCH PANEL CALIBRATION", {}, "utility.touchCalibration", "needs:touchCalibration"},
+};
+constexpr SectionSpec kDisplay[] = {{{}, kDisplayRows}};
+
+constexpr RowSpec kSystemRows[] = {
+    {kValue, "AUTO STANDBY", "system.autoStandby", {}, "needs:standby"},
+    {kValue, "RESUME", "project.resume"},
+    {kValue, "AUTOSAVE", "settings.autosave"},
+    {kAction, "LIBRARY LOCATIONS", {}, "utility.library", "library.count"},
+    {kAction, "KEYBOARD MAP", {}, "utility.keyboardMap", "needs:keyboard"},
     {kValue, "SIXTEEN EXTENSIONS", "ext.enabled"}, // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
 };
-constexpr RowSpec kSystem[] = {{kAction, "LIBRARY LOCATIONS", {}, "utility.library", "library.count"}};
+constexpr SectionSpec kSystem[] = {{{}, kSystemRows}};
+
 // INFORMATION (UI-328, UID-887): focusable, push does nothing.
 constexpr RowSpec kInformation[] = {{kInfo, "Version No.", {}, {}, "version"},
                                    {kInfo, "DISK SPACE", {}, {}, "diskSpace"}};
+constexpr SectionSpec kInfoPage[] = {{{}, kInformation}};
 // The extension sections (EXTENSIONS, MIDI LEARN, v1 ext/ExtSettings.cpp) carry the feature flag ext.enabled, off by
 // default: with SIXTEEN EXTENSIONS off they are empty and not shown (v1's plain UTILITY), so they are not listed here.
-constexpr SectionSpec kUtility[] = {
-    {"PROJECT SETTING (COMMON)", kProjectCommon}, {"PROJECT SETTING (MIDI IN)", kMidiIn},
-    {"PROJECT SETTING (MIDI OUT)", kMidiOut},     {"MACHINE SETTING", kMachine},
-    {"SYSTEM", kSystem},                          {"INFORMATION", kInformation},
-};
 
 constexpr RowSpec kAllPorts[] = {
     {kValue, "CLOCK LOSS", "midi.clockLoss"},
@@ -202,6 +228,29 @@ constexpr RowSpec kPorts[] = {
     {kValue, "AFS RETURN", "audio.in.afsReturn"},
 };
 constexpr SectionSpec kOutputMap[] = {{{}, kPorts}};
+// AUDIO: the AUDIO DEVICE and OUTPUT CHANNEL MAP rows on one page (both pages stay for a direct open).
+constexpr SectionSpec kAudio[] = {{"DEVICE", kDevice}, {"OUTPUT CHANNEL MAP", kPorts}};
+
+std::span<const SectionSpec> categorySections(std::string_view page) noexcept
+{
+    if (page == "utility.playback")
+        return kPlayback;
+    if (page == "utility.sync")
+        return kSync;
+    if (page == "utility.midi")
+        return kMidi;
+    if (page == "utility.pads")
+        return kPads;
+    if (page == "utility.audio")
+        return kAudio;
+    if (page == "utility.display")
+        return kDisplay;
+    if (page == "utility.system")
+        return kSystem;
+    if (page == "utility.info")
+        return kInfoPage;
+    return {};
+}
 
 // MIDI OUT MODE (DIN) / (USB), manual 1.60 p.12 (midi.portMode: A = the DIN input "MIDI IN", B = USB IN).
 struct ValueChoice
@@ -409,7 +458,7 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
     }
 }
 
-// The rows of a page (UTILITY: "utility"), headers included.
+// The rows of a page (a category or a sub-page), headers included.
 std::vector<SettingsRow> buildRows(std::string_view page, ParamSource& values, const UtilityView* view)
 {
     std::vector<SettingsRow> out;
@@ -507,7 +556,7 @@ std::vector<SettingsRow> buildRows(std::string_view page, ParamSource& values, c
     else if (page == "utility.outputMap")
         addSections(kOutputMap, out, values, view);
     else
-        addSections(kUtility, out, values, view);
+        addSections(categorySections(page), out, values, view);
     return out;
 }
 
@@ -539,9 +588,9 @@ public:
         rows_ = buildRows(page_, host_->values(), view());
         numberRows();
         makeSyncOptions();
-        if (page_ == "utility")
+        if (isCategory(page_))
             for (const auto& r : rows_)
-                sections_ += r.kind == SettingsRow::Kind::Header ? 1 : 0;
+                settings_ += r.kind == SettingsRow::Kind::Header ? 0 : 1;
         focus_ = next(-1, 1);
         if (auto it = memory().find({host_, page_}); it != memory().end() && focusable(it->second))
             focus_ = it->second; // BACK from a sub-page lands on the row that opened it (UID-879)
@@ -575,13 +624,13 @@ public:
             drawnDisk_ = v->diskBytes;
             drawnLive_ = liveText(*v);
         }
-        // PanelTitle (project.md): the page name; right: "n sections" (UTILITY) or the page's note.
+        // PanelTitle (project.md): the page name; right: "n settings" (a category) or the page's note.
         dl.fill({kX, 152, kTitleW, 48}, p.surface2, tk::radiusM);
         dl.fill({kX, 192, kTitleW, 8}, p.surface2);
         draw::hline(dl, kX, kX + kTitleW, 200, p.border);
         dl.text(kX + 24, 176, Align::Left, TextStyleId::Title, p.text1, title_);
-        if (page_ == "utility")
-            note_.format("%d section%s", sections_, sections_ == 1 ? "" : "s");
+        if (isCategory(page_))
+            note_.format("%d setting%s", settings_, settings_ == 1 ? "" : "s");
         else
             note_.set(pageNote(page_));
         dl.text(kX + kTitleW - 24, 176, Align::Right, TextStyleId::Body, p.text2, note_.view());
@@ -1235,7 +1284,7 @@ private:
     std::vector<int> zebra_; // the zebra index of each row within its section
     std::vector<std::string> syncOptions_; // SYNC SOURCE values, read on entry
     std::vector<int> syncPorts_;           // the SYNC PORT of each SYNC SOURCE value (0 = INTERNAL)
-    int sections_ = 0, focus_ = -1, first_ = 0;
+    int settings_ = 0, focus_ = -1, first_ = 0;
     bool editing_ = false;
     float editValue_ = 0, savedValue_ = 0;
     mutable double drawnDisk_ = -1;
@@ -1249,11 +1298,12 @@ std::unique_ptr<Widget> makeSettingsList(const ScreenSpec& s, const BodyArgs& a)
     return std::make_unique<SettingsBody>(s, a);
 }
 
-constexpr ScreenSpec page(std::string_view id, std::string_view title, std::string_view tab)
+constexpr ScreenSpec page(std::string_view id, std::string_view title, std::string_view tab,
+                          std::string_view parent = "utility")
 {
     return ScreenSpec {.id = id,
                        .title = title,
-                       .parent = "utility",
+                       .parent = parent,
                        .body = BodyTemplate::Full,
                        .contextBar = ContextBarKind::Menu,
                        .rail = {},
@@ -1265,25 +1315,38 @@ constexpr ScreenSpec page(std::string_view id, std::string_view title, std::stri
 void forgetUtilityFocus() noexcept
 {
     memory().clear();
+    forgetHubFocus();
+}
+
+std::vector<std::string> rowLabels(std::string_view page, ParamSource& values, const UtilityView* view)
+{
+    std::vector<std::string> out;
+    for (const auto& r : buildRows(page, values, view))
+        if (r.kind != SettingsRow::Kind::Header)
+            out.push_back(r.label);
+    return out;
 }
 } // namespace utility
 
 void registerUtility(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     bodies.add("SettingsList", &utility::makeSettingsList);
+    bodies.add("SettingsHub", &utility::makeSettingsHub);
     screens.add(ScreenSpec {.id = "utility",
                             .title = "UTILITY",
                             .parent = "home",
                             .body = BodyTemplate::Full,
                             .contextBar = ContextBarKind::Menu,
                             .rail = {},
-                            .bodyComponent = "SettingsList",
+                            .bodyComponent = "SettingsHub",
                             .strip = {"UTILITY", {}}});
-    screens.add(utility::page("utility.channelMapIn", "CHANNEL MAPPING (MIDI IN)", "CHANNEL MAPPING"));
-    screens.add(utility::page("utility.channelMapOut", "CHANNEL MAPPING (MIDI OUT)", "CHANNEL MAPPING"));
-    screens.add(utility::page("utility.midiPorts", "MIDI PORTS", "MIDI PORTS"));
-    screens.add(utility::page("utility.audioDevice", "AUDIO DEVICE", "AUDIO DEVICE"));
-    screens.add(utility::page("utility.outputMap", "OUTPUT CHANNEL MAP", "OUTPUT CHANNEL MAP"));
-    screens.add(utility::page("utility.library", "LIBRARY LOCATIONS", "LIBRARY LOCATIONS"));
+    for (const auto& c : utility::kCategories)
+        screens.add(utility::page(c.id, c.title, c.title));
+    screens.add(utility::page("utility.channelMapIn", "CHANNEL MAPPING (MIDI IN)", "CHANNEL MAPPING", "utility.midi"));
+    screens.add(utility::page("utility.channelMapOut", "CHANNEL MAPPING (MIDI OUT)", "CHANNEL MAPPING", "utility.midi"));
+    screens.add(utility::page("utility.midiPorts", "MIDI PORTS", "MIDI PORTS", "utility.midi"));
+    screens.add(utility::page("utility.audioDevice", "AUDIO DEVICE", "AUDIO DEVICE", "utility.audio"));
+    screens.add(utility::page("utility.outputMap", "OUTPUT CHANNEL MAP", "OUTPUT CHANNEL MAP", "utility.audio"));
+    screens.add(utility::page("utility.library", "LIBRARY LOCATIONS", "LIBRARY LOCATIONS", "utility.system"));
 }
 } // namespace gui::screens

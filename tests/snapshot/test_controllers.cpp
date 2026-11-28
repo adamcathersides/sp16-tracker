@@ -45,7 +45,7 @@ sc::KeyboardMapView defaultKeys()
 }
 } // namespace
 
-TEST_CASE("snapshot.controllers: CONTROLLERS is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.controllers: CONTROLLERS is v1's frame below the breadcrumb", "[snapshot]")
 {
     static const sc::ControllersView view {}; // no MIDI input port
     snapshot::ShellFixture fx;
@@ -53,10 +53,10 @@ TEST_CASE("snapshot.controllers: CONTROLLERS is v1's frame pixel for pixel", "[s
     REQUIRE(fx.shell->open("utility.controllers"));
     const auto d = fx.against("utility_controllers");
     INFO("differing " << d.differing << " in [" << d.x0 << "," << d.y0 << " – " << d.x1 << "," << d.y1 << "]");
-    CHECK(d.same());
+    CHECK(d.sameBelowStatusRow()); // the breadcrumb names the UTILITY category
 }
 
-TEST_CASE("snapshot.controllers: KEYBOARD MAP is v1's frame pixel for pixel", "[snapshot]")
+TEST_CASE("snapshot.controllers: KEYBOARD MAP is v1's frame below the breadcrumb", "[snapshot]")
 {
     static const auto view = defaultKeys();
     REQUIRE(view.rows.size() == 65); // v1's default bindings: 65 logical controls
@@ -65,5 +65,5 @@ TEST_CASE("snapshot.controllers: KEYBOARD MAP is v1's frame pixel for pixel", "[
     REQUIRE(fx.shell->open("utility.keyboardMap"));
     const auto d = fx.against("utility_keyboardMap");
     INFO("differing " << d.differing << " in [" << d.x0 << "," << d.y0 << " – " << d.x1 << "," << d.y1 << "]");
-    CHECK(d.same());
+    CHECK(d.sameBelowStatusRow()); // the breadcrumb names the UTILITY category
 }

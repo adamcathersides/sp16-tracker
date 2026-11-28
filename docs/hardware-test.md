@@ -166,7 +166,7 @@ USB port 2, also when the USB port shows up later or is away in storage mode) an
 midi_through=present usb_gadget=midi`. Every 10 s a `MIDI stats in=… sent=… clocks=… late=… dropped=… jitter_p99=…
 tempo=…` line. **HUMAN:** connect a keyboard to MIDI IN (notes → `in=` grows, pads sound on MIDI tracks), a receiver to
 MIDI OUT (the clock: `clocks=` grows while playing, `late=0`; this works even if the official software was left on MIDI
-THRU), then set UTILITY › MACHINE SETTING › MIDI OUT MODE (DIN) to THRU (MIDI IN): what the keyboard plays must now
+THRU), then set UTILITY › MIDI › MIDI OUT MODE (DIN) to THRU (MIDI IN): what the keyboard plays must now
 come out of MIDI OUT unchanged (the socket is switched in hardware ~0.1 s later; SysEx passes too), and back on OUT the
 receiver gets the clock again. Hold a note from a MIDI track while switching OUT → THRU (MIDI IN): it must stop, not
 hang. MIDI OUT MODE (USB) offers OUT / OUT+MIDI IN only; SYNC SOURCE SELECT offers INTERNAL / DIN MIDI / USB MIDI also

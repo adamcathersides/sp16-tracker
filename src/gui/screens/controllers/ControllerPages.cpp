@@ -475,7 +475,7 @@ void registerControllers(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("KeyboardMapPage", &controllers::makeKeyboardMap);
     screens.add(ScreenSpec {.id = "utility.controllers",
                             .title = "CONTROLLERS",
-                            .parent = "utility",
+                            .parent = "utility.midi",
                             .body = BodyTemplate::Full,
                             .contextBar = ContextBarKind::Menu,
                             .rail = {},
@@ -483,7 +483,7 @@ void registerControllers(ScreenRegistry& screens, BodyRegistry& bodies)
                             .strip = {"CONTROLLERS", {}}});
     screens.add(ScreenSpec {.id = "utility.keyboardMap",
                             .title = "KEYBOARD MAP",
-                            .parent = "utility",
+                            .parent = "utility.system",
                             .body = BodyTemplate::Full,
                             .contextBar = ContextBarKind::Menu,
                             .rail = {},

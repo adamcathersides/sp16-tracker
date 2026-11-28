@@ -24,6 +24,9 @@ struct Diff
     long differing = 0;
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1; // bounding box of the differing pixels
     bool same() const noexcept { return differing == 0; }
+    // Same below the status row (y ≥ 40): a UTILITY sub-page, whose breadcrumb now names its category
+    // (UTILITY › MIDI › CHANNEL MAPPING) where v1's frame has UTILITY › CHANNEL MAPPING.
+    bool sameBelowStatusRow() const noexcept { return differing == 0 || y1 < 40; }
 };
 
 // Reads tests/snapshot/v1/<name>.dl into `out` (cleared first). False (with a message) on a missing or bad file.
