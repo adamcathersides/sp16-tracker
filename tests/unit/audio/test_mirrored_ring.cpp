@@ -117,7 +117,9 @@ TEST_CASE("ring: one writer and one reader thread see every frame in order", "[a
                 if (p[i] != static_cast<float>(base + i))
                     bad = true;
             base = w;
-            r.release(base);
+            // The contract: release base minus the history at() keeps before it, so the unread frames never exceed
+            // the contiguous window (capacity - kHistory).
+            r.release(base - std::min<std::uint64_t>(base, MirroredRing::kHistory));
         }
     }
     writer.join();
