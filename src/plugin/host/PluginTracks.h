@@ -9,12 +9,14 @@
 #include "plugin/adapters/PluginInstrument.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/Instance.h"
+#include "plugin/host/PluginRef.h"
 
 #include "base/Limits.h"
 #include "base/Result.h"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -22,6 +24,14 @@
 namespace engine::bridge
 {
 class EngineBridge;
+}
+namespace plugin::clap
+{
+class StateStore;
+}
+namespace plugin::scan
+{
+class Scanner;
 }
 
 namespace plugin::host
@@ -41,7 +51,16 @@ public:
     // scene is in the window. Replaces what the slot held.
     base::Result<void> mount(int scene, int track, const std::string& path, const std::string& pluginId,
                              std::span<const std::byte> state = {});
+    // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (a missing or damaged
+    // state file mounts the plug-in with its defaults and sets lastError()).
+    base::Result<void> mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,
+                             const clap::StateStore& store);
     void unmount(int scene, int track);
+    // What the project stores for the slot (stateFile: the state saveDirty() last wrote, empty = defaults).
+    std::optional<PluginRef> ref(int scene, int track) const;
+    // Autosave: writes the states changed since they were last written (live plug-ins that marked themselves dirty
+    // or were edited, slots taken down since) into `store`. The number written; the first failure stops it.
+    base::Result<int> saveDirty(const clap::StateStore& store);
     // The engine's current scene and the queued one (−1 = none).
     void setScenes(int current, int queued);
     // The UI frame: instance pumps, the steps of taking slots down, the bridge's collect.
@@ -62,6 +81,9 @@ private:
         Phase phase = Phase::Empty;
         std::string path, pluginId;
         std::vector<std::byte> state;
+        std::string stateFile, presetRef; // the project's reference (PluginRef)
+        bool bypass = false;
+        bool stateUnsaved = false;        // `state` is newer than stateFile
         adapters::PluginInstrument* node = nullptr;
         bool unmountWhenDown = false;
         bool ringOut = true;          // a scene leaving the window: wait for its voices; an unmount: not

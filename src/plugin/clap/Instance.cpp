@@ -494,6 +494,7 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
             v = std::round(v);
         values_[it->second] = v;
         ++paramsSerial_;
+        dirty_.store(true, std::memory_order_release); // the plug-in's state changes with it
     }
     if (! activated_)
     {

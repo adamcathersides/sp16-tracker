@@ -1,5 +1,8 @@
 #include "plugin/host/PluginTracks.h"
 
+#include "plugin/clap/StateFiles.h"
+#include "plugin/scan/Scanner.h"
+
 #include "base/Log.h"
 #include "engine/bridge/EngineBridge.h"
 
@@ -76,11 +79,91 @@ base::Result<void> PluginTracks::mount(int scene, int track, const std::string& 
     s.path = path;
     s.pluginId = pluginId;
     s.state.assign(state.begin(), state.end());
+    s.stateFile.clear();
+    s.presetRef.clear();
+    s.bypass = false;
+    s.stateUnsaved = ! s.state.empty();
     if (s.phase == Phase::Empty)
         s.phase = Phase::Stored;
     if (s.phase == Phase::Stored && wanted(scene))
         bringUp(scene, track);
     return {};
+}
+
+base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,
+                                       const clap::StateStore& store)
+{
+    auto path = resolveBinary(ref, scanner);
+    if (! path)
+        return path.error();
+    std::vector<std::byte> state;
+    std::string stateError;
+    if (! ref.stateFile.empty())
+    {
+        if (auto st = store.get(ref.stateFile); st)
+            state = std::move(st.value());
+        else
+            stateError = st.error().message;
+    }
+    if (auto r = mount(scene, track, path.value(), ref.pluginId, state); ! r)
+        return r;
+    Slot& s = at(scene, track);
+    s.presetRef = ref.presetRef;
+    s.bypass = ref.bypass;
+    if (stateError.empty())
+    {
+        s.stateFile = ref.stateFile;
+        s.stateUnsaved = false; // what the store holds
+    }
+    else
+    {
+        lastError_ = stateError;
+        APP_LOG_WARN(kTag, "%d/%d %s: %s (%s): defaults", scene, track, ref.pluginId.c_str(), stateError.c_str(),
+                     ref.stateFile.c_str());
+    }
+    return {};
+}
+
+std::optional<PluginRef> PluginTracks::ref(int scene, int track) const
+{
+    if (! mounted(scene, track))
+        return std::nullopt;
+    const Slot& s = at(scene, track);
+    PluginRef r;
+    r.pluginId = s.pluginId;
+    r.pathHint = s.path;
+    r.presetRef = s.presetRef;
+    r.stateFile = s.stateFile;
+    r.bypass = s.bypass;
+    return r;
+}
+
+base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store)
+{
+    int written = 0;
+    for (int sc = 0; sc < base::kScenes; ++sc)
+        for (int t = 0; t < base::kTracks; ++t)
+        {
+            if (! mounted(sc, t))
+                continue;
+            Slot& s = at(sc, t);
+            if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
+                if (auto st = s.node->instance().saveState(); st)
+                {
+                    s.state = std::move(st.value());
+                    s.node->instance().clearDirty();
+                    s.stateUnsaved = true;
+                }
+            if (! s.stateUnsaved || s.state.empty())
+                continue;
+            auto id = store.put(s.state);
+            if (! id)
+                return id.error();
+            s.stateFile = id.value();
+            s.stateUnsaved = false;
+            ++written;
+        }
+    return written;
 }
 
 void PluginTracks::unmount(int scene, int track)
@@ -160,7 +243,10 @@ void PluginTracks::beginDown(int scene, int track, bool ringOut)
     // The state now, while the instance is whole (a plug-in may stop answering once detached).
     if (s.node->instance().stateDirty() || s.state.empty())
         if (auto st = s.node->instance().saveState(); st)
+        {
             s.state = std::move(st.value());
+            s.stateUnsaved = true;
+        }
     s.phase = Phase::Detaching;
     s.ringOut = ringOut;
     s.downTimed = false;

@@ -1,18 +1,27 @@
 // The PLUGIN tracks of a project in the engine (plugin/host/PluginTracks): only the current and the queued scene's
 // plug-ins are live instances; a scene switch lets the outgoing plug-in ring out, then it is taken down to stored
-// state; stored state comes back when its scene is queued; unmount and replace.
+// state; stored state comes back when its scene is queued; unmount and replace. A project's reference: the binary
+// found by the scanner, the state in the bundle's state store, autosave of the changed states only.
 #include "PluginTestUtil.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
+#include "plugin/clap/StateFiles.h"
 #include "plugin/host/PluginTracks.h"
+#include "plugin/scan/Scanner.h"
+
+#include "base/os/Paths.h"
+#include "base/os/Process.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <vector>
 
 using plugin::clap::DsoRegistry;
 using plugin::clap::Instance;
 using plugin::clap::Role;
+using plugin::host::PluginRef;
 using plugin::host::PluginTracks;
 
 namespace
@@ -188,4 +197,101 @@ TEST_CASE("plugin tracks: only the current and queued scenes are live; switches 
         rig.block();
     rig.bridge->collect();
     CHECK(fx.wrongThread == 0);
+}
+
+TEST_CASE("plugin tracks: a project's reference resolves through the scanner; autosave writes changed states",
+          "[plugin][engine][state]")
+{
+    namespace fs = std::filesystem;
+    const std::string dir = base::os::tempDirectory() + "/clap-tracks-ref-" + std::to_string(base::os::processId());
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    plugin::scan::ScanOptions o;
+    o.probeExe = CLAP_PROBE_TOOL;
+    o.workDir = dir;
+    plugin::scan::Scanner scanner(o);
+    const std::string synth = fs::weakly_canonical(plugintest::behaviourFixture()).string();
+    scanner.scan(synth);
+    const plugin::clap::StateStore store(dir + "/states");
+
+    // The binary: the hint when it holds the plug-in, else wherever the scanner found it; a clear reason otherwise.
+    PluginRef ref;
+    ref.pluginId = "test.synth.clap";
+    ref.pathHint = "/moved/away/plugins.clap";
+    auto bin = plugin::host::resolveBinary(ref, scanner);
+    REQUIRE(bin);
+    CHECK(bin.value() == synth);
+    PluginRef missing;
+    missing.pluginId = "no.such.plugin";
+    auto none = plugin::host::resolveBinary(missing, scanner);
+    REQUIRE_FALSE(none);
+    CHECK(none.error().message == "The plug-in is not installed");
+    CHECK_FALSE(plugin::host::resolveBinary(PluginRef {}, scanner));
+
+    DsoRegistry reg;
+    EngineRig rig;
+    std::uint32_t now = 0;
+    {
+        PluginTracks tracks(reg, *rig.bridge, 44100.0);
+        ref.bypass = true;
+        ref.presetRef = "factory:Lead";
+        REQUIRE(tracks.mount(0, kTrack, ref, scanner, store));
+        auto back = tracks.ref(0, kTrack);
+        REQUIRE(back);
+        CHECK(back->pathHint == synth); // the resolved binary is the next hint
+        CHECK(back->bypass);
+        CHECK(back->presetRef == "factory:Lead");
+        CHECK(back->stateFile.empty()); // defaults
+        CHECK_FALSE(tracks.ref(3, kTrack));
+        auto written = tracks.saveDirty(store);
+        REQUIRE(written);
+        CHECK(written.value() == 0); // nothing changed yet
+
+        // An edit dirties the state: autosave writes it once.
+        REQUIRE(tracks.node(0, kTrack)->instance().setValue(1, 0.5));
+        rig.block();
+        written = tracks.saveDirty(store);
+        REQUIRE(written);
+        CHECK(written.value() == 1);
+        const std::string saved = tracks.ref(0, kTrack)->stateFile;
+        CHECK(saved.rfind("sha256:", 0) == 0);
+        written = tracks.saveDirty(store);
+        REQUIRE(written);
+        CHECK(written.value() == 0);
+
+        // The saved reference mounts the same sound elsewhere (scene 1, queued, then current).
+        PluginRef copy = *tracks.ref(0, kTrack);
+        REQUIRE(tracks.mount(1, kTrack, copy, scanner, store));
+        CHECK(tracks.ref(1, kTrack)->stateFile == saved);
+        tracks.setScenes(0, 1);
+        rig.block();
+        rig.switchTo(1);
+        tracks.setScenes(1, -1);
+        rig.note(127);
+        rig.block();
+        CHECK(rig.block() == Catch::Approx(0.25f)); // gain 0.5
+        for (int k = 0; k < 40 && tracks.busy(); ++k)
+        {
+            rig.block();
+            tracks.idle(now += 10);
+        }
+        // Scene 0 was taken down with its state already in the store: nothing new to write.
+        written = tracks.saveDirty(store);
+        REQUIRE(written);
+        CHECK(written.value() == 0);
+
+        // A damaged state file mounts the plug-in with its defaults and says why.
+        {
+            std::ofstream f(store.pathOf(saved), std::ios::binary | std::ios::app);
+            f << "x";
+        }
+        REQUIRE(tracks.mount(5, kTrack, copy, scanner, store));
+        CHECK(tracks.lastError() == "The plug-in state is damaged");
+        CHECK(tracks.ref(5, kTrack)->stateFile.empty());
+    }
+    for (int k = 0; k < 4; ++k)
+        rig.block();
+    rig.bridge->collect();
+    std::error_code ec;
+    fs::remove_all(dir, ec);
 }
