@@ -4,9 +4,13 @@
 // linked capture's overrun stops the whole group, seen on a unit) run beside it non-blocking, one 44.1 kHz domain.
 // The capture is kept one period behind, never more than two (snd_pcm_forward).
 //
-// Logical channels (CodecMap.h): outputs MAIN L/R, OUT 3…8, PHONES L/R; inputs LINE IN L/R (when asked for). Fixed
-// −6 dB on the DAC pairs and PHONES by default (F111), main_gain / phones_gain override. The analog filter loop's
-// controls are analogLoop() (AnalogLoop.h); its send/return stream (hw:ak4452audio,1) is not opened yet.
+// The analog filter's insert loop is the AK4452,1 pair: FILTER SEND playback and FILTER RETURN capture, both
+// non-blocking and unlinked like PHONES and LINE IN (v1: the loop PCM takes its clocks from the AK4452,0 streams).
+//
+// Logical channels (CodecMap.h): outputs MAIN L/R, OUT 3…8, PHONES L/R, FILTER SEND L/R; inputs LINE IN L/R, FILTER
+// RETURN L/R. A request for fewer channels (AudioRequest: −1 = all, 0 = none) leaves the later streams closed. Fixed
+// −6 dB on the DAC pairs and PHONES by default (F111), main_gain / phones_gain override; the send is at unity. The
+// filter board's controls are analogLoop() (AnalogLoop.h).
 #pragma once
 
 #include "base/os/Thread.h"
@@ -29,6 +33,7 @@ struct CodecOptions
     std::string mainPcm = boards::kMainPcm;
     std::string phonesPcm = boards::kPhonesPcm; // "" = no PHONES stream
     std::string lineInPcm = boards::kPhonesPcm; // "" = no LINE IN capture
+    std::string loopPcm = boards::kLoopPcm;     // "" = no FILTER SEND / RETURN streams
     boards::TdmMap map = boards::kTdmMap;
     float mainGain = 0.5f, phonesGain = 0.5f;
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
@@ -59,8 +64,8 @@ private:
     CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map);
     void run() noexcept;
     bool writeMain() noexcept;
-    void writePhones() noexcept;
-    void readLineIn() noexcept;
+    void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
+    void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput) noexcept;
     void prefill() noexcept;
 
     hal::AudioDeviceInfo info_;
@@ -68,10 +73,10 @@ private:
     const base::threads::ThreadMap& map_;
     hal::AudioFormat format_;
     std::vector<hal::ChannelInfo> inputNames_, outputNames_;
-    std::unique_ptr<Pcm> main_, phones_, lineIn_;
+    std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
     std::vector<std::int16_t> tdm_;
-    std::vector<std::int32_t> phonesBytes_, lineBytes_;
+    std::vector<std::int32_t> phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     shared::PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;

@@ -2,7 +2,8 @@
 // audio interface on the USB-A port ("alsa:hw:CARD=<id>,DEV=0", as master or as a bridged secondary, through the
 // shared ALSA PCM device), and the software devices (null, file, offline). Hot-plug: the kernel's sound uevents.
 //
-// Settings: main_pcm / phones_pcm / line_in_pcm (none = off), audio_map=<port>:<L>/<R>,…, main_gain, phones_gain,
+// Settings: main_pcm / phones_pcm / line_in_pcm / filter_loop (the send/return PCM; none = off),
+// audio_map=<port>:<L>/<R>,…, main_gain, phones_gain,
 // filter_board=0 (no GPIO / DAC writes).
 #pragma once
 
