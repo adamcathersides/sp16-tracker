@@ -338,7 +338,8 @@ int run(hal::PlatformSettings settings)
         PluginHost::Options o;
         o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
         // <shared>/Plugins first (named after no app: on the unit the stick's root under the boot menu, else
-        // /root/data; the desktop's data folder), then the CLAP paths.
+        // /root/data; the desktop's data folder), then the CLAP paths. User presets: <shared>/Presets/Plugins (the
+        // same standard, created when the first one is saved).
         if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
         {
             const auto folder = std::filesystem::path(root) / "Plugins";
@@ -346,6 +347,7 @@ int run(hal::PlatformSettings settings)
             std::filesystem::create_directories(folder, ec);
             o.installFolder = folder.string();
             o.searchPaths.insert(o.searchPaths.begin(), o.installFolder);
+            o.presetsFolder = (std::filesystem::path(root) / "Presets" / "Plugins").string();
         }
         if (! settingsFile.empty())
             o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();

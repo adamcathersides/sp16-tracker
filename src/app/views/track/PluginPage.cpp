@@ -7,9 +7,14 @@
 // part holds a reference to the instance it follows (PluginInstrument::retain), so its controls and canvas never
 // outlive it, and lets go when the slot's instance changes (another track or scene, SELECT PLUGIN, a restart of the
 // slot, the scene leaving the engine's window). Message thread.
+//
+// PRESETS: the view "plugin.presets" (gui/screens/plugin/PluginPresets.h) is a source over app/PluginPresets for the
+// selected track's plug-in in the current scene; a list binds what follows (a load, a save) to the plug-in it listed.
 #include "app/PluginHost.h"
+#include "app/PluginPresets.h"
 #include "app/views/track/TrackShared.h"
 
+#include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"
 #include "model/Project.h"
 #include "plugin/clap/PluginScreen.h"
@@ -270,10 +275,35 @@ struct Page
         return used;
     }
 };
+
+// The PRESETS source of the selected track's instrument (PluginHost::presetSlot), made with the host.
+struct Presets
+{
+    explicit Presets(Shared& s) : sh(s) {}
+    Shared& sh;
+    std::unique_ptr<PresetSource> source;
+    gui::screens::PluginPresetsView view;
+
+    const gui::screens::PluginPresetsView* fill()
+    {
+        auto* host = sh.ctx.plugins;
+        if (host == nullptr)
+            return nullptr;
+        if (source == nullptr)
+        {
+            source = std::make_unique<PresetSource>(host->presets(),
+                                                    [this, host] { return host->presetSlot(sh.scene(), sh.track()); });
+            view.source = source.get();
+        }
+        return &view;
+    }
+};
 } // namespace
 
 void registerPluginPage(UiRouter& r, Shared& sh)
 {
+    auto presets = std::make_shared<Presets>(sh);
+    r.addView("plugin.presets", [presets] { return static_cast<const void*>(presets->fill()); });
     auto part = std::make_shared<Page>(sh);
     r.addView("plugin.page", [part] { return static_cast<const void*>(part->fill()); });
     r.addFrame([part](double nowMs) { part->frame(nowMs); });

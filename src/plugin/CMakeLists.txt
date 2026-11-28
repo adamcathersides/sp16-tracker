@@ -13,6 +13,7 @@ app_module(plugin
         clap/RemoteControls.cpp
         clap/ScreenExt.cpp
         clap/StateFiles.cpp
+        clap/UserPresets.cpp
         scan/ElfCheck.cpp
         scan/Probe.cpp
         scan/ScanTool.cpp

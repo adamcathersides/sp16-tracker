@@ -5,11 +5,12 @@
 //     {16, 152} lpx); a touch that starts inside it, the rotary and its push go to the plug-in. The page opens the
 //     canvas while it is shown (plugin.screen); the app renders it when the plug-in asks and hands over the rectangles
 //     that changed (a DrawList image). Bypassed: the canvas dims under a BYPASSED chip.
-//   - Without: the host's parameter page — the name, the vendor, ‹ PG n/m ›, SELECT PLUGIN and BYPASS (the room left
-//     of SELECT PLUGIN is kept for PRESETS), six cards with the encoders' parameters (SHIFT: slots 7–8 on the first
-//     two when the page has them); the rotary steps the page, a touch on a card turns its parameter by dragging
-//     (UI-123).
-//   - SHIFT + push opens the PLUGIN menu (SELECT PLUGIN, BYPASS) on both pages: over a canvas the only way to them.
+//   - Without: the host's parameter page — the name, the vendor, ‹ PG n/m ›, PRESETS, SELECT PLUGIN and BYPASS, six
+//     cards with the encoders' parameters (SHIFT: slots 7–8 on the first two when the page has them); the rotary steps
+//     the page, a touch on a card turns its parameter by dragging (UI-123). PRESETS opens the plug-in's presets
+//     (popup plugin.presets, PluginPresets.h).
+//   - SHIFT + push opens the PLUGIN menu (SELECT PLUGIN, PRESETS, BYPASS) on both pages: over a canvas the only way
+//     to them.
 //   - The six encoders: PluginKnobs (plugin.turn, through the plug-in's remote-controls pages).
 //   - No plug-in on the track: NO PLUGIN and SELECT PLUGIN; one that does not run: its name, why, SELECT PLUGIN.
 #include "gui/screens/plugin/PluginKnobs.h"
@@ -42,7 +43,7 @@ constexpr RectF kBody {16, L::contentTop, 1248, L::contentH}; // {16, 152, 1248,
 constexpr RectF kPick {490, 404, 300, 64};                    // SELECT PLUGIN of the empty states
 // The parameter page's header row.
 constexpr RectF kPrev {496, 168, 60, 56}, kNext {672, 168, 60, 56};
-constexpr RectF kSelect {912, 168, 184, 56}, kBypass {1108, 168, 136, 56}; // PRESETS: {748, 168, 152, 56}, later
+constexpr RectF kPresets {748, 168, 152, 56}, kSelect {912, 168, 184, 56}, kBypass {1108, 168, 136, 56};
 constexpr float kRuleY = 238;
 constexpr RectF cardRect(int col) noexcept
 {
@@ -151,6 +152,8 @@ public:
             host_->command({"plugin.page", -1, 0, 0});
         else if (contains(hitArea(kNext), x, y))
             host_->command({"plugin.page", 1, 0, 0});
+        else if (contains(kPresets, x, y))
+            host_->open("plugin.presets");
         else if (contains(kSelect, x, y))
             host_->open("plugin.select");
         else if (contains(kBypass, x, y))
@@ -214,18 +217,23 @@ private:
         return true;
     }
 
-    // The PLUGIN menu: SELECT PLUGIN and BYPASS (PRESETS joins them later).
+    // The PLUGIN menu: SELECT PLUGIN, PRESETS and BYPASS.
     void menu()
     {
+        enum : int { kSelectItem, kPresetsItem, kBypassItem };
         ListRequest req;
         req.title = "PLUGIN";
-        req.items.push_back({"SELECT PLUGIN", {}, {}, 0});
-        req.items.push_back({bypassed() ? std::string_view("BYPASS: ON") : std::string_view("BYPASS: OFF"), {}, {}, 1});
+        req.items.push_back({"SELECT PLUGIN", {}, {}, kSelectItem});
+        req.items.push_back({"PRESETS", {}, {}, kPresetsItem});
+        req.items.push_back(
+            {bypassed() ? std::string_view("BYPASS: ON") : std::string_view("BYPASS: OFF"), {}, {}, kBypassItem});
         req.current = -1;
         req.onChoose = [this](int, const ListItem& item)
         {
-            if (item.value == 0)
+            if (item.value == kSelectItem)
                 host_->open("plugin.select");
+            else if (item.value == kPresetsItem)
+                host_->open("plugin.presets");
             else
                 toggleBypass();
         };
@@ -281,6 +289,7 @@ private:
         dl.text(pagerX, 186, Align::Centre, TextStyleId::Label, p.text1, pageText_.view());
         if (! v.pageName.empty())
             dl.text(pagerX, 210, Align::Centre, TextStyleId::Caption, p.text3, v.pageName);
+        Button::draw(dl, ctx, kPresets, {"PRESETS", ButtonStyle::Plain, false, false, false});
         Button::draw(dl, ctx, kSelect, {"SELECT PLUGIN", ButtonStyle::Plain, false, false, false});
         Toggle::draw(dl, ctx, kBypass, {"BYPASS", off, false, false, false, p.warn});
         for (int col = 0; col < base::kKnobs; ++col)

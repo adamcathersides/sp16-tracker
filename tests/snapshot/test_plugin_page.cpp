@@ -1,26 +1,76 @@
 // The PLUGIN page (gui/screens/plugin/PluginPageScreen.cpp) and a PLUGIN track's TRACK MENU in the real shell, over a
-// demo plugin.page view: the host's parameter page (name, vendor, ‹ PG n/m ›, SELECT PLUGIN, BYPASS, six cards; no
-// PRESETS yet), the plug-in's canvas as a DrawList image (also through the screen slide) with touches, the rotary and
-// its push sent to the plug-in, SHIFT + push's PLUGIN menu, the empty state; the six encoders as the plug-in's
-// parameters (SHIFT: slots 7–8) sending plugin.turn; OPEN UI and the PLUGIN card opening the page; BYPASS through the
-// page, the menu and the TRACK MENU's BYPASS mode (the parameter plugin.bypass).
+// demo plugin.page view: the host's parameter page (name, vendor, ‹ PG n/m ›, PRESETS, SELECT PLUGIN, BYPASS, six
+// cards), the plug-in's canvas as a DrawList image (also through the screen slide) with touches, the rotary and its
+// push sent to the plug-in, SHIFT + push's PLUGIN menu, the empty state; the six encoders as the plug-in's parameters
+// (SHIFT: slots 7–8) sending plugin.turn; OPEN UI and the PLUGIN card opening the page; BYPASS through the page, the
+// menu and the TRACK MENU's BYPASS mode (the parameter plugin.bypass); PRESETS (gui/screens/plugin/PluginPresets.cpp)
+// from the page, the menu and the TRACK MENU over a demo plugin.presets source: the list, a load, SAVE PLUGIN PRESET
+// and REPLACE PRESET.
 #include "snapshot/Fixture.h"
 
 #include "gui/popups/PluginSelectView.h"
+#include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"
+#include "gui/widgets/Dialog.h"
 #include "gui/widgets/ListPopup.h"
+#include "gui/widgets/Message.h"
 #include "gui/widgets/ModuleCard.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <vector>
 
 namespace
 {
 using gui::screens::PluginPageView;
+using gui::screens::PluginPresetItem;
 using Kind = hal::ControlEvent::Kind;
+
+// A slot's presets as the app would list them: one user preset, two bundled ones (the second is current).
+struct DemoPresets final : gui::screens::PluginPresetSource
+{
+    std::vector<PluginPresetItem> items {{"My Bass", PluginPresetItem::Kind::User, false},
+                                         {"Init", PluginPresetItem::Kind::Factory, false},
+                                         {"Soft Pad", PluginPresetItem::Kind::Factory, true}};
+    bool running = true;
+    std::uint64_t token = 40;
+    std::set<std::string> names {"My Bass"};
+    std::vector<std::string> calls;
+
+    bool list(std::vector<PluginPresetItem>& out, std::uint64_t& t) override
+    {
+        if (! running)
+            return false;
+        out = items;
+        t = ++token;
+        return true;
+    }
+    std::string validateName(std::string_view n) const override
+    {
+        return n.empty() || n.find('/') != std::string_view::npos ? "Not a preset name" : "";
+    }
+    Saved save(std::uint64_t t, const std::string& name, bool replace, std::string&) override
+    {
+        calls.push_back("save " + name + (replace ? " replace " : " ") + std::to_string(t));
+        if (! replace && names.count(name) != 0)
+            return Saved::Exists;
+        names.insert(name);
+        return Saved::Done;
+    }
+    bool load(std::uint64_t t, std::size_t index, std::string& message) override
+    {
+        calls.push_back("load " + std::to_string(index) + " " + std::to_string(t));
+        if (items[index].name == "Init")
+        {
+            message = "The plug-in could not load the preset";
+            return false;
+        }
+        return true;
+    }
+};
 
 struct PageFixture
 {
@@ -37,6 +87,8 @@ struct PageFixture
     PluginPageView page;
     std::vector<gui::popups::PluginChoice> choices {{"org.acme.bass", "Bass Station", "Acme"}};
     gui::popups::PluginSelectView select;
+    DemoPresets presets;
+    gui::screens::PluginPresetsView presetsView {&presets};
     std::vector<std::uint32_t> pixels = std::vector<std::uint32_t>(780u * 285u, 0xFF2040C0u);
 
     PageFixture()
@@ -82,6 +134,7 @@ struct PageFixture
         select.currentName = "Bass Station";
         views["plugin.page"] = &page;
         views["plugin.select"] = &select;
+        views["plugin.presets"] = &presetsView;
         settle();
     }
     ~PageFixture() { shell.reset(); }
@@ -160,13 +213,12 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     fx.settle();
     CHECK(fx.shell->current().id == "track.plugin");
     CHECK(std::find(fx.sent.begin(), fx.sent.end(), "plugin.screen 1 0 0") != fx.sent.end());
-    for (const char* t : {"Bass Station", "Acme", "PG 1/2", "Main", "SELECT PLUGIN", "BYPASS", "Cutoff", "1.2 kHz",
-                          "Volume", "-6 dB", "--"})
+    for (const char* t : {"Bass Station", "Acme", "PG 1/2", "Main", "PRESETS", "SELECT PLUGIN", "BYPASS", "Cutoff",
+                          "1.2 kHz", "Volume", "-6 dB", "--"})
     {
         INFO(t);
         CHECK(fx.drew(t));
     }
-    CHECK_FALSE(fx.drew("PRESETS")); // later: its room is kept
     CHECK(fx.image() == nullptr);
 
     // The strip: the plug-in's names and texts, an empty slot as an empty column, the page's name as its tab.
@@ -274,14 +326,25 @@ TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the p
     ++fx.page.screen.serial;
     CHECK(fx.shell->dirty(fx.now + 1));
 
-    // SHIFT + push: SELECT PLUGIN and BYPASS.
+    // SHIFT + push: SELECT PLUGIN, PRESETS and BYPASS.
     fx.send(hal::Control::Shift, Kind::Press);
     fx.send(hal::Control::SelectorPush, Kind::Press);
     fx.send(hal::Control::Shift, Kind::Release);
     REQUIRE(fx.list() != nullptr);
     CHECK(fx.drew("SELECT PLUGIN"));
+    CHECK(fx.drew("PRESETS"));
     CHECK(fx.drew("BYPASS: OFF"));
     fx.send(hal::Control::Selector, Kind::Turn, 1);
+    fx.send(hal::Control::SelectorPush, Kind::Press); // PRESETS: the plug-in's presets
+    REQUIRE(fx.list() != nullptr);
+    CHECK(fx.drew("SAVE PRESET\xE2\x80\xA6"));
+    CHECK(fx.drew("Soft Pad"));
+    fx.send(hal::Control::Back, Kind::Press);
+    REQUIRE(fx.shell->popupDepth() == 0);
+    fx.send(hal::Control::Shift, Kind::Press);
+    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(hal::Control::Shift, Kind::Release);
+    fx.send(hal::Control::Selector, Kind::Turn, 2);
     fx.send(hal::Control::SelectorPush, Kind::Press);
     CHECK(fx.value("plugin.bypass") == 1.0f);
     CHECK(fx.shell->popupDepth() == 0);
@@ -331,7 +394,16 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     CHECK(fx.drew("OPEN UI"));
     CHECK(fx.drew("SELECT PLUGIN"));
     CHECK(fx.drew("PLUGIN : Bass Station"));
-    CHECK_FALSE(fx.drew("PRESETS"));
+    CHECK(fx.drew("PRESETS"));
+
+    // PRESETS (the second header action) lists the plug-in's presets.
+    fx.tap(752 + 80, 168 + 36);
+    REQUIRE(fx.list() != nullptr);
+    CHECK(fx.drew("SAVE PRESET\xE2\x80\xA6"));
+    CHECK(fx.drew("My Bass"));
+    fx.send(hal::Control::Back, Kind::Press);
+    REQUIRE(fx.shell->popupDepth() == 0);
+    REQUIRE(fx.shell->current().id == "track.menu");
 
     // The PLUGIN card: the first tap binds the plug-in's encoders, the second opens its page.
     const auto card = gui::ModuleCard::rect(0);
@@ -373,4 +445,89 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     fx.tap(1088 + 80, 168 + 36);
     CHECK(fx.shell->current().id == "track.menu");
     CHECK(fx.list() != nullptr);
+}
+
+TEST_CASE("plugin page: PRESETS lists SAVE PRESET, USER and FACTORY; a choice loads; a new name saves, an existing one "
+          "asks REPLACE PRESET",
+          "[snapshot][plugin][presets]")
+{
+    PageFixture fx;
+    REQUIRE(fx.shell->open("track.plugin"));
+    fx.settle();
+    fx.tap(748 + 76, 168 + 28); // PRESETS
+    auto* list = fx.list();
+    REQUIRE(list != nullptr);
+    for (const char* t : {"PRESETS", "SAVE PRESET\xE2\x80\xA6", "USER", "My Bass", "FACTORY", "Init", "Soft Pad"})
+    {
+        INFO(t);
+        CHECK(fx.drew(t));
+    }
+    CHECK(list->focusedItem() == 3); // the current preset (SAVE PRESET…, My Bass, Init, Soft Pad)
+    fx.send(hal::Control::SelectorPush, Kind::Press);
+    REQUIRE(fx.presets.calls.size() == 1);
+    CHECK(fx.presets.calls.back() == "load 2 41");
+    CHECK(fx.shell->popupDepth() == 0);
+    CHECK(fx.drew("Soft Pad")); // the toast
+
+    // A preset that does not load says why.
+    fx.tap(748 + 76, 168 + 28);
+    REQUIRE(fx.list() != nullptr);
+    fx.send(hal::Control::Selector, Kind::Turn, -1);
+    fx.send(hal::Control::SelectorPush, Kind::Press);
+    CHECK(fx.presets.calls.back() == "load 1 42");
+    CHECK(fx.drew("The plug-in could not load the preset"));
+
+    // SAVE PRESET…: the name dialog; a new name is saved for the plug-in the list was made for.
+    fx.tap(748 + 76, 168 + 28);
+    REQUIRE(fx.list() != nullptr);
+    fx.send(hal::Control::Selector, Kind::Turn, -3);
+    fx.send(hal::Control::SelectorPush, Kind::Press);
+    auto* dialog = dynamic_cast<gui::Dialog*>(fx.shell->topPopup());
+    REQUIRE(dialog != nullptr);
+    fx.settle();
+    CHECK(fx.drew("SAVE PLUGIN PRESET"));
+    CHECK(fx.drew("Available in all projects on this drive"));
+    fx.shell->typeText("Lead/");
+    CHECK_FALSE(dialog->valid()); // the source's name rule
+    fx.shell->textKey(gui::TextKey::Backspace);
+    fx.shell->textKey(gui::TextKey::Return);
+    CHECK(fx.presets.calls.back() == "save Lead 43");
+    fx.settle();
+    CHECK(fx.drew("Saved Lead"));
+
+    // An existing name: REPLACE PRESET, CANCEL by default; REPLACE saves over it.
+    for (int replace = 0; replace < 2; ++replace)
+    {
+        fx.tap(748 + 76, 168 + 28);
+        fx.send(hal::Control::Selector, Kind::Turn, -3);
+        fx.send(hal::Control::SelectorPush, Kind::Press);
+        REQUIRE(dynamic_cast<gui::Dialog*>(fx.shell->topPopup()) != nullptr);
+        fx.shell->typeText("My Bass");
+        fx.shell->textKey(gui::TextKey::Return);
+        auto* confirm = dynamic_cast<gui::Message*>(fx.shell->topPopup());
+        REQUIRE(confirm != nullptr);
+        fx.settle();
+        CHECK(fx.drew("REPLACE PRESET"));
+        CHECK(fx.drew("Replace My Bass on the data drive?"));
+        CHECK(confirm->focusedButton() == 0);
+        if (replace == 0)
+        {
+            fx.send(hal::Control::SelectorPush, Kind::Press); // CANCEL
+            CHECK(fx.presets.calls.back() == "save My Bass " + std::to_string(44));
+        }
+        else
+        {
+            confirm->press(1);
+            fx.settle();
+            CHECK(fx.presets.calls.back() == "save My Bass replace 45");
+            CHECK(fx.drew("Saved My Bass"));
+        }
+        CHECK(fx.shell->popupDepth() == 0);
+    }
+
+    // No plug-in running in the slot: nothing to list.
+    fx.presets.running = false;
+    fx.tap(748 + 76, 168 + 28);
+    REQUIRE(fx.list() != nullptr);
+    CHECK(fx.drew("NO PLUGIN LOADED"));
 }

@@ -2,9 +2,7 @@
 // sync the folder; base/os):
 //   StateStore   project state blobs named by their content (sha256 hex + ".clapstate"): the project keeps only the
 //                content id, identical states are stored once, and a blob is verified against its id on read.
-//   UserPresets  named user presets of one plug-in: a small header (magic, version, plug-in id) and the plug-in's
-//                state; a preset of another plug-in is refused on load.
-// Main thread (or a file worker); never real-time.
+// (User presets: UserPresets.h.) Main thread (or a file worker); never real-time.
 #pragma once
 
 #include "plugin/clap/Instance.h"
@@ -34,23 +32,5 @@ public:
 
 private:
     std::string dir_;
-};
-
-class UserPresets
-{
-public:
-    static constexpr const char* kExtension = ".sp16preset";
-    static constexpr std::size_t kMaxName = 64;
-
-    UserPresets(std::string dir, std::string pluginId) : dir_(std::move(dir)), pluginId_(std::move(pluginId)) {}
-    // `name` is shown as typed; the file name is a safe form of it. Overwrites a preset of the same name.
-    base::Result<std::string> save(Instance& instance, const std::string& name) const;
-    base::Result<void> load(Instance& instance, const std::string& name) const;
-    base::Result<void> remove(const std::string& name) const;
-    std::vector<std::string> list() const; // the names, sorted
-    std::string pathOf(const std::string& name) const;
-
-private:
-    std::string dir_, pluginId_;
 };
 } // namespace plugin::clap

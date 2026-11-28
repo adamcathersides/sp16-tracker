@@ -1,6 +1,7 @@
 #include "app/PluginHost.h"
 
 #include "base/Log.h"
+#include "base/Sha256.h"
 #include "domain/FxEdits.h"
 #include "domain/PluginState.h"
 #include "edit/CommandBus.h"
@@ -29,7 +30,7 @@ std::unique_ptr<plugin::scan::Scanner> runScan(const plugin::scan::ScanOptions& 
 PluginHost::PluginHost(plugin::clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
                        edit::CommandBus& bus, BundleDir bundle, Options options)
     : bus_(bus), bundle_(std::move(bundle)), opt_(std::move(options)), tracks_(registry, bridge, sampleRate),
-      fx_(registry, bridge, sampleRate)
+      presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate)
 {
 }
 
@@ -107,7 +108,14 @@ void PluginHost::reconcile()
                 }
                 continue;
             }
-            if (m.id == track.plugin.id && m.state == track.plugin.state && (! m.failed || m.scan == scanGeneration_))
+            const bool same =
+                m.id == track.plugin.id && m.state == track.plugin.state && (! m.failed || m.scan == scanGeneration_);
+            if (same && ! m.failed && m.preset != track.plugin.preset && ! track.plugin.state.empty())
+            {
+                tracks_.setPresetRef(s, t, track.plugin.preset); // the preset reference alone: the state is the sound
+                m.preset = track.plugin.preset;
+            }
+            if (same && (m.failed || m.preset == track.plugin.preset)) // (else: no state, so its preset is the sound)
             {
                 if (! m.failed && m.bypass != track.plugin.bypass) // BYPASS alone: the live plug-in stays
                 {
@@ -123,9 +131,21 @@ void PluginHost::reconcile()
             plugin::host::PluginRef ref;
             ref.pluginId = track.plugin.id;
             ref.stateFile = track.plugin.state;
+            ref.presetRef = track.plugin.preset;
             ref.bypass = track.plugin.bypass;
-            auto r = tracks_.mount(s, t, ref, *scanner_, store);
-            m = {track.plugin.id, track.plugin.state, ! r, scanGeneration_, track.plugin.bypass};
+            const std::vector<std::byte>* held = nullptr;
+            if (const auto h = held_.find(track.plugin.state); h != held_.end())
+            {
+                std::error_code ec;
+                if (! dir.empty())
+                    std::filesystem::create_directories(dir, ec);
+                if (! dir.empty() && store.put(h->second))
+                    held_.erase(h); // there is a store now
+                else
+                    held = &h->second;
+            }
+            auto r = tracks_.mount(s, t, ref, *scanner_, store, held);
+            m = {track.plugin.id, track.plugin.state, ! r, scanGeneration_, track.plugin.bypass, track.plugin.preset};
             if (! r)
             {
                 tracks_.unmount(s, t);
@@ -227,6 +247,8 @@ int PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     const plugin::clap::StateStore store(dir.string());
+    for (auto h = held_.begin(); h != held_.end();) // the states preset loads named before there was a store
+        h = store.put(h->second) ? held_.erase(h) : std::next(h);
     auto written = tracks_.saveDirty(store, settle);
     if (! written)
     {
@@ -285,6 +307,85 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
             }
         }
     return written;
+}
+
+// ---- PRESETS ----
+class PluginHost::TrackSlot final : public PresetSlot
+{
+public:
+    TrackSlot(PluginHost& host, int scene, int track) : host_(host), scene_(scene), track_(track) {}
+    plugin::clap::Instance* instance() override
+    {
+        auto& t = host_.tracks_;
+        auto* node = t.live(scene_, track_) ? t.node(scene_, track_) : nullptr;
+        return node != nullptr ? &node->instance() : nullptr;
+    }
+    std::string presetRef() const override
+    {
+        return host_.bus_.project()
+            .scenes[static_cast<std::size_t>(scene_)]
+            .tracks[static_cast<std::size_t>(track_)]
+            .plugin.preset;
+    }
+    base::Result<void> commit(std::vector<std::byte> before, std::unique_ptr<plugin::clap::Instance> fresh,
+                              std::vector<std::byte> after, std::string ref, std::string_view label) override
+    {
+        return host_.commitPreset(scene_, track_, std::move(before), std::move(fresh), std::move(after), std::move(ref),
+                                  label);
+    }
+
+private:
+    PluginHost& host_;
+    int scene_, track_;
+};
+
+std::unique_ptr<PresetSlot> PluginHost::presetSlot(int scene, int track)
+{
+    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks || ! tracks_.live(scene, track))
+        return nullptr;
+    return std::make_unique<TrackSlot>(*this, scene, track);
+}
+
+std::string PluginHost::keep(const std::vector<std::byte>& state)
+{
+    if (state.empty())
+        return {};
+    const std::string id = base::Sha256::contentId(state);
+    if (const auto dir = storeDir(); ! dir.empty())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        auto put = plugin::clap::StateStore(dir.string()).put(state);
+        if (put)
+            return id;
+        APP_LOG_WARN("plugin", "preset state: %s (kept in memory)", put.error().message.c_str());
+    }
+    held_.emplace(id, state);
+    return id;
+}
+
+base::Result<void> PluginHost::commitPreset(int scene, int track, std::vector<std::byte> before,
+                                            std::unique_ptr<plugin::clap::Instance> fresh, std::vector<std::byte> after,
+                                            std::string ref, std::string_view label)
+{
+    using R = base::Result<void>;
+    auto& m = mounted_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(track)];
+    const auto& plugin =
+        bus_.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;
+    if (m.id.empty() || m.failed || plugin.id != m.id || ! tracks_.live(scene, track) || fresh == nullptr ||
+        fresh->info().id != m.id)
+        return R::failure("The plug-in changed");
+    const std::string beforeId = keep(before), afterId = keep(after);
+    // The state from before, recorded first (no undo step): the preset's undo step brings it back.
+    if (! beforeId.empty())
+        domain::plugins::recordPluginState(bus_, scene, track, beforeId);
+    const std::string stored = ! afterId.empty() && held_.count(afterId) == 0 ? afterId : std::string {};
+    if (auto r = tracks_.replace(scene, track, std::move(fresh), std::move(after), stored, ref); ! r)
+        return r;
+    m.state = afterId; // the slot holds it now: the change below does not mount it again
+    m.preset = ref;
+    domain::plugins::setTrackPreset(bus_, scene, track, afterId, ref, label);
+    return {};
 }
 
 void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)

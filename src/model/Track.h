@@ -170,6 +170,9 @@ struct PluginInstrument // PLUGIN tracks (plan §10.2)
     std::string name {};  // shown while the plugin is missing
     std::string state {}; // file of the saved state in the bundle's plugins/ ("" = default state)
     bool bypass = false;  // BYPASS: the instrument is not processed and stays silent (its notes are released)
+    // The bundled preset the state was loaded from (plugin/clap/Presets.h presetRef: "plugin:<key>",
+    // "file:<location>#<key>"; "" = none, a user preset or INIT). A plug-in without a state loads it when mounted.
+    std::string preset {};
     Unknown unknown {};
     friend bool operator== (const PluginInstrument&, const PluginInstrument&) = default;
 };

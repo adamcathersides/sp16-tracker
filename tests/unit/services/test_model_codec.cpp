@@ -216,3 +216,25 @@ TEST_CASE("model codec: a PLUGIN track's BYPASS is written as plugin field 4 and
     fromCbor(off, older, report);
     CHECK_FALSE(older.plugin.bypass);
 }
+
+TEST_CASE("model codec: a PLUGIN track's preset reference is plugin field 5; none is left out",
+          "[services][codec][plugin]")
+{
+    model::Track t;
+    t.type = model::TrackType::Plugin;
+    t.plugin.id = "org.example.synth";
+    t.plugin.state = "sha256:abc";
+    t.plugin.preset = "plugin:pad";
+    const auto v = toCbor(t);
+    const auto* plugin = v.find(26); // Track::plugin
+    REQUIRE(plugin != nullptr);
+    REQUIRE(plugin->find(5) != nullptr);
+    CHECK(plugin->find(5)->asText() == "plugin:pad");
+    DecodeReport report;
+    model::Track back;
+    fromCbor(v, back, report);
+    CHECK(report.warnings.empty());
+    CHECK(back == t);
+    t.plugin.preset.clear();
+    CHECK(toCbor(t).find(26)->find(5) == nullptr); // a file of a build before presets reads the same
+}

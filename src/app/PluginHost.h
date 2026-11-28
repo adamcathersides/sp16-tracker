@@ -10,12 +10,20 @@
 // undo step). A project that has no bundle yet keeps them in memory until it has one. A user SAVE writes them first
 // (saveFor, the Document's before-save hook), with the knob turns still queued for the audio thread in them
 // (Instance::saveSettledState), so a save right after a knob turn keeps it. A track's BYPASS (Track::plugin.bypass)
-// reaches its plug-in without mounting it again. Message thread.
+// reaches its plug-in without mounting it again.
+//
+// PRESETS (app/PluginPresets over presetSlot()): a preset loaded on a track replaces its instance with the fresh one
+// it was tried on and makes the project name the new state and preset (Track::plugin.preset) as one undo step, the
+// state from before recorded first; undo or redo mounts the slot again from the state it names. States a preset load
+// names while the project has no bundle (or its store cannot take them) are held in memory, mounted from there, and
+// put into the store of the next save.
 //
 // PLUGIN FX slots (FX1 / FX2 of every track, SEND, MASTER whose effect is PLUGIN with a plug-in: EffectSlot::plugin)
 // take the same path through plugin::host::PluginFxSlots (fx()): reconciled from the project every frame, the same
-// window, the same store; their states are recorded with domain::recordFxPluginState.
+// window, the same store; their states are recorded with domain::recordFxPluginState. Message thread.
 #pragma once
+
+#include "app/PluginPresets.h"
 
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/host/PluginFxSlots.h"
@@ -33,7 +41,9 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace edit
@@ -57,6 +67,7 @@ public:
         bool background = true;                                              // scan on a worker thread
         std::uint32_t autosaveMs = 2000;                                     // how often changed states are written
         std::string installFolder;                                           // shown where to put .clap files
+        std::string presetsFolder; // the user presets' root (<shared>/Presets/Plugins; "" = none can be saved)
     };
     using BundleDir = std::function<std::filesystem::path()>; // the open project's bundle (empty = none yet)
 
@@ -92,6 +103,11 @@ public:
     plugin::host::PluginFxSlots& fx() noexcept { return fx_; } // PLUGIN FX slots (engine::fxbank slot order)
     const std::string& lastError() const noexcept { return lastError_; }
 
+    // PRESETS: the library and the slot of (scene, track)'s PLUGIN instrument (null: no live plug-in there). The slot
+    // acts on whatever that track holds when it is used: callers check the plug-in is still the one they listed.
+    const PluginPresets& presets() const noexcept { return presets_; }
+    std::unique_ptr<PresetSlot> presetSlot(int scene, int track);
+
 private:
     struct Mounted
     {
@@ -99,7 +115,9 @@ private:
         bool failed = false;   // the mount failed (retried after the next scan)
         std::uint64_t scan = 0;
         bool bypass = false; // the BYPASS the slot has (a change alone does not mount again)
+        std::string preset;  // the preset reference it has (a change alone mounts again only without a state)
     };
+    class TrackSlot;
     void startScan();
     void adoptScan();
     void reconcile();
@@ -109,11 +127,18 @@ private:
     void keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store);
     void recordFxStates();
     std::filesystem::path storeDir() const;
+    // A preset's state: put into the open store (else held); its content id ("" for no state).
+    std::string keep(const std::vector<std::byte>& state);
+    base::Result<void> commitPreset(int scene, int track, std::vector<std::byte> before,
+                                    std::unique_ptr<plugin::clap::Instance> fresh, std::vector<std::byte> after,
+                                    std::string ref, std::string_view label);
 
     edit::CommandBus& bus_;
     BundleDir bundle_;
     Options opt_;
     plugin::host::PluginTracks tracks_;
+    PluginPresets presets_;
+    std::unordered_map<std::string, std::vector<std::byte>> held_; // content id → state not in a store yet
     std::array<std::array<Mounted, base::kTracks>, base::kScenes> mounted_ {};
     plugin::host::PluginFxSlots fx_;
     std::array<std::array<Mounted, engine::fxbank::kFxSlots>, base::kScenes> mountedFx_{};

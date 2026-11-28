@@ -1,5 +1,6 @@
 #include "plugin/host/PluginTracks.h"
 
+#include "plugin/clap/Presets.h"
 #include "plugin/clap/StateFiles.h"
 #include "plugin/scan/Scanner.h"
 
@@ -62,6 +63,12 @@ adapters::PluginInstrument* PluginTracks::node(int scene, int track) noexcept
 base::Result<void> PluginTracks::mount(int scene, int track, const std::string& path, const std::string& pluginId,
                                        std::span<const std::byte> state, bool bypass)
 {
+    return place(scene, track, path, pluginId, state, bypass, {});
+}
+
+base::Result<void> PluginTracks::place(int scene, int track, const std::string& path, const std::string& pluginId,
+                                       std::span<const std::byte> state, bool bypass, const std::string& presetRef)
+{
     if (! valid(scene, track))
         return base::Result<void>::failure("No such track", std::to_string(scene) + "/" + std::to_string(track));
     // Check the plug-in can be created before the slot changes (the binary stays loaded in the registry).
@@ -80,7 +87,8 @@ base::Result<void> PluginTracks::mount(int scene, int track, const std::string& 
     s.pluginId = pluginId;
     s.state.assign(state.begin(), state.end());
     s.stateFile.clear();
-    s.presetRef.clear();
+    s.presetRef = presetRef;
+    s.waiting.reset();
     s.bypass = bypass; // before the bring-up: the engine never renders it un-bypassed
     s.stateUnsaved = ! s.state.empty();
     if (s.phase == Phase::Empty)
@@ -91,24 +99,31 @@ base::Result<void> PluginTracks::mount(int scene, int track, const std::string& 
 }
 
 base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,
-                                       const clap::StateStore& store)
+                                       const clap::StateStore& store, const std::vector<std::byte>* held)
 {
     auto path = resolveBinary(ref, scanner);
     if (! path)
         return path.error();
     std::vector<std::byte> state;
     std::string stateError;
+    bool stored = true;
     if (! ref.stateFile.empty())
     {
         if (auto st = store.get(ref.stateFile); st)
             state = std::move(st.value());
+        else if (held != nullptr)
+        {
+            state = *held; // not in a store yet: the next save puts it there (stateUnsaved)
+            stored = false;
+        }
         else
             stateError = st.error().message;
     }
-    if (auto r = mount(scene, track, path.value(), ref.pluginId, state, ref.bypass); ! r)
+    if (auto r = place(scene, track, path.value(), ref.pluginId, state, ref.bypass, ref.presetRef); ! r)
         return r;
     Slot& s = at(scene, track);
-    s.presetRef = ref.presetRef;
+    if (! stored)
+        return {};
     if (stateError.empty())
     {
         s.stateFile = ref.stateFile;
@@ -121,6 +136,42 @@ base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& re
                      ref.stateFile.c_str());
     }
     return {};
+}
+
+base::Result<void> PluginTracks::replace(int scene, int track, std::unique_ptr<clap::Instance> fresh,
+                                         std::vector<std::byte> state, const std::string& stateFile,
+                                         const std::string& presetRef)
+{
+    using R = base::Result<void>;
+    if (! mounted(scene, track) || fresh == nullptr)
+        return R::failure("No plug-in on this track");
+    if (fresh->info().id != at(scene, track).pluginId || fresh->active())
+        return R::failure("The plug-in changed", fresh->info().id);
+    const std::string path = at(scene, track).path, pluginId = at(scene, track).pluginId;
+    const bool bypass = at(scene, track).bypass;
+    unmount(scene, track); // the live one comes down (its own state goes with it: this one replaces it)
+    Slot& s = at(scene, track);
+    if (s.phase == Phase::Detaching)
+        s.unmountWhenDown = false; // the new instance waits for it (stepDown brings it up)
+    s.path = path;
+    s.pluginId = pluginId;
+    s.state = std::move(state);
+    s.stateFile = stateFile;
+    s.presetRef = presetRef;
+    s.bypass = bypass;
+    s.stateUnsaved = stateFile.empty() && ! s.state.empty();
+    s.waiting = wanted(scene) ? std::move(fresh) : nullptr;
+    if (s.phase == Phase::Empty)
+        s.phase = Phase::Stored;
+    if (s.phase == Phase::Stored && wanted(scene))
+        bringUp(scene, track);
+    return {};
+}
+
+void PluginTracks::setPresetRef(int scene, int track, const std::string& presetRef)
+{
+    if (mounted(scene, track))
+        at(scene, track).presetRef = presetRef;
 }
 
 std::optional<PluginRef> PluginTracks::ref(int scene, int track) const
@@ -223,7 +274,9 @@ void PluginTracks::setScenes(int current, int queued)
 void PluginTracks::bringUp(int scene, int track)
 {
     Slot& s = at(scene, track);
-    auto made = clap::Instance::create(registry_, s.path, s.pluginId, clap::Role::Instrument, info_);
+    const bool adopted = s.waiting != nullptr; // replace(): an inited instance that holds s.state already
+    auto made = adopted ? base::Result<std::unique_ptr<clap::Instance>>(std::move(s.waiting))
+                        : clap::Instance::create(registry_, s.path, s.pluginId, clap::Role::Instrument, info_);
     if (! made)
     {
         lastError_ = made.error().message;
@@ -231,10 +284,21 @@ void PluginTracks::bringUp(int scene, int track)
         return;
     }
     auto& inst = *made.value();
-    if (! s.state.empty())
+    std::uint32_t kind = 0;
+    std::string location, key;
+    if (! adopted && ! s.state.empty())
+    {
         if (auto r = inst.loadState(s.state); ! r)
             APP_LOG_WARN(kTag, "%d/%d %s: state not restored: %s", scene, track, s.pluginId.c_str(),
                          r.error().message.c_str());
+    }
+    else if (! adopted && ! s.presetRef.empty() && clap::parsePresetRef(s.presetRef, kind, location, key))
+    {
+        // No state to restore (a plug-in that cannot save one): the preset it came from.
+        if (auto r = inst.loadPreset(kind, location, key); ! r)
+            APP_LOG_WARN(kTag, "%d/%d %s: preset %s not loaded: %s", scene, track, s.pluginId.c_str(),
+                         s.presetRef.c_str(), r.error().message.c_str());
+    }
     if (auto r = inst.activate(sampleRate_); ! r)
     {
         lastError_ = r.error().message;
@@ -298,7 +362,9 @@ bool PluginTracks::stepDown(int scene, int track, std::uint32_t nowMs)
     if (s.unmountWhenDown)
         s = Slot {};
     else if (wanted(scene))
-        bringUp(scene, track); // wanted again meanwhile
+        bringUp(scene, track); // wanted again meanwhile (or replace()'s instance waited for this one)
+    else
+        s.waiting.reset(); // its scene left the window: the state is kept, the instance not
     return true;
 }
 

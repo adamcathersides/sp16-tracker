@@ -592,6 +592,14 @@ bool Instance::beginEdit(clap_id id) noexcept { return queueParam(OutputEvents::
 bool Instance::edit(clap_id id, double v) noexcept { return queueParam(OutputEvents::Param::Value, id, v); }
 bool Instance::endEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::End, id, 0.0); }
 
+bool Instance::canLoadPresets() const noexcept
+{
+    const auto* ext = static_cast<const clap_plugin_preset_load_t*>(extension(CLAP_EXT_PRESET_LOAD));
+    if (ext == nullptr)
+        ext = static_cast<const clap_plugin_preset_load_t*>(extension(CLAP_EXT_PRESET_LOAD_COMPAT));
+    return ext != nullptr && ext->from_location != nullptr;
+}
+
 base::Result<void> Instance::loadPreset(std::uint32_t kind, const std::string& location, const std::string& loadKey)
 {
     checkMain("preset_load.from_location");

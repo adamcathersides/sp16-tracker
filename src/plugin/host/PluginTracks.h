@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -51,10 +52,20 @@ public:
     // once when the scene is in the window (bypassed from its first block). Replaces what the slot held.
     base::Result<void> mount(int scene, int track, const std::string& path, const std::string& pluginId,
                              std::span<const std::byte> state = {}, bool bypass = false);
-    // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (a missing or damaged
-    // state file mounts the plug-in with its defaults and sets lastError()).
+    // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (else `held`, the bytes
+    // of a state the project named before it had a store to put them in; a missing or damaged state file mounts the
+    // plug-in with its defaults and sets lastError()). A slot without a state but with a preset reference (a plug-in
+    // that cannot save its state) loads that preset when it comes up.
     base::Result<void> mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,
-                             const clap::StateStore& store);
+                             const clap::StateStore& store, const std::vector<std::byte>* held = nullptr);
+    // A preset load (app/PluginPresets): `fresh`, an inited, inactive instance of the slot's plug-in holding `state`
+    // (stored as `stateFile`, "" = not yet), takes the live instance's place, which comes down as for an unmount; the
+    // slot keeps its plug-in, BYPASS and scene. A slot whose scene is not live keeps the state only.
+    base::Result<void> replace(int scene, int track, std::unique_ptr<clap::Instance> fresh,
+                               std::vector<std::byte> state, const std::string& stateFile,
+                               const std::string& presetRef);
+    // The project's preset reference of the slot changed alone (its state did not): kept for ref().
+    void setPresetRef(int scene, int track, const std::string& presetRef);
     void unmount(int scene, int track);
     // BYPASS of the slot (PluginRef::bypass): the live plug-in is not heard and gets no notes (PluginInstrument).
     void setBypass(int scene, int track, bool on);
@@ -90,6 +101,7 @@ private:
         bool bypass = false;
         bool stateUnsaved = false;        // `state` is newer than stateFile
         adapters::PluginInstrument* node = nullptr;
+        std::unique_ptr<clap::Instance> waiting; // replace(): the instance bringUp() takes instead of creating one
         bool unmountWhenDown = false;
         bool ringOut = true;          // a scene leaving the window: wait for its voices; an unmount: not
         bool downTimed = false;       // downSinceMs is set
@@ -97,6 +109,8 @@ private:
         std::uint32_t downSinceMs = 0;
     };
     static bool valid(int scene, int track) noexcept;
+    base::Result<void> place(int scene, int track, const std::string& path, const std::string& pluginId,
+                             std::span<const std::byte> state, bool bypass, const std::string& presetRef);
     bool wanted(int scene) const noexcept { return scene == current_ || scene == queued_; }
     void bringUp(int scene, int track);
     void beginDown(int scene, int track, bool ringOut);

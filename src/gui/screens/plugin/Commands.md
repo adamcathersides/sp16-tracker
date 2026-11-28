@@ -12,4 +12,5 @@ on the selected track's plug-in in the current scene; the app ignores them (retu
 - `plugin.selector` — a = detents: the rotary, to the canvas.
 - `plugin.push` — the rotary's push, to the canvas.
 
-BYPASS is the parameter `plugin.bypass` (an undoable track value), not a command.
+BYPASS is the parameter `plugin.bypass` (an undoable track value), not a command. PRESETS is the popup `plugin.presets`
+over the view `plugin.presets` (PluginPresets.h: a source object, since saving needs a name), not a command.

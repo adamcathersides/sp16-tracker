@@ -137,6 +137,7 @@ APP_FIELD(PluginInstrument, id,    1, "")
 APP_FIELD(PluginInstrument, name,  2, "")
 APP_FIELD(PluginInstrument, state, 3, "")
 APP_FIELD(PluginInstrument, bypass, 4, "plugin.bypass")
+APP_FIELD(PluginInstrument, preset, 5, "")
 APP_MODEL_END(PluginInstrument)
 
 APP_MODEL_STRUCT(MotionPoint)

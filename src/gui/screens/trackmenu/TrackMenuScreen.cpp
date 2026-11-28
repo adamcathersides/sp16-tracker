@@ -8,8 +8,8 @@
 //   - Opened: focus on BROWSE (SAMPLE, UI-222), SAMPLING/EDIT (THRU), SELECT CH (MIDI / AS-1), SELECT PLUGIN (PLUGIN,
 //     freesp16 PR #16: the PLUGIN card names the track's CLAP instrument, view plugin.select; SELECT PLUGIN opens the
 //     list, OPEN UI and the card the PLUGIN page — the list while the track holds no plug-in; the card and OPEN UI
-//     bind the encoders to the plug-in's parameters, gui/screens/plugin/PluginKnobs.h; the header slot left of SELECT
-//     PLUGIN is kept for PRESETS).
+//     bind the encoders to the plug-in's parameters, gui/screens/plugin/PluginKnobs.h; PRESETS, left of SELECT
+//     PLUGIN, opens the plug-in's presets, gui/screens/plugin/PluginPresets.h).
 //   - THRU's SOURCE names the side (INT / USB tag), the device (LINE IN or the USB interface's name) and the channel;
 //     knob 1 steps it, a tap or push opens THRU SOURCE (gui/popups/SourcePopup.cpp: device, then channel).
 //   - While a step is held, cards whose strip holds a lock on that step get the mod corner badge (UID-658).
@@ -87,7 +87,7 @@ constexpr StripSpec kBrowseStrip {"BROWSE", {}}, kLiveStrip {"LIVE SAMPLING", {}
     kLimiterStrip {"SOFT LIMITER", {"project.softLimiter", "", "", "", "", ""}},
     kMotionRecStrip {"MOTION RECORD", {"track.motionRec", "", "", "", "", ""}}, kMotionStrip {"MOTION", {}},
     // The plug-in's encoders' page (PluginKnobs::strip, bound in its place).
-    kPluginStrip {"PLUGIN", {}}, kSelectPluginStrip {"SELECT PLUGIN", {}},
+    kPluginStrip {"PLUGIN", {}}, kSelectPluginStrip {"SELECT PLUGIN", {}}, kPresetsStrip {"PRESETS", {}},
     kMuteModeStrip {"MUTE MODE", {"track.muteMode", "", "", "", "", ""}},
     // THRU SOURCE: LINE IN (stereo, L, R, L+R) or a USB interface's pair / channel.
     kSourceStrip {"SOURCE", {"track.input", "", "", "", "", ""}};
@@ -174,12 +174,13 @@ constexpr Chain kChains[kModes] = {
       Action {AK::Value, "PROG CHANGE", "as1.progChange", "P01", &kAs1ProgStrip},
       Action {AK::Button, "SET SCALE", "track.setScaleMidi", {}, &kScaleStrip}},
      0},
-    // Plugin (a CLAP instrument, PR #16): its sound runs through FX1 → FX2 → MIXER. OPEN UI opens the plug-in's page;
-    // PR #16's PRESETS (the second slot) is not here yet.
+    // Plugin (a CLAP instrument, PR #16): its sound runs through FX1 → FX2 → MIXER. PRESETS (PR #16's second slot)
+    // opens the plug-in's presets, OPEN UI its page.
     {{kPlugin, kFx1, kFx2, kNoCard, kMixer, kLfo},
      0b0011,
      true,
-     {Action {AK::Toggle, "MOTION RECORD", {}, {}, &kMotionRecStrip, "track.motionRec"}, Action {},
+     {Action {AK::Toggle, "MOTION RECORD", {}, {}, &kMotionRecStrip, "track.motionRec"},
+      Action {AK::Button, "PRESETS", "plugin.presets", {}, &kPresetsStrip},
       Action {AK::Button, "SELECT PLUGIN", "plugin.select", {}, &kSelectPluginStrip},
       Action {AK::Button, "OPEN UI", "track.plugin", {}, &kPluginStrip}},
      2},
