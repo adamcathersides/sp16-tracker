@@ -6,6 +6,7 @@ what a plug-in needs beyond the CLAP headers (`third_party/clap/include`):
 | File | What |
 |---|---|
 | `include/sixteen/screen.h` | `org.sixteen.screen/2`: the plug-in's own picture on the track's body screen |
+| `include/sixteen/screen-v1.h` | `org.sixteen.screen/1`, PR #16's version, frozen: for plug-ins built for it (new plug-ins use `/2`) |
 | `CMakeLists.txt` | `sp16_clap_plugin(<target> <sources>)`: a `.clap` module with the flags below, and the example |
 | `clap-entry.map` | version script: `clap_entry` is the only exported symbol |
 | `toolchain-sp16.cmake` | the unit's cross toolchain (ARMv7-A, armel softfp + NEON, glibc 2.13, static C++ runtime) |
@@ -43,6 +44,10 @@ What the host does with a plug-in:
   lets the voices ring out (an all-notes-off is a wildcard NOTE_OFF / CC 123, not a choke), then destroys it.
 - **Screen.** No `clap.gui`. If the plug-in has `org.sixteen.screen/2` the host gives it a canvas (780 x 285 unless
   it prefers less), calls `render` when the plug-in calls `request_redraw` or an input was consumed, and uploads only
-  the dirty rectangles. Otherwise the host draws its own parameter page.
+  the dirty rectangles. Hosts accept `org.sixteen.screen/1` too (`screen-v1.h`, unchanged from PR #16, so plug-ins
+  built for it need no rebuild): its fixed 780 x 285 canvas is rendered every frame at the same throttled rate, a
+  changed render is uploaded whole, the values the plug-in changes on its own screen are read back after each input,
+  and while its `knobs()` offers a bank, that bank (its tab as the page name) is what the six encoders control. A
+  plug-in that has both is hosted through `/2`. Without either, the host draws its own parameter page.
 - **ABI on the unit.** 32-bit ARM, soft-float calling convention, nothing newer than glibc 2.13, libstdc++ and
   libgcc linked statically, only `clap_entry` exported. `check-plugin.sh --unit` checks all of it.

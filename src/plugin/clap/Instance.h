@@ -143,6 +143,14 @@ public:
     bool setValue(clap_id id, double value) noexcept { return beginEdit(id) && edit(id, value) && endEdit(id); }
     bool editsPending() const noexcept { return toAudio_.sizeApprox() != 0; }
     std::uint32_t paramsChanged() const noexcept { return paramsSerial_; } // bumps on rescans and value changes
+    // The plug-in's own values (params.get_value; the cache where it gives none), in params() order.
+    void pluginValues(std::vector<double>& out) const;
+    // After input the plug-in handled on the main thread (org.sixteen.screen/1, which reports nothing to the host):
+    // every parameter whose own value now differs from `before` (pluginValues() taken before the input) is taken into
+    // the cache, marks the state dirty and, when writable, goes to the plug-in as a value after any host edit of it
+    // still queued (PR #16: a touch supersedes a queued encoder turn). The number taken in; 0 when `before` does not
+    // match the parameter list.
+    int adoptPluginValues(std::span<const double> before);
 
     base::Result<std::vector<std::byte>> saveState();
     base::Result<void> loadState(std::span<const std::byte> bytes);

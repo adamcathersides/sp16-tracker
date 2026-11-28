@@ -481,6 +481,42 @@ std::string Instance::valueText(clap_id id, double v) const
     return buf;
 }
 
+void Instance::pluginValues(std::vector<double>& out) const
+{
+    checkMain("params.get_value");
+    out.resize(params_.size());
+    for (std::size_t k = 0; k < params_.size(); ++k)
+    {
+        double v = values_[k];
+        if (paramsExt_ != nullptr && paramsExt_->get_value != nullptr &&
+            ! paramsExt_->get_value(plugin_, params_[k].id, &v))
+            v = values_[k];
+        out[k] = v;
+    }
+}
+
+int Instance::adoptPluginValues(std::span<const double> before)
+{
+    if (before.size() != params_.size() || paramsExt_ == nullptr || paramsExt_->get_value == nullptr)
+        return 0;
+    int taken = 0;
+    for (std::size_t k = 0; k < params_.size(); ++k)
+    {
+        double v = before[k];
+        if (! paramsExt_->get_value(plugin_, params_[k].id, &v) || v == before[k] || ! std::isfinite(v))
+            continue;
+        ++taken;
+        if (params_[k].readOnly() || ! activated_ || ! queueParam(OutputEvents::Param::Value, params_[k].id, v))
+        {
+            // Read-only, or inactive (the plug-in already holds it: nothing to supersede), or the queue is full.
+            values_[k] = v;
+            ++paramsSerial_;
+            dirty_.store(true, std::memory_order_release);
+        }
+    }
+    return taken;
+}
+
 bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) noexcept
 {
     const auto it = paramIndex_.find(id);
