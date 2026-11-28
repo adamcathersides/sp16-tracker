@@ -1,12 +1,13 @@
 // The Linux desktop platform (APP_PLATFORM=linux, plan §13.2): an X11 window with the software or GLES2 surface,
 // keyboard + mouse as panel and touch; ALSA (the sound server's "default" or any card), JACK (dlopen) and the
 // software devices; ALSA sequencer, raw MIDI and JACK MIDI ports with hot-plug; XDG storage with the removable
-// volumes and USB STOP through udisksctl; idle inhibit over D-Bus (dlopen); CPU temperature / frequency from sysfs.
-// Still to come (P7L): the multi-device hybrid wiring, Wayland, the virtual panel, rtkit, the logind inhibitor.
+// volumes and USB STOP through udisksctl; idle inhibit and the logind shutdown inhibitor over D-Bus (dlopen); CPU
+// temperature / frequency from sysfs. Still to come (P7L): the multi-device hybrid wiring, Wayland, the virtual panel,
+// rtkit.
 //
 // Settings: display=none (no window), window_scale=<n> (default: the largest that fits the screen, ≤ 3),
-// data_dir=<dir> (default XDG data), realtime=off, thread_map=…, dbus_library=<path>|off, and the JACK settings of
-// LinuxAudioSystem.
+// data_dir=<dir> (default XDG data), realtime=off, thread_map=…, dbus_library=<path>|off, logind=0 (no shutdown
+// inhibitor), and the JACK settings of LinuxAudioSystem.
 #pragma once
 
 #include "hal/Platform.h"
@@ -61,7 +62,11 @@ public:
     hal::Display* display() noexcept override { return display_.get(); }
     hal::TouchInput* touch() noexcept override { return window_ ? &touch_ : nullptr; }
     hal::Panel* panel() noexcept override { return &panel_; }
-    bool pumpEvents() override { return input_ ? input_->pump() : true; }
+    bool pumpEvents() override
+    {
+        power_.poll(); // logind's shutdown announcement
+        return input_ ? input_->pump() : true;
+    }
 
 private:
     hal::PlatformSettings settings_;

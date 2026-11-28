@@ -8,6 +8,7 @@
 #include "platform/shared/linux/system/SysfsSensors.h"
 #include "platform/shared/system/BasicStorage.h"
 
+#include <fcntl.h>
 #include <poll.h>
 #include <sched.h>
 #include <sys/mount.h>
@@ -188,6 +189,10 @@ struct FakeBus
     std::string pendingCall;
     std::uint32_t nextCookie = 42;
     int open = 0;
+    std::vector<int> busTypes;
+    std::vector<std::string> matches;
+    std::vector<struct FakeMessage*> incoming; // signals waiting to be popped
+    int inhibitFd = -1;
 } * bus = nullptr;
 
 struct FakeMessage
@@ -195,6 +200,8 @@ struct FakeMessage
     std::string path, method, args;
     bool reply = false;
     std::uint32_t cookie = 0;
+    std::string interface;
+    db::Bool flag = 0;
 };
 
 db::Connection* const kConn = reinterpret_cast<db::Connection*>(0x10);
@@ -203,7 +210,7 @@ void fFree(db::Error* e) { *e = {}; }
 db::Bool fIsSet(const db::Error* e) { return e->name != nullptr ? 1 : 0; }
 db::Connection* fGet(int type, db::Error* e)
 {
-    CHECK(type == db::kSessionBus);
+    bus->busTypes.push_back(type);
     if (! bus->connects)
     {
         e->name = "org.freedesktop.DBus.Error.NoServer";
@@ -217,9 +224,8 @@ void fClose(db::Connection*) {}
 void fUnref(db::Connection*) { --bus->open; }
 db::Message* fNew(const char* dest, const char* path, const char* iface, const char* method)
 {
-    CHECK(std::string(dest) == "org.freedesktop.ScreenSaver");
-    CHECK(std::string(iface) == "org.freedesktop.ScreenSaver");
-    return reinterpret_cast<db::Message*>(new FakeMessage {path, method, {}});
+    CHECK(std::string(dest) == std::string(iface).substr(0, std::string(dest).size())); // the service owns the interface
+    return reinterpret_cast<db::Message*>(new FakeMessage {path, method, {}, false, 0, {}, 0});
 }
 db::Bool fAppend(db::Message* m, int type, ...)
 {
@@ -244,7 +250,7 @@ db::Message* fSend(db::Connection*, db::Message* m, int timeout, db::Error* e)
         e->name = "org.freedesktop.DBus.Error.UnknownObject";
         return nullptr;
     }
-    return reinterpret_cast<db::Message*>(new FakeMessage {f->path, "reply", {}, true, bus->nextCookie});
+    return reinterpret_cast<db::Message*>(new FakeMessage {f->path, "reply", {}, true, bus->nextCookie, {}, 0});
 }
 db::Bool fGetArgs(db::Message* m, db::Error*, int type, ...)
 {
@@ -253,8 +259,31 @@ db::Bool fGetArgs(db::Message* m, db::Error*, int type, ...)
     va_start(ap, type);
     if (type == db::kTypeUint32)
         *va_arg(ap, std::uint32_t*) = f->cookie;
+    else if (type == db::kTypeUnixFd)
+        *va_arg(ap, int*) = bus->inhibitFd;
+    else if (type == db::kTypeBoolean)
+        *va_arg(ap, db::Bool*) = f->flag;
     va_end(ap);
     return 1;
+}
+void fAddMatch(db::Connection*, const char* rule, db::Error*) { bus->matches.emplace_back(rule); }
+db::Bool fReadWrite(db::Connection*, int timeout)
+{
+    CHECK(timeout == 0); // never blocks the UI thread
+    return 1;
+}
+db::Message* fPop(db::Connection*)
+{
+    if (bus->incoming.empty())
+        return nullptr;
+    auto* m = bus->incoming.front();
+    bus->incoming.erase(bus->incoming.begin());
+    return reinterpret_cast<db::Message*>(m);
+}
+db::Bool fIsSignal(db::Message* m, const char* iface, const char* name)
+{
+    auto* f = reinterpret_cast<FakeMessage*>(m);
+    return f->interface == iface && f->method == name ? 1 : 0;
 }
 void fMsgUnref(db::Message* m) { delete reinterpret_cast<FakeMessage*>(m); }
 
@@ -273,6 +302,10 @@ db::DBusApi fakeDBus()
     a.connection_send_with_reply_and_block = fSend;
     a.message_get_args = fGetArgs;
     a.message_unref = fMsgUnref;
+    a.bus_add_match = fAddMatch;
+    a.connection_read_write = fReadWrite;
+    a.connection_pop_message = fPop;
+    a.message_is_signal = fIsSignal;
     return a;
 }
 } // namespace
@@ -312,12 +345,48 @@ TEST_CASE("the idle inhibitor asks the screensaver service and gives its cookie 
     bus = nullptr;
 }
 
+TEST_CASE("the logind delay inhibitor turns PrepareForShutdown into a termination request", "[platform_linux][power]")
+{
+    FakeBus fake;
+    bus = &fake;
+    const auto api = fakeDBus();
+    REQUIRE(api.hasSignals());
+    fake.paths = {"/org/freedesktop/login1"};
+    fake.inhibitFd = ::dup(0);
+    int shutdowns = 0;
+    {
+        pl::ShutdownInhibitor inhibitor(&api, [&] { ++shutdowns; });
+        CHECK(inhibitor.held());
+        REQUIRE(fake.busTypes == std::vector<int> {db::kSystemBus});
+        REQUIRE(fake.matches.size() == 1);
+        CHECK(fake.matches[0].find("member='PrepareForShutdown'") != std::string::npos);
+        CHECK(fake.calls == std::vector<std::string> {
+                                "/org/freedesktop/login1 Inhibit s:shutdown s:freesp16 s:Saving the project s:delay"});
+        inhibitor.poll();
+        CHECK(shutdowns == 0);
+        // Another signal, a cancelled shutdown (false), then the real one.
+        fake.incoming.push_back(new FakeMessage {"/", "PrepareForSleep", {}, false, 0, "org.freedesktop.login1.Manager", 1});
+        fake.incoming.push_back(new FakeMessage {"/", "PrepareForShutdown", {}, false, 0, "org.freedesktop.login1.Manager", 0});
+        fake.incoming.push_back(new FakeMessage {"/", "PrepareForShutdown", {}, false, 0, "org.freedesktop.login1.Manager", 1});
+        inhibitor.poll();
+        CHECK(shutdowns == 1);
+        CHECK(fake.incoming.empty());
+    }
+    CHECK(fake.open == 0);
+    CHECK(::fcntl(fake.inhibitFd, F_GETFD) == -1); // the lock fd was closed with the inhibitor
+    pl::ShutdownInhibitor none(nullptr);
+    CHECK_FALSE(none.held());
+    none.poll();
+    bus = nullptr;
+}
+
 TEST_CASE("desktop power with the real libdbus (or none) never fails", "[platform_linux][power]")
 {
-    pl::DesktopPower off("off");
+    pl::DesktopPower off("off", true);
+    CHECK_FALSE(off.shutdownInhibited());
     off.inhibitIdle(true);
     CHECK_FALSE(off.idleInhibited());
-    pl::DesktopPower power;
+    pl::DesktopPower power({}, false); // no logind lock from a test
     power.inhibitIdle(true); // with a session bus and a screensaver service this holds an inhibition
     power.inhibitIdle(false);
     CHECK_FALSE(power.idleInhibited());

@@ -1,5 +1,8 @@
 #include "platform/linux/system/DesktopPower.h"
 
+#include <signal.h>
+#include <unistd.h>
+
 namespace platform::linux_desktop
 {
 namespace
@@ -90,22 +93,113 @@ bool IdleInhibitor::set(bool on, const char* reason)
     return false;
 }
 
-DesktopPower::DesktopPower(std::string dbusLibrary) : library_(std::move(dbusLibrary)) {}
+ShutdownInhibitor::ShutdownInhibitor(const dbus::DBusApi* api, std::function<void()> onShutdown)
+    : api_(api), onShutdown_(std::move(onShutdown))
+{
+    if (! onShutdown_)
+        onShutdown_ = [] { ::kill(::getpid(), SIGTERM); };
+    if (api_ == nullptr || ! api_->hasSignals())
+        return;
+    dbus::Error error;
+    api_->error_init(&error);
+    connection_ = api_->bus_get_private(dbus::kSystemBus, &error);
+    if (connection_ == nullptr)
+    {
+        api_->error_free(&error);
+        return;
+    }
+    api_->connection_set_exit_on_disconnect(connection_, 0);
+    api_->bus_add_match(connection_,
+                        "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Manager',"
+                        "member='PrepareForShutdown'",
+                        &error);
+    if (api_->error_is_set(&error) != 0)
+    {
+        api_->error_free(&error);
+        return;
+    }
+    dbus::Message* m = api_->message_new_method_call("org.freedesktop.login1", "/org/freedesktop/login1",
+                                                     "org.freedesktop.login1.Manager", "Inhibit");
+    if (m == nullptr)
+        return;
+    const char* what = "shutdown";
+    const char* who = "freesp16";
+    const char* why = "Saving the project";
+    const char* mode = "delay";
+    api_->message_append_args(m, dbus::kTypeString, &what, dbus::kTypeString, &who, dbus::kTypeString, &why,
+                              dbus::kTypeString, &mode, dbus::kTypeInvalid);
+    dbus::Message* reply = api_->connection_send_with_reply_and_block(connection_, m, kTimeoutMs, &error);
+    api_->message_unref(m);
+    if (reply != nullptr)
+    {
+        int fd = -1;
+        if (api_->message_get_args(reply, &error, dbus::kTypeUnixFd, &fd, dbus::kTypeInvalid) != 0)
+            fd_ = fd;
+        api_->message_unref(reply);
+    }
+    if (api_->error_is_set(&error) != 0)
+        api_->error_free(&error);
+}
+
+ShutdownInhibitor::~ShutdownInhibitor()
+{
+    if (fd_ >= 0)
+        ::close(fd_);
+    if (connection_ != nullptr)
+    {
+        api_->connection_close(connection_);
+        api_->connection_unref(connection_);
+    }
+}
+
+void ShutdownInhibitor::poll()
+{
+    if (connection_ == nullptr)
+        return;
+    api_->connection_read_write(connection_, 0);
+    while (dbus::Message* m = api_->connection_pop_message(connection_))
+    {
+        if (api_->message_is_signal(m, "org.freedesktop.login1.Manager", "PrepareForShutdown") != 0)
+        {
+            dbus::Error error;
+            api_->error_init(&error);
+            dbus::Bool starting = 0;
+            if (api_->message_get_args(m, &error, dbus::kTypeBoolean, &starting, dbus::kTypeInvalid) != 0 &&
+                starting != 0)
+                onShutdown_();
+            if (api_->error_is_set(&error) != 0)
+                api_->error_free(&error);
+        }
+        api_->message_unref(m);
+    }
+}
+
+DesktopPower::DesktopPower(std::string dbusLibrary, bool logind) : library_(std::move(dbusLibrary))
+{
+    if (logind)
+        if (const auto* a = api())
+            shutdown_ = std::make_unique<ShutdownInhibitor>(a);
+}
 
 DesktopPower::~DesktopPower() = default;
 
-void DesktopPower::inhibitIdle(bool on)
+const dbus::DBusApi* DesktopPower::api()
 {
-    if (! tried_ && on)
+    if (! tried_)
     {
         tried_ = true;
         if (library_ != "off")
-            if (auto api = dbus::loadDBus(dbus_, library_))
-            {
-                api_ = std::make_unique<dbus::DBusApi>(api.value());
-                inhibitor_ = std::make_unique<IdleInhibitor>(api_.get());
-            }
+            if (auto a = dbus::loadDBus(dbus_, library_))
+                api_ = std::make_unique<dbus::DBusApi>(a.value());
     }
+    return api_.get();
+}
+
+void DesktopPower::inhibitIdle(bool on)
+{
+    if (! inhibitor_ && on)
+        if (const auto* a = api())
+            inhibitor_ = std::make_unique<IdleInhibitor>(a);
     if (inhibitor_)
         inhibitor_->set(on);
 }
