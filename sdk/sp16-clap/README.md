@@ -32,7 +32,13 @@ What the host does with a plug-in:
 - **Processing.** Blocks of 64 frames. Notes arrive sample-accurately in the dialect the note port prefers (CLAP, or
   MIDI 1.0: note on/off, pitch bend ±2 semitones, channel pressure, CC). The host calls `stop_processing` when the
   process status allows it (`SLEEP`, `CONTINUE_IF_NOT_QUIET` when quiet, `TAIL` after the `tail` extension's frames,
-  `CONTINUE` after every voice's `NOTE_END` or 5 s of silence) and starts again on the next note or edit.
+  `CONTINUE` after every voice's `NOTE_END` or 5 s of silence) and starts again on the next note or edit. If
+  `start_processing` fails the plug-in stays silent and gets no notes until it is activated again; its parameter
+  edits still arrive, by `params.flush` on the audio thread. `clap_entry`'s `init` runs once per library however
+  many hosts and instances use it, `deinit` after the last.
+- **BYPASS.** A bypassed instrument is not heard and gets no notes; the first block under BYPASS chokes what it
+  holds, so nothing is left sounding when BYPASS ends. Leaving the audio thread (a restart, an unmount) chokes held
+  notes the same way.
 - **Restart.** `request_restart`, a latency change or a note-port change fades the output out over one block,
   stops processing on the audio thread, deactivates and re-activates on the main thread, and fades back in.
 - **Encoders.** The six encoders follow `remote-controls`: slots 1–6 of the current page, 7–8 with SHIFT. Without

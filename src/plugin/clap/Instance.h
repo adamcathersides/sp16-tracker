@@ -12,7 +12,14 @@
 //            quiet blocks with no note held (or at once when every started voice reported NOTE_END);
 //            CONTINUE_IF_NOT_QUIET sleeps after one quiet block with no note held; TAIL after the tail extension's
 //            frames of quiet; SLEEP at once. A note, a parameter edit, request_process or (effects) a non-silent input
-//            wakes it: start_processing on the audio thread.
+//            wakes it: start_processing on the audio thread. A plug-in whose start_processing fails is not asked again
+//            until it is activated again: silent, given no notes, its edits and requested flushes delivered by
+//            params.flush on the audio thread (active, not processing); idle() logs it once.
+//
+// Detach     The block that lets go of the audio thread (restart, unmount) chokes the notes the plug-in holds, so a
+//            note whose note-off is dropped while it is detached is not left held after attach(). An instance
+//            destroyed or deactivated while still processing (installed in an engine that is torn down) is stopped
+//            by that call, the calling thread being its audio thread for it.
 //
 // Restart    request_restart (any thread), and the rescans that need it (audio ports, note ports, latency while
 //            active): idle() detaches the audio side (a lock-free handshake: the next render fades the block out
@@ -202,6 +209,8 @@ public:
     bool automate(clap_id id, double value, int frame = 0) noexcept;
     bool modulate(clap_id id, double amount, int frame = 0) noexcept;
     bool sounding() const noexcept { return processing_.load(std::memory_order_relaxed) || held_ > 0; }
+    // start_processing failed (until the next activation): silent, still takes its parameters.
+    bool startRefused() const noexcept { return startFailed_.load(std::memory_order_acquire); }
     bool processingNow() const noexcept { return processing_.load(std::memory_order_relaxed); }
     std::uint64_t droppedEvents() const noexcept { return events_.dropped() + droppedNotes_; }
 
@@ -227,6 +236,7 @@ private:
     // audio side
     bool startProcessing() noexcept;
     void stopProcessing() noexcept;
+    void flushInstead() noexcept; // the edits and flush requests of a plug-in that cannot process
     void sleepCheck(clap_process_status st, float peak, bool inputActive, std::uint32_t frames,
                     bool noteEnded) noexcept;
     bool pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexcept;
@@ -278,6 +288,8 @@ private:
     std::atomic<bool> rescanParams_ {false}, rescanNotePorts_ {false}, latencyChanged_ {false},
         tailChanged_ {true}, dirty_ {false}, remoteChanged_ {false}, redraw_ {false}, presetLoaded_ {false};
     std::atomic<bool> pluginEdited_ = false; // the plug-in's output events changed a value (audio → main)
+    std::atomic<bool> startFailed_ = false;  // start_processing failed since the last activate (audio → main)
+    bool startFailLogged_ = false;
     std::atomic<clap_id> suggestedPage_ {CLAP_INVALID_ID};
     std::string presetError_;
     mutable std::atomic<std::uint64_t> hostViolations_ {0}, pluginViolations_ {0};

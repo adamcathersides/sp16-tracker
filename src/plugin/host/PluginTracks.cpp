@@ -110,6 +110,8 @@ base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& re
     Slot& s = at(scene, track);
     s.presetRef = ref.presetRef;
     s.bypass = ref.bypass;
+    if (s.node != nullptr)
+        s.node->setBypass(s.bypass);
     if (stateError.empty())
     {
         s.stateFile = ref.stateFile;
@@ -164,6 +166,21 @@ base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store)
             ++written;
         }
     return written;
+}
+
+void PluginTracks::setBypass(int scene, int track, bool on)
+{
+    if (! mounted(scene, track))
+        return;
+    Slot& s = at(scene, track);
+    s.bypass = on;
+    if (s.node != nullptr)
+        s.node->setBypass(on);
+}
+
+bool PluginTracks::bypassed(int scene, int track) const noexcept
+{
+    return mounted(scene, track) && at(scene, track).bypass;
 }
 
 void PluginTracks::unmount(int scene, int track)
@@ -225,6 +242,7 @@ void PluginTracks::bringUp(int scene, int track)
     }
     inst.clearDirty();
     auto* node = new adapters::PluginInstrument(std::move(made.value()));
+    node->setBypass(s.bypass);
     if (! node->installInto(bridge_, scene, track))
     {
         lastError_ = "The engine is busy";

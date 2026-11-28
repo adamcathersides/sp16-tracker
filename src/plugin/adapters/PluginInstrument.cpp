@@ -2,6 +2,8 @@
 
 #include "engine/bridge/EngineBridge.h"
 
+#include <algorithm>
+
 namespace plugin::adapters
 {
 PluginInstrument::PluginInstrument(std::unique_ptr<clap::Instance> instance) noexcept : instance_(std::move(instance))
@@ -30,8 +32,36 @@ bool PluginInstrument::installInto(engine::bridge::EngineBridge& bridge, int sce
     return false;
 }
 
+void PluginInstrument::push(const engine::notes::NoteEvent& e) noexcept
+{
+    if (! bypass_.load(std::memory_order_acquire))
+        instance_->pushNote(e);
+}
+
+bool PluginInstrument::render(const engine::BlockContext& ctx, float* l, float* r) noexcept
+{
+    if (! bypass_.load(std::memory_order_acquire))
+    {
+        choked_ = false;
+        return instance_->process(ctx, nullptr, nullptr, l, r);
+    }
+    if (! choked_)
+    {
+        engine::notes::NoteEvent choke; // every note, after this block's own (a note struck in it included)
+        choke.kind = engine::notes::NoteKind::Choke;
+        choke.noteId = -1;
+        choke.frame = static_cast<std::uint8_t>(std::clamp(ctx.frames - 1, 0, engine::kBlockFrames - 1));
+        instance_->pushNote(choke);
+        choked_ = true;
+    }
+    instance_->process(ctx, nullptr, nullptr, unheardL_.data(), unheardR_.data()); // its edits, flushes: not heard
+    return false;
+}
+
 void PluginInstrument::allNotesOff(int frame) noexcept
 {
+    if (bypass_.load(std::memory_order_acquire))
+        return; // choked as BYPASS began
     engine::notes::NoteEvent e;
     e.kind = engine::notes::NoteKind::AllOff;
     e.frame = static_cast<std::uint8_t>(frame < 0 ? 0 : frame);

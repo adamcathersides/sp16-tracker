@@ -134,12 +134,45 @@ bool Instance::startProcessing() noexcept
     if (plugin_->start_processing != nullptr && ! plugin_->start_processing(plugin_))
     {
         audio_.store(Idle, std::memory_order_release);
+        startFailed_.store(true, std::memory_order_release); // not asked again until it is activated again
         return false;
     }
     processing_.store(true, std::memory_order_release);
     quietBlocks_ = 0;
     quietFrames_ = 0;
     return true;
+}
+
+void Instance::flushInstead() noexcept
+{
+    checkAudio("params.flush");
+    OutputEvents::Param p = {};
+    for (bool more = true; more;)
+    {
+        events_.clear(); // its notes are dropped
+        std::uint32_t n = 0;
+        while (n < InputEvents::kCapacity && toAudio_.pop(p))
+        {
+            ++n;
+            if (p.kind == OutputEvents::Param::Value)
+                events_.paramValue(0, p.id, p.value, nullptr);
+            else
+                events_.paramGesture(p.kind == OutputEvents::Param::Begin ? CLAP_EVENT_PARAM_GESTURE_BEGIN
+                                                                          : CLAP_EVENT_PARAM_GESTURE_END,
+                                     0, p.id);
+        }
+        more = n == InputEvents::kCapacity;
+        if (paramsExt_ != nullptr && paramsExt_->flush != nullptr)
+            paramsExt_->flush(plugin_, events_.list(), out_.list());
+        for (std::uint32_t k = 0; k < out_.paramCount(); ++k)
+        {
+            fromAudio_.push(out_.param(k));
+            if (out_.param(k).kind == OutputEvents::Param::Value)
+                pluginEdited_.store(true, std::memory_order_relaxed);
+        }
+        out_.clear();
+    }
+    events_.clear();
 }
 
 void Instance::stopProcessing() noexcept
@@ -201,17 +234,28 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
     const bool inputActive = ports_.inChannels > 0 && (! silent(inL, ctx.frames) || ! silent(inR, ctx.frames));
     if (! processing_.load(std::memory_order_relaxed))
     {
-        const bool wake = events_.size() > 0 || toAudio_.sizeApprox() != 0 ||
-                          processRequested_.exchange(false, std::memory_order_acq_rel) || inputActive;
+        const bool edits = toAudio_.sizeApprox() != 0;
+        const bool asked = processRequested_.exchange(false, std::memory_order_acq_rel);
+        const bool wake = events_.size() > 0 || edits || asked || inputActive;
         if (detach)
         {
             audio_.store(Detached, std::memory_order_release); // (not processing: nothing to stop)
             events_.clear();
             return false;
         }
-        if (! wake || ! startProcessing())
+        if (! wake)
         {
             events_.clear();
+            return false;
+        }
+        if (startFailed_.load(std::memory_order_relaxed) || ! startProcessing())
+        {
+            // It cannot process: no notes, no audio; what was asked of it arrives by a flush on this thread.
+            if (edits || asked)
+                flushInstead();
+            events_.clear();
+            held_ = 0;
+            voices_ = 0;
             return false;
         }
     }
@@ -228,6 +272,18 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
             events_.paramGesture(p.kind == OutputEvents::Param::Begin ? CLAP_EVENT_PARAM_GESTURE_BEGIN
                                                                        : CLAP_EVENT_PARAM_GESTURE_END,
                                  0, p.id);
+    }
+    if (detach && held_ > 0)
+    {
+        // It lets go of the audio thread (a restart, an unmount): what it holds is choked after this block's own
+        // events (the block fades out), or a note-off dropped while it is detached would leave the note held.
+        engine::notes::NoteEvent choke;
+        choke.kind = engine::notes::NoteKind::Choke;
+        choke.noteId = -1;
+        choke.frame = static_cast<std::uint8_t>(std::min<std::uint32_t>(frames - 1, UINT8_MAX));
+        if (! pushNote_(choke, dialect_))
+            ++droppedNotes_;
+        held_ = 0;
     }
     if (tailChanged_.exchange(false, std::memory_order_acq_rel))
         tailFrames_ = tailExt_ != nullptr && tailExt_->get != nullptr ? tailExt_->get(plugin_) : 0;

@@ -56,6 +56,9 @@ public:
     base::Result<void> mount(int scene, int track, const PluginRef& ref, const scan::Scanner& scanner,
                              const clap::StateStore& store);
     void unmount(int scene, int track);
+    // BYPASS of the slot (PluginRef::bypass): the live plug-in is not heard and gets no notes (PluginInstrument).
+    void setBypass(int scene, int track, bool on);
+    bool bypassed(int scene, int track) const noexcept;
     // What the project stores for the slot (stateFile: the state saveDirty() last wrote, empty = defaults).
     std::optional<PluginRef> ref(int scene, int track) const;
     // Autosave: writes the states changed since they were last written (live plug-ins that marked themselves dirty

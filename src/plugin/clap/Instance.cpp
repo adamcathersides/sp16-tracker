@@ -109,10 +109,14 @@ Instance::~Instance()
     if (plugin_ == nullptr)
         return;
     checkMain("destroy");
-    // The engine retired this instance: the audio thread is done with it. A plug-in still processing is stopped
-    // here, on the main thread (the only place left to do it).
+    // The engine retired this instance: the audio thread is done with it. A plug-in still processing (installed in an
+    // engine that was torn down) is stopped here, the only place left to do it: this thread is its audio thread for
+    // that last call, so the plug-in's thread-check agrees.
     if (processing_.load(std::memory_order_acquire) && plugin_->stop_processing != nullptr)
+    {
+        audioToken_.store(base::rt::threadToken(), std::memory_order_release);
         plugin_->stop_processing(plugin_);
+    }
     processing_.store(false, std::memory_order_release);
     if (activated_ && plugin_->deactivate != nullptr)
         plugin_->deactivate(plugin_);
@@ -330,6 +334,8 @@ base::Result<void> Instance::activate(double sampleRate, std::uint32_t maxFrames
     if (plugin_->activate == nullptr || ! plugin_->activate(plugin_, sampleRate_, 1, maxFrames_))
         return base::Result<void>::failure("The plug-in could not start its audio", info_.id);
     activated_ = true;
+    startFailed_.store(false, std::memory_order_release); // a new activation may start
+    startFailLogged_ = false;
     queryLatency(); // valid during and after activate
     latencyChanged_.store(false, std::memory_order_release);
     tailChanged_.store(true, std::memory_order_release);
@@ -343,9 +349,12 @@ void Instance::deactivate()
     checkMain("deactivate");
     if (! activated_)
         return;
-    // The audio side must have let go (detach) or never run.
+    // The audio side must have let go (detach) or never run; if not, this thread takes its last audio call.
     if (processing_.load(std::memory_order_acquire) && plugin_->stop_processing != nullptr)
+    {
+        audioToken_.store(base::rt::threadToken(), std::memory_order_release);
         plugin_->stop_processing(plugin_);
+    }
     processing_.store(false, std::memory_order_release);
     if (plugin_->deactivate != nullptr)
         plugin_->deactivate(plugin_);
@@ -433,6 +442,12 @@ void Instance::idle(std::uint32_t nowMs)
     }
     advanceRestart();
     pumpTimers(nowMs);
+    if (startFailed_.load(std::memory_order_acquire) && ! startFailLogged_)
+    {
+        startFailLogged_ = true;
+        APP_LOG_WARN(kTag, "%s cannot start processing: it stays silent, its parameters still reach it",
+                     info_.id.c_str());
+    }
 }
 
 void Instance::pumpTimers(std::uint32_t nowMs)

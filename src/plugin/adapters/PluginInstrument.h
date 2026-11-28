@@ -4,11 +4,17 @@
 // engine one while it is installed (EngineBridge::install(InstallKind::Instrument), destroy = release, run by the
 // bridge's collect() on the message thread). The instance is destroyed with the last reference, always on the
 // message thread, never while the audio thread can still reach it.
+//
+// BYPASS: the plug-in is not heard and gets no notes. The first block under BYPASS chokes every note it holds, after
+// that block's own notes and not heard, so nothing is left held when BYPASS ends (PR #16's rule fix: a note sounding
+// as BYPASS went on, its note-off never delivered, stayed held). Its parameter edits and requested flushes still
+// reach it: it keeps running, unheard, when they wake it.
 #pragma once
 
 #include "engine/sources/InstrumentSource.h"
 #include "plugin/clap/Instance.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 
@@ -39,18 +45,23 @@ public:
     clap::Instance& instance() noexcept { return *instance_; }
     const clap::Instance& instance() const noexcept { return *instance_; }
 
+    // ---- message thread (any thread) ----
+    void setBypass(bool on) noexcept { bypass_.store(on, std::memory_order_release); }
+    bool bypassed() const noexcept { return bypass_.load(std::memory_order_acquire); }
+
     // ---- audio thread ----
-    void push(const engine::notes::NoteEvent& e) noexcept override { instance_->pushNote(e); }
+    void push(const engine::notes::NoteEvent& e) noexcept override;
     void allNotesOff(int frame) noexcept override;
-    bool render(const engine::BlockContext& ctx, float* l, float* r) noexcept override
-    {
-        return instance_->process(ctx, nullptr, nullptr, l, r);
-    }
+    bool render(const engine::BlockContext& ctx, float* l, float* r) noexcept override;
     bool sounding() const noexcept override { return instance_->sounding(); }
 
 private:
     ~PluginInstrument() override = default;
     std::unique_ptr<clap::Instance> instance_;
     mutable std::atomic<int> refs_ {1};
+    std::atomic<bool> bypass_ = false;
+    // audio thread
+    bool choked_ = false; // this BYPASS's choke was sent
+    alignas(16) std::array<float, engine::kBlockFrames> unheardL_ = {}, unheardR_ = {};
 };
 } // namespace plugin::adapters

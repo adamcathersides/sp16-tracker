@@ -261,6 +261,8 @@ TEST_CASE("plugin tracks: a project's reference resolves through the scanner; au
 
         // The saved reference mounts the same sound elsewhere (scene 1, queued, then current).
         PluginRef copy = *tracks.ref(0, kTrack);
+        CHECK(tracks.bypassed(0, kTrack));
+        copy.bypass = false; // to be heard (BYPASS itself: test_clap_host_rules)
         REQUIRE(tracks.mount(1, kTrack, copy, scanner, store));
         CHECK(tracks.ref(1, kTrack)->stateFile == saved);
         tracks.setScenes(0, 1);
