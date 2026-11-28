@@ -303,3 +303,28 @@ TEST_CASE("clap: state saves and loads as binary", "[plugin][clap][state]")
     auto other = make(reg, plugintest::effectFixture(), "test.instrument");
     CHECK_FALSE(other->saveState()); // the fixture instrument has no state extension
 }
+
+TEST_CASE("clap: engine automation (PARAM_VALUE, into the cache) and modulation (PARAM_MOD) from the audio thread",
+          "[plugin][clap][params]")
+{
+    plugintest::Hosted h(plugintest::behaviourFixture(), "test.synth.clap");
+    auto& fx = plugintest::introspect(*h.inst);
+    fx.reset();
+    plugintest::Block out;
+    // A sleeping plug-in wakes for them; frames are kept (sample-accurate automation).
+    h.audio.run([&] {
+        REQUIRE(h.inst->automate(1, 1.5, 12));
+        REQUIRE(h.inst->modulate(1, -0.25, 40));
+        h.inst->process(h.ctx, nullptr, nullptr, out.l.data(), out.r.data());
+    });
+    CHECK(fx.paramValues == 1);
+    CHECK(fx.paramMods == 1);
+    CHECK(fx.lastModAmount == -0.25);
+    CHECK(fx.lastParamTime == 40);
+    CHECK(fx.gestures == 0); // automation is not a user gesture
+    h.inst->idle(0);
+    CHECK(h.inst->value(1) == 1.5); // the value cache follows automation; modulation is not stored
+    while (! h.inst->detach())
+        h.block();
+    h.audio.run([&] { CHECK_FALSE(h.inst->automate(1, 0.5)); }); // detached: refused
+}

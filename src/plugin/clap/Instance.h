@@ -184,6 +184,12 @@ public:
     // plug-in did not run (asleep, detached, inactive): out untouched.
     bool process(const engine::BlockContext& ctx, const float* inL, const float* inR, float* outL,
                  float* outR) noexcept;
+    // The engine's automation of a parameter in this block, at `frame` (call before process()): automate = a new
+    // value (motion lanes, step locks: PARAM_VALUE, reported to the value cache like the plug-in's own changes);
+    // modulate = an offset in parameter units the plug-in applies on top without storing it (an LFO: PARAM_MOD; only
+    // for parameters whose flags have CLAP_PARAM_IS_MODULATABLE, checked by the caller on the message thread).
+    bool automate(clap_id id, double value, int frame = 0) noexcept;
+    bool modulate(clap_id id, double amount, int frame = 0) noexcept;
     bool sounding() const noexcept { return processing_.load(std::memory_order_relaxed) || held_ > 0; }
     bool processingNow() const noexcept { return processing_.load(std::memory_order_relaxed); }
     std::uint64_t droppedEvents() const noexcept { return events_.dropped() + droppedNotes_; }

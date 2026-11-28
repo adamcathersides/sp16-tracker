@@ -128,6 +128,24 @@ bool InputEvents::paramGesture(std::uint16_t type, std::uint32_t time, clap_id i
     return true;
 }
 
+bool InputEvents::paramMod(std::uint32_t time, clap_id id, double amount, void* cookie) noexcept
+{
+    Item* it = slot(time);
+    if (it == nullptr)
+        return false;
+    clap_event_param_mod_t m {};
+    m.header = header(sizeof(clap_event_param_mod_t), CLAP_EVENT_PARAM_MOD, time);
+    m.param_id = id;
+    m.cookie = cookie;
+    m.note_id = -1;
+    m.port_index = -1;
+    m.channel = -1;
+    m.key = -1;
+    m.amount = amount;
+    it->mod = m;
+    return true;
+}
+
 OutputEvents::OutputEvents() noexcept
 {
     iface_.ctx = this;

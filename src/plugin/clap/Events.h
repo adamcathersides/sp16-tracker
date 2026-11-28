@@ -44,6 +44,7 @@ public:
     bool midi(std::uint32_t time, std::uint16_t port, std::uint8_t status, std::uint8_t d1, std::uint8_t d2) noexcept;
     bool paramValue(std::uint32_t time, clap_id id, double value, void* cookie) noexcept;
     bool paramGesture(std::uint16_t type, std::uint32_t time, clap_id id) noexcept;
+    bool paramMod(std::uint32_t time, clap_id id, double amount, void* cookie) noexcept;
 
 private:
     union Item
@@ -54,6 +55,7 @@ private:
         clap_event_midi_t midi;
         clap_event_param_value_t param;
         clap_event_param_gesture_t gesture;
+        clap_event_param_mod_t mod;
     };
     Item* slot(std::uint32_t time) noexcept; // the place for an event at `time` (later ones moved up), or null
 

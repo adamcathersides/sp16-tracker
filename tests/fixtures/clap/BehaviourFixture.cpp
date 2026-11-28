@@ -201,6 +201,7 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
         {
             const auto* v = reinterpret_cast<const clap_event_param_value_t*>(e);
             ++gInfo.paramValues;
+            gInfo.lastParamTime = e->time;
             if (v->param_id == kGain)
                 s.gain = v->value;
             if (v->param_id == kRestart)
@@ -211,6 +212,11 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
             }
             break;
         }
+        case CLAP_EVENT_PARAM_MOD:
+            ++gInfo.paramMods;
+            gInfo.lastModAmount = reinterpret_cast<const clap_event_param_mod_t*>(e)->amount;
+            gInfo.lastParamTime = e->time;
+            break;
         case CLAP_EVENT_PARAM_GESTURE_BEGIN:
         case CLAP_EVENT_PARAM_GESTURE_END: ++gInfo.gestures; break;
         default: break;

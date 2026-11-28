@@ -101,6 +101,25 @@ void Instance::pushNote(const engine::notes::NoteEvent& e) noexcept
         ++droppedNotes_;
 }
 
+bool Instance::automate(clap_id id, double value, int frame) noexcept
+{
+    if (audio_.load(std::memory_order_acquire) == Detached)
+        return false;
+    const auto t = static_cast<std::uint32_t>(std::clamp(frame, 0, static_cast<int>(maxFrames_) - 1));
+    if (! events_.paramValue(t, id, value, nullptr))
+        return false;
+    fromAudio_.push({OutputEvents::Param::Value, id, value}); // full: the cache catches up on the next rescan
+    return true;
+}
+
+bool Instance::modulate(clap_id id, double amount, int frame) noexcept
+{
+    if (audio_.load(std::memory_order_acquire) == Detached)
+        return false;
+    const auto t = static_cast<std::uint32_t>(std::clamp(frame, 0, static_cast<int>(maxFrames_) - 1));
+    return events_.paramMod(t, id, amount, nullptr);
+}
+
 bool Instance::pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexcept
 {
     return plugin::clap::pushNote(events_, d, notePort_, e, maxFrames_);

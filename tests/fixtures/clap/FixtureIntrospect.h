@@ -18,6 +18,9 @@ struct FixtureIntrospect
         midiBends {0}, expressions {0}, paramValues {0}, gestures {0};
     std::atomic<int> lastKey {-1}, lastNoteId {-2}, lastChannel {-1}, lastMidiStatus {0};
     std::atomic<int> lastOffKey {-2}, lastOffNoteId {-2}; // the last NOTE_OFF / NOTE_CHOKE
+    std::atomic<int> paramMods {0};
+    std::atomic<double> lastModAmount {0.0};
+    std::atomic<std::uint32_t> lastParamTime {0};
     std::atomic<std::uint32_t> lastEventTime {0}, lastFrames {0};
     std::atomic<std::int64_t> lastSteadyTime {-1};
     std::atomic<double> lastTempo {0.0};
@@ -39,6 +42,9 @@ struct FixtureIntrospect
         lastKey = -1;
         lastNoteId = -2;
         lastOffKey = lastOffNoteId = -2;
+        paramMods = 0;
+        lastModAmount = 0.0;
+        lastParamTime = 0;
         lastChannel = -1;
         lastMidiStatus = 0;
         lastEventTime = 0;
