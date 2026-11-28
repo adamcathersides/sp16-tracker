@@ -16,6 +16,7 @@ void registerAfs(ScreenRegistry&, BodyRegistry&);
 void registerArranger(ScreenRegistry&, BodyRegistry&);
 void registerProject(ScreenRegistry&, BodyRegistry&);
 void registerRender(ScreenRegistry&, BodyRegistry&);
+void registerSceneManager(ScreenRegistry&, BodyRegistry&);
 
 void registerAll(ScreenRegistry&, BodyRegistry&);
 void registerPopups(PopupRegistry&);
