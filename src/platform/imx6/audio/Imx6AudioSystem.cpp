@@ -35,6 +35,7 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
     codec_.mainPcm = pcmSetting(settings, "main_pcm", boards::kMainPcm);
     codec_.phonesPcm = pcmSetting(settings, "phones_pcm", boards::kPhonesPcm);
     codec_.lineInPcm = pcmSetting(settings, "line_in_pcm", boards::kPhonesPcm);
+    codec_.loopPcm = pcmSetting(settings, "filter_loop", boards::kLoopPcm);
     codec_.mainGain = gainSetting(settings, "main_gain");
     codec_.phonesGain = gainSetting(settings, "phones_gain");
     if (const auto m = shared::setting(settings, "audio_map"); ! m.empty())
@@ -50,9 +51,10 @@ hal::AudioDeviceInfo Imx6AudioSystem::internal() const
 {
     hal::AudioDeviceInfo i;
     i.id = "default";
-    i.name = "Internal (MAIN, OUT 3-8, PHONES, LINE IN)";
+    i.name = "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
     i.kind = hal::AudioDeviceKind::Internal;
-    i.layouts = {{44100.0, codec_.lineInPcm.empty() ? 0 : 2, 2 * io::kTdmPairs + (codec_.phonesPcm.empty() ? 0 : 2),
+    const bool phones = ! codec_.phonesPcm.empty(), lineIn = ! codec_.lineInPcm.empty(), loop = ! codec_.loopPcm.empty();
+    i.layouts = {{44100.0, lineIn ? (loop ? 4 : 2) : 0, 2 * io::kTdmPairs + (phones ? (loop ? 4 : 2) : 0),
                   {hal::SampleFormat::S16, hal::SampleFormat::S24}}};
     return i;
 }

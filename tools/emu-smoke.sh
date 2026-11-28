@@ -8,6 +8,7 @@
 # (installed in the container when missing) whose screen is saved as build/emu-smoke/screen.xwd before the quit.
 #
 #   tools/emu-smoke.sh <djs1000-emulator checkout> [seconds] [toolchain image]
+#   EMU_APP_ARGS="--audio_inputs=-1 …" adds arguments to the app's command line.
 #
 # The emulator checkout is mounted read-only; only its shim/djsdev.c is compiled (against the sysroot's glibc 2.13).
 # No firmware is needed. The log is build/emu-smoke/run.log.
@@ -20,7 +21,7 @@ test -x "$root/build/unit-armel/src/app/freesp16" || { echo "no unit build: run 
 test -f "$emu/shim/djsdev.c" || { echo "no shim/djsdev.c in $emu" >&2; exit 1; }
 out="$root/build/emu-smoke"
 mkdir -p "$out"
-docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs" -e HOST_UID="$(id -u)" \
+docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs" -e APP_ARGS="${EMU_APP_ARGS:-}" -e HOST_UID="$(id -u)" \
   -e HOST_GID="$(id -g)" "$image" bash -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID /out" EXIT
   SYS=/opt/sp16/sysroot; L=$SYS/lib/arm-linux-gnueabi
@@ -40,7 +41,7 @@ docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs
   ) &
   cd /tmp
   qemu-arm -L $SYS -E LD_PRELOAD=/out/libdjsdev.so /w/build/unit-armel/src/app/freesp16 --run_seconds="$SECS" \
-    --log_level=debug >/out/run.log 2>&1 || echo "exit status $?" >>/out/run.log
+    --log_level=debug $APP_ARGS >/out/run.log 2>&1 || echo "exit status $?" >>/out/run.log
   rm -f /out/Xvfb_screen0'
 log="$out/run.log"
 status=0
