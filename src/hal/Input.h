@@ -9,6 +9,7 @@
 #include "hal/Controls.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,8 @@ public:
     virtual ~TouchInput() = default;
     virtual bool pop(TouchEvent& out) noexcept = 0; // [ui]
     virtual void setCalibration(const TouchCalibration&) {}
+    // The raw → logical map in use (TOUCH PANEL CALIBRATION corrects it); none = this touch input has none. [ui]
+    virtual std::optional<TouchCalibration> calibration() const { return std::nullopt; }
 };
 
 // Pad hits for the engine, called from an input reader thread. [reader thread, real-time safe]

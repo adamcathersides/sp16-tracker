@@ -32,6 +32,10 @@ public:
     UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string configDir);
     bool pop(hal::TouchEvent& out) noexcept override;
     void setCalibration(const hal::TouchCalibration& c) override;
+    std::optional<hal::TouchCalibration> calibration() const override
+    {
+        return panel_ != nullptr ? std::optional(current_) : std::nullopt;
+    }
     bool present() const noexcept { return panel_ != nullptr || display_.onX11(); }
     const std::string& note() const noexcept { return note_; }
 
@@ -39,6 +43,7 @@ private:
     io::PanelLink* panel_;
     Imx6Display& display_;
     std::string file_, note_;
+    hal::TouchCalibration current_; // the panel's map: the factory one, the saved one, or the last set
 };
 
 class Imx6Platform final : public hal::Platform

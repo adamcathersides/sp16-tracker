@@ -39,7 +39,8 @@ std::unique_ptr<io::CdcStrip> makeStrip(const hal::PlatformSettings& s, const ba
 } // namespace
 
 UnitTouch::UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string configDir)
-    : panel_(panel), display_(display), file_(std::move(configDir) + "/" + io::kTouchCalibrationFile)
+    : panel_(panel), display_(display), file_(std::move(configDir) + "/" + io::kTouchCalibrationFile),
+      current_(io::factoryTouchCalibration())
 {
     auto bytes = base::os::readFile(file_, 4096);
     if (! bytes)
@@ -51,6 +52,7 @@ UnitTouch::UnitTouch(io::PanelLink* panel, Imx6Display& display, std::string con
     if (const auto c = io::parseTouchCalibration(text); c && panel_ != nullptr)
     {
         panel_->touch().setCalibration(*c);
+        current_ = *c;
         note_ = "touch: calibration from " + file_;
     }
     else
@@ -73,6 +75,7 @@ void UnitTouch::setCalibration(const hal::TouchCalibration& c)
     if (panel_ == nullptr)
         return;
     panel_->touch().setCalibration(c);
+    current_ = c;
     // Written aside, synced, then renamed over the old file: a power cut leaves the old calibration or the new one.
     const auto text = io::formatTouchCalibration(c);
     const std::string temp = file_ + ".new";
