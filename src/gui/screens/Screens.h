@@ -27,6 +27,7 @@ void registerLiveSampling(ScreenRegistry&, BodyRegistry&);
 void registerUtility(ScreenRegistry&, BodyRegistry&);      // UTILITY and its list pages (utility/SettingsList.cpp)
 void registerControllers(ScreenRegistry&, BodyRegistry&);  // CONTROLLERS, KEYBOARD MAP (controllers/)
 void registerTouchStrip(ScreenRegistry&, BodyRegistry&);   // TOUCH STRIP SETTING (USER1 / USER2) (touchstrip/)
+void registerTouchCalibration(ScreenRegistry&, BodyRegistry&); // TOUCH PANEL CALIBRATION (touchcal/)
 void registerBpmQuantize(ScreenRegistry&, BodyRegistry&); // the BPM/QUANTIZE panel body
 void registerBpmQuantizePopup(PopupRegistry&);            // … and its Modal popup `bpmQuantize`
 void registerMixer(ScreenRegistry&, BodyRegistry&);

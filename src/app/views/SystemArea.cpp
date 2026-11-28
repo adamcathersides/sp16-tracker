@@ -14,12 +14,15 @@
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
 #include "app/StripLive.h"
+#include "app/TouchCalibrate.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/system/SystemViews.h"
+#include "base/Log.h"
 #include "base/os/Time.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
+#include "gui/screens/touchcal/TouchCalibrationView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
 #include "hal/Platform.h"
@@ -27,6 +30,7 @@
 #include "params/Params.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -42,6 +46,7 @@ namespace
 {
 namespace utility = gui::screens::utility;
 namespace touchstrip = gui::screens::touchstrip;
+namespace calibration = gui::screens::touchcal;
 
 constexpr std::string_view kLocationsPref = "library.locations";
 constexpr std::int64_t kRefreshNs = 250'000'000, kDiskNs = 5'000'000'000, kVolumesNs = 2'000'000'000;
@@ -104,6 +109,7 @@ public:
         v.keyboard = ctx_.platform == nullptr || ctx_.platform->caps().keyboard;
         v.backlight = ctx_.platform != nullptr && ctx_.platform->caps().backlight;
         v.standby = ctx_.platform != nullptr && ctx_.platform->caps().standby;
+        v.touchCalibration = ctx_.platform != nullptr && ctx_.platform->caps().touchCalibration;
         fillLibrary(v, now);
         v.selectedLocation = selectedLocation_;
         if (! v.addLocation && ctx_.settings != nullptr)
@@ -160,10 +166,42 @@ public:
             return sys::deleteRibbonItem(*ctx_.bus, c.a, c.b);
         if (c.id == "ribbon.pitchRange")
             return sys::setPitchRange(*ctx_.bus, c.a, c.b);
+        if (c.id == "touch.calibrationPoint")
+        {
+            if (c.a < 0 || c.a >= static_cast<int>(touched_.size()))
+                return false;
+            touched_[static_cast<std::size_t>(c.a)] = {static_cast<float>(c.b), static_cast<float>(c.c)};
+            return true;
+        }
+        if (c.id == "touch.calibrate")
+            return calibrate();
         return false;
     }
 
 private:
+    // TOUCH PANEL CALIBRATION: the correction of the three points, on top of the calibration in use.
+    bool calibrate()
+    {
+        auto* touch = ctx_.platform != nullptr ? ctx_.platform->touch() : nullptr;
+        const auto current = touch != nullptr ? touch->calibration() : std::nullopt;
+        if (! current)
+            return false;
+        std::array<touchcal::Point, 3> targets {};
+        for (std::size_t i = 0; i < targets.size(); ++i)
+            targets[i] = {static_cast<float>(calibration::kTargets[i].x), static_cast<float>(calibration::kTargets[i].y)};
+        const auto next = touchcal::recalibrate(*current, touched_, targets);
+        if (! next)
+        {
+            APP_LOG_INFO("touch", "calibration refused: the touches are too far from the crosses");
+            return false;
+        }
+        touch->setCalibration(*next);
+        APP_LOG_INFO("touch", "calibration: x = %.4f·x + %.4f·y + %.2f, y = %.4f·x + %.4f·y + %.2f",
+                     static_cast<double>(next->a), static_cast<double>(next->b), static_cast<double>(next->c),
+                     static_cast<double>(next->d), static_cast<double>(next->e), static_cast<double>(next->f));
+        return true;
+    }
+
     bool refresh()
     {
         utilityAt_ = 0; // the next view is filled again
@@ -283,6 +321,7 @@ private:
     touchstrip::TouchStripView strip_;
     std::vector<touchstrip::TouchStripView::Target> targets_;
     int set_ = 0, place_ = 0;
+    std::array<touchcal::Point, 3> touched_ {}; // TOUCH PANEL CALIBRATION's touch.calibrationPoint
 };
 } // namespace
 

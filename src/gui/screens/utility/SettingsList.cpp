@@ -137,6 +137,7 @@ constexpr RowSpec kMachine[] = {
     {kValue, "LCD BRIGHTNESS", "system.lcdBrightness", {}, "needs:backlight"},
     {kValue, "SCREEN SAVER", "system.screenSaver", {}, "needs:screen"},
     {kValue, "AUTO STANDBY", "system.autoStandby", {}, "needs:standby"},
+    {kAction, "TOUCH PANEL CALIBRATION", {}, "utility.touchCalibration", "needs:touchCalibration"},
     // Sixteen rows, appended (UID-220).
     {kAction, "AUDIO DEVICE", {}, "utility.audioDevice", "audio.device"},
     {kAction, "OUTPUT CHANNEL MAP", {}, "utility.outputMap"},
@@ -366,6 +367,8 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
                 continue; // SCREEN SAVER: the unit's (a desktop has its own)
             if (spec.info == "needs:standby" && (view == nullptr || ! view->standby))
                 continue; // AUTO STANDBY: only where the platform has a standby (the unit)
+            if (spec.info == "needs:touchCalibration" && (view == nullptr || ! view->touchCalibration))
+                continue; // TOUCH PANEL CALIBRATION: the unit's touch panel (a desktop pointer needs none)
             if (startsWith(spec.info, "audio.usb.") && (view == nullptr || view->interfaceState.empty()))
                 continue; // the interface rows: only while an interface is chosen
             if (spec.info == "needs:sync.pdjl" &&

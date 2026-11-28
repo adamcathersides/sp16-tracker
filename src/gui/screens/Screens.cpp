@@ -24,6 +24,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerUtility(screens, bodies);
     registerControllers(screens, bodies);
     registerTouchStrip(screens, bodies);
+    registerTouchCalibration(screens, bodies);
     registerBpmQuantize(screens, bodies);
     registerMixer(screens, bodies);
     registerOutput(screens, bodies);
