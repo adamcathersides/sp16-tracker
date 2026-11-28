@@ -31,8 +31,9 @@ namespace
 {
 using R = base::Result<std::unique_ptr<AlsaPcmDevice>>;
 
+// Preference order: 24-bit packed (USB class-compliant interfaces, e.g. the AudioFuse) before 16-bit.
 constexpr snd_pcm_format_t kFormats[] = {SND_PCM_FORMAT_FLOAT_LE, SND_PCM_FORMAT_S32_LE, SND_PCM_FORMAT_S24_LE,
-                                         SND_PCM_FORMAT_S16_LE, SND_PCM_FORMAT_S24_3LE};
+                                         SND_PCM_FORMAT_S24_3LE, SND_PCM_FORMAT_S16_LE};
 
 hal::SampleFormat toHal(snd_pcm_format_t f) noexcept
 {
@@ -66,6 +67,12 @@ base::Result<void> configure(snd_pcm_t* pcm, int channels, snd_pcm_format_t& for
     snd_pcm_hw_params_set_rate_resample(pcm, hw, 0);
     if (int e = snd_pcm_hw_params_set_access(pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED); e < 0)
         return base::Result<void>::failure("The audio device refuses interleaved access", alsaError("set_access", e));
+    // Rate before format and channels (plan §8.2): a USB interface offers formats and channel counts per altsetting,
+    // i.e. per rate; choosing them first can land on an altsetting that does not have the rate (the AudioFuse's
+    // 10-channel minimum belongs to its 176.4/192 kHz altsetting).
+    if (int e = snd_pcm_hw_params_set_rate(pcm, hw, p.rate, 0); e < 0)
+        return base::Result<void>::failure("The audio device does not run at " + std::to_string(p.rate) + " Hz",
+                                           alsaError("set_rate", e));
     if (format == SND_PCM_FORMAT_UNKNOWN)
     {
         for (auto f : kFormats)
@@ -79,9 +86,6 @@ base::Result<void> configure(snd_pcm_t* pcm, int channels, snd_pcm_format_t& for
     }
     if (int e = snd_pcm_hw_params_set_format(pcm, hw, format); e < 0)
         return base::Result<void>::failure("The audio device refuses the sample format", alsaError("set_format", e));
-    if (int e = snd_pcm_hw_params_set_rate(pcm, hw, p.rate, 0); e < 0)
-        return base::Result<void>::failure("The audio device does not run at " + std::to_string(p.rate) + " Hz",
-                                           alsaError("set_rate", e));
     unsigned want = 2;
     if (channels > 0)
         want = static_cast<unsigned>(channels);
