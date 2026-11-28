@@ -53,7 +53,7 @@ public:
                 break;
         }
         T value;
-        std::memcpy(&value, words.data(), sizeof(T));
+        std::memcpy(static_cast<void*>(&value), words.data(), sizeof(T)); // trivially copyable (asserted)
         return value;
     }
 

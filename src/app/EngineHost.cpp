@@ -1,0 +1,75 @@
+#include "app/EngineHost.h"
+
+#include "base/Log.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace app
+{
+namespace
+{
+constexpr engine::OutPort kPairs[] = {engine::OutPort::Main, engine::OutPort::Out34, engine::OutPort::Out56,
+                                      engine::OutPort::Out78};
+} // namespace
+
+EngineHost::EngineHost(int outputChannels, int inputChannels, double rate)
+{
+    pairs_ = std::clamp(outputChannels / 2, 1, static_cast<int>(std::size(kPairs)));
+    inputs_ = std::clamp(inputChannels, 0, 2);
+    engine::EngineConfig config;
+    config.sampleRate = base::kEngineRate;
+    if (std::abs(rate - base::kEngineRate) > 0.5)
+        APP_LOG_WARN("engine", "the device runs at %.0f Hz, the engine at %.0f Hz: pitch and tempo are off until the "
+                               "device rate converter exists",
+                     rate, base::kEngineRate);
+    config.topology.outputs = 0;
+    for (int k = 0; k < pairs_; ++k)
+        config.topology.outputs |= engine::bit(kPairs[k]);
+    config.topology.inputs = static_cast<std::uint8_t>((1u << inputs_) - 1);
+    engine_ = std::make_unique<engine::Engine>();
+    engine_->prepare(config);
+    bridge_ = std::make_unique<engine::bridge::EngineBridge>(*engine_);
+    sync_ = std::make_unique<domain::EngineSync>(*bridge_, engine_->fx());
+}
+
+EngineHost::~EngineHost()
+{
+    // The device is stopped before the host goes (Bootstrap): the bridge frees what it holds, then the engine.
+    sync_.reset();
+    bridge_.reset();
+    engine_.reset();
+}
+
+void EngineHost::prepare(const hal::AudioFormat& format)
+{
+    (void) format;
+}
+
+void EngineHost::process(const hal::AudioIO& io) noexcept
+{
+    out_.fill(nullptr);
+    in_.fill(nullptr);
+    const int devOut = static_cast<int>(io.outputs.size());
+    for (int k = 0; k < pairs_; ++k)
+        for (int side = 0; side < 2; ++side)
+        {
+            const int dev = 2 * k + side;
+            if (dev < devOut)
+                out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]) + side)] = io.outputs[static_cast<std::size_t>(dev)];
+        }
+    // A mono device: MAIN L only; the right side goes nowhere.
+    for (int c = 0; c < std::min(inputs_, static_cast<int>(io.inputs.size())); ++c)
+        in_[static_cast<std::size_t>(c)] = io.inputs[static_cast<std::size_t>(c)];
+    engine::AudioIO e;
+    e.in = in_.data();
+    e.numIn = engine::Engine::kInputs;
+    e.out = out_.data();
+    e.numOut = engine::Engine::kOutputs;
+    e.frames = io.frames;
+    engine_->process(e);
+    // Device channels beyond the mapped pairs are silent.
+    for (int c = 2 * pairs_; c < devOut; ++c)
+        std::fill(io.outputs[static_cast<std::size_t>(c)], io.outputs[static_cast<std::size_t>(c)] + io.frames, 0.0f);
+}
+} // namespace app

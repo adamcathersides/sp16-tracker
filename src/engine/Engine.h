@@ -26,6 +26,7 @@
 // on the audio thread; the fork-join helper (optional) runs ForkJoin::workerLoop() on its own thread.
 #pragma once
 
+#include "base/rt/SeqLock.h"
 #include "base/rt/SpscQueue.h"
 #include "engine/BlockBuffers.h"
 #include "engine/BlockContext.h"
@@ -57,6 +58,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace engine
 {
@@ -100,6 +102,23 @@ struct EngineConfig
     // the fading and one prefetched instance per slot (the unit) — the bridge then makes the instances (collect()).
     ::fx::Instances fxInstances = ::fx::Instances::AllTypes;
 };
+
+// What the UI shows of the engine (meters, play positions, transport), published once per device period through a
+// SeqLock (wait-free for the audio thread; the UI's load() retries over a concurrent store). Peaks are the max |x|
+// over the period's blocks (tracks post-fader, the send return, the master after the limiter; mix::MeterBlock order),
+// clip bit m = meter m reached 1.0 in the period.
+struct UiFeed
+{
+    float peak[mix::kMeters][2] {};
+    std::uint32_t clip = 0;
+    std::array<float, kTracks> position {}; // play position 0–1 of each track's sample voice, −1 idle
+    double ppq = 0.0;                       // the transport's position
+    float bpm = 0.0f;                       // the stored tempo
+    bool playing = false;
+    std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
+    std::uint64_t blocks = 0;               // engine blocks since prepare
+};
+static_assert(std::is_trivially_copyable_v<UiFeed>);
 
 class Engine
 {
@@ -200,7 +219,14 @@ public:
     void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
     void setArrangementPlan(const seq::ArrangementPlan* p) noexcept { arrangementPlan_ = p; }
 
+    // ---- the UI feed (any thread) ----
+    UiFeed uiFeed() const noexcept { return feed_.load(); }
+
 private:
+    void accumulateFeed() noexcept; // end of every block
+    void publishFeed() noexcept;    // end of every process()
+    base::rt::SeqLock<UiFeed> feed_ {};
+    UiFeed feedAcc_ {};
     void stepDrain() noexcept;
     void stepInputs() noexcept;
     void stepTransport() noexcept;
