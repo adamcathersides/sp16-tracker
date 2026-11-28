@@ -502,6 +502,12 @@ TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, rende
     CHECK(panel->height == 32);
     CHECK(panel->pixels[0] == 0xff323232u); // the gain's grey (25 · 2)
     CHECK(probe->screenRenders >= 1);
+    // The EDITOR's image: the same pixels, a serial the first render moved, the rectangles it changed.
+    CHECK(panel->image.pixels == panel->pixels);
+    CHECK(panel->image.width == 64);
+    CHECK(panel->image.height == 32);
+    CHECK(panel->image.serial >= 3); // opened (+2: drawn whole), rendered (+1)
+    CHECK_FALSE(panel->image.dirty.empty());
     slots = static_cast<const gui::screens::FxSlotsView*>(router.view("fx.slots"));
     CHECK(slots->slots[0].columns[5] == "fx1.plugin.c6"); // EDITOR: knob 6 on the page's slot 6
 
@@ -518,6 +524,7 @@ TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, rende
     panel = static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin"));
     CHECK_FALSE(panel->slots[0].editor);
     CHECK(panel->pixels == nullptr);
+    CHECK(panel->image.pixels == nullptr);
     CHECK_FALSE(router.command({"fx.plugin.touch", 0, 1, 1}));
 
     page.page.id = "track.fx1";

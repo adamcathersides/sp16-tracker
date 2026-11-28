@@ -102,6 +102,9 @@ private:
     // fx.plugin
     gui::screens::FxPluginView view_;
     std::array<std::string, 4> names_, pages_;
+    // The open EDITOR's image: a serial of its own, and the rectangles its last render changed.
+    std::uint64_t imageSerial_ = 0;
+    std::vector<gui::ImageRect> imageDirty_;
     // The open EDITOR (scene −1 = none).
     struct Editor
     {

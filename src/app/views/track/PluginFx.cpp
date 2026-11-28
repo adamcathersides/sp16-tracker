@@ -306,6 +306,7 @@ const gui::screens::FxPluginView* PluginFx::fillView()
     view_.pixels = nullptr;
     view_.width = view_.height = view_.stride = 0;
     view_.serial = 0;
+    view_.image = {};
     for (int s = 0; s < 4; ++s)
     {
         auto& v = view_.slots[static_cast<std::size_t>(s)];
@@ -335,6 +336,12 @@ const gui::screens::FxPluginView* PluginFx::fillView()
             view_.height = l.screen->height();
             view_.stride = l.screen->stride();
             view_.serial = l.screen->serial();
+            view_.image.pixels = l.screen->pixels();
+            view_.image.width = l.screen->width();
+            view_.image.height = l.screen->height();
+            view_.image.stride = l.screen->stride();
+            view_.image.serial = imageSerial_;
+            view_.image.dirty = imageDirty_;
         }
         h = mix(h, std::hash<std::string>{}(name));
         h = mix(h, static_cast<std::uint64_t>(v.loaded) | static_cast<std::uint64_t>(v.screen) << 1 |
@@ -363,6 +370,8 @@ bool PluginFx::editor(const gui::UiCommand& c)
     if (l.screen == nullptr || ! l.screen->available() || ! l.screen->open())
         return false;
     editor_ = {scene, track, slot, l.generation};
+    imageSerial_ += 2; // what shows next is drawn and uploaded whole
+    imageDirty_.clear();
     return true;
 }
 
@@ -416,7 +425,13 @@ void PluginFx::frame(double now)
         closeEditor();
         return;
     }
-    (void)live(editor_.slot, editor_.scene, editor_.track).screen->frame(static_cast<std::uint32_t>(now));
+    const auto d = live(editor_.slot, editor_.scene, editor_.track).screen->frame(static_cast<std::uint32_t>(now));
+    if (d.empty())
+        return;
+    imageDirty_.clear(); // what this render changed: the image's next serial uploads only these
+    for (const auto& r : d)
+        imageDirty_.push_back({static_cast<std::uint16_t>(r.x), static_cast<std::uint16_t>(r.y), r.width, r.height});
+    ++imageSerial_;
 }
 
 void PluginFx::registerWith(UiRouter& r)

@@ -613,8 +613,7 @@ private:
         visual_->build(dl, ctx);
     }
 
-    // The plug-in's screen (EDITOR). The DrawList has no image command yet (v1's blit): the zone is framed and named,
-    // and takes the screen's input; this is the one place to draw view->pixels once it has.
+    // The plug-in's screen (EDITOR): its image scaled into kEditor (the rectangle the touches are mapped from).
     void paintEditor(DrawList& dl, const UiContext& ctx) const
     {
         const auto& p = ctx.palette;
@@ -627,9 +626,7 @@ private:
                     "Opening the plug-in's screen\xE2\x80\xA6");
             return;
         }
-        editorText_.format("PLUG-IN SCREEN %d \xC3\x97 %d", pv->width, pv->height);
-        dl.text(kEditor.x + kEditor.w / 2, kEditor.y + 150, Align::Centre, TextStyleId::Body, p.text2,
-                editorText_.view());
+        dl.image(kEditor, pv->image);
     }
 
     void paintKnobs(DrawList& dl, const UiContext& ctx, bool editor = false) const
@@ -792,7 +789,7 @@ private:
     mutable double lfoOriginMs_ = 0, lastTriggerMs_ = -1e9;
     mutable bool wasPlaying_ = false;
     mutable std::size_t stripIndex_ = 0;
-    mutable FixedText<40> caption_, mixText_, pageText_, editorText_;
+    mutable FixedText<40> caption_, mixText_, pageText_;
     mutable std::array<char, 128> titleText_{};
     mutable std::uint64_t paintedSerial_ = 0;
     bool editorTouch_ = false;

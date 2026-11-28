@@ -108,6 +108,13 @@ struct Panel
         touch(x, y, gui::touch::kDown);
         touch(x, y, gui::touch::kUp);
     }
+    const gui::DrawCmd* image() const
+    {
+        for (const auto& c : dl.commands())
+            if (c.op == gui::DrawCmd::Op::Image)
+                return &c;
+        return nullptr;
+    }
     bool drew(std::string_view t) const
     {
         for (const auto& c : dl.commands())
@@ -191,8 +198,17 @@ TEST_CASE("fx plugin panel: EDITOR | SLOT MIX; the EDITOR takes the screen's inp
     p.plugin.width = 780;
     p.plugin.height = 285;
     p.plugin.stride = 780;
+    p.plugin.image = {pixels, 780, 285, 780, 1, {}};
     p.changed();
     CHECK(p.drew("SLOT MIX"));
+    // The plug-in's picture fills the screen's zone (the rectangle the touches below are mapped from).
+    const auto* img = p.image();
+    REQUIRE(img != nullptr);
+    CHECK(img->image == &p.plugin.image);
+    CHECK(img->rect.x == 16);
+    CHECK(img->rect.y == 236);
+    CHECK(img->rect.w == 1248);
+    CHECK(img->rect.h == 372);
     CHECK_FALSE(p.drew("PAGE"));
     p.touch(16 + 1248 / 2, 236 + 372 / 2, gui::touch::kDown); // the screen's centre
     const auto* t = p.last("fx.plugin.touch");

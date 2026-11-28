@@ -13,6 +13,8 @@
 // fx.plugin.selector (a = 0 turn by b / 1 push, c = scope); fx.pluginSelect (popups/Commands.md).
 #pragma once
 
+#include "gui/render/DrawList.h"
+
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -37,6 +39,8 @@ struct FxPluginView
     const std::uint32_t* pixels = nullptr;
     int width = 0, height = 0, stride = 0;
     std::uint64_t serial = 0; // bumps when the plug-in drew something
+    // The same screen as the DrawList image the EDITOR draws: its own serial and the rectangles each render changed.
+    Image image{};
 };
 
 inline const FxPluginSlotView& fxPluginOf(const FxPluginView* v, int slot) noexcept
