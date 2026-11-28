@@ -54,6 +54,9 @@ public:
     void allNotesOff(int frame) noexcept override;
     bool render(const engine::BlockContext& ctx, float* l, float* r) noexcept override;
     bool sounding() const noexcept override { return instance_->sounding(); }
+    // Pushed out of the engine's fades: this block detaches the instance (the detach block chokes what it holds and
+    // stops processing on this thread), unheard, so the host can retire it.
+    void drop(const engine::BlockContext& ctx) noexcept override;
 
 private:
     ~PluginInstrument() override = default;

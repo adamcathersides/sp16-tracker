@@ -58,6 +58,14 @@ bool PluginInstrument::render(const engine::BlockContext& ctx, float* l, float* 
     return false;
 }
 
+void PluginInstrument::drop(const engine::BlockContext& ctx) noexcept
+{
+    if (! instance_->processingNow())
+        return;                // asleep or never started: the host detaches it at once
+    if (! instance_->detach()) // Running -> DetachRequested
+        instance_->process(ctx, nullptr, nullptr, unheardL_.data(), unheardR_.data()); // the block that lets go
+}
+
 void PluginInstrument::allNotesOff(int frame) noexcept
 {
     if (bypass_.load(std::memory_order_acquire))

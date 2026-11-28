@@ -384,6 +384,22 @@ TEST_CASE("clap rules: a detach (restart, unmount) ends the notes the plug-in ho
     fx.checkInTurn();
 }
 
+TEST_CASE("clap rules: an instrument the engine drops from its fades lets go at once", "[plugin][clap-rules]")
+{
+    Fixture fx;
+    Node n;
+    CHECK(n.heard({plugintest::note(NK::On, 0, 60, 127, 1)}) > 0.1f);
+    CHECK(fx.delta(&P::heldKeys) == 1);
+    REQUIRE(n.inst().processingNow());
+    n.audio.run([&] { n.node->drop(n.ctx); }); // pushed out by newer fades: never rendered again
+    CHECK_FALSE(n.inst().processingNow());
+    CHECK(fx.delta(&P::heldKeys) == 0);
+    CHECK(n.inst().detach());                  // the host can retire it now
+    n.audio.run([&] { n.node->drop(n.ctx); }); // a second drop does nothing
+    CHECK(fx.delta(&P::heldKeys) == 0);
+    fx.checkInTurn();
+}
+
 TEST_CASE("clap rules: the transport declares the time signature it fills", "[plugin][clap-rules]")
 {
     Fixture fx;
