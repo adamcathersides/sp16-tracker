@@ -6,6 +6,7 @@
 #include "base/Log.h"
 #include "edit/CommandBus.h"
 #include "gui/core/Touch.h"
+#include "gui/render/GlesRenderer.h"
 #include "gui/screens/Screens.h"
 
 #include <algorithm>
@@ -140,7 +141,7 @@ void GuiHost::touch(const hal::TouchEvent& t, double nowMs)
     shell_->dispatch(e, nowMs);
 }
 
-bool GuiHost::ensureRenderer(const hal::RenderSurface& surface, std::string& error)
+bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
 {
     if (renderer_ && surface.size() == surfaceSize_)
         return true;
@@ -152,6 +153,15 @@ bool GuiHost::ensureRenderer(const hal::RenderSurface& surface, std::string& err
             return false;
     canvasW_ = static_cast<int>(1280 * scale + 0.5f); // lint-ok: the canvas size
     canvasH_ = static_cast<int>(768 * scale + 0.5f);  // lint-ok: the canvas size
+    if (surface.backend() == hal::RenderBackend::Gles2)
+    {
+        presenter_ = nullptr;
+        renderer_ = gui::makeGlesRenderer(surface, atlas_, error);
+        if (! renderer_)
+            return false;
+        APP_LOG_INFO("gui", "%s", renderer_->describe().c_str());
+        return true;
+    }
     auto presenter = std::make_unique<Presenter>(canvasW_, canvasH_);
     presenter_ = presenter.get();
     renderer_ = gui::makeCpuRenderer(gui::makeSoftRasterizer(atlas_), std::move(presenter), &atlas_);
@@ -183,8 +193,6 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     const bool moving = live && feed.playing;
     if (! shell_->dirty(nowMs) && ! moving && drawn_ > 0)
         return false;
-    if (surface.backend() != hal::RenderBackend::Soft)
-        return false; // GLES2: the GUI's GL backend is not ported yet (Bootstrap asks for soft)
     std::string error;
     if (! ensureRenderer(surface, error))
     {
@@ -195,7 +203,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     }
     dl_.clear();
     shell_->frame(dl_, nowMs);
-    presenter_->setSurface(&surface);
+    if (presenter_ != nullptr)
+        presenter_->setSurface(&surface);
     gui::FrameTiming timing;
     renderer_->render(dl_, timing);
     ++drawn_;
@@ -204,20 +213,33 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
 
 bool GuiHost::writeScreenshot(const std::string& path) const // rt-ok: message thread, on request
 {
-    if (presenter_ == nullptr || drawn_ == 0)
+    if (! renderer_ || drawn_ == 0)
         return false;
+    // Soft: the canvas; GLES2: the whole surface, read back from the GPU.
+    std::vector<std::uint32_t> gpu;
+    int w = canvasW_, h = canvasH_;
+    const std::vector<std::uint32_t>* px = nullptr;
+    if (presenter_ != nullptr)
+        px = &presenter_->canvas();
+    else
+    {
+        if (! renderer_->readPixels(gpu))
+            return false;
+        w = renderer_->width();
+        h = renderer_->height();
+        px = &gpu;
+    }
     std::FILE* f = std::fopen(path.c_str(), "wb");
     if (f == nullptr)
         return false;
-    std::fprintf(f, "P6\n%d %d\n255\n", canvasW_, canvasH_);
-    std::vector<unsigned char> row(static_cast<std::size_t>(canvasW_) * 3);
-    const auto& px = presenter_->canvas();
+    std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+    std::vector<unsigned char> row(static_cast<std::size_t>(w) * 3);
     bool ok = true;
-    for (int y = 0; y < canvasH_ && ok; ++y)
+    for (int y = 0; y < h && ok; ++y)
     {
-        for (int x = 0; x < canvasW_; ++x)
+        for (int x = 0; x < w; ++x)
         {
-            const std::uint32_t c = px[static_cast<std::size_t>(y) * static_cast<std::size_t>(canvasW_) + static_cast<std::size_t>(x)];
+            const std::uint32_t c = (*px)[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)];
             row[static_cast<std::size_t>(x) * 3 + 0] = static_cast<unsigned char>(c >> 16);
             row[static_cast<std::size_t>(x) * 3 + 1] = static_cast<unsigned char>(c >> 8);
             row[static_cast<std::size_t>(x) * 3 + 2] = static_cast<unsigned char>(c);

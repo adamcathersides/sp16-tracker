@@ -52,7 +52,7 @@ public:
     bool writeScreenshot(const std::string& path) const;
 
 private:
-    bool ensureRenderer(const hal::RenderSurface& surface, std::string& error);
+    bool ensureRenderer(hal::RenderSurface& surface, std::string& error);
 
     edit::CommandBus& bus_;
     EngineHost* engine_;

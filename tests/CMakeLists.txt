@@ -107,7 +107,7 @@ endif()
 if(APP_PLATFORM STREQUAL "linux")
     app_unit_tests(platform_linux DEPS app::platform)
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
-    app_unit_tests(platform_linux_gpu DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
+    app_unit_tests(platform_linux_gpu DEPS app::platform app::gui ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # Python tests below tests/unit (tests/unit/<area>/test_*.py): one ctest per script, label "unit:<area>"; exit 77 =

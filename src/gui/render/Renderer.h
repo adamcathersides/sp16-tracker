@@ -3,9 +3,9 @@
 // A backend draws a DrawList (canvas lpx) to its surface, scaled uniformly to fit (UID-101), and presents it. The
 // platform picks the backend (hal::Display); the app falls back to soft when a GL backend cannot start.
 //
-// Damage (gui/render/Damage.h): every backend redraws only what changed since its previous frame — soft with clipping
-// and a partial present, GLES2 with the scissor (buffer age / preserved swap) — and skips frames in which nothing
-// changed (a vsynced backend then still paces to 60 Hz). setDamageTracking(false) redraws every frame.
+// Damage (gui/render/Damage.h): every backend skips frames in which nothing changed (a vsynced backend then still paces
+// to 60 Hz); soft redraws only what changed (clipping and a partial present), GLES2 redraws a changed frame in full
+// (hal::RenderSurface reports no buffer age; gui/render/GlesRenderer.h). setDamageTracking(false) redraws every frame.
 #pragma once
 
 #include "gui/render/Damage.h"

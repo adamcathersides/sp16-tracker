@@ -22,6 +22,7 @@ app_module(gui
     SOURCES
         ${APP_THEME_HEADER}
         render/Damage.cpp
+        render/GlesRenderer.cpp
         render/GlyphAtlas.cpp
         render/OffscreenRenderer.cpp
         render/SoftRasterizer.cpp

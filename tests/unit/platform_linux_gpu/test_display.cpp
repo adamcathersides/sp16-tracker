@@ -1,7 +1,11 @@
 // The desktop window's surfaces, on a real X display. Skipped (passes without checks) when there is no display.
 #include "base/os/Process.h"
+#include "gui/render/GlesRenderer.h"
+#include "gui/render/Renderer.h"
 #include "platform/shared/linux/display/EglSurface.h"
 #include "platform/shared/linux/display/X11Window.h"
+
+#include "unit/gui/RenderFixtures.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -65,4 +69,51 @@ TEST_CASE("egl surface clears and reads back through the GLES2 table")
 
     // A second flavour is refused in the same process.
     REQUIRE_FALSE(linux_gl::makeEglSurface(*window, linux_gl::kVivanteX11).ok());
+}
+
+// The GUI's GLES2 backend (gui/render/GlesRenderer) against the software rasteriser on the renderer contract's
+// reference frame: the same picture within the snapshot metric (anti-aliasing differs at the last bit).
+TEST_CASE("gles2 renderer matches the soft rasteriser")
+{
+    if (! base::os::environment("DISPLAY"))
+        SKIP("no X display");
+    linux_x11::X11WindowOptions o;
+    o.managed = true;
+    o.width = 800;
+    o.height = 480;
+    o.title = "freesp16 gles test";
+    auto window = linux_x11::X11Window::open(o);
+    if (! window)
+        SKIP("no X window");
+    auto surface = linux_gl::makeEglSurface(*window.value(), linux_gl::kMesa);
+    if (! surface)
+        SKIP("no GLES2 driver: " + surface.error().detail);
+    auto& s = *surface.value();
+    const int w = s.size().width, h = s.size().height;
+    const auto& atlas = rendertest::atlas(0.625f);
+    std::string error;
+    auto gles = gui::makeGlesRenderer(s, atlas, error);
+    INFO(error);
+    REQUIRE(gles);
+    REQUIRE(gles->name() == "gles2");
+    REQUIRE(gles->width() == w);
+
+    gui::DrawList dl;
+    rendertest::referenceList(dl);
+    gui::FrameTiming t;
+    REQUIRE(gles->render(dl, t));
+    REQUIRE(t.damagedPixels == static_cast<long>(w) * h);
+    std::vector<std::uint32_t> a, b;
+    REQUIRE(gles->readPixels(a));
+
+    auto soft = gui::makeCpuRenderer(gui::makeSoftRasterizer(atlas), gui::makeMemoryPresenter(w, h), &atlas);
+    REQUIRE(soft->render(dl, t));
+    REQUIRE(soft->readPixels(b));
+    const auto c = rendertest::compare(rendertest::rgbOnly(a), rendertest::rgbOnly(b), w, h);
+    INFO("match " << c.match << " maxDiff " << c.maxDiff << " exact diffs " << c.exactDiffs);
+    CHECK(c.match >= 0.995);
+
+    // Nothing changed: neither drawn nor presented.
+    REQUIRE(gles->render(dl, t));
+    REQUIRE(t.damagedPixels == 0);
 }
