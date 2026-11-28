@@ -72,6 +72,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
 
     Shared& sh;
     cap::CaptureHub* hub = nullptr; // our reference (the engine's slot holds its own)
+    bool installed = false;
     std::array<float, gui::screens::kSamplingSettings> settings = gui::screens::kSamplingDefaults;
     std::uint32_t builtSeq = 0, builtLiveSeq = 0;
     std::vector<Take> takes; // unsaved, one per (scene, track) at most
@@ -108,13 +109,24 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         }
         h->sampleRate = base::kEngineRate;
         hub = h;
-        if (auto* br = bridge())
-        {
-            hub->retain(); // the engine slot's reference
-            if (! br->installRaw(engine::bridge::InstallKind::CaptureHub, 0, 0, hub, &cap::releaseCaptureHub))
-                hub->release();
-        }
-        sendAll();
+        return true;
+    }
+    // The hub into the engine (once; again after a full queue refused it), then the session values.
+    void installHub()
+    {
+        auto* br = bridge();
+        if (hub == nullptr || br == nullptr || installed)
+            return;
+        hub->retain(); // the engine slot's reference (a full queue gives it back through the destroy function)
+        installed = br->installRaw(engine::bridge::InstallKind::CaptureHub, 0, 0, hub, &cap::releaseCaptureHub);
+        if (installed)
+            sendAll();
+    }
+    bool ready()
+    {
+        if (! ensureHub())
+            return false;
+        installHub();
         return true;
     }
 
@@ -507,7 +519,7 @@ void registerSampling(UiRouter& r, Shared& sh)
         return true;
     });
     r.addCommand("sampling.record", [part](const gui::UiCommand& c) {
-        if (! part->ensureHub())
+        if (! part->ready())
             return false;
         part->control(ControlId::SamplingRec, 0, true, c.b & (base::kScenes - 1), c.a & (base::kTracks - 1));
         return true;
@@ -558,7 +570,7 @@ void registerSampling(UiRouter& r, Shared& sh)
         return true;
     });
     r.addCommand("live.arm", [part](const gui::UiCommand& c) {
-        if (! part->ensureHub())
+        if (! part->ready())
             return false;
         part->control(ControlId::LiveArm, 0, false, c.a & (base::kScenes - 1), c.b & (base::kTracks - 1));
         return true;
