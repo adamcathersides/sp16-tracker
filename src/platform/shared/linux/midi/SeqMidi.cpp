@@ -249,7 +249,12 @@ std::vector<SeqEndpoint> listSequencer()
     while (snd_seq_query_next_client(seq, client) >= 0)
     {
         const int c = snd_seq_client_info_get_client(client);
-        if (c == me || c == SND_SEQ_CLIENT_SYSTEM || snd_seq_client_info_get_pid(client) == ::getpid())
+#if SND_LIB_VERSION >= 0x010104 // snd_seq_client_info_get_pid: alsa-lib 1.1.4 (the unit has 1.0.25)
+        const bool ours = snd_seq_client_info_get_pid(client) == ::getpid();
+#else
+        const bool ours = false;
+#endif
+        if (c == me || c == SND_SEQ_CLIENT_SYSTEM || ours)
             continue;
         const std::string clientName = snd_seq_client_info_get_name(client);
         snd_seq_port_info_set_client(port, c);
