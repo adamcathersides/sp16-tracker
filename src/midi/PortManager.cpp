@@ -321,29 +321,38 @@ void PortManager::writerLoop(Slot& s) noexcept
             if (! ok)
                 s.writerDropped.fetch_add(1, std::memory_order_relaxed);
         }
-        // Merged input, due on arrival; one input's SysEx at a time.
-        for (std::size_t i = 0; i < queues.size(); ++i)
+        // Merged input, due on arrival; one input's SysEx at a time. A SysEx that ends in this pass frees the
+        // inputs held behind it: their chunks were popped already, nothing would wake the loop for them, so the pass
+        // runs again until no held chunk can move.
+        for (bool again = true; again;)
         {
-            for (;;)
+            again = false;
+            for (std::size_t i = 0; i < queues.size(); ++i)
             {
-                if (! hasHeld[i])
+                for (;;)
                 {
-                    if (! queues[i].pop(held[i]))
-                        break;
-                    hasHeld[i] = true;
+                    if (! hasHeld[i])
+                    {
+                        if (! queues[i].pop(held[i]))
+                            break;
+                        hasHeld[i] = true;
+                    }
+                    const MergeMsg& mm = held[i];
+                    if (! mm.sysex)
+                        s.writer.pushMerged(mm.timeNs, {mm.bytes.data(), mm.size});
+                    else
+                    {
+                        if (sysexOwner >= 0 && sysexOwner != static_cast<int>(i))
+                            break; // another input's SysEx is open: this one waits (held)
+                        s.writer.pushSysex({mm.bytes.data(), mm.size}, mm.last, mm.aborted);
+                        sysexOwner = mm.last ? -1 : static_cast<int>(i);
+                    }
+                    hasHeld[i] = false;
                 }
-                const MergeMsg& mm = held[i];
-                if (! mm.sysex)
-                    s.writer.pushMerged(mm.timeNs, {mm.bytes.data(), mm.size});
-                else
-                {
-                    if (sysexOwner >= 0 && sysexOwner != static_cast<int>(i))
-                        break; // another input's SysEx is open: this one waits (held)
-                    s.writer.pushSysex({mm.bytes.data(), mm.size}, mm.last, mm.aborted);
-                    sysexOwner = mm.last ? -1 : static_cast<int>(i);
-                }
-                hasHeld[i] = false;
             }
+            if (sysexOwner < 0)
+                for (const bool h : hasHeld)
+                    again = again || h;
         }
 
         const std::int64_t now = base::os::monotonicNs();
