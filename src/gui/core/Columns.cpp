@@ -1,5 +1,6 @@
 #include "gui/core/Columns.h"
 
+#include "params/Display.h"
 #include "params/Params.h"
 
 #include "base/Compiler.h"
@@ -43,6 +44,25 @@ int formatPitch(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%+.1f", static_cast<double>(v));
 }
 
+// AMP ENVELOPE times (v1 core/params/catalogue/ampenv.cpp): the model's time law, "0 ms" … "32.0 s", "INF".
+namespace env = ::params::display::ampenv;
+template <env::EnvStage S> int formatEnv(const void*, float v, char* buf, int n) noexcept
+{
+    return env::formatEnvTime(S, env::clampIndex(S, v), false, buf, n);
+}
+
+// LFO SPEED (free: Hz from the model's law; the LFO screen shows the SYNC division itself) and PHASE OFFSET (°).
+namespace lfo = ::params::display::lfo;
+int formatLfoSpeed(const void*, float v, char* buf, int n) noexcept
+{
+    const float hz = lfo::speedHz(v);
+    return put(buf, n, hz < 1.0f ? "%.2f Hz" : (hz < 10.0f ? "%.1f Hz" : "%.0f Hz"), static_cast<double>(hz));
+}
+int formatLfoPhase(const void*, float v, char* buf, int n) noexcept // 0–127 → 0°…357°
+{
+    return put(buf, n, "%d\xC2\xB0", static_cast<int>(lfo::phase01(v) * 360.0f + 0.5f));
+}
+
 // The catalogue row's text (enums, special values, notes), without the unit.
 int formatSpec(const void* ctx, float v, char* buf, int n) noexcept
 {
@@ -67,16 +87,66 @@ int formatContinuous(const void*, float v, char* buf, int n) noexcept
     return put(buf, n, "%.1f", static_cast<double>(v));
 }
 
+// MIDI NOTE LENGTH in steps (v1 midi.cpp formatSteps).
+int formatSteps(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%.2f", static_cast<double>(v));
+}
+
+// PAD COLOR names (v1 track.cpp colourLabels, model::PaletteColour order).
+constexpr std::string_view kColourNames[] = {"RED",    "VERMILION", "ORANGE", "AMBER",    "GOLD",   "YELLOW",
+                                             "LIME",   "GREEN",     "JADE",   "CYAN",     "SKY BLUE", "PERIWINKLE",
+                                             "VIOLET", "ORCHID",    "PINK",   "ROSE"};
+int formatPadColour(const void*, float v, char* buf, int n) noexcept
+{
+    const auto i = static_cast<std::size_t>(std::clamp(static_cast<int>(std::lround(v)), 0,
+                                                       static_cast<int>(std::size(kColourNames)) - 1));
+    return put(buf, n, "%.*s", static_cast<int>(kColourNames[i].size()), kColourNames[i].data());
+}
+
+// MUTE MODE (v1 mixer.cpp muteModeLabels).
+int formatMuteMode(const void*, float v, char* buf, int n) noexcept
+{
+    return put(buf, n, "%s", std::lround(v) != 0 ? "STOP STEPS" : "STOP SOUND");
+}
+
 struct Override
 {
     std::string_view key;
     int (*format)(const void*, float, char*, int) noexcept; // null: the default
     bool asEnum = false; // a Bool v1 drew as an enum (the ‹ › track): v1 typed it Enum OFF / ON
+    std::string_view label {}; // v1's caption where the catalogue's differs
 };
 // Keys whose display differs from the defaults (v1 .format functions and v1 parameter types).
 constexpr Override kOverrides[] = {
+    {"env.attack", &formatEnv<env::EnvStage::Attack>},
+    {"env.hold", &formatEnv<env::EnvStage::Hold>},
+    {"env.release", &formatEnv<env::EnvStage::Release>},
+    {"env.velocitySensitive", nullptr, true},
+    {"lfo.phase", &formatLfoPhase},
+    {"lfo.speed", &formatLfoSpeed},
     {"playback.loop", nullptr, true},
     {"playback.pitch", &formatPitch},
+    {"midi.cc1.p3", nullptr, false, "PARAM 3"},
+    {"midi.cc1.p4", nullptr, false, "PARAM 4"},
+    {"midi.cc1.p5", nullptr, false, "PARAM 5"},
+    {"midi.cc1.p6", nullptr, false, "PARAM 6"},
+    {"midi.cc2.p1", nullptr, false, "PARAM 1"},
+    {"midi.cc2.p2", nullptr, false, "PARAM 2"},
+    {"midi.cc2.p3", nullptr, false, "PARAM 3"},
+    {"midi.cc2.p4", nullptr, false, "PARAM 4"},
+    {"midi.cc2.p5", nullptr, false, "PARAM 5"},
+    {"midi.cc2.p6", nullptr, false, "PARAM 6"},
+    {"midi.length", &formatSteps},
+    {"midi.note", nullptr, false, "NOTE 1"},
+    {"midi.note2", nullptr, false, "NOTE 2"},
+    {"midi.note3", nullptr, false, "NOTE 3"},
+    {"midi.note4", nullptr, false, "NOTE 4"},
+    {"midi.scale.root", nullptr, false, "ROOT"},
+    {"track.choke", nullptr, true},
+    {"track.colour", &formatPadColour, true},
+    {"track.motionRec", nullptr, true},
+    {"track.muteMode", &formatMuteMode},
     {"track.pan", &formatPan},
 };
 
@@ -124,6 +194,8 @@ ColumnSpec make(const params::ParamSpec& s) noexcept
                 c.format = o.format;
             if (o.asEnum)
                 c.kind = ColumnSpec::Kind::Enum;
+            if (! o.label.empty())
+                c.label = o.label;
         }
     return c;
 }

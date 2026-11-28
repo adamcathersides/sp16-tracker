@@ -10,6 +10,20 @@
 namespace gui::screens
 {
 void registerHome(ScreenRegistry&, BodyRegistry&);
+void registerTrackMenu(ScreenRegistry&, BodyRegistry&);
+void registerPlayback(ScreenRegistry&, BodyRegistry&);
+void registerLfo(ScreenRegistry&, BodyRegistry&);
+void registerSequence(ScreenRegistry&, BodyRegistry&);
+void registerMotion(ScreenRegistry&, BodyRegistry&);
+void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
+void registerEffects(ScreenRegistry&, BodyRegistry&);
+void registerTrackSetting(ScreenRegistry&, BodyRegistry&);
+void registerBrowse(ScreenRegistry&, BodyRegistry&);
+void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
+void registerSetScale(ScreenRegistry&, BodyRegistry&);
+void registerSetSlice(ScreenRegistry&, BodyRegistry&);
+void registerSamplingEdit(ScreenRegistry&, BodyRegistry&);
+void registerLiveSampling(ScreenRegistry&, BodyRegistry&);
 void registerUtility(ScreenRegistry&, BodyRegistry&);      // UTILITY and its list pages (utility/SettingsList.cpp)
 void registerControllers(ScreenRegistry&, BodyRegistry&);  // CONTROLLERS, KEYBOARD MAP (controllers/)
 void registerTouchStrip(ScreenRegistry&, BodyRegistry&);   // TOUCH STRIP SETTING (USER1 / USER2) (touchstrip/)
