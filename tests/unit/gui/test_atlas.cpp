@@ -89,3 +89,27 @@ TEST_CASE("render atlas: corrupt, truncated, foreign and other-scale files are r
     CHECK(a.loaded());
     CHECK(a.describe().find("1024x512 inter-4.1") == 0);
 }
+
+TEST_CASE("atlas: loadBytes reads an atlas from memory; a desktop build carries none built in", "[gui][atlas]")
+{
+    const std::string path = std::string(APP_SOURCE_DIR) + "/resources/atlas/" + gui::GlyphAtlas::fileName(0.625f);
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    REQUIRE(f != nullptr);
+    std::vector<unsigned char> bytes;
+    unsigned char buf[65536];
+    for (std::size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
+        bytes.insert(bytes.end(), buf, buf + n);
+    std::fclose(f);
+    gui::GlyphAtlas a;
+    std::string error;
+    REQUIRE(a.loadBytes(bytes, 0.625f, "memory", error));
+    CHECK(a.scale() == 0.625f);
+    CHECK(a.find(gui::TextStyleId::Body, U'A') != nullptr);
+    gui::GlyphAtlas b;
+    CHECK_FALSE(b.loadBytes(std::span(bytes).first(bytes.size() - 1), 0.625f, "memory", error)); // truncated
+    CHECK(gui::GlyphAtlas::embedded(1.0f).empty());
+#if ! APP_PLATFORM_imx6
+    CHECK(gui::GlyphAtlas::embedded(0.625f).empty());
+    CHECK_FALSE(b.loadFrom("/nonexistent", 0.625f, error));
+#endif
+}

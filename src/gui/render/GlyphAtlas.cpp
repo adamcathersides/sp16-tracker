@@ -49,7 +49,15 @@ bool GlyphAtlas::loadFrom(std::string_view dir, float scale, std::string& error)
     std::string d(dir);
     while (d.size() > 1 && d.back() == '/')
         d.pop_back();
-    return load(d + "/" + fileName(scale), scale, error);
+    const std::string path = d + "/" + fileName(scale);
+    if (std::FILE* f = std::fopen(path.c_str(), "rb"); f != nullptr)
+    {
+        std::fclose(f);
+        return load(path, scale, error); // a file on disk wins over the built-in copy
+    }
+    if (const auto bytes = embedded(scale); ! bytes.empty())
+        return loadBytes(bytes, scale, "(built in) " + fileName(scale), error);
+    return error = "no atlas " + path, false;
 }
 
 bool GlyphAtlas::load(const std::string& path, float scale, std::string& error)
@@ -62,7 +70,11 @@ bool GlyphAtlas::load(const std::string& path, float scale, std::string& error)
     for (std::size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
         in.insert(in.end(), buf, buf + n);
     std::fclose(f);
+    return loadBytes(in, scale, path, error);
+}
 
+bool GlyphAtlas::loadBytes(std::span<const unsigned char> in, float scale, const std::string& path, std::string& error)
+{
     std::size_t at = 0;
     auto get = [&](void* p, std::size_t n)
     {

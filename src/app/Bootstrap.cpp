@@ -176,8 +176,10 @@ int run(hal::PlatformSettings settings)
     request.rate = getNumber(settings, "audio_rate", 44100.0);
     request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-    // Inputs (a microphone) only when asked for.
-    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", 0));
+    // Inputs: on the unit (a board with LINE IN) all of them (LINE IN, the filter's return); on a desktop (a
+    // microphone) only when asked for.
+    const bool boardInputs = platform.board().has(hal::InputPort::LineIn) && platform.board().analogLoop;
+    request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs ? -1 : 0));
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
     // The device callback: the engine, or a sine for a quick output check (test_tone=<Hz>).
     const double toneHz = getNumber(settings, "test_tone", 0.0);
