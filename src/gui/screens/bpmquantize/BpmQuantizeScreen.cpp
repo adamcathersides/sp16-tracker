@@ -13,6 +13,10 @@
 //     intervals (UID-627, SYN-003; 2 s without a tap restarts).
 //   - ◀ / ▶ act while held (nudge −1 / +1, 0 on release, SYN-005); RESET stays disabled. An external clock
 //     (UiState::syncBadge) disables BPM (with the source badge), TAP and NUDGE (UID-630).
+//   - AUDIO IN sync (v2, BpmQuantizeView::audioSync): the AUDIO INPUT BPM box shows the followed grid's tempo
+//     ("– – –" while searching, in the warning colour while holding) and TAP becomes BEAT 1: pressed (on screen or
+//     the TAP key) on a downbeat it marks the beat heard as the bar's beat 1 (command sync.beatOne), and the box
+//     shows BAR once one is marked.
 // Values: project.tempo and project.swing (stored 50–75 %, shown 0–50 % = 2 × (stored − 50), as v1 and the stock
 // screen); the record quantise grid and the metronome come from the view "bpmQuantize" and change by commands
 // (BpmQuantizeView.h, Commands.md). The panel writes the context bar's BPM / QUANTIZE texts (UiState) until the
@@ -71,12 +75,14 @@ public:
 
         caption(dl, ctx, 120, 148, 688, "BPM");
         caption(dl, ctx, 824, 148, 336, "SWING");
+        const auto v = view();
         const bool flash = ctx.nowMs - tapAtMs_ < tk::motionFastMs;
-        Button::draw(dl, ctx, kTap, {"TAP", ButtonStyle::Plain, external, flash});
+        const std::string_view tapLabel = v.audioSync ? "BEAT 1" : "TAP";
+        Button::draw(dl, ctx, kTap, {tapLabel, ButtonStyle::Plain, ! tapEnabled(v, external), flash});
         if (flash)
         {
             dl.fill(kTap, p.accentWeak, tk::radiusS);
-            dl.text(kTap.x + kTap.w / 2, kTap.y + kTap.h / 2 + 1, Align::Centre, TextStyleId::Label, p.text1, "TAP");
+            dl.text(kTap.x + kTap.w / 2, kTap.y + kTap.h / 2 + 1, Align::Centre, TextStyleId::Label, p.text1, tapLabel);
         }
 
         // Under an external clock the followed tempo (the context bar's text), not the project's stored one.
@@ -102,8 +108,14 @@ public:
         caption(dl, ctx, 472, 356, 568, "NUDGE");
         dl.fill(kAudio, p.surface2, tk::radiusM);
         builtAt_ = ctx.nowMs;
-        const auto v = view();
-        if (v.audioValid) // the monitored input's tempo (manual A p.16); SET takes it over (not under an external clock)
+        if (v.audioSync && v.syncState != 0) // AUDIO IN sync: the followed grid's tempo (warning colour: holding)
+        {
+            audioText_.format("%.1f", static_cast<double>(v.syncBpm));
+            dl.text(152, 420, Align::Left, TextStyleId::ValueL, v.syncState == 2 ? p.warn : p.text1, audioText_.view());
+            if (v.barMarked)
+                dl.text(152, 452, Align::Left, TextStyleId::Caption, p.text2, "BAR");
+        }
+        else if (v.audioValid && ! v.audioSync) // the monitored input's tempo (manual A p.16); SET takes it over
         {
             audioText_.format("%.1f", static_cast<double>(v.audioBpm));
             dl.text(152, 420, Align::Left, TextStyleId::ValueL, p.text1, audioText_.view());
@@ -156,7 +168,7 @@ public:
                 focus_ = (focus_ + 1) % 3; // BPM → SWING → QUANTIZE → BPM
             return true;
         }
-        if (e.control == hal::Control::ExtTap && e.kind == Kind::Press && ! external)
+        if (e.control == hal::Control::ExtTap && e.kind == Kind::Press && tapEnabled(view(), external))
         {
             tap(ctx.nowMs);
             return true;
@@ -191,7 +203,7 @@ public:
             return false;
         if (contains(kTap, x, y))
         {
-            if (! external)
+            if (tapEnabled(view(), external))
                 tap(ctx.nowMs);
             return true;
         }
@@ -316,9 +328,19 @@ private:
         publish();
     }
     void toggleMetronome() { host_->command({"transport.metronome", view().metronome ? 0 : 1}); }
+    // TAP sets the tempo (not under an external clock); under AUDIO IN sync it is BEAT 1, once the grid is found.
+    static bool tapEnabled(const BpmQuantizeView& v, bool external)
+    {
+        return v.audioSync ? v.syncState != 0 : ! external;
+    }
     void tap(double nowMs)
     {
         tapAtMs_ = nowMs;
+        if (view().audioSync)
+        {
+            host_->command({"sync.beatOne", 0});
+            return;
+        }
         if (const auto bpm = tapTempo_.tap(nowMs); bpm && host_->values().spec(kTempo) != nullptr)
             set(kTempo, static_cast<float>(std::round(*bpm * 10.0) / 10.0));
         publish();

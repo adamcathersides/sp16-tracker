@@ -61,6 +61,7 @@ namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
 constexpr int kSyncProDjLink = -1; // syncPorts_ of the PRO DJ LINK option (midi.syncSource 2)
+constexpr int kSyncAudioIn = -2;   // syncPorts_ of the AUDIO IN option (midi.syncSource 3, v2)
 constexpr float kX = 16, kW = 1240, kTitleW = 1248, kListY = 200, kListBottom = 608, kRowH = 44, kHeaderH = 36;
 constexpr float kValueX = 664, kDividerX = 640, kCellX = 648, kCellW = 600;
 constexpr int kInlineMax = 8;  // UID-878: more values than this open a ListPopup
@@ -118,6 +119,8 @@ constexpr RowSpec kSyncRows[] = {
     // PRO DJ LINK's own settings (A p.72–73), listed while it is the SYNC SOURCE.
     {kValue, "MASTER PLAYER", "pdjl.master", {}, "needs:sync.pdjl"},
     {kValue, "PRO DJ LINK SYNC SETTING", "pdjl.syncMode", {}, "needs:sync.pdjl"},
+    // AUDIO IN's (v2), listed while it is the SYNC SOURCE.
+    {kValue, "AUDIO IN OFFSET", "sync.audioOffset", {}, "needs:sync.audio"},
     {kValue, "LINK SETTING", "settings.linkStartStop", {}, "needs:sync.link"},
 };
 constexpr SectionSpec kSync[] = {{{}, kSyncRows}};
@@ -400,6 +403,14 @@ SettingsRow header(std::string label)
     return r;
 }
 
+// midi.syncSource: 0 INTERNAL, 1 MIDI CLOCK, 2 PRO DJ LINK, 3 AUDIO IN (−1: no such setting).
+int syncSourceValue(ParamSource& values)
+{
+    if (values.spec("midi.syncSource") == nullptr)
+        return -1;
+    return static_cast<int>(std::lround(values.get("midi.syncSource", 0)));
+}
+
 void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>& out, ParamSource& values,
                  const UtilityView* view)
 {
@@ -420,8 +431,9 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
                 continue; // TOUCH PANEL CALIBRATION: the unit's touch panel (a desktop pointer needs none)
             if (startsWith(spec.info, "audio.usb.") && (view == nullptr || view->interfaceState.empty()))
                 continue; // the interface rows: only while an interface is chosen
-            if (spec.info == "needs:sync.pdjl" &&
-                (values.spec("midi.syncSource") == nullptr || values.get("midi.syncSource", 0) < 1.5f))
+            if (spec.info == "needs:sync.pdjl" && syncSourceValue(values) != 2)
+                continue;
+            if (spec.info == "needs:sync.audio" && syncSourceValue(values) != 3)
                 continue;
             SettingsRow r;
             r.label = std::string(spec.label);
@@ -744,9 +756,10 @@ private:
     const UtilityView* view() const { return host_ != nullptr ? host_->viewAs<UtilityView>(kUtilityView) : nullptr; }
     ParamSource& values() const { return host_->values(); }
 
-    // SYNC SOURCE SELECT (manual 1.60 p.13): INTERNAL / PRO DJ LINK / DIN MIDI / USB MIDI whatever is connected
-    // (SYNC PORT 1 = DIN, 2 = USB), then any further port by name (ours), and a SYNC PORT saved for a port that is not
-    // there now. PRO DJ LINK (midi.syncSource 2) is offered where the setting has that value (LINK, SYN-014, is P2).
+    // SYNC SOURCE SELECT (manual 1.60 p.13): INTERNAL / PRO DJ LINK / AUDIO IN / DIN MIDI / USB MIDI whatever is
+    // connected (SYNC PORT 1 = DIN, 2 = USB), then any further port by name (ours), and a SYNC PORT saved for a port
+    // that is not there now. PRO DJ LINK (midi.syncSource 2) and AUDIO IN (3, v2: the beat of the monitored input)
+    // are offered where the setting has those values (LINK, SYN-014, is P2).
     void makeSyncOptions()
     {
         syncOptions_ = {"INTERNAL"};
@@ -755,6 +768,11 @@ private:
         {
             syncOptions_.push_back("PRO DJ LINK");
             syncPorts_.push_back(kSyncProDjLink);
+        }
+        if (const auto* spec = values().spec("midi.syncSource"); spec != nullptr && spec->maxValue >= 3)
+        {
+            syncOptions_.push_back("AUDIO IN");
+            syncPorts_.push_back(kSyncAudioIn);
         }
         for (int p = 1; p <= 2; ++p)
         {
@@ -877,8 +895,9 @@ private:
             const float source = values().get(b.key, 0);
             if (source < 0.5f)
                 return 0;
-            const int pi = source > 1.5f ? kSyncProDjLink
-                                         : static_cast<int>(std::lround(values().get("midi.syncPort", 0)));
+            const int pi = source > 2.5f   ? kSyncAudioIn
+                           : source > 1.5f ? kSyncProDjLink
+                                           : static_cast<int>(std::lround(values().get("midi.syncPort", 0)));
             const auto it = std::find(syncPorts_.begin(), syncPorts_.end(), pi);
             return it != syncPorts_.end() ? static_cast<float>(it - syncPorts_.begin()) : 1.0f;
         }
@@ -1068,13 +1087,17 @@ private:
             const int port = option > 0 && option < static_cast<int>(syncPorts_.size())
                                  ? syncPorts_[static_cast<std::size_t>(option)]
                                  : 0;
-            const bool wasProDjLink = values().get(b.key, 0) > 1.5f;
-            values().set(b.key, 0, port == kSyncProDjLink ? 2.0f : (port > 0 ? 1.0f : 0.0f));
+            const float was = values().get(b.key, 0);
+            const float source = port == kSyncAudioIn     ? 3.0f
+                                 : port == kSyncProDjLink ? 2.0f
+                                 : port > 0               ? 1.0f
+                                                          : 0.0f;
+            values().set(b.key, 0, source);
             if (port > 0)
                 values().set("midi.syncPort", 0, static_cast<float>(port));
-            if (wasProDjLink != (port == kSyncProDjLink))
+            if ((was > 1.5f || source > 1.5f) && std::lround(was) != std::lround(source))
             {
-                rows_ = buildRows(page_, values(), view()); // PRO DJ LINK's rows follow (after this row)
+                rows_ = buildRows(page_, values(), view()); // PRO DJ LINK's / AUDIO IN's rows follow (after this row)
                 numberRows();
             }
             return;

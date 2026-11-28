@@ -16,7 +16,10 @@
 //                         POSITION)
 //   step 4  correction  (MidiStage.cpp) the transport's correction hook while following: the follower's tempo and the
 //                       phase steered onto its ticks (±5 %, a jump above ½ tick), plus the persistent NUDGE offset
-//                       (resetNudge clears it); PRO DJ LINK arrives through the same hook (setBeatGrid)
+//                       (resetNudge clears it); PRO DJ LINK and the audio input's beat grid arrive through the
+//                       same hook (setBeatGrid / setAudioGrid); the audio grid is steered more gently (its beats
+//                       are measured, not sent: a few ms of jitter) and jumps only from kAudioJump
+//                       (a quarter's 1/16)
 //   step 8  processOut  (MidiOutGen.cpp) MIDI and AS-1 tracks — Appendix A.4: per On / Half of the router, the ACTIVE
 //                       PB / AT / CC values (EVERY TRIGGER, or ON CHANGE per port / channel / controller) then NOTE and
 //                       NOTE2–4 (AS-1: NOTE alone) with the LENGTH gate (locks of the step applied); BANK MSB / LSB /
@@ -45,7 +48,8 @@ class Engine;
 
 namespace engine::midi_rt
 {
-enum class SyncSource : std::uint8_t { Internal, ProDjLink, DinMidi, UsbMidi }; // A p.13, machine setting
+// A p.13, machine setting; AudioIn (v2): the beat of the monitored input (app/AudioBeatSync).
+enum class SyncSource : std::uint8_t { Internal, ProDjLink, DinMidi, UsbMidi, AudioIn };
 enum class Enable : std::uint8_t { Clock, StartStop, NoteCc, SongPosition };     // A.1 IN / OUT enables
 enum class CcResend : std::uint8_t { EveryTrigger, OnChange };                   // §9.2 (EVERY TRIGGER = manual)
 enum class ClockLoss : std::uint8_t { KeepTempo, Stop };                         // SYN-013
@@ -60,6 +64,7 @@ class MidiStage
 public:
     static constexpr double kRemoteSelectWaitS = 1.0; // a CC0 waits ≤ 1 s for its CC32 (v2)
     static constexpr double kActivityS = 0.05;        // MidiActivity events at most every 50 ms per port
+    static constexpr double kAudioJump = 1.0 / 16.0;  // the audio grid's phase error that jumps (quarters)
 
     MidiStage() noexcept;
     void attach(Engine* engine) noexcept { engine_ = engine; }
@@ -85,6 +90,7 @@ public:
     void resetNudge() noexcept { nudgeOffset_ = 0.0; } // RESET (A p.72)
     void requestBankProgram() noexcept { bankPending_ = true; } // popup confirm, type change, project load
     void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; } // tests; the listener publishes through the hub
+    void setAudioGrid(const BeatGrid& g) noexcept { audioGrid_ = g; } // tests; AudioBeatSync publishes through the hub
     // MIDI / AS-1 track values per [scene][track] (Engine::installScene, ParamApply).
     void setTrack(int scene, int track, const TxTrack& t) noexcept;
     bool setTrackParam(int scene, int track, params::ParamId id, float value) noexcept;
@@ -101,7 +107,12 @@ public:
 
     // ---- reads ----
     bool following() const noexcept { return following_; }
-    bool followingGrid() const noexcept { return sync_ == SyncSource::ProDjLink; }
+    bool followingGrid() const noexcept { return sync_ == SyncSource::ProDjLink || sync_ == SyncSource::AudioIn; }
+    SyncSource syncSource() const noexcept { return sync_; }
+    // The followed tempo for the display (0 = INTERNAL, or nothing followed yet) and whether the source is lost now
+    // (the clock silent, no PRO DJ LINK master, the audio input's beats not heard).
+    float syncTempo() const noexcept { return sync_ == SyncSource::Internal ? 0.0f : shownTempo_; }
+    bool syncLost() const noexcept;
     // Only the clock's Start / Continue start the transport (following, IN START/STOP enabled): the unit's PLAY arms
     // and waits (plan §9.3); the bridge drops a UI Play / Continue then.
     bool clockStarts() const noexcept { return following_ && in_[static_cast<std::size_t>(Enable::StartStop)]; }
@@ -163,8 +174,8 @@ private:
     double startPpq_ = 0.0, resumePpq_ = -1.0;
     bool lostHandled_ = false, bankPending_ = true, startedOnce_ = false;
     double nudgeOffset_ = 0.0;
-    BeatGrid grid_ {};
-    std::uint32_t gridSeq_ = 0;
+    BeatGrid grid_ {}, audioGrid_ {};
+    std::uint32_t gridSeq_ = 0, audioGridSeq_ = 0;
     std::int64_t blockStart_ = 0;
     std::uint16_t noteMask_ = 0; // tracks that were MIDI / AS-1 last block
     std::array<std::uint32_t, kMaxPorts> generation_ {};

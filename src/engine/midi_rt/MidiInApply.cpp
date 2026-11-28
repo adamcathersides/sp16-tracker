@@ -53,6 +53,11 @@ void MidiStage::processIn(const BlockContext& ctx) noexcept
         gridSeq_ = seq; // a new PRO DJ LINK beat / tempo (sync/ProDjLink)
         grid_ = hub_.grid();
     }
+    if (const auto seq = hub_.audioGridSeq(); seq != audioGridSeq_)
+    {
+        audioGridSeq_ = seq; // a new beat / tempo of the audio input (app/AudioBeatSync)
+        audioGrid_ = hub_.audioGrid();
+    }
     queue_.collect(hub_, clock_, blockStart_, inputLatency());
     for (const DueEvent* d = queue_.begin(); d != queue_.end(); ++d)
         handle(*d);
@@ -70,6 +75,17 @@ void MidiStage::processIn(const BlockContext& ctx) noexcept
             lostHandled_ = true; // SYN-013: keep the last tempo (default) or stop
             if (clockLoss_ == ClockLoss::Stop && tr != nullptr && tr->playing())
                 tr->command(TransportCmd {TransportCmd::Stop, 1.0});
+        }
+    }
+    else if (followingGrid())
+    {
+        // The grid's tempo to 0.1, with a little hysteresis (the audio input's measured tempo wobbles in the
+        // hundredths); a lost grid keeps showing the tempo the transport keeps.
+        const BeatGrid& g = sync_ == SyncSource::AudioIn ? audioGrid_ : grid_;
+        if (g.valid && g.bpm > 0.0 && std::fabs(g.bpm - static_cast<double>(shownTempo_)) > 0.07)
+        {
+            shownTempo_ = static_cast<float>(std::round(g.bpm * 10.0) / 10.0);
+            event(static_cast<int>(EngineEvent::Kind::SyncTempo), 0, 0, 0, shownTempo_);
         }
     }
 }

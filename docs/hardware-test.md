@@ -187,6 +187,15 @@ stereo onto track 15 and 3 s of LINE IN L onto track 14, then plays both. Expect
 (frames, peak levels), the takes audible on pads 15 / 14, `AUDIO ok … input` if the capture side opened. Send `report
 linein`; say whether the takes sound right (level, no dropouts, no offset).
 
+**AUDIO IN sync (HUMAN: four-on-the-floor music into LINE IN, the unit's MAIN and the source on one mixer).** Set
+UTILITY › SYNC SOURCE SELECT to AUDIO IN. Within ~5 s the status row shows `AUDIO` and BPM/QUANTIZE shows the
+music's tempo in the AUDIO INPUT BPM box; the console's `midi` prints `AUDIO IN: locked, … BPM`. Play a pattern
+with a kick on every beat: it must stay on the music's kick (no flam) for a minute, and follow a pitch-fader move of a
+few percent. If it flams by a steady amount, change AUDIO IN OFFSET (shown in the SYNC page with AUDIO IN) until it
+does not, and **report that offset** (it calibrates the latency estimate). Press TAP (BEAT 1 on BPM/QUANTIZE) on a
+downbeat: the box shows `BAR` and our bar starts with the music's. Fade the music out for 8 bars: `AUDIO` turns to
+the warning colour and the tempo is kept; fade it back in on the beat: locked again without a jump.
+
 ## 9. Import of the unit's own project — `08-import`
 
 The internal disk is a **read-only** library location: the app never writes there (no copy, move, rename, trash or

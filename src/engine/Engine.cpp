@@ -403,6 +403,17 @@ void Engine::publishFeed() noexcept
     feedAcc_.afsLoop = afs_.loopAvailable();
     feedAcc_.afsLooping = afs_.looping();
     fx_.publish(feedAcc_.fx);
+    feedAcc_.syncSource = static_cast<std::uint8_t>(midi_.syncSource());
+    feedAcc_.syncBpm = midi_.syncTempo();
+    feedAcc_.syncLost = midi_.syncLost();
+    feedAcc_.periodFrames = midi_.clock().periodFrames();
+    {
+        const auto& a = midi_.clock().anchor();
+        const double lead = midi_.clock().synthetic() || a.nsPerFrame <= 0.0
+                                ? 0.0
+                                : static_cast<double>(a.leadNs) / a.nsPerFrame;
+        feedAcc_.leadFrames = static_cast<std::int32_t>(std::lround(lead));
+    }
     feed_.store(feedAcc_);
     feedAcc_.clip = 0;
     for (auto& k : feedAcc_.peak)
@@ -442,8 +453,11 @@ void Engine::stepInputs() noexcept
         b.inputs[static_cast<std::size_t>(c)] =
             inPresentReady_[static_cast<std::size_t>(c)] ? (*inReady_)[static_cast<std::size_t>(c)].data() : nullptr;
     sampling_.input(b);
-    if (inputTapOn_.load(std::memory_order_relaxed)) // AUDIO INPUT BPM
+    if (inputTapUsers_.load(std::memory_order_relaxed) > 0) // AUDIO INPUT BPM, AUDIO IN sync
     {
+        const auto origin = static_cast<std::int64_t>(ctx_.blockIndex) * kBlockFrames - inputTap_->head();
+        if (origin != inputTapOrigin_.load(std::memory_order_relaxed))
+            inputTapOrigin_.store(origin, std::memory_order_release); // before the write publishes the head
         if (b.inputL != nullptr)
             inputTap_->write(b.inputL, b.inputR, kBlockFrames);
         else

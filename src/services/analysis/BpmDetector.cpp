@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace services::analysis
 {
@@ -14,29 +13,21 @@ BpmDetector::BpmDetector(Options options) : options_(options)
     options_.minBpm = std::clamp(options_.minBpm, 20.0, 400.0);
     options_.maxBpm = std::clamp(options_.maxBpm, options_.minBpm + 1.0, 600.0);
     options_.windowSeconds = std::clamp(options_.windowSeconds, 2.0, 30.0);
-    hop_ = std::max(1, static_cast<int>(std::lround(options_.sampleRate / kEnvelopeHz)));
-    envHz_ = options_.sampleRate / hop_;
+    envelope_.prepare(options_.sampleRate);
+    hop_ = envelope_.hop();
+    envHz_ = envelope_.rate();
     minLag_ = static_cast<int>(std::floor(60.0 * envHz_ / options_.maxBpm));
     maxLag_ = static_cast<int>(std::ceil(60.0 * envHz_ / options_.minBpm));
     const auto size = static_cast<std::size_t>(std::lround(options_.windowSeconds * envHz_));
     ring_.assign(std::max(size, static_cast<std::size_t>(maxLag_) * 5), 0.0f);
     linear_.assign(ring_.size(), 0.0f);
-    // One-pole high-pass at ~150 Hz: transients of hats and snares, and kicks' attacks, over the bass's steady energy.
-    hpCoeff_ = static_cast<float>(std::exp(-2.0 * std::numbers::pi * 150.0 / options_.sampleRate));
-    lowCoeff_ = 1.0 - std::exp(-1.0 / (0.010 * options_.sampleRate));
-    highCoeff_ = 1.0 - std::exp(-1.0 / (0.003 * options_.sampleRate));
 }
 
 void BpmDetector::reset() noexcept
 {
     std::fill(ring_.begin(), ring_.end(), 0.0f);
     write_ = filled_ = 0;
-    low1_ = low2_ = high1_ = high_ = 0;
-    hp2PrevIn_ = hp2PrevOut_ = 0;
-    count_ = 0;
-    hpPrevIn_ = hpPrevOut_ = 0;
-    prevLow_ = prevHigh_ = 0;
-    havePrev_ = false;
+    envelope_.reset();
 }
 
 void BpmDetector::push(const float* mono, std::size_t frames) noexcept
@@ -60,37 +51,13 @@ void BpmDetector::pushStereo(const float* left, const float* right, std::size_t 
 
 void BpmDetector::sample(float x) noexcept
 {
-    if (! std::isfinite(x))
-        x = 0.0f;
-    // Two one-pole high-passes: the first splits off the low band (x - y1), both make the high band (12 dB/oct, so a
-    // sustained bass tone barely reaches it).
-    const float y1 = hpCoeff_ * (hpPrevOut_ + x - hpPrevIn_);
-    hpPrevIn_ = x;
-    hpPrevOut_ = std::abs(y1) < 1e-20f ? 0.0f : y1; // no denormals
-    const float y = hpCoeff_ * (hp2PrevOut_ + y1 - hp2PrevIn_);
-    hp2PrevIn_ = y1;
-    hp2PrevOut_ = std::abs(y) < 1e-20f ? 0.0f : y;
-    const double low = static_cast<double>(x) - static_cast<double>(y1);
-    high1_ += highCoeff_ * (static_cast<double>(y) * static_cast<double>(y) - high1_);
-    high_ += highCoeff_ * (high1_ - high_);
-    low1_ += lowCoeff_ * (low * low - low1_);
-    low2_ += lowCoeff_ * (low1_ - low2_);
-    if (++count_ >= hop_)
-        endHop();
+    if (envelope_.sample(x))
+        pushOnset(static_cast<float>(envelope_.lowRise() + envelope_.highRise()));
 }
 
-void BpmDetector::endHop() noexcept
+void BpmDetector::pushOnset(float value) noexcept
 {
-    const double low = std::sqrt(low2_), high = std::sqrt(high_);
-    // A rise counts beyond 5 % of the whole level (both bands): residual ripple and noise jitter are not onsets.
-    const double dead = 0.05 * (prevLow_ + prevHigh_);
-    const double rise =
-        havePrev_ ? std::max(0.0, low - prevLow_ - dead) + std::max(0.0, high - prevHigh_ - dead) : 0.0;
-    prevLow_ = low;
-    prevHigh_ = high;
-    havePrev_ = true;
-    count_ = 0;
-    ring_[write_] = static_cast<float>(rise);
+    ring_[write_] = std::isfinite(value) ? value : 0.0f;
     write_ = (write_ + 1) % ring_.size();
     filled_ = std::min(filled_ + 1, ring_.size());
 }
@@ -192,6 +159,7 @@ BpmDetector::Estimate BpmDetector::estimate() const noexcept
     const double bpm = 60.0 * envHz_ / period;
     e.confidence = std::clamp(peak(linear_, lag) / zero, 0.0, 1.0);
     e.bpm = std::round(bpm * 10.0) / 10.0;
+    e.rawBpm = bpm;
     e.valid = e.confidence >= kMinConfidence && e.bpm >= options_.minBpm - 0.05 && e.bpm <= options_.maxBpm + 0.05;
     return e;
 }
