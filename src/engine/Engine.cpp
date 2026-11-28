@@ -143,6 +143,7 @@ void Engine::activateScene(int s) noexcept
     if (((installedScenes_ >> s) & 1u) != 0)
         fx_.applyScene(fxScenes_[static_cast<std::size_t>(s)]);
     outputs_.setScene(s);
+    router_.setScene(s); // the new scene's track types, triggers, scales (and the MIDI stage's per-scene values)
 }
 
 void Engine::setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept
