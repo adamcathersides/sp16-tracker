@@ -38,6 +38,7 @@ app_module(gui
         widgets/RailItem.cpp
         widgets/Scrollbar.cpp
         widgets/StatusRow.cpp
+        widgets/StripPreview.cpp
         widgets/TrackTile.cpp
         ${APP_GUI_SCREENS}
     DEPS app::base app::hal app::params)
