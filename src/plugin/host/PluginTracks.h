@@ -88,6 +88,10 @@ public:
     adapters::PluginInstrument* node(int scene, int track) noexcept;
     // The slot's state: the live instance's (saved now, with the edits still queued) or the stored bytes.
     base::Result<std::vector<std::byte>> state(int scene, int track);
+    // What a save would record for the slot now, without writing it (a render's copy): a live plug-in that changed is
+    // saved now (those bytes become the slot's unsaved state, which saveDirty() still writes), any other slot gives the
+    // state it holds (empty = its defaults).
+    base::Result<std::vector<std::byte>> stateNow(int scene, int track);
     const std::string& lastError() const noexcept { return lastError_; }
 
 private:

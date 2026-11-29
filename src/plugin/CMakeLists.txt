@@ -20,6 +20,7 @@ app_module(plugin
         scan/Scanner.cpp
         adapters/PluginEffect.cpp
         adapters/PluginInstrument.cpp
+        host/OfflinePlugins.cpp
         host/PluginFxSlots.cpp
         host/PluginRef.cpp
         host/PluginTracks.cpp

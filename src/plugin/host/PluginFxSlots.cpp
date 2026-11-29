@@ -378,6 +378,20 @@ void PluginFxSlots::idle(std::uint32_t nowMs)
         }
 }
 
+base::Result<std::vector<std::byte>> PluginFxSlots::stateNow(int scene, int slot)
+{
+    if (! mounted(scene, slot))
+        return base::Result<std::vector<std::byte>>::failure("No plug-in in this FX slot");
+    Slot& s = at(scene, slot);
+    if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
+        if (auto st = s.node->instance().saveState(); st)
+        {
+            s.state = std::move(st.value());
+            s.stateUnsaved = true;
+        }
+    return s.state;
+}
+
 base::Result<std::vector<std::byte>> PluginFxSlots::state(int scene, int slot)
 {
     if (! mounted(scene, slot))

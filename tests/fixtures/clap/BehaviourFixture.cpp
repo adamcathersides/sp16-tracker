@@ -10,6 +10,8 @@
 //
 // Presets (preset-discovery + preset-load): a FILE location, $FIXTURE_PRESET_DIR, of "*.tsyp" text files with the
 // lines name=<name>, plugin=<id> (optional) and gain=<value>; loading one sets Gain.
+//
+// clap.render: takes either mode (no hard real-time need) and reports the last one set (FixtureIntrospect::renderMode).
 #include "FixtureIntrospect.h"
 
 #include <clap/clap.h>
@@ -290,6 +292,14 @@ const clap_plugin_note_ports_t kNotes {noteCount, noteGet};
 const clap_plugin_latency_t kLatency {[](const clap_plugin_t*) -> std::uint32_t { return gInfo.latency; }};
 const clap_plugin_tail_t kTail {[](const clap_plugin_t*) -> std::uint32_t { return gInfo.tail; }};
 const clap_plugin_timer_support_t kTimer {[](const clap_plugin_t*, clap_id) { ++gInfo.timerTicks; }};
+const clap_plugin_render_t kRender {[](const clap_plugin_t*) { return false; },
+                                    [](const clap_plugin_t* p, clap_plugin_render_mode mode) {
+                                        const auto& st = self(p);
+                                        if (st.threads != nullptr && ! st.threads->is_main_thread(st.host))
+                                            ++gInfo.renderSetsOffMain; // [main-thread]
+                                        gInfo.renderMode = mode;
+                                        return true;
+                                    }};
 
 const void* FIXTURE_INTROSPECT_PTR = &gInfo;
 
@@ -324,6 +334,8 @@ const void* getExtension(const clap_plugin_t*, const char* id)
         return &kTail;
     if (std::strcmp(id, CLAP_EXT_TIMER_SUPPORT) == 0)
         return &kTimer;
+    if (std::strcmp(id, CLAP_EXT_RENDER) == 0)
+        return &kRender;
     if (std::strcmp(id, FIXTURE_EXT_INTROSPECT) == 0)
         return FIXTURE_INTROSPECT_PTR;
     return nullptr;

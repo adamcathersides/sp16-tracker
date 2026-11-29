@@ -106,6 +106,8 @@ public:
     std::uint64_t generation(int scene, int slot) const noexcept; // bumps whenever the slot's live instance changes
     // The slot's state: the live instance's (saved now, with the edits still queued) or the stored bytes.
     base::Result<std::vector<std::byte>> state(int scene, int slot);
+    // What a save would record for the slot now, without writing it: PluginTracks::stateNow.
+    base::Result<std::vector<std::byte>> stateNow(int scene, int slot);
     const std::string& lastError() const noexcept { return lastError_; }
 
 private:

@@ -9,6 +9,8 @@
 #include "plugin/clap/StateFiles.h"
 #include "plugin/host/PluginRef.h"
 
+#include <map>
+
 namespace app
 {
 namespace
@@ -29,8 +31,8 @@ std::unique_ptr<plugin::scan::Scanner> runScan(const plugin::scan::ScanOptions& 
 
 PluginHost::PluginHost(plugin::clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
                        edit::CommandBus& bus, BundleDir bundle, Options options)
-    : bus_(bus), bundle_(std::move(bundle)), opt_(std::move(options)), tracks_(registry, bridge, sampleRate),
-      presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate)
+    : bus_(bus), registry_(registry), bundle_(std::move(bundle)), opt_(std::move(options)),
+      tracks_(registry, bridge, sampleRate), presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate)
 {
 }
 
@@ -490,6 +492,80 @@ base::Result<void> PluginHost::commitPreset(int scene, int track, std::vector<st
     m.preset = ref;
     domain::plugins::setTrackPreset(bus_, scene, track, afterId, ref, label);
     return {};
+}
+
+domain::render::Plugins PluginHost::forRender(model::Project& copy)
+{
+    auto bytes = std::make_shared<std::map<std::string, std::vector<std::byte>>>();
+    struct Running
+    {
+        std::string id, hint, path; // a mounted slot: plug-in id, the project's path hint, the binary it runs
+    };
+    std::vector<Running> running;
+    // The slot's state now into the copy (by its content id), its bytes into memory; a slot on its defaults, or whose
+    // plug-in could not save, keeps the project's id.
+    const auto take = [&](std::string& stateId, base::Result<std::vector<std::byte>> now) {
+        if (! now || now.value().empty())
+            return;
+        stateId = base::Sha256::contentId(now.value());
+        bytes->insert_or_assign(stateId, std::move(now.value()));
+    };
+    // Only a slot mounted from what the project names (a project changed since the last frame keeps its own).
+    const auto current = [](const Mounted& m, const std::string& id, const std::string& state) {
+        return ! m.failed && ! id.empty() && m.id == id && m.state == state;
+    };
+    for (int s = 0; s < base::kScenes; ++s)
+        for (int t = 0; t < base::kTracks; ++t)
+        {
+            auto& track = copy.scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)];
+            const auto& m = mounted_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
+            if (track.type != model::TrackType::Plugin || ! current(m, track.plugin.id, track.plugin.state))
+                continue;
+            take(track.plugin.state, tracks_.stateNow(s, t));
+            if (const auto ref = tracks_.ref(s, t))
+                running.push_back({ref->pluginId, {}, ref->pathHint});
+        }
+    for (int s = 0; s < base::kScenes; ++s)
+        for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
+        {
+            int slot = 0, track = 0;
+            domain::fxSlotOfEngine(e, slot, track);
+            auto& fx = const_cast<model::EffectSlot&>(domain::fxSlotOf(copy, slot, s, track)); // the caller's copy
+            const auto& m = mountedFx_[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)];
+            if (fx.type != model::EffectType::Plugin || ! current(m, fx.plugin.id, fx.plugin.state))
+                continue;
+            take(fx.plugin.state, fx_.stateNow(s, e));
+            if (const auto ref = fx_.ref(s, e))
+                running.push_back({ref->pluginId, fx.plugin.path, ref->pathHint});
+        }
+
+    domain::render::Plugins out;
+    out.registry = &registry_;
+    out.binary = [running = std::move(running),
+                  scanner = scanner_.get()](const plugin::host::PluginRef& ref) -> base::Result<std::string> {
+        // What the live slot runs (a newer scan does not mount it again), the same hint first.
+        const Running* any = nullptr;
+        for (const auto& r : running)
+            if (r.id == ref.pluginId)
+            {
+                if (r.hint == ref.pathHint)
+                    return r.path;
+                any = any != nullptr ? any : &r;
+            }
+        if (scanner != nullptr)
+            return plugin::host::resolveBinary(ref, *scanner);
+        if (any != nullptr)
+            return any->path;
+        return base::Result<std::string>::failure("The plug-ins are not scanned yet", ref.pluginId);
+    };
+    out.state = [bytes, dir = storeDir()](const std::string& id) -> base::Result<std::vector<std::byte>> {
+        if (const auto it = bytes->find(id); it != bytes->end())
+            return it->second;
+        if (dir.empty())
+            return base::Result<std::vector<std::byte>>::failure("The plug-in state is missing", id);
+        return plugin::clap::StateStore(dir.string()).get(id);
+    };
+    return out;
 }
 
 void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)

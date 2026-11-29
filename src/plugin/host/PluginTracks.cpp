@@ -382,6 +382,20 @@ void PluginTracks::idle(std::uint32_t nowMs)
     bridge_.collect();
 }
 
+base::Result<std::vector<std::byte>> PluginTracks::stateNow(int scene, int track)
+{
+    if (! mounted(scene, track))
+        return base::Result<std::vector<std::byte>>::failure("No plug-in on this track");
+    Slot& s = at(scene, track);
+    if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
+        if (auto st = s.node->instance().saveState(); st)
+        {
+            s.state = std::move(st.value());
+            s.stateUnsaved = true;
+        }
+    return s.state;
+}
+
 base::Result<std::vector<std::byte>> PluginTracks::state(int scene, int track)
 {
     if (! mounted(scene, track))
