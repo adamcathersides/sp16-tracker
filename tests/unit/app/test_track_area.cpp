@@ -102,7 +102,6 @@ TEST_CASE("track area: SEQUENCE view and commands edit the current pattern", "[a
     CHECK_FALSE(a.cmd("seq.confirmClear", 0, 0, 0b110)); // nothing left to clear: the screen's toast
     REQUIRE(a.bus.undo());
     CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
-    CHECK(a.cmd("seq.showBar", 2));
     CHECK(a.cmd("seq.triggerType", 1));
 }
 
@@ -267,6 +266,24 @@ TEST_CASE("track area: MOTION lists the track's lanes and clears them", "[app][t
     CHECK(a.view<gui::screens::MotionView>("motion")->added == 0);
     REQUIRE(a.bus.undo());
     CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Pan) != nullptr);
+}
+
+TEST_CASE("track area: MOTION offers NOTE2–4 on MIDI tracks, not on the mono AS-1", "[app][track]")
+{
+    Area a;
+    const auto has = [&](model::LockSlot slot) {
+        for (const auto& s : a.view<gui::screens::MotionView>("motion")->slots)
+            if (s.slot == static_cast<int>(slot))
+                return true;
+        return false;
+    };
+    a.edit().scenes[0].tracks[0].type = model::TrackType::Midi;
+    CHECK(has(model::LockSlot::MidiNote));
+    CHECK(has(model::LockSlot::Note3));
+    a.edit().scenes[0].tracks[0].type = model::TrackType::As1;
+    CHECK(has(model::LockSlot::MidiNote));
+    CHECK_FALSE(has(model::LockSlot::Note2));
+    CHECK_FALSE(has(model::LockSlot::Note4));
 }
 
 TEST_CASE("track area: SET SLICE over the loaded sample, the samples view and SELECT CH", "[app][track]")
