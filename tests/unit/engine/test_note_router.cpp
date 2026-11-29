@@ -259,11 +259,11 @@ TEST_CASE("notes.router: SCALE pads of a MIDI track play SET SCALE (MIDI) from i
     CHECK(r->router.blockEvents()[0].semitones == 65 - 60); // NOTE 1 (C4) + 5 = F4; harmony notes follow
     CHECK(sink.pitched);
 
-    r->param(3, TrackField::MidiScaleArea, 1.0f);   // window 1: pad 1 = degree 16 = two octaves + a 3rd
+    r->param(3, TrackField::MidiScaleArea, 9.0f);   // AREA 9: pad 1 = degree 9 = an octave + a 3rd
     r->router.pushLive(live(0, 100, 60, 0));
     r->block();
     REQUIRE(r->router.blockEvents().size() == 1);
-    CHECK(r->router.blockEvents()[0].semitones == 62 + 24 + 3 - 60);
+    CHECK(r->router.blockEvents()[0].semitones == 62 + 12 + 3 - 60);
 
     r->param(3, TrackField::Type, 0.0f);            // back to SAMPLE: SET SCALE (Sample) again
     r->router.pushLive(live(7, 100, 60, 7)); // MAJOR, pad 8 = the octave

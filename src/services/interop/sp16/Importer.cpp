@@ -1,5 +1,6 @@
 #include "services/interop/sp16/Importer.h"
 
+#include "model/Scales.h"
 #include "params/Params.h"
 #include "services/interop/sp16/StepMatrix.h"
 #include "services/interop/sp16/StockNames.h"
@@ -16,6 +17,7 @@ namespace services::interop::sp16
 namespace
 {
 using namespace names;
+namespace sc = model::scales;
 using model::LockSlot;
 constexpr auto Fw = Evidence::Firmware, Ob = Evidence::Observed, Doc = Evidence::Documented, As = Evidence::Assumed;
 const std::string kArrow = " › ";
@@ -530,21 +532,15 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
         const auto p = path + kArrow + "ScaleSetting.";
         scaleType(s->type, out.padScale.type, p + "scaleType");
         c.integer(s->keyShift, out.padScale.keyShift, -12, 12, p + "keyShift", As);
-        c.integer(s->windowOffset, out.padScale.windowOffset, -48, 48, p + "windowOffset", As);
+        c.integer(s->windowOffset, out.padScale.windowOffset, sc::kMinWindow, sc::kMaxWindow, p + "windowOffset", Fw);
     }
     if (const auto& s = t.midiScale)
     {
         const auto p = path + kArrow + "ScaleSettingMidi.";
         scaleType(s->type, out.midiScale.type, p + "scaleTypeMidi");
-        // scalePosition: real files hold 60 by default, outside the model's −48…48: its meaning is open (plan §17),
-        // so a value outside the range is reported, not clamped into a wrong meaning.
+        // scalePosition 36…72: 60 + the degree of pad 1 (FW fn_002c5514; out of range → 60, fn_002c4254).
         if (s->position)
-        {
-            if (*s->position >= -48 && *s->position <= 48)
-                out.midiScale.position = static_cast<int>(*s->position);
-            else if (*s->position != 60)
-                c.lost(p + "scalePosition", "int " + std::to_string(*s->position), "meaning unknown", Ob);
-        }
+            c.integer(ir::I {*s->position - 60}, out.midiScale.position, sc::kMinWindow, sc::kMaxWindow, p + "scalePosition", Fw);
         c.integer(s->rootNote, out.midiScale.rootNote, 0, 119, p + "rootNote", Ob);
     }
     for (std::size_t k = 0; k < out.insertFx.size(); ++k)

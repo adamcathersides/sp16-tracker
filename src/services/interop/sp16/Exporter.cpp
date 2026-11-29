@@ -286,10 +286,7 @@ void trackToIr(Ctx& c, const model::Track& in, ir::Track& out, const Samples& sa
 
     auto& ms = out.midiScale ? *out.midiScale : out.midiScale.emplace();
     ms.type = scaleVar(in.midiScale.type, orig.midiScale ? orig.midiScale->type : ir::V {});
-    // scalePosition: real files hold 60 by default, a meaning still open (plan §17); 0 keeps the file's.
-    ms.position = in.midiScale.position != 0 ? in.midiScale.position
-                  : orig.midiScale && orig.midiScale->position ? *orig.midiScale->position
-                                                               : 60;
+    ms.position = 60 + in.midiScale.position; // scalePosition = 60 + the degree of pad 1
     ms.rootNote = in.midiScale.rootNote;
 
     for (std::size_t k = 0; k < in.insertFx.size(); ++k)
