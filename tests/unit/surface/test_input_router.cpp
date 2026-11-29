@@ -173,14 +173,14 @@ TEST_CASE("PLAY mode: a pad plays and selects its track; releases always reach t
     CHECK(r.engine->router().padState().selected == 4);
 }
 
-TEST_CASE("TRACK mode selects without sound; MUTE mode toggles mutes; the lit key turns its mode off (UI-104)")
+TEST_CASE("TRACK mode selects and plays; MUTE mode toggles mutes; the lit key turns its mode off (UI-104)")
 {
     Rig r;
     r.tap(Control::PadModeTrack);
     CHECK(r.router.pads().mode() == PadMode::Track);
     r.press(Control::Pad3);
     CHECK(r.shell.selected == 2);
-    CHECK(r.playedTracks().empty());
+    CHECK(r.playedTracks() == std::vector<int> {2}); // a fill across the tracks with the strip's REPEAT
     r.release(Control::Pad3);
     r.tap(Control::PadModeMute);
     CHECK(r.router.pads().mode() == PadMode::Mute);

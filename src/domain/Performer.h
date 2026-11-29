@@ -91,7 +91,7 @@ public:
     // The pads' fast path (domain/PadTriggers) played this pad already: padPress / padRelease post nothing.
     void setDirectPads(bool on) noexcept { direct_ = on; }
     bool directPads() const noexcept { return direct_; }
-    // The engine's pads silent whatever the mode (its pad mode TRACK; padMode() keeps the surface's): where the surface
+    // The engine's pads silent whatever the mode (its pad mode MUTE; padMode() keeps the surface's): where the surface
     // uses a pad otherwise (PATTERN + pad, a screen that takes the pads) the fast path's note must not sound.
     void setPadsSilent(bool silent) noexcept;
     bool padsSilent() const noexcept { return silent_; }

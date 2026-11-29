@@ -153,7 +153,7 @@ void Performer::setPadMode(PadMode m) noexcept
 {
     mode_ = m;
     if (bridge_ != nullptr)
-        bridge_->control(ControlId::PadMode, static_cast<float>(silent_ ? PadMode::Track : m)); // TRACK: no sound
+        bridge_->control(ControlId::PadMode, static_cast<float>(silent_ ? PadMode::Mute : m)); // MUTE: no sound
 }
 
 void Performer::setPadsSilent(bool silent) noexcept
