@@ -14,6 +14,7 @@
 #include "base/os/Process.h"
 #include "domain/FxEdits.h"
 #include "edit/CommandBus.h"
+#include "edit/Commands.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/scene/SceneImage.h"
@@ -25,6 +26,7 @@
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "model/Project.h"
+#include "params/Params.h"
 #include "unit/plugin/PluginTestUtil.h"
 
 #include "fixtures/clap/FixtureProbe.h"
@@ -531,5 +533,84 @@ TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, rende
     REQUIRE(router.command({"fx.plugin.editor", 0, 0, 1}));
     REQUIRE(router.command({"fx.plugin.editor", 0, 0, 0})); // SLOT MIX
     CHECK(probe->screenCloses == closes + 2);
+}
+TEST_CASE("PluginHost: a plug-in that leaves its track or FX slot keeps the turns not autosaved yet for undo",
+          "[app][plugin][undo]")
+{
+    FxRig rig;
+    auto host = rig.host();
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.plugins = host.get();
+    app::UiRouter router;
+    app::track::Shared shared(ctx);
+    app::track::registerPlugins(router, shared);
+    app::track::registerEffects(router, shared);
+    const auto indexOf = [](const auto& list, std::string_view id)
+    {
+        for (std::size_t i = 0; i < list.size(); ++i)
+            if (list[i].id == id)
+                return static_cast<int>(i);
+        return -1;
+    };
+    const auto* tracks = static_cast<const gui::popups::PluginSelectView*>(router.view("plugin.select"));
+    const auto* effects = static_cast<const gui::popups::FxPluginSelectView*>(router.view("fx.pluginSelect"));
+    REQUIRE(tracks != nullptr);
+    REQUIRE(effects != nullptr);
+    const int midi = indexOf(tracks->plugins, "test.synth.midi"), mono = indexOf(effects->plugins, "test.mono");
+    REQUIRE(midi >= 0);
+    REQUIRE(mono >= 0);
+
+    // Track 1 with the synth, FX1 with the stereo gain, both saved, then turned (no autosave since).
+    rig.bus.replaceProject(
+        withFxPlugin(*withPlugin(rig.bus.project(), 0, 0, "test.synth.clap"), 0, 0, 0, "test.stereo"));
+    std::uint32_t now = 0;
+    const auto frames = [&]
+    {
+        for (int k = 0; k < 3; ++k)
+        {
+            rig.block();
+            host->frame(now += 16, 0, -1);
+        }
+    };
+    frames();
+    REQUIRE(host->tracks().live(0, 0));
+    REQUIRE(host->fx().live(0, 0));
+    REQUIRE(host->tracks().node(0, 0)->instance().setValue(1, 0.5));
+    REQUIRE(host->fx().node(0, 0)->instance().setValue(42, 60.0));
+    frames();
+    REQUIRE(host->save() == 2);
+    REQUIRE(host->tracks().node(0, 0)->instance().setValue(1, 0.3));
+    REQUIRE(host->fx().node(0, 0)->instance().setValue(42, 70.0));
+    frames();
+
+    SECTION("TRACK TYPE away and back")
+    {
+        rig.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
+                                                         base::Scope::ofTrack(base::SceneIndex{0}, base::TrackIndex{0}),
+                                                         static_cast<double>(model::TrackType::Sample)));
+        frames();
+        REQUIRE_FALSE(host->tracks().mounted(0, 0));
+        REQUIRE(rig.bus.undo());
+    }
+    SECTION("SELECT PLUGIN another one, then undo")
+    {
+        REQUIRE(router.command({"plugin.select", 0, 0, midi}));
+        frames();
+        REQUIRE(host->tracks().ref(0, 0)->pluginId == "test.synth.midi");
+        REQUIRE(rig.bus.undo());
+    }
+    SECTION("SELECT EFFECT PLUGIN another one, then undo")
+    {
+        REQUIRE(router.command({"fx.pluginSelect", 0, 0, mono}));
+        frames();
+        REQUIRE(host->fx().ref(0, 0)->pluginId == "test.mono");
+        REQUIRE(rig.bus.undo());
+    }
+    frames();
+    REQUIRE(host->tracks().live(0, 0));
+    REQUIRE(host->fx().live(0, 0));
+    CHECK(host->tracks().node(0, 0)->instance().value(1) == Catch::Approx(0.3));
+    CHECK(host->fx().node(0, 0)->instance().value(42) == 70.0);
 }
 #endif

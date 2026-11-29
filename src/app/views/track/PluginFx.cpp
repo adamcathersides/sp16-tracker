@@ -272,10 +272,14 @@ bool PluginFx::choose(const gui::UiCommand& c)
     const int slot = c.a & 3;
     int scene = 0, track = 0;
     sceneTrackOf(c.b, scene, track);
-    if (c.c < 0)
-        return domain::selectFxPlugin(sh_.bus(), slot, scene, track, {}, {}, {});
     if (c.c >= static_cast<int>(owned_.size()))
         return false;
+    const std::string id = c.c < 0 ? std::string{} : owned_[static_cast<std::size_t>(c.c)].id;
+    if (auto* host = sh_.ctx.plugins;
+        host != nullptr && domain::fxSlotOf(sh_.project(), slot, scene, track).plugin.id != id)
+        host->keepFxState(scene, slot, track); // the one leaving: its turns go into the step undo brings back
+    if (c.c < 0)
+        return domain::selectFxPlugin(sh_.bus(), slot, scene, track, {}, {}, {});
     const auto& o = owned_[static_cast<std::size_t>(c.c)];
     return domain::selectFxPlugin(sh_.bus(), slot, scene, track, o.id, o.name, o.path);
 }

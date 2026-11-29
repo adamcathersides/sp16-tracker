@@ -115,6 +115,8 @@ void PluginHost::reconcile()
             {
                 if (! m.id.empty())
                 {
+                    if (m.id == track.plugin.id) // TRACK TYPE changed: it keeps the plug-in, with its state of now
+                        keepTrackState(s, t);
                     tracks_.unmount(s, t);
                     m = {};
                 }
@@ -235,6 +237,33 @@ void PluginHost::keepFxState(int scene, int engineSlot, int slot, int track)
         return;
     if (const auto id = keep(st.value()); ! id.empty()) // into the store, else held until the first save
         domain::recordFxPluginState(bus_, slot, scene, track, id);
+}
+
+void PluginHost::keepFxState(int scene, int slot, int track)
+{
+    if (scene < 0 || scene >= base::kScenes || slot < 0 || slot > 3)
+        return;
+    const int e = domain::fxEngineSlot(slot, track);
+    const auto& m = mountedFx_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(e)];
+    const auto& fx = domain::fxSlotOf(bus_.project(), slot, scene, track);
+    if (! m.id.empty() && ! m.failed && fx.type == model::EffectType::Plugin && fx.plugin.id == m.id)
+        keepFxState(scene, e, slot, track);
+}
+
+void PluginHost::keepTrackState(int scene, int track)
+{
+    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks || ! tracks_.live(scene, track))
+        return; // stored state is what the project already names
+    const auto& m = mounted_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(track)];
+    const auto& plugin =
+        bus_.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;
+    if (m.id.empty() || m.failed || plugin.id != m.id)
+        return;
+    auto st = tracks_.state(scene, track); // with the edits still queued
+    if (! st || st.value().empty())
+        return;
+    if (const auto id = keep(st.value()); ! id.empty()) // into the store, else held until the first save
+        domain::plugins::recordPluginState(bus_, scene, track, id);
 }
 
 const std::vector<std::byte>* PluginHost::heldFor(const std::string& stateId, const plugin::clap::StateStore& store)

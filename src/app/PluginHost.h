@@ -112,6 +112,12 @@ public:
     // A binary is the one the live slot runs, else the scan's. Use it at once (it refers to this host's scan).
     domain::render::Plugins forRender(model::Project& copy);
 
+    // Before a plug-in leaves its slot for another or none (SELECT PLUGIN, SELECT EFFECT PLUGIN): its live state, with
+    // the turns since the last autosave, recorded in the project without an undo step, so the step that replaces it
+    // brings them back. (A TRACK TYPE or FX type change does the same by itself: the slot keeps its plug-in.)
+    void keepTrackState(int scene, int track);
+    void keepFxState(int scene, int slot, int track); // FxSlot order: FX1, FX2, SEND, MASTER
+
     void requestScan() { startScan(); } // SELECT PLUGIN: the first scan, if none ran yet (cheap otherwise)
     std::uint64_t scanGeneration() const noexcept { return scanGeneration_; } // +1 per finished scan
     const plugin::scan::Scanner* scanner() const noexcept { return scanner_.get(); } // the last finished scan
