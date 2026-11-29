@@ -544,3 +544,35 @@ TEST_CASE("clap rules: edits beyond one block's event list wait for the next blo
     CHECK(v == 100.0);
     fx.checkInTurn();
 }
+
+TEST_CASE("clap rules: a plug-in that cannot be activated again after a restart stays detached",
+          "[plugin][clap-rules][restart]")
+{
+    Fixture fx;
+    struct Restore
+    {
+        P& p;
+        ~Restore() { p.refuseActivates = false; }
+    } restore{fx.probe()};
+    Node n;
+    CHECK(n.heard({plugintest::note(NK::On, 0, 60, 127, 1)}) > 0.1f);
+    fx->refuseActivates = true;
+    n.inst().requestRestart();
+    for (std::uint32_t t = 0; t < 8 && n.inst().restartPending(); ++t)
+    {
+        n.block();
+        n.inst().idle(t);
+    }
+    REQUIRE_FALSE(n.inst().restartPending());
+    CHECK_FALSE(n.inst().active());
+    // Nothing reaches an inactive plug-in: no start_processing, no process, no flush.
+    const int calls = fx->processCalls;
+    CHECK(n.heard({plugintest::note(NK::On, 0, 62, 127, 2)}) == 0.0f);
+    REQUIRE(n.inst().setValue(kGain, 60.0));
+    n.block();
+    n.inst().attach(); // nor once something asks for it again
+    n.block();
+    CHECK(fx->processCalls == calls);
+    CHECK(fx.delta(&P::starts) == 1);
+    fx.checkInTurn();
+}

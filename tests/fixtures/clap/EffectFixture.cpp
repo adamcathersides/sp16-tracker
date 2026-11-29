@@ -283,6 +283,8 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
                     expectMain(instance(p));
                     if (instance(p).active)
                         ++probe.outOfTurn;
+                    if (probe.refuseActivates)
+                        return false;
                     instance(p).active = true;
                     return true;
                 },

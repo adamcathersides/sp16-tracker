@@ -18,7 +18,8 @@ struct ClapFixtureProbe
     std::atomic<int> starts = 0, stops = 0;
     std::atomic<int> outOfTurn = 0;   // start / stop_processing or process() in a state CLAP forbids them in
     std::atomic<int> wrongThread = 0; // a call off the thread CLAP gives it (asked through the host's thread-check)
-    std::atomic<bool> refuseStarts = false; // set by a test: start_processing fails
+    std::atomic<bool> refuseStarts = false;    // set by a test: start_processing fails
+    std::atomic<bool> refuseActivates = false; // set by a test: activate fails
     std::atomic<int> processCalls = 0;
     std::atomic<int> activeFlushes = 0;         // params.flush on an active instance (CLAP: the audio thread's)
     std::atomic<int> activeFlushesOffAudio = 0; // … of them not on the audio thread

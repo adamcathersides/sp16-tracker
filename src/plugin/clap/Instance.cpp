@@ -405,12 +405,14 @@ void Instance::advanceRestart()
     refreshParams();
     if (wasActive)
     {
-        if (auto r = activate(sr, maxFrames_); ! r)
-            APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
-        toAudio_.releaseOwnership(); // the audio side is detached: whichever thread renders next takes it
+        // The audio side is detached: whichever thread renders next takes the queues, and its first block fades in.
+        // activate() re-attaches it (publishing these); one that fails leaves it detached, so nothing calls an
+        // inactive plug-in.
+        toAudio_.releaseOwnership();
         fromAudio_.releaseOwnership();
         fadeIn_ = true;
-        audio_.store(Idle, std::memory_order_release); // re-attach
+        if (auto r = activate(sr, maxFrames_); ! r)
+            APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
     }
     restarting_ = false;
     ++restarts_;
