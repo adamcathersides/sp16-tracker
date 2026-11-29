@@ -25,6 +25,9 @@ struct Shell final : ShellPort
     void forward(const hal::ControlEvent&, double) override {}
     int selectedTrack() const override { return selected; }
     void selectTrack(int t) override { selected = t; }
+    int bar = 0;
+    int shownBar() const override { return bar; }
+    void showBar(int b) override { bar = b; }
     bool showing(Destination) const override { return false; }
     void open(Destination) override {}
     void back() override {}
@@ -158,6 +161,32 @@ TEST_CASE("lamp frame: PATTERN mode shows the current, pending and recorded patt
     CHECK(f[Control::Step3].mode == LampMode::BlinkSlow); // pending (SCN-022)
     CHECK(f[Control::Step6].mode == LampMode::Dim);       // has triggers
     CHECK(f[Control::Step7].mode == LampMode::Off);
+}
+
+TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTERN mode")
+{
+    Rig r;
+    r.perf.setPatternLength(0, 0, 32);
+    r.perf.toggleStep(0, 0, 0, 0); // a trigger
+    r.perf.toggleStep(0, 0, 0, 1); // a trigger with a lock
+    const auto lock = [&](int step) {
+        r.bus.execute(std::make_unique<edit::SetStepLock>(
+            edit::StepAt {base::SceneIndex {0}, base::PatternIndex {0}, base::TrackIndex {0}, step}, model::LockSlot::Pitch,
+            edit::SetStepLock::Lock {100.0}));
+    };
+    lock(1);
+    lock(2); // a lock without a trigger
+    auto f = r.frame();
+    CHECK(f[Control::Step1].mode == LampMode::On);
+    CHECK(f[Control::Step2].mode == LampMode::Pulse);
+    CHECK(f[Control::Step3].mode == LampMode::Dim);
+    CHECK(f[Control::Step3].rgb == lampcolour::white);
+    CHECK(f[Control::Step4].mode == LampMode::Off);
+    r.tap(Control::Pattern);
+    f = r.frame();
+    CHECK(f[Control::Bar1].mode == LampMode::On); // two bars, the first shown
+    CHECK(f[Control::Bar2].mode == LampMode::Dim);
+    CHECK(f[Control::Bar3].mode == LampMode::Off);
 }
 
 TEST_CASE("apply stages every lamp control on the panel and commits once")

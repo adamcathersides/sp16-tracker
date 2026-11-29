@@ -496,11 +496,13 @@ int Performer::stepTrig(int scene, int pattern, int track, int step) const noexc
                                 .trig);
 }
 
-bool Performer::hasLocks(int scene, int pattern, int track, int step) const noexcept
+std::uint64_t Performer::lockedSteps(int scene, int pattern, int track) const noexcept
 {
-    const auto& locks = patternAt(bus_.project(), scene, pattern).locks;
-    return std::any_of(locks.begin(), locks.end(),
-                       [&](const model::StepLock& l) { return l.step == step && l.track == wrap(track, base::kTracks); });
+    std::uint64_t mask = 0;
+    for (const auto& l : patternAt(bus_.project(), scene, pattern).locks)
+        if (l.track == wrap(track, base::kTracks) && l.step < base::kStepsPerPattern)
+            mask |= std::uint64_t {1} << l.step;
+    return mask;
 }
 
 int Performer::sceneColour(int scene) const noexcept
