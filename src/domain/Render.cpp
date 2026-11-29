@@ -149,7 +149,7 @@ struct OfflineRender::Rig
         io.numOut = Engine::kOutputs;
         io.frames = engine::kBlockFrames;
         {
-            base::rt::ScopedRealtimeThread rt; // the plug-ins' audio thread for this block
+            base::rt::ScopedRealtimeThread rt; // the plug-ins' audio thread for this block (offline: they may allocate)
             engine->process(io);
         }
         ++blocks;

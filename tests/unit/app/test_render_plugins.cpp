@@ -1,10 +1,10 @@
 // RENDER AUDIO with CLAP plug-ins (domain::render over app/PluginHost::forRender): a render of a PLUGIN track's
 // instrument through a CLAP gain on its insert and on MASTER equals the live engine's output of the same blocks (the
 // MIX, and the track's stem against a live engine without MASTER); it hears the plug-ins as they are live now, not as
-// last saved, and leaves the autosave its work; its own instances take clap.render's offline mode and get their
-// main-thread work between blocks on the render's clock; a render cancelled midway releases every instance at once
-// and in turn (the strict fixture's CLAP rules); a plug-in that cannot be loaded renders as missing, as live, and the
-// render says which; RENDER AUDIO through the router hosts them.
+// last saved, and leaves the autosave its work; its own instances take clap.render's offline mode (where a plug-in may
+// allocate in its audio calls) and get their main-thread work between blocks on the render's clock; a render cancelled
+// midway releases every instance at once and in turn (the strict fixture's CLAP rules); a plug-in that cannot be loaded
+// renders as missing, as live, and the render says which; RENDER AUDIO through the router hosts them.
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
@@ -386,6 +386,42 @@ TEST_CASE("Render with plug-ins: its own instances run in offline mode, their ma
     CHECK(fx.starts >= 1);
     CHECK(fx.stops == fx.starts); // released with the render
     CHECK(fx.wrongThread == 0);
+}
+
+TEST_CASE("Render with plug-ins: a plug-in in offline mode may allocate in its audio calls; a live one may not")
+{
+    plugin::clap::DsoRegistry libraries;
+    auto probe = plugin::clap::Instance::create(libraries, plugintest::behaviourFixture(), "test.synth.clap",
+                                                plugin::clap::Role::Instrument);
+    REQUIRE(probe);
+    auto& fx = plugintest::introspect(*probe.value());
+    fx.reset();
+    struct Restore
+    {
+        FixtureIntrospect& fx;
+        ~Restore()
+        {
+            fx.allocateInProcess = false;
+            base::rt::setAbortOnViolation(true);
+        }
+    } restore{fx};
+    base::rt::setAbortOnViolation(false); // the live instance's allocation below is counted, not fatal
+    fx.allocateInProcess = true;
+    const auto before = base::rt::violationCount();
+    rd::Job job;
+    const auto r = render(*song("test.synth.clap", "", ""), job, fixturePlugins(libraries));
+    CHECK(r.missing.empty());
+    CHECK(peak(r.left) > 0.1f);
+    CHECK(fx.offlineAllocations > 100); // every block of the render
+    CHECK(base::rt::violationCount() == before);
+#if APP_RT_CHECKS
+    // The check still holds for a plug-in that is not in offline mode, on a real-time thread.
+    plugintest::Hosted live(plugintest::behaviourFixture(), "test.synth.clap");
+    plugintest::Block b;
+    live.block({plugintest::note(engine::notes::NoteKind::On, 0, 60, 127, 1)}, b);
+    CHECK(fx.liveAllocations == 1);
+    CHECK(base::rt::violationCount() > before);
+#endif
 }
 
 TEST_CASE("Render with plug-ins: cancelled midway, every instance is released at once and in turn")

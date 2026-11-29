@@ -801,6 +801,9 @@ bool Instance::setOfflineRender(bool offline)
     checkMain("render.set");
     if (renderExt_ == nullptr || renderExt_->set == nullptr)
         return false;
-    return renderExt_->set(plugin_, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME);
+    const bool set = renderExt_->set(plugin_, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME);
+    if (set && ! activated_) // read by the audio side, which runs it only once it is active
+        offline_ = offline;
+    return set;
 }
 } // namespace plugin::clap

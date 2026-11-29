@@ -12,6 +12,7 @@
 // lines name=<name>, plugin=<id> (optional) and gain=<value>; loading one sets Gain.
 //
 // clap.render: takes either mode (no hard real-time need) and reports the last one set (FixtureIntrospect::renderMode).
+// allocateInProcess: process() allocates on the heap, as CLAP's offline mode allows (counted per mode).
 #include "FixtureIntrospect.h"
 
 #include <clap/clap.h>
@@ -56,8 +57,10 @@ struct Synth
     std::int32_t noteId = -1;
     std::int16_t key = -1;
     bool endPending = false;
+    bool offline = false; // clap.render's mode
     clap_id timer = CLAP_INVALID_ID;
 };
+std::atomic<float*> gScratch{nullptr}; // allocateInProcess's block (kept where the compiler cannot elide it)
 
 Synth& self(const clap_plugin_t* p) { return *static_cast<Synth*>(p->plugin_data); }
 
@@ -298,6 +301,7 @@ const clap_plugin_render_t kRender {[](const clap_plugin_t*) { return false; },
                                         if (st.threads != nullptr && ! st.threads->is_main_thread(st.host))
                                             ++gInfo.renderSetsOffMain; // [main-thread]
                                         gInfo.renderMode = mode;
+                                        self(p).offline = mode == CLAP_RENDER_OFFLINE;
                                         return true;
                                     }};
 
@@ -355,6 +359,12 @@ clap_process_status process(const clap_plugin_t* p, const clap_process_t* pr)
     }
     if (pr->audio_outputs_count != 1 || pr->audio_outputs[0].channel_count != 2)
         return CLAP_PROCESS_ERROR;
+    if (gInfo.allocateInProcess) // as CLAP lets a plug-in in offline mode do (and no other)
+    {
+        gScratch.store(new float[pr->frames_count + 1]);
+        delete[] gScratch.exchange(nullptr);
+        ++(s.offline ? gInfo.offlineAllocations : gInfo.liveAllocations);
+    }
     float* l = pr->audio_outputs[0].data32[0];
     float* r = pr->audio_outputs[0].data32[1];
     const std::uint32_t n = pr->in_events->size(pr->in_events);

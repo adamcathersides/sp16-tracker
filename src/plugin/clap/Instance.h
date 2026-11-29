@@ -192,7 +192,9 @@ public:
     bool stateDirty() const noexcept { return dirty_.load(std::memory_order_acquire); }
     void clearDirty() noexcept { dirty_.store(false, std::memory_order_release); }
 
-    bool setOfflineRender(bool offline); // the render extension (false: the plug-in has none)
+    // The render extension (false: the plug-in has none). Set before activate(): an instance in offline mode may
+    // allocate in its audio-thread calls (CLAP's offline render), which APP_RT_CHECKS then allows for those calls.
+    bool setOfflineRender(bool offline);
     std::uint32_t latency() const noexcept { return latency_; }
     NoteDialect noteDialect() const noexcept { return dialect_; }
     bool acceptsMidi() const noexcept { return midiToo_; }
@@ -294,6 +296,7 @@ private:
     std::atomic<const void*> audioToken_ {nullptr};
 
     bool inited_ = false, activated_ = false;
+    bool offline_ = false; // clap.render set to offline before activation
     double sampleRate_ = 0.0;
     std::uint32_t maxFrames_ = engine::kBlockFrames;
     PortLayout ports_;

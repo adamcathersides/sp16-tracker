@@ -35,6 +35,17 @@ clap_event_transport_t transportOf(const engine::BlockContext& ctx) noexcept
     return t;
 }
 
+// A call into a plug-in on the audio side. One in CLAP's offline render mode may allocate there (clap/ext/render.h: no
+// real-time constraint), so APP_RT_CHECKS' allocation check is lifted for that call only; the host's code around it is
+// still checked.
+template <class Call> decltype(auto) call(bool offline, Call&& c) noexcept
+{
+    if (! offline)
+        return c();
+    base::rt::ScopedAllowAllocation offlineCall;
+    return c();
+}
+
 bool silent(const float* p, int n) noexcept
 {
     if (p == nullptr)
@@ -127,7 +138,7 @@ bool Instance::pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexc
 
 bool Instance::startProcessing() noexcept
 {
-    if (plugin_->start_processing != nullptr && ! plugin_->start_processing(plugin_))
+    if (plugin_->start_processing != nullptr && ! call(offline_, [this] { return plugin_->start_processing(plugin_); }))
     {
         startFailed_.store(true, std::memory_order_release); // not asked again until it is activated again
         return false;
@@ -158,7 +169,7 @@ void Instance::flushInstead() noexcept
         }
         more = n == InputEvents::kCapacity;
         if (paramsExt_ != nullptr && paramsExt_->flush != nullptr)
-            paramsExt_->flush(plugin_, events_.list(), out_.list());
+            call(offline_, [this] { paramsExt_->flush(plugin_, events_.list(), out_.list()); });
         delivered_.fetch_add(n, std::memory_order_release); // in the plug-in's state now (Instance.h "State")
         for (std::uint32_t k = 0; k < out_.paramCount(); ++k)
         {
@@ -184,7 +195,7 @@ void Instance::stopProcessing() noexcept
 {
     checkAudio("stop_processing");
     if (plugin_->stop_processing != nullptr)
-        plugin_->stop_processing(plugin_);
+        call(offline_, [this] { plugin_->stop_processing(plugin_); });
     processing_.store(false, std::memory_order_release);
     voices_ = 0;
     noteEnded_ = false;
@@ -319,7 +330,9 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
         held_ = 0;
     }
     if (tailChanged_.exchange(false, std::memory_order_acq_rel))
-        tailFrames_ = tailExt_ != nullptr && tailExt_->get != nullptr ? tailExt_->get(plugin_) : 0;
+        tailFrames_ = tailExt_ != nullptr && tailExt_->get != nullptr
+                          ? call(offline_, [this] { return tailExt_->get(plugin_); })
+                          : 0;
 
     // Port buffers: the main input gets the track's audio (mono: the L+R average), every other input silence.
     for (std::size_t k = 0; k < inBufs_.size(); ++k)
@@ -353,7 +366,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
     proc.in_events = events_.list();
     proc.out_events = out_.list();
     checkAudio("process");
-    const clap_process_status st = plugin_->process(plugin_, &proc);
+    const clap_process_status st = call(offline_, [&] { return plugin_->process(plugin_, &proc); });
     delivered_.fetch_add(taken, std::memory_order_release); // the plug-in has them now (Instance.h "State")
     steadyTime_ += frames;
     events_.clear();

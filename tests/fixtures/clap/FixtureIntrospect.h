@@ -28,6 +28,9 @@ struct FixtureIntrospect
     std::atomic<int> timerTicks {0}, mainThreadCallbacks {0};
     // clap.render: the last mode set (−1 = never, else CLAP_RENDER_REALTIME / _OFFLINE), the sets off the main thread
     std::atomic<int> renderMode {-1}, renderSetsOffMain {0};
+    // knob: process() allocates (heap) on every block; offline / live = in an instance set to offline mode / not.
+    std::atomic<bool> allocateInProcess{false};
+    std::atomic<int> offlineAllocations{0}, liveAllocations{0};
     // knobs for the tests
     std::atomic<std::uint32_t> latency {0};      // reported by the latency extension
     std::atomic<std::uint32_t> tail {0};         // tail extension (frames)
@@ -56,6 +59,8 @@ struct FixtureIntrospect
         lastPlaying = false;
         renderMode = -1;
         renderSetsOffMain = 0;
+        allocateInProcess = false;
+        offlineAllocations = liveAllocations = 0;
         latency = 0;
         tail = 0;
         sendNoteEnd = true;
