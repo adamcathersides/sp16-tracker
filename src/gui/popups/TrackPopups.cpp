@@ -13,6 +13,7 @@
 #include "gui/popups/MidiChannelsView.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/popups/Popups.h"
+#include "gui/popups/ScanList.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/widgets/ListPopup.h"
 #include "gui/widgets/SettingPopup.h"
@@ -196,8 +197,9 @@ std::unique_ptr<PopupWidget> makeProgChange(const PopupSpec&, ScreenHost& h)
 } // namespace
 
 // ---- PLUGIN track (PR #16's plugin.select): NONE, then the scanned instruments ("name · vendor"); a row while the scan
-// runs or finds nothing. The labels are owned by the request's onChoose (it lives as long as the popup).
-std::unique_ptr<PopupWidget> makeSelectPlugin(const PopupSpec&, ScreenHost& h)
+// runs (the list is built again when it has finished: ScanList) or finds nothing. The labels are owned by the
+// request's onChoose (it lives as long as the list).
+ListRequest selectPluginList(ScreenHost& h)
 {
     const auto* view = h.viewAs<PluginSelectView>("plugin.select");
     auto labels = std::make_shared<std::vector<std::string>>();
@@ -233,7 +235,19 @@ std::unique_ptr<PopupWidget> makeSelectPlugin(const PopupSpec&, ScreenHost& h)
         if (it.value >= -1)
             h.command({"plugin.select", scene0, track0, it.value});
     };
-    return std::make_unique<ListPopup>(std::move(req));
+    return req;
+}
+
+std::unique_ptr<PopupWidget> makeSelectPlugin(const PopupSpec&, ScreenHost& h)
+{
+    const auto scanning = [&h]
+    {
+        const auto* v = h.viewAs<PluginSelectView>("plugin.select");
+        return v != nullptr && v->scanning;
+    };
+    if (! scanning())
+        return std::make_unique<ListPopup>(selectPluginList(h));
+    return std::make_unique<ScanList>([&h] { return selectPluginList(h); }, scanning);
 }
 
 void registerTrackPopups(PopupRegistry& r)

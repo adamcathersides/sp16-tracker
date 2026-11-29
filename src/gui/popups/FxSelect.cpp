@@ -12,6 +12,7 @@
 #include "gui/core/UiState.h"
 #include "gui/popups/FxSelectView.h"
 #include "gui/popups/Popups.h"
+#include "gui/popups/ScanList.h"
 #include "gui/theme/Theme.h"
 #include "gui/widgets/EffectIcon.h"
 #include "gui/widgets/GridPopup.h"
@@ -118,8 +119,9 @@ std::unique_ptr<PopupWidget> makeSelectFx(const PopupSpec&, ScreenHost& h)
 }
 
 // SELECT EFFECT PLUGIN (v1 PluginScreen's effect picker): NONE, then the effect plug-ins ("name · vendor"); a row while
-// the scan runs or finds none. The labels live as long as the popup (its onChoose owns them).
-std::unique_ptr<PopupWidget> makeSelectFxPlugin(const PopupSpec&, ScreenHost& h)
+// the scan runs (the list is built again when it has finished: ScanList) or finds none. The labels live as long as the
+// list (its onChoose owns them).
+ListRequest selectFxPluginList(ScreenHost& h)
 {
     const auto* view = h.viewAs<FxPluginSelectView>("fx.pluginSelect");
     const auto slot = shownSlot(h);
@@ -156,7 +158,19 @@ std::unique_ptr<PopupWidget> makeSelectFxPlugin(const PopupSpec&, ScreenHost& h)
         if (it.value >= -1)
             h.command({"fx.pluginSelect", static_cast<int>(slot), scope, it.value});
     };
-    return std::make_unique<ListPopup>(std::move(req));
+    return req;
+}
+
+std::unique_ptr<PopupWidget> makeSelectFxPlugin(const PopupSpec&, ScreenHost& h)
+{
+    const auto scanning = [&h]
+    {
+        const auto* v = h.viewAs<FxPluginSelectView>("fx.pluginSelect");
+        return v != nullptr && v->scanning;
+    };
+    if (! scanning())
+        return std::make_unique<ListPopup>(selectFxPluginList(h));
+    return std::make_unique<ScanList>([&h] { return selectFxPluginList(h); }, scanning);
 }
 } // namespace
 

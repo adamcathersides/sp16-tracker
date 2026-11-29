@@ -453,6 +453,26 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     CHECK(fx.list() != nullptr);
 }
 
+TEST_CASE("track menu: SELECT PLUGIN opened while the scan runs lists the plug-ins once it has finished",
+          "[snapshot][plugin][trackmenu][popup]")
+{
+    PageFixture fx;
+    fx.select.plugins = {};
+    fx.select.scanning = true;
+    fx.select.current = -1;
+    REQUIRE(fx.shell->open("plugin.select"));
+    fx.settle();
+    CHECK(fx.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
+    fx.select.plugins = fx.choices;
+    fx.select.scanning = false;
+    fx.settle();
+    CHECK_FALSE(fx.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
+    CHECK(fx.drew("Bass Station \xC2\xB7 Acme"));
+    fx.send(hal::Control::Selector, Kind::Turn, 1);
+    fx.send(hal::Control::SelectorPush, Kind::Press);
+    CHECK(fx.sentLast("plugin.select 0 0 0"));
+}
+
 TEST_CASE("plugin page: PRESETS lists SAVE PRESET, USER and FACTORY; a choice loads; a new name saves, an existing one "
           "asks REPLACE PRESET",
           "[snapshot][plugin][presets]")

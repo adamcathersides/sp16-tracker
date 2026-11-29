@@ -307,6 +307,37 @@ TEST_CASE("fx plugin panel: SELECT FX's PLUGIN opens SELECT EFFECT PLUGIN; its c
     CHECK(chosen->c == 0);
 }
 
+TEST_CASE("fx plugin panel: SELECT EFFECT PLUGIN opened while the scan runs lists the plug-ins once it has finished",
+          "[snapshot][fx][plugin][popup]")
+{
+    Panel p;
+    static constexpr gui::popups::FxPluginChoice kPlugins[] = {{"test.mono", "Mono gain", "test"}};
+    gui::popups::FxPluginSelectView list;
+    list.scanning = true;
+    list.current = {-1, -1, -1, -1};
+    p.views["fx.pluginSelect"] = &list;
+    REQUIRE(p.shell->open("track.fx1"));
+    p.settle();
+    REQUIRE(p.shell->open("fx.pluginSelect"));
+    p.settle();
+    CHECK(p.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
+    CHECK_FALSE(p.drew("Mono gain \xC2\xB7 test"));
+    // The scan finishes: the open list shows what it found.
+    list.plugins = kPlugins;
+    list.scanning = false;
+    CHECK(p.shell->dirty(p.now + 1));
+    p.settle();
+    CHECK_FALSE(p.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
+    CHECK(p.drew("Mono gain \xC2\xB7 test"));
+    CHECK_FALSE(p.shell->dirty(p.now + 1000));
+    p.send({Kind::Turn, Control::Selector, 1}); // NONE → Mono gain
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    const auto* chosen = p.last("fx.pluginSelect");
+    REQUIRE(chosen != nullptr);
+    CHECK(chosen->c == 0);
+    CHECK(p.shell->popupDepth() == 0);
+}
+
 namespace
 {
 // A slot's presets as the app lists them: one user preset and INIT.
