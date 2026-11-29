@@ -502,4 +502,39 @@ TEST_CASE("plugin page: a SAVE whose plug-in state cannot be written fails and s
     CHECK(check.value()->value(1) == 0.25);
     doc.setBeforeSave({});
 }
+TEST_CASE("plugin page: OPEN mounts the project's own state, also where the one before held the same plug-in and state",
+          "[app][plugin][save]")
+{
+    Rig rig;
+    app::Document::Config dc;
+    dc.dataDir = rig.dir / "data";
+    dc.resume = false;
+    app::Document doc(dc);
+    doc.start(0);
+    rig.bus = &doc.bus();
+    rig.where = [&doc] { return doc.bundle(); };
+    auto host = rig.host();
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
+    makePlugin(*rig.bus, rig.engine, kTestSynth, "Synth (CLAP notes)");
+    host->frame(0, 0, -1);
+    REQUIRE(host->tracks().node(0, 0)->instance().setValue(1, 0.5));
+    rig.blocks();
+    REQUIRE(doc.save().ok()); // Song: gain 0.5
+    const auto song = doc.bundle();
+    REQUIRE(doc.saveAs(doc.projectsDir() / "Copy.sixteen").ok()); // the copy names the same state
+    // Turned in the copy and not saved, then the user goes back to Song (discarding the turn).
+    REQUIRE(host->tracks().node(0, 0)->instance().setValue(1, 0.25));
+    rig.blocks();
+    REQUIRE(doc.open(song).ok());
+    REQUIRE(rig.slot().state == host->tracks().ref(0, 0)->stateFile);
+    for (std::uint32_t now = 16; now < 200; now += 16)
+    {
+        rig.blocks();
+        host->frame(now, 0, -1);
+    }
+    REQUIRE(host->tracks().live(0, 0));
+    CHECK(host->tracks().node(0, 0)->instance().value(1) == 0.5); // Song's own state, not the copy's live turn
+    CHECK(host->save() == 0);                                     // nothing of the copy written into Song
+    doc.setBeforeSave({});
+}
 #endif

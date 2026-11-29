@@ -8,7 +8,8 @@
 // installed stays unmounted until the next scan (rescan()). States live in the bundle's plugins/ store
 // (clap::StateStore); autosave writes the changed ones and records their ids in the project (domain/PluginState, no
 // undo step). A project that has no bundle yet keeps them in memory until it has one; a project replaced (OPEN, CREATE
-// NEW) takes what was held in memory with it, and a save before the next frame writes none of its states. A user SAVE
+// NEW) takes what was held in memory with it, a save before the next frame writes none of its states, and the next
+// frame mounts every slot of the new one afresh. A user SAVE
 // writes them first (saveFor, the Document's before-save hook), with the knob turns still queued for the audio thread
 // in them (Instance::saveSettledState), so a save right after a knob turn keeps it. A track's BYPASS
 // (Track::plugin.bypass) reaches its plug-in without mounting it again.

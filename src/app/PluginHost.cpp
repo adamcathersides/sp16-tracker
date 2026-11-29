@@ -627,7 +627,26 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
 void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
 {
     if (! sameProject())
-        project_ = bus_.generation(); // reconcile() takes the project before's slots down
+    {
+        // OPEN / CREATE NEW: every slot comes down without its state (the project before's, edits it had included),
+        // even one that names the same plug-in and state; reconcile() mounts the new project's afresh.
+        for (int s = 0; s < base::kScenes; ++s)
+        {
+            for (int t = 0; t < base::kTracks; ++t)
+                if (auto& m = mounted_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]; ! m.id.empty())
+                {
+                    tracks_.unmount(s, t);
+                    m = {};
+                }
+            for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
+                if (auto& m = mountedFx_[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)]; ! m.id.empty())
+                {
+                    fx_.unmount(s, e);
+                    m = {};
+                }
+        }
+        project_ = bus_.generation();
+    }
     adoptScan();
     tracks_.setScenes(currentScene, queuedScene);
     fx_.setScenes(currentScene, queuedScene);
