@@ -3,8 +3,8 @@
 // preset), a user preset saved with a knob turn still queued for the audio thread and found again from another track
 // and another project, REPLACE for an existing name (case ignored), a bundled preset, a user preset and INIT each
 // loaded on a fresh instance as one undo step (undo and redo bring the states back, the preset reference with them),
-// a list that refuses to act on another plug-in, and a project without a bundle (the states held until its first
-// SAVE).
+// a list that refuses to act on another plug-in, a project without a bundle (the states held until its first SAVE),
+// and SAVE AS, after which undo finds the states it brings back in the new bundle.
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
@@ -452,6 +452,55 @@ TEST_CASE("plugin presets: a project without a bundle holds the states; undo wor
     CHECK(store.get(mine));
     REQUIRE(rig.bus->undo());
     settle(rig, *host, now);
+    CHECK(live(*host).value(sp16example::Cutoff) == 777.0);
+    doc.setBeforeSave({});
+    fs::remove_all(rig.dir);
+}
+TEST_CASE("plugin presets: after SAVE AS, undo of a preset load and a plug-in kept under another type find their "
+          "states in the new bundle",
+          "[app][plugin][presets][undo][save]")
+{
+    Rig rig;
+    app::Document::Config dc;
+    dc.dataDir = rig.dir / "data";
+    dc.resume = false;
+    app::Document doc(dc);
+    doc.start(0);
+    rig.bus = &doc.bus();
+    rig.where = [&doc] { return doc.bundle(); };
+    auto host = rig.host();
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, 0, kSynth);
+    makePlugin(*rig.bus, rig.engine, 1, kSynth);
+    std::uint32_t now = 0;
+    host->frame(now, 0, -1);
+    REQUIRE(doc.save().ok()); // a bundle
+    // Track 1: a turn, then a bundled preset (the project names the preset's state; undo the turn's).
+    REQUIRE(live(*host).setValue(sp16example::Cutoff, 777.0));
+    std::uint64_t token = 0;
+    auto items = listOf(page.source(), token);
+    std::string why;
+    REQUIRE(page.source().load(token, static_cast<std::size_t>(indexOf(items, "Bright Lead")), why));
+    settle(rig, *host, now);
+    // Track 2: a turn saved, then the track made a SAMPLE track (its plug-in kept under that type).
+    REQUIRE(live(*host, 1).setValue(sp16example::Cutoff, 555.0));
+    settle(rig, *host, now);
+    REQUIRE(doc.save().ok());
+    rig.bus->execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
+                                                      base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {1}),
+                                                      static_cast<double>(model::TrackType::Sample)));
+    settle(rig, *host, now);
+    REQUIRE_FALSE(host->tracks().mounted(0, 1));
+
+    REQUIRE(doc.saveAs(doc.projectsDir() / "Copy.sixteen").ok());
+    REQUIRE(rig.bus->undo()); // track 2: PLUGIN again, its state from the copy's store
+    settle(rig, *host, now);
+    REQUIRE(host->tracks().live(0, 1));
+    CHECK(live(*host, 1).value(sp16example::Cutoff) == 555.0);
+    REQUIRE(rig.bus->undo()); // track 1: the preset load undone, the turn back
+    settle(rig, *host, now);
+    REQUIRE(host->tracks().live(0, 0));
     CHECK(live(*host).value(sp16example::Cutoff) == 777.0);
     doc.setBeforeSave({});
     fs::remove_all(rig.dir);

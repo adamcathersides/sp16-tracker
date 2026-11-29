@@ -98,9 +98,9 @@ public:
     int save(bool settle = false);
     // A user SAVE / SAVE AS / CREATE NEW into `bundle` (app::Document's before-save hook): the changed states are
     // written now and their ids recorded in the project, so the chunks the save writes name them. The open bundle's
-    // store is written first (a SAVE AS that fails leaves the open file complete); into another bundle every state the
-    // project's PLUGIN tracks name is then put into that bundle's store too (a never-saved project: straight into it).
-    // The number of states written.
+    // store is written first (a SAVE AS that fails leaves the open file complete); into another bundle every state of
+    // that store is then put into that bundle's store too, the ones undo can bring back included (a never-saved
+    // project: straight into it). The number of states written.
     int saveFor(const std::filesystem::path& bundle);
     void rescan(); // probe the search path again (a plug-in was installed)
     // RENDER AUDIO: what a render of `copy` (a copy of the open project, taken now) needs to host its plug-ins as the

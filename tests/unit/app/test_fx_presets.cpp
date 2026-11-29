@@ -4,7 +4,7 @@
 // undo step on a fresh instance, the state from before recorded first, so undo and redo bring the states back; INIT;
 // a list that refuses to act on another plug-in; a preset reference that changes alone mounts the slot again only
 // when it has no state; a project without a bundle holds the states until its first SAVE; a user SAVE writes the FX
-// states with the turns still queued, and SAVE AS takes them into the new bundle.
+// states with the turns still queued, and SAVE AS takes them into the new bundle, the ones undo brings back too.
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
 #include "app/UiRouter.h"
@@ -309,5 +309,45 @@ TEST_CASE("fx presets: without a bundle the states are held until the first SAVE
     const plugin::clap::StateStore copy((other / "plugins").string());
     CHECK(copy.get(rig.fx(kFx1).plugin.state));
     CHECK(copy.get(kept));
+}
+TEST_CASE("fx presets: after SAVE AS, undo finds the states it brings back in the new bundle",
+          "[app][plugin][presets][fx][state][save]")
+{
+    Rig rig;
+    // FX1: a turn the store has, then INIT (the preset load names INIT's state, undo the turn's).
+    REQUIRE(domain::selectFxPlugin(rig.bus, kFx1, 0, 0, "test.stereo", "Stereo gain", ""));
+    rig.settle();
+    REQUIRE(rig.live(kEngineFx1).setValue(kGain, 60.0));
+    rig.settle();
+    std::vector<PluginPresetItem> items;
+    std::uint64_t token = 0;
+    items = listOf(rig.source(kFx1), token);
+    std::string why;
+    REQUIRE(rig.source(kFx1).load(token, static_cast<std::size_t>(indexOf(items, "INIT (parameter defaults)")), why));
+    rig.settle();
+    // FX2: a turn the store has, then another plug-in (undo brings the first back with its state).
+    REQUIRE(domain::selectFxPlugin(rig.bus, kFx2, 0, 0, "test.stereo", "Stereo gain", ""));
+    rig.settle();
+    REQUIRE(rig.live(kEngineFx2).setValue(kGain, 70.0));
+    rig.settle();
+    REQUIRE(rig.host->save() >= 1);
+    REQUIRE(domain::selectFxPlugin(rig.bus, kFx2, 0, 0, "test.mono", "Mono gain", ""));
+    rig.settle();
+
+    const auto other = rig.dir / "Copy.sixteen";
+    fs::create_directories(other);
+    rig.host->saveFor(other);
+    rig.where = other; // the document is the copy now
+    rig.settle();
+    REQUIRE(rig.bus.undo()); // FX2: the stereo gain at 70
+    rig.settle();
+    CHECK(rig.fx(kFx2).plugin.id == "test.stereo");
+    CHECK(rig.gainIn(rig.fx(kFx2).plugin.state) == 70);
+    CHECK(rig.live(kEngineFx2).value(kGain) == 70.0);
+    REQUIRE(rig.bus.undo()); // FX2: none
+    REQUIRE(rig.bus.undo()); // FX1: INIT undone, the turn to 60
+    rig.settle();
+    CHECK(rig.gainIn(rig.fx(kFx1).plugin.state) == 60);
+    CHECK(rig.live(kEngineFx1).value(kGain) == 60.0);
 }
 #endif

@@ -53,6 +53,22 @@ std::string StateStore::pathOf(const std::string& id) const
     return dir_ + "/" + hex + kStateExt;
 }
 
+std::vector<std::string> StateStore::ids() const
+{
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir_, ec), end; ! ec && it != end; it.increment(ec))
+    {
+        const auto& f = it->path();
+        if (f.extension() != kStateExt)
+            continue;
+        const std::string id = "sha256:" + f.stem().string();
+        if (! pathOf(id).empty()) // a well-formed name (a stray file is not a state)
+            out.push_back(id);
+    }
+    return out;
+}
+
 base::Result<std::string> StateStore::put(std::span<const std::byte> state) const
 {
     const std::string id = base::Sha256::contentId(state);

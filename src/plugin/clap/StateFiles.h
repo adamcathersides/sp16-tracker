@@ -26,6 +26,7 @@ public:
     base::Result<std::string> put(std::span<const std::byte> state) const;
     base::Result<std::vector<std::byte>> get(const std::string& contentId) const;
     std::string pathOf(const std::string& contentId) const; // empty for a malformed id
+    std::vector<std::string> ids() const;                   // the content ids of every state stored (in no order)
     // Saves the instance's state / restores it from a content id.
     base::Result<std::string> save(Instance& instance) const;
     base::Result<void> restore(Instance& instance, const std::string& contentId) const;

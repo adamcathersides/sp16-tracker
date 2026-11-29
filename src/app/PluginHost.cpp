@@ -319,14 +319,16 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
     const int written = saveInto(current.empty() ? target : current, true);
     if (current.empty() || target.empty() || target == current)
         return written;
-    // Another bundle: what the project names comes along from the open one's store (identical states once).
+    // Another bundle: every state of the open one's store comes along (content-addressed: each once). Not only the
+    // ones the project names now: its undo history names others (a preset load's state from before, the plug-in a
+    // SELECT PLUGIN replaced), and a track or FX slot keeps its plug-in under another type.
     std::error_code ec;
     std::filesystem::create_directories(target, ec);
     const plugin::clap::StateStore from(current.string()), to(target.string());
-    const auto copy = [&](const std::string& id)
+    for (const auto& id : from.ids())
     {
-        if (id.empty() || std::filesystem::exists(to.pathOf(id), ec))
-            return;
+        if (std::filesystem::exists(to.pathOf(id), ec))
+            continue;
         auto bytes = from.get(id);
         auto put = bytes ? to.put(bytes.value()) : base::Result<std::string>(bytes.error());
         if (! put)
@@ -334,18 +336,6 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
             lastError_ = put.error().message;
             APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
         }
-    };
-    for (const auto& scene : bus_.project().scenes)
-    {
-        for (const auto& track : scene.tracks)
-        {
-            if (track.type == model::TrackType::Plugin)
-                copy(track.plugin.state);
-            for (const auto& fx : track.insertFx) // an FX slot's plug-in, also one it keeps under another type
-                copy(fx.plugin.state);
-        }
-        copy(scene.sendFx.plugin.state);
-        copy(scene.masterFx.plugin.state);
     }
     return written;
 }

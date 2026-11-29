@@ -192,6 +192,13 @@ TEST_CASE("state files: stored by content hash, verified on read", "[plugin][sta
     for ([[maybe_unused]] const auto& e : fs::directory_iterator(t.path + "/states"))
         ++files;
     CHECK(files == 1);
+    { // the ids of what it holds (a file that is not a state is none)
+        std::ofstream(t.path + "/states/notes.txt") << "x";
+        const auto ids = store.ids();
+        REQUIRE(ids.size() == 1);
+        CHECK(ids[0] == id.value());
+        CHECK(StateStore(t.path + "/none").ids().empty());
+    }
 
     Hosted b(plugintest::exampleSynth(), kSynth);
     REQUIRE(store.restore(*b.inst, id.value()));
