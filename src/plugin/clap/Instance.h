@@ -240,6 +240,9 @@ public:
     // The engine stops running it for now (an FX slot's plug-in replaced by another scene's): stop_processing here,
     // on the audio thread, if it is processing; the next block that wakes it starts it again. Its queued edits wait.
     void stopNow() noexcept;
+    // reset() of a processing plug-in, here on the audio thread (CLAP: active and processing): its buffers, voices and
+    // tails cleared, its parameter values kept. Nothing when it is not processing.
+    void resetNow() noexcept;
     std::uint64_t droppedEvents() const noexcept { return events_.dropped() + droppedNotes_; }
 
 private:

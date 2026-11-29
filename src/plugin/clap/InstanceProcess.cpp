@@ -209,6 +209,14 @@ void Instance::letGo() noexcept
         audio_.store(Detached, std::memory_order_release); // a detach was requested meanwhile
 }
 
+void Instance::resetNow() noexcept
+{
+    if (! processing_.load(std::memory_order_relaxed) || plugin_->reset == nullptr)
+        return;
+    checkAudio("reset");
+    call(offline_, [this] { plugin_->reset(plugin_); });
+}
+
 void Instance::stopNow() noexcept
 {
     if (processing_.load(std::memory_order_relaxed))

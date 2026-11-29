@@ -2,7 +2,8 @@
 // stereo block in place through the plug-in and delays its output so the slot's total latency is a fixed target
 // (the engine pads every path to the same latency), and the dry path (bypass, MIX, the plug-in asleep with a silent
 // input, detached for a restart) by the same target, so switching between them never shifts the audio. Bypass and
-// MIX changes crossfade over one block; MIX is v1's law (dry 1 − v, wet v).
+// MIX changes crossfade over one block; MIX is v1's law (dry 1 − v, wet v). One the slot stops running (drop) is reset
+// and starts from empty delay lines when it runs again.
 //
 // Refcounted like PluginInstrument: the host and the engine each hold a reference; the last release deletes on the
 // message thread. The FX-slot hookup is engine/fx/FxPlugin.h: this is the hosted effect a PLUGIN slot runs
@@ -75,6 +76,7 @@ private:
         std::uint32_t pos = 0;
         void push(const float* inL, const float* inR, std::uint32_t frames, std::uint32_t delay, float* outL,
                   float* outR) noexcept;
+        void clear(std::uint32_t delay) noexcept; // silence for the next `delay` frames read
     };
     void apply() noexcept;
     static engine::BlockContext blockOf(const ::fx::ProcessContext& ctx) noexcept;
@@ -88,5 +90,6 @@ private:
     Delay wet_, dry_;
     std::vector<float> scratch_;
     float wetGain_ = 1.0f; // the wet share heard: MIX while the plug-in runs, 0 bypassed (ramps over a block)
+    bool resume_ = false;  // dropped: the next block empties the delay lines first
 };
 } // namespace plugin::adapters

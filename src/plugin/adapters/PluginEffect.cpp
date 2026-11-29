@@ -79,6 +79,16 @@ void PluginEffect::Delay::push(const float* inL, const float* inR, std::uint32_t
     }
 }
 
+void PluginEffect::Delay::clear(std::uint32_t delay) noexcept
+{
+    for (std::uint32_t k = 1; k <= delay; ++k) // what the next `delay` frames read
+    {
+        const std::uint32_t at = (pos + kRing - k) % kRing;
+        l[at] = 0.0f;
+        r[at] = 0.0f;
+    }
+}
+
 void PluginEffect::process(const engine::BlockContext& ctx, float* l, float* r) noexcept
 {
     const auto frames = static_cast<std::uint32_t>(std::min(ctx.frames, engine::kBlockFrames));
@@ -98,7 +108,14 @@ void PluginEffect::process(const engine::BlockContext& ctx, float* l, float* r) 
         std::memset(outR, 0, frames * sizeof(float));
     }
     const std::uint32_t total = total_.load(std::memory_order_acquire);
-    wet_.push(outL, outR, frames, wetDelay_.load(std::memory_order_acquire), outL, outR);
+    const std::uint32_t wetDelay = wetDelay_.load(std::memory_order_acquire);
+    if (resume_) // dropped since it last ran: what the lines hold is audio from before
+    {
+        wet_.clear(wetDelay);
+        dry_.clear(total);
+        resume_ = false;
+    }
+    wet_.push(outL, outR, frames, wetDelay, outL, outR);
     dry_.push(inL, inR, frames, total, inL, inR);
 
     const float to = ran && ! bypass_.load(std::memory_order_acquire) ? mix_.load(std::memory_order_acquire) : 0.0f;
@@ -133,9 +150,12 @@ void PluginEffect::process(const ::fx::ProcessContext& ctx, float* l, float* r) 
 
 void PluginEffect::drop(const ::fx::ProcessContext&) noexcept
 {
-    // stop_processing now, on this thread (no notes to end: an effect). A slot that runs it again wakes it, from the
-    // dry path back into the wet one; the host detaches an instance that was stopped at once.
+    // reset and stop_processing now, on this thread (no notes to end: an effect), so its own buffers start empty. A
+    // slot that runs it again wakes it, from the dry path back into the wet one, both delay lines emptied first:
+    // nothing from before plays. The host detaches an instance that was stopped at once.
+    instance_->resetNow();
     instance_->stopNow();
     wetGain_ = 0.0f;
+    resume_ = true;
 }
 } // namespace plugin::adapters
