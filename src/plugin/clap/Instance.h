@@ -265,6 +265,7 @@ private:
     void stopProcessing() noexcept;
     void letGo() noexcept;        // Running → Idle, or Detached when a detach was asked meanwhile
     void flushInstead() noexcept; // claimed: the edits and flush requests of a plug-in that cannot process
+    void dropEvents() noexcept;   // a block that does not reach the plug-in: its notes are not delivered, none held
     void sleepCheck(clap_process_status st, float peak, bool inputActive, std::uint32_t frames,
                     bool noteEnded) noexcept;
     bool pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexcept;

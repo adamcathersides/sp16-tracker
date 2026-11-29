@@ -503,3 +503,21 @@ TEST_CASE("clap rules: a plug-in that cannot start is not detached while the aud
     CHECK(fx.delta(&P::starts) == 0);
     fx.checkInTurn();
 }
+
+TEST_CASE("clap rules: a note the main thread's detach kept from an asleep plug-in is not counted as held",
+          "[plugin][clap-rules]")
+{
+    Fixture fx;
+    Node n;
+    REQUIRE_FALSE(n.inst().processingNow());
+    n.audio.run([&] { n.node->push(plugintest::note(NK::On, 0, 60, 127, 1)); }); // this block's note, then:
+    REQUIRE(n.inst().detach()); // asleep: detached at once, before the block renders
+    n.block();                  // the note is not delivered
+    n.inst().attach();
+    CHECK_FALSE(n.inst().sounding()); // nothing it holds keeps it awake
+    CHECK(fx.delta(&P::noteOns) == 0);
+    CHECK(n.heard({plugintest::note(NK::On, 0, 62, 127, 2)}) > 0.1f);
+    CHECK(n.heard({plugintest::note(NK::Off, 0, 62, 0, 2)}) >= 0.0f);
+    CHECK(fx.delta(&P::heldKeys) == 0);
+    fx.checkInTurn();
+}

@@ -171,6 +171,15 @@ void Instance::flushInstead() noexcept
     events_.clear();
 }
 
+void Instance::dropEvents() noexcept
+{
+    // The notes pushed for this block never reach it, so none of them is held; nor is an earlier one (the block that
+    // detached a running plug-in choked what it held; one that cannot start was given none).
+    events_.clear();
+    held_ = 0;
+    voices_ = 0;
+}
+
 void Instance::stopProcessing() noexcept
 {
     checkAudio("stop_processing");
@@ -232,7 +241,12 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
 {
     const auto frames = static_cast<std::uint32_t>(std::clamp(ctx.frames, 0, static_cast<int>(maxFrames_)));
     const std::uint8_t state = audio_.load(std::memory_order_acquire);
-    if (state == Detached || frames == 0)
+    if (state == Detached)
+    {
+        dropEvents();
+        return false;
+    }
+    if (frames == 0)
     {
         events_.clear();
         return false;
@@ -247,7 +261,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
         if (detach)
         {
             audio_.store(Detached, std::memory_order_release); // (not processing: nothing to stop)
-            events_.clear();
+            dropEvents();
             return false;
         }
         if (! wake)
@@ -260,7 +274,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
         std::uint8_t s = Idle;
         if (! audio_.compare_exchange_strong(s, Running, std::memory_order_acq_rel))
         {
-            events_.clear();
+            dropEvents();
             return false;
         }
         audioToken_.store(base::rt::threadToken(), std::memory_order_release);
@@ -269,9 +283,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
             // It cannot process: no notes, no audio; what was asked of it arrives by a flush on this thread.
             if (edits || asked)
                 flushInstead();
-            events_.clear();
-            held_ = 0;
-            voices_ = 0;
+            dropEvents();
             letGo();
             return false;
         }
