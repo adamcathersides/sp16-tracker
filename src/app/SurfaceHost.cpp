@@ -231,6 +231,8 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
         lf.playing = true;
         lf.playStep = static_cast<int>((step % length + length) % length);
         lf.beatPhase = feed->heardPpq - std::floor(feed->heardPpq);
+        const double intoStep = feed->heardPpq * 4.0 - std::floor(feed->heardPpq * 4.0); // 0…1
+        lf.stepSinceMs = nowMs - intoStep * 15000.0 / std::max(1.0, static_cast<double>(feed->bpm));
     }
     if (feed != nullptr)
         lf.afsOver = feed->afsOver >= engine::afs::kOverThreshold;

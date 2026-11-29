@@ -510,6 +510,36 @@ int Performer::sceneColour(int scene) const noexcept
     const int c = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, base::kScenes))].colour;
     return c >= 0 ? wrap(c, base::kTracks) : wrap(scene, base::kTracks); // none: scene n in track colour n (UID-057)
 }
+int Performer::stepPad(int scene, int pattern, int track, int step, PadMode mode) const noexcept
+{
+    namespace sc = model::scales;
+    const auto& pat = patternAt(bus_.project(), scene, pattern);
+    const int t = wrap(track, base::kTracks);
+    const auto trig = stepTrig(scene, pattern, t, step);
+    if (trig != 1 && trig != 2) // FULL / HALF
+        return -1;
+    const auto lockOr = [&](model::LockSlot slot, double fallback) {
+        const auto* l = pat.lock(step, t, slot);
+        return l != nullptr ? l->value : fallback;
+    };
+    const auto& tr = trackAt(bus_.project(), scene, t);
+    int pad = t;
+    if (mode == PadMode::Slice)
+        pad = static_cast<int>(std::lround(lockOr(model::LockSlot::Slice, -1e9))) - sc::kPads * tr.slices.windowOffset;
+    else if (mode == PadMode::Scale)
+    {
+        const bool midi = tr.type == model::TrackType::Midi || tr.type == model::TrackType::As1;
+        const int semis = midi ? static_cast<int>(std::lround(lockOr(model::LockSlot::MidiNote, tr.midi.notes[0]))) -
+                                     tr.midiScale.rootNote
+                               : static_cast<int>(std::lround(lockOr(model::LockSlot::Pitch, tr.playback.pitchCents / 100.0) -
+                                                              tr.playback.pitchCents / 100.0)) -
+                                     tr.padScale.keyShift;
+        const auto& scale = midi ? tr.midiScale.type : tr.padScale.type;
+        pad = sc::degreeOf(semis, sc::scaleMask(scale)) - (midi ? tr.midiScale.position : tr.padScale.windowOffset);
+    }
+    return pad >= 0 && pad < base::kPads ? pad : -1;
+}
+
 bool Performer::scaleRoot(int scene, int track, int pad) const noexcept
 {
     const auto& t = trackAt(bus_.project(), scene, track);

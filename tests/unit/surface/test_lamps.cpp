@@ -7,6 +7,7 @@
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "model/Project.h"
+#include "params/Params.h"
 #include "hal/Input.h"
 #include "surface/ShellPort.h"
 
@@ -187,6 +188,33 @@ TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTER
     CHECK(f[Control::Bar1].mode == LampMode::On); // two bars, the first shown
     CHECK(f[Control::Bar2].mode == LampMode::Dim);
     CHECK(f[Control::Bar3].mode == LampMode::Off);
+}
+
+TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its track, its SCALE note)")
+{
+    Rig r;
+    r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
+                                                   base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {3}), 1.0));
+    r.perf.toggleStep(0, 0, 3, 2);
+    LampFeed feed;
+    feed.playing = true;
+    feed.playStep = 2;
+    feed.stepSinceMs = 1000.0;
+    LampFrame f;
+    r.router.lamps(f, feed, 1000.0);
+    CHECK(f[Control::Pad4].mode == LampMode::Flash); // track 4 triggers on step 3
+    CHECK(f[Control::Pad4].sinceMs == 1000.0);
+    CHECK(f[Control::Pad5].mode != LampMode::Flash);
+    // SCALE on the selected track: a step locked 4 semitones up flashes pad 5 (chromatic, AREA 0).
+    r.shell.selected = 3;
+    r.bus.execute(std::make_unique<edit::SetStepLock>(
+        edit::StepAt {base::SceneIndex {0}, base::PatternIndex {0}, base::TrackIndex {3}, 2}, model::LockSlot::Pitch,
+        edit::SetStepLock::Lock {4.0}));
+    r.tap(Control::PadModeScale);
+    f = {};
+    r.router.lamps(f, feed, 1000.0);
+    CHECK(f[Control::Pad5].mode == LampMode::Flash);
+    CHECK(f[Control::Pad1].mode != LampMode::Flash);
 }
 
 TEST_CASE("apply stages every lamp control on the panel and commits once")

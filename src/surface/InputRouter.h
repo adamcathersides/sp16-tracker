@@ -55,6 +55,7 @@ struct LampFeed
 {
     bool playing = false;
     int playStep = -1;      // 0-based step of the current pattern, −1 = not playing
+    double stepSinceMs = 0; // when that step began to be heard (the pads' sequencer flash)
     double beatPhase = 0.0; // 0…1 within the beat
     bool afsActive = false; // the analog filter's ACTIVE (red)
     bool afsOver = false;   // its OVER (amber): the drive output above +5.1 dBFS
