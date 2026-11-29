@@ -1,10 +1,11 @@
 // RENDER AUDIO with CLAP plug-ins (domain::render over app/PluginHost::forRender): a render of a PLUGIN track's
 // instrument through a CLAP gain on its insert and on MASTER equals the live engine's output of the same blocks (the
 // MIX, and the track's stem against a live engine without MASTER); it hears the plug-ins as they are live now, not as
-// last saved, and leaves the autosave its work; its own instances take clap.render's offline mode (where a plug-in may
-// allocate in its audio calls) and get their main-thread work between blocks on the render's clock; a render cancelled
-// midway releases every instance at once and in turn (the strict fixture's CLAP rules); a plug-in that cannot be loaded
-// renders as missing, as live, and the render says which; RENDER AUDIO through the router hosts them.
+// last saved (a state held in memory, a preset with no state included), and leaves the autosave its work; its own
+// instances take clap.render's offline mode (where a plug-in may allocate in its audio calls) and get their main-thread
+// work between blocks on the render's clock; a render cancelled midway releases every instance at once and in turn (the
+// strict fixture's CLAP rules); a plug-in that cannot be loaded renders as missing, as live, and the render says
+// which; RENDER AUDIO through the router hosts them.
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
@@ -23,12 +24,14 @@
 #include "engine/fx/FxSlotState.h"
 #include "gui/screens/render/RenderHost.h"
 #include "model/Project.h"
+#include "plugin/clap/Presets.h"
 #include "plugin/host/PluginRef.h"
 #include "unit/plugin/PluginTestUtil.h"
 
 #include "fixtures/clap/FixtureProbe.h"
 
 #include <clap/ext/render.h>
+#include <clap/factory/preset-discovery.h>
 
 #include <catch_amalgamated.hpp>
 
@@ -36,6 +39,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -344,6 +348,42 @@ TEST_CASE("Render with plug-ins: the plug-ins as they are live now, not as last 
     CHECK(rig.host->save() == 2);
     CHECK(rig.bus.project().scenes[0].masterFx.plugin.state == master);
     CHECK(rig.bus.project().scenes[0].tracks[kSynth].plugin.state == copy->scenes[0].tracks[kSynth].plugin.state);
+}
+
+TEST_CASE("Render with plug-ins: a slot's state held in memory (no bundle yet) and a preset with no state, as live")
+{
+    Rig rig;
+    rd::Job job;
+    const auto level = [](const rd::Rendered& r) { return r.left.at(1000); };
+    SECTION("a state held in memory, which the project names again before a UI frame mounted it")
+    {
+        rig.bundle.clear(); // a project never saved: the states the host keeps are in memory
+        rig.open(song("test.synth.clap", "test.stereo", ""));
+        REQUIRE(rig.host->fx().live(0, kFx1));
+        auto before = std::make_unique<model::Project>(rig.bus.project());
+        const float plain = level(render(*before, job, rig.host->forRender(*before))); // gain 25 %
+        REQUIRE(rig.host->fx().node(0, kFx1)->instance().setValue(kGain, 60.0));
+        for (int k = 0; k < 4; ++k)
+            rig.block();
+        REQUIRE(domain::selectFxType(rig.bus, 0, 0, kSynth, model::EffectType::Chorus)); // its state of now: held
+        rig.frame();
+        REQUIRE_FALSE(rig.bus.project().scenes[0].tracks[kSynth].insertFx[0].plugin.state.empty());
+        REQUIRE(rig.bus.undo()); // PLUGIN again, rendered before the next UI frame mounts it
+        auto copy = std::make_unique<model::Project>(rig.bus.project());
+        const auto plugins = rig.host->forRender(*copy);
+        CHECK(level(render(*copy, job, plugins)) == Catch::Approx(plain * 60.0f / 25.0f).epsilon(1e-4));
+    }
+    SECTION("a preset and no state (a plug-in that cannot save one): the preset, as the live host loads it")
+    {
+        plugin::clap::DsoRegistry libraries;
+        const float plain = level(render(*song("test.synth.clap", "", ""), job, fixturePlugins(libraries)));
+        fs::create_directories(rig.dir);
+        std::ofstream(rig.dir / "half.tsyp") << "name=Half\ngain=0.5\n";
+        auto p = song("test.synth.clap", "", "");
+        p->scenes[0].tracks[kSynth].plugin.preset =
+            plugin::clap::presetRef(CLAP_PRESET_DISCOVERY_LOCATION_FILE, (rig.dir / "half.tsyp").string(), "");
+        CHECK(level(render(*p, job, fixturePlugins(libraries))) == Catch::Approx(plain * 0.5f).epsilon(1e-4));
+    }
 }
 
 TEST_CASE("Render with plug-ins: a knob turn still queued for the audio thread is in the render")

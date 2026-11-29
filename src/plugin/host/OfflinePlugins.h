@@ -47,12 +47,13 @@ public:
     OfflinePlugins& operator= (const OfflinePlugins&) = delete;
 
     // (scene, track)'s instrument, (scene, FX slot)'s effect (engine::fxbank order): plug-in `pluginId` of `path`,
-    // `state` restored (empty = its defaults; a state it rejects leaves its defaults and is logged), installed. Fails
-    // with the reason the render reports (not loadable, not an effect, cannot start its audio, the engine busy).
+    // `state` restored (empty = its defaults, or the preset `presetRef` names when it has one, as the live host loads a
+    // plug-in that cannot save its state; a state or preset it rejects leaves its defaults and is logged), installed.
+    // Fails with the reason the render reports (not loadable, not an effect, cannot start its audio, the engine busy).
     base::Result<void> addInstrument(int scene, int track, const std::string& path, const std::string& pluginId,
-                                     std::span<const std::byte> state, bool bypass);
+                                     std::span<const std::byte> state, bool bypass, const std::string& presetRef = {});
     base::Result<void> addEffect(int scene, int slot, const std::string& path, const std::string& pluginId,
-                                 std::span<const std::byte> state);
+                                 std::span<const std::byte> state, const std::string& presetRef = {});
     // Between blocks: every instance's main-thread pump; `nowMs` is the render's clock (the audio rendered so far).
     void idle(std::uint32_t nowMs);
 
@@ -61,7 +62,8 @@ public:
 
 private:
     base::Result<std::unique_ptr<clap::Instance>> make(const std::string& path, const std::string& pluginId,
-                                                       clap::Role role, std::span<const std::byte> state);
+                                                       clap::Role role, std::span<const std::byte> state,
+                                                       const std::string& presetRef);
 
     clap::DsoRegistry& registry_;
     engine::bridge::EngineBridge& bridge_;

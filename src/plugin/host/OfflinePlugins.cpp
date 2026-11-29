@@ -1,5 +1,7 @@
 #include "plugin/host/OfflinePlugins.h"
 
+#include "plugin/clap/Presets.h"
+
 #include "base/Log.h"
 #include "engine/bridge/EngineBridge.h"
 
@@ -25,15 +27,27 @@ OfflinePlugins::~OfflinePlugins()
 }
 
 base::Result<std::unique_ptr<clap::Instance>> OfflinePlugins::make(const std::string& path, const std::string& pluginId,
-                                                                   clap::Role role, std::span<const std::byte> state)
+                                                                   clap::Role role, std::span<const std::byte> state,
+                                                                   const std::string& presetRef)
 {
     auto made = clap::Instance::create(registry_, path, pluginId, role, info_);
     if (! made)
         return made.error();
     auto& inst = *made.value();
+    std::uint32_t kind = 0;
+    std::string location, key;
     if (! state.empty())
+    {
         if (auto r = inst.loadState(state); ! r)
             APP_LOG_WARN(kTag, "%s: state not restored: %s", pluginId.c_str(), r.error().message.c_str());
+    }
+    else if (! presetRef.empty() && clap::parsePresetRef(presetRef, kind, location, key))
+    {
+        // No state (a plug-in that cannot save one): the preset it came from, as PluginTracks::bringUp loads it.
+        if (auto r = inst.loadPreset(kind, location, key); ! r)
+            APP_LOG_WARN(kTag, "%s: preset %s not loaded: %s", pluginId.c_str(), presetRef.c_str(),
+                         r.error().message.c_str());
+    }
     // Before activate (CLAP lets it be set at any time on the main thread; a plug-in may size its work by it).
     if (inst.setOfflineRender(true))
         ++offline_;
@@ -45,9 +59,9 @@ base::Result<std::unique_ptr<clap::Instance>> OfflinePlugins::make(const std::st
 
 base::Result<void> OfflinePlugins::addInstrument(int scene, int track, const std::string& path,
                                                  const std::string& pluginId, std::span<const std::byte> state,
-                                                 bool bypass)
+                                                 bool bypass, const std::string& presetRef)
 {
-    auto made = make(path, pluginId, clap::Role::Instrument, state);
+    auto made = make(path, pluginId, clap::Role::Instrument, state, presetRef);
     if (! made)
         return made.error();
     auto* node = new adapters::PluginInstrument(std::move(made.value()));
@@ -62,9 +76,9 @@ base::Result<void> OfflinePlugins::addInstrument(int scene, int track, const std
 }
 
 base::Result<void> OfflinePlugins::addEffect(int scene, int slot, const std::string& path, const std::string& pluginId,
-                                             std::span<const std::byte> state)
+                                             std::span<const std::byte> state, const std::string& presetRef)
 {
-    auto made = make(path, pluginId, clap::Role::Effect, state);
+    auto made = make(path, pluginId, clap::Role::Effect, state, presetRef);
     if (! made)
         return made.error();
     auto* node = new adapters::PluginEffect(std::move(made.value()));

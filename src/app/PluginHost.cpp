@@ -589,6 +589,12 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
                 running.push_back({ref->pluginId, fx.plugin.path, ref->pathHint});
         }
 
+    // The states held in memory (a project without a bundle yet, a store that could not take them): a slot naming one
+    // that is not mounted from it yet (an undo since the last frame) renders it too, as live it would.
+    if (same)
+        for (const auto& [id, held] : held_)
+            bytes->emplace(id, held);
+
     domain::render::Plugins out;
     out.registry = &registry_;
     out.binary = [running = std::move(running),

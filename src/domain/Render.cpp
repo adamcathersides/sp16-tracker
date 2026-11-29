@@ -254,9 +254,10 @@ void OfflineRender::hostPlugins(const Plugins& with)
             plugin::host::PluginRef ref;
             ref.pluginId = tr.plugin.id;
             ref.stateFile = tr.plugin.state;
+            ref.presetRef = tr.plugin.preset;
             ref.bypass = tr.plugin.bypass;
             host(ref, placeOf(s, t, -1), [&](const std::string& path, const std::vector<std::byte>& state) {
-                return r.plugins->addInstrument(s, t, path, ref.pluginId, state, ref.bypass);
+                return r.plugins->addInstrument(s, t, path, ref.pluginId, state, ref.bypass, ref.presetRef);
             });
         }
         for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
@@ -271,8 +272,9 @@ void OfflineRender::hostPlugins(const Plugins& with)
             ref.pluginId = fx.plugin.id;
             ref.pathHint = fx.plugin.path;
             ref.stateFile = fx.plugin.state;
+            ref.presetRef = fx.plugin.preset;
             host(ref, placeOf(s, track, slot), [&](const std::string& path, const std::vector<std::byte>& state) {
-                return r.plugins->addEffect(s, e, path, ref.pluginId, state);
+                return r.plugins->addEffect(s, e, path, ref.pluginId, state, ref.presetRef);
             });
         }
     }
