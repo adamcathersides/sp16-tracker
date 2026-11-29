@@ -444,7 +444,12 @@ int run(hal::PlatformSettings settings)
         return out;
     });
     console.add("midi", "the MIDI ports", [&](std::string_view) {
-        return midi ? midi->describe() : describeMidi(platform);
+        auto report = midi ? midi->describe() : describeMidi(platform);
+        const auto feed = engine->feed();
+        char sync[80];
+        std::snprintf(sync, sizeof sync, "External sync: %.2f bpm, %s\n", static_cast<double>(feed.syncBpm),
+                      feed.syncLost ? "lost" : "available");
+        return report + sync;
     });
     console.add("doc", "the open project", [&](std::string_view) {
         return document ? document->describe() : std::string("no document\n");
