@@ -199,6 +199,63 @@ TEST_CASE("plugin tracks: only the current and queued scenes are live; switches 
     CHECK(fx.wrongThread == 0);
 }
 
+TEST_CASE("plugin tracks: an instrument the engine dropped from its fades plays again when its scene comes back",
+          "[plugin][engine][scene]")
+{
+    DsoRegistry reg;
+    EngineRig rig;
+    auto& fx = [&]() -> FixtureIntrospect& {
+        auto r = Instance::create(reg, plugintest::behaviourFixture(), "test.synth.clap", Role::Instrument);
+        REQUIRE(r);
+        return plugintest::introspect(*r.value());
+    }();
+    fx.reset();
+    fx.releaseFrames = 1 << 20; // it rings for as long as the test runs
+    {
+        PluginTracks tracks(reg, *rig.bridge, 44100.0);
+        REQUIRE(tracks.mount(0, kTrack, plugintest::behaviourFixture(), "test.synth.clap"));
+        rig.block();
+        rig.note(127);
+        rig.block();
+        REQUIRE(rig.block() > 0.1f);
+        auto* node = tracks.node(0, kTrack);
+        // What the engine does to the oldest of a track's fading instruments when newer fades push it out.
+        const auto dropped = [&] {
+            REQUIRE(node->instance().processingNow());
+            rig.audio.run([&] { node->drop(engine::BlockContext {}); });
+            REQUIRE_FALSE(node->instance().processingNow());
+        };
+
+        SECTION("its slot leaving the window comes back before it was taken down")
+        {
+            rig.switchTo(1);
+            tracks.setScenes(1, -1); // ringing out
+            REQUIRE(tracks.busy());
+            dropped();
+            tracks.setScenes(0, -1); // back before the next UI frame took it down
+        }
+        SECTION("its slot stays live as the queued scene")
+        {
+            rig.switchTo(1);
+            tracks.setScenes(1, 0);
+            REQUIRE_FALSE(tracks.busy());
+            dropped();
+            tracks.idle(10);
+            tracks.setScenes(0, -1);
+        }
+        CHECK(tracks.live(0, kTrack));
+        CHECK(tracks.node(0, kTrack) == node);
+        rig.switchTo(0);
+        rig.note(127);
+        rig.block();
+        CHECK(rig.block() > 0.1f);
+    }
+    for (int k = 0; k < 4; ++k)
+        rig.block();
+    rig.bridge->collect();
+    CHECK(fx.wrongThread == 0);
+}
+
 TEST_CASE("plugin tracks: a project's reference resolves through the scanner; autosave writes changed states",
           "[plugin][engine][state]")
 {

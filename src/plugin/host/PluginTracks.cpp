@@ -265,7 +265,12 @@ void PluginTracks::setScenes(int current, int queued)
             if (wanted(sc) && s.phase == Phase::Stored)
                 bringUp(sc, t);
             else if (wanted(sc) && s.phase == Phase::Detaching && ! s.unmountWhenDown && ! s.detachAsked)
-                s.phase = Phase::Live; // back before it rang out: still whole and installed
+            {
+                // Back before it rang out: still whole and installed (attached again if the engine dropped it from its
+                // fades meanwhile, which let go of its audio side).
+                s.phase = Phase::Live;
+                s.node->instance().attach();
+            }
             else if (! wanted(sc) && s.phase == Phase::Live)
                 beginDown(sc, t, true);
         }
@@ -378,6 +383,10 @@ void PluginTracks::idle(std::uint32_t nowMs)
                 stepDown(sc, t, nowMs);
             if (s.node != nullptr)
                 s.node->instance().idle(nowMs);
+            // A live slot's instrument the engine dropped from its fades (its scene left the engine but not the window,
+            // as the queued one) let go of its audio side: attached again, it plays when its scene comes back.
+            if (s.phase == Phase::Live)
+                s.node->instance().attach(); // (a no-op while attached, inactive or restarting)
         }
     bridge_.collect();
 }

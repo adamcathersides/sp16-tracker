@@ -79,7 +79,8 @@ public:
     base::Result<int> saveDirty(const clap::StateStore& store, bool settle = false);
     // The engine's current scene and the queued one (−1 = none).
     void setScenes(int current, int queued);
-    // The UI frame: instance pumps, the steps of taking slots down, the bridge's collect.
+    // The UI frame: instance pumps, the steps of taking slots down, the bridge's collect; a live slot's instrument the
+    // engine dropped from its fades is attached again.
     void idle(std::uint32_t nowMs);
 
     bool mounted(int scene, int track) const noexcept;
