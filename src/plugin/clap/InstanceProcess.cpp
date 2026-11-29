@@ -291,10 +291,12 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
     else
         processRequested_.store(false, std::memory_order_relaxed);
 
-    // Host edits at frame 0 (before this block's notes, which are at ≥ 0: the list stays sorted).
+    // Host edits at frame 0 (before this block's notes, which are at ≥ 0: the list stays sorted), as many as the list
+    // has room for (one kept for a detach's choke); the rest stay queued for the next block, which they keep awake.
     OutputEvents::Param p {};
     std::uint64_t taken = 0;
-    while (toAudio_.pop(p))
+    const std::uint32_t room = InputEvents::kCapacity - (detach && held_ > 0 ? 1u : 0u);
+    while (events_.size() < room && toAudio_.pop(p))
     {
         ++taken;
         if (p.kind == OutputEvents::Param::Value)

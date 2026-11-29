@@ -521,3 +521,26 @@ TEST_CASE("clap rules: a note the main thread's detach kept from an asleep plug-
     CHECK(fx.delta(&P::heldKeys) == 0);
     fx.checkInTurn();
 }
+
+TEST_CASE("clap rules: edits beyond one block's event list wait for the next block; only delivered ones count",
+          "[plugin][clap-rules][state]")
+{
+    Fixture fx;
+    Node n;
+    n.block({plugintest::note(NK::On, 0, 60, 127, 1)}); // processing
+    // 300 events: more than one block's list holds.
+    for (int i = 1; i <= 100; ++i)
+        REQUIRE(n.inst().setValue(kGain, i));
+    n.block();
+    CHECK(n.inst().editsUndelivered()); // a settled save still waits for the rest
+    CHECK(n.inst().editsPending());
+    n.block();
+    CHECK_FALSE(n.inst().editsUndelivered());
+    CHECK_FALSE(n.inst().editsPending());
+    CHECK(n.inst().droppedEvents() == 0);
+    double v = 0.0;
+    const auto* params = static_cast<const clap_plugin_params_t*>(n.inst().extension(CLAP_EXT_PARAMS));
+    REQUIRE(params->get_value(n.inst().plugin(), kGain, &v));
+    CHECK(v == 100.0);
+    fx.checkInTurn();
+}
