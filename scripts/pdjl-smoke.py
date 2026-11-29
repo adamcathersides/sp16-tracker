@@ -4,6 +4,7 @@
 import argparse
 from contextlib import contextmanager
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -27,8 +28,16 @@ def launch(command, log, **kwargs):
                         process.kill()
 
 
-def expect_sync(app, log, bench, player, bpm):
-    deadline = time.monotonic() + 4
+def wait_for_listener(app, app_log):
+    deadline = time.monotonic() + 10
+    while "PRO DJ LINK: listening" not in app_log.read_text(encoding="utf-8", errors="replace"):
+        if app.poll() is not None or time.monotonic() >= deadline:
+            raise RuntimeError("FreeSP's Pro DJ Link listener did not start")
+        time.sleep(0.1)
+
+
+def expect_sync(app, log, bench, player, bpm, timeout=4):
+    deadline = time.monotonic() + timeout
     expected = re.compile(
         rf"PRO DJ LINK: [1-9][0-9]* packets, master {player}\r?\n"
         rf"External sync: {bpm}\.00 bpm, available"
@@ -47,6 +56,67 @@ def expect_sync(app, log, bench, player, bpm):
                 print(f"Player {player}: FreeSP follows {bpm} BPM", flush=True)
                 return
     raise RuntimeError(f"FreeSP did not follow player {player} at {bpm} BPM")
+
+
+def read_phase(app, stream):
+    app.stdin.write("link-phase\n")
+    app.stdin.flush()
+    deadline = time.monotonic() + 1
+    while time.monotonic() < deadline:
+        line = stream.readline()
+        if line.startswith("Link phase: "):
+            playing, transport, master = line.split()[2:]
+            return playing == "1", float(transport), float(master)
+        if line.startswith("Link phase unavailable"):
+            return None
+        if app.poll() is not None:
+            break
+        if not line:
+            time.sleep(0.01)
+    raise RuntimeError("FreeSP did not report link phase")
+
+
+def expect_phase(app, log, mode):
+    with log.open(encoding="utf-8", errors="replace") as stream:
+        # Let the initial status-only grid give way to a full bar of beat packets.
+        time.sleep(2.2)
+        stream.seek(0, 2)
+        # Start about 1.3 beats into the master's bar. That gives the
+        # transport both a fractional beat offset and a different beat in bar.
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            phase = read_phase(app, stream)
+            if phase and 1.23 <= phase[2] % 4 < 1.39:
+                app.stdin.write("play\n")
+                app.stdin.flush()
+                break
+            time.sleep(0.04)
+        else:
+            raise RuntimeError("FreeSP did not see the master's second beat")
+
+        # Sample over multiple beats once the transport has had time to align.
+        time.sleep(0.6)
+        matches = 0
+        errors = []
+        for _ in range(8):
+            phase = read_phase(app, stream)
+            if phase is None or not phase[0]:
+                raise RuntimeError(f"{mode}: FreeSP did not keep playing with a valid grid")
+            _, transport, master = phase
+            beat_error = abs(math.remainder(transport - master, 1))
+            bar_error = abs(math.remainder(transport - master, 4))
+            if mode == "BPM":
+                aligned = beat_error > 0.08
+            elif mode == "BEAT":
+                aligned = beat_error < 0.08 and bar_error > 0.75
+            else:
+                aligned = bar_error < 0.08
+            matches += aligned
+            errors.append(f"{beat_error:.3f}/{bar_error:.3f}")
+            time.sleep(0.23)
+        if matches < 5:
+            raise RuntimeError(f"{mode}: beat/bar errors across eight samples: {', '.join(errors)}")
+    print(f"{mode}: FreeSP transport phase matches the expected behavior ({matches}/8 samples)", flush=True)
 
 
 def main():
@@ -86,11 +156,7 @@ def main():
         ]
         try:
             with launch(app_command, app_log, stdin=subprocess.PIPE, text=True) as app:
-                deadline = time.monotonic() + 10
-                while "PRO DJ LINK: listening" not in app_log.read_text(encoding="utf-8", errors="replace"):
-                    if app.poll() is not None or time.monotonic() >= deadline:
-                        raise RuntimeError("FreeSP's Pro DJ Link listener did not start")
-                    time.sleep(0.1)
+                wait_for_listener(app, app_log)
                 with launch(bench_command, bench_log, cwd=args.deckbench) as bench:
                     started = time.monotonic()
                     for offset, player, bpm in [(0, 1, 120), (5, 1, 128), (10, 2, 124)]:
@@ -98,6 +164,22 @@ def main():
                         expect_sync(app, app_log, bench, player, bpm)
                     if bench.wait(timeout=10) != 0:
                         raise RuntimeError("Deckbench scenario failed")
+            scenario.write_text(json.dumps({"name": "FreeSP phase alignment", "steps": [
+                {"at": 0, "deck": 1, "do": "on"},
+                {"at": 0, "deck": 1, "do": "load", "id": 101, "bpm": 120},
+                {"at": 0, "deck": 1, "do": "play"},
+                {"at": 0, "deck": 1, "do": "master"},
+                {"at": 12, "do": "expect_deck", "deck": 1, "match": {"master": True}},
+            ]}), encoding="utf-8")
+            for index, mode in enumerate(("BPM", "BEAT", "BAR")):
+                (system / "settings.txt").write_text(
+                    f"midi.syncSource 0 2\npdjl.master 0 0\npdjl.syncMode 0 {index}\n", encoding="utf-8"
+                )
+                with launch(app_command, app_log, stdin=subprocess.PIPE, text=True) as app:
+                    wait_for_listener(app, app_log)
+                    with launch(bench_command, bench_log, cwd=args.deckbench) as bench:
+                        expect_sync(app, app_log, bench, 1, 120, timeout=5)
+                        expect_phase(app, app_log, mode)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             print(error, file=sys.stderr)
             for log in (app_log, bench_log):

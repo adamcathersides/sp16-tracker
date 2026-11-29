@@ -120,7 +120,8 @@ python3 scripts/pdjl-smoke.py ../deckbench build/linux-gcc/src/app/freesp16 --di
 
 The test starts two simulated CDJs on loopback and checks the master and tempo
 reported by the running FreeSP app after a tempo change and a master handoff.
-Run it with the Pro DJ Link UDP ports available. The app uses a temporary data
+It also starts the transport off the master's beat and bar to distinguish BPM,
+BEAT, and BAR sync. Run it with the Pro DJ Link UDP ports available. The app uses a temporary data
 directory and silent audio.
 
 ### Desktop settings
