@@ -289,7 +289,7 @@ TEST_CASE("fx presets: without a bundle the states are held until the first SAVE
     // The first SAVE: the held states go into its store, with a turn still queued in the live one.
     REQUIRE(rig.live(kEngineFx1).setValue(kGain, 45.0));
     rig.where = rig.bundle;
-    rig.host->saveFor(rig.bundle);
+    REQUIRE(rig.host->saveFor(rig.bundle));
     CHECK(rig.gainIn(held) == 80);
     CHECK(rig.gainIn(init) == 25);
     CHECK(rig.gainIn(rig.fx(kFx1).plugin.state) == 45);
@@ -305,7 +305,7 @@ TEST_CASE("fx presets: without a bundle the states are held until the first SAVE
     REQUIRE_FALSE(kept.empty());
     const auto other = rig.dir / "Copy.sixteen";
     fs::create_directories(other);
-    rig.host->saveFor(other);
+    REQUIRE(rig.host->saveFor(other));
     const plugin::clap::StateStore copy((other / "plugins").string());
     CHECK(copy.get(rig.fx(kFx1).plugin.state));
     CHECK(copy.get(kept));
@@ -336,7 +336,7 @@ TEST_CASE("fx presets: after SAVE AS, undo finds the states it brings back in th
 
     const auto other = rig.dir / "Copy.sixteen";
     fs::create_directories(other);
-    rig.host->saveFor(other);
+    REQUIRE(rig.host->saveFor(other));
     rig.where = other; // the document is the copy now
     rig.settle();
     REQUIRE(rig.bus.undo()); // FX2: the stereo gain at 70

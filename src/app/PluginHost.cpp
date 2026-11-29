@@ -10,6 +10,7 @@
 #include "plugin/host/PluginRef.h"
 
 #include <map>
+#include <optional>
 
 namespace app
 {
@@ -268,29 +269,38 @@ void PluginHost::recordFxStates()
 
 int PluginHost::save(bool settle)
 {
-    return saveInto(storeDir(), settle);
+    const auto written = saveInto(storeDir(), settle);
+    return written ? written.value() : 0; // (logged; the next autosave tries again)
 }
 
-int PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
+base::Result<int> PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
 {
     if (dir.empty())
         return 0; // no bundle yet: the states stay in memory
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     const plugin::clap::StateStore store(dir.string());
+    std::optional<base::Error> failed;              // the first state that could not be written
     for (auto h = held_.begin(); h != held_.end();) // the states preset loads named before there was a store
-        h = store.put(h->second) ? held_.erase(h) : std::next(h);
+    {
+        auto put = store.put(h->second);
+        if (! put && ! failed)
+            failed = put.error();
+        h = put ? held_.erase(h) : std::next(h);
+    }
     auto written = tracks_.saveDirty(store, settle);
     if (! written)
     {
         lastError_ = written.error().message;
         APP_LOG_WARN("plugin", "saving states: %s", lastError_.c_str());
+        failed = failed ? failed : written.error();
     }
     auto writtenFx = fx_.saveDirty(store, settle);
     if (! writtenFx)
     {
         lastError_ = writtenFx.error().message;
         APP_LOG_WARN("plugin", "saving FX states: %s", lastError_.c_str());
+        failed = failed ? failed : writtenFx.error();
     }
     recordFxStates();
     for (int s = 0; s < base::kScenes; ++s)
@@ -309,16 +319,19 @@ int PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
             m.state = ref->stateFile; // before the project changes: not a reason to mount again
             domain::plugins::recordPluginState(bus_, s, t, ref->stateFile);
         }
+    if (failed) // (the ones written are recorded)
+        return *failed;
     return (written ? written.value() : 0) + (writtenFx ? writtenFx.value() : 0);
 }
 
-int PluginHost::saveFor(const std::filesystem::path& bundle)
+base::Result<void> PluginHost::saveFor(const std::filesystem::path& bundle)
 {
     const auto current = storeDir();
     const auto target = bundle.empty() ? current : bundle / "plugins";
-    const int written = saveInto(current.empty() ? target : current, true);
+    if (auto written = saveInto(current.empty() ? target : current, true); ! written)
+        return written.error();
     if (current.empty() || target.empty() || target == current)
-        return written;
+        return {};
     // Another bundle: every state of the open one's store comes along (content-addressed: each once). Not only the
     // ones the project names now: its undo history names others (a preset load's state from before, the plug-in a
     // SELECT PLUGIN replaced), and a track or FX slot keeps its plug-in under another type.
@@ -330,14 +343,19 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
         if (std::filesystem::exists(to.pathOf(id), ec))
             continue;
         auto bytes = from.get(id);
-        auto put = bytes ? to.put(bytes.value()) : base::Result<std::string>(bytes.error());
-        if (! put)
+        if (! bytes) // damaged in the open store already: a slot naming it mounts with its defaults either way
+        {
+            APP_LOG_WARN("plugin", "state %s not taken along: %s", id.c_str(), bytes.error().message.c_str());
+            continue;
+        }
+        if (auto put = to.put(bytes.value()); ! put)
         {
             lastError_ = put.error().message;
             APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
+            return put.error();
         }
     }
-    return written;
+    return {};
 }
 
 // ---- PRESETS ----

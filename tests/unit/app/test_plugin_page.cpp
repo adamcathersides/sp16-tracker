@@ -4,7 +4,7 @@
 // page, renders on request and hands over its dirty rectangles; input reaches it. BYPASS (plugin.bypass) is an undoable
 // track value that reaches the live instrument without mounting it again and survives a save. A user SAVE / SAVE AS
 // writes the live plug-in states first (app::Document's before-save hook → PluginHost::saveFor), with a knob turn the
-// audio thread has not taken yet in them.
+// audio thread has not taken yet in them; one whose state cannot be written fails and says so.
 #include "app/Document.h"
 #include "app/EngineHost.h"
 #include "app/ModelParamSource.h"
@@ -30,6 +30,7 @@
 #include <catch_amalgamated.hpp>
 
 #include <filesystem>
+#include <fstream>
 
 #if defined(CLAP_FIXTURE_DIR) && defined(CLAP_PROBE_TOOL)
 namespace
@@ -360,7 +361,7 @@ TEST_CASE("plugin page: a user SAVE writes the live plug-in states first; SAVE A
     rig.bus = &doc.bus();
     rig.where = [&doc] { return doc.bundle(); };
     auto host = rig.host();
-    doc.setBeforeSave([&host](const fs::path& b) { host->saveFor(b); });
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
     makePlugin(*rig.bus, rig.engine, kTestSynth, "Synth (CLAP notes)");
     host->frame(0, 0, -1);
     auto& inst = host->tracks().node(0, 0)->instance();
@@ -412,7 +413,7 @@ TEST_CASE("plugin page: a user SAVE right after a knob turn, with no audio block
     rig.bus = &doc.bus();
     rig.where = [&doc] { return doc.bundle(); };
     auto host = rig.host();
-    doc.setBeforeSave([&host](const fs::path& b) { host->saveFor(b); });
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
     Page page(*rig.bus, *host);
     makePlugin(*rig.bus, rig.engine, kSynth, "Example Synth");
     host->frame(0, 0, -1);
@@ -432,6 +433,56 @@ TEST_CASE("plugin page: a user SAVE right after a knob turn, with no audio block
     REQUIRE(check);
     REQUIRE(check.value()->loadState(st.value()));
     CHECK(check.value()->value(sp16example::Attack) == Catch::Approx(turned));
+    doc.setBeforeSave({});
+}
+TEST_CASE("plugin page: a SAVE whose plug-in state cannot be written fails and says why; the file keeps its own",
+          "[app][plugin][save]")
+{
+    Rig rig;
+    app::Document::Config dc;
+    dc.dataDir = rig.dir / "data";
+    dc.resume = false;
+    app::Document doc(dc);
+    doc.start(0);
+    rig.bus = &doc.bus();
+    rig.where = [&doc] { return doc.bundle(); };
+    auto host = rig.host();
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
+    makePlugin(*rig.bus, rig.engine, kTestSynth, "Synth (CLAP notes)");
+    host->frame(0, 0, -1);
+    auto& inst = host->tracks().node(0, 0)->instance();
+    REQUIRE(inst.setValue(1, 0.5));
+    rig.blocks();
+    REQUIRE(doc.save().ok());
+    const auto saved = rig.slot().state;
+
+    // The store cannot take a state now (its folder is a file).
+    const fs::path plugins = doc.bundle() / "plugins";
+    fs::remove_all(plugins);
+    std::ofstream(plugins) << "x";
+    REQUIRE(inst.setValue(1, 0.25));
+    rig.blocks();
+    const auto r = doc.save();
+    REQUIRE_FALSE(r.ok());
+    CHECK_FALSE(r.error().message.empty());
+    auto opened = services::store::openBundle(doc.bundle());
+    REQUIRE(opened);
+    CHECK(opened.value().project->scenes[0].tracks[0].plugin.state == saved); // not a state that is not there
+
+    // The turn is not lost: once the store can take it, the next SAVE writes it.
+    fs::remove(plugins);
+    REQUIRE(doc.save().ok());
+    opened = services::store::openBundle(doc.bundle());
+    REQUIRE(opened);
+    const auto id = opened.value().project->scenes[0].tracks[0].plugin.state;
+    CHECK(id != saved);
+    auto st = plugin::clap::StateStore(plugins.string()).get(id);
+    REQUIRE(st);
+    auto check = plugin::clap::Instance::create(rig.libraries, (rig.clapDir / "synth.clap").string(), kTestSynth,
+                                                plugin::clap::Role::Instrument);
+    REQUIRE(check);
+    REQUIRE(check.value()->loadState(st.value()));
+    CHECK(check.value()->value(1) == 0.25);
     doc.setBeforeSave({});
 }
 #endif

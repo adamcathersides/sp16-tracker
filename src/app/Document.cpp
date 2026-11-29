@@ -125,7 +125,8 @@ base::Result<void> Document::save()
         target(path);
     }
     if (beforeSave_)
-        beforeSave_(bundle_);
+        if (auto r = beforeSave_(bundle_); ! r)
+            return r; // the project would name what is not there: nothing written, still to save
     bus_.flush();
     const auto chunks = bus_.takeDirtyChunks();
     store::SaveOptions options;
@@ -146,7 +147,8 @@ base::Result<void> Document::saveAs(const fs::path& bundle)
     if (readOnly_)
         return base::Result<void>::failure("This project is read-only (saved by a newer freesp16)");
     if (beforeSave_)
-        beforeSave_(bundle); // while bundle() is still the open file
+        if (auto r = beforeSave_(bundle); ! r) // while bundle() is still the open file
+            return r;
     const auto previous = bundle_;
     target(bundle);
     bus_.flush();

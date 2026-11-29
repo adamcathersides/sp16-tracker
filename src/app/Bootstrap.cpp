@@ -356,11 +356,8 @@ int run(hal::PlatformSettings settings)
             [&document] { return document ? document->bundle() : std::filesystem::path {}; }, std::move(o));
         if (document) // a user SAVE writes the live plug-in states first (not up to the autosave interval later)
             document->setBeforeSave(
-                [&plugins](const std::filesystem::path& bundle)
-                {
-                    if (plugins)
-                        plugins->saveFor(bundle);
-                });
+                [&plugins](const std::filesystem::path& bundle) // a state not written fails the SAVE, saying why
+                { return plugins ? plugins->saveFor(bundle) : base::Result<void> {}; });
     }
 
     // The GUI (gui=0: none, the loop's plain frame).

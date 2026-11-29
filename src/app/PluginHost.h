@@ -100,8 +100,9 @@ public:
     // written now and their ids recorded in the project, so the chunks the save writes name them. The open bundle's
     // store is written first (a SAVE AS that fails leaves the open file complete); into another bundle every state of
     // that store is then put into that bundle's store too, the ones undo can bring back included (a never-saved
-    // project: straight into it). The number of states written.
-    int saveFor(const std::filesystem::path& bundle);
+    // project: straight into it). A state that could not be written fails it (the save must not write a project
+    // naming a state that is not there); the ones written before it are recorded.
+    base::Result<void> saveFor(const std::filesystem::path& bundle);
     void rescan(); // probe the search path again (a plug-in was installed)
     // RENDER AUDIO: what a render of `copy` (a copy of the open project, taken now) needs to host its plug-ins as the
     // user hears them. Every PLUGIN track's and PLUGIN FX slot's state id in `copy` becomes that of the slot's state
@@ -143,7 +144,7 @@ private:
     void adoptScan();
     void reconcile();
     // The changed states into store `dir`, their ids into the project (`settle`: Instance::saveSettledState).
-    int saveInto(const std::filesystem::path& dir, bool settle);
+    base::Result<int> saveInto(const std::filesystem::path& dir, bool settle); // the first failure, the rest tried
     void reconcileFx(const plugin::clap::StateStore& store);
     void keepFxState(int scene, int engineSlot, int slot, int track);
     // The bytes of `stateId` while held (put into `store` first when there is one now: then null).

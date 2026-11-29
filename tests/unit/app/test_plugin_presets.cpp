@@ -423,7 +423,7 @@ TEST_CASE("plugin presets: a project without a bundle holds the states; undo wor
     rig.bus = &doc.bus();
     rig.where = [&doc] { return doc.bundle(); };
     auto host = rig.host();
-    doc.setBeforeSave([&host](const fs::path& b) { host->saveFor(b); });
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
     Page page(*rig.bus, *host);
     makePlugin(*rig.bus, rig.engine, 0, kSynth);
     host->frame(0, 0, -1);

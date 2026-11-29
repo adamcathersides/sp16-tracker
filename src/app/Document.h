@@ -9,7 +9,8 @@
 //
 // Every save (SAVE, SAVE AS, CREATE NEW) first calls the before-save hook with the bundle it writes, before the
 // project's chunks are taken: what lives beside the project (the PLUGIN tracks' plug-in states,
-// app/PluginHost::saveFor) is written and its ids recorded, so the chunks of this save name them.
+// app/PluginHost::saveFor) is written and its ids recorded, so the chunks of this save name them. When the hook fails,
+// so does the save, with its reason, before the project is written.
 #pragma once
 
 #include "base/Result.h"
@@ -57,8 +58,9 @@ public:
     void moved(const std::filesystem::path& bundle);
     // Leaving: unsaved changes go to the autosave copy, the resume state keeps the selection, the watch ends.
     void shutdown();
-    // The before-save hook (empty: none); `bundle` is the file the save writes (for SAVE AS, not yet bundle()).
-    using BeforeSave = std::function<void(const std::filesystem::path& bundle)>;
+    // The before-save hook (empty: none); `bundle` is the file the save writes (for SAVE AS, not yet bundle()). A
+    // failure fails the save before the project is written (it would name what is not there), with the hook's reason.
+    using BeforeSave = std::function<base::Result<void>(const std::filesystem::path& bundle)>;
     void setBeforeSave(BeforeSave hook) { beforeSave_ = std::move(hook); }
 
     edit::CommandBus& bus() noexcept { return bus_; }
