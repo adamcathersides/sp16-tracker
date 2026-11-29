@@ -1,6 +1,7 @@
 #include "services/interop/sp16/Importer.h"
 
 #include "model/Scales.h"
+#include "model/SliceTable.h"
 #include "params/Params.h"
 #include "services/interop/sp16/StepMatrix.h"
 #include "services/interop/sp16/StockNames.h"
@@ -497,9 +498,30 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
     if (const auto& s = t.slice)
     {
         const auto p = path + kArrow + "SliceData.";
-        if (s->grids && ! s->grids->a.empty())
-            c.lost(p + "grids", describe(*s->grids), "slice grid layout unknown (kept in the source)", Doc);
         c.integer(s->gridCount, out.slices.gridCount, 0, 64, p + "nGrids", Doc);
+        if (s->grids && ! s->grids->a.empty())
+        {
+            // Manual slices: their boundaries in frames, ascending from 0 to the sample end (FW fn_0032c00c). Kept
+            // as grid point 0 and the others added points (domain/SliceEdits.h's encoding).
+            std::vector<std::int64_t> pairs;
+            std::int64_t last = -1;
+            bool ok = s->grids->a.size() >= 2 && s->grids->a.size() <= model::slice::kTableSlices + 1;
+            for (std::size_t k = 0; ok && k < s->grids->a.size(); ++k)
+            {
+                const auto f = asInt(s->grids->a[k]);
+                ok = f && *f > last && (k > 0 || *f == 0);
+                last = f ? *f : last;
+                if (ok && k > 0 && k + 1 < s->grids->a.size())
+                    pairs.insert(pairs.end(), {model::slice::kAddedTag, *f});
+            }
+            if (ok)
+            {
+                out.slices.gridCount = 1;
+                out.slices.grids = std::move(pairs);
+            }
+            else
+                c.lost(p + "grids", describe(*s->grids), "not ascending frames from 0 (kept in the source)", Fw);
+        }
         c.integer(s->windowOffset, out.slices.windowOffset, -100000, 100000, p + "windowOffset", Doc);
     }
     auto scaleType = [&](const ir::V& v, int& dest, const std::string& p)
