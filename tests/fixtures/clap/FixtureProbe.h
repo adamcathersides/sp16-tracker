@@ -20,6 +20,8 @@ struct ClapFixtureProbe
     std::atomic<int> wrongThread = 0; // a call off the thread CLAP gives it (asked through the host's thread-check)
     std::atomic<bool> refuseStarts = false;    // set by a test: start_processing fails
     std::atomic<bool> refuseActivates = false; // set by a test: activate fails
+    // Set by a test: the next process() sets the gain itself and reports it (an output event), as its interface would.
+    std::atomic<int> outputGain = -1;
     std::atomic<int> processCalls = 0;
     std::atomic<int> activeFlushes = 0;         // params.flush on an active instance (CLAP: the audio thread's)
     std::atomic<int> activeFlushesOffAudio = 0; // … of them not on the audio thread

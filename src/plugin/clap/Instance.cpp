@@ -470,6 +470,9 @@ void Instance::pumpTimers(std::uint32_t nowMs)
 
 void Instance::drainFromAudio()
 {
+    // The audio thread pushes a plug-in's values before it raises the flag: the flag first, so a value pushed after
+    // the queue was emptied leaves the flag raised for the next drain.
+    const bool edited = pluginEdited_.exchange(false, std::memory_order_acq_rel);
     OutputEvents::Param p {};
     bool any = false;
     while (fromAudio_.pop(p))
@@ -483,7 +486,7 @@ void Instance::drainFromAudio()
         ++paramsSerial_;
     // A plug-in without clap.state that changed its own values (not the engine's automation): the host's params-v1
     // state is out of date.
-    if (pluginEdited_.exchange(false, std::memory_order_acq_rel) && stateExt_ == nullptr)
+    if (edited && stateExt_ == nullptr)
         dirty_.store(true, std::memory_order_release);
 }
 
@@ -738,6 +741,7 @@ base::Result<std::vector<std::byte>> Instance::saveParamsState()
     // Only a plug-in that can take the values back (flush) is given a params-v1 state, as in PR #16.
     if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
         return R::failure("The plug-in cannot save its state", info_.id);
+    drainFromAudio(); // the values it reported since the last UI frame
     std::vector<ParamValue> values;
     for (std::size_t k = 0; k < params_.size(); ++k)
         if (! params_[k].readOnly())

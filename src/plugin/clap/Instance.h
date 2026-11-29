@@ -32,6 +32,9 @@
 // Parameters The info list and a value cache (main thread). Host edits are queued to the audio thread as gesture
 //            begin / value / end events (frame 0 of the next block); the plug-in's own output events update the
 //            cache (no mirror instance). An instance that is not active is flushed on the main thread directly.
+//            The engine's automation (automate()) is the plug-in's value while it plays and reaches the cache, but it
+//            is not an edit: the sequence plays it again, so it does not mark the state dirty. A save taken while it
+//            plays records the value it left, as a plug-in's own clap.state does (the host cannot tell those apart).
 //
 // State      saveState() asks the plug-in for its clap.state (or writes params-v1 from the cache). Host edits still
 //            queued for the audio thread are not in a plug-in's own state until the block (or flush) that takes them

@@ -2,8 +2,9 @@
 // "State"): such a save keeps the dirty flag (the next autosave writes the edits); an explicit save
 // (saveSettledState) waits for the audio thread to take them, or, when nothing renders, saves through a temporary
 // inactive instance that gets them by a main-thread flush. A plug-in without clap.state saves from the value cache,
-// which holds them already. Through PluginTracks: an autosave right after a knob turn writes the turn on its next
-// round; a settled save (a user SAVE) writes it at once.
+// which holds them already, and the values the plug-in reported itself since the last UI frame. Through PluginTracks:
+// an autosave right after a knob turn writes the turn on its next round; a settled save (a user SAVE) writes it at
+// once.
 #include "PluginTestUtil.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
@@ -11,8 +12,11 @@
 #include "plugin/clap/StateFiles.h"
 #include "plugin/host/PluginTracks.h"
 
+#include "base/os/DynLib.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"
+
+#include "fixtures/clap/FixtureProbe.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -111,6 +115,29 @@ TEST_CASE("queued state: a plug-in without clap.state saves the queued turn from
     REQUIRE(st);
     CHECK(std::string(reinterpret_cast<const char*>(st.value().data()), st.value().size()) == "params-v1:[[42, 80.0]]");
     CHECK_FALSE(h.inst->stateDirty());
+}
+
+TEST_CASE("queued state: a save right after the plug-in changed a value itself has the new value",
+          "[plugin][state][queued]")
+{
+    Hosted h(plugintest::effectFixture(), "test.instrument"); // no clap.state: params-v1 from the value cache
+    auto lib = base::os::DynLib::open(plugintest::effectFixture());
+    REQUIRE(lib);
+    const auto probeFn = lib.value().function<ClapFixtureProbeFn>("clap_fixture_probe");
+    REQUIRE(probeFn != nullptr);
+    ClapFixtureProbe* probe = probeFn();
+    plugintest::Block b;
+    h.block({plugintest::note(engine::notes::NoteKind::On, 0, 60, 127, 1)}, b); // processing
+    h.inst->idle(0);
+    h.inst->clearDirty();
+    probe->outputGain = 66; // its own interface moves it: an output event of the next block
+    h.block();
+    auto st = h.inst->saveState(); // in the same UI frame: no idle() took the event into the cache yet
+    REQUIRE(st);
+    CHECK(std::string(reinterpret_cast<const char*>(st.value().data()), st.value().size()) == "params-v1:[[42, 66.0]]");
+    CHECK(h.inst->value(42) == 66.0);
+    h.inst->idle(1);
+    CHECK_FALSE(h.inst->stateDirty()); // saved with it: nothing left for the autosave
 }
 
 namespace

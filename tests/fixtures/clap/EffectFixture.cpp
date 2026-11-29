@@ -341,6 +341,16 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
                         return CLAP_PROCESS_ERROR;
                     }
                     applyEvents(p, block->in_events);
+                    if (const int g = probe.outputGain.exchange(-1); g >= 0) // as its own interface would
+                    {
+                        instance(p).gain = static_cast<uint8_t>(g);
+                        clap_event_param_value_t v{};
+                        v.header = {sizeof(v), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
+                        v.param_id = gainId;
+                        v.note_id = v.port_index = v.channel = v.key = -1;
+                        v.value = g;
+                        block->out_events->try_push(block->out_events, &v.header);
+                    }
                     return p->desc == &descriptors[3] ? playInstrument(p, block) : applyGain(p, block);
                 },
                 .get_extension = [](const clap_plugin_t* p, const char* ext) -> const void*
