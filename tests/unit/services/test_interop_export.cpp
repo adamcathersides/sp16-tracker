@@ -109,7 +109,7 @@ TEST_CASE("export: edits survive; unknown properties, nodes and lock slots of th
     pat.setLock({9, 0, LockSlot::Start, 3'000'000.0, model::LockChange::Revert}); // a high part
     pat.setLock({9, 0, LockSlot::Fx1P2, 1048576.0 / kValueFull, model::LockChange::Revert}); // a 22-bit step
     pat.cells[4][0].trig = model::Trig::Full;
-    pat.cells[4][0].velocity = 90;
+    pat.setLock({0, 4, LockSlot::MidiVelocity, 0.0, model::LockChange::Revert}); // OFF, not 1 or the track's
     pat.setLock({0, 4, LockSlot::MidiNote, 40.0, model::LockChange::Revert});
     pat.clearLock(4, 0, LockSlot::Volume); // the fixture's step 5 lock
 
@@ -117,7 +117,8 @@ TEST_CASE("export: edits survive; unknown properties, nodes and lock slots of th
     const auto q = importOf(e.tree);
     sameProject(*p, *q);
     CHECK(q->scenes[0].tracks[4].type == model::TrackType::As1);
-    CHECK(q->scenes[0].patterns[0].cells[4][0].velocity == 90);
+    REQUIRE(q->scenes[0].patterns[0].lock(0, 4, LockSlot::MidiVelocity) != nullptr);
+    CHECK(q->scenes[0].patterns[0].lock(0, 4, LockSlot::MidiVelocity)->value == 0.0);
 
     // Kept from the original: the unknown property and node, the clamped monitor volume, the unknown track mode.
     const auto* scene0 = child(e.tree, "SceneData0");
@@ -174,7 +175,7 @@ TEST_CASE("export: a project made in freesp16 gives a complete observed-schema t
     pat.length = 32;
     pat.trackMutes[2] = true;
     pat.cells[1][0].trig = model::Trig::Full;
-    pat.cells[1][0].velocity = 64;
+    pat.setLock({0, 1, LockSlot::MidiVelocity, 64.0, model::LockChange::Revert});
     pat.setLock({0, 1, LockSlot::Cc2P4, 101.0, model::LockChange::Revert});
     pat.setLock({0, 1, LockSlot::MidiLength, 1.5, model::LockChange::Revert});
     pat.cells[0][4].trig = model::Trig::Param;

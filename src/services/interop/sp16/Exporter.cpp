@@ -262,7 +262,7 @@ void trackToIr(Ctx& c, const model::Track& in, ir::Track& out, const Samples& sa
         sq.retriggerSpeed = o && *o >= 0 && *o <= 5 ? Var::ofInt(idx)
                                                     : Var::ofInt(static_cast<std::int32_t>(packed(1, kDenominators[idx])));
     }
-    sq.offset = in.seq.offset;
+    sq.offset = in.seq.offset * 2; // the stock's 1/48 steps
     {
         const bool asString = orig.seq && orig.seq->stepShiftArea && orig.seq->stepShiftArea->t == Var::T::String;
         sq.stepShiftArea = asString ? Var::ofString(std::string(*spelling(in.seq.stepShiftArea, kShiftAreas)))
@@ -378,7 +378,7 @@ void trackToIr(Ctx& c, const model::Track& in, ir::Track& out, const Samples& sa
 struct Tally
 {
     std::map<std::pair<bool, int>, int> noSlot; // (midi kind, LockSlot) → locks the stock cannot hold
-    int changes = 0, cellExtras = 0, clamped = 0, sampleVelocity = 0;
+    int changes = 0, cellExtras = 0, clamped = 0, cellVelocity = 0;
 };
 
 model::Trig trigOf(const StepRecord& rec)
@@ -451,20 +451,14 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
                     rec.typeFlags = cell.trig == model::Trig::Half ? 11 : cell.trig == model::Trig::Param ? 8 : 15;
                 }
             }
-            if (! midi && cell.velocity != 127)
-                ++tally.sampleVelocity;
+            if (cell.velocity != 127)
+                ++tally.cellVelocity;
             if (cell.offset != 0 || cell.retrig != 0)
                 ++tally.cellExtras;
 
             for (const auto& rule : rules)
             {
                 auto& w = rec.slots[static_cast<std::size_t>(rule.slot)];
-                if (rule.codec == LockCodec::CellVelocity)
-                {
-                    if (cell.velocity != 127 || ! w.empty)
-                        setWord(w, cell.velocity, tally);
-                    continue;
-                }
                 const auto* lk = in.lock(step, t, rule.target);
                 if (lk == nullptr)
                 {
@@ -508,7 +502,10 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
                     case LockCodec::Flag: setWord(w, v >= 0.5 ? kValueFull : 0, tally); break;
                     case LockCodec::Fx: setWord(w, std::llround(std::clamp(v, 0.0, 1.0) * kValueFull), tally); break;
                     case LockCodec::QuarterSteps: setWord(w, std::llround(v * 4.0), tally); break;
-                    case LockCodec::CellVelocity: break;
+                    case LockCodec::Offset: setWord(w, std::llround(v * 2.0), tally); break;
+                    case LockCodec::RetrigSpeed:
+                        setWord(w, kRetrigToStock[std::clamp(static_cast<int>(std::lround(v)), 0, 5)], tally);
+                        break;
                 }
             }
             for (int k = 0; k < kLockWords - kFxFirstSlot; ++k)
@@ -736,9 +733,9 @@ void reportTally(Ctx& c, const Tally& t)
     if (t.changes > 0)
         c.approx("Step locks", std::to_string(t.changes) + " HOLD / GLIDE", "REVERT",
                  "the stock's value-change field is not understood", As);
-    if (t.sampleVelocity > 0)
-        c.lost("Steps", std::to_string(t.sampleVelocity) + " step velocities on sample tracks", "",
-               "the stock keeps no per-step velocity there", Fw);
+    if (t.cellVelocity > 0)
+        c.lost("Steps", std::to_string(t.cellVelocity) + " step velocities", "",
+               "the stock keeps no per-step velocity outside the VELOCITY lock", Fw);
     if (t.cellExtras > 0)
         c.lost("Steps", std::to_string(t.cellExtras) + " micro-timing / per-step retrigger values", "",
                "freesp16's own step settings", As);

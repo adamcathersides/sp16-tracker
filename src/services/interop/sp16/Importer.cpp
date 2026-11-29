@@ -34,9 +34,9 @@ constexpr LockRule kSample[] = {
     {7, LockSlot::Release, LockCodec::EnvHoldRelease, -1, Ob, "RELEASE"},
     {8, LockSlot::Loop, LockCodec::Flag, -1, As, "LOOP"},
     {9, LockSlot::TriggerMode, LockCodec::Raw, -1, As, "TRIGGER MODE"},
-    {10, LockSlot::Offset, LockCodec::Raw, -1, As, "OFFSET"},
+    {10, LockSlot::Offset, LockCodec::Offset, -1, Fw, "OFFSET"},
     {11, LockSlot::RetriggerCount, LockCodec::Raw, -1, Ob, "RETRIGGER COUNT"},
-    {12, LockSlot::RetriggerSpeed, LockCodec::Raw, -1, Ob, "RETRIGGER SPEED"},
+    {12, LockSlot::RetriggerSpeed, LockCodec::RetrigSpeed, -1, Fw, "RETRIGGER SPEED"},
     {13, LockSlot::SendAmount, LockCodec::Raw, -1, Ob, "SEND"},
     {14, LockSlot::Pan, LockCodec::Raw, -1, Ob, "PAN"},
     {15, LockSlot::Volume, LockCodec::Raw, -1, Ob, "VOLUME"},
@@ -51,7 +51,7 @@ constexpr LockRule kMidi[] = {
     {1, LockSlot::Note2, LockCodec::Raw, -1, Fw, "NOTE2"},
     {2, LockSlot::Note3, LockCodec::Raw, -1, Fw, "NOTE3"},
     {3, LockSlot::Note4, LockCodec::Raw, -1, Fw, "NOTE4"},
-    {4, LockSlot::MidiVelocity, LockCodec::CellVelocity, -1, Fw, "VELOCITY"},
+    {4, LockSlot::MidiVelocity, LockCodec::Raw, -1, Fw, "VELOCITY"}, // 0 = OFF (fn_0030ba98)
     {5, LockSlot::PitchBend, LockCodec::Raw, -1, As, "PITCH BEND"},
     {6, LockSlot::MidiLength, LockCodec::QuarterSteps, -1, As, "LENGTH"},
     {7, LockSlot::Aftertouch, LockCodec::Raw, -1, Fw, "AFTER TOUCH"},
@@ -480,7 +480,8 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
             else if (! (i && *i == -1))
                 c.lost(p + "retriggerSpeed", describe(*v), "unknown value", As);
         }
-        c.integer(s->offset, out.seq.offset, -24, 24, p + "offset", As);
+        if (s->offset) // the stock's 1/48 steps (FW fn_0019401c) → 1/24
+            c.integer(ir::I {*s->offset / 2}, out.seq.offset, -24, 24, p + "offset", Fw);
         if (const auto& v = s->stepShiftArea)
         {
             if (v->t == Var::T::String)
@@ -604,7 +605,6 @@ struct LockTally
 {
     std::map<std::pair<bool, int>, int> assumed, dropped; // (midi kind, slot)
     int clamped = 0;
-    int velocityZero = 0;
 };
 
 bool isMidi(model::TrackType t) { return t == model::TrackType::Midi || t == model::TrackType::As1; }
@@ -739,12 +739,10 @@ void mapPattern(Ctx& c, const ir::Pattern& in, model::Pattern& out, const model:
                         case LockCodec::Flag: value = w.value22 != 0 ? 1.0 : 0.0; break;
                         case LockCodec::Fx: value = std::clamp(v / kValueFull, 0.0, 1.0); break;
                         case LockCodec::QuarterSteps: value = v / 4.0; break;
-                        case LockCodec::CellVelocity:
-                            if (w.value22 <= 0)
-                                ++tally.velocityZero;
-                            cell.velocity = static_cast<std::uint8_t>(std::clamp(w.value22, 1, 127));
-                            ++c.r.counts.locks;
-                            continue;
+                        case LockCodec::Offset: value = std::trunc(v / 2.0); break; // half a 1/24 step: below the grid
+                        case LockCodec::RetrigSpeed:
+                            value = kRetrigFromStock[std::clamp(w.value22, 0, static_cast<int>(std::size(kRetrigFromStock)) - 1)];
+                            break;
                     }
                     if (rule->evidence == Evidence::Assumed)
                         ++tally.assumed[{midi, slot}];
@@ -1030,9 +1028,6 @@ Result<Imported> importTree(const Node& root, const ImportOptions& options)
     if (tally.clamped > 0)
         c.approx("Step locks", std::to_string(tally.clamped) + " locks", "clamped", "outside the parameter's range",
                  Evidence::Documented);
-    if (tally.velocityZero > 0)
-        c.approx("Step locks", std::to_string(tally.velocityZero) + " MIDI velocity 0", "1", "a step plays at 1–127",
-                 Evidence::Firmware);
     return out;
 }
 

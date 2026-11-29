@@ -73,7 +73,7 @@ TEST_CASE("import: MIDI and AS-1 tracks keep their notes, velocities and MIDI lo
     const auto& pat = sc.patterns[0];
     // MIDI track, step 1: every slot by the MIDI table; 16–18 are CC locks, not high parts.
     CHECK(pat.cells[1][0].trig == model::Trig::Full);
-    CHECK(pat.cells[1][0].velocity == 90); // from slot 4, not forced to 127 (I3)
+    CHECK(lockValue(pat, 0, 1, LockSlot::MidiVelocity) == 90.0); // slot 4: the VELOCITY lock, over the track's (I3)
     CHECK(lockValue(pat, 0, 1, LockSlot::MidiNote) == 64.0); // absolute, not cents (I1)
     CHECK(lockValue(pat, 0, 1, LockSlot::Note2) == 4.0);
     CHECK(lockValue(pat, 0, 1, LockSlot::PitchBend) == -1000.0);
@@ -86,7 +86,7 @@ TEST_CASE("import: MIDI and AS-1 tracks keep their notes, velocities and MIDI lo
     CHECK(lockValue(pat, 0, 1, LockSlot::Cc2P6) == 127.0);
     CHECK(pat.lock(0, 1, LockSlot::Start) == nullptr);
     CHECK(pat.lock(0, 1, LockSlot::Pitch) == nullptr);
-    CHECK(pat.lock(0, 1, LockSlot::MidiVelocity) == nullptr); // the cell's velocity instead
+    CHECK(pat.cells[1][0].velocity == 127); // the lock, not the cell
     CHECK(pat.cells[1][4].trig == model::Trig::Half);
     // AS-1: a note lock and a velocity; a PARAM step (locks only).
     CHECK(lockValue(pat, 8, 2, LockSlot::MidiNote) == 60.0);
@@ -151,7 +151,7 @@ TEST_CASE("import: a version 1 project's steps (112-byte records) import like ve
     const auto& pat = im.value().project->scenes[0].patterns[0];
     CHECK(im.value().project->origin.sourceVersion == 1);
     CHECK(lockValue(pat, 0, 1, LockSlot::MidiNote) == 64.0);  // slots 0–12 are there
-    CHECK(pat.cells[1][0].velocity == 90);
+    CHECK(lockValue(pat, 0, 1, LockSlot::MidiVelocity) == 90.0);
     CHECK(pat.lock(0, 1, LockSlot::Cc1P6) == nullptr);       // slot 16: version 1 has no such word
     CHECK(lockValue(pat, 0, 0, LockSlot::Start) == 88800.0); // the high part (slot 16) is not in version 1
     CHECK(lockValue(pat, 8, 2, LockSlot::MidiNote) == 60.0);
