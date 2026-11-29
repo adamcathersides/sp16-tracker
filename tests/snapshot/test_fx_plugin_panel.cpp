@@ -131,6 +131,11 @@ struct Panel
                 return &*it;
         return nullptr;
     }
+    std::size_t count(std::string_view id) const
+    {
+        return static_cast<std::size_t>(
+            std::count_if(sent.begin(), sent.end(), [id](const auto& c) { return c.id == id; }));
+    }
 };
 } // namespace
 
@@ -203,21 +208,27 @@ TEST_CASE("fx plugin panel: EDITOR | SLOT MIX; the EDITOR takes the screen's inp
     p.plugin.image = {pixels, 780, 285, 780, 1, {}};
     p.changed();
     CHECK(p.drew("SLOT MIX"));
-    // The plug-in's picture fills the screen's zone (the rectangle the touches below are mapped from).
+    // The plug-in's picture in the screen's zone {16, 236, 1248, 372} at its own aspect ratio, as large as it fits and
+    // centred (780 x 285 is taller than the zone: its full height, narrower); the touches below are mapped from it.
     const auto* img = p.image();
     REQUIRE(img != nullptr);
     CHECK(img->image == &p.plugin.image);
-    CHECK(img->rect.x == 16);
     CHECK(img->rect.y == 236);
-    CHECK(img->rect.w == 1248);
     CHECK(img->rect.h == 372);
+    CHECK(img->rect.w == Catch::Approx(372.0f * 780.0f / 285.0f));
+    CHECK(img->rect.x + img->rect.w / 2 == Catch::Approx(16.0f + 1248.0f / 2));
+    const auto r = img->rect;
     CHECK_FALSE(p.drew("PAGE"));
-    p.touch(16 + 1248 / 2, 236 + 372 / 2, gui::touch::kDown); // the screen's centre
+    p.touch(r.x + r.w / 2, r.y + r.h / 2, gui::touch::kDown); // the screen's centre
     const auto* t = p.last("fx.plugin.touch");
     REQUIRE(t != nullptr);
     CHECK(t->a == 0);
     CHECK(std::abs(t->b - 390) <= 1);
     CHECK(std::abs(t->c - 142) <= 1);
+    p.touch(r.x + r.w * 0.25f, r.y + r.h * 0.75f, gui::touch::kDrag); // the same scale both ways
+    t = p.last("fx.plugin.touch");
+    CHECK(std::abs(t->b - 195) <= 1);
+    CHECK(std::abs(t->c - 214) <= 1);
     p.touch(16 + 1248, 236 + 372, gui::touch::kDrag); // clamped to the screen
     t = p.last("fx.plugin.touch");
     CHECK(t->a == 1);
@@ -225,6 +236,28 @@ TEST_CASE("fx plugin panel: EDITOR | SLOT MIX; the EDITOR takes the screen's inp
     CHECK(t->c == 284);
     p.touch(16 + 1248, 236 + 372, gui::touch::kUp);
     CHECK(p.last("fx.plugin.touch")->a == 2);
+    const auto touches = p.count("fx.plugin.touch");
+    p.tap(r.x / 2 + 8, r.y + r.h / 2); // the band beside it is not the plug-in's
+    CHECK(p.count("fx.plugin.touch") == touches);
+
+    // A screen smaller than the zone: scaled up to its height, centred.
+    static const std::uint32_t small[64 * 32] = {};
+    p.plugin.pixels = small;
+    p.plugin.width = 64;
+    p.plugin.height = 32;
+    p.plugin.stride = 64;
+    p.plugin.image = {small, 64, 32, 64, 2, {}};
+    p.changed();
+    img = p.image();
+    REQUIRE(img != nullptr);
+    CHECK(img->rect.h == 372);
+    CHECK(img->rect.w == Catch::Approx(744.0f));
+    CHECK(img->rect.x == Catch::Approx(16.0f + (1248.0f - 744.0f) / 2));
+    p.touch(img->rect.x + img->rect.w / 4, img->rect.y + img->rect.h / 2, gui::touch::kDown);
+    t = p.last("fx.plugin.touch");
+    CHECK(t->b == 16);
+    CHECK(t->c == 16);
+    p.touch(img->rect.x + img->rect.w / 4, img->rect.y + img->rect.h / 2, gui::touch::kUp);
     p.send({Kind::Turn, Control::Selector, -2});
     const auto* sel = p.last("fx.plugin.selector");
     REQUIRE(sel != nullptr);

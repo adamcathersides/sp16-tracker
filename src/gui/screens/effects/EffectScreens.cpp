@@ -27,9 +27,9 @@
 // (gui/screens/plugin/PluginPresets.h) over the slot's source in "fx.plugin"; with a screen, EDITOR | SLOT MIX (command
 // fx.plugin.editor). SLOT MIX: a PAGE cell (the encoders' remote-control page; push / tap: the next,
 // command fx.plugin.page), the meters, knobs 1–5 on the page's slots 1–5 and knob 6 = MIX (the app's columns). EDITOR:
-// the plug-in's screen in kEditor (touch: fx.plugin.touch in its pixels; the selector turns and pushes it:
-// fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page goes. Focus order after BYPASS /
-// MASTER | SEND: PRESETS, EDITOR, PAGE.
+// the plug-in's screen in kEditor at its aspect ratio, fitted and centred (touch: fx.plugin.touch in its pixels; the
+// selector turns and pushes it: fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page
+// goes. Focus order after BYPASS / MASTER | SEND: PRESETS, EDITOR, PAGE.
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/effects/visuals/VisualModel.h"
@@ -73,7 +73,17 @@ constexpr RectF kBannerButton {1032, 252, 192, 56};
 constexpr RectF kSelectFx {1056, 160, 192, 56}, kBypass {896, 160, 144, 56}, kBusPage {640, 160, 240, 56};
 constexpr RectF kMixHint {400, 172, 224, 32};
 constexpr RectF kPresets{312, 160, 144, 56}, kEditorMode{470, 160, 152, 56}; // PLUGIN
-constexpr RectF kEditor{16, 236, 1248, 372};                                 // the plug-in's screen
+constexpr RectF kEditor{16, 236, 1248, 372};                                 // the plug-in's screen's zone
+// The plug-in's w x h screen in kEditor: at its own aspect ratio, as large as it fits, centred (the rectangle drawn and
+// the one touches are mapped from). The zone is 780 x 232.5 panel pixels: a 780 x 285 screen is shown a little smaller.
+RectF editorRect(int w, int h) noexcept
+{
+    if (w <= 0 || h <= 0)
+        return kEditor;
+    const float s = std::min(kEditor.w / static_cast<float>(w), kEditor.h / static_cast<float>(h));
+    const float dw = s * static_cast<float>(w), dh = s * static_cast<float>(h);
+    return {kEditor.x + (kEditor.w - dw) / 2, kEditor.y + (kEditor.h - dh) / 2, dw, dh};
+}
 constexpr float kOptionY = 240, kOptionH = 80, kKnobY = 548, kKnobR = 36;
 constexpr std::string_view kBusItems[] = {"MASTER", "SEND"};
 constexpr RectF cell(int c0, int span = 1) noexcept
@@ -629,7 +639,7 @@ private:
         visual_->build(dl, ctx);
     }
 
-    // The plug-in's screen (EDITOR): its image scaled into kEditor (the rectangle the touches are mapped from).
+    // The plug-in's screen (EDITOR): its image fitted into kEditor (editorRect, which the touches are mapped from).
     void paintEditor(DrawList& dl, const UiContext& ctx) const
     {
         const auto& p = ctx.palette;
@@ -642,7 +652,7 @@ private:
                     "Opening the plug-in's screen\xE2\x80\xA6");
             return;
         }
-        dl.image(kEditor, pv->image);
+        dl.image(editorRect(pv->width, pv->height), pv->image);
     }
 
     void paintKnobs(DrawList& dl, const UiContext& ctx, bool editor = false) const
@@ -733,15 +743,15 @@ private:
             return false;
         const auto* pv = pluginView();
         const float x = touch::x(e), y = touch::y(e);
+        const RectF r = pv != nullptr ? editorRect(pv->width, pv->height) : kEditor;
         if (e.value == touch::kDown)
-            editorTouch_ = contains(kEditor, x, y);
+            editorTouch_ = contains(r, x, y); // (the bands beside or above a fitted screen are not the plug-in's)
         if (! editorTouch_ || pv == nullptr || pv->width <= 0 || pv->height <= 0)
             return false;
         const int phase = e.value == touch::kDown ? 0 : (e.value == touch::kDrag ? 1 : 2);
-        const int px =
-            std::clamp(static_cast<int>((x - kEditor.x) * static_cast<float>(pv->width) / kEditor.w), 0, pv->width - 1);
-        const int py = std::clamp(static_cast<int>((y - kEditor.y) * static_cast<float>(pv->height) / kEditor.h), 0,
-                                  pv->height - 1);
+        const int px = std::clamp(static_cast<int>((x - r.x) * static_cast<float>(pv->width) / r.w), 0, pv->width - 1);
+        const int py =
+            std::clamp(static_cast<int>((y - r.y) * static_cast<float>(pv->height) / r.h), 0, pv->height - 1);
         host_->command({"fx.plugin.touch", phase, px, py});
         editorTouch_ = phase != 2;
         return true;
