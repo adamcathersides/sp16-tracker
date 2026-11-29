@@ -10,7 +10,8 @@
 // Every save (SAVE, SAVE AS, CREATE NEW) first calls the before-save hook with the bundle it writes, before the
 // project's chunks are taken: what lives beside the project (the PLUGIN tracks' plug-in states,
 // app/PluginHost::saveFor) is written and its ids recorded, so the chunks of this save name them. When the hook fails,
-// so does the save, with its reason, before the project is written.
+// so does the save, with its reason, before the project is written. A failed save into a bundle that was not there
+// before removes what the hook wrote into it.
 #pragma once
 
 #include "base/Result.h"
