@@ -505,4 +505,50 @@ TEST_CASE("plugin presets: after SAVE AS, undo of a preset load and a plug-in ke
     doc.setBeforeSave({});
     fs::remove_all(rig.dir);
 }
+TEST_CASE("plugin presets: CREATE NEW takes none of the project before's states into the new bundle",
+          "[app][plugin][presets][unsaved][save]")
+{
+    Rig rig;
+    app::Document::Config dc;
+    dc.dataDir = rig.dir / "data";
+    dc.resume = false;
+    app::Document doc(dc);
+    doc.start(0);
+    rig.bus = &doc.bus();
+    rig.where = [&doc] { return doc.bundle(); };
+    auto host = rig.host();
+    doc.setBeforeSave([&host](const fs::path& b) { return host->saveFor(b); });
+    Page page(*rig.bus, *host);
+    makePlugin(*rig.bus, rig.engine, 0, kSynth);
+    std::uint32_t now = 0;
+    host->frame(now, 0, -1);
+    // A project never saved: a preset load holds two states in memory, and a turn after it is not saved yet.
+    REQUIRE(live(*host).setValue(sp16example::Cutoff, 777.0));
+    std::uint64_t token = 0;
+    auto items = listOf(page.source(), token);
+    std::string why;
+    REQUIRE(page.source().load(token, static_cast<std::size_t>(indexOf(items, "Bright Lead")), why));
+    settle(rig, *host, now);
+    REQUIRE(live(*host).setValue(sp16example::Cutoff, 999.0));
+    rig.blocks();
+
+    // CREATE NEW (the project before is let go): its first save runs before any UI frame saw the new project.
+    const auto fresh = doc.projectsDir() / "New.sixteen";
+    REQUIRE(doc.create(fresh).ok());
+    const auto states = [&]
+    {
+        int n = 0;
+        std::error_code ec;
+        for (fs::directory_iterator it(fresh / "plugins", ec), end; ! ec && it != end; it.increment(ec))
+            ++n;
+        return n;
+    };
+    CHECK(states() == 0);
+    settle(rig, *host, now);
+    CHECK_FALSE(host->tracks().mounted(0, 0));
+    REQUIRE(doc.save().ok()); // nor later: what it held went with it
+    CHECK(states() == 0);
+    doc.setBeforeSave({});
+    fs::remove_all(rig.dir);
+}
 #endif

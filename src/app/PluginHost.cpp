@@ -33,8 +33,17 @@ std::unique_ptr<plugin::scan::Scanner> runScan(const plugin::scan::ScanOptions& 
 PluginHost::PluginHost(plugin::clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
                        edit::CommandBus& bus, BundleDir bundle, Options options)
     : bus_(bus), registry_(registry), bundle_(std::move(bundle)), opt_(std::move(options)),
-      tracks_(registry, bridge, sampleRate), presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate)
+      tracks_(registry, bridge, sampleRate), presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate),
+      project_(bus.generation())
 {
+}
+
+bool PluginHost::sameProject()
+{
+    if (bus_.generation() == project_)
+        return true;
+    held_.clear(); // the project before's (never saved): it went with it
+    return false;
 }
 
 PluginHost::~PluginHost()
@@ -275,6 +284,8 @@ int PluginHost::save(bool settle)
 
 base::Result<int> PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
 {
+    if (! sameProject())
+        return 0; // OPEN / CREATE NEW since the last frame: the slots hold the project before's states, not this one's
     if (dir.empty())
         return 0; // no bundle yet: the states stay in memory
     std::error_code ec;
@@ -518,9 +529,11 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
         stateId = base::Sha256::contentId(now.value());
         bytes->insert_or_assign(stateId, std::move(now.value()));
     };
-    // Only a slot mounted from what the project names (a project changed since the last frame keeps its own).
-    const auto current = [](const Mounted& m, const std::string& id, const std::string& state) {
-        return ! m.failed && ! id.empty() && m.id == id && m.state == state;
+    // Only a slot mounted from what the project names (a project changed since the last frame keeps its own, and one
+    // replaced since then has none mounted yet).
+    const bool same = sameProject();
+    const auto current = [same](const Mounted& m, const std::string& id, const std::string& state) {
+        return same && ! m.failed && ! id.empty() && m.id == id && m.state == state;
     };
     for (int s = 0; s < base::kScenes; ++s)
         for (int t = 0; t < base::kTracks; ++t)
@@ -578,6 +591,8 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
 
 void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
 {
+    if (! sameProject())
+        project_ = bus_.generation(); // reconcile() takes the project before's slots down
     adoptScan();
     tracks_.setScenes(currentScene, queuedScene);
     fx_.setScenes(currentScene, queuedScene);

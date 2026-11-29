@@ -7,10 +7,11 @@
 // (in the background in the app; its cache makes later starts quick); slots wait for it. A plug-in that is not
 // installed stays unmounted until the next scan (rescan()). States live in the bundle's plugins/ store
 // (clap::StateStore); autosave writes the changed ones and records their ids in the project (domain/PluginState, no
-// undo step). A project that has no bundle yet keeps them in memory until it has one. A user SAVE writes them first
-// (saveFor, the Document's before-save hook), with the knob turns still queued for the audio thread in them
-// (Instance::saveSettledState), so a save right after a knob turn keeps it. A track's BYPASS (Track::plugin.bypass)
-// reaches its plug-in without mounting it again.
+// undo step). A project that has no bundle yet keeps them in memory until it has one; a project replaced (OPEN, CREATE
+// NEW) takes what was held in memory with it, and a save before the next frame writes none of its states. A user SAVE
+// writes them first (saveFor, the Document's before-save hook), with the knob turns still queued for the audio thread
+// in them (Instance::saveSettledState), so a save right after a knob turn keeps it. A track's BYPASS
+// (Track::plugin.bypass) reaches its plug-in without mounting it again.
 //
 // PRESETS (app/PluginPresets over presetSlot()): a preset loaded on a track replaces its instance with the fresh one
 // it was tried on and makes the project name the new state and preset (Track::plugin.preset) as one undo step, the
@@ -142,6 +143,9 @@ private:
     class FxSlot;
     void startScan();
     void adoptScan();
+    // False when the project was replaced (OPEN, CREATE NEW) since the last frame: the slots still hold the one before;
+    // its held states are dropped.
+    bool sameProject();
     void reconcile();
     // The changed states into store `dir`, their ids into the project (`settle`: Instance::saveSettledState).
     base::Result<int> saveInto(const std::filesystem::path& dir, bool settle); // the first failure, the rest tried
@@ -178,5 +182,6 @@ private:
     std::atomic<bool> scanDone_ {false};
     std::uint32_t savedMs_ = 0;
     std::string lastError_;
+    std::uint64_t project_; // the bus's generation the slots were reconciled with
 };
 } // namespace app
