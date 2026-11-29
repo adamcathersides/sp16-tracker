@@ -7,6 +7,7 @@
 // screen: opened, rendered by the frame hook, its input, closed once no effect page shows it).
 #include "app/EngineHost.h"
 #include "app/PluginHost.h"
+#include "app/PowerHost.h"
 #include "app/UiRouter.h"
 #include "app/views/track/TrackShared.h"
 #include "base/os/DynLib.h"
@@ -519,6 +520,20 @@ TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, rende
     CHECK(probe->touchY == 20);
     CHECK(router.command({"fx.plugin.selector", 0, 1, 0}));
     CHECK(router.command({"fx.plugin.selector", 1, 0, 0}));
+
+    // The screen saver blanks the screen: the EDITOR is not rendered until it wakes.
+    app::PowerHost power(nullptr, nullptr, 100);
+    ctx.power = &power;
+    power.frame(100 + domain::PowerPolicy::kScreenSaverMs + 1000, nullptr);
+    REQUIRE(power.dimmed());
+    const int renders = probe->screenRenders;
+    router.frame(120);
+    router.frame(160);
+    CHECK(probe->screenRenders == renders);
+    REQUIRE_FALSE(power.operation(170));
+    router.frame(180);
+    CHECK(probe->screenRenders == renders + 1);
+    ctx.power = nullptr;
 
     page.page.id = "home"; // no effect page shows it: closed by the next frame
     router.frame(200);

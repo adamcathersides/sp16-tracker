@@ -9,6 +9,7 @@
 #include "app/EngineHost.h"
 #include "app/ModelParamSource.h"
 #include "app/PluginHost.h"
+#include "app/PowerHost.h"
 #include "app/UiRouter.h"
 #include "app/views/track/TrackShared.h"
 #include "base/os/Paths.h"
@@ -254,6 +255,22 @@ TEST_CASE("plugin page: the canvas opens with the page, renders on request with 
     CHECK(page.view()->screen.dirty.size() == 2);
     CHECK(page.command("plugin.touch", 0, v->screen.width - 1, 10));
     CHECK_FALSE(page.command("plugin.push"));
+
+    // The screen saver blanks the screen: nothing is drawn, so the plug-in is not asked to render until it wakes.
+    app::PowerHost power(nullptr, nullptr, 500);
+    page.ctx.power = &power;
+    power.frame(500 + domain::PowerPolicy::kScreenSaverMs + 1000, nullptr);
+    REQUIRE(power.dimmed());
+    const auto shown = page.view()->screen.serial;
+    REQUIRE(page.command("plugin.turn", 1, 50, 0));
+    rig.blocks();
+    page.router->frame(600);
+    page.router->frame(700);
+    CHECK(page.view()->screen.serial == shown);
+    REQUIRE_FALSE(power.operation(800)); // the waking operation
+    page.router->frame(900);
+    CHECK(page.view()->screen.serial == shown + 1); // what it asked for meanwhile
+    page.ctx.power = nullptr;
 
     // Leaving the page closes it; the next view starts over (a new serial run, drawn whole).
     REQUIRE(page.command("plugin.screen", 0));

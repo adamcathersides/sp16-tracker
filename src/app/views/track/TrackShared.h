@@ -47,6 +47,8 @@ struct Shared
     const dsp::SampleBuffer* buffer(int track) const noexcept;
     // A toast on the shell (none in tests without one).
     void toast(std::string_view text) const;
+    // The screen saver has blanked the screen (nothing drawn is seen: a plug-in's canvas need not render).
+    bool screenBlank() const noexcept;
 
     // SEQUENCE: the bar the step keys address (seq.showBar) and the type step entry writes (seq.triggerType).
     int shownBar = 0;

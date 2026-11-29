@@ -450,6 +450,8 @@ void PluginFx::frame(double now)
         closeEditor();
         return;
     }
+    if (sh_.screenBlank())
+        return; // the screen saver: rendered when the screen wakes
     const auto d = live(editor_.slot, editor_.scene, editor_.track).screen->frame(static_cast<std::uint32_t>(now));
     if (d.empty())
         return;

@@ -111,7 +111,7 @@ struct Page
             textsValid = false;
         }
         controls->idle(nowMs); // gestures that paused end; the plug-in's page changes
-        if (! screen->isOpen())
+        if (! screen->isOpen() || sh.screenBlank()) // (blanked: what it asks for renders when the screen wakes)
             return;
         const auto d = screen->frame(nowMs);
         if (d.empty())
