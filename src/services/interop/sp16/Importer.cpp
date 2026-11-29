@@ -30,19 +30,17 @@ constexpr LockRule kSample[] = {
     {2, LockSlot::LoopStart, LockCodec::Frames, 17, Doc, "LOOP START"},
     {3, LockSlot::Length, LockCodec::Frames, 18, Doc, "LENGTH"},
     {4, LockSlot::Velocity, LockCodec::Raw, -1, As, "VELOCITY"},
-    {5, LockSlot::Attack, LockCodec::EnvAttack, -1, Ob, "ATTACK"},
+    {5, LockSlot::Attack, LockCodec::Norm127, -1, Ob, "ATTACK"},
     {6, LockSlot::Hold, LockCodec::EnvHoldRelease, -1, Ob, "HOLD"},
     {7, LockSlot::Release, LockCodec::EnvHoldRelease, -1, Ob, "RELEASE"},
-    {8, LockSlot::Loop, LockCodec::Flag, -1, As, "LOOP"},
-    {9, LockSlot::TriggerMode, LockCodec::Raw, -1, As, "TRIGGER MODE"},
+    {8, LockSlot::LfoSpeed, LockCodec::Norm127, -1, Fw, "LFO SPEED"}, // fn_00309cfc
+    {9, LockSlot::LfoDepth, LockCodec::Raw, -1, Fw, "LFO DEPTH"},      // fn_0030a2b0
     {10, LockSlot::Offset, LockCodec::Offset, -1, Fw, "OFFSET"},
     {11, LockSlot::RetriggerCount, LockCodec::Raw, -1, Ob, "RETRIGGER COUNT"},
     {12, LockSlot::RetriggerSpeed, LockCodec::RetrigSpeed, -1, Fw, "RETRIGGER SPEED"},
     {13, LockSlot::SendAmount, LockCodec::Raw, -1, Ob, "SEND"},
     {14, LockSlot::Pan, LockCodec::Raw, -1, Ob, "PAN"},
     {15, LockSlot::Volume, LockCodec::Raw, -1, Ob, "VOLUME"},
-    {19, LockSlot::LfoDepth, LockCodec::Raw, -1, As, "LFO DEPTH"},
-    {20, LockSlot::LfoPhase, LockCodec::Raw, -1, As, "LFO PHASE"},
     {21, LockSlot::Reverse, LockCodec::Raw, -1, As, "REVERSE"},
     {22, LockSlot::Slice, LockCodec::Raw, -1, As, "SLICE"},
 };
@@ -56,6 +54,12 @@ constexpr LockRule kMidi[] = {
     {5, LockSlot::PitchBend, LockCodec::Raw, -1, As, "PITCH BEND"},
     {6, LockSlot::MidiLength, LockCodec::QuarterSteps, -1, As, "LENGTH"},
     {7, LockSlot::Aftertouch, LockCodec::Raw, -1, Fw, "AFTER TOUCH"},
+    // 8–12: the LFO and SEQUENCE rows every track shares (fn_00354924 groups 4 / 5, fn_001901b8), as on sample tracks.
+    {8, LockSlot::LfoSpeed, LockCodec::Norm127, -1, Fw, "LFO SPEED"},
+    {9, LockSlot::LfoDepth, LockCodec::Raw, -1, Fw, "LFO DEPTH"},
+    {10, LockSlot::Offset, LockCodec::Offset, -1, Fw, "OFFSET"},
+    {11, LockSlot::RetriggerCount, LockCodec::Raw, -1, Fw, "RETRIGGER COUNT"},
+    {12, LockSlot::RetriggerSpeed, LockCodec::RetrigSpeed, -1, Fw, "RETRIGGER SPEED"},
     {13, LockSlot::Cc1P3, LockCodec::Raw, -1, Fw, "CC1 P3"},
     {14, LockSlot::Cc1P4, LockCodec::Raw, -1, Fw, "CC1 P4"},
     {15, LockSlot::Cc1P5, LockCodec::Raw, -1, Fw, "CC1 P5"},
@@ -68,6 +72,8 @@ constexpr LockRule kMidi[] = {
     {22, LockSlot::Cc2P6, LockCodec::Raw, -1, Fw, "CC2 P6"},
 };
 // clang-format on
+bool isMidi(model::TrackType t) { return t == model::TrackType::Midi || t == model::TrackType::As1; }
+
 std::string loose(std::string_view s)
 {
     std::string out;
@@ -493,7 +499,7 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
             else if (! (i && *i == -1)) // −1: none, the default (ALL)
                 c.lost(p + "stepShiftArea", describe(*v), "unknown value", Ob);
         }
-        c.integer(s->transpose, out.seq.transpose, -24, 24, p + "transpose", As);
+        c.integer(s->transpose, out.seq.transpose, -24, 24, p + "transpose", Fw); // every kind: added to the MIDI note (fn_0014d788)
     }
     if (const auto& s = t.slice)
     {
@@ -588,16 +594,22 @@ void mapTrack(Ctx& c, const ir::Track& t, model::Track& out, model::Project& pro
         c.integer(l->phaseOffset, out.lfo.phaseOffset, 0, 127, p + "phaseOffset", Doc);
         if (l->destination && *l->destination != 0)
         {
-            if (const auto target = lfoTarget(*l->destination))
+            const auto target = lfoTarget(*l->destination);
+            const auto* spec = target && target->effect == model::EffectType::Off ? params::find(target->key) : nullptr;
+            const auto stock = "int " + std::to_string(*l->destination);
+            if (! target)
+                c.lost(p + "destination", stock, "unknown destination", Fw);
+            else if (spec != nullptr && spec->key.starts_with("midi.") != isMidi(out.type))
+                c.lost(p + "destination", stock, target->key + " does nothing on this kind of track", Fw);
+            else if (spec != nullptr && ! spec->has(params::kLfoTarget))
+                c.lost(p + "destination", stock, "freesp16's LFO does not move " + target->key, Fw);
+            else
             {
                 out.lfo.destination = target->key;
                 const auto unit = static_cast<std::size_t>(target->key[2] - '1');
-                if (unit < out.insertFx.size() && out.insertFx[unit].type != target->effect)
-                    c.approx(p + "destination", "int " + std::to_string(*l->destination), target->key,
-                             "the knob of another effect than the slot holds", Doc);
+                if (spec == nullptr && unit < out.insertFx.size() && out.insertFx[unit].type != target->effect)
+                    c.approx(p + "destination", stock, target->key, "the knob of another effect than the slot holds", Doc);
             }
-            else
-                c.lost(p + "destination", "int " + std::to_string(*l->destination), "unknown destination", Doc);
         }
         c.named(l->shape, out.lfo.shape, kShapes, {"LfoType_", "LfoShape_"}, p + "type", Ob);
         c.named(l->triggerMode, out.lfo.triggerMode, kLfoTriggerModes, {"LfoTriggerMode_"}, p + "triggerMode", Ob);
@@ -628,8 +640,6 @@ struct LockTally
     std::map<std::pair<bool, int>, int> assumed, dropped; // (midi kind, slot)
     int clamped = 0;
 };
-
-bool isMidi(model::TrackType t) { return t == model::TrackType::Midi || t == model::TrackType::As1; }
 
 const LockRule* ruleFor(std::span<const LockRule> rules, int slot)
 {
@@ -756,9 +766,8 @@ void mapPattern(Ctx& c, const ir::Pattern& in, model::Pattern& out, const model:
                             value = v + (high.empty ? 0.0 : static_cast<double>(high.value22) * kFrameBase);
                             break;
                         }
-                        case LockCodec::EnvAttack: value = envIndex(v / kValueFull, false); break;
+                        case LockCodec::Norm127: value = envIndex(v / kValueFull, false); break;
                         case LockCodec::EnvHoldRelease: value = envIndex(v / kValueFull, true); break;
-                        case LockCodec::Flag: value = w.value22 != 0 ? 1.0 : 0.0; break;
                         case LockCodec::Fx: value = std::clamp(v / kValueFull, 0.0, 1.0); break;
                         case LockCodec::QuarterSteps: value = v / 4.0; break;
                         case LockCodec::Offset: value = std::trunc(v / 2.0); break; // half a 1/24 step: below the grid
@@ -944,6 +953,9 @@ std::span<const LockRule> midiLockRules() noexcept { return kMidi; }
 
 std::optional<LfoTarget> lfoTarget(std::int64_t id)
 {
+    for (const auto& d : kLfoDests)
+        if (d.id == id)
+            return LfoTarget {std::string(d.key)};
     const auto unit = id / 100, row = id % 100;
     if ((unit != 1 && unit != 2) || row < 0 || row >= static_cast<std::int64_t>(std::size(kModRows)))
         return std::nullopt;

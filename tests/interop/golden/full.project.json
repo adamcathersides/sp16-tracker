@@ -329,13 +329,13 @@
             },
             {
               "step": 4,
-              "slot": 8,
-              "value": 1
+              "slot": 12,
+              "value": 96
             },
             {
               "step": 4,
-              "slot": 12,
-              "value": 96
+              "slot": 18,
+              "value": 127
             },
             {
               "step": 4,
@@ -356,8 +356,7 @@
             {
               "step": 5,
               "track": 1,
-              "slot": 8,
-              "value": 1
+              "slot": 18
             },
             {
               "step": 6,

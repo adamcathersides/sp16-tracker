@@ -138,6 +138,9 @@ struct Samples
 
 std::optional<std::int64_t> lfoId(const std::string& key, const model::Track& t)
 {
+    for (const auto& d : kLfoDests)
+        if (d.key == key)
+            return d.id;
     // "fx<u>.p<k>": the row of the slot's current effect and knob.
     constexpr std::size_t kKeyLength = 6; // lint-ok: the length of "fx<u>.p<k>"
     if (key.size() != kKeyLength || ! key.starts_with("fx") || key[3] != '.' || key[4] != 'p')
@@ -486,7 +489,7 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
                             clearWord(high);
                         break;
                     }
-                    case LockCodec::EnvAttack:
+                    case LockCodec::Norm127:
                         setWord(w, std::llround(std::clamp(v, 0.0, 127.0) / 127.0 * kValueFull), tally);
                         break;
                     case LockCodec::EnvHoldRelease:
@@ -499,7 +502,6 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
                             ++tally.clamped;
                         break;
                     }
-                    case LockCodec::Flag: setWord(w, v >= 0.5 ? kValueFull : 0, tally); break;
                     case LockCodec::Fx: setWord(w, std::llround(std::clamp(v, 0.0, 1.0) * kValueFull), tally); break;
                     case LockCodec::QuarterSteps: setWord(w, std::llround(v * 4.0), tally); break;
                     case LockCodec::Offset: setWord(w, std::llround(v * 2.0), tally); break;

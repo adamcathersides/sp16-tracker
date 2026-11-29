@@ -107,10 +107,10 @@ TEST_CASE("import: MIDI and AS-1 tracks keep their notes, velocities and MIDI lo
     CHECK(c.as1Tracks == 1);
     CHECK(c.thruTracks == 1);
     CHECK(c.notes == 4); // MIDI/AS-1 triggers (the PARAM step is not a note)
-    CHECK(c.droppedLocks == 1); // MIDI slot 9
+    CHECK(c.droppedLocks == 0);
+    CHECK(lockValue(pat, 1, 1, LockSlot::LfoDepth) == 3.0); // MIDI slot 9: LFO DEPTH, as on sample tracks
     CHECK(c.samples == 1);
     CHECK(c.samplesMissing == 1);
-    CHECK(reported(im.report, "Step locks", "no parameter known"));
     CHECK(im.report.headline().find("(1 MIDI, 1 AS-1)") != std::string::npos);
     // One bad channel entry costs only that entry (I6).
     CHECK(p.midi.input.channels[12] == 13);
@@ -170,6 +170,10 @@ TEST_CASE("import: what is not a project is refused", "[services][interop]")
     CHECK(lfoTarget(155)->key == "fx1.p6");
     CHECK_FALSE(lfoTarget(154));
     CHECK_FALSE(lfoTarget(7));
+    CHECK(lfoTarget(10)->key == "playback.pitch"); // the track rows (FW 0x00f58d20)
+    CHECK(lfoTarget(30)->key == "track.volume");
+    CHECK(lfoTarget(1022)->key == "midi.cc1.p3");
+    CHECK(lfoTarget(1045)->key == "midi.cc2.p6");
 }
 
 TEST_CASE("import: every synthetic fixture imports; observed-schema files leave nothing unmapped", "[services][interop]")

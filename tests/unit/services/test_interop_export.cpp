@@ -244,7 +244,7 @@ TEST_CASE("export: what the stock cannot hold is reported", "[services][interop]
     p->samples.push_back({"sha256:abc", "$Lib/a.wav", "a.wav", {}});
     auto& pat = p->scenes[0].patterns[0];
     pat.cells[2][0] = {model::Trig::Full, 80, 3, 0};
-    pat.setLock({0, 2, LockSlot::LfoSpeed, 10.0, model::LockChange::Revert});
+    pat.setLock({0, 2, LockSlot::Loop, 1.0, model::LockChange::Revert}); // LOOP has no stock slot
     pat.setLock({0, 2, LockSlot::Volume, 10.0, model::LockChange::Glide});
     p->arrangement.sections.push_back({});
     p->midiLearn.push_back({});
