@@ -12,7 +12,8 @@
 //                            (RemoteControls): name, range, stepped, the plug-in's value text; a value set is the
 //                            encoder's turn of the difference (one gesture, ended after a pause), never a jump
 // The editor's screen is rendered by a frame hook while it is open, and closed there once no effect page shows it
-// (another screen, another scene, another track for an insert); one EDITOR is open at a time. A preset load replaces
+// (another screen, another scene, another track for an insert; SEND and MASTER belong to no track, so theirs stays
+// open and shown across a track change); one EDITOR is open at a time. A preset load replaces
 // the slot's instance: the EDITOR opens on the new one. Message thread.
 #pragma once
 
@@ -92,6 +93,7 @@ private:
     void frame(double nowMs);
     void closeEditor();
     bool editorOpen() const;
+    bool editorOf(int slot, int scene, int track) const; // the open EDITOR is this slot's (a bus slot's: any track)
 
     Shared& sh_;
     mutable std::map<std::string, Key, std::less<>> keys_;

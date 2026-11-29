@@ -105,10 +105,15 @@ PluginFx::Live PluginFx::live(int slot, int scene, int track) const
     return l;
 }
 
+bool PluginFx::editorOf(int slot, int scene, int track) const
+{
+    // SEND and MASTER belong to no track: their EDITOR is the same whichever track is selected.
+    return editorOpen() && editor_.slot == slot && editor_.scene == scene && (slot >= 2 || editor_.track == track);
+}
+
 void PluginFx::columns(int slot, std::string_view mixKey, std::array<std::string_view, 6>& out) const
 {
-    const bool open =
-        editorOpen() && editor_.slot == slot && editor_.scene == sh_.scene() && editor_.track == sh_.track();
+    const bool open = editorOf(slot, sh_.scene(), sh_.track());
     const auto& names = keyNames()[static_cast<std::size_t>(slot & 3)];
     for (int c = 0; c < kControls; ++c)
         out[static_cast<std::size_t>(c)] = names[static_cast<std::size_t>(c)];
@@ -129,7 +134,7 @@ std::uint32_t PluginFx::changes(int slot) const
             for (auto id : p->params)
                 h = mix(h, id);
     }
-    h = mix(h, editorOpen() && editor_.slot == slot ? 1u : 0u);
+    h = mix(h, editorOf(slot, sh_.scene(), sh_.track()) ? 1u : 0u);
     return h;
 }
 
@@ -331,7 +336,7 @@ const gui::screens::FxPluginView* PluginFx::fillView()
         v.name = name;
         v.loaded = l.instance != nullptr;
         v.screen = l.screen != nullptr && l.screen->available();
-        v.editor = editorOpen() && editor_.slot == s && editor_.scene == scene && editor_.track == track;
+        v.editor = editorOf(s, scene, track);
         if (l.controls != nullptr && l.controls->page() != nullptr)
         {
             pages_[static_cast<std::size_t>(s)] = l.controls->page()->name;
@@ -371,7 +376,7 @@ bool PluginFx::editor(const gui::UiCommand& c)
     sceneTrackOf(c.b, scene, track);
     if (c.c == 0)
     {
-        if (editor_.slot == slot && editor_.scene == scene && editor_.track == track)
+        if (editorOf(slot, scene, track))
             closeEditor();
         return true;
     }
@@ -434,7 +439,8 @@ void PluginFx::frame(double now)
         imageSerial_ += 2; // drawn and uploaded whole
         imageDirty_.clear();
     }
-    // Shown no more: no effect page on screen, or another scene or track selected (an insert's).
+    // Shown no more: no effect page on screen, or another scene or track selected (an insert's: SEND and MASTER belong
+    // to no track, editorOf()).
     const auto* host = sh_.ctx.host;
     const auto page = host != nullptr ? host->current().id : std::string_view{};
     const bool fxPage = page == "track.fx1" || page == "track.fx2" || page == "mixer.busFx";

@@ -534,6 +534,58 @@ TEST_CASE("PluginHost: a PLUGIN slot's EDITOR: the plug-in's screen opens, rende
     REQUIRE(router.command({"fx.plugin.editor", 0, 0, 0})); // SLOT MIX
     CHECK(probe->screenCloses == closes + 2);
 }
+
+TEST_CASE("PluginHost: a SEND or MASTER EDITOR stays open and shown across a track change; an insert's closes",
+          "[app][plugin][editor]")
+{
+    FxRig rig;
+    auto lib = base::os::DynLib::open((rig.clapDir / "effects.clap").string());
+    REQUIRE(lib);
+    auto* probe = lib.value().function<ClapFixtureProbeFn>("clap_fixture_probe")();
+    REQUIRE(probe != nullptr);
+    // MASTER and FX1 of track 1 hold the gain with a screen.
+    rig.bus.replaceProject(withFxPlugin(*withFxPlugin(rig.bus.project(), 3, 0, 0, "test.mono"), 0, 0, 0, "test.mono"));
+    auto host = rig.host();
+    PageHost page;
+    page.ui.selectedTrack = 1;
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.plugins = host.get();
+    ctx.host = &page;
+    app::UiRouter router;
+    page.source = &router.values();
+    app::track::Shared shared(ctx);
+    app::track::registerEffects(router, shared);
+    host->frame(0, 0, -1);
+    REQUIRE(host->fx().live(0, engine::fxbank::kMasterSlot));
+    const auto panel = [&] { return static_cast<const gui::screens::FxPluginView*>(router.view("fx.plugin")); };
+
+    page.page.id = "mixer.busFx";
+    REQUIRE(router.command({"fx.plugin.editor", 3, 0, 1}));
+    router.frame(100);
+    REQUIRE(panel()->slots[3].editor);
+    const int closes = probe->screenCloses;
+    page.ui.selectedTrack = 5; // MASTER belongs to no track: its EDITOR is the same one
+    router.frame(200);
+    CHECK(probe->screenCloses == closes);
+    CHECK(panel()->slots[3].editor);
+    CHECK(panel()->pixels != nullptr);
+    const auto* slots = static_cast<const gui::screens::FxSlotsView*>(router.view("fx.slots"));
+    CHECK(slots->slots[3].columns[5] == "master.plugin.c6"); // knob 6 still on the page's slot 6
+    REQUIRE(router.command({"fx.plugin.editor", 3, 4, 0}));  // its own toggle closes it from here
+    CHECK(probe->screenCloses == closes + 1);
+    CHECK_FALSE(panel()->slots[3].editor);
+
+    page.ui.selectedTrack = 1;
+    page.page.id = "track.fx1";
+    REQUIRE(router.command({"fx.plugin.editor", 0, 0, 1}));
+    router.frame(300);
+    REQUIRE(panel()->slots[0].editor);
+    page.ui.selectedTrack = 5; // an insert's: another track's slot shows, so it closes
+    router.frame(400);
+    CHECK(probe->screenCloses == closes + 2);
+}
+
 TEST_CASE("PluginHost: a plug-in that leaves its track or FX slot keeps the turns not autosaved yet for undo",
           "[app][plugin][undo]")
 {
