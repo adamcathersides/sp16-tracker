@@ -395,6 +395,12 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     CHECK(fx.drew("SELECT PLUGIN"));
     CHECK(fx.drew("PLUGIN : Bass Station"));
     CHECK(fx.drew("PRESETS"));
+    // Still (the focus on SELECT PLUGIN, whose strip has no encoders): nothing to draw until the plug-in's values move.
+    CHECK_FALSE(fx.shell->dirty(fx.now + 1));
+    ++fx.page.changes;
+    CHECK(fx.shell->dirty(fx.now + 1));
+    fx.settle();
+    CHECK_FALSE(fx.shell->dirty(fx.now + 1));
 
     // PRESETS (the second header action) lists the plug-in's presets.
     fx.tap(752 + 80, 168 + 36);

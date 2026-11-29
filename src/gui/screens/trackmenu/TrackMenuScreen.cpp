@@ -229,6 +229,8 @@ public:
             mode_ = mode;
             focus_ = chain().openFocus;
         }
+        if (const auto* v = mode_ == kPluginMode ? h.viewAs<PluginPageView>("plugin.page") : nullptr)
+            pluginChanges_ = v->changes; // drawn with these values (the strip too, whatever holds the focus)
         bindFocused();
         const auto colour = theme::trackColour(padColour(h, t));
         dl.fill({16, 152, 1248, 456}, p.surface1, tk::radiusM);
@@ -261,13 +263,7 @@ public:
 
     // --- StripOwner: the plug-in's encoders while the PLUGIN card or OPEN UI holds the focus ------------------------
     const ColumnSpec* stripSpec(std::string_view key) const override { return knobs_.stripSpec(key); }
-    void stripColumn(int column0, ParamColumnModel& c) const override
-    {
-        knobs_.stripColumn(column0, c);
-        if (column0 == 0)
-            if (const auto* v = host_->viewAs<PluginPageView>("plugin.page"))
-                pluginChanges_ = v->changes;
-    }
+    void stripColumn(int column0, ParamColumnModel& c) const override { knobs_.stripColumn(column0, c); }
     bool stripTurn(int column0, const ColumnSpec&, int detents, bool fine) override
     {
         return PluginKnobs::isKey(boundKey(column0)) && knobs_.stripTurn(column0, detents, fine);
