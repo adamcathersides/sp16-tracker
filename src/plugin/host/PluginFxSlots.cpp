@@ -1,5 +1,6 @@
 #include "plugin/host/PluginFxSlots.h"
 
+#include "plugin/clap/Presets.h"
 #include "plugin/clap/StateFiles.h"
 #include "plugin/scan/Scanner.h"
 
@@ -87,6 +88,12 @@ std::uint64_t PluginFxSlots::generation(int scene, int slot) const noexcept
 base::Result<void> PluginFxSlots::mount(int scene, int slot, const std::string& path, const std::string& pluginId,
                                         std::span<const std::byte> state)
 {
+    return place(scene, slot, path, pluginId, state, {});
+}
+
+base::Result<void> PluginFxSlots::place(int scene, int slot, const std::string& path, const std::string& pluginId,
+                                        std::span<const std::byte> state, const std::string& presetRef)
+{
     if (! valid(scene, slot))
         return base::Result<void>::failure("No such FX slot", std::to_string(scene) + "/" + std::to_string(slot));
     // Check the plug-in can be created as an effect before the slot changes (the binary stays loaded in the registry).
@@ -102,7 +109,8 @@ base::Result<void> PluginFxSlots::mount(int scene, int slot, const std::string& 
     s.pluginId = pluginId;
     s.state.assign(state.begin(), state.end());
     s.stateFile.clear();
-    s.presetRef.clear();
+    s.presetRef = presetRef; // before the bring-up: a plug-in without a state loads it
+    s.waiting.reset();
     s.stateUnsaved = ! s.state.empty();
     if (s.phase == Phase::Empty)
         s.phase = Phase::Stored;
@@ -112,24 +120,31 @@ base::Result<void> PluginFxSlots::mount(int scene, int slot, const std::string& 
 }
 
 base::Result<void> PluginFxSlots::mount(int scene, int slot, const PluginRef& ref, const scan::Scanner& scanner,
-                                        const clap::StateStore& store)
+                                        const clap::StateStore& store, const std::vector<std::byte>* held)
 {
     auto path = resolveBinary(ref, scanner);
     if (! path)
         return path.error();
     std::vector<std::byte> state;
     std::string stateError;
+    bool stored = true;
     if (! ref.stateFile.empty())
     {
         if (auto st = store.get(ref.stateFile); st)
             state = std::move(st.value());
+        else if (held != nullptr)
+        {
+            state = *held; // not in a store yet: the next save puts it there (stateUnsaved)
+            stored = false;
+        }
         else
             stateError = st.error().message;
     }
-    if (auto r = mount(scene, slot, path.value(), ref.pluginId, state); ! r)
+    if (auto r = place(scene, slot, path.value(), ref.pluginId, state, ref.presetRef); ! r)
         return r;
     Slot& s = at(scene, slot);
-    s.presetRef = ref.presetRef;
+    if (! stored)
+        return {};
     if (stateError.empty())
     {
         s.stateFile = ref.stateFile;
@@ -142,6 +157,40 @@ base::Result<void> PluginFxSlots::mount(int scene, int slot, const PluginRef& re
                      ref.stateFile.c_str());
     }
     return {};
+}
+
+base::Result<void> PluginFxSlots::replace(int scene, int slot, std::unique_ptr<clap::Instance> fresh,
+                                          std::vector<std::byte> state, const std::string& stateFile,
+                                          const std::string& presetRef)
+{
+    using R = base::Result<void>;
+    if (! mounted(scene, slot) || fresh == nullptr)
+        return R::failure("No plug-in in this FX slot");
+    if (fresh->info().id != at(scene, slot).pluginId || fresh->active() || fresh->role() != clap::Role::Effect)
+        return R::failure("The plug-in changed", fresh->info().id);
+    const std::string path = at(scene, slot).path, pluginId = at(scene, slot).pluginId;
+    unmount(scene, slot); // the live one comes down (its own state goes with it: this one replaces it)
+    Slot& s = at(scene, slot);
+    if (s.phase == Phase::Down)
+        s.unmountWhenDown = false; // the uninstall waits for the bridge: the new instance follows it
+    s.path = path;
+    s.pluginId = pluginId;
+    s.state = std::move(state);
+    s.stateFile = stateFile;
+    s.presetRef = presetRef;
+    s.stateUnsaved = stateFile.empty() && ! s.state.empty();
+    s.waiting = wanted(scene) ? std::move(fresh) : nullptr;
+    if (s.phase == Phase::Empty)
+        s.phase = Phase::Stored;
+    if (s.phase == Phase::Stored && wanted(scene))
+        bringUp(scene, slot);
+    return {};
+}
+
+void PluginFxSlots::setPresetRef(int scene, int slot, const std::string& presetRef)
+{
+    if (mounted(scene, slot))
+        at(scene, slot).presetRef = presetRef;
 }
 
 std::optional<PluginRef> PluginFxSlots::ref(int scene, int slot) const
@@ -157,7 +206,7 @@ std::optional<PluginRef> PluginFxSlots::ref(int scene, int slot) const
     return r;
 }
 
-base::Result<int> PluginFxSlots::saveDirty(const clap::StateStore& store)
+base::Result<int> PluginFxSlots::saveDirty(const clap::StateStore& store, bool settle)
 {
     int written = 0;
     for (int sc = 0; sc < base::kScenes; ++sc)
@@ -167,12 +216,15 @@ base::Result<int> PluginFxSlots::saveDirty(const clap::StateStore& store)
                 continue;
             Slot& s = at(sc, sl);
             if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
-                if (auto st = s.node->instance().saveState(); st)
+            {
+                // (Both clear the dirty flag unless host edits stayed undelivered: written again next time.)
+                auto& inst = s.node->instance();
+                if (auto st = settle ? inst.saveSettledState() : inst.saveState(); st)
                 {
                     s.state = std::move(st.value());
-                    s.node->instance().clearDirty();
                     s.stateUnsaved = true;
                 }
+            }
             if (! s.stateUnsaved || s.state.empty())
                 continue;
             auto id = store.put(s.state);
@@ -225,7 +277,9 @@ void PluginFxSlots::setScenes(int current, int queued)
 void PluginFxSlots::bringUp(int scene, int slot)
 {
     Slot& s = at(scene, slot);
-    auto made = clap::Instance::create(registry_, s.path, s.pluginId, clap::Role::Effect, info_);
+    const bool adopted = s.waiting != nullptr; // replace(): an inited instance that holds s.state already
+    auto made = adopted ? base::Result<std::unique_ptr<clap::Instance>>(std::move(s.waiting))
+                        : clap::Instance::create(registry_, s.path, s.pluginId, clap::Role::Effect, info_);
     if (! made)
     {
         lastError_ = made.error().message;
@@ -233,10 +287,21 @@ void PluginFxSlots::bringUp(int scene, int slot)
         return;
     }
     auto& inst = *made.value();
-    if (! s.state.empty())
+    std::uint32_t kind = 0;
+    std::string location, key;
+    if (! adopted && ! s.state.empty())
+    {
         if (auto r = inst.loadState(s.state); ! r)
             APP_LOG_WARN(kTag, "%d/%d %s: state not restored: %s", scene, slot, s.pluginId.c_str(),
                          r.error().message.c_str());
+    }
+    else if (! adopted && ! s.presetRef.empty() && clap::parsePresetRef(s.presetRef, kind, location, key))
+    {
+        // No state to restore (a plug-in that cannot save one): the preset it came from.
+        if (auto r = inst.loadPreset(kind, location, key); ! r)
+            APP_LOG_WARN(kTag, "%d/%d %s: preset %s not loaded: %s", scene, slot, s.pluginId.c_str(),
+                         s.presetRef.c_str(), r.error().message.c_str());
+    }
     if (auto r = inst.activate(sampleRate_); ! r)
     {
         lastError_ = r.error().message;
@@ -262,9 +327,10 @@ void PluginFxSlots::beginDown(int scene, int slot)
     Slot& s = at(scene, slot);
     if (s.node == nullptr)
         return;
-    // The state now, while the instance is whole.
-    if (s.node->instance().stateDirty() || s.state.empty())
-        if (auto st = s.node->instance().saveState(); st)
+    // The state now, while the instance is whole, with the edits still queued for it (the engine may have stopped
+    // running it: they would never be delivered). An unmount drops the slot: no state kept.
+    if (! s.unmountWhenDown && (s.node->instance().stateDirty() || s.state.empty()))
+        if (auto st = s.node->instance().saveSettledState(); st)
         {
             s.state = std::move(st.value());
             s.stateUnsaved = true;
@@ -289,7 +355,9 @@ bool PluginFxSlots::stepDown(int scene, int slot)
     if (s.unmountWhenDown)
         reset(s);
     else if (wanted(scene))
-        bringUp(scene, slot); // wanted again meanwhile
+        bringUp(scene, slot); // wanted again meanwhile (or replace()'s instance waited for this one)
+    else
+        s.waiting.reset(); // its scene left the window: the state is kept, the instance not
     return true;
 }
 
@@ -317,7 +385,7 @@ base::Result<std::vector<std::byte>> PluginFxSlots::state(int scene, int slot)
     Slot& s = at(scene, slot);
     if (s.node != nullptr && s.phase == Phase::Live)
     {
-        auto st = s.node->instance().saveState();
+        auto st = s.node->instance().saveSettledState();
         if (st)
             s.state = st.value();
         return st;

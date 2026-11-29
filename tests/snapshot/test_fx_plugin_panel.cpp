@@ -2,13 +2,15 @@
 // panel): the header names the hosted plug-in, or says PLUGIN UNAVAILABLE; the PAGE cell names the encoders' page and
 // steps it; a plug-in with a screen gets EDITOR | SLOT MIX, and its EDITOR takes the selector and the touches in the
 // screen's zone (scaled to the screen's pixels) while the header stays the panel's (SLOT MIX closes it). SELECT
-// FX's PLUGIN opens SELECT EFFECT PLUGIN, whose choice is the command fx.pluginSelect.
+// FX's PLUGIN opens SELECT EFFECT PLUGIN, whose choice is the command fx.pluginSelect. PRESETS (touch, or its focus
+// slot after BYPASS) opens the tracks' PRESETS list over the slot's source; a load from it reaches that source.
 #include "snapshot/Fixture.h"
 #include "snapshot/Snapshot.h"
 
 #include "gui/popups/FxSelectView.h"
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
+#include "gui/screens/plugin/PluginPresets.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -162,8 +164,8 @@ TEST_CASE("fx plugin panel: the header names the plug-in or says it is unavailab
     REQUIRE(page != nullptr);
     CHECK(page->a == 0);
     CHECK(page->c == 1);
-    // Rotary: SELECT FX → BYPASS → PAGE; push steps the page.
-    p.send({Kind::Turn, Control::Selector, 3});
+    // Rotary: SELECT FX → BYPASS → PRESETS → PAGE; push steps the page.
+    p.send({Kind::Turn, Control::Selector, 4});
     p.send({Kind::Press, Control::SelectorPush, 1});
     CHECK(std::count_if(p.sent.begin(), p.sent.end(), [](const auto& c) { return c.id == "fx.plugin.page"; }) == 2);
 
@@ -270,4 +272,82 @@ TEST_CASE("fx plugin panel: SELECT FX's PLUGIN opens SELECT EFFECT PLUGIN; its c
     CHECK(chosen->a == 0);
     CHECK(chosen->b == p.shell->state().trackScope());
     CHECK(chosen->c == 0);
+}
+
+namespace
+{
+// A slot's presets as the app lists them: one user preset and INIT.
+struct FxDemoPresets final : gui::screens::PluginPresetSource
+{
+    std::vector<gui::screens::PluginPresetItem> items{
+        {"Loud", gui::screens::PluginPresetItem::Kind::User, false},
+        {"INIT (parameter defaults)", gui::screens::PluginPresetItem::Kind::Init, false}};
+    std::uint64_t token = 7;
+    std::vector<std::string> calls;
+    bool list(std::vector<gui::screens::PluginPresetItem>& out, std::uint64_t& t) override
+    {
+        out = items;
+        t = ++token;
+        calls.push_back("list");
+        return true;
+    }
+    std::string validateName(std::string_view) const override { return {}; }
+    Saved save(std::uint64_t, const std::string&, bool, std::string&) override { return Saved::Done; }
+    bool load(std::uint64_t t, std::size_t index, std::string&) override
+    {
+        calls.push_back("load " + std::to_string(index) + " " + std::to_string(t));
+        return true;
+    }
+};
+} // namespace
+
+TEST_CASE("fx plugin panel: PRESETS opens the plug-in's presets over the slot's source",
+          "[snapshot][fx][plugin][presets]")
+{
+    Panel p;
+    FxDemoPresets fx1, send;
+    auto& v = p.plugin.slots[0];
+    v.name = "Stereo gain";
+    v.loaded = true;
+    v.presets.source = &fx1;
+    p.plugin.slots[2].presets.source = &send;
+    p.changed();
+    REQUIRE(p.shell->open("track.fx1"));
+    p.settle();
+    CHECK(p.drew("PRESETS"));
+    p.tap(384, 188); // PRESETS
+    CHECK(fx1.calls == std::vector<std::string>{"list"});
+    CHECK(send.calls.empty());
+    CHECK(p.drew("SAVE PRESET\xE2\x80\xA6"));
+    CHECK(p.drew("Loud"));
+    CHECK(p.drew("INIT (parameter defaults)"));
+    p.send({Kind::Turn, Control::Selector, 1}); // SAVE PRESET… → Loud
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    REQUIRE(fx1.calls.size() == 2);
+    CHECK(fx1.calls.back() == "load 0 8");
+    CHECK(p.drew("Loud")); // the toast names it
+
+    // The rotary: SELECT FX → BYPASS → PRESETS.
+    p.settle();
+    p.send({Kind::Turn, Control::Selector, 3});
+    p.send({Kind::Press, Control::SelectorPush, 1});
+    CHECK(fx1.calls.size() == 3);
+    CHECK(fx1.calls.back() == "list");
+    CHECK(p.drew("SAVE PRESET\xE2\x80\xA6"));
+
+    // No plug-in host (no source): NO PLUGIN LOADED. Not a PLUGIN slot: no PRESETS.
+    Panel q;
+    q.plugin.slots[0].name = "Stereo gain";
+    q.changed();
+    REQUIRE(q.shell->open("track.fx1"));
+    q.settle();
+    q.tap(384, 188);
+    CHECK(q.drew("NO PLUGIN LOADED"));
+    Panel r;
+    r.slots.slots[0].effect = "chorus";
+    r.slots.slots[0].name = "CHORUS";
+    ++r.slots.changes;
+    REQUIRE(r.shell->open("track.fx1"));
+    r.settle();
+    CHECK_FALSE(r.drew("PRESETS"));
 }

@@ -120,7 +120,7 @@ TEST_CASE("model codec: a PLUGIN FX slot's plug-in round-trips (EffectSlot tag 9
     fx.type = model::EffectType::Plugin;
     fx.params[5] = 0.4;
     fx.bypass = true;
-    fx.plugin = {"org.example.gain", "Gain", "/media/usb/Plugins/gain.clap", "sha256:0123", {}};
+    fx.plugin = {"org.example.gain", "Gain", "/media/usb/Plugins/gain.clap", "sha256:0123", {}, {}};
     p->scenes[0].masterFx.type = model::EffectType::Chorus; // a PLUGIN kept while the slot holds another type
     p->scenes[0].masterFx.plugin.id = "org.example.verb";
     DecodeReport report;
@@ -134,6 +134,27 @@ TEST_CASE("model codec: a PLUGIN FX slot's plug-in round-trips (EffectSlot tag 9
     const auto slot = toCbor(fx);
     REQUIRE(slot.find(9) != nullptr);
     CHECK(slot.find(9)->find(4)->asText() == "sha256:0123");
+}
+
+TEST_CASE("model codec: a PLUGIN FX slot's preset reference round-trips (PluginFx tag 5), left out when empty",
+          "[services][codec][plugin]")
+{
+    auto p = model::newProject();
+    auto& fx = p->scenes[2].sendFx;
+    fx.type = model::EffectType::Plugin;
+    fx.plugin.id = "org.example.verb";
+    fx.plugin.state = "sha256:89ab";
+    fx.plugin.preset = "file:/usr/share/verb/Hall.vstpreset#hall";
+    CHECK(toCbor(fx).find(9)->find(5)->asText() == "file:/usr/share/verb/Hall.vstpreset#hall");
+    DecodeReport report;
+    const auto back = roundTrip(*p, report);
+    CHECK(report.warnings.empty());
+    CHECK(back->scenes[2].sendFx.plugin.preset == fx.plugin.preset);
+    CHECK(*back == *p);
+    fx.plugin.preset.clear(); // a user preset, INIT or none: not on disk
+    REQUIRE(toCbor(fx).find(9) != nullptr);
+    CHECK(toCbor(fx).find(9)->find(5) == nullptr);
+    CHECK(toCbor(fx).find(9)->find(4) != nullptr);
 }
 
 TEST_CASE("model codec: a value equal to its own default is left out, not the type's default", "[services][codec]")

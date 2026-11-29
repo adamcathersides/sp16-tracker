@@ -20,7 +20,11 @@
 //
 // PLUGIN FX slots (FX1 / FX2 of every track, SEND, MASTER whose effect is PLUGIN with a plug-in: EffectSlot::plugin)
 // take the same path through plugin::host::PluginFxSlots (fx()): reconciled from the project every frame, the same
-// window, the same store; their states are recorded with domain::recordFxPluginState. Message thread.
+// window, the same store, the same SAVE; their states are recorded with domain::recordFxPluginState. Their PRESETS are
+// the tracks' (presetFxSlot): a load replaces the slot's instance and names the new state and preset
+// (EffectSlot::plugin.preset) with domain::setFxPluginState, one undo step, the state from before recorded first. A
+// preset reference that changes alone mounts the slot again only when it has no state (the preset is its sound then),
+// as for a track. Message thread.
 #pragma once
 
 #include "app/PluginPresets.h"
@@ -107,6 +111,8 @@ public:
     // acts on whatever that track holds when it is used: callers check the plug-in is still the one they listed.
     const PluginPresets& presets() const noexcept { return presets_; }
     std::unique_ptr<PresetSlot> presetSlot(int scene, int track);
+    // The same for the PLUGIN FX slot `slot` (FxSlot order: FX1, FX2, SEND, MASTER) of `track` (inserts) in `scene`.
+    std::unique_ptr<PresetSlot> presetFxSlot(int scene, int slot, int track);
 
 private:
     struct Mounted
@@ -118,13 +124,16 @@ private:
         std::string preset;  // the preset reference it has (a change alone mounts again only without a state)
     };
     class TrackSlot;
+    class FxSlot;
     void startScan();
     void adoptScan();
     void reconcile();
     // The changed states into store `dir`, their ids into the project (`settle`: Instance::saveSettledState).
     int saveInto(const std::filesystem::path& dir, bool settle);
     void reconcileFx(const plugin::clap::StateStore& store);
-    void keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store);
+    void keepFxState(int scene, int engineSlot, int slot, int track);
+    // The bytes of `stateId` while held (put into `store` first when there is one now: then null).
+    const std::vector<std::byte>* heldFor(const std::string& stateId, const plugin::clap::StateStore& store);
     void recordFxStates();
     std::filesystem::path storeDir() const;
     // A preset's state: put into the open store (else held); its content id ("" for no state).
@@ -132,6 +141,9 @@ private:
     base::Result<void> commitPreset(int scene, int track, std::vector<std::byte> before,
                                     std::unique_ptr<plugin::clap::Instance> fresh, std::vector<std::byte> after,
                                     std::string ref, std::string_view label);
+    base::Result<void> commitFxPreset(int scene, int engineSlot, std::vector<std::byte> before,
+                                      std::unique_ptr<plugin::clap::Instance> fresh, std::vector<std::byte> after,
+                                      std::string ref, std::string_view label);
 
     edit::CommandBus& bus_;
     BundleDir bundle_;

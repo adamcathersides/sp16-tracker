@@ -3,7 +3,9 @@
 // project's own FX settings (the scene image built from the model: type PLUGIN, MIX, BYPASS); only the current and
 // queued scene's slots are live, a state edit is autosaved and comes back with the next instance; and the CLAP rules
 // of the strict fixture: processing starts on the audio thread, and stops there when the slot is uninstalled, when
-// its scene is switched away, or (torn down with the engine) in the destructor as its last audio call.
+// its scene is switched away, or (torn down with the engine) in the destructor as its last audio call. A preset's fresh
+// instance takes the live one's place (replace); saves keep the knob turns still queued for the audio thread: an
+// autosave writes without them and stays dirty, a settled save and a slot leaving the window have them.
 #include "PluginTestUtil.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
@@ -27,6 +29,8 @@
 #include <string>
 
 using plugin::clap::DsoRegistry;
+using plugin::clap::Instance;
+using plugin::clap::Role;
 using plugin::host::PluginFxSlots;
 using plugin::host::PluginTracks;
 using P = ClapFixtureProbe;
@@ -323,4 +327,122 @@ TEST_CASE("plugin fx: processing starts and stops on the audio thread", "[plugin
         CHECK(probe.stops() == 2);
     }
     probe.inTurn();
+}
+
+namespace
+{
+int gainOf(const plugin::clap::StateStore& store, const std::string& id)
+{
+    auto st = store.get(id);
+    REQUIRE(st);
+    REQUIRE(st.value().size() == 1);
+    return static_cast<int>(st.value()[0]);
+}
+} // namespace
+
+TEST_CASE("plugin fx: a preset's fresh instance takes the live one's place", "[plugin][fx][engine][presets]")
+{
+    namespace fs = std::filesystem;
+    const std::string dir = base::os::tempDirectory() + "/clap-fx-replace-" + std::to_string(base::os::processId());
+    fs::remove_all(dir);
+    const plugin::clap::StateStore store(dir);
+    DsoRegistry reg;
+    Rig rig;
+    const std::string lib = plugintest::effectFixture();
+    PluginTracks tracks(reg, *rig.bridge, 44100.0);
+    PluginFxSlots slots(reg, *rig.bridge, 44100.0);
+    REQUIRE(tracks.mount(0, kTrack, lib, "test.instrument"));
+    rig.setPlugin(0, kFx1);
+    rig.install(0);
+    REQUIRE(slots.mount(0, kFx1, lib, "test.stereo"));
+    rig.note();
+    const float wet = rig.settled();
+    REQUIRE(wet > 0.01f);
+    auto* old = slots.node(0, kFx1);
+    const auto gen = slots.generation(0, kFx1);
+
+    // Refused: another plug-in, an active instance.
+    {
+        auto other = Instance::create(reg, lib, "test.mono", Role::Effect);
+        REQUIRE(other);
+        CHECK_FALSE(slots.replace(0, kFx1, std::move(other.value()), {}, {}, {}));
+        auto active = Instance::create(reg, lib, "test.stereo", Role::Effect);
+        REQUIRE(active);
+        REQUIRE(active.value()->activate(44100.0));
+        CHECK_FALSE(slots.replace(0, kFx1, std::move(active.value()), {}, {}, {}));
+        CHECK(slots.node(0, kFx1) == old);
+    }
+    // The preset's instance (gain 50, inactive) with its state: live at once, in the engine, from the next block.
+    auto fresh = Instance::create(reg, lib, "test.stereo", Role::Effect);
+    REQUIRE(fresh);
+    const std::vector<std::byte> state{std::byte{50}};
+    REQUIRE(fresh.value()->loadState(state));
+    auto* raw = fresh.value().get();
+    REQUIRE(slots.replace(0, kFx1, std::move(fresh.value()), state, {}, "plugin:half"));
+    REQUIRE(slots.live(0, kFx1));
+    CHECK(&slots.node(0, kFx1)->instance() == raw); // that instance, not a new one
+    CHECK(slots.generation(0, kFx1) != gen);
+    CHECK(slots.ref(0, kFx1)->presetRef == "plugin:half");
+    CHECK(rig.settled() == Catch::Approx(2.0f * wet));
+    CHECK(rig.e->fxPlugin(0, kFx1) == slots.node(0, kFx1));
+    // Its state is not in the store yet: the next autosave puts it there.
+    CHECK(slots.saveDirty(store).value() == 1);
+    CHECK(gainOf(store, slots.ref(0, kFx1)->stateFile) == 50);
+    slots.setPresetRef(0, kFx1, {});
+    CHECK(slots.ref(0, kFx1)->presetRef.empty());
+    slots.idle(0);
+    rig.bridge->collect();
+    fs::remove_all(dir);
+}
+
+TEST_CASE("plugin fx: saves keep the knob turns still queued for the audio thread", "[plugin][fx][state]")
+{
+    namespace fs = std::filesystem;
+    const std::string dir = base::os::tempDirectory() + "/clap-fx-settle-" + std::to_string(base::os::processId());
+    fs::remove_all(dir);
+    const plugin::clap::StateStore store(dir);
+    DsoRegistry reg;
+    Rig rig; // nothing renders below unless the test runs blocks: the turns stay queued
+    const std::string lib = plugintest::effectFixture();
+    PluginFxSlots slots(reg, *rig.bridge, 44100.0);
+    rig.setPlugin(0, kMaster);
+    rig.setPlugin(1, kMaster);
+    rig.install(0);
+    REQUIRE(slots.mount(0, kMaster, lib, "test.stereo"));
+    REQUIRE(slots.mount(1, kMaster, lib, "test.stereo"));
+    auto& inst = slots.node(0, kMaster)->instance();
+
+    // An autosave right after a turn: written without it, and still dirty so the next one has it.
+    REQUIRE(inst.setValue(kGain, 60.0));
+    CHECK(slots.saveDirty(store).value() == 1);
+    CHECK(gainOf(store, slots.ref(0, kMaster)->stateFile) == 25);
+    CHECK(inst.stateDirty());
+    // A user SAVE (settled): with it, though no block ran.
+    CHECK(slots.saveDirty(store, true).value() == 1);
+    CHECK(gainOf(store, slots.ref(0, kMaster)->stateFile) == 60);
+    // Delivered by a block: the next autosave writes it once more and cleans the flag.
+    rig.settled();
+    CHECK(slots.saveDirty(store).value() == 1);
+    CHECK_FALSE(inst.stateDirty());
+    CHECK(slots.saveDirty(store).value() == 0);
+
+    // A turn, then the scene leaves the window before any block: the state it keeps has the turn.
+    REQUIRE(slots.node(0, kMaster)->instance().setValue(kGain, 70.0));
+    slots.setScenes(1, -1);
+    CHECK_FALSE(slots.live(0, kMaster));
+    auto kept = slots.state(0, kMaster);
+    REQUIRE(kept);
+    REQUIRE(kept.value().size() == 1);
+    CHECK(static_cast<int>(kept.value()[0]) == 70);
+    // A live slot's state() is settled too.
+    REQUIRE(slots.node(1, kMaster)->instance().setValue(kGain, 40.0));
+    auto now = slots.state(1, kMaster);
+    REQUIRE(now);
+    CHECK(static_cast<int>(now.value()[0]) == 40);
+    // An unmount keeps nothing of the slot.
+    slots.unmount(1, kMaster);
+    CHECK_FALSE(slots.mounted(1, kMaster));
+    slots.idle(0);
+    rig.bridge->collect();
+    fs::remove_all(dir);
 }

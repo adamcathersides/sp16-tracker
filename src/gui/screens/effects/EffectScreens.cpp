@@ -23,12 +23,13 @@
 // Rotary focus order: SELECT FX → BYPASS → MASTER | SEND → option cells left to right; push activates.
 //
 // A PLUGIN slot (view "fx.plugin", FxPluginView.h; freesp16 PR #16's panel): the header names the hosted plug-in
-// (caption PLUGIN UNAVAILABLE while it does not run) and keeps room for PRESETS (kPresets); with a screen, EDITOR |
-// SLOT MIX (command fx.plugin.editor). SLOT MIX: a PAGE cell (the encoders' remote-control page; push / tap: the next,
+// (caption PLUGIN UNAVAILABLE while it does not run); PRESETS (kPresets) opens the plug-in's presets, the tracks' list
+// (gui/screens/plugin/PluginPresets.h) over the slot's source in "fx.plugin"; with a screen, EDITOR | SLOT MIX (command
+// fx.plugin.editor). SLOT MIX: a PAGE cell (the encoders' remote-control page; push / tap: the next,
 // command fx.plugin.page), the meters, knobs 1–5 on the page's slots 1–5 and knob 6 = MIX (the app's columns). EDITOR:
 // the plug-in's screen in kEditor (touch: fx.plugin.touch in its pixels; the selector turns and pushes it:
 // fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page goes. Focus order after BYPASS /
-// MASTER | SEND: EDITOR, PAGE.
+// MASTER | SEND: PRESETS, EDITOR, PAGE.
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/effects/visuals/VisualModel.h"
@@ -38,6 +39,7 @@
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/mixer/MixerView.h"
+#include "gui/screens/plugin/PluginPresets.h"
 #include "gui/theme/Draw.h"
 #include "gui/theme/Glyphs.h"
 #include "gui/theme/Theme.h"
@@ -70,7 +72,7 @@ constexpr RectF kBanner {24, 240, 1216, 80};
 constexpr RectF kBannerButton {1032, 252, 192, 56};
 constexpr RectF kSelectFx {1056, 160, 192, 56}, kBypass {896, 160, 144, 56}, kBusPage {640, 160, 240, 56};
 constexpr RectF kMixHint {400, 172, 224, 32};
-constexpr RectF kPresets{312, 160, 144, 56}, kEditorMode{470, 160, 152, 56}; // PLUGIN (PRESETS: room kept)
+constexpr RectF kPresets{312, 160, 144, 56}, kEditorMode{470, 160, 152, 56}; // PLUGIN
 constexpr RectF kEditor{16, 236, 1248, 372};                                 // the plug-in's screen
 constexpr float kOptionY = 240, kOptionH = 80, kKnobY = 548, kKnobR = 36;
 constexpr std::string_view kBusItems[] = {"MASTER", "SEND"};
@@ -142,6 +144,7 @@ public:
         BusPage,
         OptionCell,
         Banner,
+        Presets,   // PLUGIN: PRESETS
         Editor,    // PLUGIN: EDITOR | SLOT MIX
         PluginPage // PLUGIN: the encoders' page
     };
@@ -200,6 +203,8 @@ public:
         if (isPlugin() && touch::isTouch(e) && e.value == touch::kDown)
         {
             const float x = touch::x(e), y = touch::y(e);
+            if (contains(hitArea(kPresets), x, y))
+                return activateTarget(Target::Presets), true;
             if (plugin().screen && contains(hitArea(kEditorMode), x, y))
                 return activateTarget(Target::Editor), true;
         }
@@ -275,9 +280,11 @@ private:
     {
         return isPlugin() && ! editing() && plugin().pageCount > 0 && (fxIsInsert(slot_) || fxActive(slot_, mode()));
     }
-    int headerCount() const noexcept // SELECT FX, BYPASS, MASTER | SEND, then PLUGIN's EDITOR and PAGE
+    int headerCount() const noexcept // SELECT FX, BYPASS, MASTER | SEND, then PLUGIN's PRESETS, EDITOR and PAGE
     {
         int n = fxIsInsert(slot_) ? 2 : 3;
+        if (isPlugin())
+            ++n;
         if (isPlugin() && plugin().screen)
             ++n;
         if (showsPage())
@@ -386,6 +393,8 @@ private:
         if (focus_ == 2 && header == 3)
             return Target::BusPage;
         int i = focus_ - header;
+        if (isPlugin() && i-- == 0)
+            return Target::Presets;
         if (isPlugin() && plugin().screen && i-- == 0)
             return Target::Editor;
         if (showsPage() && i-- == 0)
@@ -410,6 +419,13 @@ private:
             title = TrackTile::middleTruncate(plugin().name, kPresets.x - 16 - 96, TextStyleId::Title, ctx.measure,
                                               titleText_.data(), titleText_.size());
         dl.text(96, 200, Align::Left, TextStyleId::Title, p.text1, title);
+        if (isPlugin())
+        {
+            ButtonModel presets;
+            presets.label = "PRESETS";
+            presets.focused = focus_ >= 0 && target == Target::Presets;
+            Button::draw(dl, ctx, kPresets, presets);
+        }
         if (isPlugin() && plugin().screen)
         {
             ButtonModel mode;
@@ -696,11 +712,13 @@ private:
     }
     void activateTarget(Target t)
     {
-        const int base = fxIsInsert(slot_) ? 2 : 3;
-        if (t == Target::Editor)
+        const int base = fxIsInsert(slot_) ? 2 : 3; // then PRESETS, EDITOR (with a screen), PAGE
+        if (t == Target::Presets)
             focus_ = base;
+        else if (t == Target::Editor)
+            focus_ = base + 1;
         else if (t == Target::PluginPage)
-            focus_ = base + (plugin().screen ? 1 : 0);
+            focus_ = base + 1 + (plugin().screen ? 1 : 0);
         activate(focus_);
     }
     // EDITOR: the plug-in's screen takes the selector and the touches inside it (the header stays the panel's).
@@ -733,6 +751,10 @@ private:
         focus_ = index;
         switch (focusTarget())
         {
+        case Target::Presets: // the tracks' PRESETS list over this slot's plug-in (NO PLUGIN LOADED without one)
+            editorTouch_ = false;
+            host_->showList(pluginPresetsList(*host_, plugin().presets.source));
+            return;
         case Target::Editor:
             editorTouch_ = false;
             host_->command(

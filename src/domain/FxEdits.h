@@ -18,8 +18,9 @@
 //                  its plug-in reference as it is when undone (the state the host recorded since stays). The host's
 //                  autosave records the plug-in's state with recordFxPluginState (no undo step: the document is only
 //                  marked modified, as domain/PluginState does for PLUGIN tracks); setFxPluginState is the same as an
-//                  edit of the user's (a preset or a state loaded into the plug-in: one undo step, undo brings the old
-//                  state back — the host mounts the plug-in again from it).
+//                  edit of the user's (a preset or a state loaded into the plug-in: the state and the bundled preset it
+//                  came from, EffectSlot::plugin.preset, as one undo step; undo brings the old ones back — the host
+//                  mounts the plug-in again from them).
 //
 // Scenes and tracks 0-based. Message thread only.
 #pragma once
@@ -64,9 +65,10 @@ bool selectFxPlugin(edit::CommandBus&, int slot, int scene, int track, const std
                     const std::string& path);
 // False when the slot keeps no plug-in, or already holds `stateId` (a slot that holds another type now keeps it too).
 bool recordFxPluginState(edit::CommandBus&, int slot, int scene, int track, const std::string& stateId);
-// `label`: a literal (the undo step keeps it).
+// `presetRef`: the bundled preset the state came from ("" = none: a user preset, INIT, a state). False when the slot
+// is not PLUGIN with a plug-in, or names both already. `label`: a literal (the undo step keeps it).
 bool setFxPluginState(edit::CommandBus&, int slot, int scene, int track, const std::string& stateId,
-                      std::string_view label = "PLUG-IN STATE");
+                      const std::string& presetRef = {}, std::string_view label = "PLUG-IN STATE");
 // The engine's FX slot index (engine::fxbank: FX1 of track t = 2t, FX2 = 2t + 1, SEND 32, MASTER 33) ↔ FxSlot order
 // and track.
 int fxEngineSlot(int slot, int track) noexcept;

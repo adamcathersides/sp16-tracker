@@ -290,13 +290,14 @@ bool recordFxPluginState(edit::CommandBus& bus, int slot, int scene, int track, 
 }
 
 bool setFxPluginState(edit::CommandBus& bus, int slot, int scene, int track, const std::string& stateId,
-                      std::string_view label)
+                      const std::string& presetRef, std::string_view label)
 {
     const auto& now = fxSlotOf(bus.project(), slot, scene, track);
     if (now.type != model::EffectType::Plugin || now.plugin.id.empty())
         return false;
     auto next = now;
     next.plugin.state = stateId;
+    next.plugin.preset = presetRef;
     return commit(bus, slot, scene, track, std::move(next), label, edit::Coalesce::No, true);
 }
 

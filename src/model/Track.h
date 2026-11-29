@@ -93,6 +93,9 @@ struct PluginFx
     std::string name{};  // shown while the plugin is missing
     std::string path{};  // where its binary was (a hint: the scanner finds the id elsewhere when it moved)
     std::string state{}; // file of the saved state in the bundle's plugins/ ("" = default state)
+    // The bundled preset the state was loaded from (plugin/clap/Presets.h presetRef; "" = none, a user preset or INIT),
+    // as PluginInstrument::preset: a plug-in without a state loads it when mounted.
+    std::string preset{};
     Unknown unknown{};
     friend bool operator==(const PluginFx&, const PluginFx&) = default;
 };

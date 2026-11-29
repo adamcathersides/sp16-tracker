@@ -176,13 +176,20 @@ void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
                 if (! m.id.empty())
                 {
                     if (m.id == fx.plugin.id) // the slot changed type: it keeps the plug-in, with its state of now
-                        keepFxState(s, e, slot, track, store);
+                        keepFxState(s, e, slot, track);
                     fx_.unmount(s, e);
                     m = {};
                 }
                 continue;
             }
-            if (m.id == fx.plugin.id && m.state == fx.plugin.state && (! m.failed || m.scan == scanGeneration_))
+            const bool same =
+                m.id == fx.plugin.id && m.state == fx.plugin.state && (! m.failed || m.scan == scanGeneration_);
+            if (same && ! m.failed && m.preset != fx.plugin.preset && ! fx.plugin.state.empty())
+            {
+                fx_.setPresetRef(s, e, fx.plugin.preset); // the preset reference alone: the state is the sound
+                m.preset = fx.plugin.preset;
+            }
+            if (same && (m.failed || m.preset == fx.plugin.preset)) // (else: no state, so its preset is the sound)
                 continue;
             if (scanner_ == nullptr)
                 startScan(); // in the background: the slot waits for it
@@ -192,8 +199,10 @@ void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
             ref.pluginId = fx.plugin.id;
             ref.pathHint = fx.plugin.path;
             ref.stateFile = fx.plugin.state;
-            auto r = fx_.mount(s, e, ref, *scanner_, store);
-            m = {fx.plugin.id, fx.plugin.state, ! r, scanGeneration_, false, {}}; // an FX slot's BYPASS is the slot's
+            ref.presetRef = fx.plugin.preset;
+            auto r = fx_.mount(s, e, ref, *scanner_, store, heldFor(fx.plugin.state, store));
+            // An FX slot's BYPASS is the slot's own (the engine's), not the mount's.
+            m = {fx.plugin.id, fx.plugin.state, ! r, scanGeneration_, false, fx.plugin.preset};
             if (! r)
             {
                 fx_.unmount(s, e);
@@ -204,17 +213,33 @@ void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
         }
 }
 
-void PluginHost::keepFxState(int scene, int engineSlot, int slot, int track, const plugin::clap::StateStore& store)
+void PluginHost::keepFxState(int scene, int engineSlot, int slot, int track)
 {
-    if (! fx_.live(scene, engineSlot) || storeDir().empty())
-        return; // stored state is what the project already names (no bundle yet: in memory only, as autosave)
+    if (! fx_.live(scene, engineSlot))
+        return; // stored state is what the project already names
+    // With the edits still queued (the slot may run it no more).
     auto st = fx_.state(scene, engineSlot);
     if (! st || st.value().empty())
         return;
+    if (const auto id = keep(st.value()); ! id.empty()) // into the store, else held until the first save
+        domain::recordFxPluginState(bus_, slot, scene, track, id);
+}
+
+const std::vector<std::byte>* PluginHost::heldFor(const std::string& stateId, const plugin::clap::StateStore& store)
+{
+    const auto h = held_.find(stateId);
+    if (h == held_.end())
+        return nullptr;
+    const auto dir = storeDir();
     std::error_code ec;
-    std::filesystem::create_directories(storeDir(), ec);
-    if (auto id = store.put(st.value()); id)
-        domain::recordFxPluginState(bus_, slot, scene, track, id.value());
+    if (! dir.empty())
+        std::filesystem::create_directories(dir, ec);
+    if (! dir.empty() && store.put(h->second))
+    {
+        held_.erase(h); // there is a store now
+        return nullptr;
+    }
+    return &h->second;
 }
 
 void PluginHost::recordFxStates()
@@ -228,9 +253,13 @@ void PluginHost::recordFxStates()
             const auto ref = fx_.ref(s, e);
             if (! ref || ref->stateFile.empty() || ref->stateFile == m.state)
                 continue;
-            m.state = ref->stateFile; // before the project changes: not a reason to mount again
             int slot = 0, track = 0;
             domain::fxSlotOfEngine(e, slot, track);
+            // The project changed since the last frame (a save right after CREATE NEW / OPEN): not this slot's now.
+            const auto& fx = domain::fxSlotOf(bus_.project(), slot, s, track);
+            if (fx.type != model::EffectType::Plugin || fx.plugin.id != m.id)
+                continue;
+            m.state = ref->stateFile; // before the project changes: not a reason to mount again
             domain::recordFxPluginState(bus_, slot, s, track, ref->stateFile);
         }
 }
@@ -255,7 +284,7 @@ int PluginHost::saveInto(const std::filesystem::path& dir, bool settle)
         lastError_ = written.error().message;
         APP_LOG_WARN("plugin", "saving states: %s", lastError_.c_str());
     }
-    auto writtenFx = fx_.saveDirty(store);
+    auto writtenFx = fx_.saveDirty(store, settle);
     if (! writtenFx)
     {
         lastError_ = writtenFx.error().message;
@@ -292,20 +321,30 @@ int PluginHost::saveFor(const std::filesystem::path& bundle)
     std::error_code ec;
     std::filesystem::create_directories(target, ec);
     const plugin::clap::StateStore from(current.string()), to(target.string());
+    const auto copy = [&](const std::string& id)
+    {
+        if (id.empty() || std::filesystem::exists(to.pathOf(id), ec))
+            return;
+        auto bytes = from.get(id);
+        auto put = bytes ? to.put(bytes.value()) : base::Result<std::string>(bytes.error());
+        if (! put)
+        {
+            lastError_ = put.error().message;
+            APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
+        }
+    };
     for (const auto& scene : bus_.project().scenes)
+    {
         for (const auto& track : scene.tracks)
         {
-            const auto& id = track.plugin.state;
-            if (track.type != model::TrackType::Plugin || id.empty() || std::filesystem::exists(to.pathOf(id), ec))
-                continue;
-            auto bytes = from.get(id);
-            auto put = bytes ? to.put(bytes.value()) : base::Result<std::string>(bytes.error());
-            if (! put)
-            {
-                lastError_ = put.error().message;
-                APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
-            }
+            if (track.type == model::TrackType::Plugin)
+                copy(track.plugin.state);
+            for (const auto& fx : track.insertFx) // an FX slot's plug-in, also one it keeps under another type
+                copy(fx.plugin.state);
         }
+        copy(scene.sendFx.plugin.state);
+        copy(scene.masterFx.plugin.state);
+    }
     return written;
 }
 
@@ -338,6 +377,71 @@ private:
     PluginHost& host_;
     int scene_, track_;
 };
+
+// An FX slot's plug-in (scene, engine slot e; the model's FxSlot `slot` of `track`).
+class PluginHost::FxSlot final : public PresetSlot
+{
+public:
+    FxSlot(PluginHost& host, int scene, int engineSlot) : host_(host), scene_(scene), e_(engineSlot)
+    {
+        domain::fxSlotOfEngine(e_, slot_, track_);
+    }
+    plugin::clap::Instance* instance() override
+    {
+        auto& fx = host_.fx_;
+        auto* node = fx.live(scene_, e_) ? fx.node(scene_, e_) : nullptr;
+        return node != nullptr ? &node->instance() : nullptr;
+    }
+    std::string presetRef() const override
+    {
+        return domain::fxSlotOf(host_.bus_.project(), slot_, scene_, track_).plugin.preset;
+    }
+    base::Result<void> commit(std::vector<std::byte> before, std::unique_ptr<plugin::clap::Instance> fresh,
+                              std::vector<std::byte> after, std::string ref, std::string_view label) override
+    {
+        return host_.commitFxPreset(scene_, e_, std::move(before), std::move(fresh), std::move(after), std::move(ref),
+                                    label);
+    }
+
+private:
+    PluginHost& host_;
+    int scene_, e_, slot_ = 0, track_ = 0;
+};
+
+std::unique_ptr<PresetSlot> PluginHost::presetFxSlot(int scene, int slot, int track)
+{
+    if (scene < 0 || scene >= base::kScenes)
+        return nullptr;
+    const int e = domain::fxEngineSlot(slot, track);
+    if (! fx_.live(scene, e))
+        return nullptr;
+    return std::make_unique<FxSlot>(*this, scene, e);
+}
+
+base::Result<void> PluginHost::commitFxPreset(int scene, int engineSlot, std::vector<std::byte> before,
+                                              std::unique_ptr<plugin::clap::Instance> fresh,
+                                              std::vector<std::byte> after, std::string ref, std::string_view label)
+{
+    using R = base::Result<void>;
+    auto& m = mountedFx_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(engineSlot)];
+    int slot = 0, track = 0;
+    domain::fxSlotOfEngine(engineSlot, slot, track);
+    const auto& fx = domain::fxSlotOf(bus_.project(), slot, scene, track);
+    if (m.id.empty() || m.failed || fx.type != model::EffectType::Plugin || fx.plugin.id != m.id ||
+        ! fx_.live(scene, engineSlot) || fresh == nullptr || fresh->info().id != m.id)
+        return R::failure("The plug-in changed");
+    const std::string beforeId = keep(before), afterId = keep(after);
+    // The state from before, recorded first (no undo step): the preset's undo step brings it back.
+    if (! beforeId.empty())
+        domain::recordFxPluginState(bus_, slot, scene, track, beforeId);
+    const std::string stored = ! afterId.empty() && held_.count(afterId) == 0 ? afterId : std::string{};
+    if (auto r = fx_.replace(scene, engineSlot, std::move(fresh), std::move(after), stored, ref); ! r)
+        return r;
+    m.state = afterId; // the slot holds it now: the change below does not mount it again
+    m.preset = ref;
+    domain::setFxPluginState(bus_, slot, scene, track, afterId, ref, label);
+    return {};
+}
 
 std::unique_ptr<PresetSlot> PluginHost::presetSlot(int scene, int track)
 {

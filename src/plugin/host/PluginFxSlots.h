@@ -7,8 +7,13 @@
 //
 // Taking a slot down needs no ring-out and no detach handshake: the engine stops the outgoing scene's plug-ins at the
 // switch and the current scene's when they are uninstalled, on the audio thread (FxSlotBank::setPlugin →
-// HostedEffect::drop). So the state is saved, the uninstall posted (a full queue: retried by idle()), and the host's
-// reference released; the bridge releases the engine's once it is retired.
+// HostedEffect::drop). So the state is saved (with the edits still queued for it: Instance::saveSettledState; an
+// unmount keeps none), the uninstall posted (a full queue: retried by idle()), and the host's reference released; the
+// bridge releases the engine's once it is retired.
+//
+// PRESETS (app/PluginPresets): replace() puts the fresh instance a preset was tried on in place of the live one, as
+// PluginTracks::replace does for an instrument. A slot without a state but with a preset reference (a plug-in that
+// cannot save its state) loads that preset when it comes up.
 //
 // Slot index: engine::fxbank order (FX1 of track t = 2t, FX2 = 2t + 1, SEND 32, MASTER 33). The slot's MIX and BYPASS
 // are the model's, through the engine (fx/effects/Plugin.h); not kept here. Message thread.
@@ -64,16 +69,26 @@ public:
     // audio effect.
     base::Result<void> mount(int scene, int slot, const std::string& path, const std::string& pluginId,
                              std::span<const std::byte> state = {});
-    // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (a missing or damaged
-    // state file mounts the plug-in with its defaults and sets lastError()).
+    // A project's slot: the binary from the scanner (resolveBinary), the state from `store` (else `held`, the bytes of
+    // a state the project named before it had a store to put them in; a missing or damaged state file mounts the
+    // plug-in with its defaults and sets lastError()), its preset reference.
     base::Result<void> mount(int scene, int slot, const PluginRef& ref, const scan::Scanner& scanner,
-                             const clap::StateStore& store);
+                             const clap::StateStore& store, const std::vector<std::byte>* held = nullptr);
+    // A preset load: `fresh`, an inited, inactive instance of the slot's plug-in holding `state` (stored as
+    // `stateFile`, "" = not yet), takes the live instance's place, which comes down as for an unmount; a slot whose
+    // scene is not live keeps the state only. False when the slot holds no plug-in or another one.
+    base::Result<void> replace(int scene, int slot, std::unique_ptr<clap::Instance> fresh, std::vector<std::byte> state,
+                               const std::string& stateFile, const std::string& presetRef);
+    // The project's preset reference of the slot changed alone (its state did not): kept for ref().
+    void setPresetRef(int scene, int slot, const std::string& presetRef);
     void unmount(int scene, int slot);
     // What the project stores for the slot (stateFile: the state saveDirty() last wrote, empty = defaults).
     std::optional<PluginRef> ref(int scene, int slot) const;
     // Autosave: writes the states changed since they were last written (live plug-ins that marked themselves dirty,
-    // slots taken down since) into `store`. The number written; the first failure stops it.
-    base::Result<int> saveDirty(const clap::StateStore& store);
+    // slots taken down since) into `store`. The number written; the first failure stops it. A live state taken while
+    // host edits were still queued for the audio thread is written and stays dirty, so the next autosave writes it
+    // again with them; `settle` (a user SAVE) saves it with them now (Instance::saveSettledState).
+    base::Result<int> saveDirty(const clap::StateStore& store, bool settle = false);
     // The engine's current scene and the queued one (−1 = none).
     void setScenes(int current, int queued);
     // The UI frame: instance pumps, the encoders' gesture timeouts, uninstalls the bridge's queue refused. (The
@@ -89,7 +104,7 @@ public:
     clap::RemoteControls* controls(int scene, int slot) noexcept;
     clap::PluginScreen* screen(int scene, int slot) noexcept;
     std::uint64_t generation(int scene, int slot) const noexcept; // bumps whenever the slot's live instance changes
-    // The slot's state: the live instance's (saved now) or the stored bytes.
+    // The slot's state: the live instance's (saved now, with the edits still queued) or the stored bytes.
     base::Result<std::vector<std::byte>> state(int scene, int slot);
     const std::string& lastError() const noexcept { return lastError_; }
 
@@ -110,11 +125,14 @@ private:
         bool stateUnsaved = false;        // `state` is newer than stateFile
         bool unmountWhenDown = false;
         adapters::PluginEffect* node = nullptr;
+        std::unique_ptr<clap::Instance> waiting; // replace(): the instance bringUp() takes instead of creating one
         std::unique_ptr<clap::RemoteControls> controls;
         std::unique_ptr<clap::PluginScreen> screen;
         std::uint64_t generation = 0;
     };
     static bool valid(int scene, int slot) noexcept;
+    base::Result<void> place(int scene, int slot, const std::string& path, const std::string& pluginId,
+                             std::span<const std::byte> state, const std::string& presetRef);
     bool wanted(int scene) const noexcept { return scene == current_ || scene == queued_; }
     void bringUp(int scene, int slot);
     void beginDown(int scene, int slot);

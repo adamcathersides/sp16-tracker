@@ -12,9 +12,10 @@
 Option values and knob values are parameters (`FxSlotView::options[i].key`, `columns[n]`) written through the ParamSource.
 
 Popup ids opened:
+- PLUGIN's PRESETS — no id: `ScreenHost::showList(pluginPresetsList(host, source))` over the slot's source (`fx.plugin`'s `presets`), the PLUGIN tracks' PRESETS list (gui/screens/plugin/PluginPresets.h: SAVE PRESET…, the user presets, the bundled ones or INIT; a load is one undo step).
 - `fx.select` — the SELECT FX grid of the slot shown (the popup reads `ScreenHost::current().id`: `track.fx2` → FX2, `mixer.busFx` → the bus page, else FX1); its choice is the domain's SelectFxType (FX-041).
 - an option's key (e.g. the effect's TYPE parameter) — the list over that enum parameter (v1 openSelector: title = its label, rows = its labels, current ✓).
 
 A PLUGIN slot's knobs are parameter keys too: `<slot>.plugin.c1` … `c6` (the plug-in's current page, slots 1–6) and `<slot>.plugin.mix`.
 
-Views read: `fx.plugin` (FxPluginView.h: per slot the plug-in's name, loaded, screen, editor, page; the open screen's pixels), `fx.slots` (FxView.h) and `fx.live` (FxLiveView: the metered slot's IN / OUT, telemetry and track triggers). `fx.slots` supplies per slot the effect id / name / icon, bypass, the six knob keys (the synced forms while the effect's SYNC is on), the option row (key, control, cell), the LO-FI bracket, the MIX hint, SYNC, the visual kind and the scene's FX mode.
+Views read: `fx.plugin` (FxPluginView.h: per slot the plug-in's name, loaded, screen, editor, page, its PRESETS source; the open screen's pixels), `fx.slots` (FxView.h) and `fx.live` (FxLiveView: the metered slot's IN / OUT, telemetry and track triggers). `fx.slots` supplies per slot the effect id / name / icon, bypass, the six knob keys (the synced forms while the effect's SYNC is on), the option row (key, control, cell), the LO-FI bracket, the MIX hint, SYNC, the visual kind and the scene's FX mode.

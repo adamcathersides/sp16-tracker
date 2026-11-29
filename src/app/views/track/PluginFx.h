@@ -5,14 +5,18 @@
 //                            slot's (asking for it starts the first scan)
 //   command fx.pluginSelect  a = FxSlot, b = scope, c = the index (−1 NONE) → domain::selectFxPlugin (one undo step)
 //   view "fx.plugin"         gui/screens/effects/FxPluginView.h: per slot of the selected track the plug-in's name,
-//                            loaded, screen, editor, page; the open EDITOR's pixels
+//                            loaded, screen, editor, page, its PRESETS source (app/PluginPresets over
+//                            PluginHost::presetFxSlot: the tracks' library); the open EDITOR's pixels
 //   commands fx.plugin.page / .editor / .touch / .selector (gui/screens/effects/Commands.md)
 //   keys "<slot>.plugin.c1" … "c6" a parameter layer: slots 1–6 of the live plug-in's current remote-control page
 //                            (RemoteControls): name, range, stepped, the plug-in's value text; a value set is the
 //                            encoder's turn of the difference (one gesture, ended after a pause), never a jump
 // The editor's screen is rendered by a frame hook while it is open, and closed there once no effect page shows it
-// (another screen, another scene, another track for an insert); one EDITOR is open at a time. Message thread.
+// (another screen, another scene, another track for an insert); one EDITOR is open at a time. A preset load replaces
+// the slot's instance: the EDITOR opens on the new one. Message thread.
 #pragma once
+
+#include "app/PluginPresets.h"
 
 #include "gui/core/ScreenHost.h"
 #include "gui/popups/FxSelectView.h"
@@ -21,6 +25,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -102,6 +107,7 @@ private:
     // fx.plugin
     gui::screens::FxPluginView view_;
     std::array<std::string, 4> names_, pages_;
+    std::array<std::unique_ptr<PresetSource>, 4> presets_; // per FxSlot, made with the host
     // The open EDITOR's image: a serial of its own, and the rectangles its last render changed.
     std::uint64_t imageSerial_ = 0;
     std::vector<gui::ImageRect> imageDirty_;

@@ -8,12 +8,15 @@
 // … "c6" (slot fx1, fx2, send, master) = slots 1–6 of the plug-in's current remote-control page, "<slot>.plugin.mix" =
 // MIX. SLOT MIX shows c1–c5 and MIX; EDITOR shows c1–c6 over the plug-in's screen.
 //
+// PRESETS (gui/screens/plugin/PluginPresets.h): each slot's source, which the panel's PRESETS lists.
+//
 // Commands (effects/Commands.md): fx.plugin.page (a = FxSlot, b = scope, c = ±pages), fx.plugin.editor (a = FxSlot,
 // b = scope, c = 1 open / 0 close), fx.plugin.touch (a = phase 0 down / 1 drag / 2 up, b / c = the screen's pixel),
 // fx.plugin.selector (a = 0 turn by b / 1 push, c = scope); fx.pluginSelect (popups/Commands.md).
 #pragma once
 
 #include "gui/render/DrawList.h"
+#include "gui/screens/plugin/PluginPresets.h"
 
 #include <array>
 #include <cstdint>
@@ -29,6 +32,8 @@ struct FxPluginSlotView
     bool editor = false;     // its EDITOR is open
     std::string_view page{}; // the encoders' page name ("" = none)
     int pageIndex = 0, pageCount = 0;
+    // PRESETS of the slot's plug-in: the tracks' library and popup (pluginPresetsList over it; null = no plug-in host).
+    PluginPresetsView presets{};
 };
 
 struct FxPluginView

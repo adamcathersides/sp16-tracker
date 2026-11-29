@@ -302,6 +302,11 @@ const gui::screens::FxPluginView* PluginFx::fillView()
     if (sh_.ctx.plugins == nullptr)
         return nullptr;
     const int scene = sh_.scene(), track = sh_.track();
+    auto* host = sh_.ctx.plugins;
+    for (int s = 0; s < 4; ++s) // PRESETS: each slot's source names the slot of the selection when it lists
+        if (presets_[static_cast<std::size_t>(s)] == nullptr)
+            presets_[static_cast<std::size_t>(s)] = std::make_unique<PresetSource>(
+                host->presets(), [this, host, s] { return host->presetFxSlot(sh_.scene(), s, sh_.track()); });
     std::uint32_t h = 2166136261u;
     view_.pixels = nullptr;
     view_.width = view_.height = view_.stride = 0;
@@ -311,6 +316,7 @@ const gui::screens::FxPluginView* PluginFx::fillView()
     {
         auto& v = view_.slots[static_cast<std::size_t>(s)];
         v = {};
+        v.presets.source = presets_[static_cast<std::size_t>(s)].get();
         const auto& fx = domain::fxSlotOf(sh_.project(), s, scene, track);
         if (fx.type != model::EffectType::Plugin || fx.plugin.id.empty())
             continue;
@@ -410,10 +416,19 @@ void PluginFx::frame(double now)
 {
     if (editor_.scene < 0)
         return;
-    if (! editorOpen()) // taken down (its scene left the window, unmounted): nothing to close
+    if (! editorOpen())
     {
-        editor_ = {};
-        return;
+        // A preset load put a new instance in the slot: its screen opens in the old one's place. Else the slot was
+        // taken down (its scene left the window, unmounted): nothing to close.
+        const auto l = live(editor_.slot, editor_.scene, editor_.track);
+        if (l.screen == nullptr || l.generation == editor_.generation || ! l.screen->available() || ! l.screen->open())
+        {
+            editor_ = {};
+            return;
+        }
+        editor_.generation = l.generation;
+        imageSerial_ += 2; // drawn and uploaded whole
+        imageDirty_.clear();
     }
     // Shown no more: no effect page on screen, or another scene or track selected (an insert's).
     const auto* host = sh_.ctx.host;

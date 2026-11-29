@@ -70,6 +70,31 @@ TEST_CASE("domain: a PLUGIN slot keeps its plug-in under another type; the state
     CHECK(fx.plugin.state == "sha256:bb");
     REQUIRE(bus.undo());
     CHECK(fx.plugin.state == "sha256:aa");
+    // A bundled preset: its state and its reference in one undo step; both come back on undo, both again on redo.
+    REQUIRE(domain::setFxPluginState(bus, 0, 0, 3, "sha256:cc", "plugin:warm", "LOAD PRESET"));
+    CHECK(fx.plugin.state == "sha256:cc");
+    CHECK(fx.plugin.preset == "plugin:warm");
+    CHECK_FALSE(domain::setFxPluginState(bus, 0, 0, 3, "sha256:cc", "plugin:warm")); // names both already
+    REQUIRE(domain::recordFxPluginState(bus, 0, 0, 3, "sha256:dd")); // autosave: the preset reference stays
+    CHECK(fx.plugin.preset == "plugin:warm");
+    REQUIRE(domain::setFxKnob(bus, 0, 0, 3, 5, 0.5));
+    REQUIRE(bus.undo()); // undoing a MIX turn keeps the plug-in's state and preset
+    CHECK(fx.plugin.state == "sha256:dd");
+    CHECK(fx.plugin.preset == "plugin:warm");
+    REQUIRE(bus.undo()); // the preset load
+    CHECK(fx.plugin.state == "sha256:aa");
+    CHECK(fx.plugin.preset.empty());
+    REQUIRE(bus.redo()); // what undo took: the preset's state as last recorded, and its reference
+    CHECK(fx.plugin.state == "sha256:dd");
+    CHECK(fx.plugin.preset == "plugin:warm");
+    REQUIRE(domain::setFxPluginState(bus, 0, 0, 3, "sha256:aa")); // a user preset or INIT: no reference
+    CHECK(fx.plugin.preset.empty());
+    // A new plug-in starts without a preset; the one the slot kept keeps its own.
+    REQUIRE(domain::setFxPluginState(bus, 0, 0, 3, "sha256:aa", "plugin:warm"));
+    REQUIRE(domain::selectFxPlugin(bus, 0, 0, 3, "org.example.verb", "Verb", ""));
+    CHECK(fx.plugin.preset.empty());
+    REQUIRE(bus.undo());
+    CHECK(fx.plugin.preset == "plugin:warm");
 
     // NONE: Off.
     REQUIRE(domain::selectFxPlugin(bus, 0, 0, 3, "", "", ""));
