@@ -2,7 +2,8 @@
 // #16's rule fix covered on v1: one clap_entry init per library whoever uses it, start / stop_processing on the audio
 // thread (a PLUGIN track's instrument retired, leaving its scene, or still installed when its engine goes), an active
 // plug-in's flush only on the audio thread, BYPASS and a detach ending the notes the plug-in holds, the transport's
-// time signature declared, and a plug-in whose start_processing fails: silent, its edits still delivered, logged once.
+// time signature declared, and a plug-in whose start_processing fails: silent, its edits still delivered, logged once,
+// never detached (nor deactivated by a restart) while the audio thread is inside its flush.
 #include "PluginTestUtil.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
@@ -19,9 +20,11 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using plugin::adapters::PluginInstrument;
@@ -454,5 +457,49 @@ TEST_CASE("clap rules: a plug-in that cannot start processing is silent, takes i
     CHECK(fx.delta(&P::starts) == 0);
     base::Log::instance().sync();
     CHECK(logLines(log, "cannot start processing") == 1);
+    fx.checkInTurn();
+}
+
+TEST_CASE("clap rules: a plug-in that cannot start is not detached while the audio thread is inside its flush",
+          "[plugin][clap-rules]")
+{
+    Fixture fx;
+    struct Restore
+    {
+        P& p;
+        ~Restore()
+        {
+            p.refuseStarts = false;
+            p.holdFlush = false;
+        }
+    } restore{fx.probe()};
+    fx->refuseStarts = true;
+    Node n;
+    REQUIRE(n.inst().setValue(kGain, 40.0));
+    n.block(); // refused: the edit arrives by a flush on the audio thread
+    REQUIRE(n.inst().startRefused());
+
+    // The next edit's flush is held inside the plug-in while the main thread detaches it and restarts it.
+    REQUIRE(n.inst().setValue(kGain, 50.0));
+    fx->holdFlush = true;
+    std::thread audio([&] { n.block(); });
+    for (int k = 0; k < 5000 && ! fx->inFlush; ++k)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    REQUIRE(fx->inFlush);
+    CHECK_FALSE(n.inst().detach()); // it lets go when the flush returns
+    n.inst().requestRestart();
+    n.inst().idle(0); // the restart waits for it too: no deactivate meanwhile
+    fx->holdFlush = false;
+    audio.join();
+    CHECK(n.inst().detach());
+    for (std::uint32_t t = 1; t < 4 && n.inst().restartPending(); ++t)
+        n.inst().idle(t);
+    CHECK_FALSE(n.inst().restartPending());
+    CHECK(n.inst().restarts() == 1);
+    double v = 0.0;
+    const auto* params = static_cast<const clap_plugin_params_t*>(n.inst().extension(CLAP_EXT_PARAMS));
+    REQUIRE(params->get_value(n.inst().plugin(), kGain, &v));
+    CHECK(v == 50.0);
+    CHECK(fx.delta(&P::starts) == 0);
     fx.checkInTurn();
 }

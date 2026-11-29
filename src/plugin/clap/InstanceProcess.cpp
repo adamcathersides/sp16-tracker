@@ -127,13 +127,8 @@ bool Instance::pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexc
 
 bool Instance::startProcessing() noexcept
 {
-    std::uint8_t s = Idle;
-    if (! audio_.compare_exchange_strong(s, Running, std::memory_order_acq_rel))
-        return false;
-    audioToken_.store(base::rt::threadToken(), std::memory_order_release);
     if (plugin_->start_processing != nullptr && ! plugin_->start_processing(plugin_))
     {
-        audio_.store(Idle, std::memory_order_release);
         startFailed_.store(true, std::memory_order_release); // not asked again until it is activated again
         return false;
     }
@@ -184,6 +179,11 @@ void Instance::stopProcessing() noexcept
     processing_.store(false, std::memory_order_release);
     voices_ = 0;
     noteEnded_ = false;
+    letGo();
+}
+
+void Instance::letGo() noexcept
+{
     std::uint8_t s = Running;
     if (! audio_.compare_exchange_strong(s, Idle, std::memory_order_acq_rel))
         audio_.store(Detached, std::memory_order_release); // a detach was requested meanwhile
@@ -255,6 +255,15 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
             events_.clear();
             return false;
         }
+        // Claimed (Idle → Running) for what runs now, start_processing or a flush, so the main thread cannot detach and
+        // deactivate it until this block lets go. A failed claim: the main thread detached it since this block began.
+        std::uint8_t s = Idle;
+        if (! audio_.compare_exchange_strong(s, Running, std::memory_order_acq_rel))
+        {
+            events_.clear();
+            return false;
+        }
+        audioToken_.store(base::rt::threadToken(), std::memory_order_release);
         if (startFailed_.load(std::memory_order_relaxed) || ! startProcessing())
         {
             // It cannot process: no notes, no audio; what was asked of it arrives by a flush on this thread.
@@ -263,6 +272,7 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
             events_.clear();
             held_ = 0;
             voices_ = 0;
+            letGo();
             return false;
         }
     }

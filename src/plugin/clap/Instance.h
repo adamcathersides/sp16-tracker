@@ -17,9 +17,11 @@
 //            params.flush on the audio thread (active, not processing); idle() logs it once.
 //
 // Detach     The block that lets go of the audio thread (restart, unmount) chokes the notes the plug-in holds, so a
-//            note whose note-off is dropped while it is detached is not left held after attach(). An instance
-//            destroyed or deactivated while still processing (installed in an engine that is torn down) is stopped
-//            by that call, the calling thread being its audio thread for it.
+//            note whose note-off is dropped while it is detached is not left held after attach(). A block that calls
+//            into a plug-in that is not processing (start_processing, or the flush of one that cannot start) holds the
+//            audio side for that call, so the main thread's detach waits for it. An instance destroyed or deactivated
+//            while still processing (installed in an engine that is torn down) is stopped by that call, the calling
+//            thread being its audio thread for it.
 //
 // Restart    request_restart (any thread), and the rescans that need it (audio ports, note ports, latency while
 //            active): idle() detaches the audio side (a lock-free handshake: the next render fades the block out
@@ -259,9 +261,10 @@ private:
     void pumpTimers(std::uint32_t nowMs);
     bool queueParam(OutputEvents::Param::Kind kind, clap_id id, double value) noexcept;
     // audio side
-    bool startProcessing() noexcept;
+    bool startProcessing() noexcept; // claimed (Running): start_processing; false = refused (startFailed_)
     void stopProcessing() noexcept;
-    void flushInstead() noexcept; // the edits and flush requests of a plug-in that cannot process
+    void letGo() noexcept;        // Running → Idle, or Detached when a detach was asked meanwhile
+    void flushInstead() noexcept; // claimed: the edits and flush requests of a plug-in that cannot process
     void sleepCheck(clap_process_status st, float peak, bool inputActive, std::uint32_t frames,
                     bool noteEnded) noexcept;
     bool pushNote_(const engine::notes::NoteEvent& e, NoteDialect d) noexcept;

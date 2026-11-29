@@ -3,8 +3,9 @@
 // CLAP's lifetime and thread rules (the fixture of PR #16's rule fix, rewritten here) and reports what it saw through
 // clap_fixture_probe() (FixtureProbe.h): a second init is refused as a library built before CLAP 1.2 may refuse it;
 // start / stop_processing and process() out of turn are counted and refused; every call is checked against the
-// host's thread-check; an active instance's flush off the audio thread is counted; the instrument's held keys are
-// tracked. The mono gain has a small org.sixteen.screen/2 (an FX slot's EDITOR) that counts what the host asks of it.
+// host's thread-check; an active instance's flush off the audio thread is counted (and can be held inside the plug-in
+// while a test acts on the host: a deactivate meanwhile is out of turn); the instrument's held keys are tracked. The
+// mono gain has a small org.sixteen.screen/2 (an FX slot's EDITOR) that counts what the host asks of it.
 #include "FixtureProbe.h"
 
 #include <clap/clap.h>
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <bitset>
 #include <cstring>
+#include <thread>
 
 namespace
 {
@@ -133,6 +135,10 @@ const clap_plugin_params_t params{
             ++probe.activeFlushes;
             if (self.threads != nullptr && ! self.threads->is_audio_thread(self.host))
                 ++probe.activeFlushesOffAudio;
+            probe.inFlush = true;
+            while (probe.holdFlush)
+                std::this_thread::yield();
+            probe.inFlush = false;
         }
         else
         {
@@ -284,8 +290,8 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
                     [](const clap_plugin_t* p)
                 {
                     expectMain(instance(p));
-                    if (! instance(p).active || instance(p).processing)
-                        ++probe.outOfTurn; // CLAP: [main-thread & active], after stop_processing
+                    if (! instance(p).active || instance(p).processing || probe.inFlush)
+                        ++probe.outOfTurn; // CLAP: [main-thread & active], after stop_processing, no audio call running
                     instance(p).active = false;
                 },
                 // CLAP: [audio-thread & active & !processing]; a call out of turn is refused.
