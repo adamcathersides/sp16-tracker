@@ -346,6 +346,23 @@ TEST_CASE("Render with plug-ins: the plug-ins as they are live now, not as last 
     CHECK(rig.bus.project().scenes[0].tracks[kSynth].plugin.state == copy->scenes[0].tracks[kSynth].plugin.state);
 }
 
+TEST_CASE("Render with plug-ins: a knob turn still queued for the audio thread is in the render")
+{
+    Rig rig;
+    rig.open(song("test.synth.clap", "", "test.stereo"));
+    REQUIRE(rig.host->fx().live(0, kMaster));
+    rd::Job job;
+    const auto level = [](const rd::Rendered& r) { return r.left.at(1000); };
+    auto before = std::make_unique<model::Project>(rig.bus.project());
+    const float saved = level(render(*before, job, rig.host->forRender(*before))); // gain 25 %
+    REQUIRE(saved > 0.01f);
+    // Turned, and RENDER AUDIO started before the audio thread ran a block: the turn is still queued.
+    REQUIRE(rig.host->fx().node(0, kMaster)->instance().setValue(kGain, 60.0));
+    auto copy = std::make_unique<model::Project>(rig.bus.project());
+    const float now = level(render(*copy, job, rig.host->forRender(*copy)));
+    CHECK(now == Catch::Approx(saved * 60.0f / 25.0f).epsilon(1e-4));
+}
+
 TEST_CASE("Render with plug-ins: its own instances run in offline mode, their main-thread work between blocks")
 {
     plugin::clap::DsoRegistry libraries;

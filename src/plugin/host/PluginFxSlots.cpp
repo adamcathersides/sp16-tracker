@@ -384,7 +384,7 @@ base::Result<std::vector<std::byte>> PluginFxSlots::stateNow(int scene, int slot
         return base::Result<std::vector<std::byte>>::failure("No plug-in in this FX slot");
     Slot& s = at(scene, slot);
     if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
-        if (auto st = s.node->instance().saveState(); st)
+        if (auto st = s.node->instance().saveSettledState(); st)
         {
             s.state = std::move(st.value());
             s.stateUnsaved = true;

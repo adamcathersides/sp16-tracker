@@ -388,7 +388,7 @@ base::Result<std::vector<std::byte>> PluginTracks::stateNow(int scene, int track
         return base::Result<std::vector<std::byte>>::failure("No plug-in on this track");
     Slot& s = at(scene, track);
     if (s.node != nullptr && s.phase == Phase::Live && s.node->instance().stateDirty())
-        if (auto st = s.node->instance().saveState(); st)
+        if (auto st = s.node->instance().saveSettledState(); st)
         {
             s.state = std::move(st.value());
             s.stateUnsaved = true;
