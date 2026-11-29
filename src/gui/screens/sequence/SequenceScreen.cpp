@@ -42,8 +42,9 @@ namespace
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
-constexpr RectF kTriggerType {16, 512, 472, 88}, kBar {504, 512, 488, 88}, kClear {1008, 512, 120, 88},
-    kQuantize {1144, 512, 120, 88};
+constexpr float kRowY = L::contentBottom - 96; // the button row: 88 tall, 8 above the content bottom (y 536)
+constexpr RectF kTriggerType {16, kRowY, 472, 88}, kBar {504, kRowY, 488, 88}, kClear {1008, kRowY, 120, 88},
+    kQuantize {1144, kRowY, 120, 88};
 constexpr std::string_view kTypes[] = {"FULL", "HALF", "PARAM"};
 constexpr std::string_view kBars[] = {"BAR1", "BAR2", "BAR3", "BAR4"};
 constexpr std::string_view kColumnIds[3] = {"seq.offset", "seq.retriggerCount", "seq.retriggerSpeed"};

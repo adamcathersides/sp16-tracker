@@ -14,6 +14,7 @@
 // Pure drawing from the engine's scale tables (core/util/scales); no allocation.
 #pragma once
 
+#include "gui/core/Layout.h"
 #include "gui/core/Widget.h"
 
 #include <cstdint>
@@ -45,7 +46,7 @@ struct PadMapModel
 class ScaleMap
 {
 public:
-    static constexpr RectF kPanel{224, 152, 304, 456};
+    static constexpr RectF kPanel{224, layout::contentTop, 304, layout::contentH};
     static constexpr float kX = 240, kY = 160, kCellW = 64, kCellH = 30, kGap = 4, kPitch = kCellH + 4;
     static constexpr int kColumns = 4;
     static void draw(DrawList&, const UiContext&, const ScaleMapModel&);
@@ -56,8 +57,8 @@ public:
 class PadMap
 {
 public:
-    static constexpr RectF kPanel{544, 152, 720, 448};
-    static constexpr float kCellW = 168, kCellH = 100, kGap = 16;
+    static constexpr RectF kPanel{544, layout::contentTop, 720, layout::contentH};
+    static constexpr float kCellW = 168, kGap = 16, kCellH = (kPanel.h - 3 * kGap) / 4; // 4 rows over the panel
     static void draw(DrawList&, const UiContext&, const PadMapModel&);
     static RectF cell(int pad) noexcept; // pad 0 bottom-left
     static int padAt(float x, float y) noexcept; // −1 outside
