@@ -407,6 +407,7 @@ int run(hal::PlatformSettings settings)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
         loop.setTouchHook([&gui, now](const hal::TouchEvent& t) { gui->touch(t, now()); });
         loop.setDrawHook([&gui, now](hal::RenderSurface& s) { return gui->frame(s, now()); });
+        gui->shell().setDspLoadSource([&audio] { return audio ? audio->takePeakLoad() : -1.0f; });
     }
 
     // Every control event from the loop (panel, keyboard map, the board's strip). The unit's POWER key (a platform with

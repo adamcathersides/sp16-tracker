@@ -74,6 +74,9 @@ public:
     // A physical keyboard (host preview): text goes to a text popup (UI-122); false when nothing consumed it.
     bool typeText(std::string_view utf8);
     bool textKey(TextKey);
+    // UTILITY › DSP USAGE: the audio device's DSP load peak since the previous call (1 = the whole period, -1 = no
+    // device or no period), asked once a second while the readout is shown. Unset = "--".
+    void setDspLoadSource(std::function<float()> source) { dspLoad_ = std::move(source); }
 
     // ScreenHost
     bool open(std::string_view id) override;
@@ -119,6 +122,7 @@ private:
     void enterScreen(double nowMs);
     void resolveStrip();
     void updateFrameModels(double nowMs);
+    bool dspShown() const; // ui.showDsp is ON
     void updateStripModel(double nowMs);
     std::string_view muteModeSummary();
     void turnEncoder(int n0, int detents, double nowMs);
@@ -174,6 +178,11 @@ private:
     FixedText<48> tab_{}, tabShown_{};
     FixedText<8> sceneText_{}, patternText_{};
     FixedText<40> muteModeText_{};
+    std::function<float()> dspLoad_;
+    bool dspShown_ = false; // the readout was on at the last frame (a new window starts when it turns on)
+    double dspSampledMs_ = -1e18;
+    float dspPeak_ = -1;
+    FixedText<8> dspText_{}; // "37%", the status row's readout
     std::array<std::array<char, 32>, layout::railCompactMax> railText_{};
     UiState::PadMuteView drawnPadMuteView_ = UiState::PadMuteView::None;
 

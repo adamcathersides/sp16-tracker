@@ -37,6 +37,8 @@ constexpr std::string_view kMenuTargets[] = {"trackSetting", "mixer", "arranger"
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
 constexpr int kMaxPopupDepth = 2; // UID-914 (a Message may stack above, errors only)
+constexpr double kDspIntervalMs = 1000; // DSP USAGE: one readout per second, the peak period load within it
+constexpr float kDspHigh = 0.8f;        // the readout turns `warn` at or above 80 % of the period (cracks at 100 %)
 
 // UI-102, UI-403: the screen an extension jump key opens; SHIFT gives the neighbouring fixed-area screen that has no
 // key of its own (SHIFT + ext.mixer = ARRANGER, SHIFT + ext.utility = TRACK SETTING). Empty = not a jump key.
@@ -380,9 +382,35 @@ std::string_view Shell::muteModeSummary()
     return muteModeText_.view();
 }
 
+bool Shell::dspShown() const
+{
+    return values_ != nullptr && values_->spec("ui.showDsp") != nullptr && values_->get("ui.showDsp", 0) >= 0.5f;
+}
+
 void Shell::updateFrameModels(double nowMs)
 {
     const auto& s = nav_.current();
+    // DSP USAGE: the audio callback's highest share of its period over the last second — how close the engine came to
+    // an xrun. "--" for the first second after it turns on (the device's peak window starts then) and without a device.
+    const bool showDsp = dspShown();
+    if (showDsp && ! dspShown_)
+    {
+        if (dspLoad_)
+            (void) dspLoad_(); // drop the peak gathered while the readout was off
+        dspSampledMs_ = nowMs;
+        dspPeak_ = -1;
+        dspText_.set("--");
+    }
+    else if (showDsp && nowMs - dspSampledMs_ >= kDspIntervalMs)
+    {
+        dspSampledMs_ = nowMs;
+        dspPeak_ = dspLoad_ ? dspLoad_() : -1.0f;
+        if (dspPeak_ >= 0)
+            dspText_.format("%d%%", static_cast<int>(std::lround(std::min(dspPeak_, 9.99f) * 100.0f)));
+        else
+            dspText_.set("--");
+    }
+    dspShown_ = showDsp;
     statusRow_.set({nav_.breadcrumb(),
                     state_.playing,
                     state_.recArmed || state_.samplerRec,
@@ -390,8 +418,8 @@ void Shell::updateFrameModels(double nowMs)
                     state_.midiOutAtMs,
                     state_.syncBadge,
                     state_.syncLost,
-                    {},
-                    false,
+                    showDsp ? dspText_.view() : std::string_view{},
+                    showDsp && dspPeak_ >= kDspHigh,
                     state_.padMuteView,
                     muteModeSummary()});
     drawnPadMuteView_ = state_.padMuteView;
@@ -603,6 +631,8 @@ bool Shell::dirty(double nowMs) const
     if (changedSinceFrame_ || nowMs - screenSinceMs_ < tk::motionSlowMs + 20 || strip_.dirty(nowMs) ||
         statusRow_.dirty(nowMs) || state_.padMuteView != drawnPadMuteView_)
         return true;
+    if (dspShown() != dspShown_ || (dspShown_ && nowMs - dspSampledMs_ >= kDspIntervalMs))
+        return true; // the DSP readout turned on or off, or is due
     if ((body_ && body_->dirty(nowMs)) || (meter_ && meter_->dirty(nowMs)) || (toast_ && ! toast_->closed))
         return true;
     for (const auto& p : stack_)
