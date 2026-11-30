@@ -6,7 +6,7 @@
 # controls and the strip arrive, the audio loop ran without xruns, POWER saved and handed the standby to the boot menu
 # (the receipt in BOOTMENU_STANDBY_READY, exit status 76; app/StandbyHandoff.h) and the app quit cleanly.
 # The shim emulates an X display, not the frame buffer: the app draws into an override-redirect window on an Xvfb
-# (installed in the container when missing) whose screen is saved as build/emu-smoke/screen.xwd before the quit.
+# whose screen is saved as build/emu-smoke/screen.xwd before the quit.
 #
 #   scripts/emu-smoke.sh <djs1000-emulator checkout> [seconds] [toolchain image]
 #   EMU_APP_ARGS="--audio_inputs=-1 …" adds arguments to the app's command line.
@@ -29,23 +29,42 @@ docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs
   arm-linux-gnueabi-gcc -O2 -fPIC -shared -nostdlib -DDJSDEV_SP16=1 -mfloat-abi=softfp -marm -o /out/libdjsdev.so \
     /emu/shim/djsdev.c "$L/libdl.so.2" "$L/libc.so.6" "$L/libpthread.so.0"
   mkdir -p /root/data /mnt/emmc /media/usb1 /tmp/bootmenu-power
-  command -v Xvfb >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends xvfb >/dev/null; }
+  command -v Xvfb >/dev/null || { echo "Rebuild the toolchain image with Xvfb for the emulator smoke test" >&2; exit 1; }
+  rm -f /out/screen.xwd /out/Xvfb_screen0
   Xvfb :77 -screen 0 800x480x24 -nolisten tcp -fbdir /out >/out/xvfb.log 2>&1 &
   for _ in $(seq 1 50); do [ -e /tmp/.X11-unix/X77 ] && break; sleep 0.1; done
   export DISPLAY=:77
   (
-    sleep 4
-    exec 3<>/dev/tcp/127.0.0.1/7310
+    # Wait until the app has received a panel frame before turning the selector.
+    for _ in $(seq 1 100); do
+      grep -q "/dev/subucom_spi0.1: reply #1" /out/run.log 2>/dev/null && { exec 3<>/dev/tcp/127.0.0.1/7310; } && break
+      sleep 0.1
+    done
     cat <&3 >/dev/null & # the link streams the lamps and the sound: a client that does not read is dropped
     for c in "enc 0 3" "tap 5 6" "pad 3 900 400" "pad 3 0 0" "touch 1 617 52" "touch 0 617 52" "strip 40" "strip 90" \
       "strip -1"; do printf "%s\n" "$c" >&3; sleep 1; done
     sleep 1; cp /out/Xvfb_screen0 /out/screen.xwd
-    printf "tap 5 4\n" >&3; sleep 2 # POWER (byte 5 bit 4, held 150 ms): the app saves, writes the receipt, quits
+    printf "tap 5 4\n" >&3 # POWER (byte 5 bit 4, held 150 ms): the app saves, writes the receipt, quits
   ) &
+  inputs=$!
   cd /tmp
-  qemu-arm -L $SYS -E LD_PRELOAD=/out/libdjsdev.so -E BOOTMENU_STANDBY_READY=/tmp/bootmenu-power/ready \
-    /w/build/unit-armel/src/app/freesp16 --run_seconds="$SECS" --log_level=debug $APP_ARGS >/out/run.log 2>&1 \
-    || echo "exit status $?" >>/out/run.log
+  app_status=0
+  qemu-arm -L "$SYS" -E LD_PRELOAD=/out/libdjsdev.so -E BOOTMENU_STANDBY_READY=/tmp/bootmenu-power/ready \
+    /w/build/unit-armel/src/app/freesp16 --run_seconds="$SECS" --power_key=high --display=x11 \
+    --log_level=debug $APP_ARGS >/out/run.log 2>&1 || app_status=$?
+  if [ "$app_status" -ne 76 ]; then
+    kill "$inputs" 2>/dev/null || true
+    echo "FreeSP exited with status $app_status (expected 76 for standby)" >&2
+    cat /out/run.log >&2
+    if [ "$app_status" -ne 0 ]; then exit "$app_status"; fi
+    exit 1
+  fi
+  if ! wait "$inputs"; then
+    echo "Smoke input sequence failed" >&2
+    cat /out/run.log >&2
+    exit 1
+  fi
+  echo "exit status $app_status" >>/out/run.log
   test -f /tmp/bootmenu-power/ready && echo "the standby receipt exists" >>/out/run.log
   rm -f /out/Xvfb_screen0'
 log="$out/run.log"
