@@ -54,6 +54,7 @@ public:
     base::Result<void> start(hal::AudioCallback& callback) override;
     void stop() override;
     hal::AudioStats stats() const noexcept override;
+    float takePeakLoad() noexcept override { return load_.takePeak(); }
     bool lost() const noexcept override { return lost_.load(std::memory_order_relaxed); }
     hal::AnalogLoop* analogLoop() noexcept override;
     std::string describe() const;
@@ -82,7 +83,7 @@ private:
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, lost_ {false};
     std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0};
-    std::atomic<std::uint32_t> loadPermille_ {0};
+    hal::LoadMeter load_;
     std::string note_;
 };
 } // namespace platform::imx6

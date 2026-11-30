@@ -8,6 +8,8 @@
 
 #include "base/Result.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -111,6 +113,34 @@ struct AudioStats
     float load = 0.0f;                    // fraction of the period spent in process()
 };
 
+// A period thread's DSP load: the share of the period spent in the callback, for the last period and the highest since
+// the reader last took it. A crack comes from the one period that ran over, not from the average, so the readout shows
+// the peak. One writer (the period thread), one reader for the peak (the message thread).
+class LoadMeter
+{
+public:
+    void record(std::int64_t spentNs, std::int64_t periodNs) noexcept // [rt] once per period
+    {
+        if (periodNs <= 0)
+            return;
+        const auto v = static_cast<std::uint32_t>(std::clamp<std::int64_t>(spentNs * 1000 / periodNs, 0, 10000));
+        last_.store(v, std::memory_order_relaxed);
+        if (v + 1 > peak_.load(std::memory_order_relaxed))
+            peak_.store(v + 1, std::memory_order_relaxed);
+    }
+    float last() const noexcept { return static_cast<float>(last_.load(std::memory_order_relaxed)) / 1000.0f; } // [any]
+    // The highest period load since the previous call (1 = the whole period), then a new window; -1 = no period ran.
+    float takePeak() noexcept // [message]
+    {
+        const std::uint32_t v = peak_.exchange(0, std::memory_order_relaxed);
+        return v == 0 ? -1.0f : static_cast<float>(v - 1) / 1000.0f;
+    }
+
+private:
+    std::atomic<std::uint32_t> last_ {0}; // permille
+    std::atomic<std::uint32_t> peak_ {0}; // permille + 1, 0 = none since the last take
+};
+
 class AudioDevice
 {
 public:
@@ -122,6 +152,8 @@ public:
     virtual base::Result<void> start(AudioCallback& callback) = 0;            // [message]
     virtual void stop() = 0;                                                  // [message] joins the period thread
     virtual AudioStats stats() const noexcept = 0;                            // [any]
+    // The DSP load peak since the previous call (LoadMeter::takePeak), -1 = unknown or no period. [message] one reader
+    virtual float takePeakLoad() noexcept { return -1.0f; }
     virtual bool lost() const noexcept = 0;                                   // [any] unplugged or fatal error
     virtual AnalogLoop* analogLoop() noexcept { return nullptr; }             // the unit's filter loop
 };
