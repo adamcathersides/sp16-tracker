@@ -155,10 +155,24 @@ TEST_CASE("presets: a FILE location is walked for the declared file type", "[plu
     ::setenv("FIXTURE_PRESET_DIR", t.path.c_str(), 1);
 
     Hosted h(plugintest::behaviourFixture(), "test.synth.clap");
+    auto& fx = plugintest::introspect(*h.inst);
+    fx.reset();
+    // A file of several plug-ins: only the presets that name this one (sp16plugins 8.1).
     auto idx = BundledPresets::index(h.reg, plugintest::behaviourFixture(), "test.synth.clap");
+    // The same presets from a file that holds this plug-in alone: also those that name none.
+    fx.onePlugin = true;
+    auto alone = BundledPresets::index(h.reg, plugintest::behaviourFixture(), "test.synth.clap");
+    fx.onePlugin = false;
     ::unsetenv("FIXTURE_PRESET_DIR");
     REQUIRE(idx);
-    CHECK(idx.value().presets().size() == 3); // Loud, Any, Deep
+    CHECK(idx.value().presets().size() == 1); // Loud
+    CHECK(idx.value().find("Any") == nullptr);
+    CHECK(idx.value().find("Deep") == nullptr);
+    REQUIRE(alone);
+    CHECK(alone.value().presets().size() == 3); // Loud, Any, Deep
+    CHECK(alone.value().find("Any") != nullptr);
+    CHECK(alone.value().find("Deep") != nullptr);
+    CHECK(alone.value().find("Other") == nullptr);
     const auto* loud = idx.value().find("Loud");
     REQUIRE(loud != nullptr);
     CHECK(loud->kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE);
@@ -166,7 +180,6 @@ TEST_CASE("presets: a FILE location is walked for the declared file type", "[plu
     CHECK(loud->creators == std::vector<std::string> {"fixture"});
     CHECK(idx.value().find("Other") == nullptr);
     CHECK(idx.value().find("Ignored") == nullptr);
-    CHECK(idx.value().find("Deep") != nullptr);
 
     REQUIRE(BundledPresets::load(*h.inst, *loud));
     CHECK(h.inst->value(1) == 1.75);
