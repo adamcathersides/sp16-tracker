@@ -89,9 +89,17 @@ void presetCard(DrawList& dl, const tk::Palette& p, const TextMeasure& m, const 
     float captionRight = right;
     if (! c.presetOrigin.empty() && ! c.presetNone)
         captionRight = badgeLeft(dl, p, m, right, r.y + 8, c.presetOrigin, p.text2, false) - 8;
-    dl.text(x, r.y + 21, Align::Left,
-            fitStyle(m, {TextStyleId::Label, TextStyleId::Caption}, c.presetCaption, captionRight - x), p.text2,
-            c.presetCaption);
+    // The caption stops before the badge: a long one drops its "PRESET · " (the target alone, "SH-1 TEMPLATE"), then
+    // is cut in the middle, in the smaller style.
+    std::string_view caption = c.presetCaption;
+    const float captionW = captionRight - x;
+    if (m && m(TextStyleId::Caption, caption) > captionW)
+        if (const auto dot = caption.find("\xC2\xB7 "); dot != std::string_view::npos)
+            caption.remove_prefix(dot + 3);
+    const auto captionStyle = fitStyle(m, {TextStyleId::Label, TextStyleId::Caption}, caption, captionW);
+    char captionBuf[160];
+    dl.text(x, r.y + 21, Align::Left, captionStyle, p.text2,
+            TrackTile::middleTruncate(caption, captionW, captionStyle, m, captionBuf, sizeof captionBuf));
     // The name, with the modified mark after it in warn.
     const float starW = c.presetModified ? 20.0f : 0.0f;
     char buf[160];
