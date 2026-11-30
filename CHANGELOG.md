@@ -3,6 +3,37 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.2.2] - 2026-11-30
+
+Projects saved by 0.2.2 open read-only in 0.2.1 and older, because SWING is now stored on its new scale.
+
+### Changed
+- **Louder like the stock unit, no more.** The amp envelope's VELOCITY follows the stock law: 127 is unity, lower
+  values only attenuate. 0.2.1 used the fader law, so the default 127 added 6 dB to every hit. A default project now
+  keeps the stock 6 dB of headroom, and two loud tracks no longer clip the main output.
+- **SWING runs from 0 to 75 %**, one per detent, as on the stock BPM/QUANTIZE screen. It was 0–50 in steps of 2.
+  The value is the delay of the odd steps in % of a step, so 50 sounds as before. Projects from older versions open
+  with their swing converted; stock projects keep swings above 50.
+- **Step keys enter a trigger on the press**, so a step set while the sequencer plays sounds in the same pass. A set
+  step is still cleared on the release, unless you held it and turned a knob to lock it. SEQUENCE's TRIGGER TYPE
+  (FULL, HALF, PARAM) now sets what the step keys enter, on every screen; it did nothing before. Holding an empty step
+  and turning a knob now sets a trigger too: choose PARAM for a step that carries only locks.
+- **Bigger text in the browsers, lists and menus:** body text is 20 px instead of 17 (12.5 px on the unit's panel).
+  The rows keep their height, so every list shows as many rows as before.
+
+### Fixed
+- **Analog filter:** ACTIVE switches the filter in and out again. The filter select line was inverted, so the filter
+  sat in the MAIN output while ACTIVE was off, which dulled the master, and dropped out when ACTIVE was turned on. In
+  MASTER mode, the unit now uses the board's own filter after the MAIN output, as the stock software does, instead of
+  the send/return loop. The send to the filter has the stock 6 dB pad back, so DRIVE no longer overdrives at every
+  setting.
+- **Scene BPM:** choosing any pattern of a scene that has a BPM sets the tempo to it, as the 1.6 addendum describes.
+  The tempo shows in BPM/QUANTIZE and is saved with the project. Before, it changed only on a scene change and a knob
+  turn threw it away.
+- **Pads that looked stuck after changing MUTE LED BRIGHTNESS:** at FAINT, a muted pad lit like a pad that another
+  track's solo silences. With a solo on (MUTE held + a pad), muting or unmuting the other pads then changed neither
+  their light nor their sound. Under a solo, a muted pad is now dark at every setting.
+
 ## [0.2.1] - 2026-11-29
 
 Needs [boot menu 1.3.0](https://github.com/freesp16/bootmenu/releases/tag/v1.3.0) or later for the POWER key and
