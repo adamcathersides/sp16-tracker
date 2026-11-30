@@ -1,7 +1,8 @@
-// The state of a plug-in without clap.state (plugin/clap/ParamsState.h): PR #16's params-v1 text, written byte for
-// byte as PR #16 wrote it and read as PR #16 read it (malformed refused, unknown ids skipped, values clamped); applied
-// by a main-thread flush before activation and as audio-thread edits while active; through the state store and the
-// PLUGIN tracks' autosave and remount.
+// The state of a plug-in without clap.state (plugin/clap/ParamsState.h): the params-v1 text of sp16plugins 7.2,
+// written with up to 17 significant digits and read as 7.2 asks (malformed refused, fractional, out-of-range, unknown
+// and read-only ids skipped, values clamped, a valid array with nothing to apply changing nothing; PR #16's own text
+// reads too); applied by a main-thread flush before activation and as audio-thread edits while active; through the
+// state store and the PLUGIN tracks' autosave and remount.
 #include "PluginTestUtil.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
@@ -70,37 +71,45 @@ struct TempDir
 };
 } // namespace
 
-TEST_CASE("params state: PR #16's params-v1 text, written as JUCE wrote it", "[plugin][state][params-v1]")
+TEST_CASE("params state: params-v1 text as JUCE wrote it, within 17 significant digits", "[plugin][state][params-v1]")
 {
     using plugin::clap::encodeParamsState;
     const std::vector<ParamValue> v = {{42, 25.0},     {1, 0.5},  {2, 0.1},          {3, 0.0},
                                        {4, -0.75},     {5, 0.8},  {6, -3.0},         {7, 9.5367431640625e-07},
-                                       {8, 2097152.0}, {9, -0.0}, {4294967295u, 1.0}};
+                                       {8, 2097152.0}, {9, -0.0}, {4294967294u, 1.0}};
     CHECK(encodeParamsState(v) ==
           "params-v1:[[42, 25.0], [1, 0.5], [2, 0.10000000000000001], [3, 0.0], [4, -0.75], [5, 0.80000000000000004], "
-          "[6, -3.0], [7, 9.5367431640625e-7], [8, 2.097152e6], [9, -0.0], [4294967295, 1.0]]");
-    // More of what JUCE 9.0.6 (PR #16's) writes, captured from juce::JSON::toString(values, true, 17).
+          "[6, -3.0], [7, 9.5367431640625e-7], [8, 2.097152e6], [9, -0.0], [4294967294, 1.0]]");
+    // More of JUCE 9.0.6's (PR #16's) spelling, captured from juce::JSON::toString(values, true, 17), kept where it has
+    // at most 17 significant digits and reads back as the same double (sp16plugins 7.2); %.17g where it does not.
     const std::vector<ParamValue> w = {{1, 123.456},  {2, 1e-6},     {3, 1e6},  {4, 3.14159265358979}, {5, -1e-300},
-                                       {6, 999999.5}, {7, 0.000123}, {8, 1e20}, {9, 7.0e-5},           {10, 65535.0}};
+                                       {6, 999999.5}, {7, 0.000123}, {8, 1e20}, {9, 7.0e-5},           {10, 65535.0},
+                                       {11, 1.2345678901234567e-5}};
     CHECK(encodeParamsState(w) ==
-          "params-v1:[[1, 123.45600000000000307], [2, 9.99999999999999955e-7], [3, 1.0e6], [4, 3.14159265358979001], "
-          "[5, -1.00000000000000003e-300], [6, 999999.5], [7, 0.000123], [8, 1.0e20], [9, 0.00007], [10, 65535.0]]");
-    CHECK(encodeParamsState({}) == "params-v1:[]");
-    const std::vector<ParamValue> odd = {{1, std::numeric_limits<double>::quiet_NaN()}, {2, 1.5}};
-    CHECK(encodeParamsState(odd) == "params-v1:[[2, 1.5]]"); // PR #16 wrote null, which it then refused
+          "params-v1:[[1, 123.456], [2, 9.9999999999999995e-07], [3, 1.0e6], [4, 3.14159265358979], [5, -1e-300], "
+          "[6, 999999.5], [7, 0.000123], [8, 1.0e20], [9, 0.00007], [10, 65535.0], [11, 1.2345678901234568e-05]]");
+    CHECK(encodeParamsState({}) == "params-v1:[]"); // no writable parameter
+    const std::vector<ParamValue> odd = {{1, std::numeric_limits<double>::quiet_NaN()},
+                                         {2, 1.5},
+                                         {3, std::numeric_limits<double>::infinity()}};
+    CHECK(encodeParamsState(odd) == "params-v1:[[2, 1.5]]"); // non-finite values left out (PR #16 wrote null)
 
-    // Every value reads back to the same double.
-    std::vector<ParamValue> back;
-    REQUIRE(plugin::clap::decodeParamsState(encodeParamsState(v), back));
-    REQUIRE(back.size() == v.size());
-    for (std::size_t k = 0; k < v.size(); ++k)
+    // Every value reads back to the same double, and is written again as the same text.
+    for (const auto* values : {&v, &w})
     {
-        CHECK(back[k].id == v[k].id);
-        CHECK(std::memcmp(&back[k].value, &v[k].value, sizeof(double)) == 0);
+        std::vector<ParamValue> back;
+        REQUIRE(plugin::clap::decodeParamsState(encodeParamsState(*values), back));
+        REQUIRE(back.size() == values->size());
+        for (std::size_t k = 0; k < values->size(); ++k)
+        {
+            CHECK(back[k].id == (*values)[k].id);
+            CHECK(std::memcmp(&back[k].value, &(*values)[k].value, sizeof(double)) == 0);
+        }
+        CHECK(encodeParamsState(back) == encodeParamsState(*values));
     }
 }
 
-TEST_CASE("params state: what is read, what is refused", "[plugin][state][params-v1]")
+TEST_CASE("params state: what is read, what is skipped, what is refused", "[plugin][state][params-v1]")
 {
     using plugin::clap::decodeParamsState;
     std::vector<ParamValue> out;
@@ -111,11 +120,45 @@ TEST_CASE("params state: what is read, what is refused", "[plugin][state][params
     CHECK((out[2].id == 9 && out[2].value == 100.0));
     REQUIRE(decodeParamsState("params-v1:[]", out));
     CHECK(out.empty());
+    // PR #16's (JUCE's) spelling reads the same.
+    REQUIRE(decodeParamsState("params-v1:[[42, 25.0], [2, 9.99999999999999955e-7]]", out));
+    REQUIRE(out.size() == 2);
+    CHECK((out[0].id == 42 && out[1].value == 1e-6));
+
+    // An id is named by its spelling: 1.0, 1e0, 10e-1 and -0 are ids; fractions and ids outside 0..4294967294 are
+    // skipped, in array order.
+    REQUIRE(decodeParamsState("params-v1:[[1.0,1],[1.5,2],[1e0,3],[10e-1,4],[15e-1,5],[2E+1,6],[-0,7],[-1,8],"
+                              "[4294967295,9],[4294967294,10],[1e400,11],[1e-400,12],[0.0e5,13]]",
+                              out));
+    std::vector<clap_id> ids;
+    std::vector<double> vals;
+    for (const auto& p : out)
+    {
+        ids.push_back(p.id);
+        vals.push_back(p.value);
+    }
+    CHECK(ids == std::vector<clap_id> {1, 1, 1, 20, 0, 4294967294u, 0});
+    CHECK(vals == std::vector<double> {1, 3, 4, 6, 7, 10, 13});
+
+    // A value beyond a double's range reads as an infinity (or zero), clamped by the host.
+    REQUIRE(decodeParamsState("params-v1:[[1, 1e999], [2, -1e999], [3, 1e-999], [4, 100000000000000000000000000000"
+                              "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                              "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                              "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+                              "000000000000000000000000000000000]]",
+                              out));
+    REQUIRE(out.size() == 4);
+    CHECK(out[0].value == std::numeric_limits<double>::infinity());
+    CHECK(out[1].value == -std::numeric_limits<double>::infinity());
+    CHECK(out[2].value == 0.0);
+    CHECK(out[3].value == std::numeric_limits<double>::infinity());
+
     for (const char* bad :
-         {"", "params-v1:", "params-v2:[[1, 1.0]]", "[[1, 1.0]]", "params-v1:[[1, null]]", "params-v1:[[1.5, 1.0]]",
-          "params-v1:[[1e2, 1.0]]", "params-v1:[[-1, 1.0]]", "params-v1:[[4294967296, 1.0]]",
-          "params-v1:[[1, 1.0, 2.0]]", "params-v1:[[1, 1.0]", "params-v1:[[1, 1.0]] x", "params-v1:[[1, 1e999]]",
-          "params-v1:[[1, \"1\"]]", "params-v1:[[1, true]]", "params-v1:[[1, +1]]", "params-v1:[[1, 1.0],]"})
+         {"", "params-v1:", "params-v2:[[1, 1.0]]", "[[1, 1.0]]", "params-v1:[[1, null]]", "params-v1:[[null, 1]]",
+          "params-v1:[[1, 1.0, 2.0]]", "params-v1:[[1]]", "params-v1:[[1, 1.0]", "params-v1:[[1, 1.0]] x",
+          "params-v1:[[1, \"1\"]]", "params-v1:[[1, true]]", "params-v1:[[1, +1]]", "params-v1:[[1, 1.0],]",
+          "params-v1:[[1, 01]]", "params-v1:[[1, 1.]]", "params-v1:[[1, .5]]", "params-v1:[[1, 1e]]",
+          "params-v1:[[1, NaN]]", "params-v1:[[1, Infinity]]", "params-v1:{}", "params-v1:[[1, 0x10]]"})
     {
         INFO(bad);
         CHECK_FALSE(decodeParamsState(bad, out));
@@ -152,10 +195,17 @@ TEST_CASE("params state: a plug-in without clap.state saves and loads its writab
         CHECK(pluginGain(*b) == 64.0);
         REQUIRE(b->loadState(bytes("params-v1:[[99, 1.0], [42, 1000]]")));
         CHECK(pluginGain(*b) == 100.0);
-        CHECK_FALSE(b->loadState(bytes("params-v1:[[99, 1.0]]"))); // nothing it has
-        CHECK_FALSE(b->loadState(bytes("params-v1:[]")));
+        REQUIRE(b->loadState(bytes("params-v1:[[42, -1e999]]"))); // beyond a double: clamped all the same
+        CHECK(pluginGain(*b) == 0.0);
+        REQUIRE(b->loadState(bytes("params-v1:[[42, 60], [42.0, 61]]"))); // in array order
+        CHECK(pluginGain(*b) == 61.0);
+        // sp16plugins 7.2: a valid array with no applicable id changes nothing (PR #16 refused it).
+        REQUIRE(b->loadState(bytes("params-v1:[[99, 1.0], [42.5, 3]]")));
+        REQUIRE(b->loadState(bytes("params-v1:[]")));
+        CHECK(pluginGain(*b) == 61.0);
         CHECK_FALSE(b->loadState(bytes("params-v1:[[42, null]]")));
-        CHECK(pluginGain(*b) == 100.0); // a refused state changes nothing
+        CHECK_FALSE(b->loadState(bytes("params-v1:[[42, 2], [42, \"x\"]]")));
+        CHECK(pluginGain(*b) == 61.0); // a refused state changes nothing, not even its valid pairs
         CHECK_FALSE(b->loadState(bytes("not a state")));
         CHECK(b->hostThreadViolations() == 0);
     }

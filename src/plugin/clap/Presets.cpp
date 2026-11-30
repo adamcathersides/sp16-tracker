@@ -20,6 +20,7 @@ struct Crawl
     std::vector<std::string> extensions; // declared file types ("" = any)
     std::vector<PresetEntry> presets;
     std::vector<std::string>* errors = nullptr;
+    bool unnamedOk = true; // a preset that names no plug-in is ours: the file holds this plug-in alone (8.1)
     // the preset being received
     PresetEntry current;
     bool open = false, forUs = true, anyId = false;
@@ -28,7 +29,7 @@ struct Crawl
 
     void finish()
     {
-        if (open && (forUs || ! anyId))
+        if (open && (forUs || (! anyId && unnamedOk)))
             presets.push_back(current);
         open = false;
     }
@@ -237,6 +238,10 @@ base::Result<BundledPresets> BundledPresets::index(DsoRegistry& registry, const 
         return R::failure(dso.error().message, dso.error().detail);
     BundledPresets out;
     registry.withFactoryLock([&] {
+        // sp16plugins 8.1: presets that name no plug-in are listed only from a file that holds a single plug-in.
+        const auto* plugins = dso.value()->pluginFactory();
+        const bool single = plugins != nullptr && plugins->get_plugin_count != nullptr &&
+                            plugins->get_plugin_count(plugins) == 1;
         const auto* f = static_cast<const clap_preset_discovery_factory_t*>(
             dso.value()->factory(CLAP_PRESET_DISCOVERY_FACTORY_ID));
         if (f == nullptr)
@@ -254,6 +259,7 @@ base::Result<BundledPresets> BundledPresets::index(DsoRegistry& registry, const 
             c.pluginId = pluginId;
             c.provider = d->id;
             c.errors = &out.errors;
+            c.unnamedOk = single;
             const auto ix = indexer(c);
             const auto* prov = f->create(f, &ix, d->id);
             if (prov == nullptr)

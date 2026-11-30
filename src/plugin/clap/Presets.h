@@ -3,7 +3,8 @@
 //
 // BundledPresets::index runs every preset-discovery provider of the binary: PLUGIN locations are asked for their
 // presets directly, FILE locations are walked for the file types the provider declared and each file is asked for
-// its presets. Only presets that name the plug-in (or name none) are kept. Loading goes through Instance::loadPreset.
+// its presets. Only presets that name the plug-in are kept, and those that name none when the binary holds this one
+// plug-in alone (sp16plugins 8.1). Loading goes through Instance::loadPreset.
 #pragma once
 
 #include "plugin/clap/DsoRegistry.h"

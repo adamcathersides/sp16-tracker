@@ -18,6 +18,9 @@ struct FixtureIntrospect
         midiBends {0}, expressions {0}, paramValues {0}, gestures {0};
     std::atomic<int> lastKey {-1}, lastNoteId {-2}, lastChannel {-1}, lastMidiStatus {0};
     std::atomic<int> lastOffKey {-2}, lastOffNoteId {-2}; // the last NOTE_OFF / NOTE_CHOKE
+    std::atomic<int> lastOffPort {-2}, lastOffChannel {-2};
+    std::atomic<int> lastNotePort {-1}; // the port of the last NOTE_ON or MIDI note on
+    std::atomic<int> unmatchedGestureEnds {0}; // a GESTURE_END without its BEGIN in the same activation
     std::atomic<int> paramMods {0};
     std::atomic<double> lastModAmount {0.0};
     std::atomic<std::uint32_t> lastParamTime {0};
@@ -37,16 +40,19 @@ struct FixtureIntrospect
     std::atomic<int> statusMode {0};             // 0 CONTINUE, 1 CONTINUE_IF_NOT_QUIET, 2 TAIL, 3 SLEEP
     std::atomic<bool> sendNoteEnd {true};        // NOTE_END after the release
     std::atomic<int> releaseFrames {128};        // the sound after a note off
+    std::atomic<bool> onePlugin {false};         // the factory lists test.synth.clap alone
 
     void reset() noexcept
     {
         for (auto* a : {&inits, &activates, &deactivates, &starts, &stops, &processes, &resets, &wrongThread, &noteOns,
                         &noteOffs, &chokes, &midiNoteOns, &midiNoteOffs, &midiCcs, &midiBends, &expressions,
-                        &paramValues, &gestures, &timerTicks, &mainThreadCallbacks, &statusMode})
+                        &paramValues, &gestures, &unmatchedGestureEnds, &timerTicks, &mainThreadCallbacks, &statusMode})
             a->store(0);
         lastKey = -1;
         lastNoteId = -2;
         lastOffKey = lastOffNoteId = -2;
+        lastOffPort = lastOffChannel = -2;
+        lastNotePort = -1;
         paramMods = 0;
         lastModAmount = 0.0;
         lastParamTime = 0;
@@ -65,5 +71,6 @@ struct FixtureIntrospect
         tail = 0;
         sendNoteEnd = true;
         releaseFrames = 128;
+        onePlugin = false;
     }
 };

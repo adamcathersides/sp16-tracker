@@ -61,6 +61,7 @@ base::Result<std::unique_ptr<Instance>> Instance::create(DsoRegistry& registry, 
     inst->hostInfo_ = host;
     inst->mainToken_ = base::rt::threadToken();
     inst->undelivered_.reserve(2 * inst->toAudio_.capacity()); // the queue plus one block's worth being processed
+    inst->gestures_.reserve(inst->toAudio_.capacity());
     initHost(inst->host_, *inst, inst->hostInfo_);
 
     const auto* factory = inst->dso_->pluginFactory();
@@ -249,23 +250,20 @@ void Instance::queryNotePorts()
             dialect_ = NoteDialect::Clap;
         return;
     }
-    const std::uint32_t n = notePortsExt_->count(plugin_, true);
-    for (std::uint32_t k = 0; k < n; ++k)
-    {
-        clap_note_port_info_t info {};
-        if (! notePortsExt_->get(plugin_, k, true, &info))
-            continue;
-        const std::uint32_t d = info.supported_dialects;
-        if ((d & (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI)) == 0)
-            continue;
-        notePort_ = static_cast<std::int16_t>(k);
-        const bool clapOk = (d & CLAP_NOTE_DIALECT_CLAP) != 0;
-        const bool midiOk = (d & CLAP_NOTE_DIALECT_MIDI) != 0;
-        dialect_ = clapOk && (info.preferred_dialect != CLAP_NOTE_DIALECT_MIDI || ! midiOk) ? NoteDialect::Clap
-                                                                                            : NoteDialect::Midi;
-        midiToo_ = midiOk;
-        return;
-    }
+    // sp16plugins 4.1: the first input port that supports the CLAP dialect gets CLAP events, whatever it prefers;
+    // failing that, the first that supports MIDI gets MIDI 1.0.
+    const std::uint32_t n = std::min<std::uint32_t>(notePortsExt_->count(plugin_, true), INT16_MAX);
+    for (const std::uint32_t dialect : {CLAP_NOTE_DIALECT_CLAP, CLAP_NOTE_DIALECT_MIDI})
+        for (std::uint32_t k = 0; k < n; ++k)
+        {
+            clap_note_port_info_t info {};
+            if (! notePortsExt_->get(plugin_, k, true, &info) || (info.supported_dialects & dialect) == 0)
+                continue;
+            notePort_ = static_cast<std::int16_t>(k);
+            dialect_ = dialect == CLAP_NOTE_DIALECT_CLAP ? NoteDialect::Clap : NoteDialect::Midi;
+            midiToo_ = (info.supported_dialects & CLAP_NOTE_DIALECT_MIDI) != 0;
+            return;
+        }
 }
 
 void Instance::queryLatency()
@@ -411,8 +409,11 @@ void Instance::advanceRestart()
         toAudio_.releaseOwnership();
         fromAudio_.releaseOwnership();
         fadeIn_ = true;
+        const std::uint64_t delivered = delivered_.load(std::memory_order_acquire); // what the last activation took
         if (auto r = activate(sr, maxFrames_); ! r)
             APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
+        else
+            resumeGestures(delivered);
     }
     restarting_ = false;
     ++restarts_;
@@ -445,6 +446,11 @@ void Instance::idle(std::uint32_t nowMs)
             queryLatency();
     }
     advanceRestart();
+    // request_flush (sp16plugins 6.7): an active plug-in is flushed by its next block (processRequested_), one that is
+    // not active here, on the main thread as CLAP allows only then.
+    if (flushRequested_.exchange(false, std::memory_order_acq_rel) && ! activated_ && paramsExt_ != nullptr &&
+        paramsExt_->flush != nullptr)
+        flushInactive(InputEvents {});
     pumpTimers(nowMs);
     if (startFailed_.load(std::memory_order_acquire) && ! startFailLogged_)
     {
@@ -465,6 +471,26 @@ void Instance::pumpTimers(std::uint32_t nowMs)
             continue;
         timers_[k].next = nowMs + t.period;
         timerExt_->on_timer(plugin_, t.id);
+    }
+}
+
+void Instance::flushInactive(const InputEvents& in)
+{
+    OutputEvents out;
+    paramsExt_->flush(plugin_, in.list(), out.list());
+    // The values the plug-in reports (an edit of its own, a dependent parameter): shown, and the state is unsaved.
+    bool any = false;
+    for (std::uint32_t k = 0; k < out.paramCount(); ++k)
+        if (const auto& p = out.param(k); p.kind == OutputEvents::Param::Value)
+            if (auto it = paramIndex_.find(p.id); it != paramIndex_.end())
+            {
+                values_[it->second] = p.value;
+                any = true;
+            }
+    if (any)
+    {
+        ++paramsSerial_;
+        dirty_.store(true, std::memory_order_release);
     }
 }
 
@@ -569,9 +595,8 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
         if (kind == OutputEvents::Param::Value && paramsExt_->flush != nullptr)
         {
             InputEvents in;
-            OutputEvents out;
             in.paramValue(0, id, v, p.cookie);
-            paramsExt_->flush(plugin_, in.list(), out.list());
+            flushInactive(in);
         }
         return true;
     }
@@ -593,9 +618,30 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
     return true;
 }
 
-bool Instance::beginEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::Begin, id, 0.0); }
+bool Instance::beginEdit(clap_id id) noexcept
+{
+    if (! queueParam(OutputEvents::Param::Begin, id, 0.0))
+        return false;
+    std::erase_if(gestures_, [id](const Queued& g) { return g.id == id; });
+    if (activated_ && gestures_.size() < gestures_.capacity())
+        gestures_.push_back({queued_, id, 0.0});
+    return true;
+}
+
 bool Instance::edit(clap_id id, double v) noexcept { return queueParam(OutputEvents::Param::Value, id, v); }
-bool Instance::endEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::End, id, 0.0); }
+
+bool Instance::endEdit(clap_id id) noexcept
+{
+    std::erase_if(gestures_, [id](const Queued& g) { return g.id == id; });
+    return queueParam(OutputEvents::Param::End, id, 0.0);
+}
+
+void Instance::resumeGestures(std::uint64_t delivered) noexcept
+{
+    for (auto& g : gestures_)
+        if (g.seq <= delivered && queueParam(OutputEvents::Param::Begin, g.id, 0.0))
+            g.seq = queued_;
+}
 
 bool Instance::canLoadPresets() const noexcept
 {
@@ -620,6 +666,7 @@ base::Result<void> Instance::loadPreset(std::uint32_t kind, const std::string& l
                                            location + " " + loadKey);
     refreshParams();
     dirty_.store(true, std::memory_order_release);
+    processRequested_.store(true, std::memory_order_release); // sp16plugins 11.5: a preset load wakes it
     return {};
 }
 
@@ -738,17 +785,15 @@ base::Result<void> Instance::loadState(std::span<const std::byte> bytes)
 base::Result<std::vector<std::byte>> Instance::saveParamsState()
 {
     using R = base::Result<std::vector<std::byte>>;
-    // Only a plug-in that can take the values back (flush) is given a params-v1 state, as in PR #16.
-    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+    // sp16plugins 7.2: a plug-in with clap.params but not clap.state (PR #16 asked for flush too, which CLAP requires).
+    if (paramsExt_ == nullptr)
         return R::failure("The plug-in cannot save its state", info_.id);
     drainFromAudio(); // the values it reported since the last UI frame
     std::vector<ParamValue> values;
     for (std::size_t k = 0; k < params_.size(); ++k)
         if (! params_[k].readOnly())
             values.push_back({params_[k].id, values_[k]}); // the cache: host edits not yet processed included
-    if (values.empty())
-        return R::failure("The plug-in cannot save its state", info_.id);
-    const std::string text = encodeParamsState(values);
+    const std::string text = encodeParamsState(values);    // `params-v1:[]` without a writable parameter
     const auto* b = reinterpret_cast<const std::byte*>(text.data());
     clearDirty();
     return std::vector<std::byte>(b, b + text.size());
@@ -760,14 +805,16 @@ base::Result<void> Instance::loadParamsState(std::span<const std::byte> bytes)
     std::vector<ParamValue> saved;
     if (! decodeParamsState({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, saved))
         return R::failure("The plug-in rejected the saved state", info_.id);
-    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+    if (paramsExt_ == nullptr || (! activated_ && paramsExt_->flush == nullptr))
         return R::failure("The plug-in cannot load a state", info_.id);
-    std::vector<ParamValue> apply; // the writable parameters it still has, clamped (PR #16; unknown ids are skipped)
+    // The writable parameters it still has, in the array's order, clamped (an infinity to the range's end); unknown
+    // and read-only ids are skipped. A valid array with none of them changes nothing (sp16plugins 7.2).
+    std::vector<ParamValue> apply;
     for (const auto& v : saved)
         if (const ParamInfo* p = param(v.id); p != nullptr && ! p->readOnly())
             apply.push_back({v.id, std::clamp(v.value, p->minValue, p->maxValue)});
     if (apply.empty())
-        return R::failure("The plug-in rejected the saved state", info_.id);
+        return {};
     if (! activated_)
     {
         // Not active: one main-thread flush, as CLAP allows (bringUp loads the state before activate()), in lists
