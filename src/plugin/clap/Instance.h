@@ -173,9 +173,10 @@ public:
     // match the parameter list.
     int adoptPluginValues(std::span<const double> before);
 
-    // The plug-in's clap.state; for a plug-in without it but with params.flush, its writable parameters as PR #16's
-    // params-v1 text (ParamsState.h), which loadState() applies: before activation by a main-thread flush, while
-    // active as edits to the audio thread. Clears the dirty flag unless host edits were still undelivered (State).
+    // The plug-in's clap.state; for a plug-in without it but with clap.params, its writable parameters as the
+    // params-v1 text of sp16plugins 7.2 (ParamsState.h), which loadState() applies in array order: before activation by
+    // a main-thread flush, while active as edits to the audio thread (one with no parameter it still has changes
+    // nothing). Clears the dirty flag unless host edits were still undelivered (State).
     base::Result<std::vector<std::byte>> saveState();
     // The state with every host edit queued so far in it (State): waits up to `waitMs` for the audio thread to
     // deliver the undelivered ones, else saves through a temporary inactive instance. Blocks the calling (main)

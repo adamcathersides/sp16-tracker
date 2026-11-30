@@ -760,17 +760,15 @@ base::Result<void> Instance::loadState(std::span<const std::byte> bytes)
 base::Result<std::vector<std::byte>> Instance::saveParamsState()
 {
     using R = base::Result<std::vector<std::byte>>;
-    // Only a plug-in that can take the values back (flush) is given a params-v1 state, as in PR #16.
-    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+    // sp16plugins 7.2: a plug-in with clap.params but not clap.state (PR #16 asked for flush too, which CLAP requires).
+    if (paramsExt_ == nullptr)
         return R::failure("The plug-in cannot save its state", info_.id);
     drainFromAudio(); // the values it reported since the last UI frame
     std::vector<ParamValue> values;
     for (std::size_t k = 0; k < params_.size(); ++k)
         if (! params_[k].readOnly())
             values.push_back({params_[k].id, values_[k]}); // the cache: host edits not yet processed included
-    if (values.empty())
-        return R::failure("The plug-in cannot save its state", info_.id);
-    const std::string text = encodeParamsState(values);
+    const std::string text = encodeParamsState(values);    // `params-v1:[]` without a writable parameter
     const auto* b = reinterpret_cast<const std::byte*>(text.data());
     clearDirty();
     return std::vector<std::byte>(b, b + text.size());
@@ -782,14 +780,16 @@ base::Result<void> Instance::loadParamsState(std::span<const std::byte> bytes)
     std::vector<ParamValue> saved;
     if (! decodeParamsState({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, saved))
         return R::failure("The plug-in rejected the saved state", info_.id);
-    if (paramsExt_ == nullptr || paramsExt_->flush == nullptr)
+    if (paramsExt_ == nullptr || (! activated_ && paramsExt_->flush == nullptr))
         return R::failure("The plug-in cannot load a state", info_.id);
-    std::vector<ParamValue> apply; // the writable parameters it still has, clamped (PR #16; unknown ids are skipped)
+    // The writable parameters it still has, in the array's order, clamped (an infinity to the range's end); unknown
+    // and read-only ids are skipped. A valid array with none of them changes nothing (sp16plugins 7.2).
+    std::vector<ParamValue> apply;
     for (const auto& v : saved)
         if (const ParamInfo* p = param(v.id); p != nullptr && ! p->readOnly())
             apply.push_back({v.id, std::clamp(v.value, p->minValue, p->maxValue)});
     if (apply.empty())
-        return R::failure("The plug-in rejected the saved state", info_.id);
+        return {};
     if (! activated_)
     {
         // Not active: one main-thread flush, as CLAP allows (bringUp loads the state before activate()), in lists
