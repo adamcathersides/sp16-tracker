@@ -124,6 +124,7 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Run on Linux with a Deckbench checkout and free Pro DJ Link UDP ports.
+Use Deckbench v0.7.0 for the documented scenario.
 The test uses silent audio and a temporary data directory. It checks tempo
 changes, master handoff, and transport phase in BPM, BEAT, and BAR modes.
 

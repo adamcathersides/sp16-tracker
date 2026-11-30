@@ -443,16 +443,14 @@ int run(hal::PlatformSettings settings)
             out += d.id + "  " + d.name + "\n";
         return out;
     });
-    console.add("midi", "the MIDI ports",
-                [&](std::string_view)
-                {
-                    auto report = midi ? midi->describe() : describeMidi(platform);
-                    const auto feed = engine->feed();
-                    char sync[80];
-                    std::snprintf(sync, sizeof sync, "External sync: %.2f bpm, %s\n", static_cast<double>(feed.syncBpm),
-                                  feed.syncLost ? "lost" : "available");
-                    return report + sync;
-                });
+    console.add("midi", "the MIDI ports", [&](std::string_view) {
+        auto report = midi ? midi->describe() : describeMidi(platform);
+        const auto feed = engine->feed();
+        char sync[80];
+        std::snprintf(sync, sizeof sync, "External sync: %.2f bpm, %s\n", static_cast<double>(feed.syncBpm),
+                      feed.syncLost ? "lost" : "available");
+        return report + sync;
+    });
     console.add("doc", "the open project", [&](std::string_view) {
         return document ? document->describe() : std::string("no document\n");
     });
@@ -475,25 +473,21 @@ int run(hal::PlatformSettings settings)
                       static_cast<unsigned long long>(st.patterns), static_cast<unsigned long long>(st.failed));
         return std::string(text);
     });
-    console.add("play", "start the transport",
-                [&](std::string_view)
-                {
-                    return engine->bridge().transport(engine::TransportCmd::Play) ? std::string("ok\n")
-                                                                                  : std::string("engine queue full\n");
-                });
-    console.add("link-phase", "the transport position and the received Pro DJ Link grid",
-                [&](std::string_view)
-                {
-                    const auto feed = engine->feed();
-                    const auto grid = engine->engine().midi().hub().grid();
-                    if (! grid.valid || feed.renderHeardNs == 0)
-                        return std::string("Link phase unavailable\n");
-                    char line[160];
-                    std::snprintf(line, sizeof line, "Link phase: %d %.6f %.6f\n", feed.playing ? 1 : 0, feed.ppq,
-                                  grid.beatInBar - 1 +
-                                      static_cast<double>(feed.renderHeardNs - grid.beatNs) * grid.bpm / 6.0e10);
-                    return std::string(line);
-                });
+    console.add("play", "start the transport", [&](std::string_view) {
+        return engine->bridge().transport(engine::TransportCmd::Play) ? std::string("ok\n")
+                                                                      : std::string("engine queue full\n");
+    });
+    console.add("link-phase", "the transport position and the received Pro DJ Link grid", [&](std::string_view) {
+        const auto feed = engine->feed();
+        const auto grid = engine->engine().midi().hub().grid();
+        if (! grid.valid || feed.renderHeardNs == 0)
+            return std::string("Link phase unavailable\n");
+        char line[160];
+        std::snprintf(line, sizeof line, "Link phase: %d %.6f %.6f\n", feed.playing ? 1 : 0, feed.ppq,
+                      grid.beatInBar - 1 +
+                          static_cast<double>(feed.renderHeardNs - grid.beatNs) * grid.bpm / 6.0e10);
+        return std::string(line);
+    });
     console.add("shot", "shot <file.ppm>: write the last GUI frame", [&](std::string_view file) {
         if (! gui)
             return std::string("no GUI\n");
