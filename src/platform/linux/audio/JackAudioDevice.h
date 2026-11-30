@@ -62,7 +62,7 @@ public:
     base::Result<void> start(hal::AudioCallback& callback) override;
     void stop() override;
     hal::AudioStats stats() const noexcept override;
-    float takePeakLoad() noexcept override { return load_.takePeak(); }
+    float takeLoad() noexcept override { return load_.take(); }
     bool lost() const noexcept override { return lost_.load(std::memory_order_relaxed); }
 
     // The server's current buffer size (follows the buffer-size callback).
