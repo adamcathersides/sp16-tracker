@@ -32,7 +32,8 @@
 //
 // Parameters The info list and a value cache (main thread). Host edits are queued to the audio thread as gesture
 //            begin / value / end events (frame 0 of the next block); the plug-in's own output events update the
-//            cache (no mirror instance). An instance that is not active is flushed on the main thread directly.
+//            cache (no mirror instance). An instance that is not active is flushed on the main thread directly, and
+//            so is its request_flush, by the next idle() (sp16plugins 6.7 / 10.3); its output values reach the cache.
 //            The engine's automation (automate()) is the plug-in's value while it plays and reaches the cache, but it
 //            is not an edit: the sequence plays it again, so it does not mark the state dirty. A save taken while it
 //            plays records the value it left, as a plug-in's own clap.state does (the host cannot tell those apart).
@@ -270,6 +271,7 @@ private:
     void drainFromAudio();
     void pumpTimers(std::uint32_t nowMs);
     bool queueParam(OutputEvents::Param::Kind kind, clap_id id, double value) noexcept;
+    void flushInactive(const InputEvents& in); // params.flush on the main thread (not active); its values cached
     void resumeGestures(std::uint64_t delivered) noexcept; // after a restart's activate (gestures_)
     // audio side
     bool startProcessing() noexcept; // claimed (Running): start_processing; false = refused (startFailed_)
@@ -326,6 +328,7 @@ private:
 
     // Cross-thread flags (host callbacks may come from any thread).
     std::atomic<bool> restartRequested_ {false}, callbackRequested_ {false}, processRequested_ {false};
+    std::atomic<bool> flushRequested_ {false}; // request_flush: an inactive instance is flushed by idle()
     std::atomic<bool> rescanParams_ {false}, rescanNotePorts_ {false}, latencyChanged_ {false},
         tailChanged_ {true}, dirty_ {false}, remoteChanged_ {false}, redraw_ {false}, presetLoaded_ {false};
     std::atomic<bool> pluginEdited_ = false; // the plug-in's output events changed a value (audio → main)

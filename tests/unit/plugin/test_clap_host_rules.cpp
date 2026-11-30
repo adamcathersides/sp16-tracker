@@ -309,6 +309,13 @@ TEST_CASE("clap rules: an active plug-in's flush is the audio thread's", "[plugi
         auto idle = make(reg, "test.instrument");
         REQUIRE(idle->setValue(kGain, 30.0));
         CHECK(fx.delta(&P::inactiveFlushes) == 1);
+        // Its own request_flush (sp16plugins 6.7 / 10.3): flushed by the next idle(), on the main thread, once.
+        fx.requestFlush();
+        CHECK(fx.delta(&P::inactiveFlushes) == 1);
+        idle->idle(0);
+        CHECK(fx.delta(&P::inactiveFlushes) == 2);
+        idle->idle(1);
+        CHECK(fx.delta(&P::inactiveFlushes) == 2);
     }
     Node n; // the newest instance: the one the fixture's request_flush asks for
     // Active and asleep (nothing started it): the plug-in's request is delivered by the next audio block.

@@ -446,6 +446,11 @@ void Instance::idle(std::uint32_t nowMs)
             queryLatency();
     }
     advanceRestart();
+    // request_flush (sp16plugins 6.7): an active plug-in is flushed by its next block (processRequested_), one that is
+    // not active here, on the main thread as CLAP allows only then.
+    if (flushRequested_.exchange(false, std::memory_order_acq_rel) && ! activated_ && paramsExt_ != nullptr &&
+        paramsExt_->flush != nullptr)
+        flushInactive(InputEvents {});
     pumpTimers(nowMs);
     if (startFailed_.load(std::memory_order_acquire) && ! startFailLogged_)
     {
@@ -466,6 +471,26 @@ void Instance::pumpTimers(std::uint32_t nowMs)
             continue;
         timers_[k].next = nowMs + t.period;
         timerExt_->on_timer(plugin_, t.id);
+    }
+}
+
+void Instance::flushInactive(const InputEvents& in)
+{
+    OutputEvents out;
+    paramsExt_->flush(plugin_, in.list(), out.list());
+    // The values the plug-in reports (an edit of its own, a dependent parameter): shown, and the state is unsaved.
+    bool any = false;
+    for (std::uint32_t k = 0; k < out.paramCount(); ++k)
+        if (const auto& p = out.param(k); p.kind == OutputEvents::Param::Value)
+            if (auto it = paramIndex_.find(p.id); it != paramIndex_.end())
+            {
+                values_[it->second] = p.value;
+                any = true;
+            }
+    if (any)
+    {
+        ++paramsSerial_;
+        dirty_.store(true, std::memory_order_release);
     }
 }
 
@@ -570,9 +595,8 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
         if (kind == OutputEvents::Param::Value && paramsExt_->flush != nullptr)
         {
             InputEvents in;
-            OutputEvents out;
             in.paramValue(0, id, v, p.cookie);
-            paramsExt_->flush(plugin_, in.list(), out.list());
+            flushInactive(in);
         }
         return true;
     }
