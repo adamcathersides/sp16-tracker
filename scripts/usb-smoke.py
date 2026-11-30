@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot FreeSP from an emulated SP-16 USB stick and check all 16 pads."""
+"""Boot FreeSP from an emulated USB stick and check all 16 pads."""
 
 import argparse
 import math
@@ -44,6 +44,25 @@ def identify(sound, channel):
     return closest
 
 
+def check_headphone_level(session, save_wav, out):
+    captures = []
+    for level in (256, 1023):
+        session.send(f"word 0x5c {level}")
+        session.pump(0.25)
+        main, phones = session.record_both(0.65, lambda: session.pad(0, hold=0.08))
+        save_wav(str(out / f"phones-{level}.wav"), phones)
+        # Use MAIN as a reference so a gain change on both outputs fails.
+        main_peak = max(map(abs, main), default=0.0)
+        phones_peak = max(map(abs, phones), default=0.0)
+        if main_peak <= 0.005 or phones_peak <= 0.0005:
+            raise RuntimeError(f"Missing MAIN or PHONES signal at headphone level {level}")
+        captures.append((main_peak, phones_peak))
+    (main_low, phones_low), (main_high, phones_high) = captures
+    if not 0.9 <= main_high / main_low <= 1.1 or phones_high / phones_low < 4:
+        raise RuntimeError("Headphone knob did not change PHONES independently of MAIN")
+    print("Headphone knob adjusts PHONES while MAIN stays steady", flush=True)
+
+
 def command(emu, script):
     code, output = emu.sh(script)
     if code:
@@ -69,7 +88,7 @@ def wait_for_project(emu, log, runner_log):
 def run(args, start, Session, save_wav, data):
     port = 7300 + args.slot
     os.environ.update(DJS_SLOT=str(args.slot), DJS_PORT=str(port))
-    emu = start.Emulator(None, port, unit="sp16")
+    emu = start.Emulator(None, port, unit=args.unit)
     emu.manage_bench = False
     q = shlex.quote
     # Reserve a new home. Never replace the contents of an existing slot.
@@ -107,7 +126,8 @@ printf 'default=freesp16\\ntimeout=1\\nssh=0\\n' > {stick}/bootmenu.conf
         wait_for_project(emu, log, runner_log)
         session = Session(port=port)
         try:
-            session.out(0)
+            if args.unit == "sp16":
+                session.out(0)
             for pad, expected in enumerate(FREQUENCIES):
                 sound = session.record(0.65, lambda: session.pad(pad, hold=0.08))
                 save_wav(str(args.out / f"pad-{pad + 1}.wav"), sound)
@@ -115,6 +135,8 @@ printf 'default=freesp16\\ntimeout=1\\nssh=0\\n' > {stick}/bootmenu.conf
                 if actual != (expected, expected):
                     raise RuntimeError(f"Pad {pad + 1}: expected {expected} Hz on both channels, got {actual}")
                 print(f"Pad {pad + 1}: {expected} Hz on MAIN L/R", flush=True)
+            if args.unit == "djs1000":
+                check_headphone_level(session, save_wav, args.out)
         finally:
             session.close()
     finally:
@@ -134,6 +156,7 @@ def main():
     parser.add_argument("bootmenu", type=Path)
     parser.add_argument("binary", type=Path, help="FreeSP ARM executable")
     parser.add_argument("fixture", type=Path, help="Native usb-smoke-project executable")
+    parser.add_argument("--unit", choices=("sp16", "djs1000"), default="sp16")
     parser.add_argument("--slot", type=int, required=True, help="A new emulator slot")
     parser.add_argument("--out", type=Path, required=True, help="A new results directory")
     args = parser.parse_args()
