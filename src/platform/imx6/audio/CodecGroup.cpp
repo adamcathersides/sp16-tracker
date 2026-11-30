@@ -330,7 +330,7 @@ void CodecGroup::run() noexcept
         }
         if (send_)
         {
-            io::packS24(buffers_.output(io::kSendFirst), buffers_.output(io::kSendFirst + 1), frames, 1.0f,
+            io::packS24(buffers_.output(io::kSendFirst), buffers_.output(io::kSendFirst + 1), frames, options_.sendGain,
                         sendBytes_.data());
             writeAux(*send_, sendBytes_.data());
         }

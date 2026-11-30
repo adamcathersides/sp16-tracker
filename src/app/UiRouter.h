@@ -92,7 +92,7 @@ public:
     // Keys outside the catalogue an area serves, asked after the catalogue and before the UTILITY settings (GuiHost
     // chains values()). Two ways to register, both must outlive the router:
     //   addValues(prefix, source)  every key starting with `prefix` (e.g. "afs."), longest prefix first;
-    //   addValues(source)          the keys the layer's spec() knows (FX knobs and options, seq.triggerType, browse.*),
+    //   addValues(source)          the keys the layer's spec() knows (FX knobs and options, browse.*),
     //                              asked in registration order after the prefix layers.
     void addValues(std::string_view prefix, gui::ParamSource* source);
     void addValues(gui::ParamSource* layer) { values_.owned.push_back(layer); }

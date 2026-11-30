@@ -48,8 +48,8 @@ std::size_t at(int i) noexcept { return static_cast<std::size_t>(i); }
 // ORDER are the model's analog filter send of the current scene (domain::frame::afsOf; the engine reads them from the
 // scene images: engine::scene::afsConfigOf). DRIVE and HP CUTOFF follow the panel's pots (kept for the session, as on
 // the reference: the pots are the values): DRIVE goes to the engine, HP CUTOFF to the board's DAC. afs.ping asks the
-// engine to measure the loop; afs.latency is its last result. frame(): the board's filter select (the filter in while
-// the loop runs), its limiter (on, as the stock firmware sets it at start) and the HP CUTOFF CV; on a computer, the
+// engine to measure the loop; afs.latency is its last result. frame(): the board's filter select (the filter in the
+// MAIN line for MASTER with ACTIVE, else on the send / return loop), its limiter (on, as the stock firmware sets it at start) and the HP CUTOFF CV; on a computer, the
 // interface pairs of AFS SEND / AFS RETURN (UTILITY › OUTPUT CHANNEL MAP).
 class AfsValues final : public gui::ParamSource
 {
@@ -145,7 +145,7 @@ public:
                 board->setLimiter(true);
                 limiterSet_ = true;
             }
-            board->setRouting(feed.afsLooping);
+            board->setRouting(feed.afsOnMain);
             board->setHighpassCv(static_cast<std::uint16_t>(std::lround(get("afs.hpCutoff", 0))));
         }
         else if (c_.settings != nullptr)

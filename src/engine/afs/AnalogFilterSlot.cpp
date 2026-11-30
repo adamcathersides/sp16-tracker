@@ -192,9 +192,10 @@ AnalogFilterSlot::AnalogFilterSlot() noexcept
     std::fill(std::begin(dipGain_), std::end(dipGain_), 1.0f);
 }
 
-void AnalogFilterSlot::prepare(double sampleRate) noexcept
+void AnalogFilterSlot::prepare(double sampleRate, bool boardMaster) noexcept
 {
     const double fs = sampleRate > 0.0 ? sampleRate : 44100.0;
+    boardMaster_ = boardMaster;
     loop_.prepare();
     overHoldSamples_ = static_cast<int>(0.5 * fs + 0.5);
     cur_ = target_ = wanted(); // no dip across a prepare
@@ -245,7 +246,7 @@ AnalogFilterSlot::Point AnalogFilterSlot::wanted() const noexcept
         p.track = config_.track;
     }
     p.active = config_.active;
-    p.loop = sendPort_ && returnPort_;
+    p.loop = sendPort_ && returnPort_ && ! (boardMaster_ && p.route == Route::Master);
     return p;
 }
 
