@@ -109,21 +109,6 @@ The hardware build runs in a Docker cross toolchain (`toolchain/Dockerfile`: GCC
 checks that the binary needs nothing newer than glibc 2.13. CI (`.github/workflows/ci.yml`) runs the layer and lint
 checks (`tools/lint/`), the desktop and headless builds with their tests and the boot smoke check.
 
-### Test Pro DJ Link with Deckbench
-
-Build FreeSP for Linux and run this from a Linux shell with a
-[Deckbench](https://github.com/commit-collective/deckbench) checkout.
-
-```bash
-python3 scripts/pdjl-smoke.py ../deckbench build/linux-gcc/src/app/freesp16 --display=none
-```
-
-The test starts two simulated CDJs on loopback and checks the master and tempo
-reported by the running FreeSP app after a tempo change and a master handoff.
-It also starts the transport off the master's beat and bar to distinguish BPM,
-BEAT, and BAR sync. Run it with the Pro DJ Link UDP ports available. The app uses a temporary data
-directory and silent audio.
-
 ### Desktop settings
 
 Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, environment variables with the `FREESP16_`

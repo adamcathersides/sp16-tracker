@@ -120,7 +120,16 @@ def expect_phase(app, log, mode):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Run on Linux with a Deckbench checkout and free Pro DJ Link UDP ports.
+The test uses silent audio and a temporary data directory. It checks tempo
+changes, master handoff, and transport phase in BPM, BEAT, and BAR modes.
+
+Example:
+  python3 scripts/pdjl-smoke.py ../deckbench build/linux-gcc/src/app/freesp16 --display=none""",
+    )
     parser.add_argument("deckbench", type=Path, help="Deckbench checkout")
     parser.add_argument("app", nargs=argparse.REMAINDER, help="FreeSP binary or launch command")
     args = parser.parse_args()
