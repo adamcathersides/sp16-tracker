@@ -69,7 +69,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     slots_.attach(&sources_, &fx_, &mixer_);
     outputs_.prepare(fs);
     outputs_.setTopology(config.topology);
-    afs_.prepare(fs);
+    afs_.prepare(fs, config.topology.analogLoop);
     sampling_.prepare(fs);
     midi_.prepare(fs);
     framesOut_ = 0;
@@ -402,6 +402,7 @@ void Engine::publishFeed() noexcept
     feedAcc_.afsPings = afs_.pingCount();
     feedAcc_.afsLoop = afs_.loopAvailable();
     feedAcc_.afsLooping = afs_.looping();
+    feedAcc_.afsOnMain = afs_.filterOnMain();
     fx_.publish(feedAcc_.fx);
     feedAcc_.syncSource = static_cast<std::uint8_t>(midi_.syncSource());
     feedAcc_.syncBpm = midi_.syncTempo();

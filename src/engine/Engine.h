@@ -138,6 +138,7 @@ struct UiFeed
     std::uint32_t afsPings = 0;             // measurements finished so far
     bool afsLoop = false;                   // the send and the return ports are there (else the filter passes through)
     bool afsLooping = false;                // ACTIVE and the loop in use
+    bool afsOnMain = false;                 // the unit's MASTER with ACTIVE: the board's filter in the MAIN line
     fxbank::FxMeterFeed fx {};              // the metered FX slot's peaks and telemetry (the effect panel's visual)
     std::uint8_t syncSource = 0;            // midi_rt::SyncSource
     float syncBpm = 0.0f;                   // the followed tempo shown (0 = INTERNAL, or none yet)

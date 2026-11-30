@@ -1,8 +1,9 @@
 // The analog filter board's digital controls as hal::AnalogLoop (ported from v1 platform/imx6/panel/AnalogBoard;
 // kernel GPL sources gpiodrv / dac_spi and the sp16-emulator's hardware_stub.c):
 //
-//   filter select  GPIO5_IO05 "SEL_xDSF/THRU" (line (5 − 1)·32 + 5 of /dev/gpiodrv: seek, write one byte; never
-//                  read(): the driver turns the line into an input). Active low: 0 = the filter in the loop.
+//   filter select  GPIO5_IO05 "SEL_xTHRU/DSF" (line (5 − 1)·32 + 5 of /dev/gpiodrv: seek, write one byte; never
+//                  read(): the driver turns the line into an input). 1 = the filter in the MAIN line (the stock app
+//                  follows ACTIVE on MASTER: sp16-emulator HW-46), 0 = THRU (the filter on the send / return loop).
 //   limiter        GPIO5_IO06 "LMT_xOFF/ON" (line 134).
 //   HP CUTOFF      the 12-bit DAC (DAC7811 type) on /dev/dac_spi4.0: two bytes little-endian, code 4…3276.
 //
@@ -31,7 +32,7 @@ public:
     Imx6AnalogLoop(const Imx6AnalogLoop&) = delete;
     Imx6AnalogLoop& operator= (const Imx6AnalogLoop&) = delete;
 
-    void setRouting(bool viaFilter) override;
+    void setRouting(bool filterOnMain) override;
     void setLimiter(bool on) override;
     // `value12bit`: the afs.hpCutoff value 0…1023 scaled by the caller, or a raw code; values above 1023 are taken as
     // DAC codes, the others go through the board's law (CodecMap.h hpCutoffDacCode).

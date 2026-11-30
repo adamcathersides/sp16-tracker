@@ -14,6 +14,9 @@
 // is the return (engine inputs kInReturnL/R, one block late like every engine input). On the unit FilterSend is the
 // second AK4452's send & return PCM (hw:ak4452audio,1) through the DSF board; on a computer the interface pairs
 // AFS SEND / AFS RETURN. Without both ports the slot passes the driven signal through (no filter to send to; no digital model).
+// On the unit (prepare's boardMaster) MASTER is the board's own insert after the MAIN DAC (service manual AUDIO TEST
+// MODE3; the stock app writes nothing to the send then): the slot only drives the master, the app switches the board's
+// filter select (filterOnMain) and the send / return loop serves the track points.
 // ACTIVE off bypasses every stage, except the DRIVE gain, which stays on the master output as on the reference (F107;
 // unity at DRIVE 0, so bit-transparent there).
 //
@@ -115,7 +118,9 @@ public:
     AnalogFilterSlot() noexcept;
 
     // ---- message thread ----
-    void prepare(double sampleRate) noexcept; // the configuration settles at once, the drive at its target
+    // The configuration settles at once, the drive at its target. boardMaster: MASTER is the board's insert after the
+    // MAIN DAC, not the send / return loop.
+    void prepare(double sampleRate, bool boardMaster = false) noexcept;
     // Lock-free reads (any thread).
     float overLevel() const noexcept { return overLevel_.load(std::memory_order_relaxed); } // the drive out's held peak
     bool over() const noexcept { return overLevel() >= kOverThreshold; }                      // the OVER lamp
@@ -144,6 +149,7 @@ public:
     int track() const noexcept { return cur_.track; } // −1 on Master
     bool active() const noexcept { return cur_.active; }
     bool looping() const noexcept { return cur_.active && cur_.loop; } // the loop is in use (else the signal passes)
+    bool filterOnMain() const noexcept { return boardMaster_ && cur_.active && cur_.route == Route::Master; }
     bool dipping() const noexcept { return phase_ != Dip::None; }
     float dipGain() const noexcept { return static_cast<float>(count_) * (1.0f / kDipSamples); }
     ExternalLoop& loop() noexcept { return loop_; }
@@ -185,7 +191,7 @@ private:
     ExternalLoop loop_;
     std::array<TrackHook, kTracks> hooks_ {};
     AfsConfig config_ {};
-    bool sendPort_ = false, returnPort_ = false;
+    bool sendPort_ = false, returnPort_ = false, boardMaster_ = false;
     std::atomic<bool> loopSeen_ {false};
 
     Point cur_ {}, target_ {};
