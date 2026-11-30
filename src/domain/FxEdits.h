@@ -50,6 +50,12 @@ const model::EffectSlot& fxSlotOf(const model::Project&, int slot, int scene, in
 // The slot kind may hold this type (Off always).
 bool fxTypeAllowed(int slot, model::EffectType) noexcept;
 
+// The slot kind's defaults of `type` (FX-092) into the slot's knobs and options (its type, plug-in and memory stay).
+void applyFxDefaults(model::EffectSlot&, model::EffectType, int slot);
+// `next` in place of the slot as one undo step labelled `label` (a literal); false when unchanged. The slot's plug-in
+// reference is kept as it is (SetEffectSlot's rule for edits that are not about it).
+bool commitFxSlot(edit::CommandBus&, int slot, int scene, int track, model::EffectSlot next, std::string_view label);
+
 // The pure rewrite selectFxType applies.
 model::EffectSlot withFxType(const model::EffectSlot&, model::EffectType, int slot, int track);
 

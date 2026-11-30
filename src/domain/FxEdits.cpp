@@ -55,6 +55,7 @@ model::EffectSettings settingsOf(const model::EffectSlot& s)
     e.params = s.params;
     e.sync = s.sync;
     e.lookAhead = s.lookAhead;
+    e.preset = s.preset;
     return e;
 }
 
@@ -129,6 +130,20 @@ private:
     std::string id_;
 };
 
+} // namespace
+
+void applyFxDefaults(model::EffectSlot& s, model::EffectType type, int slot)
+{
+    applyDefaults(s, type, fxSlotBit(slot));
+}
+
+bool commitFxSlot(edit::CommandBus& bus, int slot, int scene, int track, model::EffectSlot next, std::string_view label)
+{
+    return commit(bus, slot, scene, track, std::move(next), label, edit::Coalesce::No);
+}
+
+namespace
+{
 double tempoOf(const model::Project& p, int scene) noexcept
 {
     const auto& s = p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))];
@@ -169,6 +184,7 @@ model::EffectSlot withFxType(const model::EffectSlot& now, model::EffectType typ
             mem.push_back(settingsOf(s));
     }
     auto it = std::find_if(mem.begin(), mem.end(), [&](const auto& e) { return e.type == type; });
+    s.preset = {}; // the new type's own preset comes back with its settings, else none
     if (type == model::EffectType::Off)
     {
         s.params.fill(0.0); // FX-091
@@ -182,6 +198,7 @@ model::EffectSlot withFxType(const model::EffectSlot& now, model::EffectType typ
         s.params = it->params;
         s.sync = it->sync;
         s.lookAhead = it->lookAhead;
+        s.preset = it->preset;
         mem.erase(it);
     }
     else

@@ -185,9 +185,9 @@ TEST_CASE("plugin presets: USER A to Z, then FACTORY; INIT when the plug-in has 
     REQUIRE(page.source().save(token, "alpha", false, why) == Saved::Done);
     items = listOf(page.source(), token);
     REQUIRE(items.size() == 5);
-    CHECK(items[0].name == "Zed"); // byte order, as PR #16 listed them
+    CHECK(items[0].name == "alpha"); // A to Z, ASCII case ignored (presets::PresetFiles::names)
     CHECK(items[0].kind == Kind::User);
-    CHECK(items[1].name == "alpha");
+    CHECK(items[1].name == "Zed");
     CHECK(items[2].name == "Init");
     CHECK(items[2].kind == Kind::Factory);
 
