@@ -5,6 +5,7 @@
 // presets that name no plug-in (8.1) in test_presets; test_sp16plugins_conformance runs the kit's conformance plug-in
 // through the whole host.
 #include "PluginTestUtil.h"
+#include "plugin/adapters/PluginInstrument.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -111,4 +112,53 @@ TEST_CASE("sp16plugins 4.4 / 4.5: a note that names no id is -1; wildcards are -
     rig.block({plugintest::note(NK::On, 0, 64, 100, 9), plugintest::note(NK::Choke, 1, 64, 0, engine::notes::kNoNote)});
     CHECK(fx.chokes == 1);
     CHECK((fx.lastOffPort == -1 && fx.lastOffChannel == -1 && fx.lastOffKey == -1 && fx.lastOffNoteId == -1));
+}
+
+TEST_CASE("sp16plugins 4.5: the first STOP releases every note, the second chokes them",
+          "[plugin][sp16plugins][notes]")
+{
+    DsoRegistry reg;
+    AudioThread audio;
+    auto r = Instance::create(reg, plugintest::behaviourFixture(), "test.synth.clap", Role::Instrument);
+    REQUIRE(r);
+    auto& fx = plugintest::introspect(*r.value());
+    fx.reset();
+    fx.releaseFrames = 6400; // a long release: the plug-in keeps processing between the two STOPs
+    REQUIRE(r.value()->activate(44100.0));
+    auto* node = new plugin::adapters::PluginInstrument(std::move(r.value()));
+    engine::BlockContext ctx {};
+    Block out;
+    const auto block = [&](std::initializer_list<engine::notes::NoteEvent> events = {}) {
+        audio.run([&] {
+            for (const auto& e : events)
+                node->push(e);
+            out.wrote = node->render(ctx, out.l.data(), out.r.data());
+        });
+    };
+
+    ctx.playing = ctx.startedThisBlock = true;
+    block({plugintest::note(NK::On, 0, 60, 100, 1)});
+    ctx.startedThisBlock = false;
+    block();
+    CHECK(fx.noteOffs == 0);
+
+    ctx.playing = false;
+    ctx.stoppedThisBlock = true; // STOP
+    block();
+    CHECK(fx.noteOffs == 1);
+    CHECK((fx.lastOffKey == -1 && fx.lastOffNoteId == -1 && fx.lastOffPort == -1)); // a wildcard: tails ring
+    CHECK(fx.chokes == 0);
+    ctx.stoppedThisBlock = false;
+    block();
+    CHECK(fx.noteOffs == 1); // once
+
+    ctx.hardStopThisBlock = true; // STOP again
+    block();
+    CHECK(fx.chokes == 1);
+    CHECK((fx.lastOffKey == -1 && fx.lastOffNoteId == -1 && fx.lastOffPort == -1));
+    ctx.hardStopThisBlock = false;
+    block();
+    CHECK(fx.chokes == 1);
+    CHECK(node->instance().hostThreadViolations() == 0);
+    node->release();
 }
