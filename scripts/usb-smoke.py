@@ -151,7 +151,27 @@ printf 'default=freesp16\\ntimeout=1\\nssh=0\\n' > {stick}/bootmenu.conf
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=r"""Run in Linux, WSL, or Lima with an existing emulator setup for the selected
+instrument. Use the emulator's user-namespace backend with bind mounts for
+the boot menu's USB data redirect.
+
+Example:
+  cmake --build build/linux-gcc --target usb-smoke-project
+  python3 scripts/usb-smoke.py ../djs1000-emulator /path/to/autoexec.bin \
+    build/unit-armel/src/app/freesp16 build/linux-gcc/tools/usb-smoke-project \
+    --slot 78 --out build/usb-smoke-78
+
+For --unit djs1000, use a DJS-capable FreeSP binary and boot menu 1.3.0 or
+newer. The test also checks the headphone knob against the PHONES capture.
+
+Use a fresh slot and output directory for each run. The script prepares its
+own virtual stick, checks that FreeSP resumes the generated project after boot,
+and checks each pad's tone on both MAIN channels. It saves the boot log and
+16 WAV files in the output directory and keeps the slot for inspection.""",
+    )
     parser.add_argument("emulator", type=Path)
     parser.add_argument("bootmenu", type=Path)
     parser.add_argument("binary", type=Path, help="FreeSP ARM executable")
