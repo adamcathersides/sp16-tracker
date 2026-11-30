@@ -101,6 +101,13 @@ if(TARGET tests_plugin)
     target_compile_definitions(tests_plugin PRIVATE CLAP_PROBE_TOOL="$<TARGET_FILE:clap_probe_tool>")
     target_include_directories(tests_plugin PRIVATE ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/example)
     target_compile_definitions(tests_plugin PRIVATE CLAP_FIXTURE_DIR="${APP_CLAP_FIXTURE_DIR}")
+    # The sp16plugins conformance plug-in (github.com/hdslave/sp16plugins, conformance/), built outside this tree:
+    # tests/unit/plugin/test_sp16plugins_conformance drives it through the host and reads its report (the report's
+    # header is vendored in third_party/sp16plugins). Empty: the test looks at $SP16PLUGINS_CONFORMANCE_CLAP, else
+    # it skips.
+    set(SP16PLUGINS_CONFORMANCE_CLAP "" CACHE FILEPATH "sp16plugins-conformance.clap for the host conformance test")
+    target_include_directories(tests_plugin SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/sp16plugins/include)
+    target_compile_definitions(tests_plugin PRIVATE SP16PLUGINS_CONFORMANCE_CLAP="${SP16PLUGINS_CONFORMANCE_CLAP}")
 endif()
 
 # GUI snapshots (tests/snapshot): v2's frames against v1's (tests/snapshot/v1/*.dl), pixel for pixel.
