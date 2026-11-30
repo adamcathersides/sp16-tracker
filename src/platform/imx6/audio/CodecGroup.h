@@ -35,7 +35,7 @@ struct CodecOptions
     std::string lineInPcm = boards::kPhonesPcm; // "" = no LINE IN capture
     std::string loopPcm = boards::kLoopPcm;     // "" = no FILTER SEND / RETURN streams
     boards::TdmMap map = boards::kTdmMap;
-    float mainGain = 0.5f, phonesGain = 0.5f;
+    float mainGain = 0.5f, phonesGain = 0.5f, sendGain = 0.5f; // the stock −6 dB on every DAC pair (F111)
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
 };
 
