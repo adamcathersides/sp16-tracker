@@ -610,3 +610,70 @@ TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads;
     fx.settle();
     CHECK(fx.drew("Nothing here has presets"));
 }
+
+namespace
+{
+// A long list: two user presets and 20 factory ones, none current.
+struct ManyPresets final : gui::PresetSource
+{
+    bool info(gui::PresetInfo& out) const override
+    {
+        out.target = "MANY";
+        out.name = "INIT";
+        out.origin = gui::PresetKind::Init;
+        return true;
+    }
+    bool list(std::vector<gui::PresetItem>& out, std::uint64_t& token) override
+    {
+        out = {{"Mine A", gui::PresetKind::User, false}, {"Mine B", gui::PresetKind::User, false}};
+        for (int i = 1; i <= 20; ++i)
+            out.push_back({"Factory " + std::to_string(i), gui::PresetKind::Factory, false});
+        token = 1;
+        return true;
+    }
+    std::string validateName(std::string_view) const override { return {}; }
+    Saved save(std::uint64_t, const std::string&, bool, std::string&) override { return Saved::Failed; }
+    bool load(std::uint64_t, std::size_t, std::string&) override { return true; }
+};
+
+int rowOf(const gui::PresetBrowser& b, int item)
+{
+    for (std::size_t r = 0; r < b.rows().size(); ++r)
+        if (b.rows()[r].item == item)
+            return static_cast<int>(r);
+    return -1;
+}
+} // namespace
+
+TEST_CASE("preset browser: the list scrolls by lpx, a row of context flush with the edge it moves towards",
+          "[snapshot][presets]")
+{
+    ManyPresets source;
+    gui::PresetBrowser b(&source);
+    const auto bounds = b.bounds();
+    const float top = bounds.y + 72, bottom = top + 536;
+
+    // Opens at the top: the USER header first.
+    REQUIRE(b.selectedItem() == 0);
+    CHECK(b.firstVisibleRow() == 0);
+    CHECK(b.rowRect(0).y == Catch::Approx(top));
+
+    // Down the list: the row after the selection ends on the bottom edge (the top row is cut).
+    b.select(12);
+    CHECK(b.rowRect(rowOf(b, 13)).bottom() == Catch::Approx(bottom));
+    CHECK(b.rowRect(b.firstVisibleRow()).y < top);
+
+    // The end: the last row on the bottom edge, never past it.
+    b.select(21);
+    const int last = static_cast<int>(b.rows().size()) - 1;
+    CHECK(b.rowRect(last).bottom() == Catch::Approx(bottom));
+
+    // Back up: the row before the selection starts on the top edge.
+    b.select(5);
+    CHECK(b.rowRect(rowOf(b, 4)).y == Catch::Approx(top));
+
+    // The first preset of a group brings its header in.
+    b.select(2);
+    CHECK(b.rowRect(rowOf(b, 2) - 1).y == Catch::Approx(top));
+    CHECK(b.rows()[static_cast<std::size_t>(rowOf(b, 2) - 1)].item < 0);
+}

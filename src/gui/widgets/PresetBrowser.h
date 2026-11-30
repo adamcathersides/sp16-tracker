@@ -2,11 +2,16 @@
 // (GridPopup: 1184 × 672 at (48, 48), title band 56 with ✕, footer hint at y + 636):
 //
 //   title        "PRESETS · <target>" ("PRESETS · DELAY", "PRESETS · SH-1 TEMPLATE").
-//   list         x + 24, y + 72, 752 × 536: group headers USER / FACTORY (ListRow headers, 36 tall) and the presets
-//                (ListRow, 44 tall, zebra); the preset the slot names = accent + ✓ (with " *" while modified); the
-//                selected row = the focus style. Scrolls with one row of context; a scrollbar while it overflows.
-//   side panel   x + 800, 360 wide: the CURRENT card (the slot's preset, its origin badge, MODIFIED in warn while it
-//                differs from the preset) and the actions, one button each, 56 tall:
+//   list         x + 24, y + 72, 752 × 536: a well (radius 8, hairline border; the square rows are cut to its
+//                corners) with group headers USER / FACTORY (ListRow headers, 36 tall) and the presets (ListRow, 44
+//                tall, zebra); the preset the slot names = accent + ✓ (with "*" in warn while modified); the selected
+//                row = the ListRow focus style (accent-weak, 3 lpx accent bar; no ring), shown while the buttons have
+//                the focus too (it is what they act on). Scrolls by lpx: one row of context flush with the edge the
+//                selection moves towards, rows cut by the edges, the last row on the bottom edge at the end; the
+//                Scrollbar (4 wide, inset 4) over the rows while it overflows.
+//   side panel   x + 800, 360 wide: the CURRENT card (176 tall: the slot's preset, its origin badge, MODIFIED in
+//                warn while it differs from the preset) and the actions, one button each, 56 tall, 12 apart, the
+//                last ending on the list's bottom edge:
 //                  LOAD      the selected preset into the slot (one undo step); the browser stays open to audition.
 //                  SAVE      the slot's sound over the user preset it names (disabled for factory presets and INIT).
 //                  SAVE AS…  a name (the SAVE PRESET dialog), REPLACE PRESET when it is taken.
@@ -68,7 +73,8 @@ public:
     int selectedItem() const noexcept;
     int focusedButton() const noexcept { return button_; }
     void select(int item);
-    RectF rowRect(int visibleRow) const noexcept; // the visibleRow-th row on screen
+    RectF rowRect(int row) const noexcept; // row `row` where it is drawn (outside the list when scrolled away)
+    int firstVisibleRow() const noexcept;  // the first row at least partly in the list
     RectF buttonRect(Action) const noexcept;
 
 private:
@@ -88,7 +94,7 @@ private:
     std::vector<PresetItem> items_;
     std::vector<Row> rows_;
     int selected_ = -1; // row index
-    int first_ = 0;     // first row on screen
+    float scroll_ = 0;  // lpx of the rows above the list's top edge
     int button_ = -1;   // focused side-panel button (-1: the list has the focus)
     mutable PresetInfo info_;
     mutable bool hasInfo_ = false;

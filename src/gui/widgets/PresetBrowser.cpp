@@ -26,6 +26,9 @@ using Saved = PresetSource::Saved;
 
 constexpr float kListX = 24, kListY = 72, kListW = 752, kListH = 536; // in the popup
 constexpr float kSideX = 800, kSideW = 360, kCardH = 176, kButtonH = 56, kButtonGap = 12;
+// The buttons under the card end on the list's bottom edge.
+constexpr float kButtonsY = kListH - 5 * kButtonH - 4 * kButtonGap; // from the list's top
+static_assert(kButtonsY > kCardH);
 constexpr std::string_view kEllipsis = "\xE2\x80\xA6"; // …
 constexpr std::string_view kDot = " \xC2\xB7 ";        // ·
 
@@ -160,8 +163,7 @@ void PresetBrowser::refresh()
         for (int r = 0; r < static_cast<int>(rows_.size()) && selected_ < 0; ++r)
             if (rows_[static_cast<std::size_t>(r)].item >= 0)
                 selected_ = r;
-    first_ = std::clamp(first_, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
-    scrollToSelection();
+    scrollToSelection(); // also brings the offset back inside a list that shrank
     hasInfo_ = source_ != nullptr && source_->info(info_);
 }
 
@@ -175,37 +177,50 @@ float PresetBrowser::rowsHeight(int from, int to) const noexcept
 
 void PresetBrowser::scrollToSelection()
 {
+    // Pixel-precise: the selection keeps one row of context on the side it moves towards (UID-170), that row flush
+    // with the edge (the header of the group when the selection is its first preset); the list never scrolls past
+    // its end, so the last row sits on the bottom edge.
     const int n = static_cast<int>(rows_.size());
-    if (selected_ < 0 || rowsHeight(0, n) <= kListH)
+    const float total = rowsHeight(0, n);
+    if (selected_ < 0 || total <= kListH)
     {
-        first_ = 0;
+        scroll_ = 0;
         return;
     }
-    // One row of context above and below (UID-170), the header of the selection's group when it fits.
-    const int above = std::max(0, selected_ - 1);
-    if (above < first_)
-        first_ = above;
-    const int below = std::min(n, selected_ + 2);
-    while (first_ < selected_ && rowsHeight(first_, below) > kListH)
-        ++first_;
-    while (first_ > 0 && rowsHeight(first_ - 1, n) <= kListH) // no empty space at the end
-        --first_;
+    const float top = rowsHeight(0, std::max(0, selected_ - 1));
+    const float bottom = rowsHeight(0, std::min(n, selected_ + 2));
+    if (top < scroll_)
+        scroll_ = top;
+    if (bottom > scroll_ + kListH)
+        scroll_ = bottom - kListH;
+    scroll_ = std::clamp(scroll_, 0.0f, total - kListH);
 }
 
-RectF PresetBrowser::rowRect(int visibleRow) const noexcept
+int PresetBrowser::firstVisibleRow() const noexcept
+{
+    float y = 0;
+    for (int r = 0; r < static_cast<int>(rows_.size()); ++r)
+    {
+        y += rows_[static_cast<std::size_t>(r)].item < 0 ? L::groupRowH : L::rowH;
+        if (y > scroll_ + 0.5f)
+            return r;
+    }
+    return static_cast<int>(rows_.size());
+}
+
+RectF PresetBrowser::rowRect(int row) const noexcept
 {
     const auto b = bounds();
-    const int r = first_ + visibleRow;
-    const float y = b.y + kListY + rowsHeight(first_, r);
+    const float y = b.y + kListY + rowsHeight(0, row) - scroll_;
     const float h =
-        r < static_cast<int>(rows_.size()) && rows_[static_cast<std::size_t>(r)].item < 0 ? L::groupRowH : L::rowH;
+        row < static_cast<int>(rows_.size()) && rows_[static_cast<std::size_t>(row)].item < 0 ? L::groupRowH : L::rowH;
     return {b.x + kListX, y, kListW, h};
 }
 
 RectF PresetBrowser::buttonRect(Action a) const noexcept
 {
     const auto b = bounds();
-    const float y = b.y + kListY + kCardH + 24 + (kButtonH + kButtonGap) * static_cast<float>(a);
+    const float y = b.y + kListY + kButtonsY + (kButtonH + kButtonGap) * static_cast<float>(a);
     return {b.x + kSideX, y, kSideW, kButtonH};
 }
 
@@ -483,15 +498,16 @@ bool PresetBrowser::handle(const hal::ControlEvent& e, UiContext&)
                 act(static_cast<Action>(a));
                 return true;
             }
-        for (int v = 0; first_ + v < static_cast<int>(rows_.size()); ++v)
+        const bool inList = y >= b.y + kListY && y < b.y + kListY + kListH; // the visible part of a cut row only
+        for (int row = firstVisibleRow(); inList && row < static_cast<int>(rows_.size()); ++row)
         {
-            const auto r = rowRect(v);
-            if (r.y + r.h > b.y + kListY + kListH)
+            const auto r = rowRect(row);
+            if (r.y >= b.y + kListY + kListH)
                 break;
-            if (contains(r, x, y) && rows_[static_cast<std::size_t>(first_ + v)].item >= 0)
+            if (contains(r, x, y) && rows_[static_cast<std::size_t>(row)].item >= 0)
             {
                 button_ = -1;
-                selected_ = first_ + v; // one tap loads it (audition, UI-262)
+                selected_ = row; // one tap loads it (audition, UI-262); a cut row scrolls into view
                 loadSelected();
                 return true;
             }
@@ -544,25 +560,22 @@ void PresetBrowser::build(DrawList& dl, const UiContext& ctx) const
     const auto b = bounds();
     hasInfo_ = source_ != nullptr && source_->info(info_); // the slot may change under the popup (knobs keep working)
     draw::panel(dl, p, b);
-    std::string title = "PRESETS";
-    if (hasInfo_ && ! info_.target.empty())
-        title += std::string(kDot) + info_.target;
-    draw::titleBand(dl, p, b, L::gridTitleH, title, false, true, false);
 
-    // The list.
+    // The list: a well with rounded corners (rows are square: the corners are cut after them), a hairline around it.
     const RectF list{b.x + kListX, b.y + kListY, kListW, kListH};
     dl.fill(list, p.surface1, tk::radiusM);
     if (! listed_ || items_.empty())
         dl.text(list.x + list.w / 2, list.y + list.h / 2, Align::Centre, TextStyleId::Body, p.text3,
                 listed_ ? "No presets yet. SAVE AS\xE2\x80\xA6 makes the first one." : "Nothing here has presets");
     int zebra = 0;
-    std::string label;
-    for (int v = 0; first_ + v < static_cast<int>(rows_.size()); ++v)
+    for (int k = 0; k < firstVisibleRow(); ++k) // the zebra counts from the group's header, off screen too
+        zebra = rows_[static_cast<std::size_t>(k)].item < 0 ? 0 : zebra + 1;
+    for (int at = firstVisibleRow(); at < static_cast<int>(rows_.size()); ++at)
     {
-        const auto r = rowRect(v);
-        if (r.y + r.h > list.y + list.h + 0.5f)
+        const auto r = rowRect(at); // the first and the last may be cut by the list's edges (below)
+        if (r.y >= list.bottom() - 0.5f)
             break;
-        const auto& row = rows_[static_cast<std::size_t>(first_ + v)];
+        const auto& row = rows_[static_cast<std::size_t>(at)];
         ListRowModel m;
         if (row.item < 0)
         {
@@ -573,27 +586,43 @@ void PresetBrowser::build(DrawList& dl, const UiContext& ctx) const
             continue;
         }
         const auto& it = items_[static_cast<std::size_t>(row.item)];
-        label = it.name;
-        if (it.current && hasInfo_ && info_.modified)
-            label += " *";
-        m.label = label;
+        m.label = it.name;
         m.zebra = zebra++;
         m.current = it.current;
-        m.focused = first_ + v == selected_;
+        m.focused = at == selected_; // the selection is what LOAD / RENAME / DELETE act on, whatever has focus
         m.value = it.kind == PresetKind::Init ? std::string_view("defaults") : std::string_view{};
         m.valueX = kListW - 200;
         ListRow::draw(dl, ctx, r, m);
-        if (m.focused && button_ < 0)
-            draw::focusRing(dl, p, r, 0);
+        if (it.current && hasInfo_ && info_.modified) // the "*" after the name, in warn as on the card
+        {
+            const auto style = m.focused ? TextStyleId::BodyStrong : TextStyleId::Body;
+            const float w = ctx.measure ? ctx.measure(style, it.name) : 10.0f * static_cast<float>(it.name.size());
+            dl.text(r.x + m.labelX + w + 6, r.y + r.h / 2, Align::Left, style, p.warn, "*");
+        }
     }
+    // Rows cut by the edges: what spills outside is painted over with the panel's fill (the title band and the footer
+    // come later, over it).
+    dl.fill({list.x - 8, list.y - L::rowH, list.w + 16, L::rowH}, p.surface1);
+    dl.fill({list.x - 8, list.bottom(), list.w + 16, L::rowH}, p.surface1);
     if (rowsHeight(0, static_cast<int>(rows_.size())) > kListH)
     {
         ScrollbarModel sb;
         sb.total = rowsHeight(0, static_cast<int>(rows_.size()));
         sb.visible = kListH;
-        sb.first = rowsHeight(0, first_);
-        Scrollbar::draw(dl, ctx, {list.x + list.w - 8, list.y, 8, list.h}, sb);
+        sb.first = scroll_;
+        Scrollbar::draw(dl, ctx, {list.right() - 8, list.y + 4, 4, list.h - 8}, sb); // inset 4, over the rows
     }
+    // The corners: a ring of the panel's fill whose inner edge is the list's rounded outline (a stroke is centred on
+    // its rect: this one covers 0 … kCut lpx outside the outline), then the hairline.
+    constexpr float kCut = 8;
+    dl.stroke({list.x - kCut / 2, list.y - kCut / 2, list.w + kCut, list.h + kCut}, p.surface1, kCut,
+              tk::radiusM + kCut / 2);
+    dl.stroke(list, p.border, tk::borderHairline, tk::radiusM);
+
+    std::string title = "PRESETS";
+    if (hasInfo_ && ! info_.target.empty())
+        title += std::string(kDot) + info_.target;
+    draw::titleBand(dl, p, b, L::gridTitleH, title, false, true, false);
 
     // The CURRENT card.
     const RectF card{b.x + kSideX, b.y + kListY, kSideW, kCardH};
