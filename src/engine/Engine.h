@@ -123,7 +123,7 @@ struct UiFeed
     float peak[mix::kMeters][2] {};
     std::uint32_t clip = 0;
     std::array<float, kTracks> position {}; // play position 0–1 of each track's sample voice, −1 idle
-    std::int64_t renderHeardNs = 0;          // when the rendered PPQ reaches the output
+    std::int64_t renderHeardNs = 0;         // when the rendered PPQ reaches the output
     double ppq = 0.0;                       // the transport's position (the render's)
     double heardPpq = 0.0;                  // the position being heard (ppq less the output latency): the playhead
     double patternStartPpq = 0.0;           // where the current pattern's pass started (its step 1)
