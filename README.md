@@ -28,6 +28,7 @@ USB stick (FAT32)
 ├── autoexec.bin       the boot menu (from github.com/freesp16/bootmenu)
 ├── freesp16           this app: the hardware build, a plain ARM executable
 ├── freesp16-data/     created for the app: its projects, samples and settings (in freesp16-data/freesp16/)
+├── Plugins/           CLAP plug-ins (.clap), shared with every app on the stick that hosts them
 ├── freesp16.conf      optional settings
 ├── freesp16.ini       optional: how the menu lists and starts it
 └── bootmenu.log       written by the boot menu

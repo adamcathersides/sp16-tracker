@@ -363,5 +363,9 @@ APP_PARAM(RibbonPitchBottom, APP_ON(Project, RibbonSettings, pitchBottomCents, r
     .key = "ribbon.pitchBottom", .label = "PITCH BOTTOM", .shortLabel = "PBBOTTOM", .group = "TOUCH STRIP",
     .type = ParamType::Integer, .minValue = -2400, .maxValue = 2400, .defaultValue = -200, .coarseStep = 100,
     .fineStep = 1, .unit = "ct", .flags = kBipolar, .scope = ParamScope::Project)
+// ---- PLUGIN (a CLAP instrument on a PLUGIN track)
+APP_PARAM(PluginBypass, APP_ON(Track, PluginInstrument, bypass, plugin.bypass),
+    .key = "plugin.bypass", .label = "BYPASS", .shortLabel = "BYPASS", .group = "PLUGIN", .type = ParamType::Bool,
+    .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Track)
 
 // clang-format on

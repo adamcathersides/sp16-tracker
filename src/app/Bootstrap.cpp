@@ -338,20 +338,27 @@ int run(hal::PlatformSettings settings)
     {
         PluginHost::Options o;
         o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
-        // <data>/Plugins first (PR #16's folder; on the unit the data folder is on the stick), then the CLAP paths.
-        if (! paths.data.empty())
+        // <shared>/Plugins first (named after no app: on the unit the stick's root under the boot menu, else
+        // /root/data; the desktop's data folder), then the CLAP paths. User presets: <shared>/Presets/Plugins (the
+        // same standard, created when the first one is saved).
+        if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
         {
-            const auto folder = std::filesystem::path(paths.data) / "Plugins";
+            const auto folder = std::filesystem::path(root) / "Plugins";
             std::error_code ec;
             std::filesystem::create_directories(folder, ec);
             o.installFolder = folder.string();
             o.searchPaths.insert(o.searchPaths.begin(), o.installFolder);
+            o.presetsFolder = (std::filesystem::path(root) / "Presets" / "Plugins").string();
         }
         if (! settingsFile.empty())
             o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();
         plugins = std::make_unique<PluginHost>(
             clapLibraries, engine->bridge(), engine->engine().sampleRate(), bus,
             [&document] { return document ? document->bundle() : std::filesystem::path {}; }, std::move(o));
+        if (document) // a user SAVE writes the live plug-in states first (not up to the autosave interval later)
+            document->setBeforeSave(
+                [&plugins](const std::filesystem::path& bundle) // a state not written fails the SAVE, saying why
+                { return plugins ? plugins->saveFor(bundle) : base::Result<void> {}; });
     }
 
     // The GUI (gui=0: none, the loop's plain frame).
@@ -487,7 +494,7 @@ int run(hal::PlatformSettings settings)
     const auto saveForStandby = [&]() -> base::Result<void>
     {
         if (plugins)
-            plugins->save();
+            plugins->save(true);
         if (document)
             if (auto r = document->prepareStandby(); ! r)
                 return r;
@@ -569,9 +576,12 @@ int run(hal::PlatformSettings settings)
     console.stop();
     crashContext = "shut-down";
     if (plugins)
-        plugins->save(); // the changed plug-in states, recorded in the project before it is autosaved
+        plugins->save(true); // the changed plug-in states (knob turns still queued too), recorded before the autosave
     if (document)
+    {
         document->shutdown(); // unsaved changes are autosaved (after a standby's checked writes: nothing is left)
+        document->setBeforeSave({}); // the plug-in host goes before the document
+    }
 
     if (auto* s = platform.strip())
         s->stop();

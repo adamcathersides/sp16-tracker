@@ -85,6 +85,21 @@ struct EffectSettings
     friend bool operator== (const EffectSettings&, const EffectSettings&) = default;
 };
 
+// The plug-in a PLUGIN slot hosts (plan §10.2; v1 PluginTrack's FX slot `plugin`). Kept while the slot holds another
+// type (choosing PLUGIN again brings it back, as FX-007 does for the other types' settings).
+struct PluginFx
+{
+    std::string id{};    // the CLAP plugin id ("" = none)
+    std::string name{};  // shown while the plugin is missing
+    std::string path{};  // where its binary was (a hint: the scanner finds the id elsewhere when it moved)
+    std::string state{}; // file of the saved state in the bundle's plugins/ ("" = default state)
+    // The bundled preset the state was loaded from (plugin/clap/Presets.h presetRef; "" = none, a user preset or INIT),
+    // as PluginInstrument::preset: a plug-in without a state loads it when mounted.
+    std::string preset{};
+    Unknown unknown{};
+    friend bool operator==(const PluginFx&, const PluginFx&) = default;
+};
+
 struct EffectSlot // InsertFx0/1, SendFx, MasterFx
 {
     EffectType type = EffectType::Off;
@@ -94,6 +109,7 @@ struct EffectSlot // InsertFx0/1, SendFx, MasterFx
     bool lookAhead = false;
     bool bypass = false;
     std::vector<EffectSettings> memory {}; // the other types this slot has held
+    PluginFx plugin{};                     // EffectType::Plugin's plug-in
     Unknown unknown {};
     friend bool operator== (const EffectSlot&, const EffectSlot&) = default;
 };
@@ -156,6 +172,10 @@ struct PluginInstrument // PLUGIN tracks (plan §10.2)
     std::string id {};    // the CLAP plugin id ("" = none)
     std::string name {};  // shown while the plugin is missing
     std::string state {}; // file of the saved state in the bundle's plugins/ ("" = default state)
+    bool bypass = false;  // BYPASS: the instrument is not processed and stays silent (its notes are released)
+    // The bundled preset the state was loaded from (plugin/clap/Presets.h presetRef: "plugin:<key>",
+    // "file:<location>#<key>"; "" = none, a user preset or INIT). A plug-in without a state loads it when mounted.
+    std::string preset {};
     Unknown unknown {};
     friend bool operator== (const PluginInstrument&, const PluginInstrument&) = default;
 };

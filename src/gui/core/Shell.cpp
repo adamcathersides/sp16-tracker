@@ -493,6 +493,8 @@ void Shell::frame(DrawList& dl, double nowMs)
                 dl.fill(r, c.argb, c.radius);
             else if (c.op == DrawCmd::Op::Stroke)
                 dl.stroke(r, c.argb, c.strokeWidth, c.radius);
+            else if (c.op == DrawCmd::Op::Image)
+                dl.image(r, *c.image, c.argb);
             else
                 dl.text(r.x, r.y, c.align, c.style, c.argb, slideList_.textOf(c));
         }

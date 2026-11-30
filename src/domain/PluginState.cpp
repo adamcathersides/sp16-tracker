@@ -70,4 +70,25 @@ bool setTrackPlugin(edit::CommandBus& bus, int scene, int track, const std::stri
     bus.execute(edit::makeSetValue("SELECT PLUGIN", slot, std::move(next), edit::Coalesce::No));
     return true;
 }
+
+bool setTrackPreset(edit::CommandBus& bus, int scene, int track, const std::string& stateId,
+                    const std::string& presetRef, std::string_view label)
+{
+    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks)
+        return false;
+    const auto& now =
+        bus.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;
+    if (now.id.empty() || (now.state == stateId && now.preset == presetRef))
+        return false;
+    model::PluginInstrument next = now;
+    next.state = stateId;
+    next.preset = presetRef;
+    const edit::ExchangeSlot<model::PluginInstrument> slot {
+        [](model::Project& p, const edit::StructuralChange& w) noexcept -> model::PluginInstrument& {
+            return slots::trackOf(p, w).plugin;
+        },
+        slots::trackChange(edit::Structure::Track, scene, track)};
+    bus.execute(edit::makeSetValue(label, slot, std::move(next), edit::Coalesce::No));
+    return true;
+}
 } // namespace domain::plugins

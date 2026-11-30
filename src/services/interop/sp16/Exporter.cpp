@@ -69,6 +69,11 @@ void effectToIr(Ctx& c, const model::EffectSlot& in, ir::Effect& out, const std:
         c.lost(path + ".effectType", "VINTAGE PITCH", "Off", "freesp16's own effect (no stock counterpart)", As);
         out.type = "Off";
     }
+    else if (in.type == model::EffectType::Plugin)
+    {
+        c.lost(path + ".effectType", "PLUGIN", "Off", "a hosted CLAP effect (no stock counterpart)", As);
+        out.type = "Off";
+    }
     else if (in.type == model::EffectType::Off)
         out.type = orig.type && (*orig.type == "Off" || *orig.type == "None") ? *orig.type : std::string("Off");
     else

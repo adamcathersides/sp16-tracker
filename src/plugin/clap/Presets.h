@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace plugin::clap
@@ -26,6 +27,7 @@ struct PresetEntry
     std::string name, loadKey, location, description, provider;
     std::uint32_t kind = 0, flags = 0;
     std::vector<std::string> creators, features;
+    bool inPlugin() const noexcept; // kind PLUGIN (else FILE)
 };
 
 class BundledPresets
@@ -44,9 +46,19 @@ public:
     {
         return instance.loadPreset(preset.kind, preset.location, preset.loadKey);
     }
+    // The preset whose presetRef() is `ref` (null: none).
+    const PresetEntry* findRef(std::string_view ref) const;
 
 private:
     std::vector<PresetEntry> presets_;
     std::vector<PresetLocation> locations_;
 };
+
+// A bundled preset as a project names it (PluginRef::presetRef, model PluginInstrument::preset): "plugin:<load key>"
+// for one inside the plug-in (kind PLUGIN), "file:<location>#<load key>" for one in a file (kind FILE; the key part is
+// empty when the file holds one preset). '%' and '#' in the parts are written %25 and %23.
+std::string presetRef(const PresetEntry& preset);
+std::string presetRef(std::uint32_t kind, const std::string& location, const std::string& loadKey);
+// The kind, location and load key a reference names; false when `ref` is not one.
+bool parsePresetRef(std::string_view ref, std::uint32_t& kind, std::string& location, std::string& loadKey);
 } // namespace plugin::clap

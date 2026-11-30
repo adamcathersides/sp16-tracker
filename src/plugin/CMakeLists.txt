@@ -7,16 +7,21 @@ app_module(plugin
         clap/HostImpl.cpp
         clap/Instance.cpp
         clap/InstanceProcess.cpp
+        clap/ParamsState.cpp
         clap/PluginScreen.cpp
         clap/Presets.cpp
         clap/RemoteControls.cpp
+        clap/ScreenExt.cpp
         clap/StateFiles.cpp
+        clap/UserPresets.cpp
         scan/ElfCheck.cpp
         scan/Probe.cpp
         scan/ScanTool.cpp
         scan/Scanner.cpp
         adapters/PluginEffect.cpp
         adapters/PluginInstrument.cpp
+        host/OfflinePlugins.cpp
+        host/PluginFxSlots.cpp
         host/PluginRef.cpp
         host/PluginTracks.cpp
     DEPS app::engine app::base app::clap)
