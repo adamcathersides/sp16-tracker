@@ -306,16 +306,25 @@ void PluginFx::closeEditor()
     editor_ = {};
 }
 
+gui::PresetSource* PluginFx::presets(int s)
+{
+    auto* host = sh_.ctx.plugins;
+    if (host == nullptr || s < 0 || s >= 4)
+        return nullptr;
+    auto& p = presets_[static_cast<std::size_t>(s)];
+    if (p == nullptr)
+        p = std::make_unique<PresetSource>(host->presets(),
+                                           [this, host, s] { return host->presetFxSlot(sh_.scene(), s, sh_.track()); });
+    return p.get();
+}
+
 const gui::screens::FxPluginView* PluginFx::fillView()
 {
     if (sh_.ctx.plugins == nullptr)
         return nullptr;
     const int scene = sh_.scene(), track = sh_.track();
-    auto* host = sh_.ctx.plugins;
     for (int s = 0; s < 4; ++s) // PRESETS: each slot's source names the slot of the selection when it lists
-        if (presets_[static_cast<std::size_t>(s)] == nullptr)
-            presets_[static_cast<std::size_t>(s)] = std::make_unique<PresetSource>(
-                host->presets(), [this, host, s] { return host->presetFxSlot(sh_.scene(), s, sh_.track()); });
+        presets(s);
     std::uint32_t h = 2166136261u;
     view_.pixels = nullptr;
     view_.width = view_.height = view_.stride = 0;

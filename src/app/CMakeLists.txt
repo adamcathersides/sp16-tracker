@@ -1,7 +1,7 @@
 # app: start-up wiring, the UI loop and the executable.
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
-                      MidiHost.cpp AudioBeatSync.cpp ExtAudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp
+                      MidiHost.cpp AudioBeatSync.cpp ExtAudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
                       ControllerHost.cpp ControllerProfiles.cpp
                       PowerHost.cpp TouchCalibrate.cpp SampleVolumes.cpp StandbyHandoff.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp

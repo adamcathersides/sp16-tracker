@@ -59,6 +59,9 @@ base::Result<model::EffectSlot> withFxPreset(const model::EffectSlot&, std::stri
                                              bool factory);
 // The slot names a preset and its settings differ from what that preset gave it.
 bool fxPresetModified(const model::EffectSlot&, int slot);
+// The slot holds its kind's defaults of its effect (what INIT gives; a slot that names no preset is shown as INIT,
+// modified once it leaves them).
+bool fxAtDefaults(const model::EffectSlot&, int slot, int track);
 
 // LOAD PRESET: `payload` into the slot, which then names (`name`, `origin`); one undo step. False when refused or
 // nothing changed; `why` says why when refused.

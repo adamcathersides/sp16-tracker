@@ -44,10 +44,10 @@ struct ShellConfig
     const BodyRegistry* bodies = nullptr;    // required
     const PopupRegistry* popups = nullptr;   // the ids open() presents as popups (null: none)
     ParamSource* values = nullptr;           // required
-    TextMeasure measure {};
-    std::function<void(const std::string&)> log {}; // one line per navigation / input (emulator traces)
-    std::function<bool(const UiCommand&)> commands {}; // the domain's command handler (UiCommand)
-    std::function<const void*(std::string_view)> views {}; // ScreenHost::view (the viewmodel's structs)
+    TextMeasure measure{};
+    std::function<void(const std::string&)> log{};        // one line per navigation / input (emulator traces)
+    std::function<bool(const UiCommand&)> commands{};     // the domain's command handler (UiCommand)
+    std::function<const void*(std::string_view)> views{}; // ScreenHost::view (the viewmodel's structs)
 };
 
 class Shell final : public ScreenHost, private PopupPresenter
@@ -56,7 +56,7 @@ public:
     explicit Shell(ShellConfig);
     ~Shell() override;
     Shell(const Shell&) = delete;
-    Shell& operator= (const Shell&) = delete;
+    Shell& operator=(const Shell&) = delete;
 
     void frame(DrawList&, double nowMs);
     void dispatch(const hal::ControlEvent&, double nowMs);
@@ -142,35 +142,38 @@ private:
     std::function<bool(const UiCommand&)> commands_;
     std::function<const void*(std::string_view)> views_;
     Navigator nav_;
-    UiState state_ {};
-    EngineFeeds feeds_ {};
-    FocusState focus_ {};
+    UiState state_{};
+    EngineFeeds feeds_{};
+    FocusState focus_{};
 
-    StatusRow statusRow_ {};
-    ContextBar contextBar_ {};
-    KnobStrip strip_ {};
+    StatusRow statusRow_{};
+    ContextBar contextBar_{};
+    KnobStrip strip_{};
     std::vector<RailItem> rail_;
     std::unique_ptr<Widget> body_, meter_;
     RailOwner* railOwner_ = nullptr;
     StripOwner* stripOwner_ = nullptr;
     LeaveGuard* leaveGuard_ = nullptr;
+    PresetOwner* presetOwner_ = nullptr;
+    PresetInfo presetInfo_{};                // the card's slot, read every frame
+    std::string presetCaption_, presetName_; // what the card's views point at
 
     std::uint32_t seenChanges_ = 0;
     double nowMs_ = 0, screenSinceMs_ = -1e9, pressedAtMs_ = -1e9;
     int screenDirection_ = 0;
-    DrawList slideList_ {};
+    DrawList slideList_{};
     bool changedSinceFrame_ = true;
 
     const StripSpec* stripOverride_ = nullptr;
     const void* boundSource_ = nullptr;
-    std::array<const ColumnSpec*, base::kKnobs> bound_ {};
-    std::array<std::string_view, base::kKnobs> boundKey_ {};
-    std::array<double, base::kKnobs> touchedMs_ {};
+    std::array<const ColumnSpec*, base::kKnobs> bound_{};
+    std::array<std::string_view, base::kKnobs> boundKey_{};
+    std::array<double, base::kKnobs> touchedMs_{};
     std::uint8_t groupMask_ = 0;
-    FixedText<48> tab_ {}, tabShown_ {};
-    FixedText<8> sceneText_ {}, patternText_ {};
-    FixedText<40> muteModeText_ {};
-    std::array<std::array<char, 32>, layout::railCompactMax> railText_ {};
+    FixedText<48> tab_{}, tabShown_{};
+    FixedText<8> sceneText_{}, patternText_{};
+    FixedText<40> muteModeText_{};
+    std::array<std::array<char, 32>, layout::railCompactMax> railText_{};
     UiState::PadMuteView drawnPadMuteView_ = UiState::PadMuteView::None;
 
     enum class TouchOwner : std::uint8_t
@@ -191,8 +194,8 @@ private:
     {
         std::string_view id, text;
     };
-    std::array<Caution, 8> cautions_ {};
+    std::array<Caution, 8> cautions_{};
     std::size_t cautionCount_ = 0;
-    FixedText<8> moreText_ {};
+    FixedText<8> moreText_{};
 };
 } // namespace gui

@@ -35,17 +35,18 @@
 #include "gui/screens/effects/visuals/VisualModel.h"
 
 #include "gui/core/Layout.h"
+#include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/mixer/MixerView.h"
-#include "gui/screens/plugin/PluginPresets.h"
 #include "gui/theme/Draw.h"
 #include "gui/theme/Glyphs.h"
 #include "gui/theme/Theme.h"
 #include "gui/widgets/Button.h"
 #include "gui/widgets/EffectIcon.h"
 #include "gui/widgets/OptionSelector.h"
+#include "gui/widgets/PresetBrowser.h"
 #include "gui/widgets/Segmented.h"
 #include "gui/widgets/Toggle.h"
 #include "gui/widgets/TrackTile.h"
@@ -67,11 +68,11 @@ using Control = FxOptionView::Control;
 constexpr int kKnobs = base::kKnobs;
 constexpr int kMaxSegments = 8; // a Segmented option shows at most this many items
 
-constexpr RectF kPanel {16, layout::contentTop, 1248, layout::contentH};
-constexpr RectF kBanner {24, 240, 1216, 80};
-constexpr RectF kBannerButton {1032, 252, 192, 56};
-constexpr RectF kSelectFx {1056, 160, 192, 56}, kBypass {896, 160, 144, 56}, kBusPage {640, 160, 240, 56};
-constexpr RectF kMixHint {400, 172, 224, 32};
+constexpr RectF kPanel{16, layout::contentTop, 1248, layout::contentH};
+constexpr RectF kBanner{24, 240, 1216, 80};
+constexpr RectF kBannerButton{1032, 252, 192, 56};
+constexpr RectF kSelectFx{1056, 160, 192, 56}, kBypass{896, 160, 144, 56}, kBusPage{640, 160, 240, 56};
+constexpr RectF kMixHint{400, 172, 224, 32};
 constexpr RectF kPresets{312, 160, 144, 56}, kEditorMode{470, 160, 152, 56}; // PLUGIN
 constexpr RectF kEditor{16, 236, 1248, 372};                                 // the plug-in's screen's zone
 // The plug-in's w x h screen in kEditor: at its own aspect ratio, as large as it fits, centred (the rectangle drawn and
@@ -102,7 +103,7 @@ constexpr float kArcR = 33, kArcW = 4, kBodyR = 26, kStart = 135, kSweep = 270;
 constexpr int kArcSteps = 78; // ≈ 2 lpx per dot along the arc
 struct ArcTable
 {
-    std::array<float, kArcSteps + 1> c {}, s {};
+    std::array<float, kArcSteps + 1> c{}, s{};
     ArcTable()
     {
         for (int i = 0; i <= kArcSteps; ++i)
@@ -144,7 +145,7 @@ FxSlot& busPage() noexcept
     return page;
 }
 
-class EffectPanel final : public Widget
+class EffectPanel final : public Widget, public PresetOwner
 {
 public:
     enum class Target : std::uint8_t
@@ -162,7 +163,7 @@ public:
     EffectPanel(const BodyArgs& a, FxSlot slot) : host_(a.host), slot_(slot)
     {
         EffectIcon::warm();
-        (void) arcTable();
+        (void)arcTable();
     }
 
     RectF bounds() const noexcept override { return kPanel; }
@@ -282,6 +283,18 @@ private:
     };
 
     const FxSlotsView* view() const noexcept { return host_->viewAs<FxSlotsView>("fx.slots"); }
+
+public:
+    // PresetOwner: the shown slot's presets (view "fx.presets"; the PRESET card in the context bar).
+    PresetSource* presetSource() const override
+    {
+        const auto* v = host_ != nullptr ? host_->viewAs<FxPresetsView>("fx.presets") : nullptr;
+        if (v != nullptr)
+            return v->slots[static_cast<std::size_t>(slot_)];
+        return host_ != nullptr && isPlugin() ? plugin().presets.source : nullptr; // an app without "fx.presets"
+    }
+
+private:
     const FxPluginView* pluginView() const noexcept { return host_->viewAs<FxPluginView>("fx.plugin"); }
     bool isPlugin() const noexcept { return slot().effect == "plugin"; }
     const FxPluginSlotView& plugin() const noexcept { return fxPluginOf(pluginView(), static_cast<int>(slot_)); }
@@ -355,10 +368,10 @@ private:
         strip.tab = fxTab(slot_);
         strip.groupMask = 0;
         for (std::size_t n = 0; n < strip.columns.size(); ++n)
-            strip.columns[n] = columns_[n] != nullptr ? s.columns[n] : std::string_view {};
+            strip.columns[n] = columns_[n] != nullptr ? s.columns[n] : std::string_view{};
         host_->bindStrip(&strip);
         // Visual: keep the renderer while the kind is unchanged (CHORUS → PHASER keeps the lfoCurve).
-        const std::string_view kind = fxIsNone(s.effect) ? std::string_view {} : s.visual;
+        const std::string_view kind = fxIsNone(s.effect) ? std::string_view{} : s.visual;
         if (! visual_ || visual_->kind() != kind)
             visual_ = fxvis::makeFxVisual(kind);
         adapter_ = fxvis::visualAdapter(kind);
@@ -554,7 +567,7 @@ private:
                 m.items = std::span<const std::string_view>(segmentItems_.data(), static_cast<std::size_t>(n));
                 m.selected = std::min(enumIndex(spec, v), n - 1);
                 // An option bracketed to its knobs needs no caption: the bracket names what it governs.
-                m.caption = sv.bracketOption == oi ? std::string_view {} : spec.label;
+                m.caption = sv.bracketOption == oi ? std::string_view{} : spec.label;
                 m.captionBackground = p.surface1;
                 m.focused = focused;
                 Segmented::draw(dl, ctx, {r.x, kOptionY + 24, r.w, 56}, m);
@@ -761,9 +774,9 @@ private:
         focus_ = index;
         switch (focusTarget())
         {
-        case Target::Presets: // the tracks' PRESETS list over this slot's plug-in (NO PLUGIN LOADED without one)
+        case Target::Presets: // the PRESETS browser over this slot's presets (the plug-in's)
             editorTouch_ = false;
-            host_->showList(pluginPresetsList(*host_, plugin().presets.source));
+            openPresetBrowser(*host_, presetSource());
             return;
         case Target::Editor:
             editorTouch_ = false;
@@ -810,12 +823,12 @@ private:
     ScreenHost* host_;
     FxSlot slot_;
     int focus_ = -1;
-    mutable Key key_ {};
+    mutable Key key_{};
     mutable bool bound_ = false;
-    mutable std::array<const ColumnSpec*, kKnobs> columns_ {};
-    mutable std::array<const ColumnSpec*, kKnobs> optionSpecs_ {};
-    mutable std::array<std::int8_t, kKnobs> cellOption_ {}; // option index per cell, -1 = empty
-    mutable std::array<StripSpec, 2> strips_ {};
+    mutable std::array<const ColumnSpec*, kKnobs> columns_{};
+    mutable std::array<const ColumnSpec*, kKnobs> optionSpecs_{};
+    mutable std::array<std::int8_t, kKnobs> cellOption_{}; // option index per cell, -1 = empty
+    mutable std::array<StripSpec, 2> strips_{};
     mutable std::unique_ptr<fxvis::FxVisual> visual_;
     mutable fxvis::VisualAdapter adapter_ = nullptr;
     mutable double lfoOriginMs_ = 0, lastTriggerMs_ = -1e9;
@@ -826,9 +839,9 @@ private:
     mutable std::uint64_t paintedSerial_ = 0;
     bool editorTouch_ = false;
     mutable FixedText<64> bannerText_;
-    mutable std::array<std::array<char, 24>, kMaxSegments> segmentText_ {};
-    mutable std::array<std::string_view, kMaxSegments> segmentItems_ {};
-    mutable std::array<char, 32> valueText_ {};
+    mutable std::array<std::array<char, 24>, kMaxSegments> segmentText_{};
+    mutable std::array<std::string_view, kMaxSegments> segmentItems_{};
+    mutable std::array<char, 32> valueText_{};
 };
 
 std::unique_ptr<Widget> makeEffectPanel(const ScreenSpec& s, const BodyArgs& a)
@@ -844,29 +857,29 @@ std::unique_ptr<Widget> makeEffectPanel(const ScreenSpec& s, const BodyArgs& a)
 void registerEffects(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     bodies.add("EffectPanel", &makeEffectPanel);
-    screens.add(ScreenSpec {.id = "track.fx1",
-                            .title = "FX1",
-                            .parent = "track.menu",
-                            .body = BodyTemplate::Full,
-                            .contextBar = ContextBarKind::TrackContext,
-                            .rail = {},
-                            .bodyComponent = "EffectPanel",
-                            .strip = {"FX1", {}}});
-    screens.add(ScreenSpec {.id = "track.fx2",
-                            .title = "FX2",
-                            .parent = "track.menu",
-                            .body = BodyTemplate::Full,
-                            .contextBar = ContextBarKind::TrackContext,
-                            .rail = {},
-                            .bodyComponent = "EffectPanel",
-                            .strip = {"FX2", {}}});
-    screens.add(ScreenSpec {.id = "mixer.busFx",
-                            .title = "MASTER/SEND FX",
-                            .parent = "mixer",
-                            .body = BodyTemplate::Full,
-                            .contextBar = ContextBarKind::Menu,
-                            .rail = {},
-                            .bodyComponent = "EffectPanel",
-                            .strip = {"SEND FX", {}}});
+    screens.add(ScreenSpec{.id = "track.fx1",
+                           .title = "FX1",
+                           .parent = "track.menu",
+                           .body = BodyTemplate::Full,
+                           .contextBar = ContextBarKind::TrackContext,
+                           .rail = {},
+                           .bodyComponent = "EffectPanel",
+                           .strip = {"FX1", {}}});
+    screens.add(ScreenSpec{.id = "track.fx2",
+                           .title = "FX2",
+                           .parent = "track.menu",
+                           .body = BodyTemplate::Full,
+                           .contextBar = ContextBarKind::TrackContext,
+                           .rail = {},
+                           .bodyComponent = "EffectPanel",
+                           .strip = {"FX2", {}}});
+    screens.add(ScreenSpec{.id = "mixer.busFx",
+                           .title = "MASTER/SEND FX",
+                           .parent = "mixer",
+                           .body = BodyTemplate::Full,
+                           .contextBar = ContextBarKind::Menu,
+                           .rail = {},
+                           .bodyComponent = "EffectPanel",
+                           .strip = {"SEND FX", {}}});
 }
 } // namespace gui::screens

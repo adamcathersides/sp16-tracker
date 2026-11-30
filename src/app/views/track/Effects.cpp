@@ -7,6 +7,7 @@
 // engine meters (FxMeteredSlot), view "fx.live" reads its peaks / telemetry back from the engine's UiFeed. PLUGIN slots
 // (SELECT EFFECT PLUGIN, the plug-in's knobs, page and EDITOR): app/views/track/PluginFx.h.
 #include "app/EngineHost.h"
+#include "app/FxPresetSource.h"
 #include "app/views/track/FxKeys.h"
 #include "app/views/track/PluginFx.h"
 #include "app/views/track/TrackShared.h"
@@ -53,6 +54,9 @@ struct EffectsPart
     std::array<std::vector<gui::popups::FxChoice>, 3> choices;
     gui::popups::FxSlot busPage = gui::popups::FxSlot::Send;
     gui::screens::FxLiveView live;
+    // PRESETS of the four slots (FxPresetSource; a PLUGIN slot's through the plug-in's source).
+    std::array<std::unique_ptr<FxPresetSource>, kSlots> presetSources;
+    gui::screens::FxPresetsView presetsView;
     int metered = -1; // the engine slot fx.meter asked for (engine::fxbank slot index), −1 = none
 
     static int kindOf(int slot) noexcept { return slot < 2 ? 0 : slot - 1; }
@@ -107,7 +111,8 @@ struct EffectsPart
         v.icon = gui::iconIdFor(d->id);
         v.visual = d->visual;
         for (int n = 0; n < base::kKnobs; ++n)
-            v.columns[static_cast<std::size_t>(n)] = keys.knobKey(slot, *d, d->params[static_cast<std::size_t>(n)], s.sync);
+            v.columns[static_cast<std::size_t>(n)] =
+                keys.knobKey(slot, *d, d->params[static_cast<std::size_t>(n)], s.sync);
         if (fx::isPluginEffect(*d)) // the plug-in's page on the knobs (MIX on knob 6 unless its EDITOR is open)
             plugins.columns(slot, v.columns[base::kKnobs - 1], v.columns);
         const int count = std::min<int>(static_cast<int>(d->options.size()), base::kKnobs);
@@ -120,8 +125,8 @@ struct EffectsPart
                 continue;
             o.cell = i;
             o.control = spec->kind == gui::ColumnSpec::Kind::Bool ? FxOptionView::Control::Toggle
-                        : spec->maxValue <= 3                       ? FxOptionView::Control::Segmented
-                                                                    : FxOptionView::Control::Selector;
+                        : spec->maxValue <= 3                     ? FxOptionView::Control::Segmented
+                                                                  : FxOptionView::Control::Selector;
         }
         // UID-837: knob 6 (MIX) defaults to 0 and is 0 now.
         if (const auto* mix = keys.spec(v.columns[base::kKnobs - 1]))
@@ -145,8 +150,8 @@ struct EffectsPart
         }
         h = (h ^ static_cast<std::uint32_t>(scene << 4 | track)) * 16777619u;
         slots.changes = h;
-        slots.mode = static_cast<gui::screens::FxMode>(
-            sh.project().scenes[static_cast<std::size_t>(scene)].routing.fxMode);
+        slots.mode =
+            static_cast<gui::screens::FxMode>(sh.project().scenes[static_cast<std::size_t>(scene)].routing.fxMode);
         return &slots;
     }
 
@@ -178,6 +183,25 @@ struct EffectsPart
         live.telemetry = {feed.fx.telemetry[0], feed.fx.telemetry[1]};
         live.triggerMask = feed.fx.triggerFlash;
         return &live;
+    }
+
+    const gui::screens::FxPresetsView* fillPresets()
+    {
+        for (int s = 0; s < kSlots; ++s)
+        {
+            auto& src = presetSources[static_cast<std::size_t>(s)];
+            if (src == nullptr)
+                src = std::make_unique<FxPresetSource>(
+                    sh.bus(), sh.ctx.fxPresetsFolder, s,
+                    [this](int& scene, int& track)
+                    {
+                        scene = sh.scene();
+                        track = sh.track();
+                    },
+                    plugins.presets(s));
+            presetsView.slots[static_cast<std::size_t>(s)] = src.get();
+        }
+        return &presetsView;
     }
 
     const gui::popups::FxSelectView* fillSelect()
@@ -221,25 +245,31 @@ void registerEffects(UiRouter& r, Shared& sh)
     sh.fx = &part->keys;
     r.addView("fx.slots", [part] { return static_cast<const void*>(part->fillSlots()); });
     r.addView("fx.select", [part] { return static_cast<const void*>(part->fillSelect()); });
+    r.addView("fx.presets", [part] { return static_cast<const void*>(part->fillPresets()); });
     r.addView("fx.live", [part] { return static_cast<const void*>(part->fillLive()); });
     r.addCommand("fx.meter", [part](const gui::UiCommand& c) { return part->meter(c); });
     r.addCommand("fx.select", [part](const gui::UiCommand& c) { return part->choose(c); });
-    r.addCommand("fx.toggleBypass", [part](const gui::UiCommand& c) {
-        const int slot = c.a & 3, scene = c.b & (base::kScenes - 1), track = c.c & (base::kTracks - 1);
-        const bool on = domain::fxSlotOf(part->sh.project(), slot, scene, track).bypass;
-        return domain::setFxBypass(part->sh.bus(), slot, scene, track, ! on);
-    });
-    r.addCommand("fx.setMode", [part](const gui::UiCommand& c) {
-        const auto scope = base::Scope::ofScene(base::SceneIndex {c.a & (base::kScenes - 1)});
-        part->sh.bus().execute(
-            std::make_unique<edit::SetParam>(params::ParamId::RoutingFxMode, scope, std::clamp(c.b, 0, 2),
-                                             edit::Coalesce::No));
-        return true;
-    });
+    r.addCommand("fx.toggleBypass",
+                 [part](const gui::UiCommand& c)
+                 {
+                     const int slot = c.a & 3, scene = c.b & (base::kScenes - 1), track = c.c & (base::kTracks - 1);
+                     const bool on = domain::fxSlotOf(part->sh.project(), slot, scene, track).bypass;
+                     return domain::setFxBypass(part->sh.bus(), slot, scene, track, ! on);
+                 });
+    r.addCommand("fx.setMode",
+                 [part](const gui::UiCommand& c)
+                 {
+                     const auto scope = base::Scope::ofScene(base::SceneIndex{c.a & (base::kScenes - 1)});
+                     part->sh.bus().execute(std::make_unique<edit::SetParam>(
+                         params::ParamId::RoutingFxMode, scope, std::clamp(c.b, 0, 2), edit::Coalesce::No));
+                     return true;
+                 });
     if (! r.hasCommand("mixer.busPage")) // the MIXER part may own it: SELECT FX then lists SEND unless told
-        r.addCommand("mixer.busPage", [part](const gui::UiCommand& c) {
-            part->busPage = c.a == 1 ? gui::popups::FxSlot::Master : gui::popups::FxSlot::Send;
-            return true;
-        });
+        r.addCommand("mixer.busPage",
+                     [part](const gui::UiCommand& c)
+                     {
+                         part->busPage = c.a == 1 ? gui::popups::FxSlot::Master : gui::popups::FxSlot::Send;
+                         return true;
+                     });
 }
 } // namespace app::track

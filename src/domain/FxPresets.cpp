@@ -270,6 +270,12 @@ base::Result<model::EffectSlot> withFxPreset(const model::EffectSlot& now, std::
     return s;
 }
 
+bool fxAtDefaults(const model::EffectSlot& s, int slot, int track)
+{
+    const auto init = withFxPreset(s, {}, slot, track, false);
+    return init && fxPresetPayload(init.value(), slot) == fxPresetPayload(s, slot);
+}
+
 bool fxPresetModified(const model::EffectSlot& s, int slot)
 {
     if (s.preset.name.empty() || s.preset.origin == model::PresetOrigin::None)

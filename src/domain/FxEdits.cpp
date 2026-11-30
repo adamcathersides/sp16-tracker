@@ -307,7 +307,7 @@ bool recordFxPluginState(edit::CommandBus& bus, int slot, int scene, int track, 
 }
 
 bool setFxPluginState(edit::CommandBus& bus, int slot, int scene, int track, const std::string& stateId,
-                      const std::string& presetRef, std::string_view label)
+                      const std::string& presetRef, std::string_view label, const model::PresetMark* mark)
 {
     const auto& now = fxSlotOf(bus.project(), slot, scene, track);
     if (now.type != model::EffectType::Plugin || now.plugin.id.empty())
@@ -315,7 +315,18 @@ bool setFxPluginState(edit::CommandBus& bus, int slot, int scene, int track, con
     auto next = now;
     next.plugin.state = stateId;
     next.plugin.preset = presetRef;
+    if (mark != nullptr)
+        next.plugin.mark = *mark;
     return commit(bus, slot, scene, track, std::move(next), label, edit::Coalesce::No, true);
+}
+
+bool setFxPluginMark(edit::CommandBus& bus, int slot, int scene, int track, const model::PresetMark& mark,
+                     std::string_view label)
+{
+    const auto& now = fxSlotOf(bus.project(), slot, scene, track);
+    if (now.type != model::EffectType::Plugin || now.plugin.id.empty() || now.plugin.mark == mark)
+        return false;
+    return setFxPluginState(bus, slot, scene, track, now.plugin.state, now.plugin.preset, label, &mark);
 }
 
 int fxEngineSlot(int slot, int track) noexcept
