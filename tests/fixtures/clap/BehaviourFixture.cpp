@@ -2,7 +2,8 @@
 // dialect, tail, latency, restart, timer, parameter and state tests.
 //
 // Descriptors: test.synth.clap (note port: CLAP dialect), test.synth.midi (MIDI dialect only), test.synth.both
-// (CLAP + MIDI, CLAP preferred), test.synth.nonotes (no note port). One mono voice: while a note is held the output
+// (CLAP + MIDI, CLAP preferred), test.synth.nonotes (no note port), test.synth.midipref (CLAP + MIDI, MIDI preferred),
+// test.synth.port2 (port 0 MIDI only, port 1 CLAP). One mono voice: while a note is held the output
 // is velocity × 0.5 (L) and × 0.25 (R) from the note's frame on (sample-accurate), after the note off half of that
 // for releaseFrames, then silence and (sendNoteEnd) a NOTE_END. Gain (id 1, 0–2) multiplies it. A note on also
 // outputs the value of "Velocity" (id 5, read-only) as a parameter event. Setting "Restart" (id 2) to 1 calls
@@ -30,7 +31,7 @@ namespace
 FixtureIntrospect gInfo;
 
 const char* const kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER, nullptr};
-enum Kind { ClapNotes, MidiNotes, BothNotes, NoNotes, Kinds };
+enum Kind { ClapNotes, MidiNotes, BothNotes, NoNotes, MidiPreferred, SecondPort, Kinds };
 const clap_plugin_descriptor_t kDesc[Kinds] = {
     {.clap_version = CLAP_VERSION, .id = "test.synth.clap", .name = "Synth (CLAP notes)", .vendor = "test",
      .features = kFeatures},
@@ -39,6 +40,10 @@ const clap_plugin_descriptor_t kDesc[Kinds] = {
     {.clap_version = CLAP_VERSION, .id = "test.synth.both", .name = "Synth (both)", .vendor = "test",
      .features = kFeatures},
     {.clap_version = CLAP_VERSION, .id = "test.synth.nonotes", .name = "Synth (no notes)", .vendor = "test",
+     .features = kFeatures},
+    {.clap_version = CLAP_VERSION, .id = "test.synth.midipref", .name = "Synth (MIDI preferred)", .vendor = "test",
+     .features = kFeatures},
+    {.clap_version = CLAP_VERSION, .id = "test.synth.port2", .name = "Synth (CLAP on port 1)", .vendor = "test",
      .features = kFeatures},
 };
 
@@ -59,6 +64,7 @@ struct Synth
     bool endPending = false;
     bool offline = false; // clap.render's mode
     clap_id timer = CLAP_INVALID_ID;
+    std::uint32_t openGestures = 0; // bit per parameter id: GESTURE_BEGIN seen in this activation, END not yet
 };
 std::atomic<float*> gScratch{nullptr}; // allocateInProcess's block (kept where the compiler cannot elide it)
 
@@ -164,6 +170,7 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
         {
             const auto* n = reinterpret_cast<const clap_event_note_t*>(e);
             ++gInfo.noteOns;
+            gInfo.lastNotePort = n->port_index;
             noteOn(n->key, n->velocity, n->note_id, n->channel);
             break;
         }
@@ -171,12 +178,16 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
             ++gInfo.noteOffs;
             gInfo.lastOffKey = reinterpret_cast<const clap_event_note_t*>(e)->key;
             gInfo.lastOffNoteId = reinterpret_cast<const clap_event_note_t*>(e)->note_id;
+            gInfo.lastOffPort = reinterpret_cast<const clap_event_note_t*>(e)->port_index;
+            gInfo.lastOffChannel = reinterpret_cast<const clap_event_note_t*>(e)->channel;
             noteOff();
             break;
         case CLAP_EVENT_NOTE_CHOKE:
             ++gInfo.chokes;
             gInfo.lastOffKey = reinterpret_cast<const clap_event_note_t*>(e)->key;
             gInfo.lastOffNoteId = reinterpret_cast<const clap_event_note_t*>(e)->note_id;
+            gInfo.lastOffPort = reinterpret_cast<const clap_event_note_t*>(e)->port_index;
+            gInfo.lastOffChannel = reinterpret_cast<const clap_event_note_t*>(e)->channel;
             s.held = false;
             s.release = 0;
             break;
@@ -189,6 +200,7 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
             if (st == 0x90 && m->data[2] > 0)
             {
                 ++gInfo.midiNoteOns;
+                gInfo.lastNotePort = m->port_index;
                 noteOn(m->data[1], m->data[2] / 127.0, -1, static_cast<std::int16_t>(m->data[0] & 0x0f));
             }
             else if (st == 0x80 || st == 0x90)
@@ -223,7 +235,19 @@ void applyEvent(const clap_plugin_t* p, const clap_event_header_t* e, const clap
             gInfo.lastParamTime = e->time;
             break;
         case CLAP_EVENT_PARAM_GESTURE_BEGIN:
-        case CLAP_EVENT_PARAM_GESTURE_END: ++gInfo.gestures; break;
+        case CLAP_EVENT_PARAM_GESTURE_END:
+        {
+            ++gInfo.gestures;
+            const auto id = reinterpret_cast<const clap_event_param_gesture_t*>(e)->param_id;
+            const std::uint32_t bit = id < 32 ? 1u << id : 0u;
+            if (e->type == CLAP_EVENT_PARAM_GESTURE_BEGIN)
+                s.openGestures |= bit;
+            else if ((s.openGestures & bit) == 0)
+                ++gInfo.unmatchedGestureEnds; // CLAP pairs gestures within one activation
+            else
+                s.openGestures &= ~bit;
+            break;
+        }
         default: break;
     }
 }
@@ -273,17 +297,31 @@ bool audioGet(const clap_plugin_t*, std::uint32_t i, bool input, clap_audio_port
 }
 const clap_plugin_audio_ports_t kAudio {audioCount, audioGet};
 
-std::uint32_t noteCount(const clap_plugin_t* p, bool input) { return input && self(p).kind != NoNotes ? 1 : 0; }
+std::uint32_t noteCount(const clap_plugin_t* p, bool input)
+{
+    if (! input || self(p).kind == NoNotes)
+        return 0;
+    return self(p).kind == SecondPort ? 2 : 1;
+}
 bool noteGet(const clap_plugin_t* p, std::uint32_t i, bool input, clap_note_port_info_t* info)
 {
-    if (! input || i != 0 || self(p).kind == NoNotes)
+    if (! input || i >= noteCount(p, input))
         return false;
     *info = {};
+    info->id = i;
     std::strcpy(info->name, "notes");
     switch (self(p).kind)
     {
         case ClapNotes: info->supported_dialects = info->preferred_dialect = CLAP_NOTE_DIALECT_CLAP; break;
         case MidiNotes: info->supported_dialects = info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI; break;
+        case MidiPreferred:
+            info->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI;
+            info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
+            break;
+        case SecondPort:
+            info->supported_dialects = info->preferred_dialect =
+                i == 0 ? CLAP_NOTE_DIALECT_MIDI : CLAP_NOTE_DIALECT_CLAP;
+            break;
         default:
             info->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI;
             info->preferred_dialect = CLAP_NOTE_DIALECT_CLAP;
@@ -445,6 +483,7 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
             p->activate = [](const clap_plugin_t* pl, double, std::uint32_t, std::uint32_t) {
                 expectMain(self(pl));
                 ++gInfo.activates;
+                self(pl).openGestures = 0;
                 self(pl).host->request_callback(self(pl).host);
                 return true;
             };
@@ -476,7 +515,9 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
     return nullptr;
 }
 
-const clap_plugin_factory_t kFactory {[](const clap_plugin_factory_t*) -> std::uint32_t { return Kinds; },
+const clap_plugin_factory_t kFactory {[](const clap_plugin_factory_t*) -> std::uint32_t {
+                                          return gInfo.onePlugin ? 1u : static_cast<std::uint32_t>(Kinds);
+                                      },
                                       [](const clap_plugin_factory_t*, std::uint32_t i) {
                                           return i < Kinds ? &kDesc[i] : nullptr;
                                       },
