@@ -61,6 +61,7 @@ base::Result<std::unique_ptr<Instance>> Instance::create(DsoRegistry& registry, 
     inst->hostInfo_ = host;
     inst->mainToken_ = base::rt::threadToken();
     inst->undelivered_.reserve(2 * inst->toAudio_.capacity()); // the queue plus one block's worth being processed
+    inst->gestures_.reserve(inst->toAudio_.capacity());
     initHost(inst->host_, *inst, inst->hostInfo_);
 
     const auto* factory = inst->dso_->pluginFactory();
@@ -408,8 +409,11 @@ void Instance::advanceRestart()
         toAudio_.releaseOwnership();
         fromAudio_.releaseOwnership();
         fadeIn_ = true;
+        const std::uint64_t delivered = delivered_.load(std::memory_order_acquire); // what the last activation took
         if (auto r = activate(sr, maxFrames_); ! r)
             APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
+        else
+            resumeGestures(delivered);
     }
     restarting_ = false;
     ++restarts_;
@@ -590,9 +594,30 @@ bool Instance::queueParam(OutputEvents::Param::Kind kind, clap_id id, double v) 
     return true;
 }
 
-bool Instance::beginEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::Begin, id, 0.0); }
+bool Instance::beginEdit(clap_id id) noexcept
+{
+    if (! queueParam(OutputEvents::Param::Begin, id, 0.0))
+        return false;
+    std::erase_if(gestures_, [id](const Queued& g) { return g.id == id; });
+    if (activated_ && gestures_.size() < gestures_.capacity())
+        gestures_.push_back({queued_, id, 0.0});
+    return true;
+}
+
 bool Instance::edit(clap_id id, double v) noexcept { return queueParam(OutputEvents::Param::Value, id, v); }
-bool Instance::endEdit(clap_id id) noexcept { return queueParam(OutputEvents::Param::End, id, 0.0); }
+
+bool Instance::endEdit(clap_id id) noexcept
+{
+    std::erase_if(gestures_, [id](const Queued& g) { return g.id == id; });
+    return queueParam(OutputEvents::Param::End, id, 0.0);
+}
+
+void Instance::resumeGestures(std::uint64_t delivered) noexcept
+{
+    for (auto& g : gestures_)
+        if (g.seq <= delivered && queueParam(OutputEvents::Param::Begin, g.id, 0.0))
+            g.seq = queued_;
+}
 
 bool Instance::canLoadPresets() const noexcept
 {

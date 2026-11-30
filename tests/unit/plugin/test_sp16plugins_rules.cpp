@@ -21,6 +21,9 @@ using NK = engine::notes::NoteKind;
 
 namespace
 {
+constexpr clap_id kGain = 1;    // the behaviour fixture's parameters
+constexpr clap_id kRestart = 2; // ≥ 0.5: the fixture calls request_restart from process()
+
 struct Rig
 {
     DsoRegistry reg;
@@ -161,4 +164,42 @@ TEST_CASE("sp16plugins 4.5: the first STOP releases every note, the second choke
     CHECK(fx.chokes == 1);
     CHECK(node->instance().hostThreadViolations() == 0);
     node->release();
+}
+
+TEST_CASE("sp16plugins 6.4: a gesture open across a restart is begun again, its end is not unmatched",
+          "[plugin][sp16plugins][params][restart]")
+{
+    Rig rig;
+    REQUIRE(rig.inst->beginEdit(kGain));
+    REQUIRE(rig.inst->edit(kGain, 0.5));
+    rig.block({plugintest::note(NK::On, 0, 60, 100, 1)}); // GESTURE_BEGIN, the value
+    CHECK(rig.fx->gestures == 1);
+
+    REQUIRE(rig.inst->setValue(kRestart, 1.0)); // a gesture of its own; the plug-in asks for a restart
+    rig.block();
+    CHECK(rig.fx->gestures == 3);
+    rig.inst->idle(0);
+    REQUIRE(rig.inst->restartPending());
+    rig.block();
+    rig.inst->idle(1);
+    REQUIRE(rig.inst->restarts() == 1);
+
+    REQUIRE(rig.inst->edit(kGain, 0.75));
+    REQUIRE(rig.inst->endEdit(kGain));
+    rig.block();
+    CHECK(rig.fx->gestures == 5); // GESTURE_BEGIN again in the new activation, then its GESTURE_END
+    CHECK(rig.fx->unmatchedGestureEnds == 0);
+
+    // A gesture that ended before the restart is not begun again.
+    REQUIRE(rig.inst->setValue(kRestart, 0.0));
+    rig.block();
+    CHECK(rig.fx->gestures == 7);
+    rig.inst->requestRestart();
+    rig.inst->idle(0);
+    rig.block();
+    rig.inst->idle(1);
+    REQUIRE(rig.inst->restarts() == 2);
+    rig.block({plugintest::note(NK::On, 0, 60, 100, 2)});
+    CHECK(rig.fx->gestures == 7);
+    CHECK(rig.fx->unmatchedGestureEnds == 0);
 }
