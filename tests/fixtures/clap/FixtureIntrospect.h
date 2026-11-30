@@ -41,6 +41,7 @@ struct FixtureIntrospect
     std::atomic<bool> sendNoteEnd {true};        // NOTE_END after the release
     std::atomic<int> releaseFrames {128};        // the sound after a note off
     std::atomic<bool> onePlugin {false};         // the factory lists test.synth.clap alone
+    std::atomic<bool> refuseActivate {false};    // activate() fails (counted in activates)
 
     void reset() noexcept
     {
@@ -72,5 +73,6 @@ struct FixtureIntrospect
         sendNoteEnd = true;
         releaseFrames = 128;
         onePlugin = false;
+        refuseActivate = false;
     }
 };

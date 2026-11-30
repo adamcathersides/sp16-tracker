@@ -483,6 +483,8 @@ const clap_plugin_t* create(const clap_plugin_factory_t*, const clap_host_t* hos
             p->activate = [](const clap_plugin_t* pl, double, std::uint32_t, std::uint32_t) {
                 expectMain(self(pl));
                 ++gInfo.activates;
+                if (gInfo.refuseActivate)
+                    return false;
                 self(pl).openGestures = 0;
                 self(pl).host->request_callback(self(pl).host);
                 return true;
