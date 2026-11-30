@@ -249,23 +249,20 @@ void Instance::queryNotePorts()
             dialect_ = NoteDialect::Clap;
         return;
     }
-    const std::uint32_t n = notePortsExt_->count(plugin_, true);
-    for (std::uint32_t k = 0; k < n; ++k)
-    {
-        clap_note_port_info_t info {};
-        if (! notePortsExt_->get(plugin_, k, true, &info))
-            continue;
-        const std::uint32_t d = info.supported_dialects;
-        if ((d & (CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI)) == 0)
-            continue;
-        notePort_ = static_cast<std::int16_t>(k);
-        const bool clapOk = (d & CLAP_NOTE_DIALECT_CLAP) != 0;
-        const bool midiOk = (d & CLAP_NOTE_DIALECT_MIDI) != 0;
-        dialect_ = clapOk && (info.preferred_dialect != CLAP_NOTE_DIALECT_MIDI || ! midiOk) ? NoteDialect::Clap
-                                                                                            : NoteDialect::Midi;
-        midiToo_ = midiOk;
-        return;
-    }
+    // sp16plugins 4.1: the first input port that supports the CLAP dialect gets CLAP events, whatever it prefers;
+    // failing that, the first that supports MIDI gets MIDI 1.0.
+    const std::uint32_t n = std::min<std::uint32_t>(notePortsExt_->count(plugin_, true), INT16_MAX);
+    for (const std::uint32_t dialect : {CLAP_NOTE_DIALECT_CLAP, CLAP_NOTE_DIALECT_MIDI})
+        for (std::uint32_t k = 0; k < n; ++k)
+        {
+            clap_note_port_info_t info {};
+            if (! notePortsExt_->get(plugin_, k, true, &info) || (info.supported_dialects & dialect) == 0)
+                continue;
+            notePort_ = static_cast<std::int16_t>(k);
+            dialect_ = dialect == CLAP_NOTE_DIALECT_CLAP ? NoteDialect::Clap : NoteDialect::Midi;
+            midiToo_ = (info.supported_dialects & CLAP_NOTE_DIALECT_MIDI) != 0;
+            return;
+        }
 }
 
 void Instance::queryLatency()

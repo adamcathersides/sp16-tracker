@@ -39,8 +39,8 @@ public:
 
     bool note(std::uint16_t type, std::uint32_t time, std::int32_t noteId, std::int16_t port, std::int16_t channel,
               std::int16_t key, double velocity) noexcept;
-    bool expression(std::int32_t expressionId, std::uint32_t time, std::int32_t noteId, std::int16_t channel,
-                    std::int16_t key, double value) noexcept;
+    bool expression(std::int32_t expressionId, std::uint32_t time, std::int32_t noteId, std::int16_t port,
+                    std::int16_t channel, std::int16_t key, double value) noexcept;
     bool midi(std::uint32_t time, std::uint16_t port, std::uint8_t status, std::uint8_t d1, std::uint8_t d2) noexcept;
     bool paramValue(std::uint32_t time, clap_id id, double value, void* cookie) noexcept;
     bool paramGesture(std::uint16_t type, std::uint32_t time, clap_id id) noexcept;

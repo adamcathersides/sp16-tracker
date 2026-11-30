@@ -64,8 +64,8 @@ bool InputEvents::note(std::uint16_t type, std::uint32_t time, std::int32_t note
     return true;
 }
 
-bool InputEvents::expression(std::int32_t expressionId, std::uint32_t time, std::int32_t noteId, std::int16_t channel,
-                             std::int16_t key, double value) noexcept
+bool InputEvents::expression(std::int32_t expressionId, std::uint32_t time, std::int32_t noteId, std::int16_t port,
+                             std::int16_t channel, std::int16_t key, double value) noexcept
 {
     Item* it = slot(time);
     if (it == nullptr)
@@ -74,7 +74,7 @@ bool InputEvents::expression(std::int32_t expressionId, std::uint32_t time, std:
     x.header = header(sizeof(clap_event_note_expression_t), CLAP_EVENT_NOTE_EXPRESSION, time);
     x.expression_id = expressionId;
     x.note_id = noteId;
-    x.port_index = 0;
+    x.port_index = port;
     x.channel = channel;
     x.key = key;
     x.value = value;
@@ -238,14 +238,14 @@ bool pushNote(InputEvents& out, NoteDialect dialect, std::int16_t port, const en
         case NoteKind::Bend:
         {
             if (dialect == NoteDialect::Clap)
-                return out.expression(CLAP_NOTE_EXPRESSION_TUNING, t, -1, ch, -1, static_cast<double>(e.value));
+                return out.expression(CLAP_NOTE_EXPRESSION_TUNING, t, -1, port, ch, -1, static_cast<double>(e.value));
             const int v = std::clamp(static_cast<int>(std::lround(8192.0 + static_cast<double>(e.value) / 2.0 * 8192.0)), 0, 16383);
             return out.midi(t, upPort, status(0xe0), static_cast<std::uint8_t>(v & 0x7f),
                             static_cast<std::uint8_t>(v >> 7));
         }
         case NoteKind::Pressure:
             if (dialect == NoteDialect::Clap)
-                return out.expression(CLAP_NOTE_EXPRESSION_PRESSURE, t, -1, ch, -1,
+                return out.expression(CLAP_NOTE_EXPRESSION_PRESSURE, t, -1, port, ch, -1,
                                       std::clamp(static_cast<double>(e.value), 0.0, 1.0));
             return out.midi(t, upPort, status(0xd0),
                             static_cast<std::uint8_t>(std::clamp(std::lround(e.value * 127.0f), 0L, 127L)), 0);
