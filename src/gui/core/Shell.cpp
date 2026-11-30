@@ -37,8 +37,8 @@ constexpr std::string_view kMenuTargets[] = {"trackSetting", "mixer", "arranger"
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
 constexpr int kMaxPopupDepth = 2; // UID-914 (a Message may stack above, errors only)
-constexpr double kDspIntervalMs = 1000; // DSP USAGE: one readout per second, the peak period load within it
-constexpr float kDspHigh = 0.8f;        // the readout turns `warn` at or above 80 % of the period (cracks at 100 %)
+constexpr double kDspIntervalMs = 1000; // DSP USAGE: one readout per second, the average load over it
+constexpr float kDspHigh = 0.8f;        // the readout turns `warn` at or above 80 % (a lasting 100 % cracks)
 
 // UI-102, UI-403: the screen an extension jump key opens; SHIFT gives the neighbouring fixed-area screen that has no
 // key of its own (SHIFT + ext.mixer = ARRANGER, SHIFT + ext.utility = TRACK SETTING). Empty = not a jump key.
@@ -390,23 +390,25 @@ bool Shell::dspShown() const
 void Shell::updateFrameModels(double nowMs)
 {
     const auto& s = nav_.current();
-    // DSP USAGE: the audio callback's highest share of its period over the last second — how close the engine came to
-    // an xrun. "--" for the first second after it turns on (the device's peak window starts then) and without a device.
+    // DSP USAGE: the time the audio callback took against the real time it rendered, averaged over the last second;
+    // `warn` from 80 % or when the device had an xrun (an audible crack) within that second. "--" for the first second
+    // after it turns on (the device's window starts then) and without a device.
     const bool showDsp = dspShown();
     if (showDsp && ! dspShown_)
     {
-        if (dspLoad_)
-            (void) dspLoad_(); // drop the peak gathered while the readout was off
+        dsp_ = dspLoad_ ? dspLoad_() : DspLoad{}; // drops the load gathered while the readout was off
         dspSampledMs_ = nowMs;
-        dspPeak_ = -1;
+        dspHigh_ = false;
         dspText_.set("--");
     }
     else if (showDsp && nowMs - dspSampledMs_ >= kDspIntervalMs)
     {
         dspSampledMs_ = nowMs;
-        dspPeak_ = dspLoad_ ? dspLoad_() : -1.0f;
-        if (dspPeak_ >= 0)
-            dspText_.format("%d%%", static_cast<int>(std::lround(std::min(dspPeak_, 9.99f) * 100.0f)));
+        const DspLoad d = dspLoad_ ? dspLoad_() : DspLoad{};
+        dspHigh_ = d.load >= kDspHigh || d.xruns != dsp_.xruns;
+        dsp_ = d;
+        if (d.load >= 0)
+            dspText_.format("%d%%", static_cast<int>(std::lround(std::min(d.load, 9.99f) * 100.0f)));
         else
             dspText_.set("--");
     }
@@ -419,7 +421,7 @@ void Shell::updateFrameModels(double nowMs)
                     state_.syncBadge,
                     state_.syncLost,
                     showDsp ? dspText_.view() : std::string_view{},
-                    showDsp && dspPeak_ >= kDspHigh,
+                    showDsp && dspHigh_,
                     state_.padMuteView,
                     muteModeSummary()});
     drawnPadMuteView_ = state_.padMuteView;
