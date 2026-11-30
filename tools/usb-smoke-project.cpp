@@ -1,3 +1,4 @@
+// Generate the project and resume state for the USB smoke test.
 #include "model/Project.h"
 #include "services/store/Bundle.h"
 #include "services/store/Resume.h"

@@ -80,9 +80,9 @@ def wait_for_project(emu, log, runner_log):
         if "could not redirect /root/data" in runner:
             raise RuntimeError("Boot menu could not redirect data. Use the emulator's user-namespace backend.")
         if "runner: freesp16 exited" in contents or "runner: freesp16 exited" in runner:
-            break
+            raise RuntimeError("freesp16 exited before resuming the generated USB project. See the saved logs.")
         time.sleep(0.5)
-    raise RuntimeError("FreeSP did not resume the generated project from USB")
+    raise RuntimeError("Timed out waiting for freesp16 to resume the generated USB project")
 
 
 def run(args, start, Session, save_wav, data):
@@ -156,7 +156,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=r"""Run in Linux, WSL, or Lima with an existing emulator setup for the selected
 instrument. Use the emulator's user-namespace backend with bind mounts for
-the boot menu's USB data redirect.
+the boot menu's USB data redirect. The runner uses the launcher and deck
+session interfaces from djs1000-emulator v0.5.0.
 
 Example:
   cmake --build build/linux-gcc --target usb-smoke-project
@@ -164,8 +165,8 @@ Example:
     build/unit-armel/src/app/freesp16 build/linux-gcc/tools/usb-smoke-project \
     --slot 78 --out build/usb-smoke-78
 
-For --unit djs1000, use a DJS-capable FreeSP binary and boot menu 1.3.0 or
-newer. The test also checks the headphone knob against the PHONES capture.
+For --unit djs1000, use a freesp16 build with DJS-1000 support and boot menu
+1.3.0 or newer. The test also checks the headphone knob against the PHONES capture.
 
 Use a fresh slot and output directory for each run. The script prepares its
 own virtual stick, checks that FreeSP resumes the generated project after boot,
@@ -180,6 +181,7 @@ and checks each pad's tone on both MAIN channels. It saves the boot log and
     parser.add_argument("--slot", type=int, required=True, help="A new emulator slot")
     parser.add_argument("--out", type=Path, required=True, help="A new results directory")
     args = parser.parse_args()
+    # Slots 10, 20 and 30 map to the default deck link, audio and Link feed ports.
     if not 0 <= args.slot <= 22000 or args.slot in (10, 20, 30):
         parser.error("choose a slot between 0 and 22000, excluding 10, 20 and 30")
     if not sys.platform.startswith("linux"):
