@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace plugin::clap
@@ -244,7 +245,9 @@ void Instance::sleepCheck(clap_process_status st, float peak, bool inputActive, 
         case CLAP_PROCESS_SLEEP:
         case CLAP_PROCESS_CONTINUE_IF_NOT_QUIET: sleep = true; break;
         case CLAP_PROCESS_TAIL:
-            sleep = tailFrames_ != UINT32_MAX && quietFrames_ >= static_cast<std::int64_t>(tailFrames_);
+            // sp16plugins 11.3: a tail of INT32_MAX frames or more is infinite (CLAP names INT32_MAX; more is no less).
+            sleep = tailFrames_ < static_cast<std::uint32_t>(INT32_MAX) &&
+                    quietFrames_ >= static_cast<std::int64_t>(tailFrames_);
             break;
         default: sleep = (noteEnded_ && voices_ <= 0) || quietBlocks_ >= kIdleBlocks; break;
     }
@@ -273,7 +276,8 @@ bool Instance::process(const engine::BlockContext& ctx, const float* inL, const 
     {
         const bool edits = toAudio_.sizeApprox() != 0;
         const bool asked = processRequested_.exchange(false, std::memory_order_acq_rel);
-        const bool wake = events_.size() > 0 || edits || asked || inputActive;
+        // sp16plugins 11.5: the transport starting wakes it too (a plug-in that plays along with it, an arpeggiator).
+        const bool wake = events_.size() > 0 || edits || asked || inputActive || ctx.startedThisBlock;
         if (detach)
         {
             audio_.store(Detached, std::memory_order_release); // (not processing: nothing to stop)

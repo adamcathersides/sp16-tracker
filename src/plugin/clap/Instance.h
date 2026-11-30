@@ -11,8 +11,9 @@
 // Sleep      process() status: CONTINUE runs while notes sound or output is not quiet, sleeping after kIdleBlocks
 //            quiet blocks with no note held (or at once when every started voice reported NOTE_END);
 //            CONTINUE_IF_NOT_QUIET sleeps after one quiet block with no note held; TAIL after the tail extension's
-//            frames of quiet; SLEEP at once. A note, a parameter edit, request_process or (effects) a non-silent input
-//            wakes it: start_processing on the audio thread. A plug-in whose start_processing fails is not asked again
+//            frames of quiet (never for INT32_MAX or more); SLEEP at once. A note, a parameter edit, a state or preset
+//            load, request_process, the transport starting or (effects) a non-silent input wakes it (sp16plugins 11.5):
+//            start_processing on the audio thread. A plug-in whose start_processing fails is not asked again
 //            until it is activated again: silent, given no notes, its edits and requested flushes delivered by
 //            params.flush on the audio thread (active, not processing); idle() logs it once.
 //

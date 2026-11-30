@@ -642,6 +642,7 @@ base::Result<void> Instance::loadPreset(std::uint32_t kind, const std::string& l
                                            location + " " + loadKey);
     refreshParams();
     dirty_.store(true, std::memory_order_release);
+    processRequested_.store(true, std::memory_order_release); // sp16plugins 11.5: a preset load wakes it
     return {};
 }
 

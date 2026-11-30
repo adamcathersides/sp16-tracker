@@ -7,9 +7,16 @@
 #include "PluginTestUtil.h"
 #include "plugin/adapters/PluginInstrument.h"
 
+#include "base/os/Paths.h"
+#include "base/os/Process.h"
+
+#include <clap/factory/preset-discovery.h>
+
 #include <catch_amalgamated.hpp>
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 
 using plugin::clap::DsoRegistry;
 using plugin::clap::Instance;
@@ -202,4 +209,68 @@ TEST_CASE("sp16plugins 6.4: a gesture open across a restart is begun again, its 
     rig.block({plugintest::note(NK::On, 0, 60, 100, 2)});
     CHECK(rig.fx->gestures == 7);
     CHECK(rig.fx->unmatchedGestureEnds == 0);
+}
+
+TEST_CASE("sp16plugins 11.3: a TAIL of INT32_MAX frames or more never ends", "[plugin][sp16plugins][tail]")
+{
+    for (const std::uint32_t tail : {static_cast<std::uint32_t>(INT32_MAX), static_cast<std::uint32_t>(INT32_MAX) + 1u,
+                                     UINT32_MAX})
+    {
+        CAPTURE(tail);
+        Rig rig("test.synth.clap", 2);
+        rig.fx->tail = tail;
+        rig.block({plugintest::note(NK::On, 0, 60, 100, 1)});
+        rig.block({plugintest::note(NK::Off, 0, 60, 0, 1)});
+        for (int k = 0; k < 200; ++k)
+            rig.block();
+        CHECK(rig.inst->processingNow());
+    }
+    Rig rig("test.synth.clap", 2);
+    rig.fx->tail = 640; // 10 blocks
+    rig.block({plugintest::note(NK::On, 0, 60, 100, 1)});
+    rig.block({plugintest::note(NK::Off, 0, 60, 0, 1)});
+    for (int k = 0; k < 10; ++k)
+        rig.block();
+    CHECK_FALSE(rig.inst->processingNow());
+}
+
+TEST_CASE("sp16plugins 11.5: the transport starting and a state or preset load wake a sleeping plug-in",
+          "[plugin][sp16plugins][tail]")
+{
+    Rig rig("test.synth.clap", 3); // SLEEP: asleep as soon as nothing is held
+    rig.block({plugintest::note(NK::On, 0, 60, 100, 1)});
+    rig.block({plugintest::note(NK::Off, 0, 60, 0, 1)});
+    REQUIRE_FALSE(rig.inst->processingNow());
+    const int starts = rig.fx->starts;
+
+    rig.ctx.playing = true;
+    rig.block();
+    CHECK(rig.fx->starts == starts); // playing, not starting: still asleep
+    rig.ctx.playing = rig.ctx.startedThisBlock = false;
+    rig.block();
+    rig.ctx.playing = rig.ctx.startedThisBlock = true;
+    rig.block();
+    CHECK(rig.fx->starts == starts + 1);
+    CHECK(rig.fx->lastPlaying);
+    CHECK_FALSE(rig.inst->processingNow()); // SLEEP again
+    rig.ctx.startedThisBlock = false;
+
+    // A preset load.
+    const std::string preset = base::os::tempDirectory() + "/sp16plugins-rules-" +
+                               std::to_string(base::os::processId()) + ".preset";
+    std::ofstream(preset) << "gain=0.5\n";
+    REQUIRE(rig.inst->loadPreset(CLAP_PRESET_DISCOVERY_LOCATION_FILE, preset, ""));
+    rig.block();
+    CHECK(rig.fx->starts == starts + 2);
+    std::filesystem::remove(preset);
+
+    // A state load.
+    auto state = rig.inst->saveState();
+    REQUIRE(state);
+    REQUIRE(rig.inst->loadState(state.value()));
+    rig.block();
+    CHECK(rig.fx->starts == starts + 3);
+    rig.block();
+    CHECK(rig.fx->starts == starts + 3); // asleep until the next wake
+    CHECK(rig.fx->wrongThread == 0);
 }
