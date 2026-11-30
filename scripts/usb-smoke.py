@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Boot FreeSP from an emulated SP-16 USB stick and check all 16 pads."""
+
+import argparse
+import math
+import os
+from pathlib import Path
+import shlex
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+RATE = 44100
+FREQUENCIES = [300 + 100 * pad for pad in range(16)]
+
+
+def make_samples(data):
+    samples = data / "Samples"
+    samples.mkdir(parents=True)
+    frame_count = RATE // 5
+    for pad, hz in enumerate(FREQUENCIES, 1):
+        frames = (int(12000 * math.sin(math.tau * hz * i / RATE)) for i in range(frame_count))
+        with wave.open(str(samples / f"pad-{pad}.wav"), "wb") as signal:
+            signal.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+            signal.writeframes(struct.pack(f"<{frame_count}h", *frames))
+
+
+def identify(sound, channel):
+    # Find the hit anywhere in the capture, then measure its first 50 ms.
+    samples = sound[channel::2]
+    onset = next((i for i, sample in enumerate(samples) if abs(sample) > 0.005), len(samples))
+    window = samples[onset:onset + RATE // 20]
+    if len(window) != RATE // 20:
+        raise RuntimeError("No audible sample on MAIN")
+    crossings = sum(a <= 0 < b for a, b in zip(window, window[1:]))
+    measured = crossings * 20
+    closest = min(FREQUENCIES, key=lambda hz: abs(hz - measured))
+    if abs(closest - measured) > 25:
+        raise RuntimeError(f"Unexpected tone on MAIN ({measured} Hz)")
+    return closest
+
+
+def command(emu, script):
+    code, output = emu.sh(script)
+    if code:
+        raise RuntimeError(output.strip() or f"Emulator command exited with status {code}")
+    return output
+
+
+def wait_for_project(emu, log, runner_log):
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        contents = command(emu, f"cat {log}")
+        if "doc: resumed /root/data/freesp16/Projects/USB smoke.sixteen" in contents:
+            return
+        runner = command(emu, f"[ ! -f {runner_log} ] || cat {runner_log}")
+        if "could not redirect /root/data" in runner:
+            raise RuntimeError("Boot menu could not redirect data. Use the emulator's user-namespace backend.")
+        if "runner: freesp16 exited" in contents or "runner: freesp16 exited" in runner:
+            break
+        time.sleep(0.5)
+    raise RuntimeError("FreeSP did not resume the generated project from USB")
+
+
+def run(args, start, Session, save_wav, data):
+    port = 7300 + args.slot
+    os.environ.update(DJS_SLOT=str(args.slot), DJS_PORT=str(port))
+    emu = start.Emulator(None, port, unit="sp16")
+    emu.manage_bench = False
+    q = shlex.quote
+    # Reserve a new home. Never replace the contents of an existing slot.
+    emu.prelude += "unset DJS_USB\n"
+    if emu.starting():
+        raise RuntimeError(f"Slot {args.slot} already has a running session")
+    try:
+        connection = socket.create_connection(("127.0.0.1", port), timeout=0.25)
+    except OSError:
+        pass
+    else:
+        connection.close()
+        raise RuntimeError(f"Port {port} is already in use")
+    home = command(emu, 'mkdir -p "$(dirname "$DJS_HOME")" && mkdir "$DJS_HOME" && printf "%s" "$DJS_HOME"')
+    stick = q(home + "/usb")
+    log = q(home + "/usb/bootmenu.log")
+    runner_log = q(home + "/root/tmp/bootmenu/run.log")
+    print(f"USB smoke slot {args.slot}: {home}", flush=True)
+
+    command(emu, f"""
+set -e
+mkdir {stick}
+cp {q(str(args.bootmenu))} {stick}/autoexec.bin
+cp {q(str(args.binary))} {stick}/freesp16
+chmod +x {stick}/freesp16
+mkdir {stick}/freesp16-data
+cp -R {q(str(data))} {stick}/freesp16-data/freesp16
+printf 'default=freesp16\\ntimeout=1\\nssh=0\\n' > {stick}/bootmenu.conf
+: > {log}
+""")
+    started = False
+    try:
+        emu.start()
+        started = True
+        wait_for_project(emu, log, runner_log)
+        session = Session(port=port)
+        try:
+            session.out(0)
+            for pad, expected in enumerate(FREQUENCIES):
+                sound = session.record(0.65, lambda: session.pad(pad, hold=0.08))
+                save_wav(str(args.out / f"pad-{pad + 1}.wav"), sound)
+                actual = tuple(identify(sound, channel) for channel in range(2))
+                if actual != (expected, expected):
+                    raise RuntimeError(f"Pad {pad + 1}: expected {expected} Hz on both channels, got {actual}")
+                print(f"Pad {pad + 1}: {expected} Hz on MAIN L/R", flush=True)
+        finally:
+            session.close()
+    finally:
+        try:
+            (args.out / "bootmenu.log").write_text(emu.sh(f"cat {log}")[1], encoding="utf-8")
+            failed, runner = emu.sh(f"cat {runner_log} 2>/dev/null")
+            if not failed:
+                (args.out / "runner.log").write_text(runner, encoding="utf-8")
+        finally:
+            if started:
+                emu.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("emulator", type=Path)
+    parser.add_argument("bootmenu", type=Path)
+    parser.add_argument("binary", type=Path, help="FreeSP ARM executable")
+    parser.add_argument("fixture", type=Path, help="Native usb-smoke-project executable")
+    parser.add_argument("--slot", type=int, required=True, help="A new emulator slot")
+    parser.add_argument("--out", type=Path, required=True, help="A new results directory")
+    args = parser.parse_args()
+    if not 0 <= args.slot <= 22000 or args.slot in (10, 20, 30):
+        parser.error("choose a slot between 0 and 22000, excluding 10, 20 and 30")
+    if not sys.platform.startswith("linux"):
+        parser.error("run from Linux or inside the emulator's WSL or Lima backend")
+    for name in ("emulator", "bootmenu", "binary", "fixture", "out"):
+        setattr(args, name, getattr(args, name).resolve())
+    for path in (args.emulator / "start.py", args.bootmenu, args.binary, args.fixture):
+        if not path.is_file():
+            parser.error(f"missing {path}")
+
+    sys.path[:0] = [str(args.emulator), str(args.emulator / "tools")]
+    import start
+    from session import Session, save_wav
+
+    try:
+        args.out.mkdir(parents=True)
+        with tempfile.TemporaryDirectory(prefix="freesp-usb-") as work:
+            data = Path(work) / "data"
+            make_samples(data)
+            subprocess.run([args.fixture, data], check=True)
+            run(args, start, Session, save_wav, data)
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()
