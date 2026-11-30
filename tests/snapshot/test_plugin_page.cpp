@@ -278,6 +278,21 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     fx.settle();
     CHECK(fx.drew("PG 2/2"));
     CHECK(fx.shell->strip().model().tab == "Mod");
+    // The page bound while the body is built: the strip names it in that same frame, whatever the length of the name it
+    // replaces (the model used to view the new text by the old name's length until another frame was drawn).
+    fx.page.pageName = "Modulation";
+    ++fx.page.changes;
+    fx.now += 1000;
+    fx.dl.clear();
+    fx.shell->frame(fx.dl, fx.now);
+    CHECK(fx.shell->strip().model().tab == "Modulation");
+    CHECK(fx.drew("Modulation"));
+    fx.page.pageName = "Mod";
+    ++fx.page.changes;
+    fx.now += 1000;
+    fx.dl.clear();
+    fx.shell->frame(fx.dl, fx.now);
+    CHECK(fx.shell->strip().model().tab == "Mod");
 
     // BYPASS is the track's plugin.bypass; SELECT PLUGIN opens the list.
     fx.tap(1176, 196);

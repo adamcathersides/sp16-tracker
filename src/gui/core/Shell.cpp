@@ -245,6 +245,7 @@ void Shell::resolveStrip()
     if (source == boundSource_)
         return;
     boundSource_ = source;
+    stripRebound_ = true;
     bound_.fill(nullptr);
     boundKey_.fill({});
     touchedMs_.fill(-1e9);
@@ -318,6 +319,7 @@ void Shell::turnEncoder(int n0, int detents, double nowMs)
 void Shell::updateStripModel(double nowMs)
 {
     resolveStrip();
+    stripRebound_ = false;
     auto& m = strip_.model();
     m.stepHeld = state_.stepHeld;
     m.groupMask = groupMask_;
@@ -532,6 +534,10 @@ void Shell::frame(DrawList& dl, double nowMs)
     statusRow_.build(dl, ctx);
     contextBar_.build(dl, ctx);
     const bool covered = std::any_of(stack_.begin(), stack_.end(), [](const auto& p) { return p->coversStrip(); });
+    // A screen that bound its strip while it was built (PluginPage: the encoders' page) is shown this frame: the model
+    // would name the old binding (and view the tab's text by its old length: "CHORUS" after "OSC A" read "CHORU").
+    if (stripRebound_)
+        updateStripModel(nowMs);
     if (! covered)
         strip_.build(dl, ctx);
     buildPopups(dl, base, ctx, nowMs);
