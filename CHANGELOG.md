@@ -3,6 +3,36 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.2.3] - 2026-11-30
+
+CLAP plug-ins on the unit: instruments on PLUGIN tracks and effects in the FX slots, with presets for both and for the
+built-in effects. Open projects that use plug-ins in 0.2.3 or later only: older versions don't know PLUGIN tracks or
+plug-in effects.
+
+### Added
+- **CLAP plug-ins.** Put `.clap` files built for the unit in `Plugins/` at the root of the stick. The folder is
+  shared with every app on the stick that hosts plug-ins. freesp16 follows the
+  [sp16plugins](https://github.com/hdslave/sp16plugins) standard (SPEC 0.2).
+- **PLUGIN tracks:** choose PLUGIN in TRACK TYPE, then the instrument in the TRACK MENU's SELECT PLUGIN. Its page
+  shows the plug-in's own screen, or six of its parameters on the encoders when it has none. The pads, the sequencer
+  and MIDI play it, and HOME shows its VOLUME, PAN and TRANSPOSE.
+- **Plug-in effects** in FX1, FX2, SEND and MASTER (SELECT EFFECT PLUGIN). The effect page's EDITOR shows the
+  plug-in's screen at its own aspect ratio.
+- **Plug-in presets:** SAVE PRESET, your presets, the plug-in's bundled presets, or INIT. Your presets go to
+  `Presets/Plugins/` at the root of the stick, where every app on the stick finds them.
+- **Presets for the built-in effects:** a few factory presets per effect, INIT, and your own, saved in `Presets/FX/`.
+  The PRESET card in the context bar names the current preset, adds a `*` once you change it, steps through the list
+  with ‹ › and opens the PRESETS browser. LOAD PRESET, INIT and SAVE PRESET can be undone.
+- **Plug-in sounds are saved with the project,** and SAVE AS takes them along. RENDER AUDIO renders plug-in tracks
+  and effects as you hear them.
+
+### Changed
+- **STOP** fades looping samples out on the first press and lets one-shot envelopes and effect tails ring out. A
+  second STOP silences everything: voices, auditions, repeats and plug-in tails.
+- **DSP USAGE replaces CPU USAGE** (UTILITY › DISPLAY), which showed nothing in the status row. "DSP 37%" is the time
+  the audio engine needs against the real time, averaged over a second. It turns the warning colour from 80 %, or
+  when the audio dropped out (an xrun) in that second.
+
 ## [0.2.2] - 2026-11-30
 
 Projects saved by 0.2.2 open read-only in 0.2.1 and older, because SWING is now stored on its new scale.
@@ -163,6 +193,8 @@ and TORAIZ AS-1 tracks. It also opens SP-16 projects.
 ### Not available yet
 - PRO DJ LINK sync, SAVE AS PACKAGE, EXPORT / IMPORT SCENE, AUDIO INPUT BPM, and a ready-made Linux build.
 
+[0.2.3]: https://github.com/freesp16/freesp16/releases/tag/v0.2.3
+[0.2.2]: https://github.com/freesp16/freesp16/releases/tag/v0.2.2
 [0.2.1]: https://github.com/freesp16/freesp16/releases/tag/v0.2.1
 [0.2.0]: https://github.com/freesp16/freesp16/releases/tag/v0.2.0
 [0.1.0]: https://github.com/freesp16/freesp16/releases/tag/v0.1.0
