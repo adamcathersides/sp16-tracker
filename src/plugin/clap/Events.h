@@ -102,8 +102,10 @@ private:
 
 // Pushes one engine note event in `dialect` onto `out` (frame = e.frame, clamped to the block; key = 60 + the event's
 // semitones, the pitch the router resolved: MIDI key, scale pad, transpose). On / Off carry the
-// event's noteId (CLAP dialect) so a plug-in's voice is released by the note that started it; Choke / AllOff become
-// NOTE_CHOKE of every note (CLAP) or CC 123 + CC 120 (MIDI). Bend: `value` in semitones (±2 = MIDI 0…16383; CLAP:
+// event's noteId (CLAP dialect; -1 for one that names no note: an Off of every held note of its key) so a plug-in's
+// voice is released by the note that started it; a Choke with an id chokes that note, one without and AllOff are
+// the wildcards of sp16plugins 4.5, port, channel, key and id all -1: NOTE_CHOKE / NOTE_OFF of every note (CLAP) or
+// CC 120 / CC 123 (MIDI). Bend: `value` in semitones (±2 = MIDI 0…16383; CLAP:
 // a TUNING expression of every note), Pressure 0–1, Cc (key = controller, value 0–127, MIDI only). Half / LockOnly
 // are sample-track kinds: ignored. False = dropped (list full, or the dialect cannot carry it).
 bool pushNote(InputEvents& out, NoteDialect dialect, std::int16_t port, const engine::notes::NoteEvent& e,

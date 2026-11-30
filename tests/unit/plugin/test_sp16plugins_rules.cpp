@@ -85,3 +85,30 @@ TEST_CASE("sp16plugins 4.1: notes go to the first port with the CLAP dialect, wh
         CHECK(rig.fx->lastNotePort == 0);
     }
 }
+
+TEST_CASE("sp16plugins 4.4 / 4.5: a note that names no id is -1; wildcards are -1 throughout",
+          "[plugin][sp16plugins][notes]")
+{
+    Rig rig("test.synth.port2"); // notes on port 1: a wildcard still names port -1
+    const auto& fx = *rig.fx;
+
+    // The engine's "no note" (kNoNote, 0) is CLAP's -1, never id 0.
+    rig.block({plugintest::note(NK::On, 0, 60, 100, engine::notes::kNoNote)});
+    CHECK(fx.lastNoteId == -1);
+    rig.block({plugintest::note(NK::Off, 0, 60, 0, engine::notes::kNoNote)});
+    CHECK(fx.lastOffNoteId == -1);
+    CHECK(fx.lastOffKey == 60);
+    CHECK(fx.lastOffPort == 1); // an off of every note of its key: on the note's port
+    rig.block({plugintest::note(NK::On, 0, 62, 100, 7)});
+    CHECK(fx.lastNoteId == 7);
+    rig.block({plugintest::note(NK::Off, 0, 62, 0, 7)});
+    CHECK(fx.lastOffNoteId == 7);
+
+    // All notes off: a NOTE_OFF wildcard; a choke of every note: a NOTE_CHOKE wildcard.
+    rig.block({plugintest::note(NK::On, 0, 64, 100, 8), plugintest::note(NK::AllOff, 1, 60, 0, 0)});
+    CHECK(fx.noteOffs == 3);
+    CHECK((fx.lastOffPort == -1 && fx.lastOffChannel == -1 && fx.lastOffKey == -1 && fx.lastOffNoteId == -1));
+    rig.block({plugintest::note(NK::On, 0, 64, 100, 9), plugintest::note(NK::Choke, 1, 64, 0, engine::notes::kNoNote)});
+    CHECK(fx.chokes == 1);
+    CHECK((fx.lastOffPort == -1 && fx.lastOffChannel == -1 && fx.lastOffKey == -1 && fx.lastOffNoteId == -1));
+}

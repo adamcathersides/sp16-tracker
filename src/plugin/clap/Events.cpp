@@ -205,35 +205,38 @@ bool pushNote(InputEvents& out, NoteDialect dialect, std::int16_t port, const en
     const auto key = static_cast<std::int16_t>(std::clamp(60 + e.semitones, 0, 127));
     const auto status = [&](std::uint8_t hi) noexcept { return static_cast<std::uint8_t>(hi | channel); };
     const auto upPort = static_cast<std::uint16_t>(std::max<std::int16_t>(port, 0));
+    // The engine's ids start at 1; kNoNote (0) names no note, which CLAP writes -1 (sp16plugins 4.4).
+    const std::int32_t id = e.noteId > engine::notes::kNoNote ? e.noteId : -1;
     if (dialect == NoteDialect::None)
         return false;
     switch (e.kind)
     {
         case NoteKind::On:
             if (dialect == NoteDialect::Clap)
-                return out.note(CLAP_EVENT_NOTE_ON, t, e.noteId, port, ch, key, e.velocity / 127.0);
+                return out.note(CLAP_EVENT_NOTE_ON, t, id, port, ch, key, e.velocity / 127.0);
             return out.midi(t, upPort, status(0x90), static_cast<std::uint8_t>(key),
                             static_cast<std::uint8_t>(std::clamp<int>(e.velocity, 1, 127)));
         case NoteKind::Off:
             if (dialect == NoteDialect::Clap)
-                return out.note(CLAP_EVENT_NOTE_OFF, t, e.noteId, port, ch, key, e.velocity / 127.0);
+                return out.note(CLAP_EVENT_NOTE_OFF, t, id, port, ch, key, e.velocity / 127.0);
             return out.midi(t, upPort, status(0x80), static_cast<std::uint8_t>(key), e.velocity);
         case NoteKind::Choke:
             // One note (by id) stops at once; without an id every note does (MIDI: All Sound Off).
-            if (e.noteId > 0)
+            if (id >= 0)
             {
                 if (dialect == NoteDialect::Clap)
-                    return out.note(CLAP_EVENT_NOTE_CHOKE, t, e.noteId, port, ch, key, 0.0);
+                    return out.note(CLAP_EVENT_NOTE_CHOKE, t, id, port, ch, key, 0.0);
                 return out.midi(t, upPort, status(0x80), static_cast<std::uint8_t>(key), 0);
             }
+            // A wildcard has port, channel, key and note id all -1 (sp16plugins 4.5).
             if (dialect == NoteDialect::Clap)
-                return out.note(CLAP_EVENT_NOTE_CHOKE, t, -1, port, -1, -1, 0.0);
+                return out.note(CLAP_EVENT_NOTE_CHOKE, t, -1, -1, -1, -1, 0.0);
             return out.midi(t, upPort, status(0xb0), 120, 0);
         case NoteKind::AllOff:
             // Every note released, tails ring (transport stop, a scene switch, MIDI All Notes Off): a wildcard
-            // NOTE_OFF (key, channel and id -1), or CC 123.
+            // NOTE_OFF (port, key, channel and id -1), or CC 123.
             if (dialect == NoteDialect::Clap)
-                return out.note(CLAP_EVENT_NOTE_OFF, t, -1, port, -1, -1, 0.0);
+                return out.note(CLAP_EVENT_NOTE_OFF, t, -1, -1, -1, -1, 0.0);
             return out.midi(t, upPort, status(0xb0), 123, 0);
         case NoteKind::Bend:
         {
