@@ -809,10 +809,16 @@ base::Result<void> Instance::loadParamsState(std::span<const std::byte> bytes)
         return R::failure("The plug-in cannot load a state", info_.id);
     // The writable parameters it still has, in the array's order, clamped (an infinity to the range's end); unknown
     // and read-only ids are skipped. A valid array with none of them changes nothing (sp16plugins 7.2).
-    std::vector<ParamValue> apply;
+    struct Apply
+    {
+        clap_id id;
+        double value;
+        void* cookie; // kept from the lookup: a second param(id) is not known to find it (GCC 13 -Wnull-dereference)
+    };
+    std::vector<Apply> apply;
     for (const auto& v : saved)
         if (const ParamInfo* p = param(v.id); p != nullptr && ! p->readOnly())
-            apply.push_back({v.id, std::clamp(v.value, p->minValue, p->maxValue)});
+            apply.push_back({v.id, std::clamp(v.value, p->minValue, p->maxValue), p->cookie});
     if (apply.empty())
         return {};
     if (! activated_)
@@ -825,7 +831,7 @@ base::Result<void> Instance::loadParamsState(std::span<const std::byte> bytes)
             OutputEvents out;
             const std::size_t to = std::min(apply.size(), from + InputEvents::kCapacity);
             for (std::size_t k = from; k < to; ++k)
-                in.paramValue(0, apply[k].id, apply[k].value, param(apply[k].id)->cookie);
+                in.paramValue(0, apply[k].id, apply[k].value, apply[k].cookie);
             paramsExt_->flush(plugin_, in.list(), out.list());
         }
         refreshParams();
