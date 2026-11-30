@@ -237,6 +237,12 @@ bool PresetSource::info(gui::PresetInfo& out) const
                  : m.origin == model::PresetOrigin::Init ? gui::PresetKind::Init
                                                          : gui::PresetKind::Factory;
     out.modified = PluginPresets::modified(*slot);
+    if (out.name.empty()) // named nothing yet (a plug-in just selected): INIT, modified once its state moved
+    {
+        out.name = "INIT";
+        out.origin = gui::PresetKind::Init;
+        out.modified = ! slot->stateId().empty() || live->stateDirty();
+    }
     return true;
 }
 

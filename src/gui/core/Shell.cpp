@@ -441,7 +441,7 @@ void Shell::updateFrameModels(double nowMs)
         cb.presetNone = presetInfo_.name.empty();
         cb.presetOrigin = presetInfo_.origin == PresetKind::User      ? std::string_view("USER")
                           : presetInfo_.origin == PresetKind::Factory ? std::string_view("FACTORY")
-                                                                      : std::string_view("INIT");
+                                                                      : std::string_view{}; // INIT says it
         cb.presetChip = presetInfo_.chip;
         cb.back = true; // the card replaces the menu buttons: BACK leaves
     }
