@@ -252,7 +252,7 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     CHECK(f[Control::Rec].mode == LampMode::On);
     CHECK(f[Control::Rec].rgb == lampcolour::red);
     CHECK(f[Control::Play].mode == LampMode::On);
-    r.perf.toggleStep(0, 0, 0, 2);
+    r.perf.setStepTrigger(0, 0, 0, 2, true);
     f = r.frame();
     CHECK(f[Control::Step3].mode == LampMode::On);
     CHECK(f[Control::Step4].mode == LampMode::Off);
@@ -263,7 +263,7 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
 TEST_CASE("lamp frame: PATTERN mode shows the current, pending and recorded patterns")
 {
     Rig r;
-    r.perf.toggleStep(0, 5, 0, 0);
+    r.perf.setStepTrigger(0, 5, 0, 0, true);
     r.tap(Control::Pattern);
     r.tap(Control::Step3); // request pattern 3
     auto f = r.frame();
@@ -278,8 +278,8 @@ TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTER
 {
     Rig r;
     r.perf.setPatternLength(0, 0, 32);
-    r.perf.toggleStep(0, 0, 0, 0); // a trigger
-    r.perf.toggleStep(0, 0, 0, 1); // a trigger with a lock
+    r.perf.setStepTrigger(0, 0, 0, 0, true); // a trigger
+    r.perf.setStepTrigger(0, 0, 0, 1, true); // a trigger with a lock
     const auto lock = [&](int step) {
         r.bus.execute(std::make_unique<edit::SetStepLock>(
             edit::StepAt {base::SceneIndex {0}, base::PatternIndex {0}, base::TrackIndex {0}, step}, model::LockSlot::Pitch,
@@ -305,7 +305,7 @@ TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its tr
     Rig r;
     r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
                                                    base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {3}), 1.0));
-    r.perf.toggleStep(0, 0, 3, 2);
+    r.perf.setStepTrigger(0, 0, 3, 2, true);
     LampFeed feed;
     feed.playing = true;
     feed.playStep = 2;

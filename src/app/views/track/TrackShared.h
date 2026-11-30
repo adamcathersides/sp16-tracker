@@ -48,8 +48,6 @@ struct Shared
     // A toast on the shell (none in tests without one).
     void toast(std::string_view text) const;
 
-    // SEQUENCE: the type step entry writes (seq.triggerType).
-    model::Trig entryType = model::Trig::Full;
     // The effects' key layer (set by registerEffects): MOTION and LFO name FX knobs with it.
     const FxKeys* fx = nullptr;
 };
