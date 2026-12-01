@@ -36,6 +36,9 @@ struct CodecOptions
     std::string loopPcm = boards::kLoopPcm;     // "" = no FILTER SEND / RETURN streams
     boards::TdmMap map = boards::kTdmMap;
     float mainGain = 0.5f, phonesGain = 0.5f, sendGain = 0.5f; // the stock −6 dB on every DAC pair (F111)
+    // The FILTER RETURN's makeup: 1 / sendGain keeps the loop at unity, so the return meets the MAIN pad once, as the
+    // dry master does (the stock AUDIO TEST pads the send like the outputs and takes the return at 1.0).
+    float returnGain = 2.0f;
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
 };
 
@@ -66,7 +69,7 @@ private:
     void run() noexcept;
     bool writeMain() noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
-    void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput) noexcept;
+    void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput, float gain) noexcept;
     void prefill() noexcept;
 
     hal::AudioDeviceInfo info_;
