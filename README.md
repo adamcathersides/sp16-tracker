@@ -110,6 +110,21 @@ The hardware build runs in a Docker cross toolchain (`toolchain/Dockerfile`: GCC
 checks that the binary needs nothing newer than glibc 2.13. CI (`.github/workflows/ci.yml`) runs the layer and lint
 checks (`tools/lint/`), the desktop and headless builds with their tests and the boot smoke check.
 
+### Test the hardware build in the emulator
+
+Build the unit binary with `scripts/unit-build.sh`, then run the SP-16 smoke test from a Bash shell
+with Docker available. Pass a checkout of the [DJS-1000 emulator](https://github.com/commit-collective/djs1000-emulator).
+
+```bash
+scripts/emu-smoke.sh ../djs1000-emulator
+```
+
+The test boots the ARM app directly under QEMU with the emulator's SP-16 hardware shim. It needs no
+stock firmware or boot menu. It exercises panel input, audio and standby, and saves the app log and
+screen capture in `build/emu-smoke/`. Rebuild an older toolchain image to pick up Xvfb.
+For the DJS-1000, set `EMU_UNIT=djs1000` and use a build with DJS-1000 support.
+For the separate USB boot and pad audio check, run `python3 scripts/usb-smoke.py --help`.
+
 ### Desktop settings
 
 Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, environment variables with the `FREESP16_`
