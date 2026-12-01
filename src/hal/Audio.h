@@ -180,7 +180,7 @@ class AnalogLoop
 {
 public:
     virtual ~AnalogLoop() = default;
-    virtual void setRouting(bool filterOnMain) = 0; // the filter in the MAIN line, else THRU (the filter on the loop)
+    virtual void selectLoop() = 0; // the board's filter on the send / return loop (its normal position)
     virtual void setLimiter(bool on) = 0;
     virtual void setHighpassCv(std::uint16_t value12bit) = 0;
 };

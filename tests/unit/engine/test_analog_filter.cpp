@@ -118,23 +118,20 @@ TEST_CASE("afs.engine: without a loop (no send port, no return) ACTIVE passes th
     CHECK(e->analogFilter().active());
 }
 
-TEST_CASE("afs.engine: the unit's MASTER is the board's insert after MAIN: no send, the board's filter switches in",
-          "[engine][afs]")
+TEST_CASE("afs.engine: the unit's MASTER goes round the loop too, its inverted return turned back", "[engine][afs]")
 {
     auto e = makeEngine({.active = true, .track = -1}, true);
     thru(*e, 0);
     const auto r = run(*e, 20000, 256, true);
     for (std::int64_t f = 8192; f < 20000; ++f)
     {
-        REQUIRE(r.main[static_cast<std::size_t>(f)] == inputAt(f - kBlockFrames));
-        REQUIRE(r.send[static_cast<std::size_t>(f)] == 0.0f);
+        REQUIRE(r.main[static_cast<std::size_t>(f)] == -kReturn);
+        REQUIRE(r.send[static_cast<std::size_t>(f)] == inputAt(f - kBlockFrames));
     }
-    CHECK(e->uiFeed().afsOnMain);
-    CHECK_FALSE(e->uiFeed().afsLooping);
-    auto t = makeEngine({.active = true, .track = 2, .postFx = true}, true); // a track still goes round the loop
+    CHECK(e->uiFeed().afsLooping);
+    auto t = makeEngine({.active = true, .track = 2, .postFx = true}, true); // a track point the same
     (void) run(*t, 8192, 256, true);
     CHECK(t->uiFeed().afsLooping);
-    CHECK_FALSE(t->uiFeed().afsOnMain);
 }
 
 TEST_CASE("afs.engine: a track point (POST FX) renders the return while the track's source is silent", "[engine][afs]")

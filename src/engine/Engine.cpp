@@ -427,7 +427,6 @@ void Engine::publishFeed() noexcept
     feedAcc_.afsPings = afs_.pingCount();
     feedAcc_.afsLoop = afs_.loopAvailable();
     feedAcc_.afsLooping = afs_.looping();
-    feedAcc_.afsOnMain = afs_.filterOnMain();
     fx_.publish(feedAcc_.fx);
     feedAcc_.syncSource = static_cast<std::uint8_t>(midi_.syncSource());
     feedAcc_.syncBpm = midi_.syncTempo();
