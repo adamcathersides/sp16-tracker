@@ -53,13 +53,9 @@ hal::Capabilities HeadlessPlatform::caps() const noexcept
 }
 
 const hal::BoardProfile& HeadlessPlatform::board() const noexcept { return kBoard; }
-} // namespace deck::platform::headless
 
-namespace deck::hal
+base::Result<std::unique_ptr<hal::Platform>> create(const hal::PlatformSettings& settings)
 {
-base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
-{
-    setAppIdentity(app);
-    return std::unique_ptr<Platform>(std::make_unique<platform::headless::HeadlessPlatform>(settings));
+    return std::unique_ptr<hal::Platform>(std::make_unique<HeadlessPlatform>(settings));
 }
-} // namespace deck::hal
+} // namespace deck::platform::headless

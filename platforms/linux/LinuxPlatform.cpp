@@ -195,6 +195,13 @@ hal::Capabilities LinuxPlatform::caps() const noexcept
 }
 
 const hal::BoardProfile& LinuxPlatform::board() const noexcept { return kBoard; }
+
+base::Result<std::unique_ptr<hal::Platform>> create(const hal::PlatformSettings& settings)
+{
+    auto p = std::make_unique<LinuxPlatform>(settings);
+    p->openWindow();
+    return std::unique_ptr<hal::Platform>(std::move(p));
+}
 } // namespace deck::platform::linux_desktop
 
 namespace deck::hal
@@ -202,8 +209,6 @@ namespace deck::hal
 base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
 {
     setAppIdentity(app);
-    auto p = std::make_unique<platform::linux_desktop::LinuxPlatform>(settings);
-    p->openWindow();
-    return std::unique_ptr<Platform>(std::move(p));
+    return platform::linux_desktop::create(settings);
 }
 } // namespace deck::hal

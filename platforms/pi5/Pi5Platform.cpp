@@ -163,6 +163,10 @@ const hal::BoardProfile& Pi5Platform::board() const noexcept
 {
     return kPi5Board;
 }
+base::Result<std::unique_ptr<hal::Platform>> create(const hal::PlatformSettings& settings)
+{
+    return std::unique_ptr<hal::Platform>(std::make_unique<Pi5Platform>(settings));
+}
 } // namespace deck::platform::pi5
 
 namespace deck::hal
@@ -170,6 +174,6 @@ namespace deck::hal
 base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
 {
     setAppIdentity(app);
-    return std::unique_ptr<Platform>(std::make_unique<platform::pi5::Pi5Platform>(settings));
+    return platform::pi5::create(settings);
 }
 } // namespace deck::hal

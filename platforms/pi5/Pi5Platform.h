@@ -118,4 +118,8 @@ private:
     std::vector<EvdevKey> keysIn_;
     std::vector<hal::ControlEvent> events_;
 };
+
+// This backend's own factory: hal::createPlatform() calls it, and a test may create it next to another platform.
+// The caller sets the app identity first (hal::setAppIdentity).
+base::Result<std::unique_ptr<hal::Platform>> create(const hal::PlatformSettings& settings);
 } // namespace deck::platform::pi5
