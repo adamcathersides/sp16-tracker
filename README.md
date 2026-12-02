@@ -14,7 +14,7 @@ kept) and is what freesp16 and [app-template](https://github.com/freesp16/app-te
 | `sp16` | the TORAIZ SP-16: AK4458/AK4452 codecs, the analog filter loop, the panel over SPI, the touch strip, DIN MIDI, USB-B gadget, fb0 + Vivante GLES2 | implemented |
 | `linux` | the Linux desktop: ALSA, JACK, X11 or Wayland, EGL GLES2, the SP-16 surface on the computer keyboard | implemented |
 | `headless` | tests and CI: virtual clock, null / offline / file audio, loopback MIDI, offscreen display, a scripted panel | implemented |
-| `pi5` | Raspberry Pi 5: the Linux code plus DRM/KMS, evdev, HAT controllers | planned |
+| `pi5` | Raspberry Pi 5 without a desktop: the Linux audio and MIDI, DRM/KMS, evdev touch and keys, GPIO buttons, UART DIN MIDI ([platforms/pi5](platforms/pi5/README.md)) | implemented, hardware-untested |
 | `macos`, `windows`, `android` | CoreAudio, ASIO / WASAPI, AAudio … | planned |
 
 Empty `DECK_PLATFORM` = from the target system; the SP-16 toolchain file selects `sp16`.

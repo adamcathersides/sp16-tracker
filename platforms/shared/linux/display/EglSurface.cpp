@@ -4,6 +4,7 @@
 
 #include <EGL/egl.h>
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -80,6 +81,7 @@ struct Egl
     X(terminate, eglTerminate, EGLBoolean, (EGLDisplay))                                                               \
     X(bindApi, eglBindAPI, EGLBoolean, (EGLenum))                                                                      \
     X(chooseConfig, eglChooseConfig, EGLBoolean, (EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*))             \
+    X(getConfigAttrib, eglGetConfigAttrib, EGLBoolean, (EGLDisplay, EGLConfig, EGLint, EGLint*))                       \
     X(createWindowSurface, eglCreateWindowSurface, EGLSurface, (EGLDisplay, EGLConfig, EGLNativeWindowType,            \
                                                                 const EGLint*))                                        \
     X(createContext, eglCreateContext, EGLContext, (EGLDisplay, EGLConfig, EGLContext, const EGLint*))                 \
@@ -155,8 +157,27 @@ public:
                                   EGL_BLUE_SIZE,    rb,             EGL_NONE};
         EGLConfig config = nullptr;
         EGLint count = 0;
-        if (! egl_.chooseConfig(display_, attribs, &config, 1, &count) || count < 1)
-            return R::failure("No GLES2 configuration on this display", eglError(egl_, "eglChooseConfig"));
+        if (target_.nativeVisual == 0)
+        {
+            if (! egl_.chooseConfig(display_, attribs, &config, 1, &count) || count < 1)
+                return R::failure("No GLES2 configuration on this display", eglError(egl_, "eglChooseConfig"));
+        }
+        else // the window's buffers have a fixed format (a GBM surface): the configuration must render in it
+        {
+            std::array<EGLConfig, 64> configs {};
+            if (! egl_.chooseConfig(display_, attribs, configs.data(), static_cast<EGLint>(configs.size()), &count))
+                count = 0;
+            for (EGLint i = 0; i < count && config == nullptr; ++i)
+            {
+                const EGLConfig candidate = configs[static_cast<std::size_t>(i)];
+                EGLint visual = 0;
+                if (egl_.getConfigAttrib(display_, candidate, EGL_NATIVE_VISUAL_ID, &visual) &&
+                    static_cast<std::uint32_t>(visual) == target_.nativeVisual)
+                    config = candidate;
+            }
+            if (config == nullptr)
+                return R::failure("No GLES2 configuration renders in the screen's format", "EGL_NATIVE_VISUAL_ID");
+        }
         surface_ = egl_.createWindowSurface(display_, config, nativeCast<EGLNativeWindowType>(target_.nativeWindow),
                                             nullptr);
         if (surface_ == EGL_NO_SURFACE)
@@ -185,7 +206,12 @@ public:
     hal::Size size() const noexcept override { return target_.size ? target_.size() : hal::Size {}; }
     bool makeCurrent() noexcept override { return egl_.makeCurrent(display_, surface_, surface_, context_) != 0; }
     const hal::Gles2Api* gles() const noexcept override { return &api_; }
-    void present(std::span<const hal::Rect>) override { egl_.swapBuffers(display_, surface_); }
+    void present(std::span<const hal::Rect>) override
+    {
+        egl_.swapBuffers(display_, surface_);
+        if (target_.afterSwap)
+            target_.afterSwap();
+    }
 
 private:
     EglTarget target_;

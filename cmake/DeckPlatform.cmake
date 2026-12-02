@@ -1,7 +1,7 @@
 # DECK_PLATFORM → operating system and architecture. Planned platforms stop here: their folders hold only a README.
 
-set(_deck_implemented sp16 linux headless)
-set(_deck_planned pi5 macos windows android)
+set(_deck_implemented sp16 linux headless pi5)
+set(_deck_planned macos windows android)
 
 # The unit's platform was called imx6 before deck: old build trees and command lines keep working.
 if(DECK_PLATFORM STREQUAL "imx6")

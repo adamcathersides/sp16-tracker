@@ -37,6 +37,8 @@ struct EglTarget
     std::function<hal::Size()> size;
     bool wayland = false;
     bool rgb565 = false; // a 16-bit screen (the unit's frame buffer): ask for a 5/6/5 configuration
+    std::uint32_t nativeVisual = 0;    // non-zero: the configuration whose EGL_NATIVE_VISUAL_ID is this (a GBM format)
+    std::function<void()> afterSwap;   // after each eglSwapBuffers (KMS: put the new front buffer on the screen)
 };
 base::Result<std::unique_ptr<hal::RenderSurface>> makeEglSurface(const EglTarget& target, const GlDriver& driver);
 

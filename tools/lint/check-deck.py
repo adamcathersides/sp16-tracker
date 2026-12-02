@@ -5,7 +5,7 @@
 
   layers   base (+ the OS boundary) < hal < boards < platforms: a file includes only its own layer and the ones below.
            platforms/shared stays board-neutral and OS-neutral (no boards, no platforms/shared/linux); a platform
-           includes platforms/shared and its own folder, never another platform's.
+           includes platforms/shared and its own folder, never another platform's (pi5 reuses platforms/linux).
   neutral  deck carries no app's name ("freesp16"): an app names itself at run time (deck::hal::AppIdentity).
 """
 import pathlib
@@ -36,7 +36,9 @@ def layer(rel: str):
             return "platforms/shared/linux", HAL + ("platforms/shared/",)
         if p[1] == "shared":
             return "platforms/shared", HAL + ("platforms/shared/",)
-        return f"platforms/{p[1]}", BOARDS + ("platforms/shared/", f"platforms/{p[1]}/")
+        # pi5 is the Linux desktop's audio, MIDI and power with its own screen and inputs: it reuses platforms/linux.
+        reuse = ("platforms/linux/",) if p[1] == "pi5" else ()
+        return f"platforms/{p[1]}", BOARDS + ("platforms/shared/", f"platforms/{p[1]}/") + reuse
     return None
 
 

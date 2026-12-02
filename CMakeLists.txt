@@ -3,7 +3,8 @@
 #   DECK_PLATFORM = sp16       the TORAIZ SP-16 (armel, glibc 2.13; toolchains/sp16/sp16-armel.cmake)
 #                   linux      the Linux desktop (x86-64, aarch64, armv7hf)
 #                   headless   tests and CI: virtual clock, offline audio, offscreen display
-#                   planned: pi5 | macos | windows | android
+#                   pi5        Raspberry Pi 5 without a desktop: DRM/KMS, evdev, GPIO buttons, UART MIDI
+#                   planned: macos | windows | android
 #   empty = from the target system (Linux → linux; the sp16 toolchain file sets sp16)
 #
 # Targets: deck::base (base + the OS boundary, also deck::os), deck::hal, deck::board_sp16 (deck::board),
@@ -25,8 +26,8 @@ if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 endif()
 
-set(DECK_PLATFORM "" CACHE STRING "Target platform: sp16 | linux | headless (planned: pi5 | macos | windows | android)")
-set_property(CACHE DECK_PLATFORM PROPERTY STRINGS sp16 linux headless)
+set(DECK_PLATFORM "" CACHE STRING "Target platform: sp16 | linux | headless | pi5 (planned: macos | windows | android)")
+set_property(CACHE DECK_PLATFORM PROPERTY STRINGS sp16 linux headless pi5)
 option(DECK_BUILD_TESTS "Build deck's tests" ${PROJECT_IS_TOP_LEVEL})
 option(DECK_BUILD_EXAMPLES "Build deck's examples" ${PROJECT_IS_TOP_LEVEL})
 option(DECK_RT_CHECKS "Abort on allocation from a real-time thread (debug allocator hook)" OFF)

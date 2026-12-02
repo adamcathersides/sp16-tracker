@@ -10,6 +10,12 @@
 - `deck::hal::TestTone`, `deck_app_info()`, `deck_deliverable()`, `examples/minimal`, `scripts/sp16-build.sh`,
   `scripts/armel-check.sh`, `tools/lint/check-deck.py`, install + `find_package(deck CONFIG)`.
 
+- The Raspberry Pi 5 platform (`DECK_PLATFORM=pi5`): DRM/KMS screen (dumb buffers, GBM + EGL), evdev touch and
+  keyboards, GPIO buttons as controls, DIN MIDI on UARTs, the Pi's core map; `toolchains/pi5/pi5-aarch64.cmake`,
+  presets `pi5` and `pi5-cross`. Hardware-untested.
+- From app-template: `hal::AudioStats` errors / drops / gaps, `hal::AudioDevice::describe()`, the SP-16 codec group's
+  main-stream restart, `hal::AnalogLoop::selectThru()`.
+
 ### Porting notes (from freesp16's layers)
 - Namespaces `base`, `hal`, `sp16`, `platform` are now `deck::base`, `deck::hal`, `deck::sp16`, `deck::platform`.
 - Includes `"base/…"`, `"base/os/…"`, `"hal/…"`, `"boards/…"` are now `"deck/base/…"`, `"deck/os/…"`, `"deck/hal/…"`,
