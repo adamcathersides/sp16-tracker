@@ -27,7 +27,7 @@
 // Real-time: fixed arrays, a counting sort, no allocation; one virtual call per applied event (the sinks).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/Block.h"
 #include "engine/notes/NoteEvent.h"
 #include "engine/notes/TrackSettings.h"
@@ -185,7 +185,7 @@ private:
         std::int8_t semitones = 0;
         std::int32_t noteId = kNoNote;
     };
-    std::array<HeldPad, base::kPads> heldPads_ {};
+    std::array<HeldPad, core::kPads> heldPads_ {};
     std::array<HeldMidi, kMaxHeldMidi> heldMidi_ {};
     std::array<std::int32_t, kTracks> latch_ {}; // TOGGLE: the latched note per track
     std::array<NoteEvent, kMaxEvents> events_, applied_;

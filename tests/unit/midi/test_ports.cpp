@@ -2,7 +2,7 @@
 // messages at their deadlines, the reader threads parse and stamp them back into the hub, and the merge / THRU of
 // Appendix A.2 forwards input between ports (SysEx kept whole). Real threads and the real clock: the timing bounds are
 // loose (a loaded build machine), the order and the counts are exact.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/os/Time.h"
 #include "base/threads/ThreadMap.h"
 #include "midi/PortManager.h"
@@ -63,11 +63,11 @@ TEST_CASE("ports: the engine's messages go out at their deadlines, in order, and
     engine::midi_rt::TimeAnchor a;
     a.frame = 0;
     a.ns = base::os::monotonicNs() + 30 * kMs;
-    a.nsPerFrame = 1.0e9 / base::kEngineRate;
+    a.nsPerFrame = 1.0e9 / core::kEngineRate;
     a.valid = true;
     hub.publishAnchor(a);
     const int ticks = 24;
-    const auto step = static_cast<std::int64_t>(base::kEngineRate / 100); // 10 ms
+    const auto step = static_cast<std::int64_t>(core::kEngineRate / 100); // 10 ms
     std::vector<std::int64_t> deadlines;
     for (int n = 0; n < ticks; ++n)
     {

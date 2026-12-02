@@ -43,7 +43,7 @@ void runBlocks(Engine& e, int blocks)
     }
 }
 
-base::Scope trackScope(int s, int t) { return base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t}); }
+core::Scope trackScope(int s, int t) { return core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t}); }
 
 struct Rig
 {
@@ -75,14 +75,14 @@ TEST_CASE("domain.sync: a project open installs every scene, pattern and project
     auto p = model::newProject();
     p->scenes[3].tracks[5].volume = 42;
     p->scenes[3].patterns[2].cells[1][0].trig = model::Trig::Full;
-    REQUIRE(params::set(*p, ParamId::ProjectTempo, base::Scope::project(), 133.0));
+    REQUIRE(params::set(*p, ParamId::ProjectTempo, core::Scope::project(), 133.0));
     r.bus.replaceProject(std::move(p)); // the hook hears Structure::Project
     for (int k = 0; k < 16 && r.bridge.applied() < r.sync.stats().params + r.sync.stats().scenes; ++k)
         r.settle();
     CHECK(r.sync.stats().failed == 0);
-    CHECK(r.sync.stats().scenes == static_cast<std::uint64_t>(base::kScenes));
-    CHECK(r.sync.stats().patterns == static_cast<std::uint64_t>(base::kScenes * base::kPatterns));
-    CHECK(r.sampleCalls.size() == static_cast<std::size_t>(base::kScenes * base::kTracks));
+    CHECK(r.sync.stats().scenes == static_cast<std::uint64_t>(core::kScenes));
+    CHECK(r.sync.stats().patterns == static_cast<std::uint64_t>(core::kScenes * core::kPatterns));
+    CHECK(r.sampleCalls.size() == static_cast<std::size_t>(core::kScenes * core::kTracks));
     r.settle(8);
     CHECK(r.engine->mixer().strip(3, 5).volume == 42);
     CHECK(r.engine->transport().bpm() == Catch::Approx(133.0));
@@ -112,7 +112,7 @@ TEST_CASE("domain.sync: a step edit rebuilds only its pattern", "[domain]")
     r.settle(16);
     const auto before = r.sync.stats();
     const auto* old = r.engine->sequencer().installed(1, 4);
-    edit::StepAt at {base::SceneIndex {1}, base::PatternIndex {4}, base::TrackIndex {2}, 3};
+    edit::StepAt at {core::SceneIndex {1}, core::PatternIndex {4}, core::TrackIndex {2}, 3};
     model::StepCell cell;
     cell.trig = model::Trig::Full;
     r.bus.execute(std::make_unique<edit::SetStepCell>(at, cell));

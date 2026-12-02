@@ -1,7 +1,7 @@
 // Phaser — see Phaser.h. Float32 steps are single C++ float operations (never fused); libm (tan, pow, exp) only in the
 // set-up paths (activation, parameter changes), never per sample. Addresses are the reference's (research
 // docs/effects/phaser.md "1.60 code map"); the constants are the model's literals (tools/fx/phaser.py).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Phaser.h"
 
 #include "base/simd/F32x2.h"
@@ -20,12 +20,12 @@ namespace fx
 {
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 const float kPiF = std::bit_cast<float>(0x40490fdbu); // f32(π)
 const float kLo = 314.15927f;                         // π·100 (ctor literal)
 const float kHi = 62831.855f;                         // π·20000 (ctor literal)
 constexpr double kFbLp = -62831.853071795864;         // −2π·10000 (double literal): pole = exp(kFbLp / fs)
-constexpr float kCtor[base::kKnobs] = {0.5f, 1.0f, 0.0f, 0.0f, 0.5f, 1.0f}; // the constructor's "last" values (CTOR_VALUES)
+constexpr float kCtor[core::kKnobs] = {0.5f, 1.0f, 0.0f, 0.0f, 0.5f, 1.0f}; // the constructor's "last" values (CTOR_VALUES)
 // Sync divisions (beats per LFO cycle = num/den): 64, 32, 16, 8, 4, 2, 1, 3/4, 1/2, 1/4, 1/8, 1/16.
 constexpr int kFrac[12][2] = {{64, 1}, {32, 1}, {16, 1}, {8, 1}, {4, 1}, {2, 1},
                               {1, 1},  {3, 4},  {1, 2},  {1, 4}, {1, 8}, {1, 16}};
@@ -87,7 +87,7 @@ void Phaser::build() noexcept // ctor 0x10d654
     aHi_ = (tHi_ - 1.0f) / (tHi_ + 1.0f);
     gHi_ = 0.5f;
     gLo_ = 0.7f;
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         p_[k].init(kCtor[k]);
     pSync_.init(0);
     pBpm_.init(120.0f);
@@ -112,10 +112,10 @@ void Phaser::build() noexcept // ctor 0x10d654
     fbT_ = 0.0f + p_[4].get() * 0.99f;
     fb_ = fbT_;
     fresh_ = true;
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         if ((storedMask_ >> k) & 1u)
             p_[k].set(stored_[k]);
-    if ((storedMask_ >> base::kKnobs) & 1u)
+    if ((storedMask_ >> core::kKnobs) & 1u)
         pSync_.set(static_cast<float>(storedSync_));
 }
 
@@ -161,7 +161,7 @@ float Phaser::coefOf(float u) const noexcept
 
 void Phaser::setParam(int index, float value01) noexcept // EffectBase slot 14 0x105d24
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     stored_[index] = value01;
     storedMask_ |= 1u << index;
@@ -173,7 +173,7 @@ void Phaser::setOption(int which, int value) noexcept
     if (which == kOptSync)
     {
         storedSync_ = value;
-        storedMask_ |= 1u << base::kKnobs;
+        storedMask_ |= 1u << core::kKnobs;
         pSync_.set(static_cast<float>(value));
     }
     else if (which == kOptParityMaths)

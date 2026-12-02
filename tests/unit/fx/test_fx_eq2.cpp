@@ -21,7 +21,7 @@ using Catch::Approx;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 fx::ProcessContext ctx(double fs = 44100.0)
 {

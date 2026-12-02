@@ -30,7 +30,7 @@ void applyDefaults(model::EffectSlot& s, model::EffectType type, std::uint8_t bi
     if (set == nullptr)
         return;
     for (const auto& d : set->params)
-        if (d.k >= 0 && d.k < base::kKnobs)
+        if (d.k >= 0 && d.k < core::kKnobs)
             s.params[static_cast<std::size_t>(d.k)] = static_cast<double>(fx::defaultFor(d, bit));
     for (const auto& o : set->options)
     {
@@ -146,7 +146,7 @@ namespace
 {
 double tempoOf(const model::Project& p, int scene) noexcept
 {
-    const auto& s = p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))];
+    const auto& s = p.scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))];
     return s.bpm ? *s.bpm : p.settings.tempo;
 }
 } // namespace
@@ -205,7 +205,7 @@ model::EffectSlot withFxType(const model::EffectSlot& now, model::EffectType typ
     {
         applyDefaults(s, type, fxSlotBit(slot)); // FX-092
         if (type == model::EffectType::Ducker && fxSlotBit(slot) == fx::kSlotInsert)
-            s.type1 = track & (base::kTracks - 1); // FX-1262: a new Ducker's SOURCE is its own track
+            s.type1 = track & (core::kTracks - 1); // FX-1262: a new Ducker's SOURCE is its own track
     }
     s.type = type;
     return s;
@@ -228,7 +228,7 @@ bool setFxBypass(edit::CommandBus& bus, int slot, int scene, int track, bool on)
 
 bool setFxKnob(edit::CommandBus& bus, int slot, int scene, int track, int k, double value01)
 {
-    if (k < 0 || k >= base::kKnobs)
+    if (k < 0 || k >= core::kKnobs)
         return false;
     auto next = fxSlotOf(bus.project(), slot, scene, track);
     next.params[static_cast<std::size_t>(k)] = std::clamp(value01, 0.0, 1.0);
@@ -266,7 +266,7 @@ bool setFxOption(edit::CommandBus& bus, int slot, int scene, int track, std::str
             {
                 const double bpm = tempoOf(bus.project(), scene);
                 for (const auto& d : set->params)
-                    if (fx::hasSync(d.family) && d.k >= 0 && d.k < base::kKnobs)
+                    if (fx::hasSync(d.family) && d.k >= 0 && d.k < core::kKnobs)
                     {
                         auto& v = next.params[static_cast<std::size_t>(d.k)];
                         v = static_cast<double>(fx::convertSync(static_cast<float>(v), d.family, next.sync, bpm));
@@ -335,7 +335,7 @@ int fxEngineSlot(int slot, int track) noexcept
     {
     case 0:
     case 1:
-        return engine::fxbank::insertSlot(track & (base::kTracks - 1), slot & 1);
+        return engine::fxbank::insertSlot(track & (core::kTracks - 1), slot & 1);
     case 2:
         return engine::fxbank::kSendSlot;
     default:

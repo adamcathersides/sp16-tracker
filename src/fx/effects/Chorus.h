@@ -32,7 +32,7 @@
 // first sample and > ulp(w) on the first). Budget 10k cycles / 64-frame block on the A9 (tests/bench/fx/chorus.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/chorus_params.h"
 #include "fx/effects/Oscillator.h"
@@ -103,10 +103,10 @@ private:
     float rateV_ = 0.5f, bpmV_ = 120.0f;
     int syncV_ = 0;
     bool dirty_ = false;
-    float stored_[base::kKnobs]{};
+    float stored_[core::kKnobs]{};
     int storedSync_ = 0;
     std::uint32_t storedMask_ = 0; // bit k: knob k was set; bit 6: SYNC was set
-    alignas(16) float dL_[base::kBlockFrames]{};
-    alignas(16) float dR_[base::kBlockFrames]{};
+    alignas(16) float dL_[core::kBlockFrames]{};
+    alignas(16) float dR_[core::kBlockFrames]{};
 };
 } // namespace fx

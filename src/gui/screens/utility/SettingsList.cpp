@@ -482,7 +482,7 @@ std::vector<SettingsRow> buildRows(std::string_view page, ParamSource& values, c
     if (page == "utility.channelMapIn" || page == "utility.channelMapOut")
     {
         const bool in = page == "utility.channelMapIn";
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto r = valueRow("TRACK " + std::to_string(t + 1), in ? "midi.in.channel" : "midi.out.channel", values);
             r.bind.scope = static_cast<std::uint16_t>(t);

@@ -17,7 +17,7 @@
 // pause for them. Releases always go to the engine (it releases the note the press started). Message thread.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "domain/Performer.h"
 #include "hal/Controls.h"
 
@@ -55,8 +55,8 @@ public:
     {
         return ! muteDown_ && (mode_ == domain::PadMode::Slice || mode_ == domain::PadMode::Scale);
     }
-    double lastTrackHitMs(int track) const noexcept { return lastHit_[static_cast<std::size_t>(track & (base::kTracks - 1))]; }
-    double lastPadHitMs(int pad) const noexcept { return lastPadHit_[static_cast<std::size_t>(pad & (base::kPads - 1))]; }
+    double lastTrackHitMs(int track) const noexcept { return lastHit_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
+    double lastPadHitMs(int pad) const noexcept { return lastPadHit_[static_cast<std::size_t>(pad & (core::kPads - 1))]; }
 
 private:
     void onModeKey(domain::PadMode m);
@@ -76,7 +76,7 @@ private:
     domain::PadMode modeBeforeMute_ = domain::PadMode::Play;
     double muteDownMs_ = 0;
     int postedSelection_ = -1;
-    std::array<double, base::kTracks> lastHit_ {};
-    std::array<double, base::kPads> lastPadHit_ {};
+    std::array<double, core::kTracks> lastHit_ {};
+    std::array<double, core::kPads> lastPadHit_ {};
 };
 } // namespace surface

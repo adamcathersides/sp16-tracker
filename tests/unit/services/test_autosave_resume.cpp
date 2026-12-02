@@ -24,7 +24,7 @@ fs::path scratch(const std::string& name)
     return dir;
 }
 
-base::Scope at(int s, int t) { return base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t}); }
+core::Scope at(int s, int t) { return core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t}); }
 
 void volume(edit::CommandBus& bus, int scene, int track, double v)
 {

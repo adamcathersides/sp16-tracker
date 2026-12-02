@@ -5,7 +5,7 @@
 // the compiled kOscRandomTable against the same formula and hash.
 #include "Subject.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Oscillator.h"
 
 #include <cstring>
@@ -130,13 +130,13 @@ public:
                 break;
             }
         }
-        float l[base::kBlockFrames], r[base::kBlockFrames];
+        float l[core::kBlockFrames], r[core::kBlockFrames];
         for (int s = 0; s < stride_; ++s)
         {
-            osc_.process(l, r, base::kBlockFrames);
-            for (int j = 0; j < base::kBlockFrames / stride_; ++j)
+            osc_.process(l, r, core::kBlockFrames);
+            for (int j = 0; j < core::kBlockFrames / stride_; ++j)
             {
-                const int frame = s * (base::kBlockFrames / stride_) + j;
+                const int frame = s * (core::kBlockFrames / stride_) + j;
                 out[0][frame] = l[stride_ * j + stride_ - 1];
                 out[1][frame] = r[stride_ * j + stride_ - 1];
             }

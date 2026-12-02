@@ -43,7 +43,7 @@
 // bit-equal scalar reference). Budget 6k A9 cycles per block (tests/bench/fx/delay.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/delay_kernels.h"
 
@@ -97,7 +97,7 @@ private:
     template <bool Vec> void run(float* left, float* right, float bpm) noexcept;
 
     double fs_ = 44100.0;
-    dsp::delay::Param p_[base::kKnobs];
+    dsp::delay::Param p_[core::kKnobs];
     dsp::delay::Toggle sync_;
     dsp::delay::TapeColour colour_;
     dsp::delay::Param bpm_;
@@ -110,6 +110,6 @@ private:
     std::uint32_t quirks_ = 0;
     bool warmUp_ = false; // kDelayQuirkWarmUp as of the last reset
     std::size_t bytes_ = 0;
-    alignas(16) float yL_[base::kBlockFrames]{}, yR_[base::kBlockFrames]{}, wL_[base::kBlockFrames]{}, wR_[base::kBlockFrames]{};
+    alignas(16) float yL_[core::kBlockFrames]{}, yR_[core::kBlockFrames]{}, wL_[core::kBlockFrames]{}, wR_[core::kBlockFrames]{};
 };
 } // namespace fx

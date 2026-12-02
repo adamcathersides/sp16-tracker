@@ -84,7 +84,7 @@ engine::notes::LiveNote pad(int p, int track)
     return n;
 }
 
-base::Scope trackScope(int s, int t) { return base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t}); }
+core::Scope trackScope(int s, int t) { return core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t}); }
 
 std::unique_ptr<model::slice::SliceTable> grid(int count, int window, std::int64_t frames)
 {
@@ -108,7 +108,7 @@ TEST_CASE("engine.stretch: a MASTER TEMPO pad hit follows the transport tempo at
             EngineBridge b(*e);
             REQUIRE(b.installSample(0, 0, buf.get()));
             REQUIRE(b.setParam(ParamId::PlaybackStretch, trackScope(0, 0), 2.0f)); // MASTER TEMPO
-            REQUIRE(b.setParam(ParamId::ProjectTempo, base::Scope::project(), 60.0f));
+            REQUIRE(b.setParam(ParamId::ProjectTempo, core::Scope::project(), 60.0f));
             e->stretchBank().setSampleTempo(0, 0, 120.0f);
             render(*e, 1024, 256);
             REQUIRE(b.postNote(pad(0, 0)));
@@ -150,25 +150,25 @@ TEST_CASE("engine.stretch: priming is granted in track order, the same with the 
         std::vector<float> l;
         {
             EngineBridge b(*e);
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
             {
                 REQUIRE(b.installSample(0, t, buf.get()));
                 REQUIRE(b.setParam(ParamId::PlaybackStretch, trackScope(0, t), 2.0f));
                 e->stretchBank().setSampleTempo(0, t, 120.0f);
             }
-            REQUIRE(b.setParam(ParamId::ProjectTempo, base::Scope::project(), 90.0f));
+            REQUIRE(b.setParam(ParamId::ProjectTempo, core::Scope::project(), 90.0f));
             render(*e, 256, 64);
-            for (int t = base::kTracks; t-- > 0;) // all 16 in one block: 2 prime per block, the rest wait
+            for (int t = core::kTracks; t-- > 0;) // all 16 in one block: 2 prime per block, the rest wait
                 REQUIRE(b.postNote(pad(t, t)));
             l = render(*e, 64 * 16, 64).l;
             int stretching = 0;
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
                 stretching += e->sources().sample(t).voice().stretching() ? 1 : 0;
-            CHECK(stretching == base::kTracks);
+            CHECK(stretching == core::kTracks);
             REQUIRE(b.postNote(pad(0, 0)));
             const auto more = render(*e, 2048, 64).l;
             l.insert(l.end(), more.begin(), more.end());
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
                 REQUIRE(b.installSample(0, t, nullptr));
             render(*e, 4096, 64);
         }

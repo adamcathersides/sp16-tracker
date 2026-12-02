@@ -292,7 +292,7 @@ constexpr auto kByCc = []
     return table;
 }();
 
-const model::Scene* sceneOf(const model::Project& p, base::Scope s) noexcept
+const model::Scene* sceneOf(const model::Project& p, core::Scope s) noexcept
 {
     return s.scene.valid() ? &p.scenes[static_cast<std::size_t>(s.scene.value())] : nullptr;
 }
@@ -300,7 +300,7 @@ const model::Scene* sceneOf(const model::Project& p, base::Scope s) noexcept
 // Calls f(get, set, root) with the binding of the parameter's scope root, or returns `none` when the scope does not
 // fit.
 template <typename P, typename F, typename R>
-R withRoot(P& project, const ParamSpec& s, base::Scope scope, R none, F&& f) noexcept
+R withRoot(P& project, const ParamSpec& s, core::Scope scope, R none, F&& f) noexcept
 {
     constexpr bool writable = ! std::is_const_v<P>;
     using SceneT = std::conditional_t<writable, model::Scene, const model::Scene>;
@@ -483,7 +483,7 @@ bool set(model::Scene& scene, ParamId id, double value) noexcept
     return write(s, s.bind.getScene, s.bind.setScene, scene, value);
 }
 
-std::optional<double> get(const model::Project& project, ParamId id, base::Scope scope) noexcept
+std::optional<double> get(const model::Project& project, ParamId id, core::Scope scope) noexcept
 {
     const auto& s = spec(id);
     switch (s.scope)
@@ -504,13 +504,13 @@ std::optional<double> get(const model::Project& project, ParamId id, base::Scope
     return std::nullopt;
 }
 
-std::optional<double> getRaw(const model::Project& project, ParamId id, base::Scope scope) noexcept
+std::optional<double> getRaw(const model::Project& project, ParamId id, core::Scope scope) noexcept
 {
     return withRoot(project, spec(id), scope, std::optional<double> {},
                     [](auto get, auto, const auto& root) { return std::optional<double> {get(root)}; });
 }
 
-bool setRaw(model::Project& project, ParamId id, base::Scope scope, double modelValue) noexcept
+bool setRaw(model::Project& project, ParamId id, core::Scope scope, double modelValue) noexcept
 {
     return withRoot(project, spec(id), scope, false,
                     [modelValue](auto get, auto put, auto& root)
@@ -521,7 +521,7 @@ bool setRaw(model::Project& project, ParamId id, base::Scope scope, double model
                     });
 }
 
-bool set(model::Project& project, ParamId id, base::Scope scope, double value) noexcept
+bool set(model::Project& project, ParamId id, core::Scope scope, double value) noexcept
 {
     const auto& s = spec(id);
     switch (s.scope)

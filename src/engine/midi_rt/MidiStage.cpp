@@ -16,7 +16,7 @@ constexpr double kAudioMaxSteer = 0.02;
 
 MidiStage::MidiStage() noexcept
 {
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         inChannel_[static_cast<std::size_t>(t)] = outChannel_[static_cast<std::size_t>(t)] = static_cast<std::int8_t>(t + 1);
     outSched_.attach(&hub_);
     for (auto& port : ccCache_)
@@ -26,7 +26,7 @@ MidiStage::MidiStage() noexcept
 
 void MidiStage::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     clock_.prepare(sampleRate_);
     queue_.prepare();
     follower_.prepare(sampleRate_);
@@ -90,19 +90,19 @@ void MidiStage::setCcResend(CcResend r) noexcept
 
 void MidiStage::setTrack(int scene, int track, const TxTrack& t) noexcept
 {
-    tracks_[static_cast<std::size_t>(scene & (base::kScenes - 1))][static_cast<std::size_t>(track & kTracksMask)] = t;
+    tracks_[static_cast<std::size_t>(scene & (core::kScenes - 1))][static_cast<std::size_t>(track & kTracksMask)] = t;
 }
 
 bool MidiStage::setTrackParam(int scene, int track, params::ParamId id, float value) noexcept
 {
     return applyTxParam(
-        tracks_[static_cast<std::size_t>(scene & (base::kScenes - 1))][static_cast<std::size_t>(track & kTracksMask)], id,
+        tracks_[static_cast<std::size_t>(scene & (core::kScenes - 1))][static_cast<std::size_t>(track & kTracksMask)], id,
         value);
 }
 
 const TxTrack& MidiStage::track(int scene, int t) const noexcept
 {
-    return tracks_[static_cast<std::size_t>(scene & (base::kScenes - 1))][static_cast<std::size_t>(t & kTracksMask)];
+    return tracks_[static_cast<std::size_t>(scene & (core::kScenes - 1))][static_cast<std::size_t>(t & kTracksMask)];
 }
 
 void MidiStage::beginPeriod(std::int64_t frame, std::int64_t timeNs, int frames, int leadFrames) noexcept

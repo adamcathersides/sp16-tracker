@@ -16,7 +16,7 @@
 #pragma once
 
 #include "dsp/GainLaw.h"
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 
 namespace fx::effects
@@ -53,7 +53,7 @@ public:
     }
     void process(float* left, float* right, const ProcessContext&) noexcept override
     {
-        constexpr int n = base::kBlockFrames;
+        constexpr int n = core::kBlockFrames;
         if (cur_ != target_)
         {
             const float step = (target_ - cur_) * (1.0f / 64.0f);

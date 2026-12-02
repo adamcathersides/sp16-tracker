@@ -2,7 +2,7 @@
 
 #include "plugin/clap/Instance.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <cstddef>
 
@@ -13,7 +13,7 @@ static_assert(offsetof(sixteen_plugin_screen_v1_t, knobs) == sizeof(void (*)()) 
               sizeof(sixteen_plugin_screen_v1_t) == sizeof(void (*)()) * 7);
 static_assert(offsetof(sixteen_screen_surface_v1_t, width) == sizeof(std::uint32_t*) &&
               offsetof(sixteen_screen_surface_v1_t, now_ms) == sizeof(std::uint32_t*) + 8);
-static_assert(SIXTEEN_SCREEN_V1_KNOB_COUNT == base::kKnobs && SIXTEEN_SCREEN_V1_INVALID_PARAM_ID == CLAP_INVALID_ID);
+static_assert(SIXTEEN_SCREEN_V1_KNOB_COUNT == core::kKnobs && SIXTEEN_SCREEN_V1_INVALID_PARAM_ID == CLAP_INVALID_ID);
 static_assert(SIXTEEN_SCREEN_V1_WIDTH == SIXTEEN_SCREEN_DEFAULT_WIDTH &&
               SIXTEEN_SCREEN_V1_HEIGHT == SIXTEEN_SCREEN_DEFAULT_HEIGHT);
 

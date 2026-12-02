@@ -23,7 +23,7 @@ PadFeel unpack(std::uint32_t v) noexcept
     return f;
 }
 
-engine::notes::LiveNote note(base::PadIndex pad, int velocity, std::int64_t timeNs = 0) noexcept
+engine::notes::LiveNote note(core::PadIndex pad, int velocity, std::int64_t timeNs = 0) noexcept
 {
     engine::notes::LiveNote n;
     n.timeNs = timeNs; // a recording places the hit where it was heard (Engine::heardOffset)
@@ -44,8 +44,9 @@ PadFeel PadTriggers::feel() const noexcept
     return unpack(feel_.load(std::memory_order_relaxed));
 }
 
-void PadTriggers::padHit(base::PadIndex pad, int velocity, std::int64_t timeNs) noexcept
+void PadTriggers::padHit(int padIndex, int velocity, std::int64_t timeNs) noexcept
 {
+    const core::PadIndex pad {padIndex};
     if (! pad.valid())
         return;
     const int v = padVelocity(velocity, feel());
@@ -57,9 +58,9 @@ void PadTriggers::padHit(base::PadIndex pad, int velocity, std::int64_t timeNs) 
         dropped_.fetch_add(1, std::memory_order_relaxed);
 }
 
-void PadTriggers::padRelease(base::PadIndex pad, std::int64_t) noexcept
+void PadTriggers::padRelease(int padIndex, std::int64_t) noexcept
 {
-    if (pad.valid() && ! bridge_.postNote(note(pad, 0)))
+    if (const core::PadIndex pad {padIndex}; pad.valid() && ! bridge_.postNote(note(pad, 0)))
         dropped_.fetch_add(1, std::memory_order_relaxed);
 }
 } // namespace domain

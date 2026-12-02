@@ -160,7 +160,7 @@ TEST_CASE("screen v1: the knobs() bank is the encoders' page, its tab the page n
     CHECK(rc.usesPluginPages());
     REQUIRE(rc.pageCount() == 1);
     CHECK(rc.page()->name == "FILTER");
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
     {
         REQUIRE(rc.paramFor(k, false) != nullptr);
         CHECK(rc.paramFor(k, false)->id == kCutoff + static_cast<clap_id>(k));

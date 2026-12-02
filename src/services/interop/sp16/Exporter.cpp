@@ -112,7 +112,7 @@ void effectToIr(Ctx& c, const model::EffectSlot& in, ir::Effect& out, const std:
             case model::EffectType::ParametricEq2: s = spelling(v, kEqBand); break;
             case model::EffectType::Ducker:
                 if (which == 1)
-                    return "SourceTrack" + std::to_string(std::clamp(v, 0, base::kTracks - 1) + 1);
+                    return "SourceTrack" + std::to_string(std::clamp(v, 0, core::kTracks - 1) + 1);
                 break;
             default: break;
         }
@@ -151,7 +151,7 @@ std::optional<std::int64_t> lfoId(const std::string& key, const model::Track& t)
     if (key.size() != kKeyLength || ! key.starts_with("fx") || key[3] != '.' || key[4] != 'p')
         return std::nullopt;
     const int unit = key[2] - '0', knob = key[5] - '1';
-    if (unit < 1 || unit > base::kInsertsPerTrack || knob < 0 || knob >= base::kKnobs)
+    if (unit < 1 || unit > core::kInsertsPerTrack || knob < 0 || knob >= core::kKnobs)
         return std::nullopt;
     const auto effect = t.insertFx[static_cast<std::size_t>(unit - 1)].type;
     for (std::size_t row = 0; row < std::size(kModRows); ++row)
@@ -431,13 +431,13 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
     if (recs.size() != static_cast<std::size_t>(kStepCount * kTrackCount))
         recs.assign(static_cast<std::size_t>(kStepCount * kTrackCount), StepRecord::emptyRecord());
 
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto& track = scene.tracks[static_cast<std::size_t>(t)];
         const bool midi = isMidi(track.type);
         const bool wasMidi = origScene ? irMidi(origScene->tracks[static_cast<std::size_t>(t)]) : midi;
         const auto rules = midi ? midiLockRules() : sampleLockRules();
-        for (int step = 0; step < base::kStepsPerPattern; ++step)
+        for (int step = 0; step < core::kStepsPerPattern; ++step)
         {
             auto& rec = recs[recordIndex(step, t)];
             const auto& cell = in.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(step)];
@@ -539,7 +539,7 @@ Var patternSteps(const model::Pattern& in, const model::Scene& scene, const ir::
     return Var::ofBinary(encodeSteps(recs));
 }
 
-Var flags(const std::array<bool, base::kTracks>& v, const ir::V& orig)
+Var flags(const std::array<bool, core::kTracks>& v, const ir::V& orig)
 {
     const bool ints = orig && orig->t == Var::T::Array && ! orig->a.empty() && orig->a[0].t == Var::T::Int;
     std::vector<Var> a;
@@ -609,7 +609,7 @@ ir::Project toIr(Ctx& c, const model::Project& p, const ir::Project& orig, int o
     if (s.recQuantize != model::QuantizeUnit::Off)
         c.lost("Project.recQuantize", "on", "", "freesp16's own REC QUANTIZE", As);
 
-    for (int si = 0; si < base::kScenes; ++si)
+    for (int si = 0; si < core::kScenes; ++si)
     {
         const auto& sc = p.scenes[static_cast<std::size_t>(si)];
         auto& isc = out.scenes[static_cast<std::size_t>(si)];
@@ -621,14 +621,14 @@ ir::Project toIr(Ctx& c, const model::Project& p, const ir::Project& orig, int o
         isc->props.colour = sc.colour;
         isc->props.name = sc.name;
         isc->props.bpm = sc.bpm ? *sc.bpm : 0.0;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto& it = isc->tracks[static_cast<std::size_t>(t)];
             if (! it)
                 it.emplace();
             trackToIr(c, sc.tracks[static_cast<std::size_t>(t)], *it, samples, trackPath(si, t));
         }
-        for (int q = 0; q < base::kPatterns; ++q)
+        for (int q = 0; q < core::kPatterns; ++q)
         {
             const auto& pat = sc.patterns[static_cast<std::size_t>(q)];
             auto& ip = isc->patterns[static_cast<std::size_t>(q)];
@@ -713,7 +713,7 @@ ir::Project toIr(Ctx& c, const model::Project& p, const ir::Project& orig, int o
         for (std::size_t k = 0; k < in.channels.size(); ++k)
         {
             const int v = in.channels[k];
-            if (v >= 1 && v <= base::kMidiChannels)
+            if (v >= 1 && v <= core::kMidiChannels)
                 ch.push_back(Var::ofInt(v - 1));
             else
             {

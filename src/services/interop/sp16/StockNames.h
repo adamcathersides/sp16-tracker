@@ -3,7 +3,7 @@
 // Internal to services/interop/sp16.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Enums.h"
 
 #include <cstddef>

@@ -27,7 +27,7 @@
 #include "app/ExtAudioHost.h"
 #include "app/SampleHost.h"
 #include "base/audio/WavWriter.h"
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "domain/SampleEdits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
@@ -54,7 +54,7 @@ namespace app::track
 namespace
 {
 namespace fs = std::filesystem;
-namespace cap = base::capture;
+namespace cap = core::capture;
 namespace lib = services::library;
 using engine::bridge::ControlId;
 using gui::screens::SamplingSetting;
@@ -124,13 +124,13 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         if (hub != nullptr)
             return true;
         auto* h = new (std::nothrow) cap::CaptureHub;
-        if (h == nullptr || ! h->ring.allocate(static_cast<std::int64_t>(kRingSeconds * base::kEngineRate)))
+        if (h == nullptr || ! h->ring.allocate(static_cast<std::int64_t>(kRingSeconds * core::kEngineRate)))
         {
             delete h;
             sh.toast("Not enough memory to record");
             return false;
         }
-        h->sampleRate = base::kEngineRate;
+        h->sampleRate = core::kEngineRate;
         hub = h;
         return true;
     }
@@ -197,8 +197,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     bool plays(int scene, int track, const std::string& id) const
     {
         const auto& tr = sh.project()
-                             .scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))]
-                             .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))];
+                             .scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))]
+                             .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))];
         return tr.playback.sample == id;
     }
     // Not saved yet, and still on its track (or on its way there).
@@ -232,8 +232,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     bool protects(int scene, int track) const { return unsavedAt(scene, track) || pendingAt(scene, track); }
     bool pendingAny() const
     {
-        for (int s = 0; s < base::kScenes; ++s)
-            for (int t = 0; t < base::kTracks; ++t)
+        for (int s = 0; s < core::kScenes; ++s)
+            for (int t = 0; t < core::kTracks; ++t)
                 if (pendingAt(s, t))
                     return true;
         return false;
@@ -253,7 +253,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             if (x.kind == edit::Structure::Track)
                 hit = x.scope.track.valid() && protects(scene, x.scope.track.value());
             else
-                for (int t = 0; t < base::kTracks && ! hit; ++t)
+                for (int t = 0; t < core::kTracks && ! hit; ++t)
                     hit = protects(scene, t);
             if (hit)
             {
@@ -405,8 +405,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     {
         std::weak_ptr<SamplingPart> self = weak_from_this();
         sh.ctx.samples->tracks().loadFile(
-            base::SceneIndex {scene}, base::TrackIndex {track}, file, base::kEngineRate,
-            [self, resetSlices, keepRegion, live, seq, file](base::SceneIndex s, base::TrackIndex tr2,
+            core::SceneIndex {scene}, core::TrackIndex {track}, file, core::kEngineRate,
+            [self, resetSlices, keepRegion, live, seq, file](core::SceneIndex s, core::TrackIndex tr2,
                                                              base::Result<lib::SampleHandle> r,
                                                              const lib::LoadInfo& info) {
                 auto part = self.lock();
@@ -472,11 +472,11 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
 
     bool edit(int scene, int track, Edit op, std::string_view name = {}, bool replace = false)
     {
-        scene &= base::kScenes - 1;
-        track &= base::kTracks - 1;
+        scene &= core::kScenes - 1;
+        track &= core::kTracks - 1;
         const auto dir = recordings();
         const auto* b = sh.ctx.samples != nullptr
-                            ? sh.ctx.samples->tracks().current(base::SceneIndex {scene}, base::TrackIndex {track})
+                            ? sh.ctx.samples->tracks().current(core::SceneIndex {scene}, core::TrackIndex {track})
                             : nullptr;
         if (dir.empty() || b == nullptr || b->frames <= 0)
         {
@@ -576,7 +576,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         {
             auto& tiles = host->state().tracks;
             const int scene = sh.scene();
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
                 tiles[static_cast<std::size_t>(t)].unsavedTake = unsavedAt(scene, t);
         }
         if (hub == nullptr)
@@ -600,8 +600,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             if (start >= 0 && end > start && head >= end)
             {
                 builtSeq = seq;
-                const int scene = st.takeScene.load(std::memory_order_relaxed) & (base::kScenes - 1);
-                const int track = st.takeTrack.load(std::memory_order_relaxed) & (base::kTracks - 1);
+                const int scene = st.takeScene.load(std::memory_order_relaxed) & (core::kScenes - 1);
+                const int track = st.takeTrack.load(std::memory_order_relaxed) & (core::kTracks - 1);
                 const int channels = st.takeChannels.load(std::memory_order_relaxed) == 1 ? 1 : 2;
                 if (const auto file = writeTake(scene, track, start, end - start, channels); ! file.empty())
                     loadTake(scene, track, file, false, seq);
@@ -623,8 +623,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             {
                 builtLiveSeq = liveSeq;
                 armRequested = false;
-                const int scene = st.liveScene.load(std::memory_order_relaxed) & (base::kScenes - 1);
-                const int track = st.liveTrack.load(std::memory_order_relaxed) & (base::kTracks - 1);
+                const int scene = st.liveScene.load(std::memory_order_relaxed) & (core::kScenes - 1);
+                const int track = st.liveTrack.load(std::memory_order_relaxed) & (core::kTracks - 1);
                 const int channels = st.ringChannels.load(std::memory_order_relaxed) == 1 ? 1 : 2;
                 if (const auto file = writeTake(scene, track, from, to - from, channels); ! file.empty())
                 {
@@ -663,7 +663,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
 
     bool discard(int track, int scene)
     {
-        auto* t = takeOf(scene & (base::kScenes - 1), track & (base::kTracks - 1));
+        auto* t = takeOf(scene & (core::kScenes - 1), track & (core::kTracks - 1));
         if (t == nullptr || ! unsaved(*t)) // another sample has replaced it: that one stays
             return false;
         const Take take = *t;
@@ -711,21 +711,21 @@ void registerSampling(UiRouter& r, Shared& sh)
     r.addCommand("sampling.record", [part](const gui::UiCommand& c) {
         if (! part->ready())
             return false;
-        part->control(ControlId::SamplingRec, 0, true, c.b & (base::kScenes - 1), c.a & (base::kTracks - 1));
+        part->control(ControlId::SamplingRec, 0, true, c.b & (core::kScenes - 1), c.a & (core::kTracks - 1));
         return true;
     });
     r.addCommand("sampling.stop", [part](const gui::UiCommand& c) {
-        part->control(ControlId::SamplingRec, 0, false, c.b & (base::kScenes - 1), c.a & (base::kTracks - 1));
+        part->control(ControlId::SamplingRec, 0, false, c.b & (core::kScenes - 1), c.a & (core::kTracks - 1));
         return true;
     });
     r.addCommand("sampling.drop", [part](const gui::UiCommand& c) {
-        part->control(ControlId::SamplingDrop, 0, false, c.b & (base::kScenes - 1), c.a & (base::kTracks - 1));
+        part->control(ControlId::SamplingDrop, 0, false, c.b & (core::kScenes - 1), c.a & (core::kTracks - 1));
         return true;
     });
     r.addCommand("sampling.discard", [part](const gui::UiCommand& c) { return part->discard(c.a, c.b); });
     // The leave question's SAVE…: the take is already in Recordings/ — it stays on the track, no longer unsaved.
     r.addCommand("sampling.keep", [part](const gui::UiCommand& c) {
-        const int track = c.a & (base::kTracks - 1), scene = c.b & (base::kScenes - 1);
+        const int track = c.a & (core::kTracks - 1), scene = c.b & (core::kScenes - 1);
         if (part->takeOf(scene, track) == nullptr)
             return false;
         std::erase_if(part->takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
@@ -764,10 +764,10 @@ void registerSampling(UiRouter& r, Shared& sh)
     r.addCommand("live.arm", [part](const gui::UiCommand& c) {
         if (! part->ready())
             return false;
-        part->control(ControlId::LiveArm, 0, false, c.a & (base::kScenes - 1), c.b & (base::kTracks - 1));
+        part->control(ControlId::LiveArm, 0, false, c.a & (core::kScenes - 1), c.b & (core::kTracks - 1));
         part->armRequested = true;
-        part->armScene = c.a & (base::kScenes - 1);
-        part->armTrack = c.b & (base::kTracks - 1);
+        part->armScene = c.a & (core::kScenes - 1);
+        part->armTrack = c.b & (core::kTracks - 1);
         return true;
     });
     r.addCommand("live.disarm", [part](const gui::UiCommand&) {

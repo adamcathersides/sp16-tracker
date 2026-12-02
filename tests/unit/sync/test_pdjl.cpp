@@ -281,12 +281,12 @@ TEST_CASE("pdjl: the engine follows the published grid (BEAT SYNC) through the M
     r.blocks(10);
     BeatGrid g;
     g.valid = true;
-    g.beatNs = static_cast<std::int64_t>(30000.0 * 1.0e9 / base::kEngineRate); // a beat at frame 30,000
+    g.beatNs = static_cast<std::int64_t>(30000.0 * 1.0e9 / core::kEngineRate); // a beat at frame 30,000
     g.bpm = 124.0;
     g.mode = BeatGrid::Beat;
     r.midi().hub().publishGrid(g);
-    r.blocks(static_cast<int>(2.0 * base::kEngineRate / engine::kBlockFrames));
+    r.blocks(static_cast<int>(2.0 * core::kEngineRate / engine::kBlockFrames));
     CHECK(std::fabs(r.e->transport().effectiveBpm() - 124.0) < 0.5);
-    const double beats = (static_cast<double>(r.frame()) - 30000.0) * 124.0 / (60.0 * base::kEngineRate);
+    const double beats = (static_cast<double>(r.frame()) - 30000.0) * 124.0 / (60.0 * core::kEngineRate);
     CHECK(std::fabs(std::remainder(r.e->transport().ppq() - beats, 1.0)) < 0.002);
 }

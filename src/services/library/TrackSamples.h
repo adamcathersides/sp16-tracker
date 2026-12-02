@@ -24,8 +24,8 @@
 // Message thread only.
 #pragma once
 
-#include "base/Limits.h"
-#include "base/Types.h"
+#include "core/Limits.h"
+#include "core/Types.h"
 #include "model/Project.h"
 #include "services/library/Locations.h"
 #include "services/library/SamplePool.h"
@@ -41,7 +41,7 @@ namespace services::library
 class TrackSamples
 {
 public:
-    using Done = std::function<void(base::SceneIndex, base::TrackIndex, base::Result<SampleHandle>, const LoadInfo&)>;
+    using Done = std::function<void(core::SceneIndex, core::TrackIndex, base::Result<SampleHandle>, const LoadInfo&)>;
 
     explicit TrackSamples(SamplePool& pool, SampleRoots roots = {});
     ~TrackSamples(); // gives back the slots' references (the engine keeps its own)
@@ -52,40 +52,40 @@ public:
     const SampleRoots& roots() const noexcept { return roots_; }
     SamplePool& pool() noexcept { return pool_; }
 
-    void load(base::SceneIndex, base::TrackIndex, std::string_view modelPath, double engineRate, Done done = {});
-    void loadFile(base::SceneIndex, base::TrackIndex, const std::filesystem::path& file, double engineRate,
+    void load(core::SceneIndex, core::TrackIndex, std::string_view modelPath, double engineRate, Done done = {});
+    void loadFile(core::SceneIndex, core::TrackIndex, const std::filesystem::path& file, double engineRate,
                   Done done = {});
     // Loads (or clears) the slot to what the model names; a slot already holding or loading that path at that rate
     // is left alone (no done). An id the pool does not list, or an unresolvable path, reports kNotFound.
-    void sync(const model::Project&, base::SceneIndex, base::TrackIndex, double engineRate, Done done = {});
+    void sync(const model::Project&, core::SceneIndex, core::TrackIndex, double engineRate, Done done = {});
     void syncAll(const model::Project&, double engineRate, Done done = {});
     // Syncs again every slot whose last load failed (new roots: a volume came back); the number tried.
     int retryFailed(const model::Project&, double engineRate, Done done = {});
 
-    void cancel(base::SceneIndex, base::TrackIndex);
-    void clear(base::SceneIndex, base::TrackIndex);
+    void cancel(core::SceneIndex, core::TrackIndex);
+    void clear(core::SceneIndex, core::TrackIndex);
     void clearAll();
     // Moves every slot holding `oldBuffer` to `newBuffer` (wire SamplePool::onReplaced here).
     void replace(const dsp::SampleBuffer* oldBuffer, const dsp::SampleBuffer* newBuffer);
 
-    const dsp::SampleBuffer* current(base::SceneIndex s, base::TrackIndex t) const noexcept
+    const dsp::SampleBuffer* current(core::SceneIndex s, core::TrackIndex t) const noexcept
     {
         return slot(s, t).buffer.get();
     }
-    bool loading(base::SceneIndex s, base::TrackIndex t) const noexcept { return slot(s, t).request != 0; }
-    float progress(base::SceneIndex, base::TrackIndex) const;
+    bool loading(core::SceneIndex s, core::TrackIndex t) const noexcept { return slot(s, t).request != 0; }
+    float progress(core::SceneIndex, core::TrackIndex) const;
     // The model path the slot loads, else the one it holds or failed on ("" = none); the last error text ("" = none).
-    const std::string& path(base::SceneIndex s, base::TrackIndex t) const noexcept
+    const std::string& path(core::SceneIndex s, core::TrackIndex t) const noexcept
     {
         return loading(s, t) ? slot(s, t).pending : slot(s, t).path;
     }
-    const std::string& error(base::SceneIndex s, base::TrackIndex t) const noexcept { return slot(s, t).error; }
+    const std::string& error(core::SceneIndex s, core::TrackIndex t) const noexcept { return slot(s, t).error; }
 
     // The pool entry for a file just loaded with loadFile: id = LoadInfo::contentId, path = its alias under the roots
     // (absolute outside them), name = the file name without extension.
     model::SampleRef refFor(const std::filesystem::path& file, const LoadInfo& info) const;
 
-    std::function<void(base::SceneIndex, base::TrackIndex, const dsp::SampleBuffer*)> onInstalled;
+    std::function<void(core::SceneIndex, core::TrackIndex, const dsp::SampleBuffer*)> onInstalled;
 
 private:
     struct Slot
@@ -99,20 +99,20 @@ private:
         std::uint64_t generation = 0;
         std::string error;
     };
-    static constexpr int kSlots = base::kScenes * base::kTracks;
-    static int index(base::SceneIndex s, base::TrackIndex t) noexcept
+    static constexpr int kSlots = core::kScenes * core::kTracks;
+    static int index(core::SceneIndex s, core::TrackIndex t) noexcept
     {
-        return (s.valid() ? s.value() : 0) * base::kTracks + (t.valid() ? t.value() : 0);
+        return (s.valid() ? s.value() : 0) * core::kTracks + (t.valid() ? t.value() : 0);
     }
-    Slot& slot(base::SceneIndex s, base::TrackIndex t) noexcept { return slots_[static_cast<std::size_t>(index(s, t))]; }
-    const Slot& slot(base::SceneIndex s, base::TrackIndex t) const noexcept
+    Slot& slot(core::SceneIndex s, core::TrackIndex t) noexcept { return slots_[static_cast<std::size_t>(index(s, t))]; }
+    const Slot& slot(core::SceneIndex s, core::TrackIndex t) const noexcept
     {
         return slots_[static_cast<std::size_t>(index(s, t))];
     }
-    void start(base::SceneIndex, base::TrackIndex, std::string modelPath, const std::filesystem::path& file,
+    void start(core::SceneIndex, core::TrackIndex, std::string modelPath, const std::filesystem::path& file,
                double engineRate, bool needContentId, Done done);
-    void fail(base::SceneIndex, base::TrackIndex, const base::Error&, const LoadInfo&, const Done&);
-    void install(base::SceneIndex, base::TrackIndex, SampleHandle);
+    void fail(core::SceneIndex, core::TrackIndex, const base::Error&, const LoadInfo&, const Done&);
+    void install(core::SceneIndex, core::TrackIndex, SampleHandle);
 
     SamplePool& pool_;
     SampleRoots roots_;

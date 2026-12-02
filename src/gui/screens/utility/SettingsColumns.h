@@ -12,7 +12,7 @@
 // Static storage, built at compile time; lookups are a linear search (a few dozen keys, message thread).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "gui/core/ColumnSpec.h"
 
 #include <cstdint>
@@ -30,7 +30,7 @@ struct Setting
 
     float defaultAt(std::uint16_t scope) const noexcept
     {
-        return trackDefault ? static_cast<float>((scope & (base::kTracks - 1)) + 1) : defaultValue;
+        return trackDefault ? static_cast<float>((scope & (core::kTracks - 1)) + 1) : defaultValue;
     }
 };
 

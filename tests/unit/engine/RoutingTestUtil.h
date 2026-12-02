@@ -111,10 +111,10 @@ struct ChainRig
     }
 };
 
-inline base::Scope sceneScope(int scene) { return base::Scope::ofScene(base::SceneIndex {scene}); }
-inline base::Scope trackScope(int scene, int track)
+inline core::Scope sceneScope(int scene) { return core::Scope::ofScene(core::SceneIndex {scene}); }
+inline core::Scope trackScope(int scene, int track)
 {
-    return base::Scope::ofTrack(base::SceneIndex {scene}, base::TrackIndex {track});
+    return core::Scope::ofTrack(core::SceneIndex {scene}, core::TrackIndex {track});
 }
 
 struct Noise // xorshift in [-a, a)

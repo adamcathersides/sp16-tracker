@@ -88,18 +88,18 @@ std::unique_ptr<SceneImage> buildSceneImage(const model::Project& project, int s
                                             std::uint32_t quirkMask) // rt-ok: message thread / worker
 {
     auto im = std::make_unique<SceneImage>(); // rt-ok: message thread / worker
-    const int s = scene & (base::kScenes - 1);
+    const int s = scene & (core::kScenes - 1);
     const auto& sc = project.scenes[static_cast<std::size_t>(s)];
     im->scene = static_cast<std::uint8_t>(s);
     im->bpm = sc.bpm ? static_cast<float>(*sc.bpm) : 0.0f;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         im->tracks[static_cast<std::size_t>(t)] = trackImageOf(sc.tracks[static_cast<std::size_t>(t)]);
-    for (int p = 0; p < base::kPatterns; ++p)
+    for (int p = 0; p < core::kPatterns; ++p)
     {
         const auto& pat = sc.patterns[static_cast<std::size_t>(p)];
-        im->patternLength[static_cast<std::size_t>(p)] = clampTo<std::uint8_t>(pat.length, 1, base::kStepsPerPattern);
+        im->patternLength[static_cast<std::size_t>(p)] = clampTo<std::uint8_t>(pat.length, 1, core::kStepsPerPattern);
         std::uint16_t mute = 0, solo = 0;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             mute = static_cast<std::uint16_t>(mute | (pat.trackMutes[static_cast<std::size_t>(t)] ? 1u << t : 0u));
             solo = static_cast<std::uint16_t>(solo | (pat.trackSolos[static_cast<std::size_t>(t)] ? 1u << t : 0u));
@@ -117,7 +117,7 @@ afs::AfsConfig afsConfigOf(const model::AfsSettings& a) noexcept
 {
     afs::AfsConfig c;
     c.active = a.enabled;
-    const bool master = a.routeMode == model::AfsRouteMode::Master || a.sendTrack < 0 || a.sendTrack >= base::kTracks;
+    const bool master = a.routeMode == model::AfsRouteMode::Master || a.sendTrack < 0 || a.sendTrack >= core::kTracks;
     c.track = static_cast<std::int8_t>(master ? -1 : a.sendTrack);
     c.postFx = ! master && (a.routeMode == model::AfsRouteMode::Post ||
                             (a.routeMode != model::AfsRouteMode::Pre && a.sendMode == 1));

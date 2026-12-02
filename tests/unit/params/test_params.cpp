@@ -19,7 +19,7 @@ std::string text(params::ParamId id, double v)
     return buffer;
 }
 
-base::Scope trackScope(int s, int t) { return base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t}); }
+core::Scope trackScope(int s, int t) { return core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t}); }
 } // namespace
 
 TEST_CASE("every parameter is found by its key, ids are indices", "[params]")
@@ -136,15 +136,15 @@ TEST_CASE("set clamps, rounds, scales to the model's unit", "[params]")
 TEST_CASE("scopes: a parameter needs its own scope", "[params]")
 {
     auto project = model::newProject();
-    CHECK_FALSE(params::get(*project, ParamId::TrackVolume, base::Scope::project()));
-    CHECK_FALSE(params::set(*project, ParamId::TrackVolume, base::Scope::ofScene(base::SceneIndex {2}), 3));
+    CHECK_FALSE(params::get(*project, ParamId::TrackVolume, core::Scope::project()));
+    CHECK_FALSE(params::set(*project, ParamId::TrackVolume, core::Scope::ofScene(core::SceneIndex {2}), 3));
     CHECK_FALSE(params::get(*project, ParamId::SliceNumber, trackScope(0, 0)));
     CHECK_FALSE(params::get(model::Track {}, ParamId::SceneBpm));
     CHECK_FALSE(params::get(model::Scene {}, ParamId::TrackVolume));
 
     CHECK(params::set(*project, ParamId::ProjectTempo, trackScope(1, 1), 133.3));
     CHECK(project->settings.tempo == Catch::Approx(133.3));
-    const auto scene2 = base::Scope::ofScene(base::SceneIndex {2});
+    const auto scene2 = core::Scope::ofScene(core::SceneIndex {2});
     CHECK(params::set(*project, ParamId::SceneBpm, scene2, 90));
     CHECK(project->scenes[2].bpm == 90.0);
     CHECK_FALSE(project->scenes[1].bpm);

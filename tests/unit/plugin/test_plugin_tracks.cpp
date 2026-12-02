@@ -39,7 +39,7 @@ struct EngineRig
     {
         e->prepare(engine::EngineConfig {});
         bridge = std::make_unique<engine::bridge::EngineBridge>(*e);
-        for (int s = 0; s < base::kScenes; ++s)
+        for (int s = 0; s < core::kScenes; ++s)
             e->router().setTrackParam(s, kTrack, engine::notes::TrackField::Type,
                                       static_cast<float>(model::TrackType::Plugin));
     }

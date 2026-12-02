@@ -159,7 +159,7 @@ constexpr Setting integer(std::string_view key, std::string_view label, float lo
 }
 constexpr Setting channelMap(std::string_view key, std::string_view label)
 {
-    auto s = integer(key, label, 0, base::kMidiChannels, 1, &formatChannel);
+    auto s = integer(key, label, 0, core::kMidiChannels, 1, &formatChannel);
     s.trackDefault = true;
     return s;
 }

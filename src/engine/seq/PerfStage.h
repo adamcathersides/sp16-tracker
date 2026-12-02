@@ -43,7 +43,7 @@ public:
     // ---- message thread (set-up) ----
     void prepare(double sampleRate) noexcept
     {
-        sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+        sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
         retrig.reset();
     }
     void setSequencer(Sequencer* s) noexcept { seq_ = s; } // the Off pairing of gated tracks (null = no Offs)
@@ -76,7 +76,7 @@ private:
     std::array<std::array<RetrigSpec, kTracks>, kScenes> tracks_ {};
     std::array<std::int8_t, kTracks> armedAt_ {}; // frame this block's step re-armed the track, −1 = not
     Sequencer* seq_ = nullptr;
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     int scene_ = 0, emitted_ = 0;
 };
 } // namespace engine::seq

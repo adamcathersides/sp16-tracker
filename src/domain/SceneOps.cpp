@@ -17,10 +17,10 @@ using model::Scene;
 using model::Track;
 
 std::size_t at(int i) noexcept { return static_cast<std::size_t>(i); }
-bool sceneOk(int s) noexcept { return s >= 0 && s < base::kScenes; }
-bool patternOk(int p) noexcept { return p >= 0 && p < base::kPatterns; }
-bool trackOk(int t) noexcept { return t >= 0 && t < base::kTracks; }
-base::SceneIndex sceneIx(int s) noexcept { return base::SceneIndex {s}; }
+bool sceneOk(int s) noexcept { return s >= 0 && s < core::kScenes; }
+bool patternOk(int p) noexcept { return p >= 0 && p < core::kPatterns; }
+bool trackOk(int t) noexcept { return t >= 0 && t < core::kTracks; }
+core::SceneIndex sceneIx(int s) noexcept { return core::SceneIndex {s}; }
 
 const Pattern& patternOf(const Project& p, int s, int pat) noexcept { return p.scenes[at(s)].patterns[at(pat)]; }
 
@@ -58,7 +58,7 @@ public:
     }
     void collectChanges(edit::ChangeSet& c) const override
     {
-        c.add(edit::StructuralChange {edit::Structure::Name, base::Scope::ofScene(sceneIx(scene_)), {}});
+        c.add(edit::StructuralChange {edit::Structure::Name, core::Scope::ofScene(sceneIx(scene_)), {}});
     }
     std::size_t sizeBytes() const override { return sizeof(*this) + name_.capacity(); }
 
@@ -86,7 +86,7 @@ public:
     void collectChanges(edit::ChangeSet& c) const override
     {
         if (tempo_)
-            c.add(edit::ParamChange {params::ParamId::ProjectTempo, base::Scope::project()});
+            c.add(edit::ParamChange {params::ParamId::ProjectTempo, core::Scope::project()});
     }
     std::size_t sizeBytes() const override { return sizeof(*this); }
 
@@ -111,7 +111,7 @@ public:
     }
     void collectChanges(edit::ChangeSet& c) const override
     {
-        c.add(edit::StructuralChange {edit::Structure::Motion, base::Scope::ofTrack(sceneIx(scene_), base::TrackIndex {track_}), {}});
+        c.add(edit::StructuralChange {edit::Structure::Motion, core::Scope::ofTrack(sceneIx(scene_), core::TrackIndex {track_}), {}});
     }
     std::size_t sizeBytes() const override
     {
@@ -171,7 +171,7 @@ bool sameLanes(const Lanes& a, const Lanes& b)
 void putPatternMotion(edit::CommandGroup& g, const Project& p, int scene, int pattern, const std::vector<Lanes>& lanes)
 {
     static const Lanes kNone;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto& track = p.scenes[at(scene)].tracks[at(t)];
         const Lanes& want = at(t) < lanes.size() ? lanes[at(t)] : kNone;
@@ -190,7 +190,7 @@ std::vector<Lanes> patternMotion(const Project& p, int scene, int pattern)
 
 std::unique_ptr<edit::Command> exchangePattern(std::string_view label, int s, int pat, Pattern value)
 {
-    return edit::makeExchange(label, edit::patternSlot(sceneIx(s), base::PatternIndex {pat}),
+    return edit::makeExchange(label, edit::patternSlot(sceneIx(s), core::PatternIndex {pat}),
                               std::make_unique<Pattern>(std::move(value)));
 }
 
@@ -205,8 +205,8 @@ std::unique_ptr<edit::Command> finish(std::unique_ptr<edit::CommandGroup> g)
 // EDT-005 / EDT-006: where copied step i (of `count`) lands.
 int place(int first, int i, int count, int length) noexcept
 {
-    const int len = std::clamp(length, 1, base::kStepsPerPattern);
-    return count <= len ? (first + i) % len : (first + i) & (base::kStepsPerPattern - 1);
+    const int len = std::clamp(length, 1, core::kStepsPerPattern);
+    return count <= len ? (first + i) % len : (first + i) & (core::kStepsPerPattern - 1);
 }
 
 void clearLocksAt(Pattern& pat, int step, int track)
@@ -219,7 +219,7 @@ Scene defaultScene(int scene)
 {
     Scene s;
     s.colour = scene % model::kPaletteColours;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         s.tracks[at(t)].colour = t % model::kPaletteColours;
     return s;
 }
@@ -316,14 +316,14 @@ bool Clipboard::copyPattern(const Project& p, int scene, int pattern)
 bool Clipboard::copySteps(const Project& p, int scene, int pattern, int track, int first, int count)
 {
     if (! sceneOk(scene) || ! patternOk(pattern) || (track != -1 && ! trackOk(track)) || first < 0 || count < 1 ||
-        first + count > base::kStepsPerPattern)
+        first + count > core::kStepsPerPattern)
         return false;
     clear();
     const auto& pat = patternOf(p, scene, pattern);
     if (track >= 0)
         columns_.push_back(columnOf(pat, track));
     else
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             columns_.push_back(columnOf(pat, t));
     stepsTrack_ = track;
     stepsFirst_ = first;
@@ -370,7 +370,7 @@ std::unique_ptr<edit::Command> Clipboard::pastePattern(const Project& p, int sce
 std::unique_ptr<edit::Command> Clipboard::pasteSteps(const Project& p, int scene, int pattern, int track, int first) const
 {
     if (kind_ != Kind::Steps || ! sceneOk(scene) || ! patternOk(pattern) || (track != -1 && ! trackOk(track)) ||
-        first < 0 || first >= base::kStepsPerPattern)
+        first < 0 || first >= core::kStepsPerPattern)
         return nullptr;
     Pattern next = patternOf(p, scene, pattern);
     for (std::size_t k = 0; k < columns_.size(); ++k)
@@ -409,12 +409,12 @@ std::unique_ptr<edit::Command> Clipboard::pasteTrack(const Project& p, int scene
         next->motion = old.motion; // the lanes belong to the patterns: without them they stay
     if (*next != old)
     {
-        g->add(edit::makeExchange("PASTE TRACK", edit::trackSlot(sceneIx(scene), base::TrackIndex {track}), std::move(next)));
+        g->add(edit::makeExchange("PASTE TRACK", edit::trackSlot(sceneIx(scene), core::TrackIndex {track}), std::move(next)));
         g->add(std::make_unique<Touch>(edit::StructuralChange {
-            edit::Structure::Motion, base::Scope::ofTrack(sceneIx(scene), base::TrackIndex {track}), {}}));
+            edit::Structure::Motion, core::Scope::ofTrack(sceneIx(scene), core::TrackIndex {track}), {}}));
     }
     if (sequences)
-        for (int pat = 0; pat < base::kPatterns; ++pat)
+        for (int pat = 0; pat < core::kPatterns; ++pat)
         {
             Pattern np = patternOf(p, scene, pat);
             putColumn(np, track, columns_[at(pat)]);
@@ -448,7 +448,7 @@ std::unique_ptr<edit::Command> swapPatterns(const Project& p, int sa, int pa, in
     const auto ma = patternMotion(p, sa, pa), mb = patternMotion(p, sb, pb);
     if (sa == sb)
     {
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const auto& all = p.scenes[at(sa)].tracks[at(t)].motion;
             if (sameLanes(ma[at(t)], mb[at(t)]))
@@ -488,10 +488,10 @@ std::unique_ptr<edit::Command> resetPattern(const Project& p, int scene, int pat
 std::unique_ptr<edit::Command> clearSteps(const Project& p, int scene, int pattern, int track, int first, int count)
 {
     if (! sceneOk(scene) || ! patternOk(pattern) || (track != -1 && ! trackOk(track)) || first < 0 || count < 1 ||
-        first + count > base::kStepsPerPattern)
+        first + count > core::kStepsPerPattern)
         return nullptr;
     Pattern next = patternOf(p, scene, pattern);
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         if (track >= 0 && t != track)
             continue;
@@ -517,12 +517,12 @@ std::unique_ptr<edit::Command> resetTrack(const Project& p, int scene, int track
         fresh->motion = old.motion;
     if (*fresh != old)
     {
-        g->add(edit::makeExchange("DELETE TRACK", edit::trackSlot(sceneIx(scene), base::TrackIndex {track}), std::move(fresh)));
+        g->add(edit::makeExchange("DELETE TRACK", edit::trackSlot(sceneIx(scene), core::TrackIndex {track}), std::move(fresh)));
         g->add(std::make_unique<Touch>(edit::StructuralChange {
-            edit::Structure::Motion, base::Scope::ofTrack(sceneIx(scene), base::TrackIndex {track}), {}}));
+            edit::Structure::Motion, core::Scope::ofTrack(sceneIx(scene), core::TrackIndex {track}), {}}));
     }
     if (withSequence)
-        for (int pat = 0; pat < base::kPatterns; ++pat)
+        for (int pat = 0; pat < core::kPatterns; ++pat)
         {
             Pattern np = patternOf(p, scene, pat);
             putColumn(np, track, Column {});

@@ -2,7 +2,7 @@
 // -ffp-contract=off on GCC hosts, no fused instruction on the A9); the double steps are double; libm only on
 // parameter changes and glide steps (pow, tan, log10f), never per sample. Addresses in comments are the reference's
 // (research docs/effects/lofi.md "1.60 code map").
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/LoFi.h"
 
 #include "base/simd/F32x4.h"
@@ -341,7 +341,7 @@ void LoFi::setQuirkProfile(std::uint32_t mask) noexcept
 
 void LoFi::setParam(int index, float value01) noexcept // slot 14 → LinearParameter::set
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         p_[index].cur = value01;
 }
 
@@ -604,7 +604,7 @@ void LoFi::chain(float* l, float* r, int n) noexcept // 0xfbf64
 
 void LoFi::process(float* left, float* right, const ProcessContext&) noexcept // slot 25 0xfc0f4
 {
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     applyParams();
     pristine_ = false;
     bool done = false;

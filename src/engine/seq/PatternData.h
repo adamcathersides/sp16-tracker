@@ -8,7 +8,7 @@
 // Lock values are in the parameter's unit (frames, semitones, 0–127, enum index, steps), as float (SEQ-024).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/notes/NoteEvent.h"
 #include "model/Enums.h"
 
@@ -44,8 +44,8 @@ struct PatternData
 {
     std::uint8_t length = 16;          // lint-ok: model default; 1–64 steps (the UI enforces 4–64, A p.83)
     std::uint16_t trackMutes = 0, trackSolos = 0; // per-pattern (SCN-011/012), bit t = track t
-    std::array<std::uint64_t, base::kTracks> triggerMask {}; // bit s = step s holds a trigger ("has content")
-    std::array<std::array<StepCell, base::kTracks>, base::kStepsPerPattern> cells {}; // [step][track]
+    std::array<std::uint64_t, core::kTracks> triggerMask {}; // bit s = step s holds a trigger ("has content")
+    std::array<std::array<StepCell, core::kTracks>, core::kStepsPerPattern> cells {}; // [step][track]
     std::span<const notes::LockSet> locks {};
 
     const notes::LockSet* lockOf(const StepCell& c) const noexcept
@@ -60,5 +60,5 @@ const PatternData* buildPattern(const model::Pattern&);
 // Frees an object buildPattern made (message thread; the retire queue calls it after the grace period).
 void destroyPattern(const void* object) noexcept;
 // The masks of a model pattern's per-track flags (bit t = track t).
-std::uint16_t trackMask(std::span<const bool, base::kTracks> flags) noexcept;
+std::uint16_t trackMask(std::span<const bool, core::kTracks> flags) noexcept;
 } // namespace engine::seq

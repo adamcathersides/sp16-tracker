@@ -49,9 +49,9 @@ struct SequencePart
         const auto& pat = scene.patterns[static_cast<std::size_t>(sh.pattern())];
         const int t = sh.track();
         const auto& seq = scene.tracks[static_cast<std::size_t>(t)].seq;
-        view.length = std::clamp(pat.length, base::kMinPatternSteps, base::kStepsPerPattern);
+        view.length = std::clamp(pat.length, core::kMinPatternSteps, core::kStepsPerPattern);
         const auto& cells = pat.cells[static_cast<std::size_t>(t)];
-        for (int s = 0; s < base::kStepsPerPattern; ++s)
+        for (int s = 0; s < core::kStepsPerPattern; ++s)
         {
             const auto& c = cells[static_cast<std::size_t>(s)];
             auto& v = view.cells[static_cast<std::size_t>(s)];
@@ -65,7 +65,7 @@ struct SequencePart
         {
             if (l.track != t)
                 continue;
-            auto& v = view.cells[l.step & (base::kStepsPerPattern - 1)];
+            auto& v = view.cells[l.step & (core::kStepsPerPattern - 1)];
             v.locked = true;
             const int value = static_cast<int>(std::lround(l.value));
             if (l.slot == model::LockSlot::Offset)
@@ -81,7 +81,7 @@ struct SequencePart
 
     domain::TrackPattern at(int track) const noexcept
     {
-        return {sh.scene(), sh.pattern(), track & (base::kTracks - 1)};
+        return {sh.scene(), sh.pattern(), track & (core::kTracks - 1)};
     }
 
     bool confirmClear(const gui::UiCommand& c)

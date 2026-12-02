@@ -1,6 +1,6 @@
 #include "domain/SystemSettings.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "model/Project.h"
@@ -29,14 +29,14 @@ const model::MidiPortSettings& portOf(const model::Project& p, bool output) noex
 
 int trackOf(int track) noexcept
 {
-    return std::clamp(track, 0, base::kTracks - 1);
+    return std::clamp(track, 0, core::kTracks - 1);
 }
 
 int clampMidi(const MidiTarget& t, int v) noexcept
 {
     if (t.field != MidiField::Channel)
         return v != 0 ? 1 : 0;
-    return std::clamp(v, t.output ? 1 : 0, base::kMidiChannels);
+    return std::clamp(v, t.output ? 1 : 0, core::kMidiChannels);
 }
 
 void writeMidi(model::Project& p, const MidiTarget& t, int v) noexcept
@@ -54,11 +54,11 @@ void writeMidi(model::Project& p, const MidiTarget& t, int v) noexcept
 
 edit::StructuralChange midiChange() noexcept
 {
-    return {Structure::MidiSettings, base::Scope::project(), {}};
+    return {Structure::MidiSettings, core::Scope::project(), {}};
 }
 edit::StructuralChange ribbonChange() noexcept
 {
-    return {Structure::Ribbon, base::Scope::project(), {}};
+    return {Structure::Ribbon, core::Scope::project(), {}};
 }
 
 // The domain commands' undo labels. Merging is dispatched on the kind (edit/Command.h), and every command here is of
@@ -278,8 +278,8 @@ bool setPitchRange(edit::CommandBus& bus, int bottomCents, int topCents)
     if (r.pitchTopCents == topCents && r.pitchBottomCents == bottomCents)
         return false;
     bus.beginGroup("PITCH RANGE");
-    bus.execute(std::make_unique<edit::SetParam>(top->id, base::Scope::project(), topCents, edit::Coalesce::No));
-    bus.execute(std::make_unique<edit::SetParam>(bottom->id, base::Scope::project(), bottomCents, edit::Coalesce::No));
+    bus.execute(std::make_unique<edit::SetParam>(top->id, core::Scope::project(), topCents, edit::Coalesce::No));
+    bus.execute(std::make_unique<edit::SetParam>(bottom->id, core::Scope::project(), bottomCents, edit::Coalesce::No));
     bus.endGroup();
     return true;
 }
@@ -292,7 +292,7 @@ bool isProjectSetting(std::string_view key) noexcept
 std::optional<float> projectSetting(const model::Project& p, std::string_view key, unsigned scope) noexcept
 {
     if (const auto* k = midiKey(key))
-        return static_cast<float>(midiValue(p, {k->output, k->field, static_cast<int>(scope & (base::kTracks - 1))}));
+        return static_cast<float>(midiValue(p, {k->output, k->field, static_cast<int>(scope & (core::kTracks - 1))}));
     if (key == kRibbonBottom || key == kRibbonTop)
     {
         const int set = static_cast<int>(scope / model::kRibbonItems), place = static_cast<int>(scope % model::kRibbonItems);
@@ -305,7 +305,7 @@ bool setProjectSetting(edit::CommandBus& bus, std::string_view key, unsigned sco
 {
     if (const auto* k = midiKey(key))
     {
-        setMidiValue(bus, {k->output, k->field, static_cast<int>(scope & (base::kTracks - 1))},
+        setMidiValue(bus, {k->output, k->field, static_cast<int>(scope & (core::kTracks - 1))},
                      static_cast<int>(std::lround(value)));
         return true;
     }

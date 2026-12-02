@@ -63,7 +63,7 @@ public:
             return "fx.delay: '" + id + "' is not allowed in slot " + slot;
         const double fs = p["fs"].isNull() ? c.sampleRate : static_cast<double>(p["fs"]);
         effect_ = d->create();
-        effect_->prepare(fs, base::kBlockFrames);
+        effect_->prepare(fs, core::kBlockFrames);
         shell_.prepare(*effect_, d->shell, fs, kind, copyL_, copyR_);
         shell_.setQuirkProfile(kQuirkProfileReference);
         honourSkip_ = kind != SlotKind::Send; // the Send processor activates without the skip (reference)
@@ -142,11 +142,11 @@ public:
                 break;
             }
         }
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         shell_.process(out[0], out[1], ctx_);
         if (fault_ == Fault::Gain)
-            for (int i = 0; i < base::kBlockFrames; ++i)
+            for (int i = 0; i < core::kBlockFrames; ++i)
             {
                 out[0][i] *= kFaultGainScale;
                 out[1][i] *= kFaultGainScale;
@@ -160,8 +160,8 @@ private:
     std::vector<Event> events_;
     bool honourSkip_ = true;
     Fault fault_ = Fault::None;
-    alignas(16) float copyL_[base::kBlockFrames]{};
-    alignas(16) float copyR_[base::kBlockFrames]{};
+    alignas(16) float copyL_[core::kBlockFrames]{};
+    alignas(16) float copyR_[core::kBlockFrames]{};
 };
 } // namespace
 

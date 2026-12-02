@@ -211,7 +211,7 @@ void Shell::home()
 
 void Shell::selectTrack(int t)
 {
-    if (t < 1 || t > base::kTracks || t == state_.selectedTrack)
+    if (t < 1 || t > core::kTracks || t == state_.selectedTrack)
         return;
     state_.selectedTrack = t; // screens follow the selection (UI-205, UI-405)
     changedSinceFrame_ = true;
@@ -254,7 +254,7 @@ void Shell::resolveStrip()
     if (top != nullptr) // the popup's own columns (UID-125); no tab
     {
         for (const auto& b : top->bindings())
-            if (b.column < base::kKnobs && values_ != nullptr)
+            if (b.column < core::kKnobs && values_ != nullptr)
             {
                 boundKey_[b.column] = b.key;
                 bound_[b.column] = values_->spec(b.key);
@@ -279,7 +279,7 @@ void Shell::resolveStrip()
 
 void Shell::turnEncoder(int n0, int detents, double nowMs)
 {
-    if (n0 < 0 || n0 >= base::kKnobs || values_ == nullptr)
+    if (n0 < 0 || n0 >= core::kKnobs || values_ == nullptr)
         return;
     const auto n = static_cast<std::size_t>(n0);
     const auto* spec = bound_[n];
@@ -372,13 +372,13 @@ std::string_view Shell::muteModeSummary()
         values_->spec("track.muteMode") == nullptr)
         return {};
     int steps = 0;
-    for (int t = 1; t <= base::kTracks; ++t)
+    for (int t = 1; t <= core::kTracks; ++t)
         steps += values_->get("track.muteMode", state_.trackScope(t)) >= 0.5f ? 1 : 0;
     if (steps == 0)
         return "STOP SOUND";
-    if (steps == base::kTracks)
+    if (steps == core::kTracks)
         return "STOP STEPS";
-    muteModeText_.format("SOUND %d \xC2\xB7 STEPS %d", base::kTracks - steps, steps); // ·
+    muteModeText_.format("SOUND %d \xC2\xB7 STEPS %d", core::kTracks - steps, steps); // ·
     return muteModeText_.view();
 }
 
@@ -875,7 +875,7 @@ void Shell::handleTouch(const hal::ControlEvent& e, UiContext& ctx)
 
 void Shell::dragColumn(int column0)
 {
-    if (column0 < 0 || column0 >= base::kKnobs || touchOwner_ != TouchOwner::Body)
+    if (column0 < 0 || column0 >= core::kKnobs || touchOwner_ != TouchOwner::Body)
         return;
     dragColumn_ = column0; // the rest of this touch turns the column (UID-163)
     dragY_ = touchY_;
@@ -977,7 +977,7 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
         if (hal::isPad(e.control))
         {
             const int n = hal::indexOf(e.control);
-            state_.tracks[static_cast<std::size_t>((n - 1) & (base::kTracks - 1))].lastHitMs = nowMs_;
+            state_.tracks[static_cast<std::size_t>((n - 1) & (core::kTracks - 1))].lastHitMs = nowMs_;
             log("INPUT pad%d down velocity=%d", n, e.value);
             if (! (body_ && body_->handle(e, ctx)))
                 selectTrack(n); // default pad mode: pads play and select (home.md)

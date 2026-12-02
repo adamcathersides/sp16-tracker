@@ -53,11 +53,11 @@ void EngineSync::sendAllParams(const model::Project& project)
         switch (spec.scope)
         {
         case params::ParamScope::Project:
-            sendParam(project, {spec.id, base::Scope::project()});
+            sendParam(project, {spec.id, core::Scope::project()});
             break;
         case params::ParamScope::Scene:
-            for (int s = 0; s < base::kScenes; ++s)
-                sendParam(project, {spec.id, base::Scope::ofScene(base::SceneIndex {s})});
+            for (int s = 0; s < core::kScenes; ++s)
+                sendParam(project, {spec.id, core::Scope::ofScene(core::SceneIndex {s})});
             break;
         case params::ParamScope::Track:
             break; // the SceneImages carry the tracks' values
@@ -90,7 +90,7 @@ void EngineSync::installPattern(const model::Project& project, int scene, int pa
 void EngineSync::installMotion(const model::Project& project, int scene)
 {
     const auto& sc = project.scenes[static_cast<std::size_t>(scene)];
-    for (int p = 0; p < base::kPatterns; ++p)
+    for (int p = 0; p < core::kPatterns; ++p)
     {
         const auto* set = engine::mod::buildMotion(sc, p);
         if (bridge_.installRaw(InstallKind::Motion, scene, p, set, &destroyMotionSet))
@@ -113,17 +113,17 @@ void EngineSync::installArrangement(const model::Project& project)
 void EngineSync::installProject(const model::Project& project)
 {
     sendAllParams(project);
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         installScene(project, s);
-        for (int p = 0; p < base::kPatterns; ++p)
+        for (int p = 0; p < core::kPatterns; ++p)
             installPattern(project, s, p);
         installMotion(project, s);
     }
     installArrangement(project);
     if (sampleHook_)
-        for (int s = 0; s < base::kScenes; ++s)
-            for (int t = 0; t < base::kTracks; ++t)
+        for (int s = 0; s < core::kScenes; ++s)
+            for (int t = 0; t < core::kTracks; ++t)
             {
                 sampleHook_(project, s, t);
                 ++stats_.samples;
@@ -142,10 +142,10 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
         sendParam(project, c);
     // Structural changes: each scene image / pattern once per set, however many changes name it.
     std::uint16_t scenes = 0, motions = 0, samplesAll = 0;
-    std::array<std::uint64_t, base::kScenes> patterns {};
-    std::array<std::uint16_t, base::kScenes> sampleTracks {};
-    static_assert(base::kPatterns <= 8 * sizeof(std::uint64_t) && base::kTracks <= 8 * sizeof(std::uint16_t) &&
-                  base::kScenes <= 8 * sizeof(std::uint16_t));
+    std::array<std::uint64_t, core::kScenes> patterns {};
+    std::array<std::uint16_t, core::kScenes> sampleTracks {};
+    static_assert(core::kPatterns <= 8 * sizeof(std::uint64_t) && core::kTracks <= 8 * sizeof(std::uint16_t) &&
+                  core::kScenes <= 8 * sizeof(std::uint16_t));
     bool arrangement = false;
     for (const auto& c : changes.structural())
     {
@@ -189,7 +189,7 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
             break;
         case Structure::Sample:
             if (s < 0)
-                samplesAll = static_cast<std::uint16_t>((1u << base::kScenes) - 1); // the pool: every track that uses a sample
+                samplesAll = static_cast<std::uint16_t>((1u << core::kScenes) - 1); // the pool: every track that uses a sample
             else if (c.scope.track.valid())
                 sampleTracks[static_cast<std::size_t>(s)] |= static_cast<std::uint16_t>(1u << c.scope.track.value());
             else
@@ -202,18 +202,18 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
             break;
         }
     }
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         if (scenes & (1u << s))
             installScene(project, s);
-        for (int p = 0; p < base::kPatterns; ++p)
+        for (int p = 0; p < core::kPatterns; ++p)
             if (patterns[static_cast<std::size_t>(s)] & (1ull << p))
                 installPattern(project, s, p);
         if (motions & (1u << s))
             installMotion(project, s);
         if (! sampleHook_)
             continue;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             if ((samplesAll & (1u << s)) || (sampleTracks[static_cast<std::size_t>(s)] & (1u << t)))
             {
                 sampleHook_(project, s, t);

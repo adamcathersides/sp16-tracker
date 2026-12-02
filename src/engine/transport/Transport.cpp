@@ -21,7 +21,7 @@ double Transport::position(std::int64_t extraFrames) const noexcept
 
 void Transport::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     state_ = State::Stopped;
     wasPlaying_ = false;
     stopPending_ = stopEdge_ = StopAction::None;

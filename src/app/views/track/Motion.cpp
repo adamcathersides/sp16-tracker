@@ -51,7 +51,7 @@ struct MotionPart
     std::uint64_t added = 0;
     int addedAt = -1;
 
-    int where() const noexcept { return (sh.scene() * base::kPatterns + sh.pattern()) * base::kTracks + sh.track(); }
+    int where() const noexcept { return (sh.scene() * core::kPatterns + sh.pattern()) * core::kTracks + sh.track(); }
 
     const gui::screens::MotionView* fill()
     {
@@ -64,7 +64,7 @@ struct MotionPart
         const bool midi = midiType(track.type);
         for (int s = 0; s < model::kLockSlotCount; ++s)
         {
-            if (s >= kFx1First && s < kFx2First + base::kKnobs)
+            if (s >= kFx1First && s < kFx2First + core::kKnobs)
             {
                 if (midi || sh.fx == nullptr)
                     continue;
@@ -100,7 +100,7 @@ struct MotionPart
 
     domain::TrackPattern at(int track) const noexcept
     {
-        return {sh.scene(), sh.pattern(), track & (base::kTracks - 1)};
+        return {sh.scene(), sh.pattern(), track & (core::kTracks - 1)};
     }
 
     void clearAll(int track)
@@ -134,7 +134,7 @@ void registerMotion(UiRouter& r, Shared& sh)
         return true;
     });
     r.addCommand("motion.confirmClearAll", [part](const gui::UiCommand& c) {
-        const int track = c.a & (base::kTracks - 1);
+        const int track = c.a & (core::kTracks - 1);
         if (part->sh.ctx.host == nullptr)
         {
             part->clearAll(track);

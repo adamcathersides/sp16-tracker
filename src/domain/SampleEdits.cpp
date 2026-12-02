@@ -13,8 +13,8 @@ namespace
 {
 const model::Track& trackOf(const model::Project& p, int scene, int track) noexcept
 {
-    return p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))]
-        .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))];
+    return p.scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))]
+        .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))];
 }
 } // namespace
 

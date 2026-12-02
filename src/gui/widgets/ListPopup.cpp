@@ -1,6 +1,6 @@
 #include "gui/widgets/ListPopup.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "gui/core/Layout.h"
 #include "gui/core/UiState.h"
 #include "gui/theme/Draw.h"
@@ -29,7 +29,7 @@ void drawChip(DrawList& dl, const UiContext& ctx, float x, float y, const ListCh
     static constexpr const char* numbers[] = {"1", "2",  "3",  "4",  "5",  "6",  "7",  "8",
                                               "9", "10", "11", "12", "13", "14", "15", "16"};
     dl.text(x + 16, y + 13, Align::Centre, TextStyleId::BodyStrong, c.dim ? p.text1 : p.onAccent,
-            numbers[(c.track - 1) & (base::kTracks - 1)]);
+            numbers[(c.track - 1) & (core::kTracks - 1)]);
     if (c.muted)
         dl.fill({x + 22, y, 10, 10}, p.surface3, tk::radiusXs);
 }

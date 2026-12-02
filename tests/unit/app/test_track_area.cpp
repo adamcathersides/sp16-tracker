@@ -363,7 +363,7 @@ TEST_CASE("track area: SET SLICE over the loaded sample, the samples view and SE
     REQUIRE(sv != nullptr);
     const auto& s0 = sv->tracks[0];
     REQUIRE_FALSE(s0.empty());
-    CHECK(s0.frames == 16000 * base::kEngineRate / 44100);
+    CHECK(s0.frames == 16000 * core::kEngineRate / 44100);
     CHECK(s0.name == "loop");
     CHECK(sv->tracks[1].empty());
 
@@ -471,7 +471,7 @@ TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; D
     v = a.view<gui::screens::SamplingView>("sampling");
     REQUIRE(v->hub != nullptr);
     // What the engine's SamplingStage would do (no engine here): fill the ring, publish a finished take on track 2.
-    auto* hub = const_cast<base::capture::CaptureHub*>(v->hub); // test only: the stage's side
+    auto* hub = const_cast<core::capture::CaptureHub*>(v->hub); // test only: the stage's side
     std::vector<float> block(4096);
     for (int b = 0; b < 3; ++b)
     {
@@ -486,7 +486,7 @@ TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; D
     st.takeScene = 0;
     st.takeChannels = 1;
     st.takeSeq = 1;
-    st.state = static_cast<std::int32_t>(base::capture::RecState::Done);
+    st.state = static_cast<std::int32_t>(core::capture::RecState::Done);
     a.router.frame(0);
     const auto file = lib / "Recordings" / "REC S01 T02 001.wav";
     REQUIRE(fs::exists(file));
@@ -515,7 +515,7 @@ TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; D
     st.liveScene = 0;
     st.ringChannels = 1;
     st.liveSeq = 1;
-    st.liveState = static_cast<std::int32_t>(base::capture::LiveState::Done);
+    st.liveState = static_cast<std::int32_t>(core::capture::LiveState::Done);
     a.router.frame(0);
     samples.workers().drain();
     samples.frame();
@@ -613,7 +613,7 @@ TEST_CASE("track area: SAMPLING's EDIT normalizes / fades the selection and save
     CHECK(tr.playback.sample != before);
     CHECK(tr.playback.start == 1000);
     CHECK(tr.playback.length == 2000);
-    const auto* buf = samples.tracks().current(base::SceneIndex {0}, base::TrackIndex {1});
+    const auto* buf = samples.tracks().current(core::SceneIndex {0}, core::TrackIndex {1});
     REQUIRE(buf != nullptr);
     float peak = 0;
     for (std::int64_t i = 1000; i < 3000; ++i)
@@ -624,7 +624,7 @@ TEST_CASE("track area: SAMPLING's EDIT normalizes / fades the selection and save
     REQUIRE(a.cmd("sampling.fadeIn", 1, 0));
     samples.workers().drain();
     samples.frame();
-    buf = samples.tracks().current(base::SceneIndex {0}, base::TrackIndex {1});
+    buf = samples.tracks().current(core::SceneIndex {0}, core::TrackIndex {1});
     REQUIRE(buf != nullptr);
     CHECK(std::abs(buf->ch[0][1000]) < 1e-3f);
 

@@ -27,8 +27,8 @@
 
 namespace gui::screens::sampling
 {
-using base::capture::LiveState;
-using base::capture::RecState;
+using core::capture::LiveState;
+using core::capture::RecState;
 
 enum class RecLed : std::uint8_t
 {
@@ -62,7 +62,7 @@ struct InputLevel
     float db[2] = {-120.0f, -120.0f};
     double clipAtMs = -1e12, lastMs = 0;
     std::uint32_t clips = 0;
-    void update(const base::capture::CaptureHub* hub, double nowMs) noexcept
+    void update(const core::capture::CaptureHub* hub, double nowMs) noexcept
     {
         const double dt = std::clamp(nowMs - lastMs, 0.0, 200.0);
         lastMs = nowMs;
@@ -266,7 +266,7 @@ inline const std::array<ColumnSpec, kSamplingSettings>& settingColumns()
         makeColumn("REC THRESHOLD", K::Integer, 0, 42, &formatThreshold),
         makeColumn("REC LENGTH", K::Enum, 0, 4, &formatRecLength),
         makeColumn("REC QUANTIZE", K::Enum, 0, 5, &formatQuantize),
-        makeColumn("TRACK", K::Integer, 0, base::kTracks - 1, &formatTrack),
+        makeColumn("TRACK", K::Integer, 0, core::kTracks - 1, &formatTrack),
         makeColumn("REC LENGTH", K::Enum, 0, 5, &formatLiveLength),
         makeColumn("LOOP AFTER REC", K::Bool, 0, 1, &formatOffOn),
         makeColumn("NUDGE", K::Integer, -200000, 200000, &formatFrames, 64, true),

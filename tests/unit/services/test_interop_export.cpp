@@ -306,13 +306,13 @@ TEST_CASE("export: every envelope time and envelope lock comes back exactly (but
     // 128 values, one per track over 8 scenes; the locks on steps 1–64 of two patterns of scene 1.
     for (int k = 0; k <= 128; ++k)
     {
-        auto& t = p->scenes[static_cast<std::size_t>(k / base::kTracks % base::kScenes)]
-                      .tracks[static_cast<std::size_t>(k % base::kTracks)];
+        auto& t = p->scenes[static_cast<std::size_t>(k / core::kTracks % core::kScenes)]
+                      .tracks[static_cast<std::size_t>(k % core::kTracks)];
         t.ampEnv.attack = std::min(k, 127) / 127.0;
         t.ampEnv.hold = k == 127 ? 0.5 : k / 128.0;
         t.ampEnv.release = k == 127 ? 0.25 : k / 128.0;
-        auto& pat = p->scenes[0].patterns[static_cast<std::size_t>(k / base::kStepsPerPattern)];
-        const auto step = static_cast<std::uint8_t>(k % base::kStepsPerPattern);
+        auto& pat = p->scenes[0].patterns[static_cast<std::size_t>(k / core::kStepsPerPattern)];
+        const auto step = static_cast<std::uint8_t>(k % core::kStepsPerPattern);
         pat.cells[0][step].trig = model::Trig::Full;
         pat.setLock({step, 0, LockSlot::Attack, static_cast<double>(std::min(k, 127)), model::LockChange::Revert});
         if (k != 127)

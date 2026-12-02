@@ -63,7 +63,7 @@ TEST_CASE("Frame area: PROJECT source over the document")
     src.create("Groove", [&](bool k, std::string) { ok = k; });
     CHECK_FALSE(ok); // exists
 
-    doc.bus().execute(std::make_unique<edit::SetParam>(params::ParamId::ProjectTempo, base::Scope::project(), 99.0));
+    doc.bus().execute(std::make_unique<edit::SetParam>(params::ParamId::ProjectTempo, core::Scope::project(), 99.0));
     CHECK(src.dirty());
     src.save(gui::screens::SaveTarget::Save, "", {}, [&](bool k, std::string) { ok = k; });
     REQUIRE(ok);

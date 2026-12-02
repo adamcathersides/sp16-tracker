@@ -71,7 +71,7 @@ struct VisualModel
 // enum index; −1 = not registered), SYNC, the tempo, the live telemetry and the slot ink.
 struct VisualInputs
 {
-    std::array<float, 6> knob01 {}; // lint-ok: the six knob columns (base::kKnobs)
+    std::array<float, 6> knob01 {}; // lint-ok: the six knob columns (core::kKnobs)
     std::array<int, 4> options {-1, -1, -1, -1};
     bool sync = false, bus = false;
     double bpm = 120;

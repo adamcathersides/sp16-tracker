@@ -48,7 +48,7 @@ void Sequencer::advancePass(long long pass) noexcept
 
 void Sequencer::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     clearSuppress();
     hasPrev_ = false;
     startRequest_ = false;
@@ -133,7 +133,7 @@ void Sequencer::push(EngineEvent::Kind kind, int track, int step, int value, int
     EngineEvent e;
     e.kind = kind;
     e.track = static_cast<std::uint8_t>(track & kTrackMask);
-    e.step = static_cast<std::uint8_t>(step & (base::kStepsPerPattern - 1));
+    e.step = static_cast<std::uint8_t>(step & (core::kStepsPerPattern - 1));
     e.value = static_cast<std::int16_t>(value);
     e.offset24 = static_cast<std::int8_t>(offset24);
     e.origin = origin;

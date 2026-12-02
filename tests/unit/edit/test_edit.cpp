@@ -13,14 +13,14 @@ using params::ParamId;
 
 namespace
 {
-base::Scope at(int s, int t)
+core::Scope at(int s, int t)
 {
-    return base::Scope::ofTrack(base::SceneIndex{s}, base::TrackIndex{t});
+    return core::Scope::ofTrack(core::SceneIndex{s}, core::TrackIndex{t});
 }
 
 edit::StepAt step(int s, int p, int t, int i)
 {
-    return {base::SceneIndex{s}, base::PatternIndex{p}, base::TrackIndex{t}, i};
+    return {core::SceneIndex{s}, core::PatternIndex{p}, core::TrackIndex{t}, i};
 }
 
 // A bus with a hand-driven clock.
@@ -32,7 +32,7 @@ struct Fixture
     {
         bus.setClock([this] { return now; });
     }
-    void set(ParamId id, base::Scope scope, double v) { bus.execute(std::make_unique<SetParam>(id, scope, v)); }
+    void set(ParamId id, core::Scope scope, double v) { bus.execute(std::make_unique<SetParam>(id, scope, v)); }
     const model::Track& track(int s, int t) const
     {
         return bus.project().scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)];
@@ -171,7 +171,7 @@ TEST_CASE("edit: exchanging a sub-tree undoes bit-exactly and charges its size",
     track->motion.push_back({"track.pan", 0, std::vector<model::MotionPoint>(100), {}});
     const auto before = f.bus.project().scenes[4].tracks[9];
     f.bus.execute(
-        edit::makeExchange("LOAD TRACK", edit::trackSlot(base::SceneIndex{4}, base::TrackIndex{9}), std::move(track)));
+        edit::makeExchange("LOAD TRACK", edit::trackSlot(core::SceneIndex{4}, core::TrackIndex{9}), std::move(track)));
     CHECK(f.track(4, 9).name.size() == 5000);
     CHECK(f.bus.history().bytes() < 3000); // holds the small old track (not the 5000-byte name)
     f.bus.undo();
@@ -206,7 +206,7 @@ TEST_CASE("edit: changes reach the hook at once and observers batched", "[edit]"
     auto sub = f.bus.subscribe([&](const edit::ChangeSet& c) { seen.push_back(c); });
     for (int i = 0; i < 5; ++i)
         f.set(ParamId::TrackVolume, at(3, 3), i);
-    f.set(ParamId::ProjectTempo, base::Scope::project(), 99);
+    f.set(ParamId::ProjectTempo, core::Scope::project(), 99);
     f.bus.execute(std::make_unique<edit::SetStepCell>(step(3, 1, 3, 0), model::StepCell{model::Trig::Half, 1, 0, 0}));
     CHECK(hookCalls == 7);
     CHECK(seen.empty());
@@ -325,7 +325,7 @@ TEST_CASE("edit: the guard refuses a command before it runs, and holds back the 
             return refuse;
         });
     const auto before = f.track(2, 3).name;
-    const auto slot = edit::trackSlot(base::SceneIndex{2}, base::TrackIndex{3});
+    const auto slot = edit::trackSlot(core::SceneIndex{2}, core::TrackIndex{3});
     auto renamed = std::make_unique<model::Track>(f.track(2, 3));
     renamed->name = "KICK";
     REQUIRE(f.bus.execute(edit::makeExchange("PASTE TRACK", slot, std::move(renamed))));
@@ -359,9 +359,9 @@ TEST_CASE("edit: collectExchanged names the scenes and tracks a command replaces
 {
     Fixture f;
     auto g = std::make_unique<edit::CommandGroup>("SWAP SCENE");
-    g->add(edit::makeExchange("SWAP SCENE", edit::sceneSlot(base::SceneIndex{1}),
+    g->add(edit::makeExchange("SWAP SCENE", edit::sceneSlot(core::SceneIndex{1}),
                               std::make_unique<model::Scene>(f.bus.project().scenes[4])));
-    g->add(edit::makeExchange("SWAP SCENE", edit::trackSlot(base::SceneIndex{4}, base::TrackIndex{7}),
+    g->add(edit::makeExchange("SWAP SCENE", edit::trackSlot(core::SceneIndex{4}, core::TrackIndex{7}),
                               std::make_unique<model::Track>(f.track(1, 7))));
     g->add(std::make_unique<SetParam>(ParamId::TrackVolume, at(5, 5), 90)); // a value edit: not an exchange
     edit::ChangeSet out;

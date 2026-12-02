@@ -1,7 +1,7 @@
 // domain::InputBpm (AUDIO INPUT BPM, manual A p.16): the engine's input tap runs only while BPM/QUANTIZE polls it, the
 // tap's input (AUDIO IN SOURCE, LINE IN by default; Engine::setInputTapSource) reaches the detector through it, and
 // the reading follows the input's tempo.
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "base/rt/RealtimeContract.h"
 #include "domain/InputBpm.h"
 #include "engine/Engine.h"

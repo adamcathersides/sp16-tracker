@@ -96,11 +96,11 @@ TEST_CASE("writer: an engine event's deadline is its frame on the anchor plus le
     engine::midi_rt::TimeAnchor a;
     a.frame = 1000;
     a.ns = 50 * kMs;
-    a.nsPerFrame = 1.0e9 / base::kEngineRate;
+    a.nsPerFrame = 1.0e9 / core::kEngineRate;
     a.leadNs = 3 * kMs;
     a.valid = true;
     engine::midi_rt::MidiOutEvent e;
-    e.frame = 1000 + static_cast<std::int64_t>(base::kEngineRate / 100); // 10 ms later
+    e.frame = 1000 + static_cast<std::int64_t>(core::kEngineRate / 100); // 10 ms later
     e.size = 3;
     e.bytes = {0x90, 60, 100};
     REQUIRE(w.push(e, a));

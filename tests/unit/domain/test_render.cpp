@@ -182,7 +182,7 @@ TEST_CASE("render: TO TRACK puts the files on the free SAMPLE tracks, one undo s
     const auto original = bus.project();
 
     const auto free = freeTracks(bus.project(), 1);
-    REQUIRE(free.size() == static_cast<std::size_t>(base::kTracks - 2));
+    REQUIRE(free.size() == static_cast<std::size_t>(core::kTracks - 2));
     CHECK(free.front() == 2);
     CHECK(freeTracks(bus.project(), -1).empty());
 

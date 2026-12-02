@@ -60,7 +60,7 @@ public:
         // Playing: the dot rides the envelope of the track's last trigger as the shell's feeds saw it
         // (EngineFeeds::lastHitMs; a UI frame late at most), until the release ends (or the window, at INFINITY).
         const double hit = std::max(sh.feeds().lastHitMs(t),
-                                    sh.state().tracks[static_cast<std::size_t>((t - 1) & (base::kTracks - 1))].lastHitMs);
+                                    sh.state().tracks[static_cast<std::size_t>((t - 1) & (core::kTracks - 1))].lastHitMs);
         const float since = static_cast<float>((nowMs - hit) / 1000.0);
         const float end = m.holdInf || m.releaseInf ? 1e9f : std::max(m.attackS, m.holdS) + m.releaseS;
         m.playheadS = hit > 0 && since >= 0 && since <= end && since <= window_ ? since : -1;

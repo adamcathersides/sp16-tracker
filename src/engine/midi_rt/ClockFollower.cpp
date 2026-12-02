@@ -6,7 +6,7 @@ namespace engine::midi_rt
 {
 void ClockFollower::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     reset();
 }
 

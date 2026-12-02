@@ -128,7 +128,7 @@ public:
     std::int64_t clock() const noexcept { return clock_; }           // absolute frame of the next block
 
 private:
-    static constexpr int kSceneMask = kScenes - 1, kPatternMask = base::kPatterns - 1, kTrackMask = kTracks - 1;
+    static constexpr int kSceneMask = kScenes - 1, kPatternMask = core::kPatterns - 1, kTrackMask = kTracks - 1;
 
     // The pattern a segment plays: `start` = timing.patternStartPpq, `pass` = that pass's number since the run began,
     // `first` = no earlier pass of this run exists (a step of "pass −1" only fires when it is false).
@@ -164,11 +164,11 @@ private:
     PendingOff heapPop() noexcept;
 
     EventSink* events_ = nullptr;
-    std::array<std::array<const PatternData*, base::kPatterns>, kScenes> patterns_ {};
+    std::array<std::array<const PatternData*, core::kPatterns>, kScenes> patterns_ {};
     std::array<std::array<std::int8_t, kTracks>, kScenes> trackOffset_ {};
     std::array<std::array<float, kTracks>, kScenes> gate_ {};
     double swing_ = 0.0; // in PPQ
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     model::QuantizeUnit quantize_ = model::QuantizeUnit::Step; // PAD QUANTIZE default 1/16 (SEQ-042)
     bool armed_ = false, padStarts_ = false, startRequest_ = false;
     std::uint16_t erase_ = 0;

@@ -50,7 +50,7 @@ void runBlocks(Engine& e, int blocks)
     }
 }
 
-base::Scope trackScope(int s, int t) { return base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t}); }
+core::Scope trackScope(int s, int t) { return core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t}); }
 
 int gDestroyed = 0;
 void countDestroy(const void* p) noexcept
@@ -84,9 +84,9 @@ TEST_CASE("bridge.param: dispatch to the stages", "[engine][bridge]")
     CHECK(applyParam(*e, ParamId::SeqRetriggerSpeed, trackScope(1, 6), 3.0f));
     CHECK(e->perf().trackRetrig(1, 6).count == 4);
     CHECK(e->perf().trackRetrig(1, 6).speedIndex == 3);
-    CHECK(applyParam(*e, ParamId::SceneBpm, base::Scope::ofScene(base::SceneIndex {7}), 140.0f));
+    CHECK(applyParam(*e, ParamId::SceneBpm, core::Scope::ofScene(core::SceneIndex {7}), 140.0f));
     CHECK(e->switcher().sceneBpm(7) == 140.0f);
-    CHECK(applyParam(*e, ParamId::ProjectSwing, base::Scope::project(), 60.0f));
+    CHECK(applyParam(*e, ParamId::ProjectSwing, core::Scope::project(), 60.0f));
     CHECK(e->sequencer().swing() > 0.0f);
     CHECK(applyParam(*e, ParamId::TrackThruBypass, trackScope(0, 4), 1.0f));
     CHECK(e->outputs().thruBypassMask() == (1u << 4));
@@ -94,9 +94,9 @@ TEST_CASE("bridge.param: dispatch to the stages", "[engine][bridge]")
     CHECK(e->lfos().params(1, 6).destination == ParamId::TrackPan);
 
     // Wrong scope, or no engine effect.
-    CHECK_FALSE(applyParam(*e, ParamId::TrackVolume, base::Scope::project(), 1.0f));
+    CHECK_FALSE(applyParam(*e, ParamId::TrackVolume, core::Scope::project(), 1.0f));
     CHECK_FALSE(applyParam(*e, ParamId::TrackColour, trackScope(0, 0), 3.0f));
-    CHECK_FALSE(applyParam(*e, ParamId::SceneBpm, base::Scope::project(), 100.0f));
+    CHECK_FALSE(applyParam(*e, ParamId::SceneBpm, core::Scope::project(), 100.0f));
 }
 
 TEST_CASE("bridge.msgs: applied at the next block, in post order, within the budget", "[engine][bridge]")
@@ -166,7 +166,7 @@ TEST_CASE("bridge.install: swaps retire the old object for two blocks", "[engine
 TEST_CASE("bridge.sample: the engine adopts the reference", "[engine][bridge]")
 {
     auto e = makeEngine();
-    auto* buf = dsp::allocateSampleBuffer(1000, 1, base::kEngineRate);
+    auto* buf = dsp::allocateSampleBuffer(1000, 1, core::kEngineRate);
     REQUIRE(buf != nullptr);
     {
         EngineBridge b(*e);

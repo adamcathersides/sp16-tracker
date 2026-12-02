@@ -22,7 +22,7 @@ using namespace ::fx;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 constexpr std::string_view kAllFlags[] = {kTestEffectFlag, "fx.tremolo"};
 
 std::vector<float> run(EffectBase& e, const std::vector<float>& inL, const std::vector<float>& inR, double fs)

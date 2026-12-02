@@ -75,7 +75,7 @@ RectF PadMap::cell(int pad) noexcept
 
 int PadMap::padAt(float x, float y) noexcept
 {
-    for (int pd = 0; pd < base::kPads; ++pd)
+    for (int pd = 0; pd < core::kPads; ++pd)
     {
         const auto r = cell(pd);
         if (x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
@@ -89,7 +89,7 @@ void PadMap::draw(DrawList& dl, const UiContext& ctx, const PadMapModel& m)
     const auto& p = ctx.palette;
     static constexpr const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     const float f = flash(ctx.nowMs, m.flashSinceMs);
-    for (int pd = 0; pd < base::kPads; ++pd)
+    for (int pd = 0; pd < core::kPads; ++pd)
     {
         const auto c = cell(pd);
         char lab[12];

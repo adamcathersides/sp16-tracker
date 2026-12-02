@@ -2,7 +2,7 @@
 // playback. Locks are sparse, one record per locked (step, track, slot), kept sorted.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Enums.h"
 #include "model/Unknown.h"
 
@@ -38,13 +38,13 @@ struct StepLock
     }
 };
 
-using TrackSteps = std::array<StepCell, base::kStepsPerPattern>;
+using TrackSteps = std::array<StepCell, core::kStepsPerPattern>;
 
 struct Pattern
 {
     int length = 16; // 4–64 (A p.83); files may hold 1–64
-    std::array<bool, base::kTracks> trackMutes {}, trackSolos {};
-    std::array<TrackSteps, base::kTracks> cells {}; // cells[track][step] (track-major, as the stock StepData)
+    std::array<bool, core::kTracks> trackMutes {}, trackSolos {};
+    std::array<TrackSteps, core::kTracks> cells {}; // cells[track][step] (track-major, as the stock StepData)
     std::vector<StepLock> locks {};                 // sorted by (step, track, slot), no duplicates
     Unknown unknown {};
     friend bool operator== (const Pattern&, const Pattern&) = default;

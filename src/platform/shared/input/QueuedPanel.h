@@ -33,7 +33,7 @@ public:
         if (hal::isPad(e.control))
             if (auto* t = triggers_.load(std::memory_order_acquire))
             {
-                const auto pad = base::PadIndex::fromNumber(hal::indexOf(e.control));
+                const int pad = hal::indexOf(e.control) - 1;
                 if (e.kind == hal::ControlEvent::Kind::Press)
                     t->padHit(pad, e.value, e.timeNs);
                 else if (e.kind == hal::ControlEvent::Kind::Release)

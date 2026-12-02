@@ -15,7 +15,7 @@ constexpr double kMsPerSecond = 1000.0;
 
 void SamplingStage::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     live_.prepare(sampleRate_);
     state_ = RecState::Idle;
     start_ = end_ = cap_ = -1;

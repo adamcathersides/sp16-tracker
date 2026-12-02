@@ -1,7 +1,7 @@
 // Flanger — see Flanger.h. Float32 steps are single C++ float operations (never fused); no libm per sample.
 // Addresses are the reference's (research docs/effects/flanger.md "1.60 code map"); the bit patterns are the kernel's
 // literals (tools/fx/flanger.py).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Flanger.h"
 
 #include "base/simd/F32x2.h"
@@ -19,7 +19,7 @@ namespace fx
 {
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 const float kRateMin = std::bit_cast<float>(0x3988888au); // 0.00026041671 (kernel slot 3 clamp)
 constexpr float kRateMax = 128.0f;
 const float kTenth = std::bit_cast<float>(0x3dcccccdu);
@@ -98,10 +98,10 @@ void Flanger::build() noexcept // c_flanger ctor 0x100234 + the Flanger fields
     bpmV_ = 120.0f;
     dirty_ = (quirks_ & kFlangerQuirkChangeTrap) == 0; // FX-056
     fresh_ = true;
-    for (int i = 0; i < base::kKnobs; ++i)
+    for (int i = 0; i < core::kKnobs; ++i)
         if ((storedMask_ >> i) & 1u)
             apply(i, stored_[i]);
-    if ((storedMask_ >> base::kKnobs) & 1u)
+    if ((storedMask_ >> core::kKnobs) & 1u)
         pSync_.set(static_cast<float>(storedSync_));
 }
 
@@ -211,7 +211,7 @@ void Flanger::apply(int k, float v) noexcept // Flanger slot 14 0x1163f0
 
 void Flanger::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     stored_[index] = value01;
     storedMask_ |= 1u << index;
@@ -223,7 +223,7 @@ void Flanger::setOption(int which, int value) noexcept
     if (which == kOptSync)
     {
         storedSync_ = value;
-        storedMask_ |= 1u << base::kKnobs;
+        storedMask_ |= 1u << core::kKnobs;
         pSync_.set(static_cast<float>(value));
     }
     else if (which == kRetrigger && value != 0)

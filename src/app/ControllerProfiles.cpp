@@ -25,8 +25,8 @@ std::vector<Profile> makeProfiles()
     using enum Source;
     std::vector<Profile> p;
     p.push_back({"generic-16-8", "Generic 16 + 8", kGenericChannel,
-                 {b(Note, 36, Control::Pad1, Encoding::Absolute, base::kPads),
-                  b(Cc, 70, Control::Knob1, Encoding::TwosComplement, base::kKnobs),
+                 {b(Note, 36, Control::Pad1, Encoding::Absolute, core::kPads),
+                  b(Cc, 70, Control::Knob1, Encoding::TwosComplement, core::kKnobs),
                   b(Cc, 76, Control::Selector, Encoding::TwosComplement),
                   b(Cc, 77, Control::MainVolume, Encoding::TwosComplement, 1, 8),
                   b(Note, 52, Control::SelectorPush), b(Note, 53, Control::Back), b(Note, 54, Control::Home),
@@ -34,9 +34,9 @@ std::vector<Profile> makeProfiles()
                   b(Cc, 118, Control::Shift), b(PitchBend, 0, Control::Strip),
                   b(Cc, 119, Control::Strip, Encoding::Contact)}});
     p.push_back({"reference-sampler-midi-out", "Reference sampler MIDI OUT", 0,
-                 {b(Note, 60, Control::Pad1, Encoding::Absolute, base::kPads), b(PitchBend, 0, hal::knob(1)),
+                 {b(Note, 60, Control::Pad1, Encoding::Absolute, core::kPads), b(PitchBend, 0, hal::knob(1)),
                   b(Pressure, 0, hal::knob(2)), b(Cc, 7, hal::knob(3)), b(Cc, 1, hal::knob(4)), b(Cc, 2, hal::knob(5)),
-                  b(Cc, 10, hal::knob(base::kKnobs)), b(Cc, 71, Control::Knob1, Encoding::Absolute, base::kKnobs),
+                  b(Cc, 10, hal::knob(core::kKnobs)), b(Cc, 71, Control::Knob1, Encoding::Absolute, core::kKnobs),
                   b(Realtime, 0xFA, Control::Play), b(Realtime, 0xFB, Control::Play),
                   b(Realtime, 0xFC, Control::Stop)}});
     return p;
@@ -70,8 +70,8 @@ const Profile* findProfile(std::string_view id)
 std::array<std::uint8_t, 128> velocityTable(const PadResponse& r) noexcept
 {
     std::array<std::uint8_t, 128> t {};
-    const int threshold = std::clamp(r.threshold, 1, base::kPads);
-    const int sensitivity = std::clamp(r.sensitivity, 1, base::kPads);
+    const int threshold = std::clamp(r.threshold, 1, core::kPads);
+    const int sensitivity = std::clamp(r.sensitivity, 1, core::kPads);
     const int shape = std::clamp(r.curve, 0, 7) - 3; // −3 HARD 3 … +3 SOFT 3, 4 = FIXED
     const double exponent =
         shape < 0 ? 1.0 + (-shape) / 2.0 : (shape > 0 && shape <= 3 ? 1.0 / (1.0 + shape / 2.0) : 1.0);
@@ -140,7 +140,7 @@ Binding bindingOf(const Learned& l, hal::Control c)
 
 void Mapper::setTrim(int pad0, int trim) noexcept
 {
-    if (pad0 >= 0 && pad0 < base::kPads)
+    if (pad0 >= 0 && pad0 < core::kPads)
         trim_[static_cast<std::size_t>(pad0)] = static_cast<std::int8_t>(std::clamp(trim, -20, 20));
 }
 

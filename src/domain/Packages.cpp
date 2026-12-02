@@ -1,7 +1,7 @@
 #include "domain/Packages.h"
 
 #include "base/os/File.h"
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "domain/ModelSlots.h"
 #include "domain/Projects.h"
 #include "edit/Commands.h"
@@ -112,14 +112,14 @@ base::Result<Saved> savePackage(const model::Project& project, std::string_view 
 base::Result<Saved> exportScene(const model::Project& project, int scene, std::string_view name, const fs::path& folder,
                                 const SampleFile& fileOf)
 {
-    if (scene < 0 || scene >= base::kScenes)
+    if (scene < 0 || scene >= core::kScenes)
         return base::Result<Saved>::failure("There is no such scene");
     return pack(project, scene, name, folder, sp::kScenePackExtension, fileOf);
 }
 
 bool importScene(edit::CommandBus& bus, int scene, const model::Project& imported)
 {
-    if (scene < 0 || scene >= base::kScenes)
+    if (scene < 0 || scene >= core::kScenes)
         return false;
     const auto& p = bus.project();
     const auto& incoming = imported.scenes[0];
@@ -134,7 +134,7 @@ bool importScene(edit::CommandBus& bus, int scene, const model::Project& importe
         group->add(edit::makeSetValue("IMPORT SCENE", samplePoolValue(), std::move(pool), edit::Coalesce::No));
     if (incoming == p.scenes[static_cast<std::size_t>(scene)] && group->empty())
         return false;
-    group->add(edit::makeExchange("IMPORT SCENE", edit::sceneSlot(base::SceneIndex {scene}),
+    group->add(edit::makeExchange("IMPORT SCENE", edit::sceneSlot(core::SceneIndex {scene}),
                                   std::make_unique<model::Scene>(incoming)));
     bus.execute(std::move(group));
     return true;

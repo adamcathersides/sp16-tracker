@@ -7,7 +7,7 @@
 // Knob k: the effect's internal index (FX-060, fx::EffectParamDef::k), not the page position.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -16,7 +16,7 @@
 namespace engine::fxbank
 {
 constexpr int kInsertUnits = 2; // FX1, FX2
-constexpr int kInsertSlots = kInsertUnits * base::kTracks;
+constexpr int kInsertSlots = kInsertUnits * core::kTracks;
 constexpr int kSendSlot = kInsertSlots;
 constexpr int kMasterSlot = kInsertSlots + 1;
 constexpr int kFxSlots = kInsertSlots + 2;
@@ -32,7 +32,7 @@ struct FxSlotSettings
     std::int8_t type = -1;                // −1 = Off
     std::uint8_t bypass = 0;              // FX-044/045 inserts, FX-046 Send/Master
     std::uint8_t optionMask = 0;          // which of options[] are set
-    float params[base::kKnobs]{};         // stored step fractions, internal index k (FX-060)
+    float params[core::kKnobs]{};         // stored step fractions, internal index k (FX-060)
     std::int16_t options[kSlotOptions]{}; // EffectBase::setOption(i, options[i]) for each set bit i
 };
 
@@ -50,7 +50,7 @@ struct FxSlotState
 struct FxStepLocks
 {
     std::uint8_t mask[kInsertUnits]{};
-    float value[kInsertUnits][base::kKnobs]{};
+    float value[kInsertUnits][core::kKnobs]{};
     std::int8_t type[kInsertUnits]{-1, -1};
 };
 

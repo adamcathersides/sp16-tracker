@@ -26,7 +26,7 @@
 #include "plugin/clap/RemoteControls.h"
 #include "plugin/host/PluginRef.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/Result.h"
 #include "engine/fx/FxSlotState.h"
 

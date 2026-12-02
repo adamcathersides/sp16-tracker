@@ -2,7 +2,7 @@
 // on the host, -fno-unsafe-math-optimizations on the device); no libm per sample (the oscillator's set-up only).
 // Addresses are the reference's (research docs/effects/chorus.md "1.60 code map"); the bit patterns are the kernel's
 // literals (tools/fx/chorus.py).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Chorus.h"
 
 #include "base/simd/F32x4.h"
@@ -19,7 +19,7 @@ namespace fx
 {
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 const float kRateMin = std::bit_cast<float>(0x3a8888a5u); // 0.00104167 (kernel slot 3 clamp)
 constexpr float kRateMax = 64.0f;
 const float kTenth = std::bit_cast<float>(0x3dcccccdu);   // 0.1
@@ -128,10 +128,10 @@ void Chorus::build() noexcept // c_chorus ctor 0xff008 + the Chorus fields (Inse
     bpmV_ = 120.0f;
     dirty_ = (built_ & kChorusQuirkChangeTrap) == 0; // FX-056: Sixteen applies the first rate whatever it is
     fresh_ = true;
-    for (int i = 0; i < base::kKnobs; ++i)
+    for (int i = 0; i < core::kKnobs; ++i)
         if ((storedMask_ >> i) & 1u)
             apply(i, stored_[i]);
-    if ((storedMask_ >> base::kKnobs) & 1u)
+    if ((storedMask_ >> core::kKnobs) & 1u)
         pSync_.set(static_cast<float>(storedSync_));
 }
 
@@ -216,7 +216,7 @@ void Chorus::apply(int k, float v) noexcept // Chorus slot 14 0x116224
 
 void Chorus::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     stored_[index] = value01;
     storedMask_ |= 1u << index;
@@ -228,7 +228,7 @@ void Chorus::setOption(int which, int value) noexcept
     if (which == kOptSync)
     {
         storedSync_ = value;
-        storedMask_ |= 1u << base::kKnobs;
+        storedMask_ |= 1u << core::kKnobs;
         pSync_.set(static_cast<float>(value));
     }
     else if (which == kRetrigger && value != 0)

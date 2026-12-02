@@ -33,10 +33,10 @@ bool Recorder::onEvent(const engine::EngineEvent& e, int scene, int pattern)
         scene = e.scene;
         pattern = e.pattern;
     }
-    const base::SceneIndex s {((scene % base::kScenes) + base::kScenes) % base::kScenes};
-    const base::PatternIndex p {((pattern % base::kPatterns) + base::kPatterns) % base::kPatterns};
-    const base::TrackIndex t {e.track % base::kTracks};
-    const int step = e.step % base::kStepsPerPattern;
+    const core::SceneIndex s {((scene % core::kScenes) + core::kScenes) % core::kScenes};
+    const core::PatternIndex p {((pattern % core::kPatterns) + core::kPatterns) % core::kPatterns};
+    const core::TrackIndex t {e.track % core::kTracks};
+    const int step = e.step % core::kStepsPerPattern;
     const edit::StepAt at {s, p, t, step};
     begin();
     if (e.kind == Kind::ErasedStep)
@@ -65,7 +65,7 @@ bool Recorder::onEvent(const engine::EngineEvent& e, int scene, int pattern)
         // (the stock's NOTE lock, so a SCALE pad's note is kept and shows on the pads).
         const auto slot = midi ? model::LockSlot::MidiNote : model::LockSlot::Pitch;
         const auto base = midi ? static_cast<double>(track.midi.notes[0])
-                               : params::get(bus_.project(), params::ParamId::PlaybackPitch, base::Scope::ofTrack(s, t)).value_or(0.0);
+                               : params::get(bus_.project(), params::ParamId::PlaybackPitch, core::Scope::ofTrack(s, t)).value_or(0.0);
         const double v = params::forLock(slot)->clamp(base + e.semitones);
         bus_.execute(std::make_unique<edit::SetStepLock>(at, slot, edit::SetStepLock::Lock {v}));
     }

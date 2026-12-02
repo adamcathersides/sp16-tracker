@@ -54,11 +54,11 @@ const SampleRef* Project::sample(std::string_view id) const noexcept
 std::unique_ptr<Project> newProject()
 {
     auto p = std::make_unique<Project>();
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         auto& scene = p->scenes[static_cast<std::size_t>(s)];
         scene.colour = s % kPaletteColours;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             scene.tracks[static_cast<std::size_t>(t)].colour = t % kPaletteColours;
     }
     return p;

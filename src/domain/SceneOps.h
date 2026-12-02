@@ -9,7 +9,7 @@
 // the edit is refused or changes nothing. Message thread only.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "edit/Command.h"
 #include "model/Project.h"
 

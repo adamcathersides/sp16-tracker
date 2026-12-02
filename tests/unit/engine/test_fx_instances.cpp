@@ -23,7 +23,7 @@ using ::fx::SlotKind;
 
 namespace
 {
-constexpr int kN = base::kBlockFrames;
+constexpr int kN = core::kBlockFrames;
 
 int typeOf(const FxProcessor& p, std::string_view id)
 {
@@ -102,7 +102,7 @@ TEST_CASE("fx.instances: an OnDemand slot starts empty and waits as Off", "[fx][
     CHECK(p.missing() == -1);
     const int dist = typeOf(p, "distortion");
     REQUIRE(dist >= 0);
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         p.setParam(dist, k, 0.8f);
     p.requestType(dist);
     CHECK(p.missing() == dist);
@@ -170,7 +170,7 @@ TEST_CASE("fx.instances: OnDemand equals AllTypes bit for bit when instances com
         for (const int t : walk)
         {
             if (t >= 0)
-                for (int k = 0; k < base::kKnobs; ++k)
+                for (int k = 0; k < core::kKnobs; ++k)
                 {
                     const float v = static_cast<float>((step * 7 + k * 3) % 11) / 10.0f;
                     all.setParam(t, k, v);

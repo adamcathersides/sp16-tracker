@@ -12,7 +12,7 @@
 #include "plugin/clap/Instance.h"
 #include "plugin/clap/ScreenExt.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <clap/ext/params.h>
 #include <clap/ext/remote-controls.h>
@@ -60,7 +60,7 @@ public:
     bool selectPage(int index);
     bool stepPage(int delta) { return selectPage(page_ + delta); }
 
-    // The slot an encoder (0 .. base::kKnobs-1) controls, -1 for none; the parameter there (null = none).
+    // The slot an encoder (0 .. core::kKnobs-1) controls, -1 for none; the parameter there (null = none).
     static int slotFor(int knob, bool shift) noexcept;
     const ParamInfo* paramFor(int knob, bool shift) const noexcept;
     // Turns encoder `knob` by `detents` (one step of a stepped parameter, 1/kDetentsPerRange of a continuous one,
@@ -84,6 +84,6 @@ private:
         clap_id id = CLAP_INVALID_ID;
         std::uint32_t lastMs = 0;
     };
-    std::array<Gesture, base::kKnobs> gestures_ {};
+    std::array<Gesture, core::kKnobs> gestures_ {};
 };
 } // namespace plugin::clap

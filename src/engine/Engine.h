@@ -28,7 +28,7 @@
 // on the audio thread; the fork-join helper (optional) runs ForkJoin::workerLoop() on its own thread.
 #pragma once
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "base/rt/SeqLock.h"
 #include "base/rt/SpscQueue.h"
 #include "engine/BlockBuffers.h"
@@ -108,7 +108,7 @@ private:
 
 struct EngineConfig
 {
-    double sampleRate = base::kEngineRate;
+    double sampleRate = core::kEngineRate;
     AudioTopology topology {};
     // D7: AllTypes pre-allocates every FX type in every slot (tests, goldens, the desktop); OnDemand holds the live,
     // the fading and one prefetched instance per slot (the unit) — the bridge then makes the instances (collect()).
@@ -284,7 +284,7 @@ public:
     bool inputTapOn() const noexcept { return inputTapUsers_.load(std::memory_order_relaxed) > 0; }
     void setInputTapSource(int code) noexcept { inputTapSource_.store(code, std::memory_order_relaxed); }
     int inputTapSource() const noexcept { return inputTapSource_.load(std::memory_order_relaxed); }
-    const base::capture::CaptureRing& inputTap() const noexcept { return *inputTap_; }
+    const core::capture::CaptureRing& inputTap() const noexcept { return *inputTap_; }
     std::int64_t inputTapOrigin() const noexcept { return inputTapOrigin_.load(std::memory_order_acquire); }
 
 private:
@@ -292,7 +292,7 @@ private:
     void publishFeed() noexcept;    // end of every process()
     base::rt::SeqLock<UiFeed> feed_ {};
     UiFeed feedAcc_ {};
-    std::unique_ptr<base::capture::CaptureRing> inputTap_;
+    std::unique_ptr<core::capture::CaptureRing> inputTap_;
     std::atomic<int> inputTapUsers_ {0};
     std::atomic<int> inputTapSource_ {0}; // LINE IN
     std::atomic<std::int64_t> inputTapOrigin_ {0};

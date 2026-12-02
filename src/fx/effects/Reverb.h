@@ -33,7 +33,7 @@
 // allocation-free, exactly 64 frames.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/reverb_kernels.h"
 
@@ -85,7 +85,7 @@ private:
 
     double fs_ = 44100.0;
     float spm_ = 44.1f; // samples per ms
-    float p_[base::kKnobs]{0.0f, 49.0f / 99.0f, 49.0f / 99.0f, 0.0f, 0.0f, 1.0f};
+    float p_[core::kKnobs]{0.0f, 49.0f / 99.0f, 49.0f / 99.0f, 0.0f, 0.0f, 1.0f};
     float lastP_[5]{-1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
     int room_ = 50;
 

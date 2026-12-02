@@ -28,7 +28,7 @@
 // them. Sixteen marks the lengths dirty when the instance is prepared or cleared, so they always follow the parameters.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/Numerics.h"
 
@@ -97,7 +97,7 @@ private:
     void clear() noexcept;
     bool computeTrace() noexcept; // fills gbuf_; false when the whole block passes unchanged
 
-    Lin p_[base::kKnobs]{{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}};
+    Lin p_[core::kKnobs]{{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f}};
     Lin bpmP_{120.0f, 120.0f};
     int syncLast_ = 0, syncCur_ = 0;
     int trigLast_ = 0, trigCur_ = 0;
@@ -117,6 +117,6 @@ private:
     int n_ = 0; // samples left in the block (segment bookkeeping)
 
     double fs_ = 44100.0;
-    alignas(16) float gbuf_[base::kBlockFrames]{};
+    alignas(16) float gbuf_[core::kBlockFrames]{};
 };
 } // namespace fx::effects

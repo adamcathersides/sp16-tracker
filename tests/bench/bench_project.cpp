@@ -30,14 +30,14 @@ std::unique_ptr<model::Project> heavyProject()
 {
     std::mt19937 rng(7);
     auto p = model::newProject();
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         auto& scene = p->scenes[static_cast<std::size_t>(s)];
         scene.name = "Scene " + std::to_string(s + 1);
         scene.bpm = 90.0 + s;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
-            const auto scope = base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t});
+            const auto scope = core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t});
             for (const auto& spec : params::catalogue())
                 if (spec.scope == params::ParamScope::Track && ! spec.has(params::kLockOnly))
                     params::set(*p, spec.id, scope,
@@ -56,8 +56,8 @@ std::unique_ptr<model::Project> heavyProject()
         for (auto& pattern : scene.patterns)
         {
             pattern.length = 64;
-            for (int t = 0; t < base::kTracks; ++t)
-                for (int i = 0; i < base::kStepsPerPattern; ++i)
+            for (int t = 0; t < core::kTracks; ++t)
+                for (int i = 0; i < core::kStepsPerPattern; ++i)
                 {
                     if (rng() % 2 != 0)
                         continue;

@@ -44,7 +44,7 @@ public:
         Role role = Role::Auto;
         std::string profile; // chosen profile id ("" = by port name)
         controllers::PadResponse response {};
-        std::array<int, base::kPads> trim {};
+        std::array<int, core::kPads> trim {};
         std::vector<controllers::Binding> learned;
         int lastVelocity = 0;
         bool connected() const noexcept { return slot >= 0; }
@@ -79,7 +79,7 @@ private:
         Role role = Role::Auto;
         std::string profile;
         controllers::PadResponse response {};
-        std::array<int, base::kPads> trim {};
+        std::array<int, core::kPads> trim {};
         std::vector<controllers::Binding> learned;
     };
     void load();

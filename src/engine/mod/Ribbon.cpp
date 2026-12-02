@@ -111,7 +111,7 @@ void Ribbon::deferPress(const BlockContext& ctx, const notes::NoteEvent& e) noex
 
 void Ribbon::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     repeatActive_ = false;
     phase_ = 0.0;
     // The router forgets its held pads in prepare (their releases never come): so does the ribbon.

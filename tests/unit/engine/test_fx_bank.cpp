@@ -24,7 +24,7 @@ using namespace engine::fxbank;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 struct Block
 {
     alignas(16) float l[N];

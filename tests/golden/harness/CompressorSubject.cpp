@@ -25,7 +25,7 @@ public:
             return "fx.compressor needs 2 inputs and 2 outputs (L, R)";
         const auto& p = c.params;
         effect_.setQuirkProfile(fx::kQuirkProfileReference);
-        effect_.prepare(c.sampleRate, base::kBlockFrames);
+        effect_.prepare(c.sampleRate, core::kBlockFrames);
         const float defaults[6] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}; // the model's INSERT_DEFAULTS
         const char* keys[6] = {"threshold", "ratio", "attack", "release", "gain", "mix"};
         for (int k = 0; k < 6; ++k)
@@ -60,12 +60,12 @@ public:
                 else
                     set(e.option, e.v);
             }
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         effect_.process(out[0], out[1], ctx_);
         const float d = effect_.telemetry(fx::kTelemetryDry), w = effect_.telemetry(fx::kTelemetryWet);
         for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < base::kBlockFrames; ++i)
+            for (int i = 0; i < core::kBlockFrames; ++i)
             {
                 const float a = in[ch][i] * d;
                 const float b = out[ch][i] * w;

@@ -23,13 +23,13 @@ struct Where
     int scene = 0, track = 0;
     bool ok = false;
 };
-Where trackOf(base::Scope s) noexcept
+Where trackOf(core::Scope s) noexcept
 {
     if (! s.isTrack())
         return {};
     return {s.scene.value() & (kScenes - 1), s.track.value() & (kTracks - 1), true};
 }
-Where sceneOf(base::Scope s) noexcept
+Where sceneOf(core::Scope s) noexcept
 {
     if (! s.scene.valid())
         return {};
@@ -75,13 +75,13 @@ bool lfo(Engine& e, Where w, ParamId id, float v) noexcept
     return true;
 }
 
-bool output(Engine& e, mix::RoutingParam p, base::Scope scope, float v) noexcept
+bool output(Engine& e, mix::RoutingParam p, core::Scope scope, float v) noexcept
 {
     return e.outputs().set(p, scope, v);
 }
 } // namespace
 
-bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
+bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
 {
     const Where t = trackOf(scope);
 
@@ -165,10 +165,10 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
         case ParamId::TrackThruBypass: return t.ok && output(e, mix::RoutingParam::ThruBypass, scope, v);
         case ParamId::RoutingAssign:
             return sceneOf(scope).ok &&
-                   output(e, mix::RoutingParam::AssignMode, base::Scope::ofScene(scope.scene), v);
+                   output(e, mix::RoutingParam::AssignMode, core::Scope::ofScene(scope.scene), v);
         case ParamId::RoutingHeadphone:
             return sceneOf(scope).ok &&
-                   output(e, mix::RoutingParam::HeadphoneCue, base::Scope::ofScene(scope.scene), v);
+                   output(e, mix::RoutingParam::HeadphoneCue, core::Scope::ofScene(scope.scene), v);
         case ParamId::RoutingFxMode:
         {
             const Where s = sceneOf(scope);
@@ -196,7 +196,7 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
             e.outputs().setHeadphoneVolume(v);
             return true;
         case ParamId::ProjectMonitorVolume:
-            return output(e, mix::RoutingParam::MonitorLevel, base::Scope::project(), v);
+            return output(e, mix::RoutingParam::MonitorLevel, core::Scope::project(), v);
         case ParamId::ProjectSoftLimiter:
             e.mixer().setGlobal(mix::GlobalParam::SoftLimiter, on(v) ? 1.0f : 0.0f);
             e.sampling().setLimiter(on(v));
@@ -224,7 +224,7 @@ bool applyParam(Engine& e, ParamId id, base::Scope scope, float v) noexcept
     }
 }
 
-bool applyLfoDestination(Engine& e, base::Scope scope, int dest) noexcept
+bool applyLfoDestination(Engine& e, core::Scope scope, int dest) noexcept
 {
     const Where t = trackOf(scope);
     if (! t.ok)

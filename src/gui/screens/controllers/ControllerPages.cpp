@@ -254,7 +254,7 @@ protected:
             const auto& pt = ps[static_cast<std::size_t>(trimPort_)];
             subtitle_ = "PAD TRIM \xE2\x80\xBA " + pt.name;
             rows_.push_back({"\xE2\x80\xB9 CONTROLLERS", "", false, false, false, kReturn});
-            for (int i = 0; i < base::kPads; ++i)
+            for (int i = 0; i < core::kPads; ++i)
             {
                 std::snprintf(buf, sizeof buf, "%+d", pt.trim[static_cast<std::size_t>(i)]);
                 rows_.push_back({"PAD " + std::to_string(i + 1), buf, false, false, false, kTrimPad, trimPort_, i});
@@ -331,17 +331,17 @@ protected:
             command("controllers.setCurve", row.port, std::clamp(pt.curve + d, 0, kCurveCount - 1));
             break;
         case kThreshold:
-            command("controllers.setThreshold", row.port, std::clamp(pt.threshold + d, 1, base::kPads));
+            command("controllers.setThreshold", row.port, std::clamp(pt.threshold + d, 1, core::kPads));
             break;
         case kSensitivity:
-            command("controllers.setSensitivity", row.port, std::clamp(pt.sensitivity + d, 1, base::kPads));
+            command("controllers.setSensitivity", row.port, std::clamp(pt.sensitivity + d, 1, core::kPads));
             break;
         case kFixed:
             command("controllers.setFixedVelocity", row.port, std::clamp(pt.fixedVelocity + d, 1, 127));
             break;
         case kTrimPad:
             command("controllers.setTrim", row.port, row.arg,
-                    std::clamp(pt.trim[static_cast<std::size_t>(row.arg & (base::kPads - 1))] + d, -20, 20));
+                    std::clamp(pt.trim[static_cast<std::size_t>(row.arg & (core::kPads - 1))] + d, -20, 20));
             break;
         default:
             break;

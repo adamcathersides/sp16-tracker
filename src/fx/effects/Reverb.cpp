@@ -1,5 +1,5 @@
 // Reverb — see Reverb.h.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Reverb.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -12,7 +12,7 @@ namespace fx
 {
 namespace
 {
-constexpr int kN = base::kBlockFrames;
+constexpr int kN = core::kBlockFrames;
 static_assert(kN <= dsp::reverb::kMaxN);
 
 // Line lengths at room 100 (ms). Lines 0–3 feed the left output, 4–7 the right; the two groups have about the same
@@ -162,7 +162,7 @@ void Reverb::reset() noexcept // FX-862: the stored values at once; rings cleare
 
 void Reverb::setParam(int index, float value01) noexcept
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         p_[index] = value01;
 }
 

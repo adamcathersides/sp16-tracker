@@ -21,10 +21,10 @@ struct OwnedMotion final : MotionSet // rt-ok: built and destroyed on the messag
 
 const MotionSet* buildMotion(const model::Scene& scene, int pattern) // rt-ok: message thread
 {
-    const int pi = pattern & (base::kPatterns - 1);
+    const int pi = pattern & (core::kPatterns - 1);
     auto set = std::make_unique<OwnedMotion>(); // rt-ok: message thread
-    set->length = std::clamp(scene.patterns[static_cast<std::size_t>(pi)].length, base::kMinPatternSteps,
-                             base::kStepsPerPattern);
+    set->length = std::clamp(scene.patterns[static_cast<std::size_t>(pi)].length, core::kMinPatternSteps,
+                             core::kStepsPerPattern);
     for (int t = 0; t < kTracks; ++t)
         for (const auto& lane : scene.tracks[static_cast<std::size_t>(t)].motion)
         {

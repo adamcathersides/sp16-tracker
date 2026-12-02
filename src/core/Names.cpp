@@ -1,9 +1,9 @@
-#include "base/Names.h"
+#include "core/Names.h"
 
 #include <array>
 #include <string_view>
 
-namespace base
+namespace core
 {
 namespace
 {
@@ -69,4 +69,4 @@ std::optional<std::string_view> validateName(std::string_view name) noexcept
         return "A name cannot end with a space or \".\"";
     return std::nullopt;
 }
-} // namespace base
+} // namespace core

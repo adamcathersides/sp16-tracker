@@ -5,7 +5,7 @@
 // / scene.bpm parameters (scene scope).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -19,13 +19,13 @@ struct ScenePattern
 {
     int length = 16;      // steps
     bool hasContent = false;
-    std::array<std::uint64_t, base::kTracks> triggers {}; // bit s: step s of the track has a trigger (steps 0–63)
+    std::array<std::uint64_t, core::kTracks> triggers {}; // bit s: step s of the track has a trigger (steps 0–63)
 };
 struct SceneSlot
 {
     std::string_view name;
     bool hasContent = false;
-    std::array<ScenePattern, base::kPatterns> patterns {};
+    std::array<ScenePattern, core::kPatterns> patterns {};
 };
 struct SceneManagerView
 {

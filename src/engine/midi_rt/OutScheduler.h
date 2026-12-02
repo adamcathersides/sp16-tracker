@@ -11,7 +11,7 @@
 // ended first (Note Off, then Note On, same frame).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/Block.h"
 #include "engine/midi_rt/MidiWire.h"
 
@@ -20,7 +20,7 @@
 
 namespace engine::midi_rt
 {
-inline constexpr int kChannels = base::kMidiChannels;
+inline constexpr int kChannels = core::kMidiChannels;
 constexpr int channelOf(std::uint8_t status) noexcept { return status & (kChannels - 1); }
 
 class OutScheduler

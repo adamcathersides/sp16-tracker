@@ -287,7 +287,7 @@ void MidiHost::apply(const Config& c)
         if (all || c.out[i] != old.out[i])
             post(ControlId::MidiOutEnable, 0, c.out[i], k);
     }
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto i = static_cast<std::size_t>(t);
         if (all || c.inChannel[i] != old.inChannel[i])

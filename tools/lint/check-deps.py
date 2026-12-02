@@ -18,29 +18,30 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 
-L0_4 = ["base", "hal", "dsp", "presets", "model", "params", "fx", "engine", "edit", "audio", "midi", "sync", "plugin", "services"]
+L0_4 = ["base", "core", "hal", "dsp", "presets", "model", "params", "fx", "engine", "edit", "audio", "midi", "sync", "plugin", "services"]
 
 # module → modules it may include (besides itself). "base/os" is the OS boundary inside base.
 RULES = {
     "base/os": ["base/os", "base/Compiler.h", "base/Config.h", "base/Result.h"],
     "base": ["base"],
+    "core": ["base"],  # the instrument's dimensions and index types: app-side, never in the deck layers
     "hal": ["base"],
-    "dsp": ["base"],
-    "presets": ["base"],
-    "model": ["base"],
-    "params": ["base", "model"],
-    "fx": ["base", "dsp", "params"],
-    "engine": ["base", "dsp", "fx", "model", "params"],
-    "edit": ["base", "model", "params"],
-    "audio": ["base", "hal", "dsp", "engine"],
-    "midi": ["base", "hal", "engine"],
-    "sync": ["base", "hal", "engine"],
-    "plugin": ["base", "hal", "engine", "presets"],
-    "services": ["base", "hal", "model", "params", "edit", "dsp"],
+    "dsp": ["base", "core"],
+    "presets": ["base", "core"],
+    "model": ["base", "core"],
+    "params": ["base", "core", "model"],
+    "fx": ["base", "core", "dsp", "params"],
+    "engine": ["base", "core", "dsp", "fx", "model", "params"],
+    "edit": ["base", "core", "model", "params"],
+    "audio": ["base", "core", "hal", "dsp", "engine"],
+    "midi": ["base", "core", "hal", "engine"],
+    "sync": ["base", "core", "hal", "engine"],
+    "plugin": ["base", "core", "hal", "engine", "presets"],
+    "services": ["base", "core", "hal", "model", "params", "edit", "dsp"],
     "domain": L0_4,
-    "surface": ["base", "hal", "domain"],
-    "viewmodel": ["base", "model", "params", "domain"],
-    "gui": ["base", "viewmodel", "params", "hal"],
+    "surface": ["base", "core", "hal", "domain"],
+    "viewmodel": ["base", "core", "model", "params", "domain"],
+    "gui": ["base", "core", "viewmodel", "params", "hal"],
     "app": L0_4 + ["domain", "surface", "viewmodel", "gui", "platform"],
     "platform/shared/linux": ["base", "hal", "platform/shared"],
     "platform/shared": ["base", "hal"],

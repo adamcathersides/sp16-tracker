@@ -46,7 +46,7 @@ struct RailItemSpec
 struct StripSpec
 {
     std::string_view tab;
-    std::array<std::string_view, 6> columns; // lint-ok: the six knob columns (base::kKnobs)
+    std::array<std::string_view, 6> columns; // lint-ok: the six knob columns (core::kKnobs)
     std::uint8_t groupMask = 0;
 };
 struct ScreenSpec

@@ -126,7 +126,7 @@ TEST_CASE("Frame area + engine: the saved selection and the arrangement")
     CHECK(r.settings().currentScene == 7);
 
     // Song mode: the arranger owns the switches (a manual one is refused), the selection follows the song.
-    r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::ProjectPlayArrangement, base::Scope::project(), 1.0));
+    r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::ProjectPlayArrangement, core::Scope::project(), 1.0));
     REQUIRE(r.cmd("arranger.start", 1));
     CHECK_FALSE(r.cmd("arranger.start", 5));
     r.host.bridge().transport(engine::TransportCmd::Play);

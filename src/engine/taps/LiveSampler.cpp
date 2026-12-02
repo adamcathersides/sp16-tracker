@@ -98,7 +98,7 @@ std::int64_t beatsToFrames(double beats, double bpm, double sampleRate) noexcept
 
 void LiveSampler::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     maxFrames_ = static_cast<std::int64_t>(kMaxLiveSeconds * sampleRate_);
     reset();
 }

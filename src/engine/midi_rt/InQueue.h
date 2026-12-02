@@ -42,7 +42,7 @@ public:
     bool synthetic() const noexcept { return synthetic_; }
 
 private:
-    double nominalNsPerFrame_ = 1.0e9 / base::kEngineRate;
+    double nominalNsPerFrame_ = 1.0e9 / core::kEngineRate;
     TimeAnchor anchor_ {};
     double predictedNs_ = 0.0; // DLL: filtered time of anchor_.frame
     bool init_ = false, synthetic_ = true;

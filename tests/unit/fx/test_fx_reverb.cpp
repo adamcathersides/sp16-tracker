@@ -23,7 +23,7 @@ using namespace ::fx;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 std::unique_ptr<Reverb> make(double fs, const float (&k)[6])
 {

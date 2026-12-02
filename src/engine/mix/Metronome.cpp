@@ -17,7 +17,7 @@ constexpr double kTwoPi = 6.283185307179586476925;
 
 void Metronome::prepare(double sampleRate) noexcept
 {
-    const double rate = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    const double rate = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     const long n = std::lround(kClickSeconds * rate);
     len_ = n < 1 ? 1 : (n > kMaxClickFrames ? kMaxClickFrames : static_cast<int>(n));
     accent_.fill(0.0f);

@@ -34,7 +34,7 @@
 // operations per channel. Budget 14k cycles / block on the A9 (tests/bench/fx/phaser.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/chorus_params.h"
 #include "fx/effects/Oscillator.h"
@@ -96,20 +96,20 @@ private:
     float fsf_ = 44100.0f;
     std::uint32_t quirks_ = 0;
     bool parity_ = false, retrig_ = false, fresh_ = true, scalar_ = false;
-    int rc_ = 3 * base::kBlockFrames, cntA_ = -1, cntF_ = -1;
+    int rc_ = 3 * core::kBlockFrames, cntA_ = -1, cntF_ = -1;
     float tLo_ = 0.0f, tHi_ = 0.0f, aLo_ = 0.0f, aHi_ = 0.0f, gHi_ = 0.5f, gLo_ = 0.7f;
     float pole_ = 0.0f, pole1_ = 0.0f;
     float loT_ = 0.0f, hiT_ = 0.0f;
     float fb_ = 0.0f, fbT_ = 0.0f, periodMs_ = 0.0f;
     float y_[2]{}, s_[2]{}, a_[2]{}, aT_[2]{};
     float z_[kStages][2]{};
-    dsp::mod::LinParam p_[base::kKnobs], pBpm_;
+    dsp::mod::LinParam p_[core::kKnobs], pBpm_;
     dsp::mod::Toggle pSync_;
     ModOscillator lfo_;
-    float stored_[base::kKnobs]{};
+    float stored_[core::kKnobs]{};
     int storedSync_ = 0;
     std::uint32_t storedMask_ = 0;
-    alignas(16) float lL_[base::kBlockFrames]{};
-    alignas(16) float lR_[base::kBlockFrames]{};
+    alignas(16) float lL_[core::kBlockFrames]{};
+    alignas(16) float lR_[core::kBlockFrames]{};
 };
 } // namespace fx

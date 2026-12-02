@@ -7,7 +7,7 @@
 
 #include "gui/render/DrawList.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -50,7 +50,7 @@ struct PluginPageView
 // The slot encoder `knob` (0-based) shows and turns: 6 + knob with SHIFT when that slot holds a parameter.
 inline int pluginSlot(const PluginPageView& v, int knob, bool shift) noexcept
 {
-    const int s = base::kKnobs + knob;
+    const int s = core::kKnobs + knob;
     return shift && v.shiftSlots && s < PluginPageView::kSlots && ! v.slots[static_cast<std::size_t>(s)].name.empty()
                ? s
                : knob;

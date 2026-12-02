@@ -12,29 +12,29 @@ namespace slots
 {
 inline model::Scene& sceneOf(model::Project& p, const edit::StructuralChange& w) noexcept
 {
-    return p.scenes[static_cast<std::size_t>(w.scope.scene.value() & (base::kScenes - 1))];
+    return p.scenes[static_cast<std::size_t>(w.scope.scene.value() & (core::kScenes - 1))];
 }
 inline model::Track& trackOf(model::Project& p, const edit::StructuralChange& w) noexcept
 {
-    return sceneOf(p, w).tracks[static_cast<std::size_t>(w.scope.track.value() & (base::kTracks - 1))];
+    return sceneOf(p, w).tracks[static_cast<std::size_t>(w.scope.track.value() & (core::kTracks - 1))];
 }
 inline edit::StructuralChange trackChange(edit::Structure kind, int scene, int track) noexcept
 {
     return {kind,
-            base::Scope::ofTrack(base::SceneIndex {scene & (base::kScenes - 1)},
-                                 base::TrackIndex {track & (base::kTracks - 1)}),
+            core::Scope::ofTrack(core::SceneIndex {scene & (core::kScenes - 1)},
+                                 core::TrackIndex {track & (core::kTracks - 1)}),
             {}};
 }
 inline edit::StructuralChange sceneChange(edit::Structure kind, int scene) noexcept
 {
-    return {kind, base::Scope::ofScene(base::SceneIndex {scene & (base::kScenes - 1)}), {}};
+    return {kind, core::Scope::ofScene(core::SceneIndex {scene & (core::kScenes - 1)}), {}};
 }
 } // namespace slots
 
 inline edit::ExchangeSlot<model::Pattern> patternValue(int scene, int pattern) noexcept
 {
-    return edit::patternSlot(base::SceneIndex {scene & (base::kScenes - 1)},
-                             base::PatternIndex {pattern & (base::kPatterns - 1)});
+    return edit::patternSlot(core::SceneIndex {scene & (core::kScenes - 1)},
+                             core::PatternIndex {pattern & (core::kPatterns - 1)});
 }
 
 // One effect slot: FX1 / FX2 of a track, or the scene's SEND / MASTER (FxSlot order 0–3).
@@ -89,7 +89,7 @@ inline edit::ExchangeSlot<std::vector<model::SampleRef>> samplePoolValue() noexc
     return {[](model::Project& p, const edit::StructuralChange&) noexcept -> std::vector<model::SampleRef>& {
                 return p.samples;
             },
-            {edit::Structure::Sample, base::Scope::project(), {}}};
+            {edit::Structure::Sample, core::Scope::project(), {}}};
 }
 
 inline edit::ExchangeSlot<model::MidiPortSettings> midiOutValue() noexcept
@@ -97,11 +97,11 @@ inline edit::ExchangeSlot<model::MidiPortSettings> midiOutValue() noexcept
     return {[](model::Project& p, const edit::StructuralChange&) noexcept -> model::MidiPortSettings& {
                 return p.midi.output;
             },
-            {edit::Structure::MidiSettings, base::Scope::project(), {}}};
+            {edit::Structure::MidiSettings, core::Scope::project(), {}}};
 }
 
 inline edit::ExchangeSlot<model::Track> trackValue(int scene, int track) noexcept
 {
-    return edit::trackSlot(base::SceneIndex {scene & (base::kScenes - 1)}, base::TrackIndex {track & (base::kTracks - 1)});
+    return edit::trackSlot(core::SceneIndex {scene & (core::kScenes - 1)}, core::TrackIndex {track & (core::kTracks - 1)});
 }
 } // namespace domain

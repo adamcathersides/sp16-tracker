@@ -117,7 +117,7 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
     e.key = t.key;
     e.channel = t.channel;
     e.port = t.port;
-    if (t.pad >= 0 && t.pad < base::kPads)
+    if (t.pad >= 0 && t.pad < core::kPads)
     {
         e.source = NoteSource::Pad;
         const int pad = t.pad;

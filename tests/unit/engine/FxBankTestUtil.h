@@ -23,7 +23,7 @@ inline constexpr std::string_view kTestFlags[] = {fx::kTestEffectFlag};
 inline void build(FxSlotBank& bank, double fs = 44100.0)
 {
     bank.build(fx::EffectRegistry::builtin(), kTestFlags);
-    bank.prepare(fs, base::kBlockFrames);
+    bank.prepare(fs, core::kBlockFrames);
 }
 
 inline fx::ProcessContext context(double fs = 44100.0, double bpm = 120.0, bool playing = false,

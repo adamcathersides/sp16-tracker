@@ -83,8 +83,8 @@ struct Rig
         {
             samples.workers().drain();
             run(1);
-            if (samples.tracks().current(base::SceneIndex(0), base::TrackIndex(0)) != nullptr &&
-                ! samples.tracks().loading(base::SceneIndex(0), base::TrackIndex(0)))
+            if (samples.tracks().current(core::SceneIndex(0), core::TrackIndex(0)) != nullptr &&
+                ! samples.tracks().loading(core::SceneIndex(0), core::TrackIndex(0)))
                 return true;
         }
         return false;

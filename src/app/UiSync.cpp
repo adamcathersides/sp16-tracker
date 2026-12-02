@@ -27,14 +27,14 @@ std::string_view fileName(std::string_view path) noexcept
 void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed* feed,
                  const gui::popups::InputSourcesView* inputs) noexcept
 {
-    const int current = feed != nullptr ? feed->scene : (p.settings.currentScene & (base::kScenes - 1));
+    const int current = feed != nullptr ? feed->scene : (p.settings.currentScene & (core::kScenes - 1));
     st.scene = current + 1;
-    st.pattern = (feed != nullptr ? feed->pattern : (p.settings.currentPattern & (base::kPatterns - 1))) + 1;
+    st.pattern = (feed != nullptr ? feed->pattern : (p.settings.currentPattern & (core::kPatterns - 1))) + 1;
     const auto& scene = p.scenes[static_cast<std::size_t>(current)];
     bool anySolo = false;
     for (const auto& x : scene.tracks)
         anySolo |= x.solo;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto& x = scene.tracks[static_cast<std::size_t>(t)];
         auto& s = st.tracks[static_cast<std::size_t>(t)];
@@ -84,13 +84,13 @@ void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed
 void supplyFeeds(gui::EngineFeeds& feeds, const engine::UiFeed& feed) noexcept
 {
     gui::MeterSnapshot m;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         for (int c = 0; c < 2; ++c)
             m.trackPeak[static_cast<std::size_t>(t)][static_cast<std::size_t>(c)] = feed.peak[t][c];
     for (int c = 0; c < 2; ++c)
     {
-        m.sendPeak[static_cast<std::size_t>(c)] = feed.peak[base::kTracks][c];
-        m.masterPeak[static_cast<std::size_t>(c)] = feed.peak[base::kTracks + 1][c];
+        m.sendPeak[static_cast<std::size_t>(c)] = feed.peak[core::kTracks][c];
+        m.masterPeak[static_cast<std::size_t>(c)] = feed.peak[core::kTracks + 1][c];
     }
     gui::PlayheadSnapshot ph;
     ph.trackPosition = feed.position;

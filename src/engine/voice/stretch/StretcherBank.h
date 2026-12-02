@@ -17,7 +17,7 @@
 // next block (≤ 1.45 ms late).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/rt/ObjectSwap.h"
 #include "dsp/stretch/TimeStretcher.h"
 #include "engine/voice/stretch/StretchGovernor.h"
@@ -36,7 +36,7 @@ using dsp::stretch::TimeStretcher;
 class StretcherBank
 {
 public:
-    static constexpr int kLanes = base::kTracks;
+    static constexpr int kLanes = core::kTracks;
     static constexpr int kMaxPrimesPerBlock = 2;
     static constexpr std::string_view kDefaultBackend = "wsola"; // provisional
     using Log = std::function<void(const std::string&)>;         // rt-ok: message-thread logging hook
@@ -84,13 +84,13 @@ public:
 private:
     static std::size_t tempoIndex(int scene, int track) noexcept
     {
-        return static_cast<std::size_t>((scene & (base::kScenes - 1)) * kLanes + (track & (kLanes - 1)));
+        return static_cast<std::size_t>((scene & (core::kScenes - 1)) * kLanes + (track & (kLanes - 1)));
     }
     std::unique_ptr<Set> build(std::string_view backend) const;
     void take() noexcept; // audio thread (or prepare, device stopped): installs an offered set
 
-    double sampleRate_ = base::kEngineRate;
-    int maxBlock_ = base::kBlockFrames;
+    double sampleRate_ = core::kEngineRate;
+    int maxBlock_ = core::kBlockFrames;
     bool prepared_ = false;
     std::string selected_ {kDefaultBackend}; // rt-ok: message thread only
     GovernorConfig config_ {};
@@ -107,6 +107,6 @@ private:
     int primes_ = kMaxPrimesPerBlock;
     std::atomic<bool> holdFlag_ {false};
     std::atomic<int> tierFlag_ {0};
-    std::array<std::atomic<float>, base::kScenes * kLanes> tempo_ {};
+    std::array<std::atomic<float>, core::kScenes * kLanes> tempo_ {};
 };
 } // namespace engine::voice::stretch

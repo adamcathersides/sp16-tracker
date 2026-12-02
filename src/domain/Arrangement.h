@@ -1,5 +1,5 @@
 // The arrangement's row edits (ARR-001…012, ARRANGER UI-300…306, EDT-007; v1 core/commands/arrangement ported): the
-// project's one arrangement (model::Project::arrangement, ≤ base::kArrangerRows rows {scene, pattern, repeats 1–99,
+// project's one arrangement (model::Project::arrangement, ≤ core::kArrangerRows rows {scene, pattern, repeats 1–99,
 // fixed BPM or "--"}) is edited only through these commands on the CommandBus. Each is one undo step whose inverse is
 // the row-level opposite (insert ↔ delete, move ↔ move back, set ↔ the old row), so an undo never copies the rows; knob
 // turns of one row's field coalesce into one step (EDT-U2). Every edit reports Structure::Arrangement, which
@@ -10,7 +10,7 @@
 // caller reports the refusal. Message thread only.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "edit/Command.h"
 #include "model/Project.h"
 
@@ -20,7 +20,7 @@
 
 namespace domain::arrangement
 {
-inline constexpr int kMaxRows = base::kArrangerRows; // ARR-001
+inline constexpr int kMaxRows = core::kArrangerRows; // ARR-001
 inline constexpr int kMaxRepeats = 99;               // ARR-002
 inline constexpr double kMinBpm = 20.0, kMaxBpm = 300.0; // a row BPM below kMinBpm = "--" (the tempo in force)
 

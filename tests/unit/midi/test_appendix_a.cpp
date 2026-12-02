@@ -21,7 +21,7 @@ using miditest::Rig;
 
 namespace
 {
-constexpr double kRate = base::kEngineRate;
+constexpr double kRate = core::kEngineRate;
 constexpr int kBlock = engine::kBlockFrames;
 
 std::vector<miditest::Heard> ons(const Rig& r, int track)
@@ -124,7 +124,7 @@ TEST_CASE("A.1 MIDI IN: CLOCK, START/STOP/CONTINUE, NOTE/CC, SONG POSITION enabl
 TEST_CASE("A.1 MIDI IN CHANNEL MAPPING: per track OFF / CH1-16, several tracks per channel")
 {
     const model::MidiSettings defaults {};
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         CHECK(defaults.input.channels[static_cast<std::size_t>(t)] == t + 1);
     Rig r;
     r.midi().setInChannel(3, 1); // tracks 1 and 4 on CH1
@@ -141,7 +141,7 @@ TEST_CASE("A.1 MIDI IN CHANNEL MAPPING: per track OFF / CH1-16, several tracks p
 TEST_CASE("A.1 CHANNEL MAPPING RESET (IN / OUT): track n -> CH n")
 {
     Rig r;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         CHECK(r.midi().inChannel(t) == t + 1);
         CHECK(r.midi().outChannel(t) == t + 1);
@@ -149,7 +149,7 @@ TEST_CASE("A.1 CHANNEL MAPPING RESET (IN / OUT): track n -> CH n")
     r.midi().setInChannel(5, 9);
     r.midi().setOutChannel(5, 9);
     const model::MidiSettings reset {}; // the reset writes the defaults; the engine takes them like any mapping
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         r.midi().setInChannel(t, reset.input.channels[static_cast<std::size_t>(t)]);
         r.midi().setOutChannel(t, reset.output.channels[static_cast<std::size_t>(t)]);
@@ -469,7 +469,7 @@ TEST_CASE("A.3 Note 24-72, mapped channel: PITCH = note - 48 (+/-24; M.TMP +/-12
     CHECK(v[1].e.semitones == -24);
     CHECK(countMidiOns(r) == 2);
     REQUIRE(engine::bridge::applyParam(*r.e, params::ParamId::PlaybackStretch,
-                                       base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {0}),
+                                       core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {0}),
                                        static_cast<float>(model::StretchMode::MasterTempo)));
     r.clear();
     noteIn(r, 0, 72);
@@ -567,12 +567,12 @@ TEST_CASE("A.3 CC 46-51 / 63-68: FX1 knob 1-6 / FX2 knob 1-6")
     cc(r, 0, 51, 127);
     r.blocks(2);
     CHECK(r.e->fxScene(0).slot[static_cast<std::size_t>(fx1)].params[0] == 1.0f);
-    CHECK(r.e->fxScene(0).slot[static_cast<std::size_t>(fx1)].params[base::kKnobs - 1] == 1.0f);
-    CHECK(r.e->fxScene(0).slot[static_cast<std::size_t>(fx2)].params[base::kKnobs - 1] == 0.0f);
+    CHECK(r.e->fxScene(0).slot[static_cast<std::size_t>(fx1)].params[core::kKnobs - 1] == 1.0f);
+    CHECK(r.e->fxScene(0).slot[static_cast<std::size_t>(fx2)].params[core::kKnobs - 1] == 0.0f);
     const auto ev = r.events(engine::EngineEvent::Kind::MidiParam);
     REQUIRE(ev.size() == 3);
     CHECK(ev[0].value == static_cast<int>(params::ParamId::Fx1P1));
-    CHECK(ev[1].value == static_cast<int>(params::ParamId::Fx1P1) + 2 * base::kKnobs - 1);
+    CHECK(ev[1].value == static_cast<int>(params::ParamId::Fx1P1) + 2 * core::kKnobs - 1);
     Rig off; // an Off slot ignores its knobs
     cc(off, 0, 46, 127);
     off.blocks(2);
@@ -600,7 +600,7 @@ TEST_CASE("A.3 CC 0 then CC 32, any channel: select scene / pattern")
         cc(r, 4, 32, 100);
         r.blocks(3);
         CHECK(r.e->switcher().state().scene == 2);
-        CHECK(r.e->switcher().state().pattern == base::kPatterns - 1);
+        CHECK(r.e->switcher().state().pattern == core::kPatterns - 1);
     }
     {
         Rig r; // 0 is ignored
@@ -931,8 +931,8 @@ TEST_CASE("A.4 CC2 P1-6: CC 71-76 (MIDI); 47 / 54 / 50 / 51 / 52 / 53 (AS-1)")
     r.press(0);
     r.blocks(1);
     const auto ccs = ccsSent(r);
-    REQUIRE(ccs.size() == static_cast<std::size_t>(base::kKnobs));
-    for (int k = 0; k < base::kKnobs; ++k)
+    REQUIRE(ccs.size() == static_cast<std::size_t>(core::kKnobs));
+    for (int k = 0; k < core::kKnobs; ++k)
         CHECK(ccs[static_cast<std::size_t>(k)].bytes[1] == 71 + k);
     const auto as1 = midi::defaultsFor(midi::toraizAs1());
     CHECK(as1.ccNumber[4] == 47);
@@ -999,7 +999,7 @@ TEST_CASE("A.4 Clock: 24 PPQN; FA from top; F2 + FB resume; FC stop; regenerated
     r.play(120.0);
     r.blocks(static_cast<int>(0.5 * kRate / kBlock) + 1); // one quarter at 120 BPM (22,050 frames) and a bit
     CHECK(r.sent(0xFA).size() == 1);
-    CHECK(r.sent(0xF8).size() == static_cast<std::size_t>(base::kPpqn) + 1); // ticks 0…24 of [0, 22,080)
+    CHECK(r.sent(0xF8).size() == static_cast<std::size_t>(core::kPpqn) + 1); // ticks 0…24 of [0, 22,080)
     r.e->transport().command(engine::TransportCmd {engine::TransportCmd::Stop, 0.0});
     r.blocks(1);
     CHECK(r.sent(0xFC).size() == 1);

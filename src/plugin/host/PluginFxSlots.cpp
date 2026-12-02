@@ -18,7 +18,7 @@ constexpr std::uint16_t kBusyTries = 300; // frames (5 s at 60 fps)
 PluginFxSlots::PluginFxSlots(clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
                              clap::HostInfo info)
     : registry_(registry), bridge_(bridge), sampleRate_(sampleRate), info_(std::move(info)),
-      slots_(static_cast<std::size_t>(base::kScenes * kSlots))
+      slots_(static_cast<std::size_t>(core::kScenes * kSlots))
 {
 }
 
@@ -38,7 +38,7 @@ PluginFxSlots::~PluginFxSlots()
 
 bool PluginFxSlots::valid(int scene, int slot) noexcept
 {
-    return scene >= 0 && scene < base::kScenes && slot >= 0 && slot < kSlots;
+    return scene >= 0 && scene < core::kScenes && slot >= 0 && slot < kSlots;
 }
 
 void PluginFxSlots::reset(Slot& s)
@@ -215,7 +215,7 @@ std::optional<PluginRef> PluginFxSlots::ref(int scene, int slot) const
 base::Result<int> PluginFxSlots::saveDirty(const clap::StateStore& store, bool settle)
 {
     int written = 0;
-    for (int sc = 0; sc < base::kScenes; ++sc)
+    for (int sc = 0; sc < core::kScenes; ++sc)
         for (int sl = 0; sl < kSlots; ++sl)
         {
             if (! mounted(sc, sl))
@@ -269,7 +269,7 @@ void PluginFxSlots::setScenes(int current, int queued)
 {
     current_ = current;
     queued_ = queued;
-    for (int sc = 0; sc < base::kScenes; ++sc)
+    for (int sc = 0; sc < core::kScenes; ++sc)
         for (int sl = 0; sl < kSlots; ++sl)
         {
             Slot& s = at(sc, sl);
@@ -386,7 +386,7 @@ bool PluginFxSlots::stepDown(int scene, int slot)
 
 void PluginFxSlots::idle(std::uint32_t nowMs)
 {
-    for (int sc = 0; sc < base::kScenes; ++sc)
+    for (int sc = 0; sc < core::kScenes; ++sc)
         for (int sl = 0; sl < kSlots; ++sl)
         {
             Slot& s = at(sc, sl);

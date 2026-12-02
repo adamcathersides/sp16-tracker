@@ -258,7 +258,7 @@ void mapEffect(Ctx& c, const ir::Effect& in, model::EffectSlot& out, const std::
                 if (which == 1 && s->starts_with("SourceTrack"))
                 {
                     const int n = std::atoi(s->c_str() + 11);
-                    if (n >= 1 && n <= base::kTracks)
+                    if (n >= 1 && n <= core::kTracks)
                         v = n - 1;
                 }
                 break;
@@ -662,12 +662,12 @@ void mapPattern(Ctx& c, const ir::Pattern& in, model::Pattern& out, const model:
 {
     if (in.length)
     {
-        c.integer(in.length, out.length, 1, base::kStepsPerPattern, path + ".Length", Doc);
-        if (out.length < base::kMinPatternSteps)
+        c.integer(in.length, out.length, 1, core::kStepsPerPattern, path + ".Length", Doc);
+        if (out.length < core::kMinPatternSteps)
             c.info(path + ".Length", "int " + std::to_string(out.length), std::to_string(out.length),
                    "shorter than the minimum the unit edits (4)", Doc);
     }
-    auto bools = [&](const ir::V& v, std::array<bool, base::kTracks>& dest, const char* name)
+    auto bools = [&](const ir::V& v, std::array<bool, core::kTracks>& dest, const char* name)
     {
         if (! v)
             return;
@@ -708,12 +708,12 @@ void mapPattern(Ctx& c, const ir::Pattern& in, model::Pattern& out, const model:
                  Fw);
 
     int unknownFlags = 0, misnamed = 0;
-    for (int track = 0; track < base::kTracks; ++track)
+    for (int track = 0; track < core::kTracks; ++track)
     {
         const auto kind = scene.tracks[static_cast<std::size_t>(track)].type;
         const bool midi = isMidi(kind);
         const auto rules = midi ? midiLockRules() : sampleLockRules();
-        for (int step = 0; step < base::kStepsPerPattern; ++step)
+        for (int step = 0; step < core::kStepsPerPattern; ++step)
         {
             const auto& rec = records.value()[recordIndex(step, track)];
             auto& cell = out.cells[static_cast<std::size_t>(track)][static_cast<std::size_t>(step)];
@@ -824,7 +824,7 @@ void mapRouting(Ctx& c, const ir::Scene& isc, const ir::Routing& rt, model::Scen
         c.flag(rt.afsEnabled, afs.enabled);
         c.named(rt.afsRouteMode, afs.routeMode, kAfsRoutes, {"DaveSmithRouteMode_"}, path + ".daveSmithRouteMode", Ob);
         c.named(rt.afsSendMode, afs.sendMode, kAfsSends, {"DaveSmithSendMode_"}, path + ".daveSmithSendMode", Ob);
-        c.integer(rt.afsSendTrack, afs.sendTrack, -1, base::kTracks - 1, path + ".daveSmithSendTrack", Ob);
+        c.integer(rt.afsSendTrack, afs.sendTrack, -1, core::kTracks - 1, path + ".daveSmithSendTrack", Ob);
     }
     // The output may be in both TrackRoutingData (observed) and TrackData (Appendix B): the routing table wins, and a
     // TrackData value that disagrees is reported.
@@ -852,7 +852,7 @@ void mapProjectProps(Ctx& c, const ir::ProjectProps& in, model::Project& p)
     c.flag(in.afsEnabled, s.afs.enabled);
     c.named(in.afsRouteMode, s.afs.routeMode, kAfsRoutes, {"DaveSmithRouteMode_"}, w + "daveSmithRouteMode", Ob);
     c.named(in.afsSendMode, s.afs.sendMode, kAfsSends, {"DaveSmithSendMode_"}, w + "daveSmithSendMode", Ob);
-    c.integer(in.afsSendTrack, s.afs.sendTrack, -1, base::kTracks - 1, w + "daveSmithSendTrack", As);
+    c.integer(in.afsSendTrack, s.afs.sendTrack, -1, core::kTracks - 1, w + "daveSmithSendTrack", As);
     c.flag(in.softLimiter, s.softLimiter);
     c.flag(in.playArrangement, s.playArrangement);
     if (in.swingRate)
@@ -873,8 +873,8 @@ void mapProjectProps(Ctx& c, const ir::ProjectProps& in, model::Project& p)
     quantize(c, in.patternQuantize, s.patternQuantize, w + "patternQuantizeUnit");
     quantize(c, in.padQuantize, s.padQuantize, w + "padQuantizeUnit");
     c.flag(in.padSequenceStart, s.padStartsSequence);
-    c.integer(in.sceneIndex, s.currentScene, 0, base::kScenes - 1, w + "sceneIndex", Doc);
-    c.integer(in.patternIndex, s.currentPattern, 0, base::kPatterns - 1, w + "patternIndex", Doc);
+    c.integer(in.sceneIndex, s.currentScene, 0, core::kScenes - 1, w + "sceneIndex", Doc);
+    c.integer(in.patternIndex, s.currentPattern, 0, core::kPatterns - 1, w + "patternIndex", Doc);
     p.origin.sourceVersion = in.versionNo ? static_cast<int>(*in.versionNo) : 0;
     p.origin.sourceMinorVersion = in.minorVersionNo ? static_cast<int>(*in.minorVersionNo) : 0;
 }
@@ -924,7 +924,7 @@ void mapSettingsTail(Ctx& c, const ir::Project& in, model::Project& p)
         for (std::size_t k = 0; k < std::min(a.size(), out.channels.size()); ++k)
         {
             const auto v = asInt(a[k]);
-            if (v && *v >= 0 && *v < base::kMidiChannels)
+            if (v && *v >= 0 && *v < core::kMidiChannels)
                 out.channels[k] = static_cast<int>(*v) + 1;
             else // only this entry (I6)
                 c.lost(path + ".channelNo[" + std::to_string(k + 1) + "]", describe(a[k]), "not a channel 0–15", Doc);
@@ -989,7 +989,7 @@ Result<Imported> importTree(const Node& root, const ImportOptions& options)
 
     std::map<std::string, std::string> sampleIds;
     LockTally tally;
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         const auto& isc = in.scenes[static_cast<std::size_t>(s)];
         if (! isc)
@@ -1012,7 +1012,7 @@ Result<Imported> importTree(const Node& root, const ImportOptions& options)
             sc.bpm = bpm;
         }
         // Pass 2a: every track's type first — the lock rules of the patterns depend on it.
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             if (const auto& it = isc->tracks[static_cast<std::size_t>(t)])
             {
                 auto& tr = sc.tracks[static_cast<std::size_t>(t)];
@@ -1027,7 +1027,7 @@ Result<Imported> importTree(const Node& root, const ImportOptions& options)
                     case model::TrackType::Plugin: break;
                 }
             }
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             if (const auto& it = isc->tracks[static_cast<std::size_t>(t)])
                 mapTrack(c, *it, sc.tracks[static_cast<std::size_t>(t)], p, trackPath(s, t), sampleIds, options);
         if (isc->sendFx)
@@ -1037,7 +1037,7 @@ Result<Imported> importTree(const Node& root, const ImportOptions& options)
         if (isc->routing)
             mapRouting(c, *isc, *isc->routing, sc, where + kArrow + "RoutingData");
         // Pass 2b: the patterns.
-        for (int q = 0; q < base::kPatterns; ++q)
+        for (int q = 0; q < core::kPatterns; ++q)
             if (const auto& ip = isc->patterns[static_cast<std::size_t>(q)])
             {
                 ++out.report.counts.patterns;

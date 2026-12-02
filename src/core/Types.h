@@ -2,12 +2,12 @@
 // not a sample value, and nobody packs (scene << 4) | track by hand.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <compare>
 #include <cstdint>
 
-namespace base
+namespace core
 {
 // A bounded index 0 ≤ value < N with its own type per Tag.
 template <typename Tag, int N>
@@ -126,4 +126,4 @@ struct Ppq
     constexpr double quarters() const noexcept { return static_cast<double>(ticks16) / (65536.0 * kPpqn); }
     constexpr auto operator<=> (const Ppq&) const noexcept = default;
 };
-} // namespace base
+} // namespace core

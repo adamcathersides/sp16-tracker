@@ -4,7 +4,7 @@
 // A Project is ≈ 1.2 MB: allocate it on the heap (newProject()).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Scene.h"
 
 #include <array>
@@ -43,7 +43,7 @@ struct Section // one arranger row
 
 struct Arrangement
 {
-    std::vector<Section> sections {}; // ≤ base::kArrangerRows
+    std::vector<Section> sections {}; // ≤ core::kArrangerRows
     Unknown unknown {};
     friend bool operator== (const Arrangement&, const Arrangement&) = default;
 };
@@ -66,12 +66,12 @@ struct RibbonSettings // RibbonData
     friend bool operator== (const RibbonSettings&, const RibbonSettings&) = default;
 };
 
-inline constexpr std::array<int, base::kTracks> kDefaultChannels {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+inline constexpr std::array<int, core::kTracks> kDefaultChannels {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 
 struct MidiPortSettings // MidiSettingData Input / Output
 {
     bool clock = true, startStop = true, noteCc = true, songPosition = true;
-    std::array<int, base::kTracks> channels = kDefaultChannels; // per track: 1–16 (IN: 0 = OFF)
+    std::array<int, core::kTracks> channels = kDefaultChannels; // per track: 1–16 (IN: 0 = OFF)
     Unknown unknown {};
     friend bool operator== (const MidiPortSettings&, const MidiPortSettings&) = default;
 };
@@ -119,7 +119,7 @@ struct Project
 {
     ProjectSettings settings {};
     ProjectOrigin origin {};
-    std::array<Scene, base::kScenes> scenes;
+    std::array<Scene, core::kScenes> scenes;
     Arrangement arrangement {};
     RibbonSettings ribbon {};
     MidiSettings midi {};

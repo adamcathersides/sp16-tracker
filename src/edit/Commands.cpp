@@ -20,12 +20,12 @@ const model::Pattern& patternAt(const model::Project& p, const StepAt& at) noexc
 
 StructuralChange stepChange(Structure kind, const StepAt& at) noexcept
 {
-    return {kind, base::Scope::ofTrack(at.scene, at.track), at.pattern};
+    return {kind, core::Scope::ofTrack(at.scene, at.track), at.pattern};
 }
 } // namespace
 
 // ---- SetParam
-std::unique_ptr<SetParam> SetParam::raw(params::ParamId id, base::Scope scope, double modelValue, Coalesce coalesce)
+std::unique_ptr<SetParam> SetParam::raw(params::ParamId id, core::Scope scope, double modelValue, Coalesce coalesce)
 {
     auto cmd = std::make_unique<SetParam>(id, scope, modelValue, coalesce);
     cmd->raw_ = true;
@@ -59,7 +59,7 @@ bool SetParam::absorbs(const Command& newer) const
 // ---- steps
 bool StepAt::valid() const noexcept
 {
-    return scene.valid() && pattern.valid() && track.valid() && step >= 0 && step < base::kStepsPerPattern;
+    return scene.valid() && pattern.valid() && track.valid() && step >= 0 && step < core::kStepsPerPattern;
 }
 
 void SetStepCell::apply(model::Project& project)
@@ -131,31 +131,31 @@ bool SetStepLock::absorbs(const Command& newer) const
 void SetStepLock::collectChanges(ChangeSet& changes) const { changes.add(stepChange(Structure::Locks, at_)); }
 
 // ---- exchange slots
-ExchangeSlot<model::Scene> sceneSlot(base::SceneIndex scene) noexcept
+ExchangeSlot<model::Scene> sceneSlot(core::SceneIndex scene) noexcept
 {
     return {[](model::Project& p, const StructuralChange& w) noexcept -> model::Scene&
             { return p.scenes[index(w.scope.scene.value())]; },
-            {Structure::Scene, base::Scope::ofScene(scene), {}}};
+            {Structure::Scene, core::Scope::ofScene(scene), {}}};
 }
 
-ExchangeSlot<model::Track> trackSlot(base::SceneIndex scene, base::TrackIndex track) noexcept
+ExchangeSlot<model::Track> trackSlot(core::SceneIndex scene, core::TrackIndex track) noexcept
 {
     return {[](model::Project& p, const StructuralChange& w) noexcept -> model::Track&
             { return p.scenes[index(w.scope.scene.value())].tracks[index(w.scope.track.value())]; },
-            {Structure::Track, base::Scope::ofTrack(scene, track), {}}};
+            {Structure::Track, core::Scope::ofTrack(scene, track), {}}};
 }
 
-ExchangeSlot<model::Pattern> patternSlot(base::SceneIndex scene, base::PatternIndex pattern) noexcept
+ExchangeSlot<model::Pattern> patternSlot(core::SceneIndex scene, core::PatternIndex pattern) noexcept
 {
     return {[](model::Project& p, const StructuralChange& w) noexcept -> model::Pattern&
             { return p.scenes[index(w.scope.scene.value())].patterns[index(w.pattern.value())]; },
-            {Structure::Pattern, base::Scope::ofScene(scene), pattern}};
+            {Structure::Pattern, core::Scope::ofScene(scene), pattern}};
 }
 
 ExchangeSlot<model::Arrangement> arrangementSlot() noexcept
 {
     return {[](model::Project& p, const StructuralChange&) noexcept -> model::Arrangement& { return p.arrangement; },
-            {Structure::Arrangement, base::Scope::project(), {}}};
+            {Structure::Arrangement, core::Scope::project(), {}}};
 }
 
 // ---- CommandGroup

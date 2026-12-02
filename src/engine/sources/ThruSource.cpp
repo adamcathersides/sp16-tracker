@@ -9,7 +9,7 @@ namespace engine::sources
 {
 void ThruSource::prepare(double sampleRate) noexcept
 {
-    const double rate = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    const double rate = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     const long fade = std::lround(static_cast<double>(voice::TrackVoice::kFadeMs) * 0.001 * rate);
     step_ = 1.0f / static_cast<float>(fade < 1 ? 1 : fade);
     gain_ = active_ ? 1.0f : 0.0f;

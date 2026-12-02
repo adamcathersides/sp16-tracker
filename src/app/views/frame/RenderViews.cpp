@@ -75,8 +75,8 @@ public:
             return refuse("The library is not available");
         const auto& p = c_.bus->project();
         rd::Job proto;
-        proto.scene = req.scene & (base::kScenes - 1);
-        proto.pattern = req.pattern & (base::kPatterns - 1);
+        proto.scene = req.scene & (core::kScenes - 1);
+        proto.pattern = req.pattern & (core::kPatterns - 1);
         proto.repeats = std::max(1, req.repeats);
         const int depth = static_cast<int>(std::lround(prefs_.get("render.bitDepth", 0)));
         proto.bitDepth = depth <= 0 ? 16 : depth == 1 ? 24 : 32; // lint-ok: the BIT DEPTH values
@@ -95,7 +95,7 @@ public:
             }
             jobs.push_back(j);
         }
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             if ((req.tracks >> t) & 1u)
             {
                 auto j = proto;
@@ -204,7 +204,7 @@ private:
         rd::SampleLookup lookup;
         if (samples != nullptr)
             lookup = [samples](int s, int t) {
-                return samples->tracks().current(base::SceneIndex {s}, base::TrackIndex {t});
+                return samples->tracks().current(core::SceneIndex {s}, core::TrackIndex {t});
             };
         const auto& job = queue_[static_cast<std::size_t>(status_.index)];
         if (c_.plugins == nullptr)

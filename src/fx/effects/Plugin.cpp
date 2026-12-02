@@ -45,8 +45,8 @@ void Plugin::process(float* left, float* right, const ProcessContext& ctx) noexc
         node_->process(ctx, left, right);
     else if (send_) // a missing return contributes nothing
     {
-        std::memset(left, 0, sizeof(float) * base::kBlockFrames);
-        std::memset(right, 0, sizeof(float) * base::kBlockFrames);
+        std::memset(left, 0, sizeof(float) * core::kBlockFrames);
+        std::memset(right, 0, sizeof(float) * core::kBlockFrames);
     }
     // else: the input passes (WetOnly: the shell's output is this buffer)
 }

@@ -32,7 +32,7 @@
 // cycles per block (tests/bench/fx/delayBus.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/delay_kernels.h"
 
@@ -78,7 +78,7 @@ private:
     template <bool Vec> void run(float* left, float* right, float bpm) noexcept;
 
     double fs_ = 44100.0;
-    dsp::delay::Param p_[base::kKnobs];
+    dsp::delay::Param p_[core::kKnobs];
     dsp::delay::Toggle sync_;
     dsp::delay::TapeColour colour_;
     dsp::delay::Param bpm_;
@@ -92,7 +92,7 @@ private:
     std::uint32_t quirks_ = 0;
     bool warmUp_ = false;
     std::size_t bytes_ = 0;
-    alignas(16) float s0_[base::kBlockFrames]{}, s1_[base::kBlockFrames]{}, s2_[base::kBlockFrames]{}, s3_[base::kBlockFrames]{},
-        s4_[base::kBlockFrames]{}, s5_[base::kBlockFrames]{};
+    alignas(16) float s0_[core::kBlockFrames]{}, s1_[core::kBlockFrames]{}, s2_[core::kBlockFrames]{}, s3_[core::kBlockFrames]{},
+        s4_[core::kBlockFrames]{}, s5_[core::kBlockFrames]{};
 };
 } // namespace fx

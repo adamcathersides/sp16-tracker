@@ -411,7 +411,7 @@ void readRouting(const Node& n, Routing& rt, Reader& r, const std::string& where
 {
     r.props(n, rt, kRouting, "RoutingData", where);
     Placement place;
-    std::array<bool, base::kTracks> seen {};
+    std::array<bool, core::kTracks> seen {};
     for (const auto& c : n.children)
     {
         bool bySuffix = false;
@@ -421,9 +421,9 @@ void readRouting(const Node& n, Routing& rt, Reader& r, const std::string& where
             r.unknownNode(c, where);
             continue;
         }
-        if (*k < 0 || *k >= base::kTracks || seen[static_cast<std::size_t>(*k)])
+        if (*k < 0 || *k >= core::kTracks || seen[static_cast<std::size_t>(*k)])
         {
-            r.misplaced(c, where, *k < 0 || *k >= base::kTracks ? "index out of range" : "duplicate node");
+            r.misplaced(c, where, *k < 0 || *k >= core::kTracks ? "index out of range" : "duplicate node");
             continue;
         }
         seen[static_cast<std::size_t>(*k)] = true;
@@ -457,10 +457,10 @@ void readScene(const Node& n, int s, Scene& sc, Reader& r)
             if (! bySuffix)
                 r.report.add(Severity::Info, named(where, c.type), "", "pattern " + std::to_string(pq + 1),
                              "placed by position (no number)", Evidence::Assumed);
-            else if (pq >= base::kPatterns && pq / base::kPatterns == s && pq < base::kPatterns * base::kScenes)
+            else if (pq >= core::kPatterns && pq / core::kPatterns == s && pq < core::kPatterns * core::kScenes)
             {
                 // Numbered across the project (scene × 16 + pattern), as some writers did.
-                pq %= base::kPatterns;
+                pq %= core::kPatterns;
                 r.report.add(Severity::Info, named(where, c.type), "", "pattern " + std::to_string(pq + 1),
                              "numbered across the project", Evidence::Assumed);
             }
@@ -899,13 +899,13 @@ void writeScene(Node& n, int s, const Scene& sc)
     // Patterns numbered across the project in this file (scene × 16 + k) are created that way too.
     bool global = false;
     for (const auto& c : n.children)
-        if (const auto [b, suffix] = splitSuffix(c.type); b == "PatternData" && suffix && *suffix >= base::kPatterns)
+        if (const auto [b, suffix] = splitSuffix(c.type); b == "PatternData" && suffix && *suffix >= core::kPatterns)
             global = true;
     for (std::size_t q = 0; q < sc.patterns.size(); ++q)
         if (sc.patterns[q])
         {
             const int k = static_cast<int>(q);
-            const int name = global ? s * base::kPatterns + k : k;
+            const int name = global ? s * core::kPatterns + k : k;
             const int at = global ? name : k;
             writeProps(numbered(n, "PatternData", at, "PatternData" + std::to_string(name)), *sc.patterns[q],
                        kPattern);

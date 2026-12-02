@@ -20,7 +20,7 @@ using fx::effects::Compressor;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 std::vector<float> noise(int n, unsigned seed, float amp)
 {

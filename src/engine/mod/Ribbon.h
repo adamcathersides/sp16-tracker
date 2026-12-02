@@ -159,7 +159,7 @@ private:
     void releaseAll() noexcept; // HOLD off / mode change: nothing latched, nothing sticky
 
     static constexpr params::ParamId pitchId_ = params::ParamId::PlaybackPitch;
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
 
     Mode mode_ = Mode::Pitch;
     ApplyTo applyTo_ = ApplyTo::HeldPads;

@@ -1,8 +1,8 @@
 #include "app/AudioBeatSync.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/os/Poller.h"
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "base/threads/Spawn.h"
 #include "engine/Engine.h"
 
@@ -17,7 +17,7 @@ namespace
 {
 using services::analysis::BeatTracker;
 using engine::midi_rt::BeatGrid;
-constexpr int kChunk = base::capture::CaptureRing::kMaxWrite; // frames per read
+constexpr int kChunk = core::capture::CaptureRing::kMaxWrite; // frames per read
 } // namespace
 
 AudioBeatSync::AudioBeatSync(engine::Engine& engine, const base::threads::ThreadMap& map) noexcept
@@ -40,7 +40,7 @@ base::Result<void> AudioBeatSync::start()
 {
     stop();
     BeatTracker::Options o;
-    o.sampleRate = base::kEngineRate;
+    o.sampleRate = core::kEngineRate;
     tracker_ = std::make_unique<BeatTracker>(o);
     stopping_.store(false);
     engine_.acquireInputTap();
@@ -150,7 +150,7 @@ void AudioBeatSync::loop() noexcept
 
         const auto feed = engine_.uiFeed();
         timing.latency = roundTrip(feed.afsLatency, feed.leadFrames, feed.periodFrames);
-        timing.offsetFrames = offsetMs_.load(std::memory_order_relaxed) * base::kEngineRate / 1000.0;
+        timing.offsetFrames = offsetMs_.load(std::memory_order_relaxed) * core::kEngineRate / 1000.0;
         BeatGrid out;
         if (g.state != State::Searching && g.bpm > 0.0)
         {

@@ -63,7 +63,7 @@ public:
             pm.keyShift = static_cast<int>(std::lround(trackParam(h, "scale.key", t)));
         // The selected key (the manual's 1.6): the pitch the last SCALE pad played, wherever AREA / SCALE / ROOT
         // put it now (not shown when the scale lacks it); the root until a pad is pressed.
-        drawnKey_ = h.state().tracks[static_cast<std::size_t>((t - 1) & (base::kTracks - 1))].scaleKey;
+        drawnKey_ = h.state().tracks[static_cast<std::size_t>((t - 1) & (core::kTracks - 1))].scaleKey;
         if (drawnKey_ != TrackSummary::kNoKey)
             pm.selectedDegree = sc::degreeOf(
                 drawnKey_ - (midi_ ? std::clamp(pm.rootNote, 0, 127)

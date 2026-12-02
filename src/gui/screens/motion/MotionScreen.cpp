@@ -26,7 +26,7 @@
 #include "gui/widgets/ParamColumn.h"
 #include "gui/widgets/Toggle.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <array>
@@ -43,9 +43,9 @@ namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
 constexpr int kSlots = 64; // lint-ok: the lock slot bits of MotionView (std::uint64_t), not a track count
-constexpr int kSteps = base::kStepsPerPattern;
+constexpr int kSteps = core::kStepsPerPattern;
 constexpr int kVisibleLanes = 5;
-constexpr int kBeatSteps = 4, kBarSteps = base::kStepsPerPattern / 4;
+constexpr int kBeatSteps = 4, kBarSteps = core::kStepsPerPattern / 4;
 // The button row sits on the content bottom; the five lanes share the height above it (≥ 16 lpx clear of it).
 constexpr float kButtonY = L::contentBottom - 64;
 constexpr float kLaneY = 208, kLaneGap = 0,
@@ -73,7 +73,7 @@ const ColumnSpec kStepColumn = [] {
     c.label = "STEP";
     c.kind = ColumnSpec::Kind::Integer;
     c.minValue = 1;
-    c.maxValue = base::kStepsPerPattern;
+    c.maxValue = core::kStepsPerPattern;
     return c;
 }();
 

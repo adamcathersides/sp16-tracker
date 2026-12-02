@@ -47,7 +47,7 @@ constexpr const char* kTestSynth = "test.synth.clap";
 void makePlugin(edit::CommandBus& bus, app::EngineHost& audio, const std::string& id, const std::string& name)
 {
     bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                 base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {0}),
+                                                 core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {0}),
                                                  static_cast<double>(model::TrackType::Plugin)));
     audio.engine().router().setTrackParam(0, 0, engine::notes::TrackField::Type,
                                           static_cast<float>(model::TrackType::Plugin));

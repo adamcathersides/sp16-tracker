@@ -4,7 +4,7 @@
 // these).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "params/Params.h"
 
 #include <array>
@@ -17,11 +17,11 @@ struct MidiTrack;
 
 namespace engine::midi_rt
 {
-inline constexpr int kCcSlots = 4 + base::kKnobs; // CC1 P3–6, then CC2 P1–6
+inline constexpr int kCcSlots = 4 + core::kKnobs; // CC1 P3–6, then CC2 P1–6
 
 struct TxTrack
 {
-    std::array<std::int16_t, base::kMidiNotesPerStep> notes {60, 0, 0, 0}; // NOTE 0–119, NOTE2–4 −127…127 (0 OFF)
+    std::array<std::int16_t, core::kMidiNotesPerStep> notes {60, 0, 0, 0}; // NOTE 0–119, NOTE2–4 −127…127 (0 OFF)
     std::uint8_t velocity = 100; // 0 = OFF (the pad / step velocity)
     float length = 1.0f;         // steps, 0.25–64
     std::int16_t pitchBend = 0;  // −8192…8191
@@ -42,7 +42,7 @@ bool applyTxParam(TxTrack& t, params::ParamId id, float value) noexcept;
 // The wire facts of an instrument profile (plan §9.5).
 struct TxProfile
 {
-    int maxNotes = base::kMidiNotesPerStep; // AS-1: 1 (mono: NOTE2–4 never sent)
+    int maxNotes = core::kMidiNotesPerStep; // AS-1: 1 (mono: NOTE2–4 never sent)
     int numPreamble = 0;                     // CC messages before BANK / PROGRAM (AS-1: NRPN 1030 = 1)
     std::array<std::array<std::uint8_t, 2>, 4> preamble {};
 };

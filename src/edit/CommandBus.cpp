@@ -31,7 +31,7 @@ std::unique_ptr<model::Project> CommandBus::replaceProject(std::unique_ptr<model
     history_.touch();
     history_.markClean();
     scratch_.clear();
-    scratch_.add(StructuralChange {Structure::Project, base::Scope::project(), {}});
+    scratch_.add(StructuralChange {Structure::Project, core::Scope::project(), {}});
     publish(scratch_);
     chunks_ = {};
     return old;

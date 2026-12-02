@@ -80,7 +80,7 @@ void StretcherBank::take() noexcept
 
 void StretcherBank::prepare(double sampleRate, int maxBlock)
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     maxBlock_ = std::max(1, maxBlock);
     prepared_ = true;
     auto set = build(selected_);

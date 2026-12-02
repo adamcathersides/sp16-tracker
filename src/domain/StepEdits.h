@@ -12,7 +12,7 @@
 // Steps are 0-based pattern steps; masks are per bar (bit n = step n of the bar). Message thread only.
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "model/Enums.h"
 
 #include <cstdint>

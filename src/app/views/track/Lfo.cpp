@@ -44,7 +44,7 @@ bool fxKnobOf(int id, int& unit, int& k) noexcept
     for (unit = 0; unit < kFxUnits; ++unit)
     {
         k = id - fxParamOf(unit, 0);
-        if (k >= 0 && k < base::kKnobs)
+        if (k >= 0 && k < core::kKnobs)
             return true;
     }
     return false;
@@ -82,7 +82,7 @@ struct LfoPart
     {
         targets.clear();
         names.clear();
-        names.reserve(kFxUnits * base::kKnobs); // the rows keep views into it
+        names.reserve(kFxUnits * core::kKnobs); // the rows keep views into it
         targets.push_back({"NONE", -1});
         const bool midi = midiType(t.type);
         auto addGroup = [&](auto&& pick) {
@@ -107,7 +107,7 @@ struct LfoPart
             addGroup([g](const params::ParamSpec& p) { return p.group == g; });
         if (! midi)
             for (int unit = 0; unit < kFxUnits; ++unit)
-                for (int k = 0; k < base::kKnobs; ++k)
+                for (int k = 0; k < core::kKnobs; ++k)
                 {
                     const auto key = fxKey(t, unit, k);
                     const auto* spec = key.empty() ? nullptr : sh.fx->spec(key);
@@ -161,7 +161,7 @@ void registerLfo(UiRouter& r, Shared& sh)
     auto part = std::make_shared<LfoPart>(sh);
     r.addView("lfo.targets", [part] { return static_cast<const void*>(part->fill()); });
     r.addCommand("lfo.setDestination", [part](const gui::UiCommand& c) {
-        const int scene = part->sh.scene(), track = c.a & (base::kTracks - 1);
+        const int scene = part->sh.scene(), track = c.a & (core::kTracks - 1);
         if (c.b >= params::kParamCount)
             return false;
         const auto& now = part->sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].lfo;

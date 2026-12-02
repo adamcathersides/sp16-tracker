@@ -2,7 +2,7 @@
 // keeps them (0–127 volumes, cents, frames, 0–1 envelope times), defaults as a new project has them (the manual's).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Enums.h"
 #include "model/Unknown.h"
 
@@ -99,7 +99,7 @@ struct EffectSettings
 {
     EffectType type = EffectType::Off;
     int type1 = 0, type2 = 0;                    // the effect's own enums
-    std::array<double, base::kKnobs> params {}; // step fractions 0–1, knob order
+    std::array<double, core::kKnobs> params {}; // step fractions 0–1, knob order
     bool sync = false;
     bool lookAhead = false; // Send/Master compressor only
     PresetMark preset {};   // the type's preset in this slot, kept with its settings
@@ -127,7 +127,7 @@ struct EffectSlot // InsertFx0/1, SendFx, MasterFx
 {
     EffectType type = EffectType::Off;
     int type1 = 0, type2 = 0;
-    std::array<double, base::kKnobs> params {};
+    std::array<double, core::kKnobs> params {};
     bool sync = false;
     bool lookAhead = false;
     bool bypass = false;
@@ -172,7 +172,7 @@ struct MidiCc
 struct MidiTrack // MidiTrackData (plan §9.5)
 {
     // NOTE 0–119 (C0–B9), then NOTE2–4 as semitones from it (−127…+127, 0 = OFF).
-    std::array<int, base::kMidiNotesPerStep> notes {60, 0, 0, 0};
+    std::array<int, core::kMidiNotesPerStep> notes {60, 0, 0, 0};
     int velocity = 100;  // 0 = OFF (pad/step velocity), 1–127
     double length = 1.0; // steps, 0.25–64
     bool noteBypass = false;
@@ -182,7 +182,7 @@ struct MidiTrack // MidiTrackData (plan §9.5)
     bool aftertouchActive = false;
     std::array<MidiCc, 4> cc1 {{{7, 0, false, {}}, {1, 0, false, {}}, {2, 0, false, {}}, {10, 0, false, {}}}}; // P3–6
     bool cc1Bypass = false;
-    std::array<MidiCc, base::kKnobs> cc2 {
+    std::array<MidiCc, core::kKnobs> cc2 {
         {{71, 0, false, {}}, {72, 0, false, {}}, {73, 0, false, {}}, {74, 0, false, {}}, {75, 0, false, {}},
          {76, 0, false, {}}}};
     bool cc2Bypass = false;
@@ -245,7 +245,7 @@ struct Track
     SliceSettings slices {};
     PadScale padScale {};
     MidiScale midiScale {};
-    std::array<EffectSlot, base::kInsertsPerTrack> insertFx {};
+    std::array<EffectSlot, core::kInsertsPerTrack> insertFx {};
     Send send {};
     Lfo lfo {};
     MidiTrack midi {};

@@ -6,7 +6,7 @@ namespace engine::midi_rt
 {
 void AudioClock::prepare(double sampleRate) noexcept
 {
-    nominalNsPerFrame_ = 1.0e9 / (sampleRate > 0.0 ? sampleRate : base::kEngineRate);
+    nominalNsPerFrame_ = 1.0e9 / (sampleRate > 0.0 ? sampleRate : core::kEngineRate);
     anchor_ = TimeAnchor {0, 0, nominalNsPerFrame_, 0, true};
     predictedNs_ = 0.0;
     init_ = false;

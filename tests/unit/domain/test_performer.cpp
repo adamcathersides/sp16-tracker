@@ -106,7 +106,7 @@ TEST_CASE("pad state and notes reach the engine's note router")
     r.perf.setFeel({domain::VelocityCurve::Fixed, 77, true});
     CHECK(r.perf.padPress(3, 20) == 77);
     CHECK(r.perf.padPress(-1, 20) == 0);
-    CHECK(r.perf.padPress(base::kPads, 20) == 0);
+    CHECK(r.perf.padPress(core::kPads, 20) == 0);
     r.perf.padRelease(3);
     r.settle();
     CHECK(r.bridge.dropped() == 0);
@@ -188,10 +188,10 @@ TEST_CASE("mutes and solos are undoable document edits; SHIFT + pad in MUTE mode
     CHECK_FALSE(r.track(0, 2).mute);
 
     CHECK(r.perf.muteOthers(0, 7));
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         CHECK(r.track(0, t).mute == (t != 7));
     CHECK(r.perf.muteOthers(0, 7)); // the same again: everything plays
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         CHECK_FALSE(r.track(0, t).mute);
     CHECK(r.perf.undo()); // one undo step per gesture
     CHECK(r.track(0, 0).mute);
@@ -213,7 +213,7 @@ TEST_CASE("step entry sets and clears a trigger; PATTERN + pad clears a track's 
     CHECK(r.perf.stepTrig(0, 0, 3, 5) == 2);
     CHECK(r.perf.setStepTrigger(0, 0, 3, 4, false));
     CHECK(r.perf.stepTrig(0, 0, 3, 4) == 0);
-    CHECK_FALSE(r.perf.setStepTrigger(0, 0, 3, base::kStepsPerPattern, true));
+    CHECK_FALSE(r.perf.setStepTrigger(0, 0, 3, core::kStepsPerPattern, true));
 
     CHECK(r.perf.clearTriggers(0, 0, 3));
     CHECK(r.perf.stepTrig(0, 0, 3, 5) == 0);

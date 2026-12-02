@@ -107,8 +107,8 @@ void PluginHost::reconcile()
     const auto& project = bus_.project();
     const auto dir = storeDir();
     const plugin::clap::StateStore store(dir.string());
-    for (int s = 0; s < base::kScenes; ++s)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int s = 0; s < core::kScenes; ++s)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const auto& track = project.scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)];
             const bool wanted = track.type == model::TrackType::Plugin && ! track.plugin.id.empty();
@@ -179,7 +179,7 @@ void PluginHost::reconcile()
 void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
 {
     const auto& project = bus_.project();
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
         for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
         {
             int slot = 0, track = 0;
@@ -243,7 +243,7 @@ void PluginHost::keepFxState(int scene, int engineSlot, int slot, int track)
 
 void PluginHost::keepFxState(int scene, int slot, int track)
 {
-    if (scene < 0 || scene >= base::kScenes || slot < 0 || slot > 3)
+    if (scene < 0 || scene >= core::kScenes || slot < 0 || slot > 3)
         return;
     const int e = domain::fxEngineSlot(slot, track);
     const auto& m = mountedFx_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(e)];
@@ -254,7 +254,7 @@ void PluginHost::keepFxState(int scene, int slot, int track)
 
 void PluginHost::keepTrackState(int scene, int track)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks || ! tracks_.live(scene, track))
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks || ! tracks_.live(scene, track))
         return; // stored state is what the project already names
     const auto& m = mounted_[static_cast<std::size_t>(scene)][static_cast<std::size_t>(track)];
     const auto& plugin =
@@ -287,7 +287,7 @@ const std::vector<std::byte>* PluginHost::heldFor(const std::string& stateId, co
 
 void PluginHost::recordFxStates()
 {
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
         for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
         {
             auto& m = mountedFx_[static_cast<std::size_t>(s)][static_cast<std::size_t>(e)];
@@ -345,8 +345,8 @@ base::Result<int> PluginHost::saveInto(const std::filesystem::path& dir, bool se
         failed = failed ? failed : writtenFx.error();
     }
     recordFxStates();
-    for (int s = 0; s < base::kScenes; ++s)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int s = 0; s < core::kScenes; ++s)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto& m = mounted_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
             if (m.id.empty() || m.failed)
@@ -514,7 +514,7 @@ private:
 
 std::unique_ptr<PresetSlot> PluginHost::presetFxSlot(int scene, int slot, int track)
 {
-    if (scene < 0 || scene >= base::kScenes)
+    if (scene < 0 || scene >= core::kScenes)
         return nullptr;
     const int e = domain::fxEngineSlot(slot, track);
     if (! fx_.live(scene, e))
@@ -551,7 +551,7 @@ base::Result<void> PluginHost::commitFxPreset(int scene, int engineSlot, std::ve
 
 std::unique_ptr<PresetSlot> PluginHost::presetSlot(int scene, int track)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks || ! tracks_.live(scene, track))
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks || ! tracks_.live(scene, track))
         return nullptr;
     return std::make_unique<TrackSlot>(*this, scene, track);
 }
@@ -621,8 +621,8 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
     const bool same = sameProject();
     const auto current = [same](const Mounted& m, const std::string& id, const std::string& state)
     { return same && ! m.failed && ! id.empty() && m.id == id && m.state == state; };
-    for (int s = 0; s < base::kScenes; ++s)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int s = 0; s < core::kScenes; ++s)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto& track = copy.scenes[static_cast<std::size_t>(s)].tracks[static_cast<std::size_t>(t)];
             const auto& m = mounted_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];
@@ -632,7 +632,7 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
             if (const auto ref = tracks_.ref(s, t))
                 running.push_back({ref->pluginId, {}, ref->pathHint});
         }
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
         for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
         {
             int slot = 0, track = 0;
@@ -689,9 +689,9 @@ void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
     {
         // OPEN / CREATE NEW: every slot comes down without its state (the project before's, edits it had included),
         // even one that names the same plug-in and state; reconcile() mounts the new project's afresh.
-        for (int s = 0; s < base::kScenes; ++s)
+        for (int s = 0; s < core::kScenes; ++s)
         {
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
                 if (auto& m = mounted_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]; ! m.id.empty())
                 {
                     tracks_.unmount(s, t);

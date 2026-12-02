@@ -17,8 +17,8 @@
 #include <thread>
 
 using namespace services::library;
-using base::SceneIndex;
-using base::TrackIndex;
+using core::SceneIndex;
+using core::TrackIndex;
 namespace fs = std::filesystem;
 
 namespace
@@ -49,13 +49,13 @@ struct FakeEngine
     void install(SceneIndex s, TrackIndex t, const dsp::SampleBuffer* b)
     {
         dsp::retain(b);
-        auto& slot = slots[s.value() * base::kTracks + t.value()];
+        auto& slot = slots[s.value() * core::kTracks + t.value()];
         dsp::release(std::exchange(slot, b));
         ++installs;
     }
     const dsp::SampleBuffer* at(int s, int t) const
     {
-        const auto it = slots.find(s * base::kTracks + t);
+        const auto it = slots.find(s * core::kTracks + t);
         return it == slots.end() ? nullptr : it->second;
     }
     std::map<int, const dsp::SampleBuffer*> slots;
@@ -113,7 +113,7 @@ TEST_CASE("lib.pool: the same file on every track is resident once and installed
     const auto file = writeSample(f.samples() / "kick.wav");
     model::SampleRef ref {"sha256:kick", "$Lib/Samples/kick.wav", "kick", {}};
     std::vector<std::pair<int, model::SampleRef>> all;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         all.push_back({t, ref});
     auto project = projectWith(all);
     int done = 0;
@@ -121,22 +121,22 @@ TEST_CASE("lib.pool: the same file on every track is resident once and installed
         CHECK(r.ok());
         ++done;
     });
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         CHECK(f.tracks.loading(sc(0), tr(t)));
     CHECK(f.pool.pendingCount() == 1); // one decode serves all of them
     f.workers.drain();
-    CHECK(done == base::kTracks);
+    CHECK(done == core::kTracks);
     CHECK(f.pool.bufferCount() == 1);
     const auto* buffer = f.tracks.current(sc(0), tr(0));
     REQUIRE(buffer != nullptr);
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         CHECK(f.tracks.current(sc(0), tr(t)) == buffer);
         CHECK(f.engine.at(0, t) == buffer);
         CHECK_FALSE(f.tracks.loading(sc(0), tr(t)));
         CHECK(f.tracks.progress(sc(0), tr(t)) == 1.0f);
     }
-    CHECK(buffer->refs.load() == 2u * base::kTracks); // the document's uses + the engine's slots
+    CHECK(buffer->refs.load() == 2u * core::kTracks); // the document's uses + the engine's slots
     CHECK(f.pool.residentBytes() == static_cast<std::int64_t>(dsp::sampleBufferBytes(buffer)));
     CHECK(f.pool.uses(file));
     CHECK(f.pool.find(file, 44100) == buffer);

@@ -225,7 +225,7 @@ TEST_CASE("SLICE is refused on a MIDI track and ends when one becomes selected (
 {
     Rig r;
     r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {2}), 2.0));
+                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {2}), 2.0));
     r.shell.selected = 2;
     r.tap(Control::PadModeSlice);
     CHECK(r.router.pads().mode() == PadMode::Play);
@@ -503,9 +503,9 @@ TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; 
     // A panel pad: the reader thread's hit first, then the event through the UI loop.
     const auto pad = [&](int n, bool down) {
         if (down)
-            triggers.padHit(base::PadIndex::fromNumber(n), 100, 0);
+            triggers.padHit(n - 1, 100, 0);
         else
-            triggers.padRelease(base::PadIndex::fromNumber(n), 0);
+            triggers.padRelease(n - 1, 0);
         r.ev(down ? Kind::Press : Kind::Release, hal::pad(n), down ? 100 : 0, hal::kSourcePanel);
     };
     pad(5, true);

@@ -22,7 +22,7 @@
 #include "services/interop/sp16/StockPackage.h"
 #include "services/library/Locations.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <chrono>
@@ -447,8 +447,8 @@ private:
     int currentScene() const
     {
         if (const auto* st = context_.state())
-            return (st->scene - 1) & (base::kScenes - 1);
-        return std::clamp(doc_.bus().project().settings.currentScene, 0, base::kScenes - 1);
+            return (st->scene - 1) & (core::kScenes - 1);
+        return std::clamp(doc_.bus().project().settings.currentScene, 0, core::kScenes - 1);
     }
 
     Document& doc_;

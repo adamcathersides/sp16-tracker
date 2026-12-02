@@ -1,7 +1,7 @@
 // The capture ring (base/rt/CaptureHub.h; ported from v1 test_sampling_ring): one writer, readers by absolute frame
 // index, wrap-around, "already overwritten" and "not written yet" refusals, the hub's reference count, and a
 // concurrent writer / reader that never returns torn data as valid.
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-using base::capture::CaptureRing;
+using core::capture::CaptureRing;
 
 namespace
 {
@@ -80,7 +80,7 @@ TEST_CASE("capture.ring: refuses frames not written yet or overwritten (with the
 
 TEST_CASE("capture.ring: a mono write fills both sides; the hub's reference count deletes it once", "[base][capture]")
 {
-    auto* hub = new base::capture::CaptureHub();
+    auto* hub = new core::capture::CaptureHub();
     REQUIRE(hub->ring.allocate(10000));
     std::vector<float> x(kBlock);
     for (int i = 0; i < kBlock; ++i)
@@ -91,7 +91,7 @@ TEST_CASE("capture.ring: a mono write fills both sides; the hub's reference coun
     CHECK(l.back() == 63.0f);
     CHECK(r.back() == 63.0f);
     hub->retain();
-    base::capture::releaseCaptureHub(hub); // the engine's
+    core::capture::releaseCaptureHub(hub); // the engine's
     CHECK(hub->refs.load() == 1);
     hub->release(); // the creator's: deleted (ASan / LSan check the rest)
 }

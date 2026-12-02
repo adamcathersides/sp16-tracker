@@ -34,7 +34,7 @@ TEST_CASE("remote controls: the plug-in's page on the encoders, SHIFT for slots 
     CHECK(rc.paramFor(0, true)->id == sp16example::Width);
     CHECK(rc.paramFor(1, true)->id == sp16example::Octave);
     CHECK(rc.paramFor(2, true) == nullptr);
-    CHECK(RemoteControls::slotFor(base::kKnobs, false) == -1);
+    CHECK(RemoteControls::slotFor(core::kKnobs, false) == -1);
 
     // Cutoff: 1/100 of 100..16000 Hz per detent; Wave (stepped) one step per detent, clamped.
     REQUIRE(rc.turn(1, false, 5, 1000));

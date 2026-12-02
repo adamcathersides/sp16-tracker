@@ -61,8 +61,8 @@ std::uint32_t nowMs() noexcept
 
 void sceneTrackOf(int scope, int& scene, int& track) noexcept
 {
-    scene = (scope >> 4) & (base::kScenes - 1);
-    track = scope & (base::kTracks - 1);
+    scene = (scope >> 4) & (core::kScenes - 1);
+    track = scope & (core::kTracks - 1);
 }
 } // namespace
 

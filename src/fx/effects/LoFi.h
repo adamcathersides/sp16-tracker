@@ -30,7 +30,7 @@
 // vec:: kernels; S&H scalar. Budget 12k cycles / 64-frame block on the A9 (tests/bench/fx/lofi.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/Ramps.h"
 #include "dsp/kernels/lofi_biquad.h"
@@ -135,7 +135,7 @@ private:
 
     double fs_ = 44100.0;
     int fsInt_ = 44100;
-    FParam p_[base::kKnobs];
+    FParam p_[core::kKnobs];
     CParam type_, pos_;
     // preamp (+0x498)
     int preN_ = 44, preCnt_ = 0;

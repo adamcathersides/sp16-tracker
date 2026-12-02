@@ -3,7 +3,7 @@
 // InsertDelay, SendDelay and Reverb against their scalar references, bit for bit, over many blocks with parameter,
 // SYNC, tempo and reset events in both quirk profiles. NEON on the unit (scripts/armel-check.sh), SSE2 on x86-64, plain
 // lanes on the scalar backend.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/os/Fpu.h"
 #include "dsp/Numerics.h"
 #include "dsp/kernels/compressor_kernels.h"
@@ -25,7 +25,7 @@
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 struct Noise // xorshift32, uniform in (−a, a)
 {

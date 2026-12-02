@@ -654,7 +654,7 @@ TEST_CASE("PluginHost: a plug-in that leaves its track or FX slot keeps the turn
     SECTION("TRACK TYPE away and back")
     {
         rig.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                         base::Scope::ofTrack(base::SceneIndex{0}, base::TrackIndex{0}),
+                                                         core::Scope::ofTrack(core::SceneIndex{0}, core::TrackIndex{0}),
                                                          static_cast<double>(model::TrackType::Sample)));
         frames();
         REQUIRE_FALSE(host->tracks().mounted(0, 0));

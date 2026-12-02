@@ -122,7 +122,7 @@ public:
                     }
         }
 
-        effect_.prepare(c.sampleRate, base::kBlockFrames);
+        effect_.prepare(c.sampleRate, core::kBlockFrames);
         if (static_cast<bool>(p["parity_maths"]))
             effect_.setOption(ParametricEq::kOptParityMaths, 1);
         if (shellMode_)
@@ -154,8 +154,8 @@ public:
         if (auto it = walk_.find(block); it != walk_.end())
             for (const auto& ch : it->second)
                 apply(ch);
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         if (shellMode_)
             shell_.process(out[0], out[1], ctx_);
         else
@@ -209,8 +209,8 @@ private:
 
     typename T::Effect effect_;
     fx::FxShell shell_;
-    alignas(16) float scratchL_[base::kBlockFrames]{};
-    alignas(16) float scratchR_[base::kBlockFrames]{};
+    alignas(16) float scratchL_[core::kBlockFrames]{};
+    alignas(16) float scratchR_[core::kBlockFrames]{};
     bool shellMode_ = false;
     fx::ProcessContext ctx_{};
     std::map<int, std::vector<Change>> changes_, walk_;

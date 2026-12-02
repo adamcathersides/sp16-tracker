@@ -60,11 +60,11 @@ public:
     // ---- audio thread ----
     void install(int scene, int pattern, const MotionSet* set) noexcept
     {
-        sets_[static_cast<std::size_t>(scene & (kScenes - 1))][static_cast<std::size_t>(pattern & (base::kPatterns - 1))] = set;
+        sets_[static_cast<std::size_t>(scene & (kScenes - 1))][static_cast<std::size_t>(pattern & (core::kPatterns - 1))] = set;
     }
     const MotionSet* installed(int scene, int pattern) const noexcept
     {
-        return sets_[static_cast<std::size_t>(scene & (kScenes - 1))][static_cast<std::size_t>(pattern & (base::kPatterns - 1))];
+        return sets_[static_cast<std::size_t>(scene & (kScenes - 1))][static_cast<std::size_t>(pattern & (core::kPatterns - 1))];
     }
     // Before ModMatrix::applyBlock.
     void process(const BlockContext& ctx, const BlockBuffers::Timing& timing, ModMatrix& matrix) noexcept;
@@ -81,7 +81,7 @@ private:
         std::uint8_t track = 0;
         params::ParamId dest = kNoDest;
     };
-    std::array<std::array<const MotionSet*, base::kPatterns>, kScenes> sets_ {};
+    std::array<std::array<const MotionSet*, core::kPatterns>, kScenes> sets_ {};
     std::array<Published, kMaxPublished> pub_ {};
     std::array<Published, kMaxPublished> next_ {};
     int count_ = 0;

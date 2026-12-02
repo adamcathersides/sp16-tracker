@@ -51,7 +51,7 @@ float lfoShapeValue(LfoShape shape, double phase) noexcept
 
 void Lfo::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     // LFO-011: one pole at 50 Hz, stepped once per 64-frame block (message thread: libm is fine here).
     smoothK_ = static_cast<float>(1.0 - std::exp(-2.0 * 3.14159265358979323846 * 50.0 * kBlockFrames / sampleRate_));
     blockSeconds_ = kBlockFrames / sampleRate_;

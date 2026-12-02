@@ -8,7 +8,7 @@
 //   playback.loop / reverse / bypass      0 / 1;  playback.stretch  0 OFF, 1 RESAMPLE, 2 MASTER TEMPO
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Enums.h"
 #include "params/Params.h"
 #include "model/PlaybackGrid.h"
@@ -69,7 +69,7 @@ void setField(PlaybackParams& p, PlaybackField field, float value) noexcept;
 class PlaybackParamBlock
 {
 public:
-    static constexpr int kScenes = base::kScenes, kTracks = base::kTracks;
+    static constexpr int kScenes = core::kScenes, kTracks = core::kTracks;
 
     // scope = scene · 16 + track (ParamChange::scope); false for an out-of-range scope or field.
     bool set(PlaybackField field, std::uint16_t scope, float value) noexcept;

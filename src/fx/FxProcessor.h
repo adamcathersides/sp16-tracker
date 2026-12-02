@@ -151,16 +151,16 @@ private:
     dsp::MuteSmoother byp_{};    // Send/Master: bypass crossfade (FX-046; the effect keeps running behind it)
     std::uint8_t killPhase_ = 0; // 0 none, 1 fading out, 2 fading in
     Instances mode_ = Instances::AllTypes;
-    int maxBlock_ = base::kBlockFrames;
+    int maxBlock_ = core::kBlockFrames;
     int keep_ = -1; // OnDemand: the last adopted type (a prefetch), kept while neither current nor pending
     std::array<EffectBase*, kOutbox> out_{};
     int outCount_ = 0;
     std::atomic<int> missing_{-1};
     std::atomic<std::uint64_t> present_{0};
     float inPeak_ = 0.0f, outPeak_ = 0.0f;
-    alignas(16) float copyL_[base::kBlockFrames]{};
-    alignas(16) float copyR_[base::kBlockFrames]{};
-    alignas(16) float dryL_[base::kBlockFrames]{};
-    alignas(16) float dryR_[base::kBlockFrames]{};
+    alignas(16) float copyL_[core::kBlockFrames]{};
+    alignas(16) float copyR_[core::kBlockFrames]{};
+    alignas(16) float dryL_[core::kBlockFrames]{};
+    alignas(16) float dryR_[core::kBlockFrames]{};
 };
 } // namespace fx

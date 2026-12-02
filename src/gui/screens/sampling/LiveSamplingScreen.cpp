@@ -62,10 +62,10 @@ public:
     }
     RectF bounds() const noexcept override { return {224, L::contentTop, 1040, L::contentH}; }
 
-    int scene() const noexcept { return (host_->state().scene - 1) & (base::kTracks - 1); }
-    int track0() const noexcept { return (host_->state().selectedTrack - 1) & (base::kTracks - 1); }
-    int target() const { return static_cast<int>(std::lround(settings_.get(kLiveTrack))) & (base::kTracks - 1); }
-    const base::capture::CaptureHub* hub() const noexcept
+    int scene() const noexcept { return (host_->state().scene - 1) & (core::kTracks - 1); }
+    int track0() const noexcept { return (host_->state().selectedTrack - 1) & (core::kTracks - 1); }
+    int target() const { return static_cast<int>(std::lround(settings_.get(kLiveTrack))) & (core::kTracks - 1); }
+    const core::capture::CaptureHub* hub() const noexcept
     {
         const auto* v = settings_.view();
         return v != nullptr ? v->hub : nullptr;
@@ -253,7 +253,7 @@ public:
                 }
                 return true;
             }
-            settings_.set(kLiveTrack, static_cast<float>(std::clamp(target() + detents, 0, base::kTracks - 1)));
+            settings_.set(kLiveTrack, static_cast<float>(std::clamp(target() + detents, 0, core::kTracks - 1)));
             return true;
         }
         settings_.set(k, spec.step(settings_.get(k), detents, fine));

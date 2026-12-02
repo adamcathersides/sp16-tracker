@@ -20,7 +20,7 @@
 // plus mixer.headphoneVolume and mixer.outputTrim (the mixer's ids), forwarded by Engine::applyMixerGlobal.
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "engine/Topology.h"
 #include "engine/mix/HeadphoneRouter.h"
 #include "engine/mix/InputMonitor.h"
@@ -61,7 +61,7 @@ public:
     void prepare(double sampleRate) noexcept;
 
     // ---- audio thread ----
-    bool set(RoutingParam, base::Scope, float value) noexcept; // true = applied (a scene / track parameter needs its scope)
+    bool set(RoutingParam, core::Scope, float value) noexcept; // true = applied (a scene / track parameter needs its scope)
     void setScene(int scene) noexcept;              // the scene's mode, cue and assignments (block start)
     void setTopology(const AudioTopology&) noexcept; // the device's logical outputs (Main always)
     void setHeadphoneVolume(float index) noexcept { phones_.setLevel(index); }

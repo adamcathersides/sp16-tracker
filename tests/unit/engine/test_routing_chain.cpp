@@ -153,7 +153,7 @@ TEST_CASE("routing.chain: the input monitor feeds the master (before the fader) 
     c.b->inputL = in.l;
     c.b->inputR = in.r;
     c.stage->setHeadphoneVolume(127.0f);
-    c.stage->set(RoutingParam::Monitor, base::Scope::project(), 1.0f);
+    c.stage->set(RoutingParam::Monitor, core::Scope::project(), 1.0f);
     for (int b = 0; b < 4; ++b)
         c.dc(0);
     CHECK(c.port(OutPort::Main, 0)[0] == 0.25f);   // master = the monitor (no track plays)
@@ -166,7 +166,7 @@ TEST_CASE("routing.chain: the input monitor feeds the master (before the fader) 
     for (int b = 0; b < 5; ++b)
         c.dc(0);
     CHECK(c.port(OutPort::Phones, 0)[0] == 0.25f);
-    c.stage->set(RoutingParam::MonitorLevel, base::Scope::project(), 0.0f);
+    c.stage->set(RoutingParam::MonitorLevel, core::Scope::project(), 0.0f);
     for (int b = 0; b < 4; ++b)
         c.dc(0);
     CHECK(c.port(OutPort::Phones, 0)[0] == 0.0f);

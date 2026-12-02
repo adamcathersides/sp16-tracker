@@ -112,7 +112,7 @@ std::size_t measureOnDemand(double fs, bool worst)
     {
         auto bank = std::make_unique<FxSlotBank>();
         bank->build(reg, {}, Instances::OnDemand);
-        REQUIRE(bank->prepare(fs, base::kBlockFrames));
+        REQUIRE(bank->prepare(fs, core::kBlockFrames));
         for (int s = 0; s < engine::fxbank::kFxSlots; ++s)
         {
             auto& p = bank->slot(s);
@@ -147,7 +147,7 @@ std::size_t measure(double fs)
     {
         auto bank = std::make_unique<FxSlotBank>();
         bank->build(reg, {});
-        REQUIRE(bank->prepare(fs, base::kBlockFrames));
+        REQUIRE(bank->prepare(fs, core::kBlockFrames));
         CHECK(bank->types(SlotKind::Insert).size() == 11);
         CHECK(bank->types(SlotKind::Send).size() == 10);
         held = heapInUse() - before;
@@ -198,7 +198,7 @@ TEST_CASE("fx.memory: the framework's own footprint (test effects only)", "[fx][
     const std::size_t before = heapInUse();
     auto bank = std::make_unique<FxSlotBank>();
     bank->build(reg, banktest::kTestFlags);
-    bank->prepare(48000.0, base::kBlockFrames);
+    bank->prepare(48000.0, core::kBlockFrames);
     const std::size_t held = heapInUse() - before;
     std::printf("fx.memory: framework (34 slots, None + GainTest per slot): %.1f KiB (sizeof bank %zu, "
                 "sizeof FxProcessor %zu, sizeof FxShell %zu)\n",

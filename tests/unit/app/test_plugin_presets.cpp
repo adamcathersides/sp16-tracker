@@ -45,7 +45,7 @@ constexpr const char* kTestSynth = "test.synth.clap";
 void makePlugin(edit::CommandBus& bus, app::EngineHost& audio, int track, const std::string& id)
 {
     bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                 base::Scope::ofTrack(base::SceneIndex{0}, base::TrackIndex{track}),
+                                                 core::Scope::ofTrack(core::SceneIndex{0}, core::TrackIndex{track}),
                                                  static_cast<double>(model::TrackType::Plugin)));
     audio.engine().router().setTrackParam(0, track, engine::notes::TrackField::Type,
                                           static_cast<float>(model::TrackType::Plugin));
@@ -512,7 +512,7 @@ TEST_CASE("plugin presets: after SAVE AS, undo of a preset load and a plug-in ke
     settle(rig, *host, now);
     REQUIRE(doc.save().ok());
     rig.bus->execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                      base::Scope::ofTrack(base::SceneIndex{0}, base::TrackIndex{1}),
+                                                      core::Scope::ofTrack(core::SceneIndex{0}, core::TrackIndex{1}),
                                                       static_cast<double>(model::TrackType::Sample)));
     settle(rig, *host, now);
     REQUIRE_FALSE(host->tracks().mounted(0, 1));

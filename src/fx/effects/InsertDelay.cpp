@@ -2,7 +2,7 @@
 // host's clang, -ffp-contract=off / -fno-unsafe-math-optimizations on GCC); tan/pow/log10 in double only at hi-cut
 // steps and in prepare(). Addresses in comments are the reference's (research docs/effects/insert-delay.md "1.60 code
 // map").
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/InsertDelay.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -67,8 +67,8 @@ void InsertDelay::prepare(double sampleRate, int)
 
 void InsertDelay::init() noexcept // the constructor 0x103488
 {
-    constexpr float kCtor[base::kKnobs] = {0.75f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f};
-    for (int k = 0; k < base::kKnobs; ++k)
+    constexpr float kCtor[core::kKnobs] = {0.75f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+    for (int k = 0; k < core::kKnobs; ++k)
         p_[k].init(kCtor[k]);
     sync_.init(0);
     colour_.reset(false);
@@ -84,7 +84,7 @@ void InsertDelay::init() noexcept // the constructor 0x103488
 
 void InsertDelay::setParam(int index, float value01) noexcept // slot 14: store only
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         p_[index].set(value01);
 }
 
@@ -151,7 +151,7 @@ template <bool Vec> void InsertDelay::run(float* left, float* right, float bpm) 
 {
     bpm_.set(bpm); // the processor's tempo feed (parameter 7), consumed by the change detection
     applyParams();
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     int pos = 0;
     while (n - pos > 0) // slot 33 0x102d3c: one chunk per block (D >= 441), split only inside the module's read
     {

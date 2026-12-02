@@ -43,7 +43,7 @@
 // Budget 40k A9 cycles per block (tests/bench/fx/vpitch.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/vpitch_kernels.h"
 
@@ -117,8 +117,8 @@ private:
     template <bool Vec> void onFin(Chain<Vec>& c, float t) noexcept;
 
     double fs_ = 44100.0;
-    float v_[base::kKnobs] = {19.0f / 24.0f, 0.5f, 0.0f, 0.5f, 0.35f, 0.5f}; // stored knob fractions (the catalogue defaults)
-    float applied_[base::kKnobs] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+    float v_[core::kKnobs] = {19.0f / 24.0f, 0.5f, 0.0f, 0.5f, 0.35f, 0.5f}; // stored knob fractions (the catalogue defaults)
+    float applied_[core::kKnobs] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
 
     // control
     float ratio_ = 1.0f, inst_ = 0.0f, clockDetune_ = 0.0f;
@@ -154,8 +154,8 @@ private:
     Chain<false> scalar_;
     Chain<true> vector_; // the state of processVector() / process()
 
-    alignas(16) float xL_[base::kBlockFrames]{}, xR_[base::kBlockFrames]{};   // S1/S2 work
-    alignas(16) float dL_[base::kBlockFrames]{}, dR_[base::kBlockFrames]{};   // S3 D/A output
-    alignas(16) float fbL_[base::kBlockFrames]{}, fbR_[base::kBlockFrames]{}; // S4 output = next block's feedback
+    alignas(16) float xL_[core::kBlockFrames]{}, xR_[core::kBlockFrames]{};   // S1/S2 work
+    alignas(16) float dL_[core::kBlockFrames]{}, dR_[core::kBlockFrames]{};   // S3 D/A output
+    alignas(16) float fbL_[core::kBlockFrames]{}, fbR_[core::kBlockFrames]{}; // S4 output = next block's feedback
 };
 } // namespace fx

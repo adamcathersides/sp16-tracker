@@ -12,19 +12,19 @@ namespace app
 {
 namespace
 {
-base::Scope scopeOf(const params::ParamSpec& p, std::uint16_t gui) noexcept
+core::Scope scopeOf(const params::ParamSpec& p, std::uint16_t gui) noexcept
 {
-    const base::SceneIndex scene {(gui >> 4) & (base::kScenes - 1)};
+    const core::SceneIndex scene {(gui >> 4) & (core::kScenes - 1)};
     switch (p.scope)
     {
     case params::ParamScope::Project:
-        return base::Scope::project();
+        return core::Scope::project();
     case params::ParamScope::Scene:
-        return base::Scope::ofScene(scene);
+        return core::Scope::ofScene(scene);
     case params::ParamScope::Track:
         break;
     }
-    return base::Scope::ofTrack(scene, base::TrackIndex {gui & (base::kTracks - 1)});
+    return core::Scope::ofTrack(scene, core::TrackIndex {gui & (core::kTracks - 1)});
 }
 } // namespace
 
@@ -66,14 +66,14 @@ bool ModelParamSource::lockOf(std::string_view key, std::uint16_t scope, int ste
     const auto* p = params::find(key);
     if (p == nullptr)
         return fallback_ != nullptr && fallback_->lockOf(key, scope, step, value);
-    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
+    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > core::kStepsPerPattern)
         return false;
     const auto s = scopeOf(*p, scope);
     if (! s.isTrack())
         return false;
     const auto& pat = bus_.project()
                           .scenes[static_cast<std::size_t>(s.scene.value())]
-                          .patterns[static_cast<std::size_t>(*pattern_ & (base::kPatterns - 1))];
+                          .patterns[static_cast<std::size_t>(*pattern_ & (core::kPatterns - 1))];
     const auto* l = pat.lock(step - 1, s.track.value(), *p->lockSlot);
     if (l == nullptr)
         return false;
@@ -90,12 +90,12 @@ void ModelParamSource::setLock(std::string_view key, std::uint16_t scope, int st
             fallback_->setLock(key, scope, step, value);
         return;
     }
-    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > base::kStepsPerPattern)
+    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > core::kStepsPerPattern)
         return;
     const auto s = scopeOf(*p, scope);
     if (! s.isTrack())
         return;
-    edit::StepAt at {s.scene, base::PatternIndex {*pattern_ & (base::kPatterns - 1)}, s.track, step - 1};
+    edit::StepAt at {s.scene, core::PatternIndex {*pattern_ & (core::kPatterns - 1)}, s.track, step - 1};
     edit::SetStepLock::Lock lock;
     lock.value = p->clamp(static_cast<double>(value));
     bus_.execute(std::make_unique<edit::SetStepLock>(at, *p->lockSlot, lock));

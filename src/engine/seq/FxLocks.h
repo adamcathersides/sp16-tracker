@@ -19,7 +19,7 @@ namespace engine::seq
 {
 inline constexpr int kFxLockFirst = static_cast<int>(model::LockSlot::Fx1P1);
 inline constexpr int kFxLocksPerUnit = static_cast<int>(model::LockSlot::Fx2P1) - kFxLockFirst;
-static_assert(kFxLocksPerUnit == base::kKnobs && static_cast<int>(model::LockSlot::Fx2P6) == kFxLockFirst + 2 * kFxLocksPerUnit - 1,
+static_assert(kFxLocksPerUnit == core::kKnobs && static_cast<int>(model::LockSlot::Fx2P6) == kFxLockFirst + 2 * kFxLocksPerUnit - 1,
               "one lock slot per FX knob, FX1 then FX2");
 
 inline bool appliesFxLocks(const notes::NoteEvent& e) noexcept

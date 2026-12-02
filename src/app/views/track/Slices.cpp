@@ -28,7 +28,7 @@ struct SlicesPart
     {
         return sh.project()
             .scenes[static_cast<std::size_t>(sh.scene())]
-            .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))]
+            .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
             .slices;
     }
     std::int64_t frames(int track) const noexcept
@@ -66,7 +66,7 @@ struct SlicesPart
 
     bool move(const gui::UiCommand& c, bool fine)
     {
-        const int t = c.a & (base::kTracks - 1);
+        const int t = c.a & (core::kTracks - 1);
         return domain::slice::movePoint(sh.bus(), sh.scene(), t, c.b, c.c, frames(t), fine ? nullptr : sh.buffer(t));
     }
 };
@@ -77,23 +77,23 @@ void registerSlices(UiRouter& r, Shared& sh)
     auto part = std::make_shared<SlicesPart>(sh);
     r.addView("slices", [part] { return static_cast<const void*>(part->fill()); });
     r.addCommand("slice.add", [part](const gui::UiCommand& c) {
-        const int t = c.a & (base::kTracks - 1);
+        const int t = c.a & (core::kTracks - 1);
         const auto n = part->frames(t);
         const auto at = domain::slice::addFrame(part->settings(t), c.b, c.c, n);
         return domain::slice::addPoint(part->sh.bus(), part->sh.scene(), t, at, n);
     });
     r.addCommand("slice.delete", [part](const gui::UiCommand& c) {
-        const int t = c.a & (base::kTracks - 1);
+        const int t = c.a & (core::kTracks - 1);
         return domain::slice::deletePoint(part->sh.bus(), part->sh.scene(), t, c.b, part->frames(t));
     });
     r.addCommand("slice.move", [part](const gui::UiCommand& c) { return part->move(c, false); });
     r.addCommand("slice.moveFine", [part](const gui::UiCommand& c) { return part->move(c, true); });
     r.addCommand("slice.area", [part](const gui::UiCommand& c) {
-        const int t = c.a & (base::kTracks - 1);
+        const int t = c.a & (core::kTracks - 1);
         return domain::slice::setArea(part->sh.bus(), part->sh.scene(), t, c.b, part->frames(t));
     });
     r.addCommand("slice.setCount", [part](const gui::UiCommand& c) {
-        return domain::slice::setCount(part->sh.bus(), part->sh.scene(), c.a & (base::kTracks - 1), c.b);
+        return domain::slice::setCount(part->sh.bus(), part->sh.scene(), c.a & (core::kTracks - 1), c.b);
     });
 }
 } // namespace app::track

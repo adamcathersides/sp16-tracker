@@ -39,7 +39,7 @@ struct InstrumentProfile
     int bankCount = 128;                            // BANK LSB choices (AS-1: 10)
     int programCount = 128;                         // PROGRAM choices (AS-1: 99)
     std::array<CcDefault, 4> cc1 {};                // CC1 P3–6 (P1 / P2 are pitch bend and aftertouch)
-    std::array<CcDefault, base::kKnobs> cc2 {};     // CC2 P1–6
+    std::array<CcDefault, core::kKnobs> cc2 {};     // CC2 P1–6
     std::span<const CcName> ccNames {};             // the CC picker
 };
 

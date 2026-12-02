@@ -41,7 +41,7 @@
 #include "gui/widgets/Button.h"
 #include "gui/widgets/SceneKey.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <array>
@@ -60,7 +60,7 @@ namespace
 namespace tk = ::gui::tokens;
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
-constexpr int kLastScene = base::kScenes - 1, kLastPattern = base::kPatterns - 1;
+constexpr int kLastScene = core::kScenes - 1, kLastPattern = core::kPatterns - 1;
 constexpr int kStepsPerBar = 16; // lint-ok: steps per bar (4 beats of 4 steps), not a track count
 constexpr int kNameColumn = 4, kColourColumn = 5; // strip columns of NAME / COLOR on the PATTERN tab
 
@@ -366,14 +366,14 @@ public:
             if (mem.tab == 0)
             {
                 if (level_ == 0)
-                    focusScene_ = std::clamp(focusScene_ + e.value, 1, base::kScenes);
+                    focusScene_ = std::clamp(focusScene_ + e.value, 1, core::kScenes);
                 else
-                    focusPattern_ = std::clamp(focusPattern_ + e.value, 1, base::kPatterns);
+                    focusPattern_ = std::clamp(focusPattern_ + e.value, 1, core::kPatterns);
                 return true;
             }
             if (mem.tab == 2)
             {
-                focusScene_ = std::clamp(focusScene_ + e.value, 1, base::kScenes);
+                focusScene_ = std::clamp(focusScene_ + e.value, 1, core::kScenes);
                 return true;
             }
             if (mem.tab == 1) // the rotary moves the selection's start bar (a tap on the ruler too)
@@ -459,7 +459,7 @@ private:
     bool trackHasTriggers(int scene0, int pattern0, int track0) const
     {
         const auto* pt = patternOf(scene0, pattern0);
-        return pt != nullptr && pt->triggers[static_cast<std::size_t>(track0 & (base::kTracks - 1))] != 0;
+        return pt != nullptr && pt->triggers[static_cast<std::size_t>(track0 & (core::kTracks - 1))] != 0;
     }
     std::string_view sceneName(int scene0) const
     {
@@ -511,7 +511,7 @@ private:
         if (shell_->values().spec(id) != nullptr)
             shell_->values().set(id, 0, v);
     }
-    static int at(int scene0, int pattern0) noexcept { return scene0 * base::kPatterns + pattern0; }
+    static int at(int scene0, int pattern0) noexcept { return scene0 * core::kPatterns + pattern0; }
     int seqScene() const { return static_cast<int>(std::lround(param("sceneManager.seq.scene"))); }     // 0-based
     int seqPattern() const { return static_cast<int>(std::lround(param("sceneManager.seq.pattern"))); } // 0-based
     bool seqAll() const { return std::lround(param("sceneManager.seq.trackMode")) != 0; }
@@ -748,7 +748,7 @@ private:
                 const int scene = focusScene_ - 1;
                 char line[64];
                 std::snprintf(line, sizeof line, "Delete scene %d and its %d patterns?", focusScene_,
-                              base::kPatterns);
+                              core::kPatterns);
                 confirm("DELETE SCENE", line, "DELETE",
                         [this, scene]
                         {
@@ -915,7 +915,7 @@ private:
             else if (contains(kSlot5, x, y))
                 file();
             for (int row = 0; row < 2; ++row)
-                for (int n = 1; n <= base::kScenes; ++n)
+                for (int n = 1; n <= core::kScenes; ++n)
                     if (contains(patternKey(row, n), x, y))
                     {
                         const bool focusedNow = level_ == row && (row == 0 ? focusScene_ : focusPattern_) == n;
@@ -934,9 +934,9 @@ private:
         {
             if (y >= 180 && y < 208 && x >= kGx && x < kGx + 960)
                 seqStartBar_ = static_cast<int>((x - kGx) / 240); // a tap on a ruler bar moves the start (our choice)
-            else if (y >= kRowY0 - 16 && y < kRowY0 + base::kTracks * kRowH && x >= kGx && x < kGx + 960)
+            else if (y >= kRowY0 - 16 && y < kRowY0 + core::kTracks * kRowH && x >= kGx && x < kGx + 960)
                 draggingSelection_ = true; // a drag on the overview moves the selection's start bar (‹ › handle)
-            else if (x >= 232 && x < 264 && y >= kRowY0 && y < kRowY0 + base::kTracks * kRowH)
+            else if (x >= 232 && x < 264 && y >= kRowY0 && y < kRowY0 + core::kTracks * kRowH)
                 setParam("sceneManager.seq.track", std::floor((y - kRowY0) / kRowH));
             return true;
         }
@@ -945,13 +945,13 @@ private:
             mem.includeSequence = ! mem.includeSequence;
             return true;
         }
-        for (int n = 1; n <= base::kScenes; ++n)
+        for (int n = 1; n <= core::kScenes; ++n)
             if (contains(trackTabScene(n), x, y))
             {
                 focusScene_ = n;
                 return true;
             }
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
             if (contains(trackCell(t), x, y))
             {
                 chosenTrack_ = chosenTrack_ == t ? 0 : t;
@@ -1010,11 +1010,11 @@ private:
     {
         const auto& p = ctx.palette;
         caption(dl, ctx, 224, 168, 1040, "SCENE");
-        for (int n = 1; n <= base::kScenes; ++n)
+        for (int n = 1; n <= core::kScenes; ++n)
             SceneKey::draw(dl, ctx, patternKey(0, n), sceneKeyModel(n, ctx.nowMs, false));
         line_.format("PATTERN \xC2\xB7 SCENE %02d", focusScene_);
         caption(dl, ctx, 224, 304, 1040, line_.view());
-        for (int n = 1; n <= base::kPatterns; ++n)
+        for (int n = 1; n <= core::kPatterns; ++n)
             SceneKey::draw(dl, ctx, patternKey(1, n), patternKeyModel(n, ctx.nowMs));
         // Focus info (UID-608).
         const auto name = sceneName(focusScene_ - 1);
@@ -1069,8 +1069,8 @@ private:
         const auto* pat = patternOf(scene, pattern);
         if (pat == nullptr)
             return;
-        const int len = std::min(pat->length, base::kStepsPerPattern);
-        for (int t = 0; t < base::kTracks; ++t)
+        const int len = std::min(pat->length, core::kStepsPerPattern);
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const bool loop = state_->tracks[static_cast<std::size_t>(t)].loopGlyph == "\xE2\x9F\xB2";
             const float ry = kRowY0 + static_cast<float>(t) * kRowH;
@@ -1125,7 +1125,7 @@ private:
             }
         }
         dl.fill({kGx + 960 - 1, 212, 2, 288}, p.borderStrong);
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
         {
             const float ry = kRowY0 + static_cast<float>(t - 1) * kRowH;
             const bool has = state_->tracks[static_cast<std::size_t>(t - 1)].hasContent;
@@ -1143,7 +1143,7 @@ private:
         const auto [start, len] = seqSelection();
         const float sx = kGx + 240 * static_cast<float>(start), sw = 240 * static_cast<float>(len);
         const float sy = seqAll() ? kRowY0 : kRowY0 + static_cast<float>(seqTrack()) * kRowH;
-        const float sh = seqAll() ? base::kTracks * kRowH : kRowH;
+        const float sh = seqAll() ? core::kTracks * kRowH : kRowH;
         dl.stroke({sx - 1, sy - 1, sw + 2, sh + 2}, p.accent, 2, 3);
         dl.fill({sx + sw - 30, sy - 14, 30, 12}, p.accent, 3);
         dl.text(sx + sw - 15, sy - 8, Align::Centre, TextStyleId::Caption, p.onAccent, "\xE2\x80\xB9 \xE2\x80\xBA");
@@ -1153,10 +1153,10 @@ private:
     void trackContent()
     {
         trackMask_ = 0;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             bool has = focusScene_ == state_->scene && state_->tracks[static_cast<std::size_t>(t)].hasContent;
-            for (int pt = 0; pt < base::kPatterns && ! has; ++pt)
+            for (int pt = 0; pt < core::kPatterns && ! has; ++pt)
                 has = trackHasTriggers(focusScene_ - 1, pt, t);
             if (has)
                 trackMask_ = static_cast<std::uint16_t>(trackMask_ | 1u << t);
@@ -1169,10 +1169,10 @@ private:
     {
         const auto& p = ctx.palette;
         caption(dl, ctx, 224, 312, 504, "SCENE");
-        for (int n = 1; n <= base::kScenes; ++n)
+        for (int n = 1; n <= core::kScenes; ++n)
             SceneKey::draw(dl, ctx, trackTabScene(n), sceneKeyModel(n, ctx.nowMs, true));
         caption(dl, ctx, 744, 168, 520, "TRACK");
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
         {
             const auto r = trackCell(t);
             const bool has = trackHasContent(t - 1);

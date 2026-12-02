@@ -6,7 +6,7 @@
 #pragma once
 
 #include "base/Compiler.h"
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdarg>
@@ -78,7 +78,7 @@ struct UiState
     float masterDb[2] = {-120.0f, -120.0f}, masterPeakDb[2] = {-120.0f, -120.0f};
     double masterPeakAtMs[2] = {0, 0};
     float masterGain = 1.0f;
-    std::array<TrackSummary, base::kTracks> tracks{};
+    std::array<TrackSummary, core::kTracks> tracks{};
     bool dark = true;          // UID-051 (SET preference), default dark
     bool reduceMotion = false; // UID-066
     // The SCENE | PATTERN context item is greyed (UI-206): set by the body each frame while switching is
@@ -96,14 +96,14 @@ struct UiState
     // The pattern step (1–64) the held step key locks: its step in the shown bar; 0 = none held.
     int heldPatternStep() const noexcept
     {
-        return stepHeld > 0 ? (shownBar & 3) * (base::kStepsPerPattern / 4) + stepHeld : 0;
+        return stepHeld > 0 ? (shownBar & 3) * (core::kStepsPerPattern / 4) + stepHeld : 0;
     }
-    const TrackSummary& selected() const noexcept { return tracks[static_cast<std::size_t>((selectedTrack - 1) & (base::kTracks - 1))]; }
+    const TrackSummary& selected() const noexcept { return tracks[static_cast<std::size_t>((selectedTrack - 1) & (core::kTracks - 1))]; }
     // engine::ParamChange scope of a track parameter of the selected track in the current scene.
     std::uint16_t trackScope(int track1Based = 0) const noexcept
     {
         const int t = track1Based > 0 ? track1Based : selectedTrack;
-        return static_cast<std::uint16_t>(((scene - 1) & (base::kScenes - 1)) << 4 | ((t - 1) & (base::kTracks - 1)));
+        return static_cast<std::uint16_t>(((scene - 1) & (core::kScenes - 1)) << 4 | ((t - 1) & (core::kTracks - 1)));
     }
 };
 } // namespace gui

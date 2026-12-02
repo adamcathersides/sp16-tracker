@@ -190,7 +190,7 @@ void turnEverything(Rig& rig, plugin::clap::RemoteControls& rc)
     for (int page = 0; page < rc.pageCount(); ++page)
     {
         REQUIRE(rc.selectPage(page));
-        for (int knob = 0; knob < base::kKnobs; ++knob)
+        for (int knob = 0; knob < core::kKnobs; ++knob)
         {
             rc.turn(knob, false, 3, rig.now);
             rig.run(2);

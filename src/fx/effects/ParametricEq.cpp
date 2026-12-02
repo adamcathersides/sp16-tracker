@@ -1,6 +1,6 @@
 // 2-band EQ — see ParametricEq.h. Every routine names the reference routine (research docs/effects/parametric-eq.md
 // "1.60 code map") and mirrors tools/fx/peq.py line for line.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/ParametricEq.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -100,7 +100,7 @@ void ParametricEq::clear() noexcept
     }
     for (int i = 0; i < 8; ++i)
     {
-        p_[i].init(i >= base::kKnobs, kCtorValues[i]);
+        p_[i].init(i >= core::kKnobs, kCtorValues[i]);
         userSet_[i] = false;
     }
     pristine_ = true;
@@ -115,7 +115,7 @@ void ParametricEq::armQuirks() noexcept // see MultiModeFilter::armQuirks (FX-05
         auto& p = p_[i];
         if (! userSet_[i])
         {
-            const float v = trap ? kCtorValues[i] : (i < base::kKnobs ? kDefaults[i] : static_cast<float>(kTypeDefaults[i - base::kKnobs]));
+            const float v = trap ? kCtorValues[i] : (i < core::kKnobs ? kDefaults[i] : static_cast<float>(kTypeDefaults[i - core::kKnobs]));
             p.curF = v;
             p.curI = static_cast<int>(v);
         }
@@ -134,7 +134,7 @@ void ParametricEq::setQuirkProfile(std::uint32_t mask) noexcept
 
 void ParametricEq::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     p_[index].set(value01);
     userSet_[index] = true;
@@ -408,8 +408,8 @@ template <bool Vec> void ParametricEq::run(float* l, float* r) noexcept
 {
     pristine_ = false;
     applyParams();
-    runBand<Vec>(bands_[0], l, r, base::kBlockFrames);
-    runBand<Vec>(bands_[1], l, r, base::kBlockFrames);
+    runBand<Vec>(bands_[0], l, r, core::kBlockFrames);
+    runBand<Vec>(bands_[1], l, r, core::kBlockFrames);
 }
 
 void ParametricEq::process(float* left, float* right, const ProcessContext&) noexcept

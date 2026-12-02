@@ -10,7 +10,7 @@
 //   CommandGroup  many commands as one undo step (a recording pass, a multi-cell edit)
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "edit/Command.h"
 #include "edit/DeepSize.h"
 #include "model/Project.h"
@@ -35,15 +35,15 @@ class SetParam final : public Command
 {
 public:
     // `value` in the parameter's unit; apply() clamps it (params::set).
-    SetParam(params::ParamId id, base::Scope scope, double value, Coalesce coalesce = Coalesce::Yes) noexcept
+    SetParam(params::ParamId id, core::Scope scope, double value, Coalesce coalesce = Coalesce::Yes) noexcept
         : Command(CommandKind::SetParam), id_(id), scope_(scope), value_(value), coalesce_(coalesce)
     {
     }
     // A value in the model's own unit, written as is (what an inverse holds).
-    static std::unique_ptr<SetParam> raw(params::ParamId id, base::Scope scope, double modelValue, Coalesce coalesce);
+    static std::unique_ptr<SetParam> raw(params::ParamId id, core::Scope scope, double modelValue, Coalesce coalesce);
 
     params::ParamId id() const noexcept { return id_; }
-    base::Scope scope() const noexcept { return scope_; }
+    core::Scope scope() const noexcept { return scope_; }
     double value() const noexcept { return value_; }
     bool isRaw() const noexcept { return raw_; }
 
@@ -56,7 +56,7 @@ public:
 
 private:
     params::ParamId id_;
-    base::Scope scope_;
+    core::Scope scope_;
     double value_;
     Coalesce coalesce_;
     bool raw_ = false;
@@ -65,9 +65,9 @@ private:
 // Where a step lives.
 struct StepAt
 {
-    base::SceneIndex scene {};
-    base::PatternIndex pattern {};
-    base::TrackIndex track {};
+    core::SceneIndex scene {};
+    core::PatternIndex pattern {};
+    core::TrackIndex track {};
     int step = 0; // 0 … kStepsPerPattern − 1
     friend bool operator== (const StepAt&, const StepAt&) = default;
     bool valid() const noexcept;
@@ -130,9 +130,9 @@ struct ExchangeSlot
     StructuralChange where;
 };
 
-ExchangeSlot<model::Scene> sceneSlot(base::SceneIndex scene) noexcept;
-ExchangeSlot<model::Track> trackSlot(base::SceneIndex scene, base::TrackIndex track) noexcept;
-ExchangeSlot<model::Pattern> patternSlot(base::SceneIndex scene, base::PatternIndex pattern) noexcept;
+ExchangeSlot<model::Scene> sceneSlot(core::SceneIndex scene) noexcept;
+ExchangeSlot<model::Track> trackSlot(core::SceneIndex scene, core::TrackIndex track) noexcept;
+ExchangeSlot<model::Pattern> patternSlot(core::SceneIndex scene, core::PatternIndex pattern) noexcept;
 ExchangeSlot<model::Arrangement> arrangementSlot() noexcept;
 
 template <typename T>

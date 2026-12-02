@@ -49,7 +49,7 @@ const InstrumentProfile kAs1 {
     {{{70, 64}, {71, 127}, {78, 64}, {79, 127}}}, {{{47, 64}, {54, 64}, {50, 0}, {51, 0}, {52, 0}, {53, 0}}},
     kAs1Names};
 
-static_assert(engine::midi_rt::kAs1Tx.maxNotes == 1 && engine::midi_rt::kGenericTx.maxNotes == base::kMidiNotesPerStep);
+static_assert(engine::midi_rt::kAs1Tx.maxNotes == 1 && engine::midi_rt::kGenericTx.maxNotes == core::kMidiNotesPerStep);
 } // namespace
 
 const InstrumentProfile& genericMidi() noexcept { return kGeneric; }

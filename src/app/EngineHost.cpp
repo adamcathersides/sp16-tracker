@@ -26,11 +26,11 @@ EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, Chann
     // The unit: LINE IN L/R, then the analog filter's return L/R (model/InputCodes.h kInReturnL/R).
     inputs_ = std::clamp(inputChannels, 0, unit ? model::input::kInReturnR + 1 : model::input::kInLineR + 1);
     engine::EngineConfig config;
-    config.sampleRate = base::kEngineRate;
-    if (std::abs(rate - base::kEngineRate) > 0.5)
+    config.sampleRate = core::kEngineRate;
+    if (std::abs(rate - core::kEngineRate) > 0.5)
         APP_LOG_WARN("engine", "the device runs at %.0f Hz, the engine at %.0f Hz: pitch and tempo are off until the "
                                "device rate converter exists",
-                     rate, base::kEngineRate);
+                     rate, core::kEngineRate);
     config.topology.outputs = 0;
     for (int k = 0; k < pairs_; ++k)
         config.topology.outputs |= engine::bit(kPairs[k]);

@@ -29,8 +29,8 @@ public:
     void setFeel(const PadFeel& feel) noexcept;
     PadFeel feel() const noexcept;
 
-    void padHit(base::PadIndex pad, int velocity, std::int64_t timeNs) noexcept override;
-    void padRelease(base::PadIndex pad, std::int64_t timeNs) noexcept override;
+    void padHit(int pad, int velocity, std::int64_t timeNs) noexcept override;
+    void padRelease(int pad, std::int64_t timeNs) noexcept override;
 
     std::uint64_t hits() const noexcept { return hits_.load(std::memory_order_relaxed); }
     std::uint64_t dropped() const noexcept { return dropped_.load(std::memory_order_relaxed); }

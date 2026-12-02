@@ -32,7 +32,7 @@
 #include "gui/widgets/Progress.h"
 #include "gui/widgets/Segmented.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,7 +69,7 @@ constexpr const char* kTrackLabels[] = {"TRACK 1",  "TRACK 2",  "TRACK 3",  "TRA
                                         "TRACK 7",  "TRACK 8",  "TRACK 9",  "TRACK 10", "TRACK 11", "TRACK 12",
                                         "TRACK 13", "TRACK 14", "TRACK 15", "TRACK 16"};
 // Focus order (project.md "Interactions"): the tracks in pad order, then MIX, then the right column, then RENDER.
-constexpr int kFocusCount = base::kTracks + 4 + 3 + 1, kFocusMix = base::kTracks, kFocusMode = 20, kFocusRemainder = 21,
+constexpr int kFocusCount = core::kTracks + 4 + 3 + 1, kFocusMix = core::kTracks, kFocusMode = 20, kFocusRemainder = 21,
               kFocusDestination = 22, kFocusRender = 23;
 constexpr int trackAtFocus(int f) noexcept // focus 0–15 → track 1–16 in pad order
 {
@@ -119,7 +119,7 @@ public:
             ledToggle(dl, ctx, mixToggle(i), mix[i][0], mix[i][1], (mem.mix >> i & 1u) != 0,
                       (kMixEnabled >> i & 1u) == 0, focus == kFocusMix + i);
         caption(dl, ctx, 32, 300, 744, "INDIVIDUAL TRACKS", p.surface1);
-        for (int f = 0; f < base::kTracks; ++f)
+        for (int f = 0; f < core::kTracks; ++f)
         {
             const int t = trackAtFocus(f);
             ledToggle(dl, ctx, trackToggle(t), kTrackLabels[t - 1], {}, (mem.tracks >> (t - 1) & 1u) != 0, empty(t),
@@ -177,7 +177,7 @@ public:
         if (! touch::isTouch(e) || e.value != touch::kDown)
             return false;
         const float x = touch::x(e), y = touch::y(e);
-        for (int f = 0; f < base::kTracks; ++f)
+        for (int f = 0; f < core::kTracks; ++f)
             if (contains(trackToggle(trackAtFocus(f)), x, y))
             {
                 activate(f, -1);
@@ -276,7 +276,7 @@ private:
         int n = 0;
         for (int i = 0; i < 4; ++i)
             n += (mem.mix >> i & 1u) != 0 && (kMixEnabled >> i & 1u) != 0 ? 1 : 0;
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
             n += (mem.tracks >> (t - 1) & 1u) != 0 && ! empty(t) ? 1 : 0;
         return n;
     }
@@ -286,7 +286,7 @@ private:
         if (shell_ == nullptr)
             return 0;
         int n = 0;
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
             n += empty(t) && trackMode(*shell_, t) == 0 ? 1 : 0;
         return n;
     }
@@ -294,7 +294,7 @@ private:
     {
         auto& mem = memory();
         mem.focus = f;
-        if (f < base::kTracks)
+        if (f < core::kTracks)
         {
             const int t = trackAtFocus(f);
             if (! empty(t))
@@ -340,13 +340,13 @@ private:
         RenderRequest req;
         req.mix = (mem.mix & kMixEnabled & 1u) != 0;
         req.arrangement = mem.mode == 1;
-        for (int t = 1; t <= base::kTracks; ++t)
+        for (int t = 1; t <= core::kTracks; ++t)
             if ((mem.tracks >> (t - 1) & 1u) != 0 && ! empty(t))
                 req.tracks |= 1u << (t - 1);
         req.repeats = kRepeats[repeatIndex()];
         req.destination = mem.destination;
-        req.scene = (shell_->state().scene - 1) & (base::kScenes - 1);
-        req.pattern = (shell_->state().pattern - 1) & (base::kPatterns - 1);
+        req.scene = (shell_->state().scene - 1) & (core::kScenes - 1);
+        req.pattern = (shell_->state().pattern - 1) & (core::kPatterns - 1);
         if (! host->start(req))
         {
             toast(host->status().error.empty() ? std::string("Render refused") : host->status().error);

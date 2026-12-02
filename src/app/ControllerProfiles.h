@@ -16,7 +16,7 @@
 // key, MMC transport, user profile files. Message thread.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "hal/Controls.h"
 #include "midi/PortManager.h"
 
@@ -97,8 +97,8 @@ private:
     const Profile* profile_ = nullptr;
     std::vector<Binding> learned_;
     std::array<std::uint8_t, 128> velocity_ = velocityTable({});
-    std::array<std::int8_t, base::kPads> trim_ {};
-    std::array<bool, base::kPads> padDown_ {};
+    std::array<std::int8_t, core::kPads> trim_ {};
+    std::array<bool, core::kPads> padDown_ {};
     std::array<int, hal::kControlCount> last_ {}; // absolute sources: the last value (+1, 0 = none yet)
     std::array<int, hal::kControlCount> level_ {}; // relative sources on Absolute controls: the accumulated value
     int stripPosition_ = 64;

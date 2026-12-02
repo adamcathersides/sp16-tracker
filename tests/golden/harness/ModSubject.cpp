@@ -48,7 +48,7 @@ public:
             return "fx.mod needs 2 inputs and 2 outputs (L, R)";
         const double fs = p["fs"].isNull() ? c.sampleRate : static_cast<double>(p["fs"]);
         effect_ = d->create();
-        effect_->prepare(fs, base::kBlockFrames);
+        effect_->prepare(fs, core::kBlockFrames);
         if (! p["parity_maths"].isNull() && static_cast<bool>(p["parity_maths"]))
             effect_->setOption(kParityMathsOption, 1);
         shell_.prepare(*effect_, d->shell, fs, SlotKind::Insert, copyL_, copyR_);
@@ -132,8 +132,8 @@ public:
                 break;
             }
         }
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         shell_.process(out[0], out[1], ctx_);
     }
 
@@ -142,8 +142,8 @@ private:
     FxShell shell_;
     ProcessContext ctx_{};
     std::vector<Event> events_;
-    alignas(16) float copyL_[base::kBlockFrames]{};
-    alignas(16) float copyR_[base::kBlockFrames]{};
+    alignas(16) float copyL_[core::kBlockFrames]{};
+    alignas(16) float copyR_[core::kBlockFrames]{};
 };
 } // namespace
 

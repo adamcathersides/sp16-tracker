@@ -1,6 +1,6 @@
 #include "domain/PluginState.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "domain/ModelSlots.h"
 #include "edit/Command.h"
 #include "edit/CommandBus.h"
@@ -29,7 +29,7 @@ public:
     void collectChanges(edit::ChangeSet& c) const override
     {
         c.add(edit::StructuralChange{
-            edit::Structure::Track, base::Scope::ofTrack(base::SceneIndex{scene_}, base::TrackIndex{track_}), {}});
+            edit::Structure::Track, core::Scope::ofTrack(core::SceneIndex{scene_}, core::TrackIndex{track_}), {}});
     }
     std::size_t sizeBytes() const override { return sizeof(*this) + id_.capacity(); }
 
@@ -41,7 +41,7 @@ private:
 
 bool recordPluginState(edit::CommandBus& bus, int scene, int track, const std::string& stateId)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks)
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks)
         return false;
     if (bus.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin.state ==
         stateId)
@@ -53,7 +53,7 @@ bool recordPluginState(edit::CommandBus& bus, int scene, int track, const std::s
 
 bool setTrackPlugin(edit::CommandBus& bus, int scene, int track, const std::string& id, const std::string& name)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks)
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks)
         return false;
     const auto& now =
         bus.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;
@@ -72,7 +72,7 @@ bool setTrackPlugin(edit::CommandBus& bus, int scene, int track, const std::stri
 bool setTrackPreset(edit::CommandBus& bus, int scene, int track, const std::string& stateId,
                     const std::string& presetRef, std::string_view label, const model::PresetMark* mark)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks)
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks)
         return false;
     const auto& now =
         bus.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;
@@ -93,7 +93,7 @@ bool setTrackPreset(edit::CommandBus& bus, int scene, int track, const std::stri
 bool setTrackPresetMark(edit::CommandBus& bus, int scene, int track, const model::PresetMark& mark,
                         std::string_view label)
 {
-    if (scene < 0 || scene >= base::kScenes || track < 0 || track >= base::kTracks)
+    if (scene < 0 || scene >= core::kScenes || track < 0 || track >= core::kTracks)
         return false;
     const auto& now =
         bus.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].plugin;

@@ -11,7 +11,7 @@
 // rebuilds the cache from the ring once. No allocation after construction.
 #pragma once
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Widget.h"
 
@@ -25,12 +25,12 @@ namespace gui
 // the CaptureHub status and the engine's playhead).
 struct LiveSamplingFeed
 {
-    const base::capture::CaptureRing* ring = nullptr; // null = no ring yet (empty view)
+    const core::capture::CaptureRing* ring = nullptr; // null = no ring yet (empty view)
     double sampleRate = 44100;
     double bpm = 120;       // the transport tempo (bar = 4 beats)
     double ppq = 0;         // transport position in quarter notes at the ring's head
     bool playing = false;   // stopped: the view is frozen, the chip reads STARTS WITH PLAY
-    int state = 0;          // base::capture::LiveState
+    int state = 0;          // core::capture::LiveState
     std::int64_t takeStart = -1, takeLength = 0; // ring frames of the take window (Recording … Looping)
     float bars = 1;         // the record length (live.length) in bars
     std::uint32_t colour = 0; // the target track's colour

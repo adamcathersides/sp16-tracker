@@ -39,7 +39,7 @@ using screens::trackParam;
 
 int track0(const ScreenHost& h) noexcept
 {
-    return (const_cast<ScreenHost&>(h).state().selectedTrack - 1) & (base::kTracks - 1);
+    return (const_cast<ScreenHost&>(h).state().selectedTrack - 1) & (core::kTracks - 1);
 }
 
 // ---- lists over a catalogue enum (the spec's argument = the key; the shell binds the choice to it)
@@ -170,9 +170,9 @@ std::string_view targetGroup(int id) noexcept
     if (id < 0)
         return {};
     const int fx1 = static_cast<int>(params::ParamId::Fx1P1), fx2 = static_cast<int>(params::ParamId::Fx2P1);
-    if (id >= fx1 && id < fx1 + base::kKnobs)
+    if (id >= fx1 && id < fx1 + core::kKnobs)
         return "FX1";
-    if (id >= fx2 && id < fx2 + base::kKnobs)
+    if (id >= fx2 && id < fx2 + core::kKnobs)
         return "FX2";
     return params::spec(static_cast<params::ParamId>(id)).group;
 }
@@ -297,7 +297,7 @@ std::unique_ptr<PopupWidget> makeSamplingDiscard(const PopupSpec&, ScreenHost& h
     m.lines = {"Discard the recording?"};
     m.buttons = {{"CANCEL", ButtonStyle::Plain}, {"DISCARD", ButtonStyle::Destructive}, {"SAVE\xE2\x80\xA6", ButtonStyle::Primary}};
     m.defaultButton = 0;
-    const int t = track0(h), scene = (h.state().scene - 1) & (base::kScenes - 1);
+    const int t = track0(h), scene = (h.state().scene - 1) & (core::kScenes - 1);
     m.onResult = [&h, t, scene](int button)
     {
         if (button == 1)
@@ -310,7 +310,7 @@ std::unique_ptr<PopupWidget> makeSamplingDiscard(const PopupSpec&, ScreenHost& h
 // ---- SAMPLING/EDIT: the EDIT list (UID-781) and SAVE SELECTION (UID-780, SMP-009) over the selected track.
 int scene0(const ScreenHost& h) noexcept
 {
-    return (const_cast<ScreenHost&>(h).state().scene - 1) & (base::kScenes - 1);
+    return (const_cast<ScreenHost&>(h).state().scene - 1) & (core::kScenes - 1);
 }
 
 std::unique_ptr<PopupWidget> makeSaveSelection(const PopupSpec& s, ScreenHost& h)

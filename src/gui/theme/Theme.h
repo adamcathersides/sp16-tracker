@@ -4,7 +4,7 @@
 // UID-017); the choice reaches every widget through UiContext::palette. Ported from v1 ui/theme/Theme.h.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "gui/ThemeTokens.h"
 #include "gui/render/DrawList.h"
 
@@ -32,7 +32,7 @@ inline const tk::TextStyle& textStyle(TextStyleId id) noexcept
 inline std::uint32_t trackColour(int track1Based, bool dim = false) noexcept
 {
     const int i = track1Based - 1;
-    const auto& t = tk::track[i >= 0 && i < base::kTracks ? i : ((i % base::kTracks) + base::kTracks) % base::kTracks];
+    const auto& t = tk::track[i >= 0 && i < core::kTracks ? i : ((i % core::kTracks) + core::kTracks) % core::kTracks];
     return dim ? t.dim : t.base;
 }
 
@@ -40,13 +40,13 @@ inline std::uint32_t trackColour(int track1Based, bool dim = false) noexcept
 // in hue and wash out to near-white on the LEDs, so tracks 1–6 looked alike. A lamp in track colour n (base or dim)
 // shows LED colour n instead: fully saturated, hand-spaced for RGB LEDs (green is the brightest die), in the track
 // colours' order (red → orange → yellow → green → cyan → blue → violet → pink). Any other colour passes unchanged.
-inline constexpr std::uint32_t kLedColours[base::kTracks] = {0xFF0000, 0xFF3000, 0xFF7000, 0xFFC000, 0x80FF00, 0x00FF00,
+inline constexpr std::uint32_t kLedColours[core::kTracks] = {0xFF0000, 0xFF3000, 0xFF7000, 0xFFC000, 0x80FF00, 0x00FF00,
                                                   0x00FF50, 0x00FFB0, 0x00C0FF, 0x0070FF, 0x0000FF, 0x5000FF,
                                                   0xA000FF, 0xFF00FF, 0xFF0080, 0xFF80A0};
 inline std::uint32_t ledColour(std::uint32_t rgb) noexcept
 {
     rgb &= 0x00FFFFFFu;
-    for (int k = 0; k < base::kTracks; ++k)
+    for (int k = 0; k < core::kTracks; ++k)
         if (rgb == (tk::track[k].base & 0x00FFFFFFu) || rgb == (tk::track[k].dim & 0x00FFFFFFu))
             return kLedColours[k];
     return rgb;

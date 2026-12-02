@@ -1,7 +1,7 @@
 // Distortion — see Distortion.h. Float32 steps are single C++ float operations (never fused), libm (exp, pow) only in
 // the setters (parameter changes), never per sample. Addresses are the reference's (research docs/effects/
 // distortion.md "1.60 code map"); the bit patterns are the kernel's literals (tools/fx/distortion.py).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Distortion.h"
 
 #include "base/simd/F32x2.h"
@@ -180,7 +180,7 @@ void Distortion::apply(int k, float v) noexcept // slot 14 0x1164d8
 
 void Distortion::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     apply(index, value01);
     stored_[index] = value01;
@@ -189,13 +189,13 @@ void Distortion::setParam(int index, float value01) noexcept
 void Distortion::setOption(int which, int value) noexcept
 {
     if (which == kClearState && value != 0)
-        prepare(fs_, base::kBlockFrames);
+        prepare(fs_, core::kBlockFrames);
 }
 
 void Distortion::reset() noexcept // slot 27 0x115b0c: kernel slot 2 re-init, then slot 14 for i = 0…5
 {
     initKernel((quirks_ & kDistQuirkFixed44k) != 0 ? 44100 : static_cast<int>(fs_));
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         apply(k, stored_[k]);
 }
 
@@ -215,7 +215,7 @@ float Distortion::shape(float y, float drive, float blend) noexcept
 void Distortion::highPass(float* l, float* r) noexcept
 {
     APP_FX_NOFUSE
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     const float a = hp_.a, b = hp_.b;
     if (! scalar_) // L/R lanes (base::simd), bit-equal
     {
@@ -247,7 +247,7 @@ void Distortion::highPass(float* l, float* r) noexcept
 void Distortion::lowPass(OnePole& f, float* l, float* r) noexcept
 {
     APP_FX_NOFUSE
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     const float a = f.a, b = f.b;
     if (! scalar_) // L/R lanes (base::simd), bit-equal
     {
@@ -277,7 +277,7 @@ void Distortion::lowPass(OnePole& f, float* l, float* r) noexcept
 void Distortion::autoGainStage(float* l, float* r) noexcept // FX-1021, scalar and branchy
 {
     APP_FX_NOFUSE
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     float g = g_;
     int hold = hold_;
     const float hi = hi_, lo = lo_, inc = inc_, dec = dec_;
@@ -327,7 +327,7 @@ void Distortion::autoGainStage(float* l, float* r) noexcept // FX-1021, scalar a
 void Distortion::clipStage(float* x) noexcept
 {
     APP_FX_NOFUSE
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     const float d = drive_, bl = blend_;
     if (! scalar_) // four lanes (base::simd), bit-equal to shape()
     {

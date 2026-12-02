@@ -128,7 +128,7 @@ TEST_CASE("Frame area: RENDER AUDIO TO TRACK")
     {
         samples.workers().drain();
         samples.frame();
-        loaded = samples.tracks().current(base::SceneIndex {0}, base::TrackIndex {1}) != nullptr;
+        loaded = samples.tracks().current(core::SceneIndex {0}, core::TrackIndex {1}) != nullptr;
     }
     CHECK(loaded);
     REQUIRE(bus.undo());

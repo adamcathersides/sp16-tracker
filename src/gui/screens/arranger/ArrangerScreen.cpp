@@ -47,7 +47,7 @@ constexpr double kFollowAfterMs = 4000; // UID-583
 constexpr int kRailPlay = 0, kRailCopy = 1, kRailPaste = 2, kRailDelete = 3;
 constexpr int kMaxRepeats = 99;
 constexpr std::size_t kCells = std::size(kColumns), kBpmCell = kCells - 1; // the BPM column is the last
-constexpr int kLast = base::kTracks - 1; // scene / pattern indices 0–15
+constexpr int kLast = core::kTracks - 1; // scene / pattern indices 0–15
 enum Field : int
 {
     Scene = 0,

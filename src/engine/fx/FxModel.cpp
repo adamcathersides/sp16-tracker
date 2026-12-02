@@ -83,7 +83,7 @@ FxSlotSettings settingsOf(const model::EffectSlot& slot, ::fx::SlotKind kind,
     if (type < 0)
         return out;
     out.type = static_cast<std::int8_t>(type);
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         out.params[k] = clamp01(slot.params[static_cast<std::size_t>(k)]);
     const auto& d = *types[static_cast<std::size_t>(type)];
     // PLUGIN: the hosted effect's own bypass (latency-aligned) and the slot kind, not the processor's bypass.
@@ -124,13 +124,13 @@ FxSlotSettings settingsOf(const model::EffectSlot& slot, ::fx::SlotKind kind,
 FxSlotState sceneState(const model::Project& p, int scene, const FxSlotBank& bank, std::uint32_t quirkMask) noexcept
 {
     FxSlotState st;
-    const int s = scene >= 0 && scene < base::kScenes ? scene : 0;
+    const int s = scene >= 0 && scene < core::kScenes ? scene : 0;
     const auto& sc = p.scenes[static_cast<std::size_t>(s)];
     st.scene = static_cast<std::uint8_t>(s);
     st.fxMode = static_cast<std::uint8_t>(sc.routing.fxMode);
     st.quirkMask = quirkMask;
     const auto ins = bank.types(::fx::SlotKind::Insert);
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         for (int u = 0; u < kInsertUnits; ++u)
             st.slot[static_cast<std::size_t>(insertSlot(t, u))] =
                 settingsOf(sc.tracks[static_cast<std::size_t>(t)].insertFx[static_cast<std::size_t>(u)],

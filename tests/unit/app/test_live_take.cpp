@@ -24,7 +24,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-namespace cap = base::capture;
+namespace cap = core::capture;
 
 namespace
 {

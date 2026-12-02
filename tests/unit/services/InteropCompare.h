@@ -50,8 +50,8 @@ inline std::string patternDiff(const model::Pattern& a, const model::Pattern& b)
 {
     if (a.length != b.length || a.trackMutes != b.trackMutes || a.trackSolos != b.trackSolos)
         return "length / mutes / solos";
-    for (int t = 0; t < base::kTracks; ++t)
-        for (int s = 0; s < base::kStepsPerPattern; ++s)
+    for (int t = 0; t < core::kTracks; ++t)
+        for (int s = 0; s < core::kStepsPerPattern; ++s)
             if (! (a.cells[t][s] == b.cells[t][s]))
                 return "cell track " + std::to_string(t + 1) + " step " + std::to_string(s + 1) + ": trig " +
                        std::to_string(static_cast<int>(a.cells[t][s].trig)) + "/" +

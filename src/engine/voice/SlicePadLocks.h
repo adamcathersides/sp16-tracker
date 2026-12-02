@@ -11,7 +11,7 @@
 // Real-time: fixed arrays, no allocation.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/notes/NoteEvent.h"
 #include "engine/voice/SliceMap.h"
 #include "model/Enums.h"
@@ -27,8 +27,8 @@ public:
     static constexpr int kPerBlock = 64; // ≥ NoteRouter::kMaxLiveEvents
     static constexpr int kSlots = model::kLockSlotCount;
 
-    void setMap(int track, const SliceMap* map) noexcept { maps_[static_cast<std::size_t>(track & (base::kTracks - 1))] = map; }
-    const SliceMap* map(int track) const noexcept { return maps_[static_cast<std::size_t>(track & (base::kTracks - 1))]; }
+    void setMap(int track, const SliceMap* map) noexcept { maps_[static_cast<std::size_t>(track & (core::kTracks - 1))] = map; }
+    const SliceMap* map(int track) const noexcept { return maps_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
 
     // The slice pad `pad` (0 = bottom-left) plays on `track`: kPads·windowOffset + pad of the installed table, or the
     // pad itself on the default grid; −1 = the grid has no such slice (the hit is silent).
@@ -36,7 +36,7 @@ public:
     {
         const SliceMap* m = map(track);
         if (m == nullptr)
-            return pad >= 0 && pad < base::kPads ? pad : -1;
+            return pad >= 0 && pad < core::kPads ? pad : -1;
         return m->sliceForPad(pad, m->windowOffset());
     }
     // A LockSet with only the slice-number slot set (change Revert); null when this block's bank is full.
@@ -63,7 +63,7 @@ private:
         notes::LockSet set;
         std::array<float, kSlots> values;
     };
-    std::array<const SliceMap*, base::kTracks> maps_ {};
+    std::array<const SliceMap*, core::kTracks> maps_ {};
     Entry bank_[2][kPerBlock]; // written before read
     int bankIndex_ = 0, used_ = 0;
 };

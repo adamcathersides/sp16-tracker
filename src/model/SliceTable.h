@@ -7,7 +7,7 @@
 // Pad → region is O(1): slice = 16·window + pad (pad 0 = bottom-left), region = [points[s], points[s + 1]).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -43,9 +43,9 @@ struct SliceTable
     // Pad 0–15 → slice 16·windowOffset + pad, −1 when the grid has no such slice.
     constexpr int sliceForPad(int pad, int windowOffset) const noexcept
     {
-        if (pad < 0 || pad >= base::kPads || windowOffset < 0)
+        if (pad < 0 || pad >= core::kPads || windowOffset < 0)
             return -1;
-        const int s = windowOffset * base::kPads + pad;
+        const int s = windowOffset * core::kPads + pad;
         return s < slices ? s : -1;
     }
     // GRID SNAP (SLC-011, PLY-004): the slice point nearest to `frame` (ties: the earlier one); `frame` itself

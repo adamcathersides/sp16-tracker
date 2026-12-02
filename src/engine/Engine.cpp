@@ -16,7 +16,7 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
       fxScenes_(*fxScenesStore_)
 {
     b_ = std::make_unique<BlockBuffers>();                    // rt-ok: constructor
-    inputTap_ = std::make_unique<base::capture::CaptureRing>(); // rt-ok: constructor
+    inputTap_ = std::make_unique<core::capture::CaptureRing>(); // rt-ok: constructor
     inputTap_->allocate(kInputTapFrames);                       // rt-ok: constructor (no memory: no tap, never a reading)
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
@@ -38,7 +38,7 @@ Engine::~Engine()
 void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (allocates)
 {
     config_ = config;
-    const double fs = config.sampleRate > 0.0 ? config.sampleRate : base::kEngineRate;
+    const double fs = config.sampleRate > 0.0 ? config.sampleRate : core::kEngineRate;
     config_.sampleRate = fs;
     transport_.prepare(fs);
     preview_.prepare(fs);
@@ -87,7 +87,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
 void Engine::installScene(const scene::SceneImage& im) noexcept
 {
     const int s = im.scene & (kScenes - 1);
-    const base::Scope sceneScope = base::Scope::ofScene(base::SceneIndex {s});
+    const core::Scope sceneScope = core::Scope::ofScene(core::SceneIndex {s});
     for (int t = 0; t < kTracks; ++t)
     {
         const auto& tr = im.tracks[static_cast<std::size_t>(t)];
@@ -109,7 +109,7 @@ void Engine::installScene(const scene::SceneImage& im) noexcept
         perf_.setRetrig(s, t, tr.retrig.count, tr.retrig.speedIndex);
         sequencer_.setGateSteps(s, t, tr.gateSteps);
         sequencer_.setTrackOffset(s, t, tr.offset24);
-        const base::Scope ts = base::Scope::ofTrack(base::SceneIndex {s}, base::TrackIndex {t});
+        const core::Scope ts = core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t});
         outputs_.set(mix::RoutingParam::OutAssign, ts, tr.outAssign);
         outputs_.set(mix::RoutingParam::ThruBypass, ts, tr.thruBypass ? 1.0f : 0.0f);
         playback_.at(s, t) = tr.playback;
@@ -194,7 +194,7 @@ void Engine::setFxType(int s, int slot, int type) noexcept
         for (auto& v : st.params)
             v = 0.0f;
         if (type >= 0)
-            for (int k = 0; k < base::kKnobs; ++k)
+            for (int k = 0; k < core::kKnobs; ++k)
                 st.params[k] = fx_.stored(slot, type, k); // the bank's stored values of that type (FX-006)
     }
     if (s == currentScene())
@@ -213,7 +213,7 @@ void Engine::setFxBypass(int s, int slot, bool on) noexcept
 
 void Engine::setFxKnob(int s, int slot, int type, int k, float v01) noexcept
 {
-    if (! validFxSlot(slot) || k < 0 || k >= base::kKnobs)
+    if (! validFxSlot(slot) || k < 0 || k >= core::kKnobs)
         return;
     s &= kScenes - 1;
     auto& st = fxScenes_[static_cast<std::size_t>(s)].slot[static_cast<std::size_t>(slot)];

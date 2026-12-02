@@ -1,6 +1,7 @@
 // Lamp rules (ported from v1 io/controllers/LampRules.cpp). See LampRules.h.
 #include "surface/LampRules.h"
 
+#include "core/Limits.h"
 #include "hal/Input.h"
 
 #include <algorithm>
@@ -224,7 +225,7 @@ void slotStepLamps(std::span<const SlotState, 16> slots, std::span<const std::ui
 
 void lengthModeLamps(int bars, LampFrame& f) noexcept
 {
-    for (int i = 1; i <= base::kPads; ++i)
+    for (int i = 1; i <= core::kPads; ++i)
         f[hal::step(i)] = on(lampcolour::white);
     for (int i = 0; i < 4; ++i)
         f[kBarKeys[i]] = lit(i < bars, lampcolour::blue);

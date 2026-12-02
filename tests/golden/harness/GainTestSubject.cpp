@@ -17,7 +17,7 @@ public:
     {
         if (c.inputNames.size() != 2 || c.outputNames.size() != 2)
             return "fx.gain_test needs 2 inputs and 2 outputs (L, R)";
-        effect_.prepare(c.sampleRate, base::kBlockFrames);
+        effect_.prepare(c.sampleRate, core::kBlockFrames);
         ctx_ = fx::ProcessContext{c.sampleRate, 120.0, false, 0u, {}, 0};
         ctx_.triggerOffset.fill(-1);
         events_.clear();
@@ -40,8 +40,8 @@ public:
         for (const auto& e : events_)
             if (e.block == block)
                 effect_.setParam(0, e.value01);
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         effect_.process(out[0], out[1], ctx_);
     }
 

@@ -7,7 +7,7 @@
 // as colours) or lands elsewhere (the MIDI track's CC / program values go to midi_rt, P8), or the scope does not fit.
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "params/Params.h"
 
 namespace engine
@@ -17,7 +17,7 @@ class Engine;
 
 namespace engine::bridge
 {
-bool applyParam(Engine& engine, params::ParamId id, base::Scope scope, float value) noexcept;
+bool applyParam(Engine& engine, params::ParamId id, core::Scope scope, float value) noexcept;
 // The LFO destination of a track (a ParamId as int, −1 = none).
-bool applyLfoDestination(Engine& engine, base::Scope scope, int dest) noexcept;
+bool applyLfoDestination(Engine& engine, core::Scope scope, int dest) noexcept;
 } // namespace engine::bridge

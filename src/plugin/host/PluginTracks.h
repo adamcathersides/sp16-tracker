@@ -11,7 +11,7 @@
 #include "plugin/clap/Instance.h"
 #include "plugin/host/PluginRef.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/Result.h"
 
 #include <array>
@@ -133,7 +133,7 @@ private:
     double sampleRate_;
     clap::HostInfo info_;
     int current_ = 0, queued_ = -1;
-    std::array<std::array<Slot, base::kTracks>, base::kScenes> slots_ {};
+    std::array<std::array<Slot, core::kTracks>, core::kScenes> slots_ {};
     std::string lastError_;
 };
 } // namespace plugin::host

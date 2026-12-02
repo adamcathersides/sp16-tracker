@@ -35,7 +35,7 @@ app::Document::Config config(const fs::path& dir, bool resume = true)
 
 void setTempo(app::Document& d, double bpm)
 {
-    d.bus().execute(std::make_unique<edit::SetParam>(ParamId::ProjectTempo, base::Scope::project(), bpm));
+    d.bus().execute(std::make_unique<edit::SetParam>(ParamId::ProjectTempo, core::Scope::project(), bpm));
 }
 
 double tempo(app::Document& d) { return d.bus().project().settings.tempo; }

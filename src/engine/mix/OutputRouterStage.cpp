@@ -42,7 +42,7 @@ void OutputRouterStage::prepare(double sampleRate) noexcept
     outputs_ = {};
 }
 
-bool OutputRouterStage::set(RoutingParam p, base::Scope scope, float value) noexcept
+bool OutputRouterStage::set(RoutingParam p, core::Scope scope, float value) noexcept
 {
     // Scene parameters need a scene; track parameters a scene and a track; project parameters ignore the scope.
     const bool sceneOk = scope.scene.valid();

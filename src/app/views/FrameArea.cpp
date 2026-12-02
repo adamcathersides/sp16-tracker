@@ -157,7 +157,7 @@ private:
     int scene() const
     {
         const auto* st = c_.state();
-        return st != nullptr ? (st->scene - 1) & (base::kScenes - 1) : c_.bus->project().settings.currentScene;
+        return st != nullptr ? (st->scene - 1) & (core::kScenes - 1) : c_.bus->project().settings.currentScene;
     }
     AppContext& c_;
     std::map<std::string, float, std::less<>> memory_;
@@ -174,7 +174,7 @@ struct FrameState
     gui::screens::ArrangerView arranger;
 
     sc::Clipboard clip;
-    std::array<gui::screens::SceneSlot, base::kScenes> slots {};
+    std::array<gui::screens::SceneSlot, core::kScenes> slots {};
     gui::screens::SceneManagerView sceneManager;
     std::uint64_t cachedState = ~0ull;
     const model::Project* cachedProject = nullptr;
@@ -196,7 +196,7 @@ struct FrameState
     std::pair<int, int> current() const
     {
         if (const auto* st = ctx.state())
-            return {(st->scene - 1) & (base::kScenes - 1), (st->pattern - 1) & (base::kPatterns - 1)};
+            return {(st->scene - 1) & (core::kScenes - 1), (st->pattern - 1) & (core::kPatterns - 1)};
         return {project().settings.currentScene, project().settings.currentPattern};
     }
     bool playing() const { return ctx.engine != nullptr && ctx.engine->feed().playing; }
@@ -204,8 +204,8 @@ struct FrameState
     // ---- scene / pattern switch
     bool queue(int scene, int pattern)
     {
-        scene &= base::kScenes - 1;
-        pattern &= base::kPatterns - 1;
+        scene &= core::kScenes - 1;
+        pattern &= core::kPatterns - 1;
         if (ctx.engine != nullptr)
         {
             SwitchMsg m;
@@ -255,8 +255,8 @@ struct FrameState
         const auto& s = project().settings;
         SwitchMsg m;
         m.op = SwitchOp::Request;
-        m.scene = static_cast<std::uint8_t>(s.currentScene & (base::kScenes - 1));
-        m.pattern = static_cast<std::uint8_t>(s.currentPattern & (base::kPatterns - 1));
+        m.scene = static_cast<std::uint8_t>(s.currentScene & (core::kScenes - 1));
+        m.pattern = static_cast<std::uint8_t>(s.currentPattern & (core::kPatterns - 1));
         if (ctx.engine->bridge().post(m))
         {
             requestedScene = m.scene;
@@ -274,8 +274,8 @@ struct FrameState
         {
             const auto& s = p.arrangement.sections[at(r)];
             auto& row = arrangerRows[at(r)];
-            row.scene = s.scene & (base::kScenes - 1);
-            row.pattern = s.pattern & (base::kPatterns - 1);
+            row.scene = s.scene & (core::kScenes - 1);
+            row.pattern = s.pattern & (core::kPatterns - 1);
             row.repeats = s.repeats;
             row.bpm = s.bpm ? static_cast<float>(*s.bpm) : 0.0f;
             row.length16 = arr::length16(p, s);
@@ -305,23 +305,23 @@ struct FrameState
             cachedState = state;
             cachedProject = &p;
             ++sceneManager.revision;
-            for (int s = 0; s < base::kScenes; ++s)
+            for (int s = 0; s < core::kScenes; ++s)
             {
                 const auto& scene = p.scenes[at(s)];
                 auto& slot = slots[at(s)];
                 slot.name = scene.name;
                 slot.hasContent = sc::hasContent(p, s);
-                for (int pat = 0; pat < base::kPatterns; ++pat)
+                for (int pat = 0; pat < core::kPatterns; ++pat)
                 {
                     const auto& src = scene.patterns[at(pat)];
                     auto& dst = slot.patterns[at(pat)];
                     dst.length = src.length;
                     dst.hasContent = false;
-                    for (int t = 0; t < base::kTracks; ++t)
+                    for (int t = 0; t < core::kTracks; ++t)
                     {
                         std::uint64_t bits = 0;
                         const auto& cells = src.cells[at(t)];
-                        for (int st = 0; st < base::kStepsPerPattern; ++st)
+                        for (int st = 0; st < core::kStepsPerPattern; ++st)
                             if (cells[at(st)].trig == model::Trig::Full || cells[at(st)].trig == model::Trig::Half)
                                 bits |= std::uint64_t {1} << st;
                         dst.triggers[at(t)] = bits;
@@ -429,8 +429,8 @@ void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
             st->opened_(c);
     });
 
-    const auto sceneOf = [](int at) { return (at / base::kPatterns) & (base::kScenes - 1); };
-    const auto patternOf = [](int at) { return at & (base::kPatterns - 1); };
+    const auto sceneOf = [](int at) { return (at / core::kPatterns) & (core::kScenes - 1); };
+    const auto patternOf = [](int at) { return at & (core::kPatterns - 1); };
     r.addCommand("scene.queue", [s](const UiCommand& c) { return s->queue(c.a, c.b); });
     r.addCommand("scene.copy", [s](const UiCommand& c) { return s->clip.copyScene(s->project(), c.a); });
     r.addCommand("scene.paste", [s](const UiCommand& c) { return s->run(s->clip.pasteScene(s->project(), c.a)); });
@@ -480,7 +480,7 @@ void registerMixerAndTransport(UiRouter& r, const std::shared_ptr<FrameState>& s
         const auto unit = domain::frame::recordQuantizeUnit(c.a);
         if (s->project().settings.padQuantize != unit)
             s->ctx.bus->execute(std::make_unique<edit::SetParam>(params::ParamId::ProjectPadQuantize,
-                                                                 base::Scope::project(), static_cast<double>(unit)));
+                                                                 core::Scope::project(), static_cast<double>(unit)));
         return true;
     });
     r.addCommand("transport.metronome", [s](const UiCommand& c) {

@@ -28,7 +28,7 @@ struct TransportCmd
 
 struct BlockContext
 {
-    double sampleRate = base::kEngineRate;
+    double sampleRate = core::kEngineRate;
     int frames = kBlockFrames;               // always kBlockFrames
     double ppqStart = 0.0, ppqEnd = 0.0;     // [p0, p1) of this block; equal while stopped or paused
     double bpm = 120.0;                      // the effective tempo (nudge and sync applied)

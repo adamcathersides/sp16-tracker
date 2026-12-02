@@ -158,8 +158,8 @@ private:
     struct SlotParams
     {
         std::vector<float> stored;         // [type][kKnobs]
-        float effective[base::kKnobs]{};   // of the pending type
-        float amount[base::kKnobs]{};      // LFO
+        float effective[core::kKnobs]{};   // of the pending type
+        float amount[core::kKnobs]{};      // LFO
         std::uint8_t lockMask = 0, modMask = 0;
         std::int8_t modType = -1;
     };
@@ -178,7 +178,7 @@ private:
     };
 
     std::array<std::unique_ptr<::fx::FxProcessor>, kFxSlots> slots_{};
-    std::array<Hook, base::kTracks + 2> hooks_{};
+    std::array<Hook, core::kTracks + 2> hooks_{};
     ::fx::ProcessContext ctx_{44100.0, 120.0, false, 0u, {}, 0};
     std::array<SlotParams, kFxSlots> state_{};
     std::array<::fx::HostedEffect*, kFxSlots> plugins_{};

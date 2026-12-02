@@ -77,9 +77,9 @@ public:
     RectF bounds() const noexcept override { return {224, L::contentTop, 1040, L::contentH}; }
 
     // --- state ---------------------------------------------------------------------------------------------------------
-    int scene() const noexcept { return (host_->state().scene - 1) & (base::kTracks - 1); }
-    int track() const noexcept { return (host_->state().selectedTrack - 1) & (base::kTracks - 1); }
-    const base::capture::CaptureHub* hub() const noexcept
+    int scene() const noexcept { return (host_->state().scene - 1) & (core::kTracks - 1); }
+    int track() const noexcept { return (host_->state().selectedTrack - 1) & (core::kTracks - 1); }
+    const core::capture::CaptureHub* hub() const noexcept
     {
         const auto* v = settings_.view();
         return v != nullptr ? v->hub : nullptr;
@@ -387,7 +387,7 @@ private:
         if ((st != RecState::Standby && st != RecState::Recording) ||
             s.takeScene.load(std::memory_order_relaxed) != scene())
             return -1;
-        return s.takeTrack.load(std::memory_order_relaxed) & (base::kTracks - 1);
+        return s.takeTrack.load(std::memory_order_relaxed) & (core::kTracks - 1);
     }
     // A pad hit (PLAY / TRACK pad mode; the pad controller already selected its track). SHIFT + pad only selects.
     bool padHit(int pad)
@@ -420,7 +420,7 @@ private:
     }
 
     // The editor span of a take: REC LENGTH bars at the take's tempo, else 4 s doubling as the take grows.
-    static double spanFrames(const base::capture::CaptureHub& hb, std::int64_t elapsed) noexcept
+    static double spanFrames(const core::capture::CaptureHub& hb, std::int64_t elapsed) noexcept
     {
         const auto& s = hb.status;
         const int bars = s.takeBars.load(std::memory_order_relaxed);

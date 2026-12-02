@@ -36,7 +36,7 @@ constexpr int kSettleBlocks = 16; // the project's messages (≤ 512 a block) an
 
 double tempoOf(const model::Project& p, int scene) noexcept
 {
-    const auto& s = p.scenes[at(scene & (base::kScenes - 1))];
+    const auto& s = p.scenes[at(scene & (core::kScenes - 1))];
     return s.bpm && *s.bpm >= arrangement::kMinBpm ? *s.bpm : p.settings.tempo;
 }
 
@@ -49,17 +49,17 @@ std::int64_t framesOf(double sixteenths, double bpm, double rate) noexcept
 std::unique_ptr<model::Project> prepared(const model::Project& source, const Job& job)
 {
     auto p = std::make_unique<model::Project>(source);
-    const int s = job.scene & (base::kScenes - 1);
+    const int s = job.scene & (core::kScenes - 1);
     p->settings.currentScene = s;
-    p->settings.currentPattern = job.pattern & (base::kPatterns - 1);
+    p->settings.currentPattern = job.pattern & (core::kPatterns - 1);
     p->settings.playArrangement = job.source == Source::Arrangement;
     if (job.source != Source::Arrangement)
         p->settings.tempo = tempoOf(source, s); // the scene's BPM from the first block on
     if (job.source == Source::Track)
     {
         auto& scene = p->scenes[at(s)];
-        const int keep = job.track & (base::kTracks - 1);
-        for (int t = 0; t < base::kTracks; ++t)
+        const int keep = job.track & (core::kTracks - 1);
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto& tr = scene.tracks[at(t)];
             tr.solo = false;
@@ -68,7 +68,7 @@ std::unique_ptr<model::Project> prepared(const model::Project& source, const Job
                 tr.send.amount = 0; // no send FX on a direct output
         }
         for (auto& pat : scene.patterns)
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
             {
                 pat.trackSolos[at(t)] = false;
                 pat.trackMutes[at(t)] = t != keep;
@@ -99,10 +99,10 @@ void tag(std::vector<std::byte>& b, const char (&t)[5])
 std::uint32_t scenesOf(const model::Project& p, const Job& job) noexcept
 {
     if (job.source != Source::Arrangement)
-        return 1u << (job.scene & (base::kScenes - 1));
+        return 1u << (job.scene & (core::kScenes - 1));
     std::uint32_t m = 0;
     for (const auto& row : p.arrangement.sections)
-        m |= 1u << (row.scene & (base::kScenes - 1));
+        m |= 1u << (row.scene & (core::kScenes - 1));
     return m;
 }
 
@@ -195,11 +195,11 @@ OfflineRender::OfflineRender(const model::Project& project, const Job& job, cons
     {
         eb::SwitchMsg m;
         m.op = eb::SwitchOp::Request;
-        m.scene = static_cast<std::uint8_t>(job.scene & (base::kScenes - 1));
-        m.pattern = static_cast<std::uint8_t>(job.pattern & (base::kPatterns - 1));
+        m.scene = static_cast<std::uint8_t>(job.scene & (core::kScenes - 1));
+        m.pattern = static_cast<std::uint8_t>(job.pattern & (core::kPatterns - 1));
         r.bridge->post(m);
         const auto& pat = p.scenes[at(m.scene)].patterns[at(m.pattern)];
-        out_.sixteenths = static_cast<double>(std::max(job.repeats, 1)) * std::clamp(pat.length, 1, base::kStepsPerPattern);
+        out_.sixteenths = static_cast<double>(std::max(job.repeats, 1)) * std::clamp(pat.length, 1, core::kStepsPerPattern);
         nominal_ = framesOf(out_.sixteenths, p.settings.tempo, out_.sampleRate);
     }
 }
@@ -212,7 +212,7 @@ void OfflineRender::hostPlugins(const Plugins& with)
     const auto& p = *r.project;
     if (with.registry != nullptr)
         r.plugins = std::make_unique<plugin::host::OfflinePlugins>(*with.registry, *r.bridge, r.engine->sampleRate());
-    const int keep = job_.source == Source::Track ? (job_.track & (base::kTracks - 1)) : -1; // a stem: its track only
+    const int keep = job_.source == Source::Track ? (job_.track & (core::kTracks - 1)) : -1; // a stem: its track only
     // A slot's state: a state that cannot be read leaves the plug-in its defaults, as the live host does.
     const auto stateOf = [&](const plugin::host::PluginRef& ref, const std::string& where) {
         std::vector<std::byte> bytes;
@@ -242,11 +242,11 @@ void OfflineRender::hostPlugins(const Plugins& with)
         APP_LOG_WARN("render", "%s: rendered as missing", out_.missing.back().c_str());
     };
     const std::uint32_t scenes = scenesOf(p, job_);
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         if (((scenes >> s) & 1u) == 0)
             continue;
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const auto& tr = p.scenes[at(s)].tracks[at(t)];
             if (tr.type != model::TrackType::Plugin || tr.plugin.id.empty() || (keep >= 0 && t != keep))
@@ -506,7 +506,7 @@ public:
     }
     void collectChanges(edit::ChangeSet& c) const override
     {
-        c.add(edit::StructuralChange {edit::Structure::Sample, base::Scope::project(), {}});
+        c.add(edit::StructuralChange {edit::Structure::Sample, core::Scope::project(), {}});
     }
     std::size_t sizeBytes() const override
     {
@@ -524,9 +524,9 @@ private:
 std::vector<int> freeTracks(const model::Project& p, int scene)
 {
     std::vector<int> out;
-    if (scene < 0 || scene >= base::kScenes)
+    if (scene < 0 || scene >= core::kScenes)
         return out;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto& tr = p.scenes[at(scene)].tracks[at(t)];
         if (tr.type == model::TrackType::Sample && tr.playback.sample.empty())
@@ -552,7 +552,7 @@ std::unique_ptr<edit::Command> placeOnTracks(const model::Project& p, int scene,
         const int t = free[i];
         auto next = std::make_unique<model::Track>(p.scenes[at(scene)].tracks[at(t)]);
         next->playback.sample = refs[i].id;
-        g->add(edit::makeExchange("RENDER TO TRACK", edit::trackSlot(base::SceneIndex {scene}, base::TrackIndex {t}),
+        g->add(edit::makeExchange("RENDER TO TRACK", edit::trackSlot(core::SceneIndex {scene}, core::TrackIndex {t}),
                                   std::move(next)));
     }
     return g;

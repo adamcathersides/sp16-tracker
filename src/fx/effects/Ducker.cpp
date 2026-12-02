@@ -1,7 +1,7 @@
 // Ducker — see Ducker.h. Line for line the MIT model tools/fx/ducker.py (research pinned commit 8901c97); F(x) there =
 // a float32 rounding here (float + − × ÷ of two floats equal the model's double operation rounded once; its double
 // steps — the curve pow and the target sum — are written out in double).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Effects.h"
 #include "fx/effects/Ducker.h"
 
@@ -101,7 +101,7 @@ void Ducker::reset() noexcept // slot 27: run the parameter update only (FX-1261
 
 void Ducker::setParam(int index, float value01) noexcept
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         p_[index].cur = value01;
 }
 
@@ -113,7 +113,7 @@ void Ducker::setOption(int which, int value) noexcept
         syncCur_ = value != 0 ? 1 : 0; // ToggleParameter
         break;
     case kOptSource:
-        source_ = value < 0 ? 0 : (value > base::kTracks - 1 ? base::kTracks - 1 : value); // FX-1282: clamped
+        source_ = value < 0 ? 0 : (value > core::kTracks - 1 ? core::kTracks - 1 : value); // FX-1282: clamped
         break;
     case kOptFollowMidi:
         followMidi_ = value != 0;
@@ -415,7 +415,7 @@ void Ducker::retriggerPhase() noexcept // the release → attack re-entry (FX-12
 
 bool Ducker::computeTrace() noexcept // slot 25 0xf6ef4 after the update
 {
-    int n = base::kBlockFrames, pos = 0;
+    int n = core::kBlockFrames, pos = 0;
     bool touched = false;
     while (n > 0)
     {
@@ -423,7 +423,7 @@ bool Ducker::computeTrace() noexcept // slot 25 0xf6ef4 after the update
         {
             if (! touched)
             {
-                for (int i = 0; i < base::kBlockFrames; ++i)
+                for (int i = 0; i < core::kBlockFrames; ++i)
                     gbuf_[i] = 1.0f;
                 touched = true;
             }
@@ -441,7 +441,7 @@ bool Ducker::computeTrace() noexcept // slot 25 0xf6ef4 after the update
             {
                 if (! touched)
                 {
-                    for (int i = 0; i < base::kBlockFrames; ++i)
+                    for (int i = 0; i < core::kBlockFrames; ++i)
                         gbuf_[i] = 1.0f;
                     touched = true;
                 }
@@ -489,8 +489,8 @@ template <bool Vec> void Ducker::run(float* left, float* right, float bpm, bool 
         return; // FX-1260: an idle Ducker passes its input unchanged
     if (! computeTrace())
         return;
-    dsp::vec::mulv(left, gbuf_, base::kBlockFrames);
-    dsp::vec::mulv(right, gbuf_, base::kBlockFrames);
+    dsp::vec::mulv(left, gbuf_, core::kBlockFrames);
+    dsp::vec::mulv(right, gbuf_, core::kBlockFrames);
 }
 
 void Ducker::processScalar(float* left, float* right, float bpm, bool trigger, int offset) noexcept
@@ -513,7 +513,7 @@ void Ducker::process(float* left, float* right, const ProcessContext& ctx) noexc
     if (trigger && ((ctx.midiTrackMask >> s) & 1u) != 0 && ! followMidi_)
         trigger = false;
     int offset = trigger ? ctx.triggerOffset[static_cast<std::size_t>(s)] : 0;
-    offset = offset < 0 ? 0 : (offset > base::kBlockFrames - 1 ? base::kBlockFrames - 1 : offset);
+    offset = offset < 0 ? 0 : (offset > core::kBlockFrames - 1 ? core::kBlockFrames - 1 : offset);
     const float bpm = static_cast<float>(ctx.bpm);
     run<true>(left, right, bpm, trigger, offset);
 }

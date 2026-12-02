@@ -1,6 +1,6 @@
 // Multi-mode filter — see MultiModeFilter.h. Every routine names the reference routine (research
 // docs/effects/multimode-filter.md "1.60 code map") and mirrors tools/fx/mmf.py line for line.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/MultiModeFilter.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -87,7 +87,7 @@ void MultiModeFilter::clear() noexcept
     {
         Stage& s = st_[k];
         s.kind = k;
-        s.count = k < 3 ? 1 : (k < base::kKnobs ? 2 : 0);
+        s.count = k < 3 ? 1 : (k < core::kKnobs ? 2 : 0);
         s.type = static_cast<dsp::filt::Kind>(k % 3);
         s.nyq = static_cast<float>(static_cast<int>(fsr / 2.0));
         s.fc = (s.nyq + 5.0f) * 0.5f;
@@ -113,7 +113,7 @@ void MultiModeFilter::clear() noexcept
     gain_.init(dsp::filt::gateSamples(fs_), 1.0f);
     for (int i = 0; i < 8; ++i)
     {
-        p_[i].init(i >= base::kKnobs, kCtorValues[i]);
+        p_[i].init(i >= core::kKnobs, kCtorValues[i]);
         userSet_[i] = false;
     }
     pristine_ = true;
@@ -131,7 +131,7 @@ void MultiModeFilter::armQuirks() noexcept
         auto& p = p_[i];
         if (! userSet_[i])
         {
-            const float v = trap ? kCtorValues[i] : (i < base::kKnobs ? kDefaults[i] : (i == base::kKnobs ? 0.0f : 1.0f));
+            const float v = trap ? kCtorValues[i] : (i < core::kKnobs ? kDefaults[i] : (i == core::kKnobs ? 0.0f : 1.0f));
             p.curF = v;
             p.curI = static_cast<int>(v);
         }
@@ -150,7 +150,7 @@ void MultiModeFilter::setQuirkProfile(std::uint32_t mask) noexcept
 
 void MultiModeFilter::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     p_[index].set(value01);
     userSet_[index] = true;
@@ -160,8 +160,8 @@ void MultiModeFilter::setOption(int which, int value) noexcept
 {
     if (which == kOptType)
     {
-        p_[base::kKnobs].setChoice(refTypeOf(value));
-        userSet_[base::kKnobs] = true;
+        p_[core::kKnobs].setChoice(refTypeOf(value));
+        userSet_[core::kKnobs] = true;
     }
     else if (which == kOptSlope)
     {
@@ -221,10 +221,10 @@ void MultiModeFilter::applyParams() noexcept
         glide42_ = g != 64.0f;
         setGlide(g);
     }
-    const bool c6 = p_[base::kKnobs].changed();
+    const bool c6 = p_[core::kKnobs].changed();
     const bool c7 = p_[7].changed();
     if (c6 || c7)
-        setKind(kindOf(rnd(p_[base::kKnobs].get()), rnd(p_[7].get())));
+        setKind(kindOf(rnd(p_[core::kKnobs].get()), rnd(p_[7].get())));
     (void) p_[4].changed(); // NONE: registered, never read by the DSP (FX-062)
     (void) p_[5].changed(); // MIXRATIO: the shell's dry/wet (FX-524)
 }
@@ -389,8 +389,8 @@ template <bool Vec> void MultiModeFilter::run(float* l, float* r) noexcept
 {
     pristine_ = false;
     applyParams();
-    container<Vec>(l, r, base::kBlockFrames);
-    gain_.process<Vec>(l, r, base::kBlockFrames);
+    container<Vec>(l, r, core::kBlockFrames);
+    gain_.process<Vec>(l, r, core::kBlockFrames);
 }
 
 void MultiModeFilter::process(float* left, float* right, const ProcessContext&) noexcept

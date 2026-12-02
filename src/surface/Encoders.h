@@ -23,7 +23,7 @@
 // (e963048). Message thread; no allocation.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -54,7 +54,7 @@ struct EncoderTurn
 class EncoderAccel
 {
 public:
-    static constexpr int kEncoders = base::kKnobs;
+    static constexpr int kEncoders = core::kKnobs;
     static constexpr int kWarmDetents = 3;           // ×1 at the start of every run
     static constexpr std::int64_t kIdleUs = 120'000; // a longer pause ends the run
     static constexpr int kSweepDetents = 24;         // ≈ one turn of the encoder: a full sweep at the top speed

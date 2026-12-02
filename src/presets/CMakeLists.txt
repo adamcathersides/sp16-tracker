@@ -3,4 +3,4 @@
 app_module(presets
     SOURCES
         PresetFiles.cpp
-    DEPS app::base)
+    DEPS app::base app::core)

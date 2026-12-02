@@ -7,7 +7,7 @@
 #include "gui/core/UiState.h"
 #include "model/Enums.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <string>
 

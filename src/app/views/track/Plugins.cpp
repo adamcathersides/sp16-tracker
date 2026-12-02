@@ -94,7 +94,7 @@ struct Part
 
     bool choose(const gui::UiCommand& c)
     {
-        const int scene = c.a & (base::kScenes - 1), track = c.b & (base::kTracks - 1);
+        const int scene = c.a & (core::kScenes - 1), track = c.b & (core::kTracks - 1);
         if (c.c >= static_cast<int>(owned.size()))
             return false;
         const std::string id = c.c < 0 ? std::string {} : owned[static_cast<std::size_t>(c.c)].id;

@@ -127,7 +127,7 @@ public:
     MidiStats stats() const noexcept;
 
 private:
-    static constexpr int kTracksMask = base::kTracks - 1;
+    static constexpr int kTracksMask = core::kTracks - 1;
     static void correction(void* self, double ppq, double& bpm, double& phase) noexcept;
     void correct(double ppq, double& bpm, double& phase) noexcept;
     void updateFollowing() noexcept;
@@ -149,7 +149,7 @@ private:
 
     Engine* engine_ = nullptr;
     MidiHub hub_;
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     AudioClock clock_;
     InQueue queue_;
     ClockFollower follower_;
@@ -158,14 +158,14 @@ private:
 
     // Settings (defaults: the model's MidiPortSettings — every enable on, track n ↔ channel n).
     std::array<bool, 4> in_ {true, true, true, true}, out_ {true, true, true, true};
-    std::array<std::int8_t, base::kTracks> inChannel_ {}, outChannel_ {};
+    std::array<std::int8_t, core::kTracks> inChannel_ {}, outChannel_ {};
     SyncSource sync_ = SyncSource::Internal;
     int dinPort_ = 0, usbPort_ = 1;
     std::uint32_t unitOut_ = 0x3;
     ClockLoss clockLoss_ = ClockLoss::KeepTempo;
     bool clockWhileStopped_ = false;
     CcResend ccResend_ = CcResend::EveryTrigger;
-    std::array<std::array<TxTrack, base::kTracks>, base::kScenes> tracks_ {};
+    std::array<std::array<TxTrack, core::kTracks>, core::kScenes> tracks_ {};
 
     // Runtime state.
     bool following_ = false, correctionInstalled_ = false;

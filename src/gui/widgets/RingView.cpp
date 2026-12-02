@@ -11,7 +11,7 @@ namespace gui
 namespace
 {
 namespace tk = ::gui::tokens;
-using base::capture::LiveState;
+using core::capture::LiveState;
 // Vertical positions follow RingView::kRect (the editor's height follows the content box).
 constexpr RectF kR = RingView::kRect;
 constexpr float kPlotX = 336, kPlotW = 840, kNowX = kPlotX + 630, kPitch = 3, kTop = kR.y + 8, kBottom = kR.y + kR.h - 8;

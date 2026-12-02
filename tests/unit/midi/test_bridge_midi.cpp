@@ -36,7 +36,7 @@ TEST_CASE("bridge.midi: the MIDI ControlIds reach the MIDI stage")
     b.control(ControlId::MidiOutEnable, 0.0f, true, static_cast<int>(Enable::Clock));
     b.control(ControlId::MidiSyncSource, static_cast<float>(SyncSource::Internal));
     r.clear();
-    r.blocks(static_cast<int>(0.5 * base::kEngineRate / engine::kBlockFrames));
+    r.blocks(static_cast<int>(0.5 * core::kEngineRate / engine::kBlockFrames));
     CHECK(r.sent(0xF8, 0).empty());
     CHECK_FALSE(r.sent(0xF8, 1).empty());
     CHECK_FALSE(r.sent(0xF8, 2).empty());

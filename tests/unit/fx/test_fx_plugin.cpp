@@ -17,7 +17,7 @@ using fx::effects::Plugin;
 
 namespace
 {
-constexpr int kN = base::kBlockFrames;
+constexpr int kN = core::kBlockFrames;
 
 fx::ProcessContext context()
 {

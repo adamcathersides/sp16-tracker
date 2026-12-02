@@ -151,7 +151,7 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
         std::erase_if(map, [](const auto& e) { return e.first.isInt() && e.first.asInt() == kScenesTag; });
         chunks.push_back({std::string(kProjectChunk), kProjectSchema, cbor::encode(v)});
     }
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
         if (options.dirty.scenes.test(static_cast<std::size_t>(s)) || ! carried(sceneChunkName(s)))
             chunks.push_back({sceneChunkName(s), kSceneSchema,
                               cbor::encode(toCbor(project.scenes[static_cast<std::size_t>(s)]))});
@@ -277,7 +277,7 @@ Result<OpenedProject> openBundle(const fs::path& bundle, const OpenOptions& opti
     };
 
     // project.cbor first (it is small), then the scenes, each into its own Scene, on up to `threads` threads.
-    std::array<Part, 1 + base::kScenes> parts {};
+    std::array<Part, 1 + core::kScenes> parts {};
     load(kProjectChunk, kProjectSchema, "", *out.project, parts[0]);
     // Schema 1 kept SWING as 50–75 (50 = straight, the default, so never stored): now the shown 0–75.
     if (const auto* e = m.find(kProjectChunk); e != nullptr && e->schema < 2 && out.project->settings.swing > 0)
@@ -285,7 +285,7 @@ Result<OpenedProject> openBundle(const fs::path& bundle, const OpenOptions& opti
     std::atomic<int> next {0};
     const auto work = [&]
     {
-        for (int s; (s = next.fetch_add(1)) < base::kScenes;)
+        for (int s; (s = next.fetch_add(1)) < core::kScenes;)
             load(sceneChunkName(s), kSceneSchema, "scenes[" + std::to_string(s) + "]",
                  out.project->scenes[static_cast<std::size_t>(s)], parts[static_cast<std::size_t>(s) + 1]);
     };

@@ -1,12 +1,10 @@
-#include "base/FixedVector.h"
-#include "base/Result.h"
-#include "base/Types.h"
+#include "core/Types.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <set>
 
-using namespace base;
+using namespace core;
 
 TEST_CASE("Index: default is none, numbers are 1-based, out of range is invalid")
 {
@@ -49,33 +47,4 @@ TEST_CASE("Units: semitones to cents, ticks to quarters")
 {
     STATIC_REQUIRE(Semitones {-12}.cents().value == -1200.0f);
     STATIC_REQUIRE(Ppq::ofTicks(48).quarters() == 2.0);
-}
-
-TEST_CASE("FixedVector: bounded, no allocation")
-{
-    FixedVector<int, 3> v;
-    REQUIRE(v.push_back(1));
-    REQUIRE(v.push_back(2));
-    REQUIRE(v.push_back(3));
-    REQUIRE_FALSE(v.push_back(4));
-    REQUIRE(v.full());
-    v.eraseUnordered(0);
-    REQUIRE(v.size() == 2);
-    REQUIRE(v[0] == 3);
-    int sum = 0;
-    for (int x : v)
-        sum += x;
-    REQUIRE(sum == 5);
-}
-
-TEST_CASE("Result: value or error")
-{
-    Result<int> good = 4;
-    REQUIRE(good.ok());
-    REQUIRE(good.value() == 4);
-    auto bad = Result<int>::failure("Could not open", "errno 2");
-    REQUIRE_FALSE(bad);
-    REQUIRE(bad.error().message == "Could not open");
-    Result<void> fine;
-    REQUIRE(fine.ok());
 }

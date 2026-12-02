@@ -30,7 +30,7 @@ namespace
 namespace tk = ::gui::tokens;
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
-constexpr int kTracks = base::kTracks;
+constexpr int kTracks = core::kTracks;
 
 constexpr RectF kInfo = L::railItem(1, false, L::railNarrowW); // rail slot 2 on the narrow rail
 constexpr int kRailAssign = 2, kRailCue = 3;
@@ -331,7 +331,7 @@ private:
     int dragTrack_ = 0;
     mutable bool thruBound_ = false, bound_ = false;
     mutable std::array<std::array<char, 24>, 2> railText_ {};
-    mutable std::array<std::array<char, 16>, base::kTracks> outText_ {};
+    mutable std::array<std::array<char, 16>, core::kTracks> outText_ {};
 };
 
 std::unique_ptr<Widget> makeOutput(const ScreenSpec&, const BodyArgs& a)

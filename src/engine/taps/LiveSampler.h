@@ -24,7 +24,7 @@
 // kMaxLiveSeconds (64 s; RETRO has no MANUAL: it takes 16 beats).
 #pragma once
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "engine/BlockBuffers.h"
 #include "engine/BlockContext.h"
 #include "engine/notes/NoteEvent.h"
@@ -41,8 +41,8 @@ class NoteRouter;
 
 namespace engine::taps
 {
-using base::capture::CaptureStatus;
-using base::capture::LiveState;
+using core::capture::CaptureStatus;
+using core::capture::LiveState;
 
 // The frame (0 … kBlockFrames − 1) of the first PATTERN QUANTIZE boundary in this block, −1 when none (stopped,
 // pre-count). OFF = frame 0 (now); a queued pattern switch landing in the block is the boundary.

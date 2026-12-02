@@ -46,10 +46,10 @@ void runBlocks(Engine& e, int blocks)
 model::Project makeProject()
 {
     model::Project p {};
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         auto& sc = p.scenes[static_cast<std::size_t>(s)];
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             auto& tr = sc.tracks[static_cast<std::size_t>(t)];
             tr.volume = 10 + s + t;
@@ -108,7 +108,7 @@ TEST_CASE("scene.image: install fills the per-scene tables", "[engine][scene]")
         base::rt::ScopedRealtimeThread rt;
         e->installScene(*im);
     }
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto& tr = im->tracks[static_cast<std::size_t>(t)];
         CHECK(e->mixer().strip(2, t) == tr.strip);
@@ -133,7 +133,7 @@ TEST_CASE("scene.image: the current scene follows at once, another at the switch
 {
     auto e = makeEngine();
     const auto p = makeProject();
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         const auto im = engine::scene::buildSceneImage(p, s, e->fx());
         base::rt::ScopedRealtimeThread rt;

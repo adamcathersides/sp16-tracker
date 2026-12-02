@@ -5,7 +5,7 @@
 // descriptors; null = every slot NONE (v1's fresh slots). Edits go through UiCommands (Commands.md).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -89,8 +89,8 @@ struct FxSlotView
     std::string_view icon{};   // icon id (EffectIcon); empty = the effect id's own, else EXT
     bool bypass = false;
     // The strip's six knob keys (the synced forms while the effect's SYNC is on); empty = an empty column.
-    std::array<std::string_view, base::kKnobs> columns{};
-    std::array<FxOptionView, base::kKnobs> options{}; // descriptor option order (≤ 6)
+    std::array<std::string_view, core::kKnobs> columns{};
+    std::array<FxOptionView, core::kKnobs> options{}; // descriptor option order (≤ 6)
     int bracketOption = -1;        // UID-828: the option bracketed to knobs (LO-FI PRE | POST), -1 = none
     std::uint8_t bracketKnobs = 0; // bit n = knob n + 1
     bool mixHint = false;          // UID-837: knob 6 (MIX) defaults to 0 and is 0 now

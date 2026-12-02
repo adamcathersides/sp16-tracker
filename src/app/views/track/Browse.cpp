@@ -223,7 +223,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
     void open(int track)
     {
         roots();
-        const std::string path = assignedPath(sh.scene(), track & (base::kTracks - 1));
+        const std::string path = assignedPath(sh.scene(), track & (core::kTracks - 1));
         int target = -1;
         for (std::size_t at = path.find('/'); ! path.empty(); at = path.find('/', at + 1))
         {
@@ -333,8 +333,8 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         tracks.setRoots(std::move(roots));
         ++pendingLoads;
         std::weak_ptr<BrowsePart> self = weak_from_this();
-        tracks.loadFile(base::SceneIndex {scene}, base::TrackIndex {track}, file, base::kEngineRate,
-                        [self, slices, name = file.filename().string()](base::SceneIndex s, base::TrackIndex t,
+        tracks.loadFile(core::SceneIndex {scene}, core::TrackIndex {track}, file, core::kEngineRate,
+                        [self, slices, name = file.filename().string()](core::SceneIndex s, core::TrackIndex t,
                                                                          base::Result<lib::SampleHandle> r,
                                                                          const lib::LoadInfo& loaded) {
                             auto part = self.lock();
@@ -364,7 +364,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         const auto& n = nodes[static_cast<std::size_t>(row)];
         if (n.folder || n.message || ! n.readable)
             return false;
-        const int scene = sh.scene(), t0 = track & (base::kTracks - 1);
+        const int scene = sh.scene(), t0 = track & (core::kTracks - 1);
         host()->preview().stop(); // loading silences the preview (PreviewService)
         loadingRow = row;
         loadingScene = scene;
@@ -379,7 +379,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         while (first > 0 && nodes[static_cast<std::size_t>(first - 1)].level >= n.level)
             --first;
         int t = t0;
-        for (int i = first; i < static_cast<int>(nodes.size()) && t < base::kTracks; ++i)
+        for (int i = first; i < static_cast<int>(nodes.size()) && t < core::kTracks; ++i)
         {
             const auto& m = nodes[static_cast<std::size_t>(i)];
             if (m.level < n.level)
@@ -430,7 +430,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         view.loadingRow = -1;
         if (loadingTrack >= 0)
         {
-            view.loading = host()->tracks().progress(base::SceneIndex {loadingScene}, base::TrackIndex {loadingTrack});
+            view.loading = host()->tracks().progress(core::SceneIndex {loadingScene}, core::TrackIndex {loadingTrack});
             view.loadingRow = loadingRow;
         }
         return &view;
@@ -520,7 +520,7 @@ void registerBrowse(UiRouter& r, Shared& sh)
     });
     on("browse.load", [](BrowsePart& p, const gui::UiCommand& c) { return p.load(c.a, c.b, c.c); });
     on("browse.unload", [](BrowsePart& p, const gui::UiCommand& c) {
-        return domain::unloadSample(p.sh.bus(), p.sh.scene(), c.a & (base::kTracks - 1));
+        return domain::unloadSample(p.sh.bus(), p.sh.scene(), c.a & (core::kTracks - 1));
     });
     on("browse.setting", [](BrowsePart& p, const gui::UiCommand& c) {
         p.setting(c.a, c.b);

@@ -61,7 +61,7 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
         return feed.playing && feed.playStep >= 0 ? perf_.stepPad(scene, pattern, track, feed.playStep, padMode) : -1;
     };
     const int selectedStepPad = onSelected ? stepPad(selected) : -1;
-    for (int pad = 0; pad < base::kPads; ++pad)
+    for (int pad = 0; pad < core::kPads; ++pad)
     {
         const int track = onSelected ? selected : pad;
         const auto look = perf_.track(scene, track);

@@ -38,8 +38,8 @@ namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
 constexpr RectF kPlot {232, L::editorY, 944, L::editorH};
-constexpr int kMaxSlices = base::kStepsPerPattern; // up to 64 slices (SLC-001)
-constexpr int kPadsPerArea = base::kPads;          // an AREA is the 16 slices the pads play
+constexpr int kMaxSlices = core::kStepsPerPattern; // up to 64 slices (SLC-001)
+constexpr int kPadsPerArea = core::kPads;          // an AREA is the 16 slices the pads play
 constexpr std::int64_t kCoarseDetents = 128;       // PLY-002: a POSITION detent = frames / 128
 constexpr float kMaxExactFrames = 16777215.0f;     // 2^24 − 1 (v1's slice.start / slice.end span)
 
@@ -308,7 +308,7 @@ private:
     View view() const
     {
         View v;
-        v.track = (host_->state().selectedTrack - 1) & (base::kTracks - 1);
+        v.track = (host_->state().selectedTrack - 1) & (core::kTracks - 1);
         v.sample = sampleOf(*host_, v.track + 1);
         v.frames = v.sample.empty() ? 0 : v.sample.frames;
         v.rate = v.sample.sampleRate > 0 ? v.sample.sampleRate : 44100.0;

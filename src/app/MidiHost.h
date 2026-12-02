@@ -23,7 +23,7 @@
 #pragma once
 
 #include "app/AudioBeatSync.h"
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "midi/Merge.h"
 #include "midi/PortManager.h"
 #include "sync/ProDjLink.h"
@@ -92,7 +92,7 @@ public:
     struct Config
     {
         std::array<bool, 4> in {}, out {};      // midi_rt::Enable order
-        std::array<int, base::kTracks> inChannel {}, outChannel {};
+        std::array<int, core::kTracks> inChannel {}, outChannel {};
         int syncSource = 0;                     // midi_rt::SyncSource
         int dinPort = 0, usbPort = 1;           // MidiSyncPorts
         int clockLoss = 0;

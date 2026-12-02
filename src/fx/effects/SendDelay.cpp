@@ -1,6 +1,6 @@
 // Send/Master Delay — see SendDelay.h. Float steps one C++ float operation each, never fused (APP_FX_NOFUSE); libm in
 // double only at filter steps and in prepare(). Addresses are the reference's (research docs/effects/send-delay.md).
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/SendDelay.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -72,8 +72,8 @@ void SendDelay::prepare(double sampleRate, int)
 
 void SendDelay::init() noexcept // the constructor 0x1054ac
 {
-    constexpr float kCtor[base::kKnobs] = {0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f};
-    for (int k = 0; k < base::kKnobs; ++k)
+    constexpr float kCtor[core::kKnobs] = {0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+    for (int k = 0; k < core::kKnobs; ++k)
         p_[k].init(kCtor[k]);
     sync_.init(0);
     colour_.reset(false);
@@ -96,7 +96,7 @@ void SendDelay::init() noexcept // the constructor 0x1054ac
 
 void SendDelay::setParam(int index, float value01) noexcept
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         p_[index].set(value01);
 }
 
@@ -188,7 +188,7 @@ template <bool Vec> void SendDelay::run(float* left, float* right, float bpm) no
     bpm_.set(bpm);
     applyParams();
     applyBase(); // the core 0x104a30 starts with slot 8
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     int pos = 0;
     while (n - pos > 0) // chunks end where the left line's read would pass its delay (F117)
     {

@@ -57,7 +57,7 @@ public:
 
     // ---- message thread (single producer) ----
     bool post(const EngineMsg& m) noexcept;
-    bool setParam(params::ParamId id, base::Scope scope, float value) noexcept
+    bool setParam(params::ParamId id, core::Scope scope, float value) noexcept
     {
         return post(ParamMsg {id, scope, value});
     }
@@ -130,11 +130,11 @@ private:
     bool hasPending_ = false;
     notes::LiveNote pendingNote_ {};
     bool hasPendingNote_ = false;
-    std::array<std::array<Held, base::kPatterns>, base::kScenes> patterns_ {};
-    std::array<std::array<Held, base::kPatterns>, base::kScenes> motion_ {};
-    std::array<std::array<Held, base::kTracks>, base::kScenes> slices_ {};
-    std::array<std::array<Held, base::kTracks>, base::kScenes> instruments_ {};
-    std::array<std::array<Held, fxbank::kFxSlots>, base::kScenes> fxPlugins_{};
+    std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
+    std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
+    std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
+    std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};
+    std::array<std::array<Held, fxbank::kFxSlots>, core::kScenes> fxPlugins_{};
     Held hub_ {}, chain_ {}, arrangement_ {};
 
     // Message-thread side (D7): the last instance posted per slot, so a waiting slot is not sent one every collect().

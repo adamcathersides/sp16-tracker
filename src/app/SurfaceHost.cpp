@@ -43,14 +43,14 @@ public:
     }
 
     void forward(const hal::ControlEvent& e, double nowMs) override { shell_.dispatch(e, nowMs); }
-    int selectedTrack() const override { return (shell_.state().selectedTrack - 1) & (base::kTracks - 1); }
-    void selectTrack(int track0) override { shell_.selectTrack((track0 & (base::kTracks - 1)) + 1); }
+    int selectedTrack() const override { return (shell_.state().selectedTrack - 1) & (core::kTracks - 1); }
+    void selectTrack(int track0) override { shell_.selectTrack((track0 & (core::kTracks - 1)) + 1); }
     int shownBar() const override { return shell_.state().shownBar; }
     void showBar(int bar0) override { shell_.state().shownBar = bar0; }
     int stepEntry() const override { return shell_.state().stepEntry; }
     void trackHit(int track0, double nowMs) override
     {
-        shell_.state().tracks[static_cast<std::size_t>(track0 & (base::kTracks - 1))].lastHitMs = nowMs;
+        shell_.state().tracks[static_cast<std::size_t>(track0 & (core::kTracks - 1))].lastHitMs = nowMs;
     }
     bool showing(Destination d) const override
     {
@@ -81,7 +81,7 @@ public:
     }
     long long knobSteps(int knob0) const override
     {
-        if (knob0 < 0 || knob0 >= base::kKnobs)
+        if (knob0 < 0 || knob0 >= core::kKnobs)
             return 0;
         const auto* spec = shell_.strip().model().columns[static_cast<std::size_t>(knob0)].spec;
         if (spec == nullptr || ! (spec->coarseStep > 0) || spec->kind == gui::ColumnSpec::Kind::Enum ||

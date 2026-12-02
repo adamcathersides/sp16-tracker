@@ -1,6 +1,6 @@
 // FxShell — see FxShell.h. The comments name the reference slots of research docs/effects/effectbase.md and the
 // functions of the MIT model tools/fx/effectbase.py that each block mirrors.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/FxShell.h"
 
 #include "dsp/Vec.h"
@@ -314,7 +314,7 @@ void FxShell::updateMix() noexcept // slot 26
 
 void FxShell::sendState() noexcept // FX-056: the full current parameter set on every activation
 {
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         effect_->setParam(k, params_[k]);
     for (int i = 0; i < kMaxOptions; ++i)
         if ((optionSet_ >> i) & 1u)
@@ -389,7 +389,7 @@ bool FxShell::running() const noexcept
 
 void FxShell::setParam(int k, float v) noexcept
 {
-    if (k < 0 || k >= base::kKnobs)
+    if (k < 0 || k >= core::kKnobs)
         return;
     v = v >= 0.0f ? (v <= 1.0f ? v : 1.0f) : 0.0f; // FX-057; NaN → 0
     params_[k] = v;
@@ -453,7 +453,7 @@ bool FxShell::process(float* left, float* right, const ProcessContext& ctx) noex
     gate_.applyPending();
     if (! gate_.running())
         return false;
-    int i0 = 0, n = base::kBlockFrames;
+    int i0 = 0, n = core::kBlockFrames;
     if (skipArmed_)
     {
         const int c = skip_;
@@ -479,8 +479,8 @@ bool FxShell::process(float* left, float* right, const ProcessContext& ctx) noex
             n = c;
         }
     }
-    dsp::vec::copy(cl_, left, base::kBlockFrames);
-    dsp::vec::copy(cr_, right, base::kBlockFrames);
+    dsp::vec::copy(cl_, left, core::kBlockFrames);
+    dsp::vec::copy(cr_, right, core::kBlockFrames);
     gate_.in.apply(cl_ + i0, cr_ + i0, n); // input fade 0x1074c4 (a no-op at gain 1 in mode 0)
     effect_->process(cl_, cr_, ctx);       // slot 25: 64 frames, wet only
     if (law_ == nullptr)

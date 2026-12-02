@@ -1,6 +1,6 @@
 #include "domain/InputBpm.h"
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "engine/Engine.h"
 
 #include <algorithm>
@@ -10,7 +10,7 @@ namespace domain
 {
 namespace
 {
-constexpr int kChunk = base::capture::CaptureRing::kMaxWrite; // frames per read
+constexpr int kChunk = core::capture::CaptureRing::kMaxWrite; // frames per read
 }
 
 InputBpm::InputBpm(engine::Engine* engine) : engine_(engine)

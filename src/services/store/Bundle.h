@@ -33,7 +33,7 @@ inline constexpr int kSceneSchema = 1;   // scene-NN.cbor
 struct Dirty
 {
     bool project = true;
-    std::bitset<base::kScenes> scenes = std::bitset<base::kScenes>().set();
+    std::bitset<core::kScenes> scenes = std::bitset<core::kScenes>().set();
     static Dirty all() { return {}; }
     static Dirty none() { return {false, {}}; }
 };

@@ -4,7 +4,7 @@
 // sixteenth) is read from the Arranger by the playhead feed (v1's atomics on the plan are gone).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -17,7 +17,7 @@ struct Project;
 
 namespace engine::seq
 {
-inline constexpr int kMaxRows = base::kArrangerRows; // ARR-001
+inline constexpr int kMaxRows = core::kArrangerRows; // ARR-001
 inline constexpr int kMaxRepeats = 99;                // ARR-002
 
 // One arranger row: 0-based scene and pattern, repeats 1–99, bpm > 0 = a fixed BPM, ≤ 0 = "--" (keep the tempo).

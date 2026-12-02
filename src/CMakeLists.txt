@@ -1,6 +1,7 @@
 find_package(Threads REQUIRED)
 
 add_subdirectory(base)
+add_subdirectory(core)
 add_subdirectory(hal)
 add_subdirectory(dsp)
 add_subdirectory(presets)

@@ -40,7 +40,7 @@
 #include "plugin/host/PluginTracks.h"
 #include "plugin/scan/Scanner.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/fx/FxSlotState.h"
 
 #include <array>
@@ -178,9 +178,9 @@ private:
     plugin::host::PluginTracks tracks_;
     PluginPresets presets_;
     std::unordered_map<std::string, std::vector<std::byte>> held_; // content id → state not in a store yet
-    std::array<std::array<Mounted, base::kTracks>, base::kScenes> mounted_{};
+    std::array<std::array<Mounted, core::kTracks>, core::kScenes> mounted_{};
     plugin::host::PluginFxSlots fx_;
-    std::array<std::array<Mounted, engine::fxbank::kFxSlots>, base::kScenes> mountedFx_{};
+    std::array<std::array<Mounted, engine::fxbank::kFxSlots>, core::kScenes> mountedFx_{};
     std::unique_ptr<plugin::scan::Scanner> scanner_;
     std::uint64_t scanGeneration_ = 0;
     std::thread worker_;

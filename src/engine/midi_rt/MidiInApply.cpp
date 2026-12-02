@@ -9,7 +9,7 @@ namespace engine::midi_rt
 {
 namespace
 {
-constexpr int kTrackNotes = base::kTracks; // notes 0–15 trigger tracks 1–16 (any channel)
+constexpr int kTrackNotes = core::kTracks; // notes 0–15 trigger tracks 1–16 (any channel)
 constexpr int kPitchedLow = 24, kPitchedHigh = 72, kPitchedRoot = 48;
 constexpr int kMasterTempoRange = 12;      // M.TMP clamps ±12
 constexpr int kCcScene = 0, kCcPattern = 32, kCcAllNotesOff = 123, kCcAllSoundOff = 120;
@@ -163,7 +163,7 @@ void MidiStage::realtime(const DueEvent& d) noexcept
                 // The next tick is where the clock stopped (or the SPP received since), else where the running clock is,
                 // else where the transport is.
                 startPpq_ = resumePpq_ >= 0.0           ? resumePpq_
-                            : follower_.positionKnown() ? follower_.lastTickPpq() + 1.0 / base::kPpqn
+                            : follower_.positionKnown() ? follower_.lastTickPpq() + 1.0 / core::kPpqn
                                                         : tr.ppq();
                 resumePpq_ = -1.0;
                 follower_.setNextTickPosition(startPpq_);
@@ -178,7 +178,7 @@ void MidiStage::realtime(const DueEvent& d) noexcept
             if (following_ && pendingStart_ != Pending::None)
                 resumePpq_ = startPpq_;
             else if (following_ && follower_.positionKnown())
-                resumePpq_ = follower_.lastTickPpq() + 1.0 / base::kPpqn;
+                resumePpq_ = follower_.lastTickPpq() + 1.0 / core::kPpqn;
             pendingStart_ = Pending::None;
             follower_.clearPosition();
             tr.command(TransportCmd {TransportCmd::Stop, 0.0});
@@ -236,7 +236,7 @@ void MidiStage::channelMessage(const MidiInEvent& e, int frame) noexcept
             if (engine_ == nullptr)
                 return;
             const int v14 = d1 | (d2 << 7);
-            for (int t = 0; t < base::kTracks; ++t)
+            for (int t = 0; t < core::kTracks; ++t)
                 if (inChannel_[static_cast<std::size_t>(t)] == ch + 1 && trackIs(t, true))
                     engine_->ribbon().onPitchBend(t, v14);
             return;
@@ -274,7 +274,7 @@ void MidiStage::note(const MidiInEvent& e, int frame) noexcept
         return;
     }
     const int scene = engine_->currentScene();
-    for (int t = 0; t < base::kTracks; ++t) // notes 24–72 on the channel → each SAMPLE track of it, note − 48
+    for (int t = 0; t < core::kTracks; ++t) // notes 24–72 on the channel → each SAMPLE track of it, note − 48
     {
         if (inChannel_[static_cast<std::size_t>(t)] != ch + 1 || ! trackIs(t, true))
             continue;
@@ -304,7 +304,7 @@ void MidiStage::controlChange(int ch, int cc, int value, int frame) noexcept
         // Any channel (v2); 1–16 select, ≥ 16 → 16, 0 is ignored.
         if (value == 0 || engine_->sampling().screenOpen())
             return;
-        const int sel = (value > base::kScenes ? base::kScenes : value) - 1;
+        const int sel = (value > core::kScenes ? core::kScenes : value) - 1;
         if (cc == kCcScene)
         {
             remoteScene_ = sel;
@@ -317,7 +317,7 @@ void MidiStage::controlChange(int ch, int cc, int value, int frame) noexcept
         return;
     }
     const int scene = engine_->currentScene();
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         if (inChannel_[static_cast<std::size_t>(t)] != ch + 1 || ! trackIs(t, false))
             continue; // SAMPLE and THRU tracks of the channel (A.3)
@@ -337,8 +337,8 @@ void MidiStage::controlChange(int ch, int cc, int value, int frame) noexcept
 
 void MidiStage::applyCc(int scene, int t, int cc, int value) noexcept
 {
-    const auto scope = base::Scope::ofTrack(base::SceneIndex {scene}, base::TrackIndex {t});
-    if ((cc >= kCcFx1 && cc < kCcFx1 + base::kKnobs) || (cc >= kCcFx2 && cc < kCcFx2 + base::kKnobs))
+    const auto scope = core::Scope::ofTrack(core::SceneIndex {scene}, core::TrackIndex {t});
+    if ((cc >= kCcFx1 && cc < kCcFx1 + core::kKnobs) || (cc >= kCcFx2 && cc < kCcFx2 + core::kKnobs))
     {
         // FX1 / FX2 knob k of the track's current effect (an Off slot ignores it).
         const int unit = cc >= kCcFx2 ? 1 : 0, k = cc - (unit == 0 ? kCcFx1 : kCcFx2);
@@ -348,7 +348,7 @@ void MidiStage::applyCc(int scene, int t, int cc, int value) noexcept
             return;
         const float v01 = static_cast<float>(value) / 127.0f;
         engine_->setFxKnob(scene, slot, type, k, v01);
-        const auto id = static_cast<int>(params::ParamId::Fx1P1) + unit * base::kKnobs + k;
+        const auto id = static_cast<int>(params::ParamId::Fx1P1) + unit * core::kKnobs + k;
         event(static_cast<int>(EngineEvent::Kind::MidiParam), t, scene, id, v01);
         return;
     }

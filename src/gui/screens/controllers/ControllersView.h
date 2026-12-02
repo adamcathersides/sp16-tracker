@@ -3,7 +3,7 @@
 // MIDI input port known / no key binding (CONTROLLERS: "0 connected", "No MIDI input ports").
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -32,7 +32,7 @@ struct ControllerPort
     bool profileAuto = true; // chosen by the port name (no profile saved)
     int curve = 3;           // PAD CURVE: 0–6 = HARD 3 … SOFT 3, 7 = FIXED
     int threshold = 5, sensitivity = 5, fixedVelocity = 100;
-    std::array<int, base::kPads> trim {}; // PAD TRIM, −20…+20 velocity
+    std::array<int, core::kPads> trim {}; // PAD TRIM, −20…+20 velocity
     int lastVelocity = 0;                 // VELOCITY TEST: the last hit (0 = none)
 };
 

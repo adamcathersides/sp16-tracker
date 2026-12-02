@@ -35,7 +35,7 @@ namespace
 {
 constexpr int kN = engine::kBlockFrames;
 using engine::mix::AssignMode;
-constexpr base::Scope kScene0 = base::Scope::ofScene(base::SceneIndex {0});
+constexpr core::Scope kScene0 = core::Scope::ofScene(core::SceneIndex {0});
 
 struct Event
 {

@@ -7,7 +7,7 @@
 // No allocation; message thread only.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstddef>
@@ -21,12 +21,12 @@ float toDb(float linear) noexcept; // linear peak → dBFS, −120 for silence
 
 struct MeterSnapshot
 {
-    std::array<std::array<float, 2>, base::kTracks> trackPeak {}; // linear
+    std::array<std::array<float, 2>, core::kTracks> trackPeak {}; // linear
     std::array<float, 2> masterPeak {}, sendPeak {};
 };
 struct PlayheadSnapshot
 {
-    std::array<float, base::kTracks> trackPosition {}; // 0–1, negative = idle
+    std::array<float, core::kTracks> trackPosition {}; // 0–1, negative = idle
     PlayheadSnapshot() { trackPosition.fill(-1.0f); }
 };
 
@@ -55,17 +55,17 @@ public:
     };
     const Level& track(int track1Based) const noexcept
     {
-        return tracks_[static_cast<std::size_t>((track1Based - 1) & (base::kTracks - 1))];
+        return tracks_[static_cast<std::size_t>((track1Based - 1) & (core::kTracks - 1))];
     }
     const Level& master() const noexcept { return master_; }
     const Level& send() const noexcept { return send_; }
     double lastHitMs(int track1Based) const noexcept
     {
-        return hitMs_[static_cast<std::size_t>((track1Based - 1) & (base::kTracks - 1))];
+        return hitMs_[static_cast<std::size_t>((track1Based - 1) & (core::kTracks - 1))];
     }
     float position(int track1Based) const noexcept
     {
-        return playhead_.trackPosition[static_cast<std::size_t>((track1Based - 1) & (base::kTracks - 1))];
+        return playhead_.trackPosition[static_cast<std::size_t>((track1Based - 1) & (core::kTracks - 1))];
     }
     std::uint64_t frames() const noexcept { return polls_; }
 
@@ -75,8 +75,8 @@ private:
     bool live_ = false;
     double lastPollMs_ = -1e18;
     std::uint64_t polls_ = 0;
-    std::array<Level, base::kTracks> tracks_ {};
-    std::array<double, base::kTracks> hitMs_ {};
+    std::array<Level, core::kTracks> tracks_ {};
+    std::array<double, core::kTracks> hitMs_ {};
     Level master_ {}, send_ {};
 };
 } // namespace gui

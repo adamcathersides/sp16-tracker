@@ -100,7 +100,7 @@ TEST_CASE("profiles: generic MIDI is GM, four notes, CC1 7/1/2/10, CC2 71-76 at 
 {
     const auto& p = midi::genericMidi();
     CHECK(p.note2to4);
-    CHECK(p.tx->maxNotes == base::kMidiNotesPerStep);
+    CHECK(p.tx->maxNotes == core::kMidiNotesPerStep);
     CHECK(p.tx->numPreamble == 0);
     CHECK(p.cc1[0].cc == 7);
     CHECK(p.cc1[3].cc == 10);
@@ -177,7 +177,7 @@ TEST_CASE("profiles: a type change applies the profile's defaults to the track")
     CHECK(t.ccNumber[0] == 70);
     CHECK(t.ccValue[1] == 127);
     CHECK(t.ccNumber[4] == 47);
-    CHECK(t.ccNumber[4 + base::kKnobs - 1] == 53);
+    CHECK(t.ccNumber[4 + core::kKnobs - 1] == 53);
     CHECK(t.bankMsb == 0);
     CHECK(t.bankLsb == 0);
     CHECK(t.program == 0);

@@ -51,7 +51,7 @@
 #include "gui/widgets/Toggle.h"
 #include "gui/widgets/TrackTile.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <array>
@@ -65,7 +65,7 @@ namespace
 namespace tk = ::gui::tokens;
 using Kind = hal::ControlEvent::Kind;
 using Control = FxOptionView::Control;
-constexpr int kKnobs = base::kKnobs;
+constexpr int kKnobs = core::kKnobs;
 constexpr int kMaxSegments = 8; // a Segmented option shows at most this many items
 
 constexpr RectF kPanel{16, layout::contentTop, 1248, layout::contentH};

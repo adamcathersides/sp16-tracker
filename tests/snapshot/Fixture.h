@@ -44,7 +44,7 @@ public:
         if (const auto it = values_.find({std::string(key), scopeOf(*p, scope)}); it != values_.end())
             return it->second;
         if (key == "track.colour") // the default project's: track t has palette colour t (model::makeDefault)
-            return static_cast<float>(scope & (base::kTracks - 1));
+            return static_cast<float>(scope & (core::kTracks - 1));
         return static_cast<float>(p->defaultValue);
     }
     void set(std::string_view key, std::uint16_t scope, float v) override

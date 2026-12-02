@@ -16,7 +16,7 @@
 // Message thread only (the zero-crossing scan reads an immutable SampleBuffer, never the audio thread).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/SliceTable.h"
 
 #include <array>
@@ -38,7 +38,7 @@ struct SliceSettings;
 namespace domain::slice
 {
 inline constexpr int kMaxSlices = model::slice::kTableSlices;
-inline constexpr int kDefaultCount = base::kPads;
+inline constexpr int kDefaultCount = core::kPads;
 using model::slice::kAddedTag;
 inline constexpr std::array<int, 6> kGridCounts {2, 4, 8, 16, 32, 64}; // lint-ok: GRID SLICE's rows (SLC-001)
 inline constexpr double kZeroCrossingWindowMs = 5.0;                   // SLC-006: ±5 ms

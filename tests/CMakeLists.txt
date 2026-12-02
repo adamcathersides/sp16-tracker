@@ -40,6 +40,7 @@ endfunction()
 
 app_unit_tests(base DEPS app::base)
 app_unit_tests(base_os DEPS app::base)
+app_unit_tests(core DEPS app::core)
 app_unit_tests(hal DEPS app::hal)
 app_unit_tests(model DEPS app::model)
 app_unit_tests(params DEPS app::params)

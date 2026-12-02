@@ -21,7 +21,7 @@ namespace
 namespace tk = ::gui::tokens;
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
-constexpr int kTracks = base::kTracks;
+constexpr int kTracks = core::kTracks;
 
 constexpr StripSpec kHomeStrip {
     "TRACK {track}",

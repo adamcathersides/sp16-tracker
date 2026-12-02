@@ -26,7 +26,7 @@
 #include <memory>
 #include <new> // rt-ok: allocate() runs on the message thread (std::nothrow)
 
-namespace base::capture
+namespace core::capture
 {
 // Sampler states (SMP-002): Standby = REC flashing (waiting for the threshold / PLAY / the quantize boundary);
 // Recording = REC lit; Done = the take's end is known (the ring may still be filling up to it); Cancelled = REC left
@@ -189,4 +189,4 @@ inline void releaseCaptureHub(const void* hub) noexcept
     if (hub != nullptr)
         static_cast<const CaptureHub*>(hub)->release();
 }
-} // namespace base::capture
+} // namespace core::capture

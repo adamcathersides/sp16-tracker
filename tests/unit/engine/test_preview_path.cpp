@@ -80,10 +80,10 @@ TEST_CASE("engine: the live sampling controls reach the LiveSampler through the 
     REQUIRE(bridge->control(ControlId::LiveArm, 0, false, 0, 2));
     run(*e, 1);
     CHECK(e->sampling().live().mode());
-    CHECK(e->sampling().live().state() == base::capture::LiveState::Armed);
+    CHECK(e->sampling().live().state() == core::capture::LiveState::Armed);
     REQUIRE(bridge->control(ControlId::LiveDisarm, 0));
     run(*e, 1);
-    CHECK(e->sampling().live().state() == base::capture::LiveState::Idle);
+    CHECK(e->sampling().live().state() == core::capture::LiveState::Idle);
     REQUIRE(bridge->control(ControlId::LiveMode, 0, false));
     run(*e, 1);
     CHECK_FALSE(e->sampling().live().mode());

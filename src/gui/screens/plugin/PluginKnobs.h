@@ -11,7 +11,7 @@
 #include "gui/core/UiState.h"
 #include "gui/widgets/ParamColumn.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <string_view>
@@ -36,8 +36,8 @@ public:
 private:
     const PluginPageView* view() const;
     ScreenHost* host_;
-    mutable std::array<ColumnSpec, base::kKnobs> specs_ {};
-    mutable std::array<FixedText<32>, base::kKnobs> names_ {}, values_ {};
+    mutable std::array<ColumnSpec, core::kKnobs> specs_ {};
+    mutable std::array<FixedText<32>, core::kKnobs> names_ {}, values_ {};
     mutable std::array<StripSpec, 2> strips_ {};
     mutable std::array<FixedText<48>, 2> tabs_ {};
     mutable int current_ = -1;

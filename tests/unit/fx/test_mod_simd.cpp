@@ -22,7 +22,7 @@ namespace
 {
 struct Set
 {
-    float k[base::kKnobs];
+    float k[core::kKnobs];
     int sync;
 };
 
@@ -40,7 +40,7 @@ void compareKernels(const Set* sets, int nSets)
                 for (auto* e : {&a, &b})
                 {
                     e->prepare(fs, N);
-                    for (int k = 0; k < base::kKnobs; ++k)
+                    for (int k = 0; k < core::kKnobs; ++k)
                         e->setParam(k, sets[s].k[k]);
                     e->setOption(0, sets[s].sync);
                     e->setQuirkProfile(q);

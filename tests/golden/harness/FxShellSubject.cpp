@@ -25,7 +25,7 @@ public:
     void setParam(int, float) noexcept override {}
     void process(float* l, float* r, const ProcessContext&) noexcept override
     {
-        for (int i = 0; i < base::kBlockFrames; ++i)
+        for (int i = 0; i < core::kBlockFrames; ++i)
         {
             l[i] *= 0.5f;
             r[i] *= 0.5f;
@@ -47,7 +47,7 @@ public:
         float g = static_cast<float>((I + 1) / 16.0);
         if (tempo_)
             g = static_cast<float>(ctx.bpm) * (1.0f / 1024.0f);
-        for (int i = 0; i < base::kBlockFrames; ++i)
+        for (int i = 0; i < core::kBlockFrames; ++i)
         {
             l[i] *= g;
             r[i] *= g;
@@ -141,7 +141,7 @@ public:
             pol.mixLaw = lawOf(p["law"].str());
             pol.wetHighPass = static_cast<bool>(p["hpf"]);
             pol.skipWhenSilent = pol.clampOutput = static_cast<bool>(p["skip"]);
-            stub_.prepare(c.sampleRate, base::kBlockFrames);
+            stub_.prepare(c.sampleRate, core::kBlockFrames);
             shell_.prepare(stub_, pol, c.sampleRate, SlotKind::Insert, copyL_, copyR_);
             shell_.setQuirkProfile(kQuirkProfileReference);
             shell_.setParam(5, static_cast<float>(static_cast<double>(p["mix"])));
@@ -156,7 +156,7 @@ public:
             types[i] = &kStubs[i];
         proc_ = std::make_unique<FxProcessor>();
         proc_->build(gKind, types);
-        proc_->prepare(c.sampleRate, base::kBlockFrames);
+        proc_->prepare(c.sampleRate, core::kBlockFrames);
         if (gKind == SlotKind::Send)
             proc_->setReferenceStartUp();
         return {};
@@ -193,8 +193,8 @@ public:
                 break;
             }
         }
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         if (shellMode_)
         {
             shell_.process(out[0], out[1], ctx_);
@@ -202,11 +202,11 @@ public:
         }
         if (! proc_->process(out[0], out[1], ctx_)) // a settled Off/disabled Send: silence the caller may skip
         {
-            std::memset(out[0], 0, sizeof(float) * base::kBlockFrames);
-            std::memset(out[1], 0, sizeof(float) * base::kBlockFrames);
+            std::memset(out[0], 0, sizeof(float) * core::kBlockFrames);
+            std::memset(out[1], 0, sizeof(float) * core::kBlockFrames);
         }
         const float cur = static_cast<float>(proc_->current());
-        for (int i = 0; i < base::kBlockFrames; ++i)
+        for (int i = 0; i < core::kBlockFrames; ++i)
             out[2][i] = cur;
     }
 
@@ -214,8 +214,8 @@ private:
     bool shellMode_ = true;
     HalfStub stub_;
     FxShell shell_;
-    alignas(16) float copyL_[base::kBlockFrames]{};
-    alignas(16) float copyR_[base::kBlockFrames]{};
+    alignas(16) float copyL_[core::kBlockFrames]{};
+    alignas(16) float copyR_[core::kBlockFrames]{};
     std::unique_ptr<FxProcessor> proc_;
     ProcessContext ctx_{};
     std::vector<Event> events_;

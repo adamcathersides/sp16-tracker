@@ -176,9 +176,9 @@ private:
     const StripSpec* stripOverride_ = nullptr;
     const void* boundSource_ = nullptr;
     bool stripRebound_ = false; // resolveStrip() bound another source since the strip model was last updated
-    std::array<const ColumnSpec*, base::kKnobs> bound_{};
-    std::array<std::string_view, base::kKnobs> boundKey_{};
-    std::array<double, base::kKnobs> touchedMs_{};
+    std::array<const ColumnSpec*, core::kKnobs> bound_{};
+    std::array<std::string_view, core::kKnobs> boundKey_{};
+    std::array<double, core::kKnobs> touchedMs_{};
     std::uint8_t groupMask_ = 0;
     FixedText<48> tab_{}, tabShown_{};
     FixedText<8> sceneText_{}, patternText_{};

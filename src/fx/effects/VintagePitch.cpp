@@ -2,7 +2,7 @@
 // scalar reference and the NEON lanes run the same float operations in the same order; the event logic (clocks,
 // pointers, crossfade) is shared scalar code. Control-rate maths (tan, exp, sin, exp2) runs once per block at most,
 // and only for what changed.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/VintagePitch.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -104,7 +104,7 @@ void VintagePitch::prepare(double sampleRate, int)
     outMaxStep_ = static_cast<float>(static_cast<double>(kOutSlewFsPerUs) * 1.0e6 / fs);
     finGrid_ = static_cast<float>(static_cast<double>(kFinGridHz) / fs);
     invFinGrid_ = 1.0f / finGrid_;
-    const double dt = static_cast<double>(base::kBlockFrames) / fs; // control period
+    const double dt = static_cast<double>(core::kBlockFrames) / fs; // control period
     const double a = std::exp(-dt / 12.0);                    // VCO drift: AR(1), τ 12 s, σ 0.1 %
     driftA_ = static_cast<float>(a);
     driftB_ = static_cast<float>(0.001 * std::sqrt(1.0 - a * a));
@@ -159,7 +159,7 @@ void VintagePitch::reset() noexcept // FX-032: activation / type change — an e
 
 void VintagePitch::setParam(int index, float value01) noexcept
 {
-    if (index >= 0 && index < base::kKnobs)
+    if (index >= 0 && index < core::kKnobs)
         v_[index] = value01;
 }
 
@@ -352,7 +352,7 @@ template <bool Vec> void VintagePitch::run(float* left, float* right) noexcept
     APP_FX_NOFUSE
     using V = V2<Vec>;
     using namespace dsp::delay;
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     applyParams();
     control();
     auto& c = chain<Vec>();

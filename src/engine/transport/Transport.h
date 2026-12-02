@@ -103,12 +103,12 @@ private:
     void updateRate() noexcept;               // ppf_ from bpm_, nudge, sample rate (after rebase)
     void stopAtZero() noexcept;
 
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     double bpm_ = 120.0;
     double syncBpm_ = 0.0; // the correction hook's tempo, 0 = the stored tempo
     int nudgeDir_ = 0;
     float nudgeAmount_ = 0.03f;
-    double ppf_ = 120.0 / (60.0 * base::kEngineRate);
+    double ppf_ = 120.0 / (60.0 * core::kEngineRate);
     double anchorHi_ = 0.0, anchorLo_ = 0.0;   // anchor PPQ as an unevaluated sum hi + lo
     std::int64_t frames_ = 0;                  // frames advanced since the anchor
     State state_ = State::Stopped;

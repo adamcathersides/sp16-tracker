@@ -22,9 +22,9 @@ using engine::midi_rt::SyncSource;
 
 namespace
 {
-constexpr double kRate = base::kEngineRate;
+constexpr double kRate = core::kEngineRate;
 constexpr double kMsFrames = kRate / 1000.0;
-constexpr int kTicksPerBar = 4 * base::kPpqn;
+constexpr int kTicksPerBar = 4 * core::kPpqn;
 
 enum class Jitter { Clean, Random1ms, Spiky };
 enum class Start { MidiStart, LocalPlay };
@@ -74,7 +74,7 @@ SyncResult follow(double bpm, Jitter jitter, Start start, double ppm, int bars)
     if (start == Start::LocalPlay)
         r.midi().setEnable(false, Enable::StartStop, false);
     r.midi().setSyncSource(SyncSource::DinMidi);
-    const double P = 60.0 * kRate / (base::kPpqn * bpm) / (1.0 + ppm * 1e-6);
+    const double P = 60.0 * kRate / (core::kPpqn * bpm) / (1.0 + ppm * 1e-6);
     const double t0 = static_cast<double>(r.frame()) + kTicksPerBar * P + 3000.0; // tick 0 of the song
     std::mt19937 rng(5);
     Feed f;
@@ -115,21 +115,21 @@ SyncResult follow(double bpm, Jitter jitter, Start start, double ppm, int bars)
         }
         const double F = static_cast<double>(r.frame());
         const double ppq = r.e->transport().ppq();
-        if (! originFixed && (F - t0) / (base::kPpqn * P) >= 8.0)
+        if (! originFixed && (F - t0) / (core::kPpqn * P) >= 8.0)
         {
             // No Start: the unit counts its own bars; its position must hold its offset to the clock's tick grid.
-            const double target = (F - t0) / (base::kPpqn * P);
-            const double offsetTicks = std::nearbyint((ppq - target) * base::kPpqn);
+            const double target = (F - t0) / (core::kPpqn * P);
+            const double offsetTicks = std::nearbyint((ppq - target) * core::kPpqn);
             origin = t0 - offsetTicks * P;
             originFixed = true;
         }
         if (! originFixed)
             continue;
-        const double target = (F - origin) / (base::kPpqn * P);
+        const double target = (F - origin) / (core::kPpqn * P);
         const double bar = target / 4.0;
         if (bar < 2.0 || bar >= bars)
             continue;
-        const double err = (ppq - target) * base::kPpqn * P;
+        const double err = (ppq - target) * core::kPpqn * P;
         res.maxErr = std::max(res.maxErr, std::fabs(err));
         if (bar < 3.0)
         {
@@ -190,10 +190,10 @@ TEST_CASE("midi.sync: MIDI Start lands on its tick, the clock out follows the cl
     {
         miditest::Rig r;
         r.midi().setSyncSource(SyncSource::DinMidi);
-        const double P = 60.0 * kRate / (base::kPpqn * bpm);
-        const double t0 = static_cast<double>(r.frame()) + base::kPpqn * P + 1000.0;
+        const double P = 60.0 * kRate / (core::kPpqn * bpm);
+        const double t0 = static_cast<double>(r.frame()) + core::kPpqn * P + 1000.0;
         Feed f;
-        for (int n = -base::kPpqn; n < 8 * kTicksPerBar; ++n)
+        for (int n = -core::kPpqn; n < 8 * kTicksPerBar; ++n)
             f.q.push_back({t0 + n * P, 0xF8, 0, 0, 1, 0});
         f.q.push_back({t0 - P / 2, 0xFA, 0, 0, 1, 0});
         f.sort();
@@ -204,10 +204,10 @@ TEST_CASE("midi.sync: MIDI Start lands on its tick, the clock out follows the cl
             f.pump(r);
             r.blocks(1);
             const double F = static_cast<double>(r.frame());
-            const double target = (F - t0) / (base::kPpqn * P);
+            const double target = (F - t0) / (core::kPpqn * P);
             if (target <= 0.0)
                 continue;
-            const double err = (r.e->transport().ppq() - target) * base::kPpqn * P;
+            const double err = (r.e->transport().ppq() - target) * core::kPpqn * P;
             if (first)
             {
                 INFO(bpm << " BPM: first block after Start, error " << err << " frames");
@@ -240,7 +240,7 @@ TEST_CASE("midi.sync: a clock that drops out is kept at its tempo (KEEP TEMPO) o
         miditest::Rig r;
         r.midi().setSyncSource(SyncSource::DinMidi);
         r.midi().setClockLoss(loss);
-        const double P = 60.0 * kRate / (base::kPpqn * 130.0);
+        const double P = 60.0 * kRate / (core::kPpqn * 130.0);
         const double t0 = static_cast<double>(r.frame()) + 1000.0;
         Feed f;
         f.q.push_back({t0 - P / 2, 0xFA, 0, 0, 1, 0});
@@ -273,7 +273,7 @@ TEST_CASE("midi.clockout: 24 PPQN ticks on exact frames, Start / Stop / Continue
 {
     miditest::Rig r;
     r.play(120.0);
-    const double P = 60.0 * kRate / (base::kPpqn * 120.0); // 918.75 frames
+    const double P = 60.0 * kRate / (core::kPpqn * 120.0); // 918.75 frames
     r.blocks(static_cast<int>(4 * kTicksPerBar * P / engine::kBlockFrames) + 1);
     const auto starts = r.sent(0xFA);
     REQUIRE(starts.size() == 1);
@@ -326,7 +326,7 @@ TEST_CASE("midi.clockout: 24 PPQN ticks on exact frames, Start / Stop / Continue
 TEST_CASE("midi.clockout: a tick on a block boundary goes out once; free-running while stopped when enabled")
 {
     // 105 BPM at 44.1 kHz: a tick every 1050 frames, every 32nd of them exactly on a block boundary.
-    const double P = 60.0 * kRate / (base::kPpqn * 105.0);
+    const double P = 60.0 * kRate / (core::kPpqn * 105.0);
     REQUIRE(P == 1050.0);
     miditest::Rig r;
     r.play(105.0);
@@ -350,7 +350,7 @@ TEST_CASE("midi.clockout: a MIDI Start while following and playing restarts: Sto
 {
     miditest::Rig r;
     r.midi().setSyncSource(SyncSource::DinMidi);
-    const double P = 60.0 * kRate / (base::kPpqn * 120.0);
+    const double P = 60.0 * kRate / (core::kPpqn * 120.0);
     const double t0 = static_cast<double>(r.frame()) + 1000.0;
     Feed f;
     f.q.push_back({t0 - P / 2, 0xFA, 0, 0, 1, 0});

@@ -8,7 +8,7 @@
 #include "services/store/Cbor.h"
 #include "services/store/ModelCodec.h"
 
-#include "base/Names.h"
+#include "core/Names.h"
 #include "base/Sha256.h"
 #include "base/os/File.h"
 
@@ -33,11 +33,11 @@ std::int64_t seconds(fs::file_time_type t)
 }
 
 // The encoded size of each scene at its defaults (what an untouched scene's chunk holds).
-const std::array<std::size_t, base::kScenes>& defaultSceneBytes()
+const std::array<std::size_t, core::kScenes>& defaultSceneBytes()
 {
     static const auto sizes = [] {
-        std::array<std::size_t, base::kScenes> out {};
-        for (int s = 0; s < base::kScenes; ++s)
+        std::array<std::size_t, core::kScenes> out {};
+        for (int s = 0; s < core::kScenes; ++s)
             out[static_cast<std::size_t>(s)] =
                 services::store::cbor::encode(services::store::toCbor(scenes::defaultScene(s))).size();
         return out;
@@ -204,7 +204,7 @@ std::optional<fs::path> stockSourceOf(const V1Bundle& v1, const std::vector<Stoc
 
 std::optional<std::string_view> validateName(std::string_view name) noexcept
 {
-    return base::validateName(name);
+    return core::validateName(name);
 }
 
 fs::path bundleFor(const fs::path& folder, std::string_view name)
@@ -216,7 +216,7 @@ int scenesWithContent(const fs::path& bundle)
 {
     const auto& defaults = defaultSceneBytes();
     int n = 0;
-    for (int s = 0; s < base::kScenes; ++s)
+    for (int s = 0; s < core::kScenes; ++s)
     {
         std::error_code ec;
         const auto size = fs::file_size(bundle / services::store::sceneChunkName(s), ec);

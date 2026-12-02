@@ -7,7 +7,7 @@
 #include "gui/core/ScreenHost.h"
 #include "gui/widgets/WaveformEditor.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -26,13 +26,13 @@ struct SampleView
 
 struct SampleViews
 {
-    std::array<SampleView, base::kTracks> tracks {};
+    std::array<SampleView, core::kTracks> tracks {};
 };
 
 // The sample of track t (1–16); an empty view when none is known.
 inline SampleView sampleOf(const ScreenHost& host, int track) noexcept
 {
     const auto* v = host.viewAs<SampleViews>("samples");
-    return v == nullptr ? SampleView {} : v->tracks[static_cast<std::size_t>((track - 1) & (base::kTracks - 1))];
+    return v == nullptr ? SampleView {} : v->tracks[static_cast<std::size_t>((track - 1) & (core::kTracks - 1))];
 }
 } // namespace gui::screens

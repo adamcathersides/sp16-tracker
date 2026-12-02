@@ -48,7 +48,7 @@ struct Io
     }
 };
 
-base::Scope trackScope(int t) { return base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {t}); }
+core::Scope trackScope(int t) { return core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {t}); }
 
 dsp::SampleBuffer* stereoSine()
 {
@@ -65,7 +65,7 @@ dsp::SampleBuffer* stereoSine()
 // 16 looping voices, started from the pads, the transport running.
 void voices(Engine& e, engine::bridge::EngineBridge& b, const dsp::SampleBuffer* buf, int stretch, Io& io)
 {
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         b.installSample(0, t, buf);
         b.setParam(ParamId::PlaybackLoop, trackScope(t), 1.0f);
@@ -73,10 +73,10 @@ void voices(Engine& e, engine::bridge::EngineBridge& b, const dsp::SampleBuffer*
         b.setParam(ParamId::PlaybackStretch, trackScope(t), static_cast<float>(stretch));
         e.stretchBank().setSampleTempo(0, t, 120.0f);
     }
-    b.setParam(ParamId::ProjectTempo, base::Scope::project(), 100.0f);
+    b.setParam(ParamId::ProjectTempo, core::Scope::project(), 100.0f);
     b.transport(engine::TransportCmd::Play);
     e.process(io.io);
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         engine::notes::LiveNote n;
         n.pad = static_cast<std::int8_t>(t);
@@ -171,7 +171,7 @@ BENCH(bridge_drain_512, 60000)
     int v = 0;
     state.run([&] {
         for (int i = 0; i < engine::bridge::EngineBridge::kMaxPerBlock; ++i)
-            b.setParam(ParamId::TrackVolume, trackScope(i & (base::kTracks - 1)), static_cast<float>((v + i) & 127));
+            b.setParam(ParamId::TrackVolume, trackScope(i & (core::kTracks - 1)), static_cast<float>((v + i) & 127));
         ++v;
         e->process(io.io);
         bench::doNotOptimize(io.bufs[0][3]);

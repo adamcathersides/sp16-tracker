@@ -200,7 +200,7 @@ std::string fxPresetPayload(const model::EffectSlot& s, int slot)
         if (modelOption(o.key))
             out += ";" + std::string(o.key) + "=" + std::to_string(fxOptionValue(s, o.key));
     for (const auto& d : set->params)
-        if (d.k >= 0 && d.k < base::kKnobs)
+        if (d.k >= 0 && d.k < core::kKnobs)
         {
             const auto v = static_cast<float>(s.params[static_cast<std::size_t>(d.k)]);
             out += ";" + std::string(d.key) + "=" + std::to_string(fx::stepIndex(v, gridOf(d, s.sync)));
@@ -255,7 +255,7 @@ base::Result<model::EffectSlot> withFxPreset(const model::EffectSlot& now, std::
         s.type1 = ownSource; // the SOURCE stays the slot's
     for (const auto& p : values)
         for (const auto& d : set->params)
-            if (d.key == p.key && d.k >= 0 && d.k < base::kKnobs)
+            if (d.key == p.key && d.k >= 0 && d.k < core::kKnobs)
             {
                 if (factory && d.key == "mix" && fxSlotBit(slot) == fx::kSlotSend)
                     continue; // FX-092: send effects stay fully wet

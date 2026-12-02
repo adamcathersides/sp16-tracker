@@ -29,7 +29,7 @@
 // and branchy. Budget 14k cycles / 64-frame block on the A9, the dearest insert (FX-051; tests/bench/fx/distortion.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 
 #include <cstdint>
@@ -77,7 +77,7 @@ private:
     double fs_ = 44100.0;
     int kfs_ = 44100;      // the kernel's rate (44,100 in the Reference profile)
     std::uint32_t quirks_ = 0;
-    float stored_[base::kKnobs]{};    // the six stored slot-14 values (FX-1060)
+    float stored_[core::kKnobs]{};    // the six stored slot-14 values (FX-1060)
     float invFs_ = 0.0f;
     float pDrive_ = 0.0f, drive_ = 1.0f, blend_ = 0.0f;
     float pThr_ = 0.1f, hi_ = 0.1f, lo_ = 0.0f;

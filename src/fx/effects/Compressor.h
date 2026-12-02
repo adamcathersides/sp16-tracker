@@ -29,7 +29,7 @@
 // counts after an attack, which sets it). FX-1181 is a model/import matter (FX-082), FX-1182 is unreachable (FX-057).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/Numerics.h"
 
@@ -106,7 +106,7 @@ private:
     void clear() noexcept;        // the freshly prepared state
 
     // parameters (stored step fractions) and options
-    float p_[base::kKnobs]{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    float p_[core::kKnobs]{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     float knee_ = 0.0f; // type1 as stored (0 / 1)
     int detect_ = 0;    // type2 (1 = RMS)
     bool lookAheadParam_ = false, lookAhead_ = false;
@@ -143,10 +143,10 @@ private:
     Meter mtr_[4]{}; // in L, in R, out L, out R
     double fs_ = 44100.0;
 
-    alignas(16) float gbuf_[base::kBlockFrames]{};
-    alignas(16) float aL_[base::kBlockFrames]{};
-    alignas(16) float aR_[base::kBlockFrames]{};
-    alignas(16) float fbuf_[base::kBlockFrames]{};
-    alignas(16) float cbuf_[base::kBlockFrames]{};
+    alignas(16) float gbuf_[core::kBlockFrames]{};
+    alignas(16) float aL_[core::kBlockFrames]{};
+    alignas(16) float aR_[core::kBlockFrames]{};
+    alignas(16) float fbuf_[core::kBlockFrames]{};
+    alignas(16) float cbuf_[core::kBlockFrames]{};
 };
 } // namespace fx::effects

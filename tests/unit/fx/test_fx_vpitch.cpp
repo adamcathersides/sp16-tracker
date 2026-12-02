@@ -18,7 +18,7 @@
 namespace
 {
 using fx::VintagePitch;
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 constexpr double kFs = 44100.0;
 
 struct Noise // xorshift32, uniform in (−a, a)

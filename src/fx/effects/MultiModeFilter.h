@@ -27,7 +27,7 @@
 // scalar reference of process() (NEON: L/R in two lanes, gains 4-wide), bit-equal on normal input.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/filter_blocks.h"
 
@@ -60,7 +60,7 @@ public:
     static constexpr int kKindOff = 6;
 
     // Insert / Master / Send defaults (identical, F175), step fractions; options type LowPass, slope 12 dB.
-    static constexpr float kDefaults[base::kKnobs] = {0.566f, 2.0f / 3.0f, 5.0f / 98.0f, 0.0f, 0.0f, 1.0f};
+    static constexpr float kDefaults[core::kKnobs] = {0.566f, 2.0f / 3.0f, 5.0f / 98.0f, 0.0f, 0.0f, 1.0f};
 
     void prepare(double sampleRate, int maxBlock) override;
     void reset() noexcept override; // FX-560: apply pending changes, zero the current kind's taps only

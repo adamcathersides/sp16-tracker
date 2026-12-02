@@ -80,7 +80,7 @@ protected:
 };
 
 // The insert-FX knob a destination names: unit 0/1 and knob k, or unit −1.
-static_assert(static_cast<int>(params::ParamId::Fx2P6) == static_cast<int>(params::ParamId::Fx1P1) + 2 * base::kKnobs - 1,
+static_assert(static_cast<int>(params::ParamId::Fx2P6) == static_cast<int>(params::ParamId::Fx1P1) + 2 * core::kKnobs - 1,
               "the insert FX knobs are contiguous ids, FX1 then FX2");
 struct FxKnob
 {
@@ -89,7 +89,7 @@ struct FxKnob
 constexpr FxKnob fxKnobOf(params::ParamId id) noexcept
 {
     const int i = static_cast<int>(id) - static_cast<int>(params::ParamId::Fx1P1);
-    return i >= 0 && i < 2 * base::kKnobs ? FxKnob {i / base::kKnobs, i % base::kKnobs} : FxKnob {};
+    return i >= 0 && i < 2 * core::kKnobs ? FxKnob {i / core::kKnobs, i % core::kKnobs} : FxKnob {};
 }
 
 class ModMatrix

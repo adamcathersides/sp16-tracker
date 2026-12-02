@@ -1,15 +1,15 @@
 // The engine block (plan §5.1): 64 frames at 44.1 kHz, planar stereo, 16-byte aligned.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <cstring>
 
 namespace engine
 {
-inline constexpr int kBlockFrames = base::kBlockFrames;
-inline constexpr int kTracks = base::kTracks;
-inline constexpr int kScenes = base::kScenes;
+inline constexpr int kBlockFrames = core::kBlockFrames;
+inline constexpr int kTracks = core::kTracks;
+inline constexpr int kScenes = core::kScenes;
 
 struct alignas(16) StereoBlock
 {

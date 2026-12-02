@@ -91,7 +91,7 @@ void FxProcessor::trim() noexcept
 
 bool FxProcessor::prepare(double sampleRate, int maxBlock)
 {
-    if (maxBlock < base::kBlockFrames)
+    if (maxBlock < core::kBlockFrames)
         return false;
     fs_ = sampleRate;
     maxBlock_ = maxBlock;
@@ -311,7 +311,7 @@ bool FxProcessor::process(float* l, float* r, const ProcessContext& ctx) noexcep
         return kind_ != SlotKind::Send;
     if (metered_)
     {
-        const float a = dsp::vec::peakAbs(l, base::kBlockFrames), b = dsp::vec::peakAbs(r, base::kBlockFrames);
+        const float a = dsp::vec::peakAbs(l, core::kBlockFrames), b = dsp::vec::peakAbs(r, core::kBlockFrames);
         inPeak_ = a > b ? a : b;
     }
     ProcessContext c = ctx;
@@ -329,14 +329,14 @@ bool FxProcessor::process(float* l, float* r, const ProcessContext& ctx) noexcep
         const bool crossfade = ms_.state() != dsp::MuteSmoother::Open;
         if (crossfade)
         {
-            dsp::vec::copy(dryL_, l, base::kBlockFrames);
-            dsp::vec::copy(dryR_, r, base::kBlockFrames);
+            dsp::vec::copy(dryL_, l, core::kBlockFrames);
+            dsp::vec::copy(dryR_, r, core::kBlockFrames);
         }
         if (cur_ >= 0 && ! shells_[static_cast<std::size_t>(cur_)].running())
             swap();
         run(l, r, c);
         if (crossfade)
-            ms_.crossfade(l, r, dryL_, dryR_, base::kBlockFrames);
+            ms_.crossfade(l, r, dryL_, dryR_, core::kBlockFrames);
         break;
     }
     case SlotKind::Master: // MasterProcessor.process_block (+ the FX-046 bypass: the main bus dry)
@@ -345,43 +345,43 @@ bool FxProcessor::process(float* l, float* r, const ProcessContext& ctx) noexcep
         const bool crossfade = byp_.state() != dsp::MuteSmoother::Open;
         if (crossfade)
         {
-            dsp::vec::copy(dryL_, l, base::kBlockFrames);
-            dsp::vec::copy(dryR_, r, base::kBlockFrames);
+            dsp::vec::copy(dryL_, l, core::kBlockFrames);
+            dsp::vec::copy(dryR_, r, core::kBlockFrames);
         }
         if (cur_ >= 0 && ! shells_[static_cast<std::size_t>(cur_)].running())
             swap();
         run(l, r, c);
         if (crossfade)
-            byp_.crossfade(l, r, dryL_, dryR_, base::kBlockFrames);
+            byp_.crossfade(l, r, dryL_, dryR_, core::kBlockFrames);
         break;
     }
     case SlotKind::Send: // SendProcessor.process_block (+ the FX-046 bypass: the muted-input send bus to the return)
     {
         ms_.setMuted(pend_ == -1 || disabled_ || ! hasInstance(pend_)); // D7: no instance yet = Off
-        ms_.process(l, r, base::kBlockFrames);
+        ms_.process(l, r, core::kBlockFrames);
         byp_.setMuted(bypass_);
         const bool crossfade = byp_.state() != dsp::MuteSmoother::Open;
         if (crossfade)
         {
-            dsp::vec::copy(dryL_, l, base::kBlockFrames);
-            dsp::vec::copy(dryR_, r, base::kBlockFrames);
+            dsp::vec::copy(dryL_, l, core::kBlockFrames);
+            dsp::vec::copy(dryR_, r, core::kBlockFrames);
         }
         if (cur_ >= 0 && ! disabled_ && ! shells_[static_cast<std::size_t>(cur_)].running())
             swap();
         run(l, r, c);
         if (crossfade)
-            byp_.crossfade(l, r, dryL_, dryR_, base::kBlockFrames);
+            byp_.crossfade(l, r, dryL_, dryR_, core::kBlockFrames);
         break;
     }
     }
     if (killPhase_ != 0)
     {
-        kill_.process(l, r, base::kBlockFrames);
+        kill_.process(l, r, core::kBlockFrames);
         killStep();
     }
     if (metered_)
     {
-        const float a = dsp::vec::peakAbs(l, base::kBlockFrames), b = dsp::vec::peakAbs(r, base::kBlockFrames);
+        const float a = dsp::vec::peakAbs(l, core::kBlockFrames), b = dsp::vec::peakAbs(r, core::kBlockFrames);
         outPeak_ = a > b ? a : b;
     }
     updateIdle();

@@ -23,7 +23,7 @@
 #include "gui/widgets/ParamColumn.h"
 #include "gui/widgets/PianoKeyboard.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <array>
@@ -35,9 +35,9 @@ namespace
 {
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
-constexpr int kCards = base::kKnobs;
+constexpr int kCards = core::kKnobs;
 constexpr int kAs1 = 3; // trackMode: Instrument (TORAIZ AS-1)
-constexpr int kChordNotes = base::kMidiNotesPerStep;
+constexpr int kChordNotes = core::kMidiNotesPerStep;
 
 constexpr StripSpec kNoteStrip {"NOTE",
                                 {"midi.note", "midi.velocity", "midi.length", "midi.note2", "midi.note3", "midi.note4"}};

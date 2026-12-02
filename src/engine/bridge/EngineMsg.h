@@ -14,7 +14,7 @@
 // Trivially copyable, ≤ 32 bytes; no allocation anywhere.
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "engine/BlockContext.h"
 #include "params/Params.h"
 
@@ -27,13 +27,13 @@ namespace engine::bridge
 struct ParamMsg
 {
     params::ParamId id {};
-    base::Scope scope {};
+    core::Scope scope {};
     float value = 0.0f;
 };
 
 struct LfoDestMsg
 {
-    base::Scope scope {};
+    core::Scope scope {};
     std::int32_t dest = -1; // a params::ParamId, −1 = none
 };
 
@@ -147,7 +147,7 @@ enum class InstallKind : std::uint8_t
     Motion,      // mod::MotionSet of (scene, index = pattern)
     Sample,      // voice::SampleBuffer of (scene, index = track): a retained reference the engine adopts
     SliceMap,    // voice::SliceMap (model::slice::SliceTable) of (scene, index = track)
-    CaptureHub,  // base::capture::CaptureHub (refcounted; destroy = its release)
+    CaptureHub,  // core::capture::CaptureHub (refcounted; destroy = its release)
     Chain,       // seq::ChainPlan
     Arrangement, // seq::ArrangementPlan
     FxInstance,  // fx::EffectBase prepared for (scene = FX slot, index = type), D7 (EngineBridge::prefetchFx)

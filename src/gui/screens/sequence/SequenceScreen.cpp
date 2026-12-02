@@ -48,7 +48,7 @@ constexpr RectF kTriggerType {16, kRowY, 472, 88}, kBar {504, kRowY, 488, 88}, k
 constexpr std::string_view kTypes[] = {"FULL", "HALF", "PARAM"};
 constexpr std::string_view kBars[] = {"BAR1", "BAR2", "BAR3", "BAR4"};
 constexpr std::string_view kColumnIds[3] = {"seq.offset", "seq.retriggerCount", "seq.retriggerSpeed"};
-constexpr int kTargetColumns = 3, kColShift = 3, kBarsMax = base::kStepsPerPattern / kStepsPerBar;
+constexpr int kTargetColumns = 3, kColShift = 3, kBarsMax = core::kStepsPerPattern / kStepsPerBar;
 constexpr double kLongPressMs = 500;
 constexpr std::uint16_t kBarMask = 0xFFFFu; // lint-ok: one bar's step bits
 
@@ -141,7 +141,7 @@ public:
         float first = 0;
         bool mixed = false;
         int n = 0;
-        for (int i = 0; i < base::kStepsPerPattern; ++i)
+        for (int i = 0; i < core::kStepsPerPattern; ++i)
             if ((targets_ >> i & 1u) != 0)
             {
                 const float v = targetValue(column, i);
@@ -182,7 +182,7 @@ public:
         const auto scope = host_->state().trackScope();
         float first = 0;
         bool seen = false;
-        for (int i = 0; i < base::kStepsPerPattern; ++i)
+        for (int i = 0; i < core::kStepsPerPattern; ++i)
             if ((targets_ >> i & 1u) != 0)
             {
                 const float own = targetValue(column, i);
@@ -225,7 +225,7 @@ private:
         m.length = v.length;
         m.bar = bar();
         m.colour = theme::trackColour(padColour(h, t));
-        m.muted = st.tracks[static_cast<std::size_t>((t - 1) & (base::kTracks - 1))].muted;
+        m.muted = st.tracks[static_cast<std::size_t>((t - 1) & (core::kTracks - 1))].muted;
         for (int n = 0; n < kStepsPerBar; ++n)
             m.cells[static_cast<std::size_t>(n)] = v.cells[static_cast<std::size_t>(firstStep() + n)];
         m.targets = static_cast<std::uint16_t>(targets_ >> firstStep() & kBarMask);

@@ -110,12 +110,12 @@ struct EffectsPart
         v.name = d->name;
         v.icon = gui::iconIdFor(d->id);
         v.visual = d->visual;
-        for (int n = 0; n < base::kKnobs; ++n)
+        for (int n = 0; n < core::kKnobs; ++n)
             v.columns[static_cast<std::size_t>(n)] =
                 keys.knobKey(slot, *d, d->params[static_cast<std::size_t>(n)], s.sync);
         if (fx::isPluginEffect(*d)) // the plug-in's page on the knobs (MIX on knob 6 unless its EDITOR is open)
-            plugins.columns(slot, v.columns[base::kKnobs - 1], v.columns);
-        const int count = std::min<int>(static_cast<int>(d->options.size()), base::kKnobs);
+            plugins.columns(slot, v.columns[core::kKnobs - 1], v.columns);
+        const int count = std::min<int>(static_cast<int>(d->options.size()), core::kKnobs);
         for (int i = 0; i < count; ++i)
         {
             auto& o = v.options[static_cast<std::size_t>(i)];
@@ -129,10 +129,10 @@ struct EffectsPart
                                                                   : FxOptionView::Control::Selector;
         }
         // UID-837: knob 6 (MIX) defaults to 0 and is 0 now.
-        if (const auto* mix = keys.spec(v.columns[base::kKnobs - 1]))
+        if (const auto* mix = keys.spec(v.columns[core::kKnobs - 1]))
         {
-            const float now = keys.get(v.columns[base::kKnobs - 1], sh.ctx.state() ? sh.ctx.state()->trackScope() : 0);
-            v.mixHint = keys.defaultOf(v.columns[base::kKnobs - 1]) == 0.0f && now == 0.0f && mix != nullptr;
+            const float now = keys.get(v.columns[core::kKnobs - 1], sh.ctx.state() ? sh.ctx.state()->trackScope() : 0);
+            v.mixHint = keys.defaultOf(v.columns[core::kKnobs - 1]) == 0.0f && now == 0.0f && mix != nullptr;
         }
     }
 
@@ -158,7 +158,7 @@ struct EffectsPart
     // fx.meter: a = FxSlot, b = scene, c = track (0-based). The engine meters one slot; the panel asks on every rebind.
     bool meter(const gui::UiCommand& c)
     {
-        const int slot = c.a & 3, track = c.c & (base::kTracks - 1);
+        const int slot = c.a & 3, track = c.c & (core::kTracks - 1);
         const int index = slot < 2 ? engine::fxbank::insertSlot(track, slot)
                                    : (slot == 2 ? engine::fxbank::kSendSlot : engine::fxbank::kMasterSlot);
         if (sh.ctx.engine == nullptr)
@@ -224,7 +224,7 @@ struct EffectsPart
     {
         if (choices[0].empty())
             buildLists();
-        const int slot = c.a & 3, scene = (c.b >> 4) & (base::kScenes - 1), track = c.b & (base::kTracks - 1);
+        const int slot = c.a & 3, scene = (c.b >> 4) & (core::kScenes - 1), track = c.b & (core::kTracks - 1);
         const auto& l = lists[static_cast<std::size_t>(kindOf(slot))];
         if (c.c < 0 || c.c >= static_cast<int>(l.size()))
             return false;
@@ -252,14 +252,14 @@ void registerEffects(UiRouter& r, Shared& sh)
     r.addCommand("fx.toggleBypass",
                  [part](const gui::UiCommand& c)
                  {
-                     const int slot = c.a & 3, scene = c.b & (base::kScenes - 1), track = c.c & (base::kTracks - 1);
+                     const int slot = c.a & 3, scene = c.b & (core::kScenes - 1), track = c.c & (core::kTracks - 1);
                      const bool on = domain::fxSlotOf(part->sh.project(), slot, scene, track).bypass;
                      return domain::setFxBypass(part->sh.bus(), slot, scene, track, ! on);
                  });
     r.addCommand("fx.setMode",
                  [part](const gui::UiCommand& c)
                  {
-                     const auto scope = base::Scope::ofScene(base::SceneIndex{c.a & (base::kScenes - 1)});
+                     const auto scope = core::Scope::ofScene(core::SceneIndex{c.a & (core::kScenes - 1)});
                      part->sh.bus().execute(std::make_unique<edit::SetParam>(
                          params::ParamId::RoutingFxMode, scope, std::clamp(c.b, 0, 2), edit::Coalesce::No));
                      return true;

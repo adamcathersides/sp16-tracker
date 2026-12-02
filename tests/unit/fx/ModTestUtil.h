@@ -2,7 +2,7 @@
 // and a bit comparison — no registry.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 
 #include <catch_amalgamated.hpp>
@@ -13,7 +13,7 @@
 
 namespace modtest
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 inline std::vector<float> noise(int n, std::uint32_t seed, float amp = 0.8f)
 {

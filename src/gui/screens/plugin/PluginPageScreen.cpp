@@ -169,7 +169,7 @@ public:
         else if (contains(kBypass, x, y))
             toggleBypass();
         else
-            for (int col = 0; col < base::kKnobs; ++col)
+            for (int col = 0; col < core::kKnobs; ++col)
                 if (contains(cardRect(col), x, y) && ! slotOf(*v, col).name.empty())
                 {
                     host_->dragColumn(col); // the rest of the touch turns the parameter (UI-123)
@@ -307,7 +307,7 @@ private:
         Button::draw(dl, ctx, kPresets, {"PRESETS", ButtonStyle::Plain, false, false, false});
         Button::draw(dl, ctx, kSelect, {"SELECT PLUGIN", ButtonStyle::Plain, false, false, false});
         Toggle::draw(dl, ctx, kBypass, {"BYPASS", off, false, false, false, p.warn});
-        for (int col = 0; col < base::kKnobs; ++col)
+        for (int col = 0; col < core::kKnobs; ++col)
             card(dl, ctx, col, slotOf(v, col), colour, off);
     }
 
@@ -355,7 +355,7 @@ private:
     mutable const StripSpec* bound_ = nullptr;
     mutable std::uint64_t drawnChanges_ = ~std::uint64_t{0}, drawnSerial_ = ~std::uint64_t{0};
     mutable FixedText<24> pageText_{};
-    mutable std::array<FixedText<8>, base::kKnobs> knobText_{};
+    mutable std::array<FixedText<8>, core::kKnobs> knobText_{};
 };
 
 std::unique_ptr<Widget> makePluginPage(const ScreenSpec&, const BodyArgs& a)

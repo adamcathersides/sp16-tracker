@@ -1,6 +1,6 @@
 #include "services/interop/sp16/StockPackage.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/os/File.h"
 
 #include <algorithm>
@@ -225,7 +225,7 @@ Result<StockPackage> packTree(const Node& project, std::string_view name, const 
         std::string url;
         std::int32_t size = 0, adjunct = 0;
     };
-    std::array<std::optional<Source>, base::kTracks> sources;
+    std::array<std::optional<Source>, core::kTracks> sources;
     std::optional<Result<StockPackage>> failure;
     auto visit = [&](Node& n, int track) {
         Var* url = urlOf(n);
@@ -261,7 +261,7 @@ Result<StockPackage> packTree(const Node& project, std::string_view name, const 
         }
         url->s = it->second.entry.empty() ? std::string() : std::string(kTempUrlPrefix) + it->second.entry;
         url->unterminated = false;
-        if (track >= 0 && track < base::kTracks && ! sources[static_cast<std::size_t>(track)] &&
+        if (track >= 0 && track < core::kTracks && ! sources[static_cast<std::size_t>(track)] &&
             ! it->second.entry.empty())
             sources[static_cast<std::size_t>(track)] = Source {original, it->second.size, it->second.adjunct};
     };
@@ -272,7 +272,7 @@ Result<StockPackage> packTree(const Node& project, std::string_view name, const 
     {
         Node id;
         id.type = "ScenePackId";
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             Node c;
             c.type = "SourceId" + std::to_string(t);

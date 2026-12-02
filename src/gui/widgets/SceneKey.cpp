@@ -2,7 +2,7 @@
 
 #include "gui/theme/Draw.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 namespace gui
 {
@@ -30,7 +30,7 @@ void SceneKey::draw(DrawList& dl, const UiContext& ctx, RectF r, const SceneKeyM
     else
         dl.fill(led, m.current ? m.colour : (m.hasContent ? p.text2 : p.border), 2);
     const auto ink = m.disabled ? p.text3 : (m.hasContent || m.current ? p.text1 : p.text2);
-    dl.text(r.x + r.w / 2, r.y + r.h / 2 + 6, Align::Centre, TextStyleId::ValueS, ink, kNumbers[(m.index - 1) & (base::kScenes - 1)]);
+    dl.text(r.x + r.w / 2, r.y + r.h / 2 + 6, Align::Centre, TextStyleId::ValueS, ink, kNumbers[(m.index - 1) & (core::kScenes - 1)]);
     if (m.hasContent && ! m.current && ! m.disabled)
         dl.fill({r.x + r.w / 2 - 3, r.y + r.h - 12, 6, 4}, m.colour, 2);
     if (m.copied)

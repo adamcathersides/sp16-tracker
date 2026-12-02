@@ -3,7 +3,7 @@
 // on channel n. A choice is the command "midi.outChannel" (a = track 0–15, b = channel 1–16).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 
@@ -11,6 +11,6 @@ namespace gui::popups
 {
 struct MidiChannelsView
 {
-    std::array<int, base::kTracks> out {}; // 1–16 per track
+    std::array<int, core::kTracks> out {}; // 1–16 per track
 };
 } // namespace gui::popups

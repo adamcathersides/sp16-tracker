@@ -16,15 +16,15 @@ namespace
 {
 const model::SliceSettings& settingsOf(const model::Project& p, int scene, int track) noexcept
 {
-    return p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))]
-        .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))]
+    return p.scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))]
+        .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
         .slices;
 }
 
 void commit(edit::CommandBus& bus, int scene, int track, model::SliceSettings next, std::string_view label,
             edit::Coalesce c)
 {
-    bus.execute(edit::makeSetValue(label, sliceValue(scene & (base::kScenes - 1), track & (base::kTracks - 1)),
+    bus.execute(edit::makeSetValue(label, sliceValue(scene & (core::kScenes - 1), track & (core::kTracks - 1)),
                                    std::move(next), c));
 }
 
@@ -110,7 +110,7 @@ SlicePoints slicePoints(const model::SliceSettings& s, std::int64_t frames) noex
 
 int areaCount(int slices) noexcept
 {
-    return slices <= base::kPads ? 1 : (slices + base::kPads - 1) / base::kPads;
+    return slices <= core::kPads ? 1 : (slices + core::kPads - 1) / core::kPads;
 }
 
 int clampArea(int area, int slices) noexcept

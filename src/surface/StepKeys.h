@@ -20,7 +20,7 @@
 // Message thread.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "domain/Performer.h"
 
 #include <cstdint>
@@ -35,8 +35,8 @@ enum class KeyMode : std::uint8_t { Off, Pattern, Scene, ScenePatterns, Length }
 class StepKeys
 {
 public:
-    static constexpr int kKeys = base::kPads; // step keys
-    static constexpr int kBars = base::kStepsPerPattern / kKeys;
+    static constexpr int kKeys = core::kPads; // step keys
+    static constexpr int kBars = core::kStepsPerPattern / kKeys;
 
     StepKeys(domain::Performer& perf, ShellPort& shell) noexcept;
 

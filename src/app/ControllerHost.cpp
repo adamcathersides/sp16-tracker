@@ -53,8 +53,8 @@ void ControllerHost::load()
         s.role = static_cast<Role>(std::clamp(number(f[1], 0), 0, 2));
         s.profile = std::string(f[2]);
         const int fixed = number(f[6], 100); // lint-ok: field index
-        s.response = {std::clamp(number(f[3], 3), 0, 7), std::clamp(number(f[4], 1), 1, base::kPads),
-                      std::clamp(number(f[5], 8), 1, base::kPads), std::clamp(fixed, 1, 127)};
+        s.response = {std::clamp(number(f[3], 3), 0, 7), std::clamp(number(f[4], 1), 1, core::kPads),
+                      std::clamp(number(f[5], 8), 1, core::kPads), std::clamp(fixed, 1, 127)};
         if (f.size() > 7)
         {
             const auto t = split(f[7], ',');
@@ -126,7 +126,7 @@ void ControllerHost::configure(const std::string& port, controllers::Mapper& m) 
     p.profile = s.profile;
     m.setProfile(&profileOf(p));
     m.setResponse(s.response);
-    for (int i = 0; i < base::kPads; ++i)
+    for (int i = 0; i < core::kPads; ++i)
         m.setTrim(i, s.trim[static_cast<std::size_t>(i)]);
     m.setLearned(s.learned);
 }
@@ -194,14 +194,14 @@ void ControllerHost::setProfile(const std::string& port, std::string profileId)
 
 void ControllerHost::setResponse(const std::string& port, const controllers::PadResponse& r)
 {
-    saved(port).response = {std::clamp(r.curve, 0, 7), std::clamp(r.threshold, 1, base::kPads),
-                            std::clamp(r.sensitivity, 1, base::kPads), std::clamp(r.fixedVelocity, 1, 127)};
+    saved(port).response = {std::clamp(r.curve, 0, 7), std::clamp(r.threshold, 1, core::kPads),
+                            std::clamp(r.sensitivity, 1, core::kPads), std::clamp(r.fixedVelocity, 1, 127)};
     save();
 }
 
 void ControllerHost::setTrim(const std::string& port, int pad0, int trim)
 {
-    if (pad0 < 0 || pad0 >= base::kPads)
+    if (pad0 < 0 || pad0 >= core::kPads)
         return;
     saved(port).trim[static_cast<std::size_t>(pad0)] = std::clamp(trim, -20, 20);
     save();

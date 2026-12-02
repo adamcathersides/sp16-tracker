@@ -1,6 +1,6 @@
 #include "presets/PresetFiles.h"
 
-#include "base/Names.h"
+#include "core/Names.h"
 #include "base/Sha256.h"
 #include "base/os/File.h"
 
@@ -470,7 +470,7 @@ base::Result<void> writeAtomically(const std::string& path, std::span<const std:
 
 std::string PresetFiles::nameError(std::string_view name)
 {
-    if (const auto why = base::validateName(name))
+    if (const auto why = core::validateName(name))
         return std::string(*why);
     if (name.size() > kMaxNameBytes) // only names of long multi-byte characters reach this
         return "The name is too long";

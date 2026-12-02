@@ -14,7 +14,7 @@ using miditest::Rig;
 
 namespace
 {
-constexpr double kRate = base::kEngineRate;
+constexpr double kRate = core::kEngineRate;
 constexpr int kBlock = engine::kBlockFrames;
 
 BeatGrid grid(double bpm, double beatFrame, BeatGrid::Mode mode, int beatInBar = 1)

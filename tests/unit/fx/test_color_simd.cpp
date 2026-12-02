@@ -20,7 +20,7 @@ TEST_CASE("simd_vs_scalar_lofi: vector kernels equal the scalar references bit f
     const auto inL = noise(48 * N, 21), inR = noise(48 * N, 22, 0.5f);
     struct Set
     {
-        float k[base::kKnobs];
+        float k[core::kKnobs];
         int type, pos;
     };
     const Set sets[] = {{{0.3f, 0.7f, 0.5f, 0.45f, 0.4f, 1.0f}, 0, 0}, {{0.5f, 0.1f, 3.0f / 17, 0.6f, 0.2f, 1.0f}, 1, 1},
@@ -34,7 +34,7 @@ TEST_CASE("simd_vs_scalar_lofi: vector kernels equal the scalar references bit f
             for (auto* e : {&a, &b})
             {
                 e->prepare(44100.0, N);
-                for (int k = 0; k < base::kKnobs; ++k)
+                for (int k = 0; k < core::kKnobs; ++k)
                     e->setParam(k, s.k[k]);
                 e->setOption(LoFi::kOptFilterType, s.type);
                 e->setOption(LoFi::kOptPosition, s.pos);
@@ -99,7 +99,7 @@ TEST_CASE("simd_vs_scalar_distortion: vector kernels equal the scalar references
             for (auto* e : {&a, &b})
             {
                 e->prepare(48000.0, N);
-                for (int k = 0; k < base::kKnobs; ++k)
+                for (int k = 0; k < core::kKnobs; ++k)
                     e->setParam(k, s[k]);
                 e->setQuirkProfile(q);
                 e->reset();

@@ -19,7 +19,7 @@ std::size_t at(int i) noexcept { return static_cast<std::size_t>(i); }
 
 void addChange(edit::ChangeSet& c)
 {
-    c.add(edit::StructuralChange {edit::Structure::Arrangement, base::Scope::project(), {}});
+    c.add(edit::StructuralChange {edit::Structure::Arrangement, core::Scope::project(), {}});
 }
 
 class Base : public edit::Command
@@ -156,8 +156,8 @@ int rowCount(const Project& p) noexcept
 
 Section normalised(Section s) noexcept
 {
-    s.scene &= base::kScenes - 1;
-    s.pattern &= base::kPatterns - 1;
+    s.scene &= core::kScenes - 1;
+    s.pattern &= core::kPatterns - 1;
     s.repeats = std::clamp(s.repeats, 1, kMaxRepeats);
     if (s.bpm && ! (*s.bpm >= kMinBpm))
         s.bpm.reset(); // below 20 (or NaN) = "--"
@@ -169,17 +169,17 @@ Section normalised(Section s) noexcept
 Section rowOf(int scene, int pattern) noexcept
 {
     Section s;
-    s.scene = scene & (base::kScenes - 1);
-    s.pattern = pattern & (base::kPatterns - 1);
+    s.scene = scene & (core::kScenes - 1);
+    s.pattern = pattern & (core::kPatterns - 1);
     s.repeats = 1;
     return s;
 }
 
 long length16(const Project& p, const Section& s) noexcept
 {
-    const auto& pat = p.scenes[at(s.scene & (base::kScenes - 1))].patterns[at(s.pattern & (base::kPatterns - 1))];
+    const auto& pat = p.scenes[at(s.scene & (core::kScenes - 1))].patterns[at(s.pattern & (core::kPatterns - 1))];
     return static_cast<long>(std::clamp(s.repeats, 1, kMaxRepeats)) *
-           std::clamp(pat.length, 1, base::kStepsPerPattern);
+           std::clamp(pat.length, 1, core::kStepsPerPattern);
 }
 
 double rowValue(const Project& p, int row, RowField f) noexcept
@@ -188,9 +188,9 @@ double rowValue(const Project& p, int row, RowField f) noexcept
     switch (f)
     {
     case RowField::Scene:
-        return s != nullptr ? (s->scene & (base::kScenes - 1)) : 0;
+        return s != nullptr ? (s->scene & (core::kScenes - 1)) : 0;
     case RowField::Pattern:
-        return s != nullptr ? (s->pattern & (base::kPatterns - 1)) : 0;
+        return s != nullptr ? (s->pattern & (core::kPatterns - 1)) : 0;
     case RowField::Repeat:
         return s != nullptr ? std::clamp(s->repeats, 1, kMaxRepeats) : 1;
     case RowField::Bpm:
@@ -204,10 +204,10 @@ Section withField(Section s, RowField f, double value) noexcept
     switch (f)
     {
     case RowField::Scene:
-        s.scene = std::clamp(static_cast<int>(std::lround(value)), 0, base::kScenes - 1);
+        s.scene = std::clamp(static_cast<int>(std::lround(value)), 0, core::kScenes - 1);
         break;
     case RowField::Pattern:
-        s.pattern = std::clamp(static_cast<int>(std::lround(value)), 0, base::kPatterns - 1);
+        s.pattern = std::clamp(static_cast<int>(std::lround(value)), 0, core::kPatterns - 1);
         break;
     case RowField::Repeat:
         s.repeats = std::clamp(static_cast<int>(std::lround(value)), 1, kMaxRepeats);

@@ -1,6 +1,6 @@
 #include "engine/bridge/EngineBridge.h"
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "dsp/SampleBuffer.h"
 #include "engine/Engine.h"
 #include "engine/bridge/ParamApply.h"
@@ -48,7 +48,7 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     };
     // The engine's stages still point at what we hold: clear them first.
     for (int s = 0; s < kScenes; ++s)
-        for (int p = 0; p < base::kPatterns; ++p)
+        for (int p = 0; p < core::kPatterns; ++p)
         {
             engine_.sequencer().install(s, p, nullptr);
             engine_.motion().install(s, p, nullptr);
@@ -318,7 +318,7 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
         case InstallKind::Pattern:
         case InstallKind::Motion:
         {
-            if (! validScene(s) || i < 0 || i >= base::kPatterns)
+            if (! validScene(s) || i < 0 || i >= core::kPatterns)
             {
                 retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
                 return true;
@@ -393,8 +393,8 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             if (! swapHeld(hub_, m))
                 return false;
             // The hub is shared with the services (refcounted); the stage writes its ring.
-            e.sampling().install(const_cast<base::capture::CaptureHub*>( // lint-ok: the stage writes the shared ring
-                static_cast<const base::capture::CaptureHub*>(m.object)));
+            e.sampling().install(const_cast<core::capture::CaptureHub*>( // lint-ok: the stage writes the shared ring
+                static_cast<const core::capture::CaptureHub*>(m.object)));
             return true;
         case InstallKind::Chain:
             if (! swapHeld(chain_, m))
@@ -467,8 +467,8 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::LfoSyncTable: e.lfos().setSyncTable(static_cast<model::lfo::SyncTable>(v)); break;
         case ControlId::OutputTrim: e.outputs().setOutputTrim(m.value); break;
         case ControlId::MasterLimiter: e.mixer().setGlobal(mix::GlobalParam::MasterLimiter, m.flag ? 1.0f : 0.0f); break;
-        case ControlId::Monitor: e.outputs().set(mix::RoutingParam::Monitor, base::Scope::project(), m.flag ? 1.0f : 0.0f); break;
-        case ControlId::MainKnob: e.outputs().set(mix::RoutingParam::MainKnob, base::Scope::project(), m.value); break;
+        case ControlId::Monitor: e.outputs().set(mix::RoutingParam::Monitor, core::Scope::project(), m.flag ? 1.0f : 0.0f); break;
+        case ControlId::MainKnob: e.outputs().set(mix::RoutingParam::MainKnob, core::Scope::project(), m.value); break;
         case ControlId::AfsDrive: e.analogFilter().setDrive(v); break;
         case ControlId::AfsPing: e.analogFilter().ping(); break;
         case ControlId::FxQuirkProfile: e.fx().setQuirkProfile(static_cast<std::uint32_t>(v)); break;

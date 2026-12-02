@@ -28,7 +28,7 @@
 // computes the same values per sample; same IEEE operations). Budget 10k cycles / block (tests/bench/fx/flanger.cpp).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/chorus_params.h"
 #include "fx/effects/Oscillator.h"
@@ -101,16 +101,16 @@ private:
     float rateV_ = 0.5f, bpmV_ = 120.0f;
     int syncV_ = 0;
     bool dirty_ = false;
-    float stored_[base::kKnobs]{};
+    float stored_[core::kKnobs]{};
     int storedSync_ = 0;
     std::uint32_t storedMask_ = 0;
-    alignas(16) float dL_[base::kBlockFrames]{};
-    alignas(16) float dR_[base::kBlockFrames]{};
-    alignas(16) float gL_[base::kBlockFrames]{};
-    alignas(16) float gR_[base::kBlockFrames]{};
-    alignas(16) float frL_[base::kBlockFrames]{};
-    alignas(16) float frR_[base::kBlockFrames]{};
-    alignas(16) std::int32_t iL_[base::kBlockFrames]{};
-    alignas(16) std::int32_t iR_[base::kBlockFrames]{};
+    alignas(16) float dL_[core::kBlockFrames]{};
+    alignas(16) float dR_[core::kBlockFrames]{};
+    alignas(16) float gL_[core::kBlockFrames]{};
+    alignas(16) float gR_[core::kBlockFrames]{};
+    alignas(16) float frL_[core::kBlockFrames]{};
+    alignas(16) float frR_[core::kBlockFrames]{};
+    alignas(16) std::int32_t iL_[core::kBlockFrames]{};
+    alignas(16) std::int32_t iR_[core::kBlockFrames]{};
 };
 } // namespace fx

@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-namespace base
+namespace core
 {
 inline constexpr int kScenes = 16;            // BM: 16 scenes per project
 inline constexpr int kTracks = 16;            // BM: 16 tracks per scene
@@ -22,4 +22,4 @@ inline constexpr double kEngineRate = 44100.0; // the engine's only sample rate 
 inline constexpr int kBlockFrames = 64;        // the engine's fixed block (the stock firmware also renders 64)
 inline constexpr int kMaxDevicePeriod = 2048;  // frames
 inline constexpr int kPpqn = 24;               // MIDI clock ticks per quarter note
-} // namespace base
+} // namespace core

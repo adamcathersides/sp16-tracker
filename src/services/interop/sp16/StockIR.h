@@ -12,7 +12,7 @@
 // table knows are reported; their content stays in source/original.prj.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "services/interop/sp16/PropDesc.h"
 #include "services/interop/sp16/ValueTreeCodec.h"
 
@@ -157,8 +157,8 @@ struct MidiCc
     B pitchBendActive;
     I aftertouch;
     B aftertouchActive;
-    std::array<I, base::kKnobs> number, value; // P1–P6 (CC1 uses P3–P6)
-    std::array<B, base::kKnobs> active;
+    std::array<I, core::kKnobs> number, value; // P1–P6 (CC1 uses P3–P6)
+    std::array<B, core::kKnobs> active;
     friend bool operator== (const MidiCc&, const MidiCc&) = default;
 };
 
@@ -183,7 +183,7 @@ struct Track
     std::optional<Slice> slice;
     std::optional<Scale> scale;
     std::optional<MidiScale> midiScale;
-    std::array<std::optional<Effect>, base::kInsertsPerTrack> insertFx;
+    std::array<std::optional<Effect>, core::kInsertsPerTrack> insertFx;
     std::optional<Send> send;
     std::optional<Lfo> lfo;
     std::optional<MidiNote> midiNote;
@@ -209,15 +209,15 @@ struct Routing
     B afsEnabled;
     S afsRouteMode, afsSendMode;
     I afsSendTrack;
-    std::array<S, base::kTracks> output; // TrackRoutingData<t>.assignableOutCh (or the documented outputAssign)
+    std::array<S, core::kTracks> output; // TrackRoutingData<t>.assignableOutCh (or the documented outputAssign)
     friend bool operator== (const Routing&, const Routing&) = default;
 };
 
 struct Scene
 {
     SceneProps props;
-    std::array<std::optional<Track>, base::kTracks> tracks;
-    std::array<std::optional<Pattern>, base::kPatterns> patterns;
+    std::array<std::optional<Track>, core::kTracks> tracks;
+    std::array<std::optional<Pattern>, core::kPatterns> patterns;
     std::optional<Effect> sendFx, masterFx;
     std::optional<Routing> routing;
     friend bool operator== (const Scene&, const Scene&) = default;
@@ -255,7 +255,7 @@ struct MidiPort
 struct Project
 {
     ProjectProps props;
-    std::array<std::optional<Scene>, base::kScenes> scenes;
+    std::array<std::optional<Scene>, core::kScenes> scenes;
     std::optional<Arrangement> arrangement;
     std::optional<Ribbon> ribbon;
     std::optional<MidiPort> midiIn, midiOut;

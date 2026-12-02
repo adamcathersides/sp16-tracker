@@ -48,7 +48,7 @@ void EngineFeeds::poll(double nowMs, const UiState* state) noexcept
     {
         playhead_ = suppliedPlayhead_;
         const auto& m = supplied_;
-        for (std::size_t t = 0; t < base::kTracks; ++t)
+        for (std::size_t t = 0; t < core::kTracks; ++t)
         {
             const float in[2] = {toDb(m.trackPeak[t][0]), toDb(m.trackPeak[t][1])};
             const float before = std::max(tracks_[t].db[0], tracks_[t].db[1]);
@@ -69,7 +69,7 @@ void EngineFeeds::poll(double nowMs, const UiState* state) noexcept
             master_.peakDb[ch] = state->masterPeakDb[ch];
         }
     if (state != nullptr)
-        for (std::size_t t = 0; t < base::kTracks; ++t)
+        for (std::size_t t = 0; t < core::kTracks; ++t)
             hitMs_[t] = std::max(hitMs_[t], state->tracks[t].lastHitMs); // pad presses (shell)
 }
 } // namespace gui

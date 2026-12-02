@@ -1,7 +1,7 @@
 // Compressor — see Compressor.h. Line for line the MIT model tools/fx/compressor.py (research pinned commit 8901c97);
 // F(x) there = a float32 rounding here. Float + − × ÷ of two floats are computed in float (equal to the model's double
 // operation rounded once); the model's mixed double steps are written out as double.
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/effects/Compressor.h"
 
 #include "fx/EffectRegistryOrder.h"
@@ -127,7 +127,7 @@ void Compressor::prepare(double sampleRate, int)
     laStep_ = static_cast<float>(1000.0 / static_cast<double>(fsf * 3.3333333f)); // 1/147
     e_ = expF(1.0f);
     einv_ = expF(-1.0f);
-    const int hold = truncS32(10.0f / ((static_cast<float>(base::kBlockFrames) / fsf) * 1000.0f)); // 6 at 44.1 kHz
+    const int hold = truncS32(10.0f / ((static_cast<float>(core::kBlockFrames) / fsf) * 1000.0f)); // 6 at 44.1 kHz
     for (auto& m : mtr_)
         m.hold = hold;
     clear();
@@ -197,7 +197,7 @@ void Compressor::reset() noexcept // slot 27 (0xf7fb8 → 0xf7e38), then slot 26
 
 void Compressor::setParam(int index, float value01) noexcept
 {
-    if (index < 0 || index >= base::kKnobs)
+    if (index < 0 || index >= core::kKnobs)
         return;
     p_[index] = value01;
     dirty_ = true;
@@ -280,7 +280,7 @@ void Compressor::updateConstants() noexcept // the parameter reads of gain_stage
     r1_ = truncS32((fsf * kMilli) * 10.0f);              // 441 (10 ms)
     r2_ = truncS32(((fsf * Rl) * kMilli) * 0.25f);       // release / 4 in samples
     const int m = truncS32(fsf * kMilli);                 // 44
-    ms44_ = base::kBlockFrames >= m ? base::kBlockFrames : m;
+    ms44_ = core::kBlockFrames >= m ? core::kBlockFrames : m;
     dirty_ = false;
 }
 
@@ -291,7 +291,7 @@ void Compressor::detectRms(const float* l, const float* r) noexcept // slot 25 i
     double s = sum_;
     int pos = pos_;
     float* ring = ring_.data();
-    for (int i = 0; i < base::kBlockFrames; ++i)
+    for (int i = 0; i < core::kBlockFrames; ++i)
     {
         float w = 0.0f;
         if (cnt_ < win_)
@@ -323,7 +323,7 @@ void Compressor::detectRms(const float* l, const float* r) noexcept // slot 25 i
 void Compressor::gainComputer() noexcept // gain_stage 0xf8c40 up to the per-sample ramp
 {
     APP_FX_NOFUSE
-    constexpr int n = base::kBlockFrames;
+    constexpr int n = core::kBlockFrames;
     if (p_[0] != lastThr_)
     {
         lastThr_ = p_[0];
@@ -510,25 +510,25 @@ template <bool Vec> bool Compressor::lookAhead(const float* l, const float* r) n
     if (! settledOff)
     {
         const int rd = w + 1 < nl ? w + 1 : 0;
-        const int a = nl - rd < base::kBlockFrames ? nl - rd : base::kBlockFrames;
+        const int a = nl - rd < core::kBlockFrames ? nl - rd : core::kBlockFrames;
         std::memcpy(aL_, laL_.data() + rd, sizeof(float) * static_cast<std::size_t>(a));
         std::memcpy(aR_, laR_.data() + rd, sizeof(float) * static_cast<std::size_t>(a));
-        std::memcpy(aL_ + a, laL_.data(), sizeof(float) * static_cast<std::size_t>(base::kBlockFrames - a));
-        std::memcpy(aR_ + a, laR_.data(), sizeof(float) * static_cast<std::size_t>(base::kBlockFrames - a));
+        std::memcpy(aL_ + a, laL_.data(), sizeof(float) * static_cast<std::size_t>(core::kBlockFrames - a));
+        std::memcpy(aR_ + a, laR_.data(), sizeof(float) * static_cast<std::size_t>(core::kBlockFrames - a));
     }
-    const int b = nl - w < base::kBlockFrames ? nl - w : base::kBlockFrames;
+    const int b = nl - w < core::kBlockFrames ? nl - w : core::kBlockFrames;
     std::memcpy(laL_.data() + w, l, sizeof(float) * static_cast<std::size_t>(b));
     std::memcpy(laR_.data() + w, r, sizeof(float) * static_cast<std::size_t>(b));
-    std::memcpy(laL_.data(), l + b, sizeof(float) * static_cast<std::size_t>(base::kBlockFrames - b));
-    std::memcpy(laR_.data(), r + b, sizeof(float) * static_cast<std::size_t>(base::kBlockFrames - b));
-    laPos_ = w + base::kBlockFrames < nl ? w + base::kBlockFrames : w + base::kBlockFrames - nl;
+    std::memcpy(laL_.data(), l + b, sizeof(float) * static_cast<std::size_t>(core::kBlockFrames - b));
+    std::memcpy(laR_.data(), r + b, sizeof(float) * static_cast<std::size_t>(core::kBlockFrames - b));
+    laPos_ = w + core::kBlockFrames < nl ? w + core::kBlockFrames : w + core::kBlockFrames - nl;
     // Settled on one side: the mix is the identity on that side (up to the sign of a zero).
     if (settledOff)
         return false; // the gain applies to the input itself
     if (lookAhead_ && laFade_ == 0.0f)
         return true; // aL_/aR_ hold the delayed signal
     const float step = lookAhead_ ? -laStep_ : laStep_;
-    for (int i = 0; i < base::kBlockFrames; ++i)
+    for (int i = 0; i < core::kBlockFrames; ++i)
     {
         float f = step + laFade_;
         float c;
@@ -552,12 +552,12 @@ template <bool Vec> bool Compressor::lookAhead(const float* l, const float* r) n
     }
     if constexpr (Vec)
     {
-        ck::vec::crossfade(aL_, aL_, l, cbuf_, fbuf_, base::kBlockFrames);
-        ck::vec::crossfade(aR_, aR_, r, cbuf_, fbuf_, base::kBlockFrames);
+        ck::vec::crossfade(aL_, aL_, l, cbuf_, fbuf_, core::kBlockFrames);
+        ck::vec::crossfade(aR_, aR_, r, cbuf_, fbuf_, core::kBlockFrames);
         return true;
     }
-    ck::scalar::crossfade(aL_, aL_, l, cbuf_, fbuf_, base::kBlockFrames);
-    ck::scalar::crossfade(aR_, aR_, r, cbuf_, fbuf_, base::kBlockFrames);
+    ck::scalar::crossfade(aL_, aL_, l, cbuf_, fbuf_, core::kBlockFrames);
+    ck::scalar::crossfade(aR_, aR_, r, cbuf_, fbuf_, core::kBlockFrames);
     return true;
 }
 
@@ -570,8 +570,8 @@ template <bool Vec> void Compressor::run(float* left, float* right) noexcept
     const float* pl = delayed ? aL_ : left;
     const float* pr = delayed ? aR_ : right;
     float inL, inR;
-    inL = dsp::vec::peakAbs(left, base::kBlockFrames); // one form (base::simd; exact either way)
-    inR = dsp::vec::peakAbs(right, base::kBlockFrames);
+    inL = dsp::vec::peakAbs(left, core::kBlockFrames); // one form (base::simd; exact either way)
+    inR = dsp::vec::peakAbs(right, core::kBlockFrames);
     mtr_[0].update(inL);
     mtr_[1].update(inR);
     if (detect_ == 1)
@@ -583,19 +583,19 @@ template <bool Vec> void Compressor::run(float* left, float* right) noexcept
         cnt_ = 0;
         int pos = 1;
         if constexpr (Vec)
-            peak_ = ck::vec::peakDetect(left, right, base::kBlockFrames, pos);
+            peak_ = ck::vec::peakDetect(left, right, core::kBlockFrames, pos);
         else
-            peak_ = ck::scalar::peakDetect(left, right, base::kBlockFrames, pos);
+            peak_ = ck::scalar::peakDetect(left, right, core::kBlockFrames, pos);
         ramp_ = pos;
     }
     gainComputer();
     float outL, outR;
     if constexpr (Vec)
-        ck::vec::applyGain(gbuf_, pl, pr, left, right, base::kBlockFrames);
+        ck::vec::applyGain(gbuf_, pl, pr, left, right, core::kBlockFrames);
     else
-        ck::scalar::applyGain(gbuf_, pl, pr, left, right, base::kBlockFrames);
-    outL = dsp::vec::peakAbs(left, base::kBlockFrames);
-    outR = dsp::vec::peakAbs(right, base::kBlockFrames);
+        ck::scalar::applyGain(gbuf_, pl, pr, left, right, core::kBlockFrames);
+    outL = dsp::vec::peakAbs(left, core::kBlockFrames);
+    outR = dsp::vec::peakAbs(right, core::kBlockFrames);
     mtr_[2].update(outL);
     mtr_[3].update(outR);
     // slot 26 (update_mix): dry = F(1 − v), wet = F(v · makeup)

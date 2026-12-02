@@ -16,9 +16,9 @@
 #include <functional>
 #include <memory>
 
-using base::capture::CaptureHub;
-using base::capture::LiveState;
-using base::capture::RecState;
+using core::capture::CaptureHub;
+using core::capture::LiveState;
+using core::capture::RecState;
 using engine::kBlockFrames;
 using namespace engine::taps;
 

@@ -7,11 +7,11 @@
 #include <optional>
 #include <string_view>
 
-namespace base
+namespace core
 {
 inline constexpr std::size_t kMaxNameLength = 64; // code points (PRJ-004)
 
 // PRJ-004 on UTF-8: 1–64 code points, none of / \ : * ? " < > |, no leading '.'; no control characters, no trailing
 // space or '.' (FAT drops them), valid UTF-8. nullopt = valid, else the reason in UI wording.
 std::optional<std::string_view> validateName(std::string_view utf8) noexcept;
-} // namespace base
+} // namespace core

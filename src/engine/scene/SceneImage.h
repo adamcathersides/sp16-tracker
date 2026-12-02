@@ -15,7 +15,7 @@
 // through the retire path like every swap (one mechanism).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "engine/afs/AnalogFilterSlot.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/midi_rt/TxTrack.h"
@@ -71,9 +71,9 @@ struct SceneImage
 {
     std::uint8_t scene = 0;
     float bpm = 0.0f; // 0 = the scene has no BPM (the project's)
-    std::array<TrackImage, base::kTracks> tracks {};
-    std::array<std::uint8_t, base::kPatterns> patternLength {};
-    std::array<std::uint16_t, base::kPatterns> patternMute {}, patternSolo {};
+    std::array<TrackImage, core::kTracks> tracks {};
+    std::array<std::uint8_t, core::kPatterns> patternLength {};
+    std::array<std::uint16_t, core::kPatterns> patternMute {}, patternSolo {};
     model::AssignMode assignMode = model::AssignMode::MasterPlus6;
     std::uint8_t headphoneCue = 0;
     afs::AfsConfig afs {}; // the analog filter's ACTIVE / INSERT TRACK / INSERT ORDER (the scene's or the project's)

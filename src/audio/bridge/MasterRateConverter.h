@@ -17,7 +17,7 @@
 // device's period thread (real-time: no allocation, no locks). The inner callback sees the engine format.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "dsp/Asrc.h"
 #include "hal/Audio.h"
 
@@ -33,7 +33,7 @@ class MasterRateConverter final : public hal::AudioCallback
 public:
     struct Options
     {
-        double engineRate = base::kEngineRate;
+        double engineRate = core::kEngineRate;
         dsp::AsrcQuality quality = dsp::AsrcQuality::High;
         int maxChunkFrames = 1024; // device frames converted per step; longer periods are cut
     };
@@ -41,7 +41,7 @@ public:
     static constexpr int kMaxChannels = 64;
 
     // True when a device at `deviceRate` needs the converter in front of an engine at `engineRate`.
-    static bool needed(double deviceRate, double engineRate = base::kEngineRate) noexcept
+    static bool needed(double deviceRate, double engineRate = core::kEngineRate) noexcept
     {
         return deviceRate > 0.0 && (deviceRate - engineRate > 0.5 || engineRate - deviceRate > 0.5);
     }

@@ -41,7 +41,7 @@ class ClockOut
 public:
     void prepare(double sampleRate) noexcept
     {
-        sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+        sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
         freePhase_ = 0.0;
         ticks_ = 0;
     }
@@ -61,7 +61,7 @@ private:
                 out.message(static_cast<int>(p), b0, b1, b2, size, t, frac);
     }
     void tick(std::uint32_t ports, std::int64_t blockStart, double f, OutScheduler& out) noexcept;
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     double freePhase_ = 0.0; // ticks, while stopped (SYN-021)
     std::uint64_t ticks_ = 0;
 };

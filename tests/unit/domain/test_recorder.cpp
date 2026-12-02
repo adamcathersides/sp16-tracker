@@ -75,7 +75,7 @@ TEST_CASE("a pitched hit on a sample track locks PITCH to what was heard (SEQ-04
     edit::CommandBus bus;
     domain::Recorder rec(bus);
     bus.execute(std::make_unique<edit::SetParam>(params::ParamId::PlaybackPitch,
-                                                 base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {0}), 2.0));
+                                                 core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {0}), 2.0));
     auto e = hit(0, 0, 100);
     e.pitched = true;
     e.semitones = 5;
@@ -89,7 +89,7 @@ TEST_CASE("a pitched hit on a MIDI track locks NOTE to NOTE 1 + the semitones pl
 {
     edit::CommandBus bus;
     domain::Recorder rec(bus);
-    const auto scope = base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {1});
+    const auto scope = core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {1});
     bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType, scope, 2.0)); // MIDI
     bus.execute(std::make_unique<edit::SetParam>(params::ParamId::MidiNote, scope, 60.0));
     auto e = hit(1, 3, 100);
@@ -202,7 +202,7 @@ TEST_CASE("end to end: REC armed + PLAY, a pad hit is recorded into the current 
     run(2);
     CHECK(rec.recorded() == 1);
     int found = 0;
-    for (int s = 0; s < base::kStepsPerPattern; ++s)
+    for (int s = 0; s < core::kStepsPerPattern; ++s)
         found += cell(bus, 0, 0, 6, s).trig == model::Trig::Full ? 1 : 0;
     CHECK(found == 1);
     perf.stop();

@@ -53,7 +53,7 @@ namespace engine::seq
 using SwitchUnit = model::QuantizeUnit; // PATTERN QUANTIZE (project.patternQuantize), default Pattern (SCN-020)
 struct SwitchState { std::uint8_t scene, pattern; std::int8_t pendingScene, pendingPattern; double patternStartPpq; };
 
-constexpr int kPatterns = base::kPatterns, kMaxSteps = base::kStepsPerPattern;
+constexpr int kPatterns = core::kPatterns, kMaxSteps = core::kStepsPerPattern;
 constexpr int kDefaultLength = 16; // lint-ok: the model's default pattern length (model::Pattern::length)
 constexpr double kQuartersPerStep = model::musictime::kQuartersPerStep; // 4/4 only (SEQ-002)
 constexpr double kQuartersPerBeat = 1.0, kQuartersPerBar = model::musictime::kQuartersPerBar;

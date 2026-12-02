@@ -22,10 +22,10 @@ struct PatternObject final : PatternData
 constexpr int slot(model::LockSlot s) noexcept { return static_cast<int>(s); }
 } // namespace
 
-std::uint16_t trackMask(std::span<const bool, base::kTracks> flags) noexcept
+std::uint16_t trackMask(std::span<const bool, core::kTracks> flags) noexcept
 {
     std::uint16_t m = 0;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         if (flags[static_cast<std::size_t>(t)])
             m = static_cast<std::uint16_t>(m | (1u << t));
     return m;
@@ -35,19 +35,19 @@ const PatternData* buildPattern(const model::Pattern& in)
 {
     auto* p = new PatternObject; // rt-ok: message-thread builder (the swap's object)
     PatternData& d = *p;
-    d.length = static_cast<std::uint8_t>(std::clamp(in.length, 1, base::kStepsPerPattern));
+    d.length = static_cast<std::uint8_t>(std::clamp(in.length, 1, core::kStepsPerPattern));
     d.trackMutes = trackMask(in.trackMutes);
     d.trackSolos = trackMask(in.trackSolos);
 
     // One LockSet per locked (step, track): the model keeps its locks sorted by (step, track, slot).
-    std::array<std::array<std::uint16_t, base::kTracks>, base::kStepsPerPattern> index {};
+    std::array<std::array<std::uint16_t, core::kTracks>, core::kStepsPerPattern> index {};
     for (auto& row : index)
         row.fill(kNoLockIndex);
     std::size_t sets = 0;
     for (std::size_t i = 0; i < in.locks.size(); ++i)
     {
         const auto& l = in.locks[i];
-        if (l.step >= base::kStepsPerPattern || l.track >= base::kTracks || static_cast<int>(l.slot) >= kLockSlots)
+        if (l.step >= core::kStepsPerPattern || l.track >= core::kTracks || static_cast<int>(l.slot) >= kLockSlots)
             continue;
         if (index[l.step][l.track] == kNoLockIndex)
             index[l.step][l.track] = static_cast<std::uint16_t>(sets++);
@@ -59,7 +59,7 @@ const PatternData* buildPattern(const model::Pattern& in)
         p->sets[i] = notes::LockSet {0, p->values.data() + i * kLockSlots, p->change.data() + i * kLockSlots};
     for (const auto& l : in.locks)
     {
-        if (l.step >= base::kStepsPerPattern || l.track >= base::kTracks || static_cast<int>(l.slot) >= kLockSlots)
+        if (l.step >= core::kStepsPerPattern || l.track >= core::kTracks || static_cast<int>(l.slot) >= kLockSlots)
             continue;
         const auto k = index[l.step][l.track];
         const int s = slot(l.slot);
@@ -70,8 +70,8 @@ const PatternData* buildPattern(const model::Pattern& in)
     }
     d.locks = std::span<const notes::LockSet>(p->sets.data(), p->sets.size());
 
-    for (int s = 0; s < base::kStepsPerPattern; ++s)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int s = 0; s < core::kStepsPerPattern; ++s)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const auto& m = in.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(s)];
             StepCell& c = d.cells[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)];

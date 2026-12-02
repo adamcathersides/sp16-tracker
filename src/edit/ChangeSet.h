@@ -4,8 +4,8 @@
 // Message thread only. The vectors keep their capacity across clear(), so a steady stream of edits allocates nothing.
 #pragma once
 
-#include "base/Limits.h"
-#include "base/Types.h"
+#include "core/Limits.h"
+#include "core/Types.h"
 #include "params/Params.h"
 
 #include <bitset>
@@ -19,7 +19,7 @@ namespace edit
 struct ParamChange
 {
     params::ParamId id {};
-    base::Scope scope {};
+    core::Scope scope {};
     friend auto operator<=> (const ParamChange&, const ParamChange&) = default;
 };
 
@@ -46,8 +46,8 @@ enum class Structure : std::uint8_t
 struct StructuralChange
 {
     Structure kind = Structure::Project;
-    base::Scope scope {};             // project, a scene, or a track of a scene
-    base::PatternIndex pattern {};    // Pattern / Cells / Locks
+    core::Scope scope {};             // project, a scene, or a track of a scene
+    core::PatternIndex pattern {};    // Pattern / Cells / Locks
     friend auto operator<=> (const StructuralChange&, const StructuralChange&) = default;
 };
 
@@ -55,7 +55,7 @@ struct StructuralChange
 struct DirtyChunks
 {
     bool project = false;
-    std::bitset<base::kScenes> scenes {};
+    std::bitset<core::kScenes> scenes {};
 
     bool any() const noexcept { return project || scenes.any(); }
     void merge(const DirtyChunks& o) noexcept

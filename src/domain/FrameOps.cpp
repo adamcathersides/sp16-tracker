@@ -36,10 +36,10 @@ public:
     void collectChanges(edit::ChangeSet& c) const override
     {
         if (scene_ < 0)
-            c.add(edit::StructuralChange {edit::Structure::Name, base::Scope::project(), {}});
-        for (int s = 0; s < base::kScenes; ++s)
+            c.add(edit::StructuralChange {edit::Structure::Name, core::Scope::project(), {}});
+        for (int s = 0; s < core::kScenes; ++s)
             if (scene_ < 0 || s == scene_)
-                c.add(edit::StructuralChange {edit::Structure::Effect, base::Scope::ofScene(base::SceneIndex {s}), {}});
+                c.add(edit::StructuralChange {edit::Structure::Effect, core::Scope::ofScene(core::SceneIndex {s}), {}});
     }
     std::size_t sizeBytes() const override { return sizeof(*this); }
 
@@ -60,14 +60,14 @@ std::string_view effectName(model::EffectType t) noexcept
 
 const model::AfsSettings& afsOf(const model::Project& p, int scene) noexcept
 {
-    if (scene >= 0 && scene < base::kScenes && p.scenes[at(scene)].afs)
+    if (scene >= 0 && scene < core::kScenes && p.scenes[at(scene)].afs)
         return *p.scenes[at(scene)].afs;
     return p.settings.afs;
 }
 
 std::unique_ptr<edit::Command> setAfs(const model::Project& p, int scene, const model::AfsSettings& value)
 {
-    const int s = scene >= 0 && scene < base::kScenes && p.scenes[at(scene)].afs ? scene : -1;
+    const int s = scene >= 0 && scene < core::kScenes && p.scenes[at(scene)].afs ? scene : -1;
     if (afsOf(p, s) == value)
         return nullptr;
     return std::make_unique<SetAfs>(s, value);

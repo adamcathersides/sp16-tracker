@@ -33,7 +33,7 @@
 // 4-wide).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/kernels/eq2_shelf.h"
 #include "dsp/kernels/filter_blocks.h"
@@ -71,7 +71,7 @@ public:
     static constexpr std::uint32_t kQuirkChangeTrap = 1u << 1;  // FX-056 (F026)
 
     // Insert / Master / Send defaults (F154/F156), by internal index; types: band 1 low shelf, band 2 high shelf.
-    static constexpr float kDefaults[base::kKnobs] = {0.566f, 2.0f / 3.0f, 6.0f / 99.0f, 0.566f, 2.0f / 3.0f, 6.0f / 99.0f};
+    static constexpr float kDefaults[core::kKnobs] = {0.566f, 2.0f / 3.0f, 6.0f / 99.0f, 0.566f, 2.0f / 3.0f, 6.0f / 99.0f};
 
     void prepare(double sampleRate, int maxBlock) override;
     void reset() noexcept override; // FX-460: apply pending changes, zero each band's current stage taps only

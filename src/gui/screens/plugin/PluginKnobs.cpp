@@ -6,12 +6,12 @@ namespace gui::screens
 {
 namespace
 {
-constexpr std::array<std::string_view, base::kKnobs> kKeys {"plugin.k1", "plugin.k2", "plugin.k3",
+constexpr std::array<std::string_view, core::kKnobs> kKeys {"plugin.k1", "plugin.k2", "plugin.k3",
                                                             "plugin.k4", "plugin.k5", "plugin.k6"};
 
 int keyIndex(std::string_view key) noexcept
 {
-    for (int k = 0; k < base::kKnobs; ++k)
+    for (int k = 0; k < core::kKnobs; ++k)
         if (kKeys[static_cast<std::size_t>(k)] == key)
             return k;
     return -1;
@@ -64,7 +64,7 @@ const ColumnSpec* PluginKnobs::stripSpec(std::string_view key) const
 
 void PluginKnobs::stripColumn(int column0, ParamColumnModel& c) const
 {
-    if (column0 < 0 || column0 >= base::kKnobs || c.spec != &specs_[static_cast<std::size_t>(column0)])
+    if (column0 < 0 || column0 >= core::kKnobs || c.spec != &specs_[static_cast<std::size_t>(column0)])
         return; // not one of ours
     const auto* v = view();
     const bool shift = host_->state().shift;
@@ -92,7 +92,7 @@ void PluginKnobs::stripColumn(int column0, ParamColumnModel& c) const
 
 bool PluginKnobs::stripTurn(int column0, int detents, bool shift)
 {
-    if (column0 < 0 || column0 >= base::kKnobs || detents == 0 || host_ == nullptr)
+    if (column0 < 0 || column0 >= core::kKnobs || detents == 0 || host_ == nullptr)
         return false;
     const auto* v = view();
     if (v == nullptr || v->status != PluginPageView::Status::Live ||

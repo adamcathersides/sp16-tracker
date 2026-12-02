@@ -15,7 +15,7 @@ edit::ExchangeSlot<model::Lfo> lfoAt(int scene, int track)
                     .tracks[static_cast<std::size_t>(w.scope.track.value())]
                     .lfo;
             },
-            {edit::Structure::LfoTarget, base::Scope::ofTrack(base::SceneIndex {scene}, base::TrackIndex {track}), {}}};
+            {edit::Structure::LfoTarget, core::Scope::ofTrack(core::SceneIndex {scene}, core::TrackIndex {track}), {}}};
 }
 edit::ExchangeSlot<double> lfoSpeedAt(int scene, int track)
 {
@@ -24,7 +24,7 @@ edit::ExchangeSlot<double> lfoSpeedAt(int scene, int track)
                     .tracks[static_cast<std::size_t>(w.scope.track.value())]
                     .lfo.speed;
             },
-            {edit::Structure::Track, base::Scope::ofTrack(base::SceneIndex {scene}, base::TrackIndex {track}), {}}};
+            {edit::Structure::Track, core::Scope::ofTrack(core::SceneIndex {scene}, core::TrackIndex {track}), {}}};
 }
 model::Lfo withDestination(const model::Project& p, std::string d)
 {

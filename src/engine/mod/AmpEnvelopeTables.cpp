@@ -1,6 +1,6 @@
 #include "engine/mod/AmpEnvelopeTables.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <algorithm>
 #include <cmath>
@@ -76,7 +76,7 @@ float AmpEnvTables::velocityLevel(int index) noexcept
 
 void AmpEnvTables::prepare(double sampleRate) noexcept
 {
-    sampleRate_ = sampleRate > 0.0 ? sampleRate : base::kEngineRate;
+    sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     const auto bf = framesOf(kBypassRampSeconds, sampleRate_);
     bypassFrames_ = bf < 1 ? 1 : bf;
     declickAttack_ = {kDeclickFrames, rhoFor(kDeclickFrames, kAttackResidual)};

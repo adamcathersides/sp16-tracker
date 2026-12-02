@@ -34,7 +34,7 @@ PluginTracks::~PluginTracks()
 
 bool PluginTracks::valid(int scene, int track) noexcept
 {
-    return scene >= 0 && scene < base::kScenes && track >= 0 && track < base::kTracks;
+    return scene >= 0 && scene < core::kScenes && track >= 0 && track < core::kTracks;
 }
 
 bool PluginTracks::mounted(int scene, int track) const noexcept
@@ -197,8 +197,8 @@ std::optional<PluginRef> PluginTracks::ref(int scene, int track) const
 base::Result<int> PluginTracks::saveDirty(const clap::StateStore& store, bool settle)
 {
     int written = 0;
-    for (int sc = 0; sc < base::kScenes; ++sc)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int sc = 0; sc < core::kScenes; ++sc)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             if (! mounted(sc, t))
                 continue;
@@ -264,8 +264,8 @@ void PluginTracks::setScenes(int current, int queued)
 {
     current_ = current;
     queued_ = queued;
-    for (int sc = 0; sc < base::kScenes; ++sc)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int sc = 0; sc < core::kScenes; ++sc)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             Slot& s = at(sc, t);
             if (! wanted(sc) && s.failed)
@@ -398,8 +398,8 @@ bool PluginTracks::stepDown(int scene, int track, std::uint32_t nowMs)
 
 void PluginTracks::idle(std::uint32_t nowMs)
 {
-    for (int sc = 0; sc < base::kScenes; ++sc)
-        for (int t = 0; t < base::kTracks; ++t)
+    for (int sc = 0; sc < core::kScenes; ++sc)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             Slot& s = at(sc, t);
             if (s.phase == Phase::Detaching)

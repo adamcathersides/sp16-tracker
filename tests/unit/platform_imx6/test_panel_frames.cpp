@@ -24,8 +24,8 @@ struct Sink final : hal::TriggerSink
         bool release;
     };
     std::vector<Hit> hits;
-    void padHit(base::PadIndex p, int velocity, std::int64_t) noexcept override { hits.push_back({p.value(), velocity, false}); }
-    void padRelease(base::PadIndex p, std::int64_t) noexcept override { hits.push_back({p.value(), 0, true}); }
+    void padHit(int p, int velocity, std::int64_t) noexcept override { hits.push_back({p, velocity, false}); }
+    void padRelease(int p, std::int64_t) noexcept override { hits.push_back({p, 0, true}); }
 };
 
 std::vector<hal::ControlEvent> run(PanelDecoder& d, paneltest::RxFrame& f, std::int64_t t = 0)
@@ -201,7 +201,7 @@ TEST_CASE("imx6 panel: encoder and selector counters are cumulative int16 with w
     CHECK(ev[0].value == 3);
     CHECK(ev[1].control == hal::Control::Selector);
     CHECK(ev[1].value == 2);
-    for (int k = 1; k <= base::kKnobs; ++k)
+    for (int k = 1; k <= hal::kKnobCount; ++k)
     {
         f.counter(0x30 + 2 * (k - 1), (k == 3 ? 0x8001 : 0) - k);
         ev = run(d, f);

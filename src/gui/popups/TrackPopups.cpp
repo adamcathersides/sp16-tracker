@@ -86,8 +86,8 @@ std::string_view sceneTitle(bool bank, int scene0)
 {
     static const auto titles = [] // rt-ok: message thread, built once
     {
-        std::array<std::array<std::string, base::kScenes>, 2> t;
-        for (int s = 0; s < base::kScenes; ++s)
+        std::array<std::array<std::string, core::kScenes>, 2> t;
+        for (int s = 0; s < core::kScenes; ++s)
         {
             char b[48];
             std::snprintf(b, sizeof b, "BANK SELECT \xC2\xB7 SCENE %02d", s + 1);
@@ -97,7 +97,7 @@ std::string_view sceneTitle(bool bank, int scene0)
         }
         return t;
     }();
-    return titles[bank ? 0 : 1][static_cast<std::size_t>(scene0 & (base::kScenes - 1))];
+    return titles[bank ? 0 : 1][static_cast<std::size_t>(scene0 & (core::kScenes - 1))];
 }
 
 std::unique_ptr<PopupWidget> makeAs1Bank(const PopupSpec&, ScreenHost& h)
@@ -133,15 +133,15 @@ constexpr std::string_view kChannels[] = {"CH.1", "CH.2",  "CH.3",  "CH.4",  "CH
 
 std::unique_ptr<PopupWidget> makeSelectCh(const PopupSpec&, ScreenHost& h)
 {
-    const int track0 = (h.state().selectedTrack - 1) & (base::kTracks - 1);
+    const int track0 = (h.state().selectedTrack - 1) & (core::kTracks - 1);
     ListRequest req;
     req.title = "SELECT CH";
-    for (int c = 0; c < base::kTracks; ++c)
+    for (int c = 0; c < core::kTracks; ++c)
         req.items.push_back({kChannels[c], {}, {}, c + 1});
     // The MIDI OUT channel is a project value per track (UTILITY's CHANNEL MAPPING (MIDI OUT)); default n = track n.
     const auto* view = h.viewAs<MidiChannelsView>("midi.outChannels");
     const int ch = view != nullptr ? view->out[static_cast<std::size_t>(track0)] : track0 + 1;
-    req.current = std::clamp(ch, 1, base::kTracks) - 1;
+    req.current = std::clamp(ch, 1, core::kTracks) - 1;
     req.onChoose = [&h, track0](int, const ListItem& it) { h.command({"midi.outChannel", track0, it.value}); };
     return std::make_unique<ListPopup>(std::move(req));
 }
@@ -228,8 +228,8 @@ ListRequest selectPluginList(ScreenHost& h)
         req.items.push_back({labels->back(), {}, {}, -2, false});
     }
     req.current = view != nullptr && view->current >= 0 ? view->current + 1 : 0;
-    const int scene0 = (h.state().scene - 1) & (base::kScenes - 1);
-    const int track0 = (h.state().selectedTrack - 1) & (base::kTracks - 1);
+    const int scene0 = (h.state().scene - 1) & (core::kScenes - 1);
+    const int track0 = (h.state().selectedTrack - 1) & (core::kTracks - 1);
     req.onChoose = [&h, labels, scene0, track0](int, const ListItem& it)
     {
         if (it.value >= -1)

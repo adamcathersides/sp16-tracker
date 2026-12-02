@@ -134,7 +134,7 @@ void RemoteControls::buildFallback()
             cur.section = p.module;
         }
         cur.params[static_cast<std::size_t>(used++)] = p.id;
-        if (used == base::kKnobs)
+        if (used == core::kKnobs)
             flush();
     }
     flush();
@@ -179,11 +179,11 @@ bool RemoteControls::selectPage(int index)
 
 int RemoteControls::slotFor(int knob, bool shift) noexcept
 {
-    if (knob < 0 || knob >= base::kKnobs)
+    if (knob < 0 || knob >= core::kKnobs)
         return -1;
     if (! shift)
         return knob;
-    const int s = base::kKnobs + knob;
+    const int s = core::kKnobs + knob;
     return s < kSlots ? s : -1;
 }
 

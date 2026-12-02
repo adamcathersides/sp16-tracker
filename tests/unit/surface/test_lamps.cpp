@@ -218,9 +218,9 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     Rig r;
     // Tracks without a sample are empty: give two of them a type that needs none (THRU).
     r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {0}), 1.0));
+                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {0}), 1.0));
     r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {1}), 1.0));
+                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {1}), 1.0));
     r.perf.toggleMute(0, 1);
     r.perf.toggleMute(0, 3); // an empty track muted
     auto f = r.frame();
@@ -284,7 +284,7 @@ TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTER
     r.perf.setStepTrigger(0, 0, 0, 1, true); // a trigger with a lock
     const auto lock = [&](int step) {
         r.bus.execute(std::make_unique<edit::SetStepLock>(
-            edit::StepAt {base::SceneIndex {0}, base::PatternIndex {0}, base::TrackIndex {0}, step}, model::LockSlot::Pitch,
+            edit::StepAt {core::SceneIndex {0}, core::PatternIndex {0}, core::TrackIndex {0}, step}, model::LockSlot::Pitch,
             edit::SetStepLock::Lock {100.0}));
     };
     lock(1);
@@ -306,7 +306,7 @@ TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its tr
 {
     Rig r;
     r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   base::Scope::ofTrack(base::SceneIndex {0}, base::TrackIndex {3}), 1.0));
+                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {3}), 1.0));
     r.perf.setStepTrigger(0, 0, 3, 2, true);
     LampFeed feed;
     feed.playing = true;
@@ -320,7 +320,7 @@ TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its tr
     // SCALE on the selected track: a step locked 4 semitones up flashes pad 5 (chromatic, AREA 0).
     r.shell.selected = 3;
     r.bus.execute(std::make_unique<edit::SetStepLock>(
-        edit::StepAt {base::SceneIndex {0}, base::PatternIndex {0}, base::TrackIndex {3}, 2}, model::LockSlot::Pitch,
+        edit::StepAt {core::SceneIndex {0}, core::PatternIndex {0}, core::TrackIndex {3}, 2}, model::LockSlot::Pitch,
         edit::SetStepLock::Lock {4.0}));
     r.tap(Control::PadModeScale);
     f = {};

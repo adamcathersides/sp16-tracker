@@ -30,7 +30,7 @@ using fx::effects::Plugin;
 
 namespace
 {
-constexpr int kN = base::kBlockFrames;
+constexpr int kN = core::kBlockFrames;
 constexpr int kTrack = 3;
 
 // A hosted effect that scales the signal by `gain` and records what it was told, and on which thread it was dropped.

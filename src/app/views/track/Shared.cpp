@@ -26,27 +26,27 @@ const dsp::SampleBuffer* Shared::buffer(int track) const noexcept
 {
     if (ctx.samples == nullptr)
         return nullptr;
-    return ctx.samples->tracks().current(base::SceneIndex(scene()), base::TrackIndex(track & (base::kTracks - 1)));
+    return ctx.samples->tracks().current(core::SceneIndex(scene()), core::TrackIndex(track & (core::kTracks - 1)));
 }
 
 int Shared::scene() const noexcept
 {
     if (const auto* st = ctx.state())
-        return (st->scene - 1) & (base::kScenes - 1);
-    return project().settings.currentScene & (base::kScenes - 1);
+        return (st->scene - 1) & (core::kScenes - 1);
+    return project().settings.currentScene & (core::kScenes - 1);
 }
 
 int Shared::pattern() const noexcept
 {
     if (const auto* st = ctx.state())
-        return (st->pattern - 1) & (base::kPatterns - 1);
-    return project().settings.currentPattern & (base::kPatterns - 1);
+        return (st->pattern - 1) & (core::kPatterns - 1);
+    return project().settings.currentPattern & (core::kPatterns - 1);
 }
 
 int Shared::track() const noexcept
 {
     if (const auto* st = ctx.state())
-        return (st->selectedTrack - 1) & (base::kTracks - 1);
+        return (st->selectedTrack - 1) & (core::kTracks - 1);
     return 0;
 }
 

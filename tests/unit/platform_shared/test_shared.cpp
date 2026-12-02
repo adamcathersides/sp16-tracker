@@ -41,11 +41,11 @@ namespace
 struct Sink final : hal::TriggerSink
 {
     std::vector<int> hits, releases;
-    void padHit(base::PadIndex pad, int velocity, std::int64_t) noexcept override
+    void padHit(int pad, int velocity, std::int64_t) noexcept override
     {
-        hits.push_back(pad.number() * 1000 + velocity);
+        hits.push_back((pad + 1) * 1000 + velocity);
     }
-    void padRelease(base::PadIndex pad, std::int64_t) noexcept override { releases.push_back(pad.number()); }
+    void padRelease(int pad, std::int64_t) noexcept override { releases.push_back(pad + 1); }
 };
 } // namespace
 

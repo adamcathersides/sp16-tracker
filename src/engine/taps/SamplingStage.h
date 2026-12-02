@@ -11,7 +11,7 @@
 //                   its fader, OutputRouter's tap) — into the capture ring; the REC THRESHOLD / LENGTH state machine;
 //                   the status for the services
 //
-// The capture ring lives in the base::capture::CaptureHub the services install (install()). Without a hub nothing is
+// The capture ring lives in the core::capture::CaptureHub the services install (install()). Without a hub nothing is
 // captured: a REC waits in standby (the services post the hub and the REC together, so both can arrive in the same
 // drain); a replaced hub cancels the running take. The ring is written every block from its installation on (live
 // sampling and PRE-ROLL need the past), whatever the state.
@@ -34,7 +34,7 @@
 // Threads: audio thread only. No allocation, no lock, no I/O. Budget ≤ 2.5 k A9 cycles per block.
 #pragma once
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 #include "engine/BlockBuffers.h"
 #include "engine/BlockContext.h"
 #include "engine/taps/InputStage.h"
@@ -52,8 +52,8 @@ class ScenePatternSwitcher;
 
 namespace engine::taps
 {
-using base::capture::CaptureHub;
-using base::capture::RecState;
+using core::capture::CaptureHub;
+using core::capture::RecState;
 
 // SOURCE: a model/InputCodes.h code; kCodeSpecial = RESAMPLE.
 using Source = std::uint8_t;
@@ -118,7 +118,7 @@ private:
     InputStage input_;
     LiveSampler live_;
     CaptureHub* hub_ = nullptr; // the swapped object the audio thread writes into (ring + status), by design
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
 
     Source source_ = kSourceLineIn;
     int threshold_ = kThresholdOff;

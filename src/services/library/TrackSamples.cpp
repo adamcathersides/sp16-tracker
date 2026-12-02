@@ -9,8 +9,8 @@ namespace services::library
 {
 namespace fs = std::filesystem;
 using base::Result;
-using base::SceneIndex;
-using base::TrackIndex;
+using core::SceneIndex;
+using core::TrackIndex;
 
 namespace
 {
@@ -65,8 +65,8 @@ void TrackSamples::sync(const model::Project& project, SceneIndex s, TrackIndex 
 int TrackSamples::retryFailed(const model::Project& project, double engineRate, Done done)
 {
     int n = 0;
-    for (const auto s : base::all<SceneIndex>())
-        for (const auto t : base::all<TrackIndex>())
+    for (const auto s : core::all<SceneIndex>())
+        for (const auto t : core::all<TrackIndex>())
         {
             Slot& sl = slot(s, t);
             if (sl.error.empty() || sl.request != 0 || sl.buffer)
@@ -80,8 +80,8 @@ int TrackSamples::retryFailed(const model::Project& project, double engineRate, 
 
 void TrackSamples::syncAll(const model::Project& project, double engineRate, Done done)
 {
-    for (const auto s : base::all<SceneIndex>())
-        for (const auto t : base::all<TrackIndex>())
+    for (const auto s : core::all<SceneIndex>())
+        for (const auto t : core::all<TrackIndex>())
             sync(project, s, t, engineRate, done);
 }
 
@@ -174,8 +174,8 @@ void TrackSamples::clear(SceneIndex s, TrackIndex t)
 
 void TrackSamples::clearAll()
 {
-    for (const auto s : base::all<SceneIndex>())
-        for (const auto t : base::all<TrackIndex>())
+    for (const auto s : core::all<SceneIndex>())
+        for (const auto t : core::all<TrackIndex>())
             clear(s, t);
 }
 
@@ -183,8 +183,8 @@ void TrackSamples::replace(const dsp::SampleBuffer* oldBuffer, const dsp::Sample
 {
     if (oldBuffer == nullptr || oldBuffer == newBuffer)
         return;
-    for (const auto s : base::all<SceneIndex>())
-        for (const auto t : base::all<TrackIndex>())
+    for (const auto s : core::all<SceneIndex>())
+        for (const auto t : core::all<TrackIndex>())
             if (slot(s, t).buffer.get() == oldBuffer)
                 install(s, t, SampleHandle::retain(newBuffer));
 }

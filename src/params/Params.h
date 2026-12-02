@@ -6,7 +6,7 @@
 // nothing. Message thread only: the engine never sees the model (it reads SceneImages).
 #pragma once
 
-#include "base/Types.h"
+#include "core/Types.h"
 #include "params/ParamSpec.h"
 
 #include <optional>
@@ -30,14 +30,14 @@ const ParamSpec* find(std::string_view key) noexcept;
 const ParamSpec* forLock(model::LockSlot slot) noexcept; // the parameter a step lock of this slot locks
 const ParamSpec* forMidiCc(int cc) noexcept;             // the stock's fixed CC (null: none or out of range)
 
-std::optional<double> get(const model::Project& project, ParamId id, base::Scope scope) noexcept;
+std::optional<double> get(const model::Project& project, ParamId id, core::Scope scope) noexcept;
 // True when the model changed.
-bool set(model::Project& project, ParamId id, base::Scope scope, double value) noexcept;
+bool set(model::Project& project, ParamId id, core::Scope scope, double value) noexcept;
 
 // The model's own value of the parameter (no clamping, no modelScale; an absent optional is 0): what an undo stores and
 // restores, exactly (a value between the knob's steps, from an imported file, survives). The scope rules as above.
-std::optional<double> getRaw(const model::Project& project, ParamId id, base::Scope scope) noexcept;
-bool setRaw(model::Project& project, ParamId id, base::Scope scope, double modelValue) noexcept;
+std::optional<double> getRaw(const model::Project& project, ParamId id, core::Scope scope) noexcept;
+bool setRaw(model::Project& project, ParamId id, core::Scope scope, double modelValue) noexcept;
 
 // The same for one track (a Track-scope parameter) or one scene (a Scene-scope parameter).
 std::optional<double> get(const model::Track& track, ParamId id) noexcept;

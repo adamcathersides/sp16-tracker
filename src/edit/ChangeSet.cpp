@@ -38,7 +38,7 @@ bool ChangeSet::touches(Structure kind) const noexcept
 DirtyChunks ChangeSet::dirty() const noexcept
 {
     DirtyChunks d;
-    const auto scene = [&d](base::Scope s)
+    const auto scene = [&d](core::Scope s)
     {
         if (s.scene.valid())
             d.scenes.set(static_cast<std::size_t>(s.scene.value()));

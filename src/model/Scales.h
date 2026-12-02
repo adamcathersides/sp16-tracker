@@ -15,7 +15,7 @@
 // root note, clamped to 0–127.
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -24,7 +24,7 @@
 namespace model::scales
 {
 inline constexpr int kScales = 22;
-inline constexpr int kPads = base::kPads;
+inline constexpr int kPads = core::kPads;
 constexpr int kMinKeyShift = -12, kMaxKeyShift = 12;
 constexpr int kMinWindow = -24, kMaxWindow = 12; // AREA: the degree of pad 1 (the stock's, see above)
 constexpr int kMapDegrees = kMaxWindow + kPads - kMinWindow; // 52: the SET SCALE map, degrees kMinWindow…

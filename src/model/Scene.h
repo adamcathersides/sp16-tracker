@@ -1,7 +1,7 @@
 // One scene: 16 tracks, 16 patterns, Send and Master FX, routing, AFS (plan §4.1; stock SceneData).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "model/Pattern.h"
 #include "model/Track.h"
 
@@ -35,8 +35,8 @@ struct Scene
     std::string name {};
     int colour = -1;              // −1 = none
     std::optional<double> bpm {}; // none = the project tempo
-    std::array<Track, base::kTracks> tracks;
-    std::array<Pattern, base::kPatterns> patterns;
+    std::array<Track, core::kTracks> tracks;
+    std::array<Pattern, core::kPatterns> patterns;
     EffectSlot sendFx {};
     EffectSlot masterFx {};
     SceneRouting routing {};

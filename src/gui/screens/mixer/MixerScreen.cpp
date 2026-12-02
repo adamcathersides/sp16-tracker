@@ -36,7 +36,7 @@ namespace
 namespace tk = ::gui::tokens;
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
-constexpr int kTracks = base::kTracks;
+constexpr int kTracks = core::kTracks;
 
 // The FX SETTING card over rail slots 2–3 (their rects follow the rail's item height) and its MODE / TYPE zones.
 constexpr float kRailW = L::railNarrowW;
@@ -450,7 +450,7 @@ private:
     ScreenHost* host_;
     int dragTrack_ = 0;
     mutable bool anySolo_ = false;
-    mutable std::array<FixedText<8>, base::kTracks> outText_ {};
+    mutable std::array<FixedText<8>, core::kTracks> outText_ {};
 };
 
 std::unique_ptr<Widget> makeMixer(const ScreenSpec&, const BodyArgs& a)

@@ -47,7 +47,7 @@ public:
     }
     float get(std::string_view key, std::uint16_t scope) const override
     {
-        return key == "playback.gridSnap" && (snap_[scope >> 4 & (base::kScenes - 1)] >> (scope & (base::kTracks - 1)) & 1u)
+        return key == "playback.gridSnap" && (snap_[scope >> 4 & (core::kScenes - 1)] >> (scope & (core::kTracks - 1)) & 1u)
                    ? 1.0f
                    : 0.0f;
     }
@@ -55,14 +55,14 @@ public:
     {
         if (key != "playback.gridSnap")
             return;
-        auto& bits = snap_[scope >> 4 & (base::kScenes - 1)];
-        const auto bit = static_cast<std::uint16_t>(1u << (scope & (base::kTracks - 1)));
+        auto& bits = snap_[scope >> 4 & (core::kScenes - 1)];
+        const auto bit = static_cast<std::uint16_t>(1u << (scope & (core::kTracks - 1)));
         bits = static_cast<std::uint16_t>(value >= 0.5f ? bits | bit : bits & ~bit);
     }
 
 private:
     gui::ColumnSpec gridSnap_;
-    std::array<std::uint16_t, base::kScenes> snap_ {};
+    std::array<std::uint16_t, core::kScenes> snap_ {};
 };
 
 struct MiscPart
@@ -70,16 +70,16 @@ struct MiscPart
     explicit MiscPart(Shared& s) : sh(s) {}
     Shared& sh;
     gui::screens::SampleViews samples;
-    std::array<gui::WaveOverview, base::kTracks> overviews {};
-    std::array<std::vector<gui::WaveOverview::Level>, base::kTracks> levels {};
-    std::array<std::string, base::kTracks> names {};
+    std::array<gui::WaveOverview, core::kTracks> overviews {};
+    std::array<std::vector<gui::WaveOverview::Level>, core::kTracks> levels {};
+    std::array<std::string, core::kTracks> names {};
     gui::popups::MidiChannelsView channels;
     TrackUiKeys keys;
 
     const gui::screens::SampleViews* fillSamples()
     {
         const auto& scene = sh.project().scenes[static_cast<std::size_t>(sh.scene())];
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
         {
             const auto i = static_cast<std::size_t>(t);
             auto& v = samples.tracks[i];
@@ -121,8 +121,8 @@ void registerTrackMisc(UiRouter& r, Shared& sh)
         return static_cast<const void*>(&part->channels);
     });
     r.addCommand("midi.outChannel", [part](const gui::UiCommand& c) {
-        const int t = c.a & (base::kTracks - 1);
-        if (c.b < 1 || c.b > base::kMidiChannels)
+        const int t = c.a & (core::kTracks - 1);
+        if (c.b < 1 || c.b > core::kMidiChannels)
             return false;
         auto next = part->sh.project().midi.output;
         if (next.channels[static_cast<std::size_t>(t)] == c.b)

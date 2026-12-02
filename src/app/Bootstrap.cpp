@@ -229,12 +229,12 @@ int run(hal::PlatformSettings settings)
         audio && audio->analogLoop() != nullptr ? EngineHost::ChannelMap::UnitCodecs : EngineHost::ChannelMap::Desktop;
     engine =
         std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
-                                     convert ? base::kEngineRate : (audio ? format.rate : request.rate), channelMap);
+                                     convert ? core::kEngineRate : (audio ? format.rate : request.rate), channelMap);
     if (convert)
     {
         converter = std::make_unique<audio::MasterRateConverter>(*engine);
         APP_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
-                     base::kEngineRate);
+                     core::kEngineRate);
     }
     samples.attach(*engine);
     // BROWSE's INTERNAL and USB sample folders (the unit's stock disk, sticks), before the resumed project loads its
@@ -313,8 +313,8 @@ int run(hal::PlatformSettings settings)
         master.period = format.periodFrames;
         if (converter) // the bridges run inside the engine's callback: the engine's rate, ~ the period in its frames
         {
-            master.rate = base::kEngineRate;
-            master.period = static_cast<int>(std::lround(format.periodFrames * base::kEngineRate / format.rate));
+            master.rate = core::kEngineRate;
+            master.period = static_cast<int>(std::lround(format.periodFrames * core::kEngineRate / format.rate));
         }
         extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
         extAudio->describeMaster({audio->info().id, audio->info().name, format, audio->analogLoop() != nullptr});

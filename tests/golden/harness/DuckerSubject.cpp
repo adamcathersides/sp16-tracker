@@ -24,7 +24,7 @@ public:
         if (c.inputNames.size() != 2 || c.outputNames.size() != 2)
             return "fx.ducker needs 2 inputs and 2 outputs (L, R)";
         const auto& p = c.params;
-        effect_.prepare(c.sampleRate, base::kBlockFrames);
+        effect_.prepare(c.sampleRate, core::kBlockFrames);
         effect_.setQuirkProfile(fx::kQuirkProfileReference); // goldens run the reference profile (FX-052)
         effect_.setOption(Ducker::kOptSource, 0);
         // INSERT_DEFAULTS of the model (F089), then the case's values
@@ -75,8 +75,8 @@ public:
             ctx.triggerMask = 1u;
             ctx.triggerOffset[0] = static_cast<std::int16_t>(o);
         }
-        std::memcpy(out[0], in[0], sizeof(float) * base::kBlockFrames);
-        std::memcpy(out[1], in[1], sizeof(float) * base::kBlockFrames);
+        std::memcpy(out[0], in[0], sizeof(float) * core::kBlockFrames);
+        std::memcpy(out[1], in[1], sizeof(float) * core::kBlockFrames);
         effect_.process(out[0], out[1], ctx);
     }
 

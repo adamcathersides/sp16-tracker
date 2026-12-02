@@ -25,7 +25,7 @@
 // slot, FX-005); the copy buffers are the owning FxProcessor's scratch (only one shell of a slot runs per block).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "fx/EffectBase.h"
 #include "dsp/Filters.h"
 #include "dsp/Ramps.h"
@@ -167,7 +167,7 @@ private:
     float* cl_ = nullptr;
     float* cr_ = nullptr;
 
-    float params_[base::kKnobs]{};
+    float params_[core::kKnobs]{};
     int options_[kMaxOptions]{};
     std::uint32_t optionSet_ = 0;
     std::uint32_t pendingQuirks_ = kQuirkProfileSixteen;

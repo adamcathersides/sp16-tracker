@@ -1,6 +1,6 @@
 #include "gui/widgets/KnobStrip.h"
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include "gui/core/Layout.h"
 #include "gui/core/Timing.h"
@@ -46,10 +46,10 @@ void KnobStrip::build(DrawList& dl, const UiContext& ctx) const
             fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, label, L::tabTopW - 2 * tk::space[4]),
             step ? p.onAccent : p.text1, label);
 
-    for (int n = 1; n < base::kKnobs; ++n)
+    for (int n = 1; n < core::kKnobs; ++n)
         if (model_.groupMask & (1u << n))
             draw::vline(dl, L::columnX(n), L::separatorY0, L::separatorY1, p.borderStrong);
-    for (int n = 0; n < base::kKnobs; ++n)
+    for (int n = 0; n < core::kKnobs; ++n)
         ParamColumn::draw(dl, ctx, n, model_.columns[static_cast<std::size_t>(n)]);
 }
 
@@ -63,6 +63,6 @@ int KnobStrip::columnAt(float x, float y) const noexcept
     if (y < L::columnTop || y >= L::canvasH || x < L::columnX0)
         return -1;
     const int n = static_cast<int>((x - L::columnX0) / L::columnW);
-    return n >= 0 && n < base::kKnobs ? n : -1;
+    return n >= 0 && n < core::kKnobs ? n : -1;
 }
 } // namespace gui

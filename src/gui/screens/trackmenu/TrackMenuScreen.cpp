@@ -58,7 +58,7 @@ namespace L = layout;
 namespace env = ::params::display::ampenv;
 using Kind = hal::ControlEvent::Kind;
 using Thumb = ModuleCardModel::Thumb;
-constexpr int kCards = base::kKnobs; // the six module slots (one per knob column)
+constexpr int kCards = core::kKnobs; // the six module slots (one per knob column)
 
 constexpr float kActionX[] = {584, 752, 920, 1088};
 // SEQUENCE and MOTION sit on the panel's bottom (16 below MOTION, 8 between them): y 472 and 568.
@@ -308,7 +308,7 @@ private:
 
     std::string_view boundKey(int column0) const noexcept
     {
-        return boundStrip_ != nullptr && column0 >= 0 && column0 < base::kKnobs
+        return boundStrip_ != nullptr && column0 >= 0 && column0 < core::kKnobs
                    ? boundStrip_->columns[static_cast<std::size_t>(column0)]
                    : std::string_view {};
     }
@@ -619,7 +619,7 @@ private:
     void identity(DrawList& dl, const UiContext& ctx, int t, std::uint32_t colour) const
     {
         const auto& p = ctx.palette;
-        const auto& s = state().tracks[static_cast<std::size_t>((t - 1) & (base::kTracks - 1))];
+        const auto& s = state().tracks[static_cast<std::size_t>((t - 1) & (core::kTracks - 1))];
         auto textW = [&](std::string_view x)
         { return ctx.measure ? ctx.measure(TextStyleId::Caption, x) : 8.0f * static_cast<float>(x.size()); };
         auto badge = [&](float x, std::string_view text, std::uint32_t fill, std::uint32_t ink, float w)
@@ -858,10 +858,10 @@ private:
         const float cy = r.y + r.h / 2;
         dl.text(r.x + 24, cy, Align::Left, TextStyleId::Label, p.text1, "MOTION");
         const auto* mv = host_->viewAs<MotionView>("motion");
-        const int length = mv != nullptr ? std::clamp(mv->length, 1, base::kStepsPerPattern) : MotionView {}.length;
+        const int length = mv != nullptr ? std::clamp(mv->length, 1, core::kStepsPerPattern) : MotionView {}.length;
         const int params = mv != nullptr ? std::popcount(mv->lanes) : 0;
         const std::uint64_t stepMask = mv == nullptr ? 0
-                                       : length >= base::kStepsPerPattern ? mv->stepsMask
+                                       : length >= core::kStepsPerPattern ? mv->stepsMask
                                                       : mv->stepsMask & ((std::uint64_t {1} << length) - 1);
         const int steps = std::popcount(stepMask);
         if (params == 0)

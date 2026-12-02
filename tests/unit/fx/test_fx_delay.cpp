@@ -24,7 +24,7 @@ using namespace ::fx;
 
 namespace
 {
-constexpr int N = base::kBlockFrames;
+constexpr int N = core::kBlockFrames;
 
 template <typename E> std::unique_ptr<E> make(double fs, std::initializer_list<std::pair<int, float>> knobs,
                                              std::uint32_t quirks = kQuirkProfileSixteen, bool sync = false)

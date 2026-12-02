@@ -11,7 +11,7 @@
 //              state), indexed by SamplingSetting; the screens write them with `sampling.set` (sampling/Commands.md)
 #pragma once
 
-#include "base/rt/CaptureHub.h"
+#include "core/CaptureHub.h"
 
 #include <array>
 #include <cstdint>
@@ -36,7 +36,7 @@ inline constexpr std::array<float, kSamplingSettings> kSamplingDefaults = {{0, 0
 
 struct SamplingView
 {
-    const base::capture::CaptureHub* hub = nullptr;
+    const core::capture::CaptureHub* hub = nullptr;
     std::uint32_t unsaved = 0; // bit t = track t of the current scene
     int liveTrack = -1;
     bool liveUnsaved = false;

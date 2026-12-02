@@ -1,7 +1,7 @@
 #include "app/SampleHost.h"
 
 #include "app/EngineHost.h"
-#include "base/Limits.h"
+#include "core/Limits.h"
 #include "base/Log.h"
 #include "domain/SliceEdits.h"
 #include "engine/bridge/EngineBridge.h"
@@ -15,9 +15,9 @@ namespace lib = services::library;
 SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem::path library,
                        std::function<std::filesystem::path()> bundle)
     : library_(std::move(library)), bundle_(std::move(bundle)),
-      sliceSettings_(static_cast<std::size_t>(base::kScenes * base::kTracks)),
-      slicesSent_(static_cast<std::size_t>(base::kScenes * base::kTracks)),
-      slicesValid_(static_cast<std::size_t>(base::kScenes * base::kTracks), false)
+      sliceSettings_(static_cast<std::size_t>(core::kScenes * core::kTracks)),
+      slicesSent_(static_cast<std::size_t>(core::kScenes * core::kTracks)),
+      slicesValid_(static_cast<std::size_t>(core::kScenes * core::kTracks), false)
 {
     workers_ = std::make_unique<lib::Workers>(threads);
     pool_ = std::make_unique<lib::SamplePool>(*workers_);
@@ -30,7 +30,7 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     if (! library_.empty())
         if (auto r = browser_->setRoot(library_); ! r)
             APP_LOG_WARN("samples", "library %s: %s", library_.string().c_str(), r.error().message.c_str());
-    preview_ = std::make_unique<lib::PreviewService>(*pool_, *workers_, base::kEngineRate);
+    preview_ = std::make_unique<lib::PreviewService>(*pool_, *workers_, core::kEngineRate);
 }
 
 SampleHost::~SampleHost()
@@ -45,7 +45,7 @@ SampleHost::~SampleHost()
 void SampleHost::attach(EngineHost& engine)
 {
     engine_ = &engine;
-    tracks_->onInstalled = [this](base::SceneIndex s, base::TrackIndex t, const dsp::SampleBuffer* buffer)
+    tracks_->onInstalled = [this](core::SceneIndex s, core::TrackIndex t, const dsp::SampleBuffer* buffer)
     {
         if (engine_ != nullptr && ! engine_->bridge().installSample(s.value(), t.value(), buffer))
             APP_LOG_WARN("samples", "scene %d track %d: the engine's queue is full, the sample waits for a re-sync",
@@ -61,18 +61,18 @@ void SampleHost::attach(EngineHost& engine)
             auto roots = tracks_->roots();
             roots.bundle = bundle_ ? bundle_() : std::filesystem::path {};
             tracks_->setRoots(std::move(roots));
-            tracks_->sync(p, base::SceneIndex(scene), base::TrackIndex(track), base::kEngineRate,
-                          [](base::SceneIndex s, base::TrackIndex t, base::Result<lib::SampleHandle> r,
+            tracks_->sync(p, core::SceneIndex(scene), core::TrackIndex(track), core::kEngineRate,
+                          [](core::SceneIndex s, core::TrackIndex t, base::Result<lib::SampleHandle> r,
                              const lib::LoadInfo&)
                           {
                               if (! r)
                                   APP_LOG_WARN("samples", "scene %d track %d: %s", s.value() + 1, t.value() + 1,
                                                r.error().message.c_str());
                           });
-            const auto at = static_cast<std::size_t>((scene & (base::kScenes - 1)) * base::kTracks +
-                                                     (track & (base::kTracks - 1)));
-            sliceSettings_[at] = p.scenes[static_cast<std::size_t>(scene & (base::kScenes - 1))]
-                                     .tracks[static_cast<std::size_t>(track & (base::kTracks - 1))]
+            const auto at = static_cast<std::size_t>((scene & (core::kScenes - 1)) * core::kTracks +
+                                                     (track & (core::kTracks - 1)));
+            sliceSettings_[at] = p.scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))]
+                                     .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
                                      .slices;
             installSlices(scene, track);
         });
@@ -82,10 +82,10 @@ void SampleHost::installSlices(int scene, int track)
 {
     if (engine_ == nullptr)
         return;
-    scene &= base::kScenes - 1;
-    track &= base::kTracks - 1;
-    const auto at = static_cast<std::size_t>(scene * base::kTracks + track);
-    const auto* buffer = tracks_->current(base::SceneIndex(scene), base::TrackIndex(track));
+    scene &= core::kScenes - 1;
+    track &= core::kTracks - 1;
+    const auto at = static_cast<std::size_t>(scene * core::kTracks + track);
+    const auto* buffer = tracks_->current(core::SceneIndex(scene), core::TrackIndex(track));
     const auto table = domain::slice::buildTable(sliceSettings_[at], buffer != nullptr ? buffer->frames : 0);
     if (slicesValid_[at] && slicesSent_[at].slices == table.slices && slicesSent_[at].window == table.window &&
         slicesSent_[at].frames == table.frames && slicesSent_[at].points == table.points)
@@ -127,7 +127,7 @@ bool SampleHost::setVolumes(std::vector<lib::Location> volumes, const model::Pro
         names += (names.empty() ? "" : ", ") + l.alias + " = " + l.root.string();
     APP_LOG_INFO("samples", "locations: %s", names.c_str());
     if (project != nullptr)
-        tracks_->retryFailed(*project, base::kEngineRate);
+        tracks_->retryFailed(*project, core::kEngineRate);
     return true;
 }
 

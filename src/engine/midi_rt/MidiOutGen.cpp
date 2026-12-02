@@ -14,7 +14,7 @@ constexpr int kBendCentre = 8192;
 constexpr std::array<LockSlot, kCcSlots> kCcLocks {LockSlot::Cc1P3, LockSlot::Cc1P4, LockSlot::Cc1P5, LockSlot::Cc1P6,
                                                    LockSlot::Cc2P1, LockSlot::Cc2P2, LockSlot::Cc2P3, LockSlot::Cc2P4,
                                                    LockSlot::Cc2P5, LockSlot::Cc2P6};
-constexpr std::array<LockSlot, base::kMidiNotesPerStep> kNoteLocks {LockSlot::MidiNote, LockSlot::Note2, LockSlot::Note3,
+constexpr std::array<LockSlot, core::kMidiNotesPerStep> kNoteLocks {LockSlot::MidiNote, LockSlot::Note2, LockSlot::Note3,
                                                                     LockSlot::Note4};
 
 int lockOr(const notes::NoteEvent& e, LockSlot slot, int fallback) noexcept
@@ -67,7 +67,7 @@ void MidiStage::sendCc(std::uint32_t ports, int ch, int cc, int value, std::int6
 
 void MidiStage::sendBankProgram(int scene, std::uint16_t mask, std::uint32_t ports) noexcept
 {
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         if (! (mask >> t & 1u))
             continue;
@@ -90,7 +90,7 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
     auto& router = engine_->router();
     const int scene = router.scene();
     std::uint16_t mask = 0, mono = 0;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
     {
         const auto type = router.settings(scene, t).type;
         if (isNoteOut(type))
@@ -156,7 +156,7 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
         const auto length = static_cast<std::int64_t>(std::llround(static_cast<double>(steps) * framesPerStep));
         const int root = lockOr(e, LockSlot::MidiNote, static_cast<int>(s.notes[0])) + e.semitones;
         const int chord = (mono >> t & 1u) ? kAs1Tx.maxNotes : kGenericTx.maxNotes;
-        std::array<int, base::kMidiNotesPerStep> played {-1, -1, -1, -1};
+        std::array<int, core::kMidiNotesPerStep> played {-1, -1, -1, -1};
         for (int i = 0; i < chord; ++i)
         {
             const auto ii = static_cast<std::size_t>(i);

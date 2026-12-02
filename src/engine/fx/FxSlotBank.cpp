@@ -10,7 +10,7 @@ namespace engine::fxbank
 {
 namespace
 {
-constexpr int kK = base::kKnobs;
+constexpr int kK = core::kKnobs;
 
 float clamp01(float v) noexcept
 {
@@ -22,11 +22,11 @@ FxSlotBank::FxSlotBank()
 {
     for (auto& s : slots_)
         s = std::make_unique<::fx::FxProcessor>(); // rt-ok: message thread, construction
-    for (int i = 0; i < base::kTracks + 2; ++i)
+    for (int i = 0; i < core::kTracks + 2; ++i)
     {
         auto& h = hooks_[static_cast<std::size_t>(i)];
         h.bank = this;
-        h.which = i < base::kTracks ? i : (i == base::kTracks ? kSendSlot : kMasterSlot);
+        h.which = i < core::kTracks ? i : (i == core::kTracks ? kSendSlot : kMasterSlot);
     }
     ctx_.triggerOffset.fill(-1);
 }
@@ -35,14 +35,14 @@ FxSlotBank::~FxSlotBank() = default;
 
 void FxSlotBank::Hook::process(float* l, float* r) noexcept
 {
-    if (which < base::kTracks)
+    if (which < core::kTracks)
         bank->processInsert(which, l, r);
     else if (which == kSendSlot)
     {
         if (! bank->processSend(l, r)) // idle between fillHooks and now: keep the contract (silence)
         {
-            std::memset(l, 0, sizeof(float) * base::kBlockFrames);
-            std::memset(r, 0, sizeof(float) * base::kBlockFrames);
+            std::memset(l, 0, sizeof(float) * core::kBlockFrames);
+            std::memset(r, 0, sizeof(float) * core::kBlockFrames);
         }
     }
     else
@@ -51,16 +51,16 @@ void FxSlotBank::Hook::process(float* l, float* r) noexcept
 
 void FxSlotBank::fillHooks(mix::Hooks& h) noexcept
 {
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         h.insert[static_cast<std::size_t>(t)] = insertIdle(t) ? nullptr : &hooks_[static_cast<std::size_t>(t)];
-    h.sendFx = sendIdle() ? nullptr : &hooks_[base::kTracks];
-    h.masterFx = masterIdle() ? nullptr : &hooks_[base::kTracks + 1];
+    h.sendFx = sendIdle() ? nullptr : &hooks_[core::kTracks];
+    h.masterFx = masterIdle() ? nullptr : &hooks_[core::kTracks + 1];
 }
 
 std::uint32_t FxSlotBank::claimTailTracks(BlockBuffers& b) noexcept
 {
     std::uint32_t claimed = 0;
-    for (int t = 0; t < base::kTracks; ++t)
+    for (int t = 0; t < core::kTracks; ++t)
         if (((b.activeTracks >> t) & 1u) == 0 && ! insertIdle(t))
         {
             b.track[static_cast<std::size_t>(t)].clear();
@@ -259,7 +259,7 @@ void FxSlotBank::applyScene(const FxSlotState& scene) noexcept
 
 void FxSlotBank::applyStepLocks(int track, const FxStepLocks& locks) noexcept
 {
-    if (track < 0 || track >= base::kTracks)
+    if (track < 0 || track >= core::kTracks)
         return;
     for (int u = 0; u < kInsertUnits; ++u)
     {
@@ -288,7 +288,7 @@ void FxSlotBank::applyStepLocks(int track, const FxStepLocks& locks) noexcept
 
 void FxSlotBank::setModulation(int track, int unit, int type, int k, float amount) noexcept
 {
-    if (track < 0 || track >= base::kTracks || unit < 0 || unit >= kInsertUnits || k < 0 || k >= kK)
+    if (track < 0 || track >= core::kTracks || unit < 0 || unit >= kInsertUnits || k < 0 || k >= kK)
         return;
     const int s = insertSlot(track, unit);
     auto& st = state_[static_cast<std::size_t>(s)];
@@ -360,7 +360,7 @@ const ::fx::ProcessContext& FxSlotBank::beginBlock(const ::fx::ProcessContext& c
     if (ctx.midiTrackMask != midiMask_) // FX-002: both inserts of a MIDI track are disabled
     {
         const auto changed = static_cast<std::uint16_t>(ctx.midiTrackMask ^ midiMask_);
-        for (int t = 0; t < base::kTracks; ++t)
+        for (int t = 0; t < core::kTracks; ++t)
             if (((changed >> t) & 1u) != 0)
             {
                 const bool midi = ((ctx.midiTrackMask >> t) & 1u) != 0;

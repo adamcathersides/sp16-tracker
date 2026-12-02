@@ -35,7 +35,7 @@
 // the clock without drift. lost(now): no tick for more than 500 ms (SYN-013).
 #pragma once
 
-#include "base/Limits.h"
+#include "core/Limits.h"
 
 #include <array>
 #include <cstdint>
@@ -104,7 +104,7 @@ private:
     void fit() noexcept;
     std::size_t slot(int i) const noexcept { return static_cast<std::size_t>((head_ + i) & (kMaxTicks - 1)); }
 
-    double sampleRate_ = base::kEngineRate;
+    double sampleRate_ = core::kEngineRate;
     std::array<double, kMaxTicks> t_ {}; // tick times (frames), ring, oldest at head_
     std::array<double, kMaxTicks> x_ {}; // tick index relative to origin_
     int head_ = 0, count_ = 0;

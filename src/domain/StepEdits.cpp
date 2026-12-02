@@ -14,12 +14,12 @@ namespace domain
 {
 namespace
 {
-constexpr int kBarSteps = base::kStepsPerPattern / 4; // the 16 step keys show a quarter of the longest pattern
+constexpr int kBarSteps = core::kStepsPerPattern / 4; // the 16 step keys show a quarter of the longest pattern
 
 const model::Pattern& patternOf(const model::Project& p, TrackPattern at) noexcept
 {
-    return p.scenes[static_cast<std::size_t>(at.scene & (base::kScenes - 1))]
-        .patterns[static_cast<std::size_t>(at.pattern & (base::kPatterns - 1))];
+    return p.scenes[static_cast<std::size_t>(at.scene & (core::kScenes - 1))]
+        .patterns[static_cast<std::size_t>(at.pattern & (core::kPatterns - 1))];
 }
 
 bool inRange(int step, StepRange r) noexcept
@@ -35,7 +35,7 @@ void commit(edit::CommandBus& bus, TrackPattern at, model::Pattern next, std::st
 
 StepRange shiftRange(int length, int bar) noexcept
 {
-    const int len = std::clamp(length, 1, base::kStepsPerPattern);
+    const int len = std::clamp(length, 1, core::kStepsPerPattern);
     if (bar < 0)
         return {0, len};
     const int first = std::min(bar, 3) * kBarSteps;
@@ -50,7 +50,7 @@ std::uint64_t barSteps(int bar, std::uint32_t mask) noexcept
 
 int countTriggers(const model::Pattern& p, int track, std::uint64_t steps) noexcept
 {
-    const auto& cells = p.cells[static_cast<std::size_t>(track & (base::kTracks - 1))];
+    const auto& cells = p.cells[static_cast<std::size_t>(track & (core::kTracks - 1))];
     int n = 0;
     for (std::uint64_t m = steps; m != 0; m &= m - 1)
         n += cells[static_cast<std::size_t>(std::countr_zero(m))].empty() ? 0 : 1;
@@ -64,9 +64,9 @@ void rotateTrack(model::Pattern& p, int track, StepRange r, int detents) noexcep
     const int d = ((detents % r.count) + r.count) % r.count;
     if (d == 0)
         return;
-    const auto t = static_cast<std::size_t>(track & (base::kTracks - 1));
+    const auto t = static_cast<std::size_t>(track & (core::kTracks - 1));
     auto& cells = p.cells[t];
-    std::array<model::StepCell, base::kStepsPerPattern> column {};
+    std::array<model::StepCell, core::kStepsPerPattern> column {};
     for (int i = 0; i < r.count; ++i)
         column[static_cast<std::size_t>(i)] = cells[static_cast<std::size_t>(r.first + i)];
     for (int i = 0; i < r.count; ++i)
@@ -85,7 +85,7 @@ void rotateTrack(model::Pattern& p, int track, StepRange r, int detents) noexcep
 
 int clearSteps(model::Pattern& p, int track, std::uint64_t steps)
 {
-    const auto t = static_cast<std::size_t>(track & (base::kTracks - 1));
+    const auto t = static_cast<std::size_t>(track & (core::kTracks - 1));
     int n = 0;
     for (std::uint64_t m = steps; m != 0; m &= m - 1)
     {
@@ -99,7 +99,7 @@ int clearSteps(model::Pattern& p, int track, std::uint64_t steps)
 
 int zeroOffsets(model::Pattern& p, int track, std::uint64_t steps)
 {
-    const auto t = static_cast<std::size_t>(track & (base::kTracks - 1));
+    const auto t = static_cast<std::size_t>(track & (core::kTracks - 1));
     int n = 0;
     for (std::uint64_t m = steps; m != 0; m &= m - 1)
     {
@@ -153,7 +153,7 @@ int clearLocks(edit::CommandBus& bus, TrackPattern at, int slot, int step)
 {
     const auto& now = patternOf(bus.project(), at);
     model::Pattern next = now;
-    const auto t = static_cast<unsigned>(at.track & (base::kTracks - 1));
+    const auto t = static_cast<unsigned>(at.track & (core::kTracks - 1));
     const auto n = std::erase_if(next.locks, [&](const model::StepLock& l) {
         return l.track == t && static_cast<int>(l.slot) == slot && (step < 0 || l.step == step);
     });
@@ -167,7 +167,7 @@ int clearAllLocks(edit::CommandBus& bus, TrackPattern at)
 {
     const auto& now = patternOf(bus.project(), at);
     model::Pattern next = now;
-    const auto t = static_cast<unsigned>(at.track & (base::kTracks - 1));
+    const auto t = static_cast<unsigned>(at.track & (core::kTracks - 1));
     const auto n = std::erase_if(next.locks, [&](const model::StepLock& l) { return l.track == t; });
     if (n == 0)
         return 0;
@@ -177,7 +177,7 @@ int clearAllLocks(edit::CommandBus& bus, TrackPattern at)
 
 std::uint64_t lockedSlots(const model::Pattern& p, int track, std::uint64_t* steps) noexcept
 {
-    const auto t = static_cast<unsigned>(track & (base::kTracks - 1));
+    const auto t = static_cast<unsigned>(track & (core::kTracks - 1));
     std::uint64_t slots = 0, at = 0;
     for (const auto& l : p.locks)
         if (l.track == t && l.step < p.length)
