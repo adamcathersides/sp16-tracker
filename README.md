@@ -53,12 +53,16 @@ auto platform = deck::hal::createPlatform({"my_app", "My App"}, settings); // na
 | `include/deck/os`, `src/os/<os>` | `deck::os` (= `deck::base`) | the only OS boundary: threads, time, futex, poller, files, paths, processes, sockets |
 | `include/deck/hal`, `src/hal` | `deck::hal` | the interfaces: audio, MIDI, display, input, storage, power, tuning, clock, platform, app identity |
 | `include/deck/boards/sp16`, `src/boards` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports and keyboard emulation |
+| `include/deck/render`, `src/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
+| `include/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
+| `include/deck/bootmenu`, `src/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |
 | `platforms/<platform>` | `deck::platform` | the selected backend; `platforms/shared` holds what several backends use |
 | `toolchains/sp16` | | the armel cross toolchain (Docker image), `sp16-armel.cmake`, the glibc check |
 | `cmake/DeckApp.cmake` | | `deck_app_info()`, `deck_deliverable()` |
 
-Namespaces follow: `deck::base` (with `deck::base::os`), `deck::hal`, `deck::sp16`, `deck::platform::…`. Macros
-and options start with `DECK_`; `deck/Config.h` (generated) holds `DECK_PLATFORM_*`, `DECK_OS_*`, `DECK_RT_CHECKS`.
+Namespaces follow: `deck::base` (with `deck::base::os`), `deck::hal`, `deck::sp16`, `deck::render`, `deck::midi`,
+`deck::bootmenu`, `deck::platform::…`. Macros and options start with `DECK_`; `deck/Config.h` (generated) holds
+`DECK_PLATFORM_*`, `DECK_OS_*`, `DECK_RT_CHECKS`.
 
 ## Build and test deck itself
 
