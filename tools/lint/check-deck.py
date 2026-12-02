@@ -3,7 +3,7 @@
 
   tools/lint/check-deck.py          exit 1 and list every finding
 
-  layers   base (+ the OS boundary) < hal < boards < platforms: a file includes only its own layer and the ones below.
+  layers   base (+ the OS boundary) < hal < boards, render < platforms: a file includes only its own layer and the ones below.
            platforms/shared stays board-neutral and OS-neutral (no boards, no platforms/shared/linux); a platform
            includes platforms/shared and its own folder, never another platform's (pi5 reuses platforms/linux).
   neutral  deck carries no app's name ("freesp16"): an app names itself at run time (deck::hal::AppIdentity).
@@ -19,6 +19,7 @@ APP_NAME = re.compile(r"freesp16", re.IGNORECASE)
 BASE = ("deck/base/", "deck/os/", "deck/Config.h")
 HAL = BASE + ("deck/hal/",)
 BOARDS = HAL + ("deck/boards/",)
+RENDER = HAL + ("deck/render/",)
 
 
 def layer(rel: str):
@@ -27,10 +28,10 @@ def layer(rel: str):
     if p[0] == "include":
         area = p[2] if len(p) > 2 else ""
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
-                "boards": ("boards", BOARDS)}.get(area, ("deck", BOARDS))
+                "boards": ("boards", BOARDS), "render": ("render", RENDER)}.get(area, ("deck", BOARDS))
     if p[0] == "src":
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
-                "boards": ("boards", BOARDS)}[p[1]]
+                "boards": ("boards", BOARDS), "render": ("render", RENDER)}[p[1]]
     if p[0] == "platforms":
         if p[1] == "shared" and len(p) > 2 and p[2] == "linux":
             return "platforms/shared/linux", HAL + ("platforms/shared/",)
