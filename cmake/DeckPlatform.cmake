@@ -47,4 +47,9 @@ else()
     set(DECK_ARCH "other")
 endif()
 
+# What was resolved, for the project that includes deck (FetchContent / add_subdirectory) as well.
+set_property(CACHE DECK_PLATFORM PROPERTY VALUE "${DECK_PLATFORM}")
+set(DECK_OS "${DECK_OS}" CACHE INTERNAL "deck: the target's operating system")
+set(DECK_ARCH "${DECK_ARCH}" CACHE INTERNAL "deck: the target architecture")
+
 message(STATUS "deck ${PROJECT_VERSION}: platform ${DECK_PLATFORM}, os ${DECK_OS}, arch ${DECK_ARCH}")
