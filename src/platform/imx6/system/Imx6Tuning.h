@@ -7,6 +7,7 @@
 #pragma once
 
 #include "hal/Platform.h"
+#include "platform/imx6/boards/Sp16Board.h"
 
 #include <cstdint>
 #include <string>
@@ -21,7 +22,7 @@ public:
         : settings_(settings), proc_(std::move(procRoot))
     {
     }
-    base::threads::ThreadMap threadMap() const override { return base::threads::unitThreadMap(); }
+    base::threads::ThreadMap threadMap() const override { return boards::unitThreadMap(); }
     hal::TuningReport apply(base::threads::ThreadMap& map) override;
     void restore() noexcept override;
 

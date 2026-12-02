@@ -10,13 +10,12 @@
 
 using namespace base::threads;
 
-TEST_CASE("ThreadMap: unit default follows the plan's core map")
+TEST_CASE("ThreadMap: the default follows the plan's priority order, unpinned")
 {
-    const ThreadMap m = unitThreadMap();
+    const ThreadMap m = desktopThreadMap();
     REQUIRE(m[Role::Audio].realtime);
     REQUIRE(m[Role::Audio].priority == 80);
-    REQUIRE(m[Role::Audio].cores == 0b0010);
-    REQUIRE(m[Role::Dsp].cores == 0b1000);
+    REQUIRE(m[Role::Audio].cores == 0);
     REQUIRE(m[Role::Clock].priority > m[Role::Audio].priority);
     REQUIRE(m[Role::Audio].priority > m[Role::Dsp].priority);
     REQUIRE(m[Role::Dsp].priority > m[Role::MidiIn].priority);
@@ -34,10 +33,8 @@ TEST_CASE("Roles: an app role has a name and starts from its built-in role's sch
     REQUIRE(roleBase(mine) == Role::Hotplug);
     REQUIRE(roleBase(Role::Audio) == Role::Audio);
 
-    const ThreadMap unit = unitThreadMap();
-    REQUIRE(unit[mine].cores == unit[Role::Hotplug].cores);
-    REQUIRE(unit[mine].priority == unit[Role::Hotplug].priority);
     ThreadMap desk = desktopThreadMap();
+    REQUIRE(desk[mine].priority == desk[Role::Hotplug].priority);
     REQUIRE(desk[mine].cores == 0);
 
     std::string note;
@@ -63,7 +60,7 @@ TEST_CASE("ThreadMap: parse overrides, report bad entries, describe")
 
 TEST_CASE("ThreadMap: fitToLimit keeps the real-time order inside a small range")
 {
-    ThreadMap m = unitThreadMap();
+    ThreadMap m = desktopThreadMap();
     m.fitToLimit(20);
     REQUIRE(m[Role::Watchdog].priority == 20);
     REQUIRE(m[Role::Clock].priority == 19);
@@ -73,13 +70,13 @@ TEST_CASE("ThreadMap: fitToLimit keeps the real-time order inside a small range"
     REQUIRE(m[Role::Clock].priority > m[Role::Audio].priority);
     REQUIRE(m[Role::UsbAudio].priority > m[Role::Strip].priority);
 
-    ThreadMap roomy = unitThreadMap();
+    ThreadMap roomy = desktopThreadMap();
     roomy.fitToLimit(95); // enough room: the planned priorities stay
     REQUIRE(roomy[Role::Audio].priority == 80);
     REQUIRE(roomy[Role::Watchdog].priority == 90);
     REQUIRE(roomy[Role::Recorder].priority == 40);
 
-    ThreadMap none = unitThreadMap();
+    ThreadMap none = desktopThreadMap();
     none.fitToLimit(0);
     REQUIRE_FALSE(none[Role::Audio].realtime);
 }
