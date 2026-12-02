@@ -14,6 +14,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
 docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e JOBS="$jobs" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/unit-armel deliverables 2>/dev/null || true" EXIT
+  # A build folder configured with a toolchain file that is gone (the one before deck) cannot reconfigure: start over.
+  tc=$(sed -n "s/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p" build/unit-armel/CMakeCache.txt 2>/dev/null || true)
+  if [ -n "$tc" ] && [ ! -f "$tc" ]; then rm -rf build/unit-armel; fi
   cmake --preset unit-armel >/dev/null
   cmake --build --preset unit-armel -- $JOBS
   sh /deck/toolchains/sp16/check-glibc.sh build/unit-armel/src/app/freesp16'
