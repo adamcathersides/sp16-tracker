@@ -12,7 +12,7 @@ namespace app
 namespace
 {
 // Device channel pairs in order; the desktop's map stops after OUT 7/8, the unit's codec group goes on with PHONES and
-// FILTER SEND (platform/imx6/audio/CodecGroup.h: its logical channels 8/9 and 10/11).
+// FILTER SEND (platform/sp16/audio/CodecGroup.h: its logical channels 8/9 and 10/11).
 constexpr engine::OutPort kPairs[] = {engine::OutPort::Main,  engine::OutPort::Out34,  engine::OutPort::Out56,
                                       engine::OutPort::Out78, engine::OutPort::Phones, engine::OutPort::FilterSend};
 constexpr int kDesktopPairs = 4;

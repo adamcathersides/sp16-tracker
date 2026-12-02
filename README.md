@@ -153,7 +153,7 @@ MODE and **F12** its HOLD.
 | `src/domain`, `src/services` | the instrument's operations; sample library, projects, stock import / export, rendering |
 | `src/surface`, `src/gui` | the panel's controls; screens, popups, widgets and the renderers |
 | `src/plugin` | the CLAP host |
-| `src/hal`, `src/platform` | the hardware interfaces and their implementations: `imx6` (the instrument), `linux` (the desktop), `headless` |
+| `src/hal`, `src/platform` | the hardware interfaces and their implementations: `sp16` (the instrument), `linux` (the desktop), `headless` |
 | `src/app` | the composition root |
 | `tests/` | unit, snapshot, golden audio and benchmark tests |
 | `sdk/sp16-clap` | the plug-in SDK (MIT) |

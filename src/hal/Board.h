@@ -1,7 +1,7 @@
 // What the hardware looks like to the engine and the GUI (plan §5.6, §13, decision D6): which of the board's logical
 // output and input ports are present, whether there is an analog loop. The ports are the board's (boards/sp16/Board.h:
 // MAIN, OUT 3-4 … FILTER SEND); here they are bit numbers. Board profiles are constexpr data on the unit
-// (platform/imx6/boards/*.h); the Linux desktop builds one at run time from the chosen device's channels.
+// (platform/sp16/boards/*.h); the Linux desktop builds one at run time from the chosen device's channels.
 #pragma once
 
 #include <cstdint>

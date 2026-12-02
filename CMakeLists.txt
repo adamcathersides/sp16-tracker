@@ -1,7 +1,7 @@
 # freesp16 v2 (docs/v2/integration-plan.md).
 #
 # One target platform per build tree, chosen at configure time (plan §13, §15):
-#   APP_PLATFORM = imx6      the TORAIZ SP-16 (armel, glibc 2.13; toolchain/cross.cmake)
+#   APP_PLATFORM = sp16      the TORAIZ SP-16 (armel, glibc 2.13; toolchain/cross.cmake); imx6 = old name
 #                  linux     the Linux desktop host (x86-64, aarch64, armv7hf)
 #                  headless  tests and CI: virtual clock, offline audio, offscreen display
 #   reserved (not implemented yet): macos, windows, android
@@ -15,8 +15,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF) # plain ISO C++ (plan rule 10); also keeps the GNU `linux` macro undefined
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(APP_PLATFORM "linux" CACHE STRING "Target platform: imx6 | linux | headless (reserved: macos | windows | android)")
-set_property(CACHE APP_PLATFORM PROPERTY STRINGS imx6 linux headless)
+set(APP_PLATFORM "linux" CACHE STRING "Target platform: sp16 | linux | headless (reserved: macos | windows | android)")
+set_property(CACHE APP_PLATFORM PROPERTY STRINGS sp16 linux headless)
 option(APP_BUILD_TESTS "Build the tests" ON)
 option(APP_RT_CHECKS "Abort on allocation from a real-time thread (debug allocator hook)" OFF)
 option(APP_SANITIZERS "Build with ASan + UBSan (host only)" OFF)

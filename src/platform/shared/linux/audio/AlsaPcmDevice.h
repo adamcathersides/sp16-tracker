@@ -1,5 +1,5 @@
 // An audio device on an ALSA PCM opened by name — "default" (the desktop's sound server through its ALSA plugin), a
-// card's hw PCM, or the unit's codec. Shared by platform/linux and platform/imx6. Plan §8, §13.2.
+// card's hw PCM, or the unit's codec. Shared by platform/linux and platform/sp16. Plan §8, §13.2.
 //
 //  - RW interleaved access (no mmap) so plugin PCMs work; formats tried FLOAT_LE, S32_LE, S24_LE, S16_LE, S24_3LE.
 //  - Channels: the request's, or for a hw PCM every channel it has at that rate, for a plugin PCM 2.

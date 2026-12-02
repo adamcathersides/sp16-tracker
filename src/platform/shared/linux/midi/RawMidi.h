@@ -1,5 +1,5 @@
 // ALSA raw MIDI ports (plan §9.2, §13): the sound cards' MIDI devices as hal::MidiPorts. Shared by platform/linux
-// (every USB interface, snd-virmidi, PCI cards) and platform/imx6, which wraps the unit's two cards (DIN: the
+// (every USB interface, snd-virmidi, PCI cards) and platform/sp16, which wraps the unit's two cards (DIN: the
 // /dev/din_midi realtime queue and the OUT/THRU switch; USB-B: the gadget mode) around the same port.
 //
 // A port is one subdevice, keyed by the card's id, not its number (numbers change when a card is plugged again):

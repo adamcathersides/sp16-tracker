@@ -56,6 +56,6 @@ private:
 };
 
 // Every built-in role's priority, in the order of plan §7.1 (clock > audio > dsp > midi_in > …), without core pinning:
-// the desktop and headless default, and the base a board's core map pins (platform/imx6/boards/Sp16Board.h).
+// the desktop and headless default, and the base a board's core map pins (platform/sp16/boards/Sp16Board.h).
 ThreadMap desktopThreadMap();
 } // namespace base::threads

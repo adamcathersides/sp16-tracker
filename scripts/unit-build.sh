@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the SP-16 application (APP_PLATFORM=imx6, preset unit-armel: armel/softfp NEON, glibc 2.13, Release, no tests)
+# Builds the SP-16 application (APP_PLATFORM=sp16, preset unit-armel: armel/softfp NEON, glibc 2.13, Release, no tests)
 # in the toolchain container and checks that it needs no glibc symbol newer than 2.13. The binary is
 # build/unit-armel/src/app/freesp16 (with debug info); the stripped copy for the stick is
 # deliverables/unit-armel/freesp16 (cmake/Deliverables.cmake). Running it needs the unit (or the emulator), not qemu

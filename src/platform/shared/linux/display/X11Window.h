@@ -1,7 +1,7 @@
-// The X11 window of the imx6 and linux displays (ported from v1 platform/common/display): one window, its software
+// The X11 window of the sp16 and linux displays (ported from v1 platform/common/display): one window, its software
 // surface, the native handles EGL needs. Xlib stays inside the .cpp files (its macros — None, Bool, Status — must not
 // leak into the program).
-//  - imx6: an X server without a window manager: an override-redirect, borderless window covering the screen,
+//  - sp16: an X server without a window manager: an override-redirect, borderless window covering the screen,
 //    blank cursor. The Vivante user-space driver comes in window-system flavours that must never be mixed in one
 //    process; gldispatch binds EGL/GLES to one.
 //  - linux: a normal managed window on the desktop (title, fixed size, WM_DELETE_WINDOW, visible cursor) that also
@@ -20,7 +20,7 @@ namespace platform::shared::linux_x11
 struct X11WindowOptions
 {
     bool inputOnly = false;    // an InputOnly window (gl-fb draws to the frame buffer itself)
-    bool managed = false;      // false: override-redirect, borderless, covering the screen, blank cursor (imx6)
+    bool managed = false;      // false: override-redirect, borderless, covering the screen, blank cursor (sp16)
     int width = 0, height = 0; // managed: fixed client size (0 = the screen's)
     std::string title {};      // managed: WM_NAME / _NET_WM_NAME
     bool threads = false;      // XInitThreads first: another thread uses the connection (the unit's emulator shim)

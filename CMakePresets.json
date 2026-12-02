@@ -63,7 +63,7 @@
       "displayName": "The SP-16 (armel, glibc 2.13): run inside the toolchain container",
       "toolchainFile": "${sourceDir}/toolchain/cross.cmake",
       "cacheVariables": {
-        "APP_PLATFORM": "imx6",
+        "APP_PLATFORM": "sp16",
         "CMAKE_BUILD_TYPE": "Release",
         "APP_BUILD_TESTS": "OFF"
       }

@@ -1,5 +1,5 @@
 {
-  "$description": "Button-role table and wire map of the imx6 platform's hardware panel (subucom SPI panel MCU, /dev/subucom_spi0.1, and the CDC touch strip, /dev/cdc_spi2.0). Logical ids are 03-ui/control-surface.md \u00a72.1. Written from the sp16-emulator's documentation (emulator/panel_map.py E1-E11, its 1.60 compatibility profile panel.*, hardware_stub.c, protocol.py), never from firmware code. platform/imx6/panel/PanelRoles.h compiles the same table; tests/unit/panel/test_panel_roles.cpp keeps them equal.",
+  "$description": "Button-role table and wire map of the sp16 platform's hardware panel (subucom SPI panel MCU, /dev/subucom_spi0.1, and the CDC touch strip, /dev/cdc_spi2.0). Logical ids are 03-ui/control-surface.md \u00a72.1. Written from the sp16-emulator's documentation (emulator/panel_map.py E1-E11, its 1.60 compatibility profile panel.*, hardware_stub.c, protocol.py), never from firmware code. platform/sp16/panel/PanelRoles.h compiles the same table; tests/unit/panel/test_panel_roles.cpp keeps them equal.",
   "schema": 1,
   "id": "panel",
   "rx": {

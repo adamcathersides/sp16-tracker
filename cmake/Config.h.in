@@ -3,7 +3,7 @@
 // file that forgot this include).
 #pragma once
 
-#define APP_PLATFORM_imx6 @APP_IS_PLATFORM_imx6@
+#define APP_PLATFORM_sp16 @APP_IS_PLATFORM_sp16@
 #define APP_PLATFORM_linux @APP_IS_PLATFORM_linux@
 #define APP_PLATFORM_headless @APP_IS_PLATFORM_headless@
 

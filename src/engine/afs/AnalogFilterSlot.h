@@ -15,7 +15,7 @@
 // second AK4452's send & return PCM (hw:ak4452audio,1) through the DSF board; on a computer the interface pairs
 // AFS SEND / AFS RETURN. Without both ports the slot passes the driven signal through (no filter to send to; no digital model).
 // The unit's board has no insert of its own after the MAIN DAC in normal use: MASTER goes round the loop like a track
-// (unit-tested 160f075; the select line stays in its send / return position, platform/imx6/audio/AnalogLoop.h). Its
+// (unit-tested 160f075; the select line stays in its send / return position, platform/sp16/audio/AnalogLoop.h). Its
 // return arrives phase-inverted (livesp16 RED-01): prepare's invertReturn turns it back.
 // ACTIVE off bypasses every stage, except the DRIVE gain, which stays on the master output as on the reference (F107;
 // unity at DRIVE 0, so bit-transparent there).
