@@ -1,21 +1,25 @@
 // freesp16 entry point: settings from the command line, then app::run (plan §14); or the CLAP probe process.
 #include "app/Bootstrap.h"
 #include "app/Settings.h"
+#include "deck/runtime/Main.h"
 #include "plugin/scan/Probe.h"
 #include "plugin/scan/ScanTool.h"
 
 #include <cstdio>
 #include <span>
 #include <string_view>
+#include <utility>
 
-int main(int argc, char** argv)
+namespace
+{
+int run(std::span<const char* const> args)
 {
     // The CLAP scanner's probe process (plugin/scan): load one plug-in binary in isolation, report, exit.
-    if (argc > 1 && std::string_view(argv[1]) == plugin::scan::kProbeFlag)
-        return plugin::scan::probeMain(std::span<const char* const>(argv + 2, static_cast<std::size_t>(argc - 2)));
-    if (argc > 1 && std::string_view(argv[1]) == plugin::scan::kScanFlag)
-        return plugin::scan::scanMain(std::span<const char* const>(argv + 2, static_cast<std::size_t>(argc - 2)));
-    auto settings = app::parseCommandLine(std::span<const char* const>(argv + 1, static_cast<std::size_t>(argc - 1)));
+    if (! args.empty() && std::string_view(args[0]) == plugin::scan::kProbeFlag)
+        return plugin::scan::probeMain(args.subspan(1));
+    if (! args.empty() && std::string_view(args[0]) == plugin::scan::kScanFlag)
+        return plugin::scan::scanMain(args.subspan(1));
+    auto settings = app::parseCommandLine(args);
     if (! settings)
     {
         std::fprintf(stderr, "freesp16: %s: %s\n%s", settings.error().message.c_str(), settings.error().detail.c_str(),
@@ -24,3 +28,6 @@ int main(int argc, char** argv)
     }
     return app::run(std::move(settings.value()));
 }
+} // namespace
+
+DECK_MAIN(run)

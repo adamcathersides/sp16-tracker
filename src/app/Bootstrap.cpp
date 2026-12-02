@@ -6,7 +6,6 @@
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
 #include "app/GuiHost.h"
-#include "app/Loop.h"
 #include "app/MidiHost.h"
 #include "app/PluginHost.h"
 #include "app/PowerHost.h"
@@ -28,8 +27,8 @@
 #include "deck/os/Signals.h"
 #include "deck/os/Thread.h"
 #include "deck/os/Time.h"
+#include "deck/runtime/Loop.h"
 
-#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -38,26 +37,11 @@
 namespace app
 {
 using deck::bootmenu::StandbyHandoff;
+using deck::runtime::Loop;
+using deck::runtime::LoopOptions;
 
 namespace
 {
-std::string get(const hal::PlatformSettings& s, const std::string& key, std::string fallback = {})
-{
-    const auto it = s.find(key);
-    return it == s.end() ? std::move(fallback) : it->second;
-}
-
-double getNumber(const hal::PlatformSettings& s, const std::string& key, double fallback)
-{
-    const auto it = s.find(key);
-    if (it == s.end())
-        return fallback;
-    double v = fallback;
-    const auto* b = it->second.data();
-    const auto r = std::from_chars(b, b + it->second.size(), v);
-    return r.ec == std::errc{} ? v : fallback;
-}
-
 base::LogLevel levelFrom(const std::string& name)
 {
     if (name == "debug")
@@ -124,11 +108,7 @@ int run(hal::PlatformSettings settings)
         return 0;
     }
     // FREESP16_<KEY> variables (the boot menu's prefix for the app's id when it started us), under the command line.
-    {
-        const auto appId = base::os::environment("BOOTMENU_APP_ID");
-        const auto prefix = environmentPrefix(appId && ! appId->empty() ? *appId : "freesp16");
-        mergeEnvironment(base::os::environmentWithPrefix(prefix), prefix, settings);
-    }
+    mergeAppEnvironment("freesp16", settings);
     if (const auto config = get(settings, "config"); ! config.empty())
         if (auto r = mergeConfigFile(config, settings); ! r)
         {
