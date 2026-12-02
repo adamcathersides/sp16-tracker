@@ -1,8 +1,8 @@
 #include "platforms/linux/audio/JackAudioDevice.h"
 
+#include "deck/base/rt/RealtimeContract.h"
 #include "deck/os/Fpu.h"
 #include "deck/os/Time.h"
-#include "deck/base/rt/RealtimeContract.h"
 #include "platforms/linux/audio/JackMidi.h"
 
 #include <algorithm>

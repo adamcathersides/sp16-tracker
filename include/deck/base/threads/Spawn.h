@@ -3,8 +3,8 @@
 // before `body` runs. The returned Thread joins on destruction.
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/threads/ThreadMap.h"
+#include "deck/os/Thread.h"
 
 #include <functional>
 #include <string>

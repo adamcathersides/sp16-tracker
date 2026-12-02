@@ -1,8 +1,8 @@
 // The touch strip (see CdcStrip.h).
 #include "platforms/sp16/io/CdcStrip.h"
 
-#include "deck/os/Time.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/os/Time.h"
 
 #include <poll.h>
 

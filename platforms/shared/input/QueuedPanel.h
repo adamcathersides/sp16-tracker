@@ -3,9 +3,9 @@
 // TriggerSink at once, like the unit's reader thread does. inject() may be called from any thread.
 #pragma once
 
-#include "deck/os/Time.h"
 #include "deck/base/rt/MpscQueue.h"
 #include "deck/hal/Input.h"
+#include "deck/os/Time.h"
 
 #include <atomic>
 

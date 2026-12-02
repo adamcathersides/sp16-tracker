@@ -9,6 +9,7 @@
 #pragma once
 
 #include "deck/hal/Platform.h"
+#include "platforms/shared/linux/system/SysfsSensors.h"
 #include "platforms/sp16/audio/Imx6AudioSystem.h"
 #include "platforms/sp16/display/Imx6Display.h"
 #include "platforms/sp16/io/CdcStrip.h"
@@ -17,7 +18,6 @@
 #include "platforms/sp16/system/Imx6Power.h"
 #include "platforms/sp16/system/Imx6Storage.h"
 #include "platforms/sp16/system/Imx6Tuning.h"
-#include "platforms/shared/linux/system/SysfsSensors.h"
 
 #include <memory>
 

@@ -1,8 +1,8 @@
 // The panel link (see PanelLink.h).
 #include "platforms/sp16/io/PanelLink.h"
 
-#include "deck/os/Time.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/os/Time.h"
 
 #include <fcntl.h>
 #include <poll.h>

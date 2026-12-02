@@ -14,7 +14,7 @@ class OfflineAudioDevice final : public hal::AudioDevice
 public:
     explicit OfflineAudioDevice(hal::AudioFormat format, bool capture = false);
 
-    static hal::AudioDeviceInfo describe();
+    static hal::AudioDeviceInfo deviceInfo();
 
     const hal::AudioDeviceInfo& info() const noexcept override { return info_; }
     const hal::AudioFormat& format() const noexcept override { return format_; }

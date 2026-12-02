@@ -3,9 +3,9 @@
 // request) and the strip link, over a SOCK_SEQPACKET socket pair standing in for the device.
 #include "PanelTestFrames.h"
 
-#include "deck/os/Time.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/os/Time.h"
 #include "platforms/sp16/io/CdcStrip.h"
 #include "platforms/sp16/io/PanelLink.h"
 

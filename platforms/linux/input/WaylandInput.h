@@ -10,8 +10,8 @@
 // pump() runs on the UI thread (Platform::pumpEvents): it dispatches the connection without blocking.
 #pragma once
 
-#include "platforms/linux/display/WaylandWindow.h"
 #include "deck/boards/sp16/keyboard/KeyMap.h"
+#include "platforms/linux/display/WaylandWindow.h"
 #include "platforms/shared/input/QueuedPanel.h"
 #include "platforms/shared/input/QueuedTouch.h"
 

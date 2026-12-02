@@ -4,9 +4,9 @@
 #include "deck/os/File.h"
 #include "deck/os/Process.h"
 #include "deck/os/Time.h"
+#include "platforms/shared/Settings.h"
 #include "platforms/sp16/boards/Sp16Board.h"
 #include "platforms/sp16/io/TouchCalibrationFile.h"
-#include "platforms/shared/Settings.h"
 
 #include <algorithm>
 #include <cstdlib>

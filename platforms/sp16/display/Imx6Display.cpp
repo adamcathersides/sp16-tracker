@@ -3,9 +3,9 @@
 
 #include "deck/base/Log.h"
 #include "deck/os/DynLib.h"
-#include "platforms/sp16/io/ScreenMath.h"
 #include "platforms/shared/Settings.h"
 #include "platforms/shared/linux/display/EglSurface.h"
+#include "platforms/sp16/io/ScreenMath.h"
 
 #include <fcntl.h>
 #include <linux/fb.h>

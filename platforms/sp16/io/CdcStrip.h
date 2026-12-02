@@ -4,10 +4,10 @@
 // LEDs are panel lamps (strip.led.1…8 in the TX frame), so setLeds() has nothing to do here.
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/rt/SpscQueue.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Input.h"
+#include "deck/os/Thread.h"
 #include "platforms/sp16/io/SpiDevice.h"
 #include "platforms/sp16/io/StripCodec.h"
 

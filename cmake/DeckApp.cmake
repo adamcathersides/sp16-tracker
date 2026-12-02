@@ -15,7 +15,11 @@ set(DECK_DELIVERABLES_DIR "${CMAKE_SOURCE_DIR}/deliverables/${DECK_BUILD_NAME}"
 set(DECK_APP_INFO_TOOL "${CMAKE_CURRENT_LIST_DIR}/../tools/gen_app_info.py" CACHE INTERNAL "")
 
 function(deck_deliverable target)
-    set(dest "${DECK_DELIVERABLES_DIR}/${target}${CMAKE_EXECUTABLE_SUFFIX}")
+    get_target_property(name ${target} OUTPUT_NAME)
+    if(NOT name)
+        set(name ${target})
+    endif()
+    set(dest "${DECK_DELIVERABLES_DIR}/${name}${CMAKE_EXECUTABLE_SUFFIX}")
     if(CMAKE_BUILD_TYPE STREQUAL "Release" AND CMAKE_STRIP)
         set(copy "${CMAKE_STRIP}" -o "${dest}" "$<TARGET_FILE:${target}>")
         set(how "stripped")
@@ -27,7 +31,7 @@ function(deck_deliverable target)
                        COMMAND "${CMAKE_COMMAND}" -E make_directory "${DECK_DELIVERABLES_DIR}"
                        COMMAND ${copy}
                        DEPENDS ${target} "$<TARGET_FILE:${target}>"
-                       COMMENT "Deliverable (${how}): ${DECK_BUILD_NAME}/${target}${CMAKE_EXECUTABLE_SUFFIX}"
+                       COMMENT "Deliverable (${how}): ${DECK_BUILD_NAME}/${name}${CMAKE_EXECUTABLE_SUFFIX}"
                        VERBATIM)
     add_custom_target(${target}_deliverable ALL DEPENDS "${dest}")
 endfunction()

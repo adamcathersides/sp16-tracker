@@ -1,7 +1,7 @@
 #include "platforms/linux/input/X11Input.h"
 
-#include "deck/os/Time.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/os/Time.h"
 #include "platforms/linux/input/XKeyMap.h"
 
 #include <X11/XKBlib.h>

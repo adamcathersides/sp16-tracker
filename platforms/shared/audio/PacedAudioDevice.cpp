@@ -1,9 +1,9 @@
 #include "platforms/shared/audio/PacedAudioDevice.h"
 
 #include "deck/base/Log.h"
-#include "deck/os/Time.h"
 #include "deck/base/rt/RealtimeContract.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/os/Time.h"
 
 namespace deck::platform::shared
 {

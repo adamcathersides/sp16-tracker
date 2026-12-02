@@ -6,8 +6,8 @@
 // (e.g. after the producer thread was joined and a new one takes over).
 #pragma once
 
-#include "deck/base/Compiler.h"
 #include "deck/Config.h"
+#include "deck/base/Compiler.h"
 #include "deck/base/rt/RealtimeContract.h"
 
 #include <array>

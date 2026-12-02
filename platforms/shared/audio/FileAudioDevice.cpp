@@ -1,14 +1,14 @@
 #include "platforms/shared/audio/FileAudioDevice.h"
 
-#include "deck/os/Time.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/os/Time.h"
 #include "platforms/shared/audio/PcmFormat.h"
 
 #include <algorithm>
 
 namespace deck::platform::shared
 {
-hal::AudioDeviceInfo FileAudioDevice::describe(const std::string& path)
+hal::AudioDeviceInfo FileAudioDevice::deviceInfo(const std::string& path)
 {
     hal::AudioDeviceInfo i;
     i.id = path.empty() ? "file" : "file:" + path;
@@ -21,7 +21,7 @@ hal::AudioDeviceInfo FileAudioDevice::describe(const std::string& path)
 
 FileAudioDevice::FileAudioDevice(std::string path, hal::AudioFormat format, const base::threads::ThreadMap& map,
                                  WavSampleFormat sampleFormat, double ringSeconds)
-    : PacedAudioDevice(describe(path), format, map), path_(std::move(path)), sampleFormat_(sampleFormat),
+    : PacedAudioDevice(deviceInfo(path), format, map), path_(std::move(path)), sampleFormat_(sampleFormat),
       ringSeconds_(ringSeconds), map_(map)
 {
 }

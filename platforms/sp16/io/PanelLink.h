@@ -10,11 +10,11 @@
 // Only one process may own the link: this replaces the stock application. Never open M1 (/dev/subucom_spi0.0).
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/rt/SpscQueue.h"
 #include "deck/base/rt/TripleBuffer.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Input.h"
+#include "deck/os/Thread.h"
 #include "platforms/sp16/io/LampSchedule.h"
 #include "platforms/sp16/io/PanelCodec.h"
 #include "platforms/sp16/io/SpiDevice.h"

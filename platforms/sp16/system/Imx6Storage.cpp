@@ -2,8 +2,8 @@
 #include "platforms/sp16/system/Imx6Storage.h"
 
 #include "deck/base/Log.h"
-#include "deck/os/Process.h"
 #include "deck/hal/App.h"
+#include "deck/os/Process.h"
 #include "platforms/shared/Settings.h"
 #include "platforms/shared/system/SharedFolder.h"
 

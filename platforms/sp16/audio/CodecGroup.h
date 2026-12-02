@@ -13,11 +13,11 @@
 // filter board's controls are analogLoop() (AnalogLoop.h).
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Audio.h"
-#include "platforms/sp16/boards/Sp16Board.h"
+#include "deck/os/Thread.h"
 #include "platforms/shared/audio/PlanarBuffers.h"
+#include "platforms/sp16/boards/Sp16Board.h"
 
 #include <atomic>
 #include <memory>
@@ -60,7 +60,7 @@ public:
     float takeLoad() noexcept override { return load_.take(); }
     bool lost() const noexcept override { return lost_.load(std::memory_order_relaxed); }
     hal::AnalogLoop* analogLoop() noexcept override;
-    std::string describe() const;
+    std::string describe() const override;
 
     struct Pcm; // opaque: snd_pcm_t
 
@@ -68,6 +68,7 @@ private:
     CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map);
     void run() noexcept;
     bool writeMain() noexcept;
+    bool restartMain(int error) noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
     void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput, float gain) noexcept;
     void prefill() noexcept;
@@ -85,7 +86,8 @@ private:
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, lost_ {false};
-    std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0};
+    std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0}, errors_ {0};
+    std::atomic<int> lastError_ {0};
     hal::LoadMeter load_;
     std::string note_;
 };

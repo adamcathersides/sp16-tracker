@@ -13,7 +13,7 @@ constexpr int kMinPeriodFrames = 16, kMaxPeriodFrames = 8192;
 
 std::vector<hal::AudioDeviceInfo> softwareDevices()
 {
-    return {NullAudioDevice::describe(), OfflineAudioDevice::describe(), FileAudioDevice::describe()};
+    return {NullAudioDevice::deviceInfo(), OfflineAudioDevice::deviceInfo(), FileAudioDevice::deviceInfo()};
 }
 
 bool isSoftwareDevice(const std::string& id) noexcept
@@ -37,7 +37,7 @@ base::Result<std::unique_ptr<hal::AudioDevice>> openSoftwareDevice(const hal::Au
     f.format = hal::SampleFormat::F32;
     if (rq.id == "null")
         return std::unique_ptr<hal::AudioDevice>(
-            std::make_unique<NullAudioDevice>(NullAudioDevice::describe(), f, map));
+            std::make_unique<NullAudioDevice>(NullAudioDevice::deviceInfo(), f, map));
     if (rq.id == "offline")
         return std::unique_ptr<hal::AudioDevice>(std::make_unique<OfflineAudioDevice>(f));
     if (rq.id.starts_with("file:"))

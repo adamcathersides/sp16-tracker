@@ -12,9 +12,9 @@
 // The ports object is shared by the device and the hal::MidiPort; when the device goes, the port reports lost().
 #pragma once
 
-#include "deck/os/Event.h"
 #include "deck/base/rt/SpscQueue.h"
 #include "deck/hal/Midi.h"
+#include "deck/os/Event.h"
 #include "platforms/linux/audio/JackApi.h"
 
 #include <array>

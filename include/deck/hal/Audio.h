@@ -111,6 +111,10 @@ struct AudioStats
     std::int64_t outputLatencyFrames = 0; // device queue + converter, as the device reports it
     std::int64_t inputLatencyFrames = 0;
     float load = 0.0f;                    // fraction of the period spent in process()
+    std::uint64_t auxDrops = 0;           // periods a secondary stream (the unit's PHONES, FILTER SEND) could not take
+    std::uint64_t captureGaps = 0;        // periods an input delivered silence (an overrun, a late read)
+    std::uint64_t errors = 0;             // write or restart errors other than xruns
+    int lastError = 0;                    // the main stream's last error, a negative errno (0 = none)
 };
 
 // A period thread's DSP load: the time spent in the callback against the real time of the periods it rendered. last()
@@ -161,6 +165,7 @@ public:
     virtual float takeLoad() noexcept { return -1.0f; }
     virtual bool lost() const noexcept = 0;                                   // [any] unplugged or fatal error
     virtual AnalogLoop* analogLoop() noexcept { return nullptr; }             // the unit's filter loop
+    virtual std::string describe() const { return {}; }                       // [any] the streams, for the log
 };
 
 class AudioSystem

@@ -2,9 +2,9 @@
 #include "platforms/sp16/midi/Imx6MidiSystem.h"
 
 #include "deck/base/Log.h"
+#include "platforms/shared/linux/midi/RawMidi.h"
 #include "platforms/sp16/io/UnitMidi.h"
 #include "platforms/sp16/io/UsbGadget.h"
-#include "platforms/shared/linux/midi/RawMidi.h"
 
 #include <fcntl.h>
 #include <unistd.h>

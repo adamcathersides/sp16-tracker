@@ -2,7 +2,7 @@
 
 namespace deck::platform::shared
 {
-hal::AudioDeviceInfo NullAudioDevice::describe()
+hal::AudioDeviceInfo NullAudioDevice::deviceInfo()
 {
     hal::AudioDeviceInfo i;
     i.id = "null";

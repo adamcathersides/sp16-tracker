@@ -11,9 +11,9 @@
 //  - window: the close button (WM_DELETE_WINDOW) asks to quit; an Expose makes the next present send the whole frame.
 #pragma once
 
-#include "platforms/linux/input/FirstTouch.h"
 #include "deck/boards/sp16/keyboard/KeyMap.h"
 #include "deck/boards/sp16/keyboard/StripWheel.h"
+#include "platforms/linux/input/FirstTouch.h"
 #include "platforms/shared/input/QueuedPanel.h"
 #include "platforms/shared/input/QueuedTouch.h"
 #include "platforms/shared/linux/display/X11Window.h"

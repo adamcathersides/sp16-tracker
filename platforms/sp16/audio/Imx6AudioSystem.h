@@ -8,9 +8,9 @@
 #pragma once
 
 #include "deck/hal/Platform.h"
+#include "platforms/shared/linux/system/Uevent.h"
 #include "platforms/sp16/audio/AnalogLoop.h"
 #include "platforms/sp16/audio/CodecGroup.h"
-#include "platforms/shared/linux/system/Uevent.h"
 
 #include <memory>
 

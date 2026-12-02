@@ -26,7 +26,7 @@ public:
                     WavSampleFormat sampleFormat = WavSampleFormat::Pcm16, double ringSeconds = 1.0);
     ~FileAudioDevice() override;
 
-    static hal::AudioDeviceInfo describe(const std::string& path = {});
+    static hal::AudioDeviceInfo deviceInfo(const std::string& path = {});
     std::uint64_t framesWritten() const noexcept { return written_.load(std::memory_order_relaxed); }
 
 protected:

@@ -1,9 +1,9 @@
 // The Wayland window of the Linux desktop: the wheel and key-repeat helpers, and a live window on a private headless
 // KWin (kwin_wayland --virtual) when it is installed, else on the session's compositor, else skipped.
 #if DECK_WITH_WAYLAND
+#include "deck/hal/Platform.h"
 #include "deck/os/Process.h"
 #include "deck/os/Time.h"
-#include "deck/hal/Platform.h"
 #include "platforms/linux/display/WaylandWindow.h"
 #include "platforms/linux/input/WaylandInput.h"
 #include "unit/platform_linux/WaylandCompositor.h"

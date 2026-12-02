@@ -1,10 +1,10 @@
 #include "platforms/linux/LinuxPlatform.h"
 
-#include "deck/os/Process.h"
-#include "deck/os/Thread.h"
 #include "deck/boards/sp16/Board.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/hal/App.h"
+#include "deck/os/Process.h"
+#include "deck/os/Thread.h"
 #include "platforms/shared/Settings.h"
 #include "platforms/shared/linux/display/EglSurface.h"
 #include "platforms/shared/system/BasicStorage.h"

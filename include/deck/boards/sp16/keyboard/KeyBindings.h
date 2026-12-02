@@ -5,8 +5,8 @@
 // as "<control>=<code>,…" (KeyMap codes). Message / UI thread.
 #pragma once
 
-#include "deck/hal/Input.h"
 #include "deck/boards/sp16/keyboard/KeyMap.h"
+#include "deck/hal/Input.h"
 
 #include <map>
 

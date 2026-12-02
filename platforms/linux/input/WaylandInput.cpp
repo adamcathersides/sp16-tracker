@@ -1,9 +1,9 @@
 #include "platforms/linux/input/WaylandInput.h"
 
-#include "deck/os/Time.h"
 #include "deck/boards/sp16/Controls.h"
-#include "platforms/linux/input/FirstTouch.h"
 #include "deck/boards/sp16/keyboard/StripWheel.h"
+#include "deck/os/Time.h"
+#include "platforms/linux/input/FirstTouch.h"
 #include "platforms/linux/input/XKeyMap.h"
 
 #if DECK_WAYLAND_CURSOR_SHAPE

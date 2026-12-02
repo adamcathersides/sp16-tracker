@@ -9,9 +9,9 @@
 // process ends. Termination signals themselves are app/'s; standby, backlight and output muting are not available.
 #pragma once
 
-#include "deck/os/DynLib.h"
 #include "deck/hal/App.h"
 #include "deck/hal/System.h"
+#include "deck/os/DynLib.h"
 #include "platforms/linux/system/DBus.h"
 
 #include <cstdint>

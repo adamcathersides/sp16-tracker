@@ -13,19 +13,19 @@
 // dbus_library=<path>|off, logind=0 (no shutdown inhibitor), and the JACK settings of LinuxAudioSystem.
 #pragma once
 
+#include "deck/boards/sp16/keyboard/KeyBindings.h"
 #include "deck/hal/Platform.h"
 #include "platforms/linux/audio/LinuxAudioSystem.h"
-#include "deck/boards/sp16/keyboard/KeyBindings.h"
 #include "platforms/linux/input/X11Input.h"
 #if DECK_WITH_WAYLAND
 #include "platforms/linux/input/WaylandInput.h"
 #endif
 #include "platforms/linux/midi/LinuxMidiSystem.h"
-#include "platforms/shared/input/QueuedPanel.h"
-#include "platforms/shared/input/QueuedTouch.h"
 #include "platforms/linux/system/DesktopNetwork.h"
 #include "platforms/linux/system/DesktopPower.h"
 #include "platforms/linux/system/Rtkit.h"
+#include "platforms/shared/input/QueuedPanel.h"
+#include "platforms/shared/input/QueuedTouch.h"
 #include "platforms/shared/linux/display/X11Window.h"
 #include "platforms/shared/linux/system/LinuxStorage.h"
 #include "platforms/shared/linux/system/SysfsSensors.h"

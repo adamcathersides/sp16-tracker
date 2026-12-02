@@ -3,8 +3,8 @@
 // one clock read per beat).
 #pragma once
 
-#include "deck/os/Time.h"
 #include "deck/base/threads/Role.h"
+#include "deck/os/Time.h"
 
 #include <array>
 #include <atomic>

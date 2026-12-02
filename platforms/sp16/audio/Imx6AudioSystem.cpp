@@ -1,11 +1,11 @@
 // The unit's audio devices (see Imx6AudioSystem.h).
 #include "platforms/sp16/audio/Imx6AudioSystem.h"
 
-#include "platforms/sp16/io/CodecMap.h"
 #include "platforms/shared/Settings.h"
 #include "platforms/shared/audio/SoftwareDevices.h"
 #include "platforms/shared/linux/audio/AlsaCards.h"
 #include "platforms/shared/linux/audio/AlsaPcmDevice.h"
+#include "platforms/sp16/io/CodecMap.h"
 
 #include <algorithm>
 #include <cstdlib>

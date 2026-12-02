@@ -11,7 +11,7 @@ class NullAudioDevice final : public PacedAudioDevice
 public:
     using PacedAudioDevice::PacedAudioDevice;
 
-    static hal::AudioDeviceInfo describe();
+    static hal::AudioDeviceInfo deviceInfo();
 
 protected:
     void deliver(const PlanarBuffers&) noexcept override {}

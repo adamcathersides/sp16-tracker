@@ -1,11 +1,11 @@
 #include "platforms/shared/audio/OfflineAudioDevice.h"
 
-#include "deck/os/Fpu.h"
 #include "deck/base/rt/RealtimeContract.h"
+#include "deck/os/Fpu.h"
 
 namespace deck::platform::shared
 {
-hal::AudioDeviceInfo OfflineAudioDevice::describe()
+hal::AudioDeviceInfo OfflineAudioDevice::deviceInfo()
 {
     hal::AudioDeviceInfo i;
     i.id = "offline";
@@ -17,7 +17,7 @@ hal::AudioDeviceInfo OfflineAudioDevice::describe()
 }
 
 OfflineAudioDevice::OfflineAudioDevice(hal::AudioFormat format, bool capture)
-    : info_(describe()), format_(format), inputNames_(numberedChannels("In", format.inputChannels)),
+    : info_(deviceInfo()), format_(format), inputNames_(numberedChannels("In", format.inputChannels)),
       outputNames_(numberedChannels("Out", format.outputChannels)), capture_(capture)
 {
     format_.format = hal::SampleFormat::F32;

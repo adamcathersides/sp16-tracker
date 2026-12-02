@@ -5,9 +5,9 @@
 // The period thread runs with the role given (Audio for a master), under the real-time contract.
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Audio.h"
+#include "deck/os/Thread.h"
 #include "platforms/shared/audio/PlanarBuffers.h"
 
 #include <atomic>

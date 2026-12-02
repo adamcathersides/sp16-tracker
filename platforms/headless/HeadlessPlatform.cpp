@@ -1,8 +1,8 @@
 #include "platforms/headless/HeadlessPlatform.h"
 
-#include "deck/os/Paths.h"
 #include "deck/boards/sp16/Board.h"
 #include "deck/hal/App.h"
+#include "deck/os/Paths.h"
 #include "platforms/shared/Settings.h"
 #include "platforms/shared/audio/SoftwareDevices.h"
 #include "platforms/shared/system/VirtualClock.h"

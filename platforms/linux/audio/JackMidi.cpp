@@ -1,7 +1,7 @@
 #include "platforms/linux/audio/JackMidi.h"
 
-#include "deck/os/Time.h"
 #include "deck/hal/App.h"
+#include "deck/os/Time.h"
 
 #include <algorithm>
 

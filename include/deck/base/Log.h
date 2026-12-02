@@ -64,9 +64,9 @@ private:
     std::atomic<std::uint64_t> dropped_ {0};
 };
 
-#define DECK_LOG_INFO(tag, ...) ::base::Log::instance().write(::base::LogLevel::Info, tag, __VA_ARGS__)
-#define DECK_LOG_WARN(tag, ...) ::base::Log::instance().write(::base::LogLevel::Warn, tag, __VA_ARGS__)
-#define DECK_LOG_ERROR(tag, ...) ::base::Log::instance().write(::base::LogLevel::Error, tag, __VA_ARGS__)
-#define DECK_LOG_DEBUG(tag, ...) ::base::Log::instance().write(::base::LogLevel::Debug, tag, __VA_ARGS__)
-#define DECK_RTLOG(tag, ...) ::base::Log::instance().realtime(::base::LogLevel::Info, tag, __VA_ARGS__)
+#define DECK_LOG_INFO(tag, ...) ::deck::base::Log::instance().write(::deck::base::LogLevel::Info, tag, __VA_ARGS__)
+#define DECK_LOG_WARN(tag, ...) ::deck::base::Log::instance().write(::deck::base::LogLevel::Warn, tag, __VA_ARGS__)
+#define DECK_LOG_ERROR(tag, ...) ::deck::base::Log::instance().write(::deck::base::LogLevel::Error, tag, __VA_ARGS__)
+#define DECK_LOG_DEBUG(tag, ...) ::deck::base::Log::instance().write(::deck::base::LogLevel::Debug, tag, __VA_ARGS__)
+#define DECK_RTLOG(tag, ...) ::deck::base::Log::instance().realtime(::deck::base::LogLevel::Info, tag, __VA_ARGS__)
 } // namespace deck::base

@@ -1,8 +1,8 @@
-#include "deck/hal/TestTone.h"
 #include "deck/base/audio/WavWriter.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "deck/hal/TestTone.h"
 #include "deck/os/File.h"
 #include "deck/os/Time.h"
-#include "deck/base/threads/ThreadMap.h"
 #include "platforms/shared/audio/FileAudioDevice.h"
 #include "platforms/shared/audio/NullAudioDevice.h"
 #include "platforms/shared/audio/OfflineAudioDevice.h"
@@ -100,7 +100,7 @@ TEST_CASE("offline device renders the callback deterministically")
 TEST_CASE("null device paces periods in real time")
 {
     const auto map = normalMap();
-    NullAudioDevice dev(NullAudioDevice::describe(), stereo(441), map); // 10 ms periods
+    NullAudioDevice dev(NullAudioDevice::deviceInfo(), stereo(441), map); // 10 ms periods
     deck::hal::TestTone tone(0.0);
     REQUIRE(dev.start(tone).ok());
     REQUIRE_FALSE(dev.start(tone).ok());

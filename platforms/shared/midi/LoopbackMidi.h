@@ -2,10 +2,10 @@
 // The headless platform offers them as "loop:1" … "loop:4" for MIDI tests (clock out → clock in, SysEx round trips).
 #pragma once
 
-#include "deck/os/Event.h"
-#include "deck/os/Time.h"
 #include "deck/base/rt/SpscQueue.h"
 #include "deck/hal/Midi.h"
+#include "deck/os/Event.h"
+#include "deck/os/Time.h"
 
 #include <memory>
 #include <string>

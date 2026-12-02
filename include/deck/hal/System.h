@@ -2,8 +2,8 @@
 #pragma once
 
 #include "deck/base/Result.h"
-#include "deck/os/Socket.h"
 #include "deck/base/threads/ThreadMap.h"
+#include "deck/os/Socket.h"
 
 #include <cstdint>
 #include <optional>

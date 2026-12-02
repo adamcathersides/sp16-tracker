@@ -1,8 +1,8 @@
 #include "platforms/shared/linux/audio/AlsaPcmDevice.h"
 
-#include "deck/os/Time.h"
 #include "deck/base/rt/RealtimeContract.h"
 #include "deck/base/threads/Spawn.h"
+#include "deck/os/Time.h"
 #include "platforms/shared/audio/PcmFormat.h"
 
 #include <alsa/asoundlib.h>

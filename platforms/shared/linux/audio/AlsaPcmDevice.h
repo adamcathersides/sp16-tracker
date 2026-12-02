@@ -9,9 +9,9 @@
 //    (unplugged) and ends the thread — the device manager reopens it.
 #pragma once
 
-#include "deck/os/Thread.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Audio.h"
+#include "deck/os/Thread.h"
 #include "platforms/shared/audio/PlanarBuffers.h"
 
 #include <atomic>

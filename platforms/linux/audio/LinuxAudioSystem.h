@@ -7,10 +7,10 @@
 // jack_client=<name> (default: the app id), jack_connect=0 (no auto-connection to the system ports), jack_midi=0.
 #pragma once
 
-#include "deck/os/DynLib.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Audio.h"
 #include "deck/hal/Platform.h"
+#include "deck/os/DynLib.h"
 #include "platforms/shared/linux/system/Uevent.h"
 
 #include <memory>

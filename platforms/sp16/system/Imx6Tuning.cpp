@@ -4,8 +4,8 @@
 #include "deck/base/Log.h"
 #include "deck/os/Memory.h"
 #include "deck/os/Thread.h"
-#include "platforms/sp16/io/IrqPlan.h"
 #include "platforms/shared/Settings.h"
+#include "platforms/sp16/io/IrqPlan.h"
 
 #include <sched.h>
 
