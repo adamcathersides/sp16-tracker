@@ -5,11 +5,13 @@
 #include "deck/os/Process.h"
 #include "deck/os/Time.h"
 #include "deck/platforms/shared/Settings.h"
+#include "deck/platforms/sp16/boards/Djs1000Board.h"
 #include "deck/platforms/sp16/boards/Sp16Board.h"
 #include "deck/platforms/sp16/io/TouchCalibrationFile.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <span>
 
 namespace deck::platform::imx6
@@ -17,11 +19,18 @@ namespace deck::platform::imx6
 namespace
 {
 std::unique_ptr<io::PanelLink> makePanel(const hal::PlatformSettings& s, const base::threads::ThreadMap& map,
-                                         Imx6Tuning& tuning)
+                                         Imx6Tuning& tuning, io::Unit unit, std::atomic<float>& phonesLevel,
+                                         const std::atomic<bool>& audioLive)
 {
     if (! shared::settingBool(s, "panel", true))
         return nullptr;
     io::PanelLinkOptions o;
+    o.decoder.unit = unit;
+    if (unit == io::Unit::Djs1000)
+    {
+        o.phonesLevel = &phonesLevel;
+        o.audioLive = &audioLive;
+    }
     o.decoder.powerActiveLow = shared::setting(s, "power_key") != "high";
     // The driver's transfer kthread exists once its timer runs: beside the panel thread.
     o.afterStart = [&tuning, &map] { (void) tuning.pinInputDriverThreads(map[base::threads::Role::Panel].cores); };
@@ -89,9 +98,10 @@ void UnitTouch::setCalibration(const hal::TouchCalibration& c)
         DECK_LOG_WARN("touch", "calibration not saved: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
 }
 
-Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings)
-    : settings_(settings), map_(boards::unitThreadMap()), tuning_(settings), audio_(map_, settings),
-      storage_(settings), display_(settings), panel_(makePanel(settings, map_, tuning_)),
+Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings, io::Unit unit)
+    : unit_(unit), settings_(settings), map_(boards::unitThreadMap()), tuning_(settings),
+      audio_(map_, settings, unit_, &phonesLevel_, &audioLive_), storage_(settings), display_(settings),
+      panel_(makePanel(settings, map_, tuning_, unit_, phonesLevel_, audioLive_)),
       strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), &display_),
       touch_(panel_.get(), display_, storage_.paths().config)
 {
@@ -112,16 +122,16 @@ Imx6Platform::~Imx6Platform()
 
 std::string Imx6Platform::describe() const
 {
-    return "sp16 (i.MX6Q): " + audio_.describe() + "; display " + display_.describe() + "; panel " +
-           (panel_ ? panel_->describe() : std::string("off")) + "; strip " + (strip_ ? io::kStripDevice : "off") +
-           "; " + touch_.note() + "; data " + storage_.paths().data;
+    return "sp16 (i.MX6Q, " + std::string(board().name) + "): " + audio_.describe() + "; display " +
+           display_.describe() + "; panel " + (panel_ ? panel_->describe() : std::string("off")) + "; strip " +
+           (strip_ ? io::kStripDevice : "off") + "; " + touch_.note() + "; data " + storage_.paths().data;
 }
 
 hal::Capabilities Imx6Platform::caps() const noexcept
 {
     hal::Capabilities c;
     c.lamps = panel_ != nullptr;
-    c.analogLoop = boards::kSp16.analogLoop;
+    c.analogLoop = board().analogLoop;
     c.touchCalibration = panel_ != nullptr;
     c.massStorage = true;
     c.usbHost = true;
@@ -134,16 +144,23 @@ hal::Capabilities Imx6Platform::caps() const noexcept
     return c;
 }
 
-const hal::BoardProfile& Imx6Platform::board() const noexcept { return boards::kSp16; }
+const hal::BoardProfile& Imx6Platform::board() const noexcept
+{
+    return unit_ == io::Unit::Djs1000 ? boards::kDjs1000 : boards::kSp16;
+}
 
 base::Result<std::unique_ptr<hal::Platform>> create(const hal::PlatformSettings& settings)
 {
-    // The boot menu also runs on the DJS-1000 (BOOTMENU_UNIT=djs1000), whose panel reports its controls elsewhere in
-    // the frame: this build drives the SP-16 only, so it ends before touching the panel and the menu comes back.
-    if (const auto unit = base::os::environment("BOOTMENU_UNIT"); unit && ! unit->empty() && *unit != "sp16")
-        return base::Result<std::unique_ptr<hal::Platform>>::failure("This build runs on the SP-16 only",
-                                                                      "BOOTMENU_UNIT=" + *unit);
-    return std::unique_ptr<hal::Platform>(std::make_unique<Imx6Platform>(settings));
+    // One build drives the SP-16 and the DJS-1000 (io/Unit.h): the unit= setting, the boot menu's BOOTMENU_UNIT, else
+    // the stock DJS-1000 program on the system. Any other unit ends here, before the panel is touched.
+    std::error_code ec;
+    const auto setting = shared::setting(settings, "unit");
+    const auto menuUnit = base::os::environment("BOOTMENU_UNIT").value_or("");
+    const auto unit = io::unitFrom(setting, menuUnit, std::filesystem::exists(io::kDjsStockProgram, ec));
+    if (! unit)
+        return base::Result<std::unique_ptr<hal::Platform>>::failure("This build runs on the SP-16 and the DJS-1000",
+                                                                      "unit " + (setting.empty() ? menuUnit : setting));
+    return std::unique_ptr<hal::Platform>(std::make_unique<Imx6Platform>(settings, *unit));
 }
 } // namespace deck::platform::imx6
 

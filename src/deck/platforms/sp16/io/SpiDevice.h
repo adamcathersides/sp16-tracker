@@ -29,6 +29,11 @@ constexpr unsigned long kReqSetBytes = 0x40047004UL;    // u32 transfer size
 constexpr unsigned long kReqStripReset = 0x40017006UL;  // u8: capacitive converter reset
 constexpr unsigned long kReqSetEndian = 0x40017009UL;   // u8
 constexpr unsigned long kReqTransfer = 0x40107000UL;    // SpiTransfer: one TX frame
+// Read-backs of the same settings (the DJS-1000 port reads them to adopt a link the stock program left running).
+constexpr unsigned long kReqGetTimer = 0x80017001UL;    // u8
+constexpr unsigned long kReqGetInterval = 0x80047002UL; // u32 ms
+constexpr unsigned long kReqGetBits = 0x80027003UL;     // u16
+constexpr unsigned long kReqGetBytes = 0x80047004UL;    // u32
 
 struct SpiTransfer // hardware_stub.c struct spi_message (16 bytes): multi 0, part 0 of 1
 {
@@ -50,6 +55,10 @@ struct SpiStep
 inline constexpr SpiStep kPanelSteps[] = {
     {"set bits", kReqSetBits, 32, 2},     {"set endian", kReqSetEndian, 1, 1},
     {"set bytes", kReqSetBytes, 128, 4},  {"set interval", kReqSetInterval, 3, 4}};
+// The DJS-1000's panel: the same link with a 2 ms transfer interval.
+inline constexpr SpiStep kDjsPanelSteps[] = {
+    {"set bits", kReqSetBits, 32, 2},     {"set endian", kReqSetEndian, 1, 1},
+    {"set bytes", kReqSetBytes, 128, 4},  {"set interval", kReqSetInterval, 2, 4}};
 inline constexpr SpiStep kStripSteps[] = {
     {"strip reset", kReqStripReset, 1, 1}, {"set bytes", kReqSetBytes, 4, 4}, {"set interval", kReqSetInterval, 3, 4}};
 
@@ -64,9 +73,11 @@ public:
     SpiDevice(const SpiDevice&) = delete;
     SpiDevice& operator= (const SpiDevice&) = delete;
 
-    // Opens (or takes the adopted descriptor), timer off, `steps`, timer on.
-    base::Result<void> open(std::span<const SpiStep> steps);
-    void close() noexcept; // timer off, close(2)
+    // Opens (or takes the adopted descriptor), timer off, `steps`, timer on. With `keepRunning` (the DJS-1000), a
+    // link the stock program left running as 32-bit words, 128 bytes every 2 ms is adopted as it is (its timer stays
+    // on), and close() leaves the timer running for whoever opens it next.
+    base::Result<void> open(std::span<const SpiStep> steps, bool keepRunning = false);
+    void close() noexcept; // timer off (unless kept running), close(2)
     int fd() const noexcept { return fd_; }
     bool isOpen() const noexcept { return fd_ >= 0; }
     // One frame: the bytes read (a frame is one read), 0 = nothing, −1 = an error other than EAGAIN/EINTR.
@@ -83,5 +94,6 @@ private:
     IoctlFn ioctl_;
     int adopted_ = -1;
     int fd_ = -1;
+    bool keepRunning_ = false;
 };
 } // namespace deck::platform::imx6::io

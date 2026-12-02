@@ -7,9 +7,13 @@
 // hal::Control is an opaque id; this board gives the ids their meaning: sp16::Control::Pad1 … are hal::Control values
 // (the table's row numbers), the helpers below read the table.
 //
+// The table is the vocabulary of the SP-16 family: the DJS-1000 (boards/djs1000) runs the same panel with most of the
+// same controls, and its own come last (HOT SLICE, the DJ section: TEMPO, SYNC, MASTER, FX, LIVE SAMPLING, the
+// headphone level). New rows are only ever appended, so a control keeps its id.
+//
 // Columns: enum name, spec name, kind, lamp, largest value (0 = unbounded / n.a.), one-hot lamp group (1 = pad modes,
-// 2 = strip mode indicators), part of the unit's reference set (false = extension controls a keyboard or MIDI
-// controller may offer).
+// 2 = strip mode indicators), part of the SP-16's reference set (false = extension controls a keyboard or MIDI
+// controller may offer, and the DJS-1000's own).
 #pragma once
 
 #include "deck/hal/Controls.h"
@@ -123,6 +127,17 @@ namespace deck::sp16
     X(ExtBrowse, "ext.browse", Button, None, 0, 0, false) \
     X(ExtUtility, "ext.utility", Button, None, 0, 0, false) \
     X(ExtProject, "ext.project", Button, None, 0, 0, false) \
+    X(PadModeHotSlice, "padmode.hotslice", Button, Mono, 0, 1, false) \
+    X(TempoFader, "tempo", Absolute, None, 1023, 0, false) \
+    X(TempoRange, "tempo.range", Button, None, 0, 0, false) \
+    X(TempoReset, "tempo.reset", Button, Mono, 0, 0, false) \
+    X(Sync, "sync", Button, Mono, 0, 0, false) \
+    X(Master, "master", Button, Mono, 0, 0, false) \
+    X(FxOn, "fx.on", Button, Mono, 0, 0, false) \
+    X(FxSelect, "fx", Button, Mono, 0, 0, false) \
+    X(FxLevel, "fx.level", Absolute, None, 1023, 0, false) \
+    X(LiveSampling, "livesampling", Button, Mono, 0, 0, false) \
+    X(PhonesLevel, "phones.level", Absolute, None, 1023, 0, false) \
 // clang-format on
 
 namespace detail

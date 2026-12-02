@@ -34,7 +34,11 @@ struct PanelLinkOptions
     std::string device = kPanelDevice;
     IoctlFn ioctl = &systemIoctl;
     int adoptFd = -1; // tests: run over this descriptor instead of opening `device`
-    DecoderConfig decoder {};
+    DecoderConfig decoder {}; // decoder.unit: which unit's map the link speaks (PanelMap.h)
+    // The DJS-1000 only (both may be null): its front headphone knob as a PHONES gain (squared, 0…1) for the audio
+    // thread, and whether an audio stream runs — until it does, every TX frame holds the outputs muted.
+    std::atomic<float>* phonesLevel = nullptr;
+    const std::atomic<bool>* audioLive = nullptr;
     TouchContact touch {};
     // Called on the starting thread once the driver's timer runs (the unit pins the driver's kthread then). May be null.
     std::function<void()> afterStart;
@@ -103,6 +107,7 @@ private:
     LampSchedule lamps_;
     TxFrame staged_; // UI thread
     EventBatch batch_;
+    bool answered_ = false; // a valid RX frame since start(): the DJS-1000's start-up flag goes then
     base::rt::SpscQueue<hal::ControlEvent, 1024> queue_;
     std::atomic<hal::TriggerSink*> triggers_ {nullptr};
     std::atomic<std::uint32_t> padCurve_ {0}; // UI → reader: 0 = unchanged, else 1 << 16 | threshold << 8 | sensitivity

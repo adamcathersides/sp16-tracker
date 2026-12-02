@@ -9,6 +9,7 @@
 #pragma once
 
 #include "deck/hal/Input.h"
+#include "deck/platforms/sp16/io/PanelMap.h"
 
 #include <cstdint>
 
@@ -33,7 +34,7 @@ bool solveTouchCalibration(const int raw[3][2], const int screen[3][2], hal::Tou
 class TouchDecoder
 {
 public:
-    explicit TouchDecoder(TouchContact contact = {}) : contact_(contact) {}
+    explicit TouchDecoder(TouchContact contact = {}, Unit unit = Unit::Sp16) : contact_(contact), unit_(unit) {}
     void setCalibration(const hal::TouchCalibration& c) noexcept { calibration_ = c; }
     const hal::TouchCalibration& calibration() const noexcept { return calibration_; }
     // One RX frame (CRC checked). At most one event per frame; false = nothing to report.
@@ -43,6 +44,7 @@ public:
 
 private:
     TouchContact contact_;
+    Unit unit_;
     hal::TouchCalibration calibration_ = factoryTouchCalibration();
     bool down_ = false;
     int candidate_ = 0, outside_ = 0, lastRawX_ = 0, lastRawY_ = 0, x_ = 0, y_ = 0;

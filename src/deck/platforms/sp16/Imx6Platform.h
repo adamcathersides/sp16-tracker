@@ -49,7 +49,8 @@ private:
 class Imx6Platform final : public hal::Platform
 {
 public:
-    explicit Imx6Platform(const hal::PlatformSettings& settings);
+    // `unit`: the SP-16 or the DJS-1000 (io/Unit.h; create() detects it).
+    explicit Imx6Platform(const hal::PlatformSettings& settings, io::Unit unit = io::Unit::Sp16);
     ~Imx6Platform() override;
 
     std::string_view id() const noexcept override { return "sp16"; }
@@ -72,6 +73,9 @@ public:
     hal::Strip* strip() noexcept override { return strip_.get(); }
 
 private:
+    io::Unit unit_;
+    std::atomic<float> phonesLevel_ {0.25f}; // DJS-1000: its front headphone knob, from the panel to the audio thread
+    std::atomic<bool> audioLive_ {false};    // DJS-1000: an audio stream runs (the panel unmutes the outputs)
     hal::PlatformSettings settings_;
     base::threads::ThreadMap map_;
     hal::SystemClock clock_;

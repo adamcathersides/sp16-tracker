@@ -16,6 +16,7 @@ interfaces; an absent device returns null (`Platform::display()`, `panel()`, `st
 | Tuning | core map, IRQ + kthread pinning, mlock | rtkit or SCHED_FIFO, mlock | SCHED_FIFO, mlock, the Pi 5 core map | none |
 | Sensors | SoC temperature, cpufreq | hwmon, cpufreq | hwmon, cpufreq | null |
 | Screen (board) | 800 × 480 LCD | the SP-16's, scaled to the window | the SP-16's, scaled to the screen | the SP-16's |
+| Units (boards) | the SP-16 and the DJS-1000, detected at start-up (`unit=`, `BOOTMENU_UNIT`, the stock DJS-1000 program) | the SP-16 surface | the SP-16 surface | the SP-16 surface |
 | Packaging (`deck_add_app`) | app-info note + stripped deliverable | AppDir, AppImage with appimagetool | .deb + systemd kiosk unit | deliverable |
 | State | implemented | implemented | implemented, hardware-untested | implemented |
 

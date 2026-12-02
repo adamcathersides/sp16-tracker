@@ -5,6 +5,7 @@
 #include "deck/platforms/shared/audio/SoftwareDevices.h"
 #include "deck/platforms/shared/linux/audio/AlsaCards.h"
 #include "deck/platforms/shared/linux/audio/AlsaPcmDevice.h"
+#include "deck/platforms/sp16/boards/Djs1000Board.h"
 #include "deck/platforms/sp16/io/CodecMap.h"
 
 #include <algorithm>
@@ -29,13 +30,18 @@ float gainSetting(const hal::PlatformSettings& s, const char* key, float fallbac
 }
 } // namespace
 
-Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings)
+Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal::PlatformSettings& settings,
+                                 io::Unit unit, std::atomic<float>* phonesLevel, std::atomic<bool>* audioLive)
     : map_(map)
 {
-    codec_.mainPcm = pcmSetting(settings, "main_pcm", boards::kMainPcm);
-    codec_.phonesPcm = pcmSetting(settings, "phones_pcm", boards::kPhonesPcm);
-    codec_.lineInPcm = pcmSetting(settings, "line_in_pcm", boards::kPhonesPcm);
-    codec_.loopPcm = pcmSetting(settings, "filter_loop", boards::kLoopPcm);
+    const bool djs = unit == io::Unit::Djs1000;
+    codec_.djs1000 = djs;
+    codec_.phonesLevel = djs ? phonesLevel : nullptr;
+    codec_.audioLive = djs ? audioLive : nullptr;
+    codec_.mainPcm = pcmSetting(settings, "main_pcm", djs ? boards::kDjsMainPcm : boards::kMainPcm);
+    codec_.phonesPcm = pcmSetting(settings, "phones_pcm", djs ? boards::kDjsPhonesPcm : boards::kPhonesPcm);
+    codec_.lineInPcm = pcmSetting(settings, "line_in_pcm", djs ? boards::kDjsPhonesPcm : boards::kPhonesPcm);
+    codec_.loopPcm = djs ? std::string() : pcmSetting(settings, "filter_loop", boards::kLoopPcm); // no filter loop
     codec_.mainGain = gainSetting(settings, "main_gain");
     codec_.phonesGain = gainSetting(settings, "phones_gain");
     codec_.sendGain = gainSetting(settings, "filter_send_gain");
@@ -44,7 +50,7 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
                                     8.0f);
     if (const auto m = shared::setting(settings, "audio_map"); ! m.empty())
         mapNote_ = io::parseTdmMap(m, codec_.map) ? "audio_map " + m : "audio_map " + m + " IGNORED (bad syntax)";
-    if (shared::settingBool(settings, "filter_board", true))
+    if (! djs && shared::settingBool(settings, "filter_board", true))
     {
         loop_ = std::make_unique<Imx6AnalogLoop>();
         codec_.loop = loop_.get();
@@ -55,11 +61,14 @@ hal::AudioDeviceInfo Imx6AudioSystem::internal() const
 {
     hal::AudioDeviceInfo i;
     i.id = "default";
-    i.name = "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
+    i.name = codec_.djs1000 ? "Internal (MAIN, PHONES, LINE IN)"
+                            : "Internal (MAIN, OUT 3-8, PHONES, LINE IN, FILTER LOOP)";
     i.kind = hal::AudioDeviceKind::Internal;
     const bool phones = ! codec_.phonesPcm.empty(), lineIn = ! codec_.lineInPcm.empty(), loop = ! codec_.loopPcm.empty();
-    i.layouts = {{44100.0, lineIn ? (loop ? 4 : 2) : 0, 2 * io::kTdmPairs + (phones ? (loop ? 4 : 2) : 0),
+    i.layouts = {{44100.0, lineIn ? (loop ? 4 : 2) : 0, codec_.phonesFirst() + (phones ? (loop ? 4 : 2) : 0),
                   {hal::SampleFormat::S16, hal::SampleFormat::S24}}};
+    if (codec_.djs1000) // MAIN is S24 there
+        i.layouts.front().formats = {hal::SampleFormat::S24};
     return i;
 }
 

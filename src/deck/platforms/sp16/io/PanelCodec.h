@@ -79,6 +79,7 @@ struct DecoderConfig
     int analogDeadband = 4;
     int analogEndZone = 2;
     bool powerActiveLow = true; // the power key's bit reads 0 when pressed (the hardware); false for the emulator
+    Unit unit = Unit::Sp16;     // whose map the frames follow (PanelMap.h)
 };
 
 // RX frame → events. Stateful (counters are cumulative, buttons and pads report levels). Reader thread only.
@@ -105,7 +106,7 @@ private:
     hal::TriggerSink* triggers_ = nullptr;
     bool haveFrame_ = false;
     std::array<std::uint16_t, std::size(kCounters)> counters_ {};
-    std::array<std::uint8_t, 6> buttons_ {};
+    std::array<std::uint8_t, djs1000::kButtonBytes + 1> buttons_ {}; // [1…6]: the longest map
     int powerLevel_ = -1;
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
@@ -114,18 +115,30 @@ private:
     std::array<int, std::size(kAnalog)> analog_ {-1, -1, -1};
 };
 
-// TX lamp frame (E4/E7).
+// TX lamp frame (E4/E7; the DJS-1000's 2-bit lamps and flag byte for Unit::Djs1000).
 class TxFrame
 {
 public:
-    TxFrame() noexcept { clear(); }
+    TxFrame() noexcept : TxFrame(Unit::Sp16) {}
+    explicit TxFrame(Unit unit) noexcept : unit_(unit) { clear(); }
+    Unit unit() const noexcept { return unit_; }
     void clear() noexcept;
     void setRgb(int channel, std::uint8_t r, std::uint8_t g, std::uint8_t b) noexcept; // 0…kRgbFullScale each
     void setMono(int channel, bool lit, bool dim) noexcept;
     void setStandby(bool on) noexcept;
     void setHardMute(bool on) noexcept;
-    bool standby() const noexcept { return (bytes_[kTxStandbyOffset] & 1) != 0; }
-    bool hardMuted() const noexcept { return (bytes_[kTxHardMuteOffset] & 1) != 0; }
+    // DJS-1000: the start-up flag, set until the panel has answered (its MCU waits for it). SP-16: no such flag.
+    void setStartup(bool on) noexcept;
+    bool standby() const noexcept
+    {
+        return djs() ? (bytes_[djs1000::kTxFlagsOffset] & djs1000::kFlagStandby) != 0
+                     : (bytes_[kTxStandbyOffset] & 1) != 0;
+    }
+    bool hardMuted() const noexcept
+    {
+        return djs() ? (bytes_[djs1000::kTxFlagsOffset] & djs1000::kFlagMute) != 0
+                     : (bytes_[kTxHardMuteOffset] & 1) != 0;
+    }
     // A logical lamp: colour × level (0 = off … 255 = full) scaled to the panel's full scale; mono lamps light for any
     // non-zero colour and level, dim below kMonoDimBelow where the channel has a dim flag. False: no such lamp.
     bool setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept;
@@ -137,6 +150,9 @@ public:
     static constexpr std::uint8_t kMonoDimBelow = 160;
 
 private:
+    bool djs() const noexcept { return unit_ == Unit::Djs1000; }
+
+    Unit unit_;
     std::array<std::uint8_t, kFrameBytes> bytes_ {};
 };
 } // namespace deck::platform::imx6::io

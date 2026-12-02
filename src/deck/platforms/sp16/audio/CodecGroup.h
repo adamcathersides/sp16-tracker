@@ -17,6 +17,7 @@
 #include "deck/hal/Audio.h"
 #include "deck/os/Thread.h"
 #include "deck/platforms/shared/audio/PlanarBuffers.h"
+#include "deck/platforms/sp16/io/CodecMap.h"
 #include "deck/platforms/sp16/boards/Sp16Board.h"
 
 #include <atomic>
@@ -40,6 +41,12 @@ struct CodecOptions
     // dry master does (the stock AUDIO TEST pads the send like the outputs and takes the return at 1.0).
     float returnGain = 2.0f;
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
+    // The DJS-1000 (Djs1000Board.h): MAIN is a plain stereo S24 stream, PHONES follows it as outputs 2-3, no TDM, no
+    // OUT 3-8. Its front knob scales PHONES (phonesLevel), and audioLive tells the panel when a stream runs.
+    bool djs1000 = false;
+    std::atomic<float>* phonesLevel = nullptr;
+    std::atomic<bool>* audioLive = nullptr;
+    int phonesFirst() const noexcept { return djs1000 ? 2 : io::kPhonesFirst; }
 };
 
 class CodecGroup final : public hal::AudioDevice
@@ -68,6 +75,12 @@ private:
     CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map);
     void run() noexcept;
     bool writeMain() noexcept;
+    // The MAIN stream's interleaved frames from `frame` on: the TDM16 words, or the DJS-1000's stereo S24.
+    const void* mainFrames(std::size_t frame) const noexcept
+    {
+        return options_.djs1000 ? static_cast<const void*>(mainBytes_.data() + frame * 2)
+                                : static_cast<const void*>(tdm_.data() + frame * boards::kMainPcmChannels);
+    }
     bool restartMain(int error) noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
     void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput, float gain) noexcept;
@@ -81,7 +94,7 @@ private:
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
     std::vector<std::int16_t> tdm_;
-    std::vector<std::int32_t> phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
+    std::vector<std::int32_t> mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     shared::PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;

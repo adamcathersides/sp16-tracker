@@ -11,7 +11,7 @@ kept) and is what freesp16 and [app-template](https://github.com/freesp16/app-te
 
 | `DECK_PLATFORM` | What | State |
 | --- | --- | --- |
-| `sp16` | the TORAIZ SP-16: AK4458/AK4452 codecs, the analog filter loop, the panel over SPI, the touch strip, DIN MIDI, USB-B gadget, fb0 + Vivante GLES2 | implemented |
+| `sp16` | the TORAIZ SP-16: AK4458/AK4452 codecs, the analog filter loop, the panel over SPI, the touch strip, DIN MIDI, USB-B gadget, fb0 + Vivante GLES2; the same build drives the DJS-1000 (detected at start-up) | implemented |
 | `linux` | the Linux desktop: ALSA, JACK, X11 or Wayland, EGL GLES2, the SP-16 surface on the computer keyboard | implemented |
 | `headless` | tests and CI: virtual clock, null / offline / file audio, loopback MIDI, offscreen display, a scripted panel | implemented |
 | `pi5` | Raspberry Pi 5 without a desktop: the Linux audio and MIDI, DRM/KMS, evdev touch and keys, GPIO buttons, UART DIN MIDI ([src/deck/platforms/pi5](src/deck/platforms/pi5/README.md)) | implemented, hardware-untested |
@@ -66,7 +66,8 @@ loop. `scripts/consumer-check.sh [platform]` builds it as an app would, through 
 | `src/deck/base` | `deck::base` | real-time queues, SIMD, threads and roles, log, results, WAV writer |
 | `src/deck/os`, `src/deck/os/<os>` | `deck::os` (= `deck::base`) | the only OS boundary: threads, time, futex, poller, files, paths, processes, sockets |
 | `src/deck/hal` | `deck::hal` | the interfaces: audio, MIDI, display, input, storage, power, tuning, clock, platform, app identity |
-| `src/deck/boards/sp16` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports, touch strip input and keyboard emulation |
+| `src/deck/boards/sp16` | `deck::board_sp16` (`deck::board`) | the SP-16 family's controls (the DJS-1000's included), ports, touch strip input and keyboard emulation |
+| `src/deck/boards/djs1000` | (in `deck::board_sp16`) | the DJS-1000: its id, screen, and the family's control names |
 | `src/deck/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
 | `src/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
 | `src/deck/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |

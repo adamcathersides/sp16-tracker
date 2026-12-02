@@ -15,6 +15,7 @@ constexpr int kRawLeft = 940, kRawRight = 72, kRawTop = 87, kRawBottom = 866;
 constexpr int kSpanX = 720, kSpanY = 405, kOffsetX = 40, kOffsetY = 29;
 constexpr int kScreenW = 800, kScreenH = 480; // the panel's own LCD (this is the unit's platform)
 inline int be16(const std::uint8_t* p) noexcept { return p[0] << 8 | p[1]; }
+inline int le16(const std::uint8_t* p) noexcept { return p[0] | p[1] << 8; }
 } // namespace
 
 hal::TouchCalibration factoryTouchCalibration() noexcept
@@ -65,7 +66,10 @@ void TouchDecoder::reset() noexcept
 
 bool TouchDecoder::decode(const std::uint8_t* f, std::int64_t t, hal::TouchEvent& out) noexcept
 {
-    const int rx = be16(f + kTouchXOffset), ry = be16(f + kTouchYOffset);
+    // The DJS-1000's touch words are little-endian, at its own offsets.
+    const bool djs = unit_ == Unit::Djs1000;
+    const int rx = djs ? le16(f + djs1000::kTouchXOffset) : be16(f + kTouchXOffset);
+    const int ry = djs ? le16(f + djs1000::kTouchYOffset) : be16(f + kTouchYOffset);
     const auto& r = contact_;
     const bool inside = rx >= r.minX && rx <= r.maxX && ry >= r.minY && ry <= r.maxY;
     const bool steady = std::max(std::abs(rx - lastRawX_), std::abs(ry - lastRawY_)) <= r.jumpMax;

@@ -26,6 +26,12 @@
 - `deck::platform_headless` in every build, and a named factory per backend (`deck::platform::<p>::create()`).
 - `hal::BoardProfile::screenWidth/screenHeight` (the board's logical screen, no more 800 x 480 in the platforms) and
   `hal::Panel::setPadCurve()` (PAD THRESHOLD / SENSITIVITY in the SP-16 panel's decoder).
+- The DJS-1000 (Jérémi Panneton's port, tested on his unit): the `sp16` platform detects the unit (`unit=`,
+  `BOOTMENU_UNIT`, the stock DJS-1000 program) and drives either with one build. The DJS-1000's panel map (little-endian
+  words, the DJ section's button byte, 2-bit lamps, its TX flags and start-up flag), its codec routing (stereo MAIN on
+  `ak4452audio,1`, PHONES scaled by the front knob, outputs muted until a stream runs), its board profile, and 11
+  controls appended to the family's table (`sp16::Control::TempoFader` …; `djs1000::Control` names the same).
+  `deck/boards/djs1000/Board.h`. Hardware-untested in this form.
 - Every file of the library is under `src/deck/` (headers next to their sources, the platforms in
   `src/deck/platforms/`); `src/` is the one include root. A backend's own headers are `"deck/platforms/<p>/…"`
   (were `"platforms/<p>/…"`), and installed with the rest under `include/deck/`. `deck_module()` lost `PLATFORM`.

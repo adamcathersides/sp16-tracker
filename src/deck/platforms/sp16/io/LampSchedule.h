@@ -8,7 +8,9 @@
 //                   the heartbeat until then, never only once: the driver drops a frame queued just before its timer
 //                   stops (hardware notes, "Trap C")
 //   take()          the sender (the panel reader thread): the frame due now, if any — on change at most every
-//                   kMinGapNs (≤ 100 frames/s), else the 4 Hz heartbeat (kHeartbeatNs) — and when to ask again
+//                   kMinGapNs (≤ 100 frames/s), else the 4 Hz heartbeat (kHeartbeatNs) — and when to ask again.
+//                   `audioMuted` (the DJS-1000: no audio stream running) holds HardMute too, and a change of it is
+//                   sent like a lamp change
 #pragma once
 
 #include "deck/base/rt/TripleBuffer.h"
@@ -25,14 +27,14 @@ public:
     static constexpr std::int64_t kHeartbeatNs = 250'000'000;
     static constexpr std::int64_t kMinGapNs = 10'000'000;
 
-    LampSchedule();
+    explicit LampSchedule(Unit unit = Unit::Sp16);
     void publish(const TxFrame& frame) noexcept;            // one writer thread (UI)
     void setHardMute(bool on) noexcept;                     // any thread
     void enterStandby() noexcept;                           // any thread
     bool standby() const noexcept { return standby_.load(std::memory_order_acquire); }
     bool hardMuted() const noexcept { return hardMute_.load(std::memory_order_acquire); }
     // Sender thread only. `waitNs` = how long until take() should be asked again.
-    bool take(std::int64_t nowNs, TxFrame& out, std::int64_t& waitNs) noexcept;
+    bool take(std::int64_t nowNs, TxFrame& out, std::int64_t& waitNs, bool audioMuted = false) noexcept;
 
 private:
     base::rt::TripleBuffer<TxFrame> frames_;
@@ -41,7 +43,7 @@ private:
     // sender state
     TxFrame current_;
     std::uint32_t flagsSeen_ = 0;
-    bool changed_ = true;
+    bool changed_ = true, audioMuted_ = false;
     std::int64_t lastSentNs_ = 0;
     bool sentOnce_ = false;
 };
