@@ -3,7 +3,8 @@
 
   tools/lint/check-deck.py          exit 1 and list every finding
 
-  layers   base (+ the OS boundary) < hal < boards, render < platforms; midi stands alone, bootmenu needs base only: a file includes only its own layer and the ones below.
+  layers   base (+ the OS boundary) < hal < boards, render < platforms; midi stands alone, bootmenu needs base only,
+           runtime sits on the boards: a file includes only its own layer and the ones below.
            platforms/shared stays board-neutral and OS-neutral (no boards, no platforms/shared/linux); a platform
            includes platforms/shared and its own folder, never another platform's (pi5 reuses platforms/linux).
   neutral  deck carries no app's name ("freesp16"): an app names itself at run time (deck::hal::AppIdentity).
@@ -22,6 +23,7 @@ BOARDS = HAL + ("deck/boards/",)
 RENDER = HAL + ("deck/render/",)
 MIDI = ("deck/midi/",)
 BOOTMENU = BASE + ("deck/bootmenu/",)
+RUNTIME = BOARDS + ("deck/runtime/",)
 
 
 def layer(rel: str):
@@ -31,10 +33,12 @@ def layer(rel: str):
         area = p[2] if len(p) > 2 else ""
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
                 "boards": ("boards", BOARDS), "render": ("render", RENDER),
-                "midi": ("midi", MIDI), "bootmenu": ("bootmenu", BOOTMENU)}.get(area, ("deck", BOARDS))
+                "midi": ("midi", MIDI), "bootmenu": ("bootmenu", BOOTMENU),
+                "runtime": ("runtime", RUNTIME)}.get(area, ("deck", BOARDS))
     if p[0] == "src":
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
-                "boards": ("boards", BOARDS), "render": ("render", RENDER), "bootmenu": ("bootmenu", BOOTMENU)}[p[1]]
+                "boards": ("boards", BOARDS), "render": ("render", RENDER), "bootmenu": ("bootmenu", BOOTMENU),
+                "runtime": ("runtime", RUNTIME)}[p[1]]
     if p[0] == "platforms":
         if p[1] == "shared" and len(p) > 2 and p[2] == "linux":
             return "platforms/shared/linux", HAL + ("platforms/shared/",)

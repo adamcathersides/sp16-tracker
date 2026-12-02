@@ -5,6 +5,7 @@ add_subdirectory(hal)
 add_subdirectory(boards)
 add_subdirectory(render)
 add_subdirectory(bootmenu)
+add_subdirectory(runtime)
 
 # deck::midi: the MIDI byte-stream parser (running status, SysEx in chunks, realtime bytes anywhere) and the DIN byte
 # budget. Header-only.
