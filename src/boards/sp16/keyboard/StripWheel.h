@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace platform::linux_desktop
+namespace sp16::keyboard
 {
 class StripWheel
 {
@@ -45,4 +45,4 @@ private:
     int position_ = 64;
     bool touching_ = false;
 };
-} // namespace platform::linux_desktop
+} // namespace sp16::keyboard

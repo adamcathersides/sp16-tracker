@@ -1,8 +1,8 @@
 // Keyboard input of the Linux desktop: X keysyms → KeyMap codes, the UI-120 map, the strip wheel. Ported from v1
 // tests/unit/platform/test_linux_input.
 #include "boards/sp16/Controls.h"
-#include "platform/linux/input/KeyMap.h"
-#include "platform/linux/input/StripWheel.h"
+#include "boards/sp16/keyboard/KeyMap.h"
+#include "boards/sp16/keyboard/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
 
 #include <catch_amalgamated.hpp>
@@ -14,6 +14,7 @@
 #include <vector>
 
 using namespace platform::linux_desktop;
+using namespace sp16::keyboard;
 using Kind = hal::ControlEvent::Kind;
 
 TEST_CASE("x keysyms map to the KeyMap codes")

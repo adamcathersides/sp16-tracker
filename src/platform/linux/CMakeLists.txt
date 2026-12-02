@@ -64,10 +64,8 @@ app_module(platform
     SOURCES
         LinuxPlatform.cpp
         audio/LinuxAudioSystem.cpp
-        input/KeyBindings.cpp
         ${LINUX_JACK_SOURCES}
         ${LINUX_WAYLAND_SOURCES}
-        input/KeyMap.cpp
         input/XKeyMap.cpp
         input/X11Input.cpp
         midi/LinuxMidiSystem.cpp

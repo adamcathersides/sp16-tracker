@@ -3,7 +3,7 @@
 #include "base/os/Time.h"
 #include "boards/sp16/Controls.h"
 #include "platform/linux/input/FirstTouch.h"
-#include "platform/linux/input/StripWheel.h"
+#include "boards/sp16/keyboard/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
 
 #if APP_WAYLAND_CURSOR_SHAPE

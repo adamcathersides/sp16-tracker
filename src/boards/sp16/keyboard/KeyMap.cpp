@@ -1,11 +1,11 @@
 // Default keyboard map (03-ui/control-surface.md UI-120…122). See KeyMap.h.
-#include "platform/linux/input/KeyMap.h"
+#include "boards/sp16/keyboard/KeyMap.h"
 
 #include "boards/sp16/Controls.h"
 
 #include <cstring>
 
-namespace platform::linux_desktop
+namespace sp16::keyboard
 {
 namespace
 {
@@ -197,7 +197,8 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     }
     if (code == kKeyLeft || code == kKeyRight)
     {
-        column_ = code == kKeyLeft ? (column_ > 1 ? column_ - 1 : 1) : (column_ < 6 ? column_ + 1 : 6);
+        column_ = code == kKeyLeft ? (column_ > 1 ? column_ - 1 : 1)
+                                   : (column_ < kKnobCount ? column_ + 1 : kKnobCount);
         return true;
     }
     if ((code == ',' || code == '.') && (mods & (kModCmd | kModCtrl)) == 0)
@@ -234,4 +235,4 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     press(code, c, 0, t, out);
     return true;
 }
-} // namespace platform::linux_desktop
+} // namespace sp16::keyboard

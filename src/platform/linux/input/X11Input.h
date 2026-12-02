@@ -12,8 +12,8 @@
 #pragma once
 
 #include "platform/linux/input/FirstTouch.h"
-#include "platform/linux/input/KeyMap.h"
-#include "platform/linux/input/StripWheel.h"
+#include "boards/sp16/keyboard/KeyMap.h"
+#include "boards/sp16/keyboard/StripWheel.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
 #include "platform/shared/linux/display/X11Window.h"
@@ -23,6 +23,8 @@
 
 namespace platform::linux_desktop
 {
+using namespace sp16::keyboard; // the SP-16 keyboard emulation: KeyMap, KeyBindings, StripWheel, key codes
+
 class X11Input
 {
 public:

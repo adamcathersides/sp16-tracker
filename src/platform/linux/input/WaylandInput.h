@@ -11,7 +11,7 @@
 #pragma once
 
 #include "platform/linux/display/WaylandWindow.h"
-#include "platform/linux/input/KeyMap.h"
+#include "boards/sp16/keyboard/KeyMap.h"
 #include "platform/shared/input/QueuedPanel.h"
 #include "platform/shared/input/QueuedTouch.h"
 
@@ -21,6 +21,8 @@
 
 namespace platform::linux_desktop
 {
+using namespace sp16::keyboard; // the SP-16 keyboard emulation: KeyMap, KeyBindings, StripWheel, key codes
+
 // The wheel's detents (up = +1) from the pointer's axis events. Pure (tests).
 class WheelSteps
 {
