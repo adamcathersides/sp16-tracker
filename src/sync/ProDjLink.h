@@ -8,7 +8,7 @@
 //                       the track's BPM × pitch, beat in bar from the packet; its status packets update the tempo
 //                       between beats. A master silent for kLossNs (or gone, or replaced) invalidates the grid: the
 //                       engine keeps the last tempo (SYN-013).
-//   ProDjLinkListener   the pdjl thread (Role::Pdjl): UDP 50000–50002 through base::os::UdpSocket, a Poller, the
+//   ProDjLinkListener   the pdjl thread (kPdjlRole): UDP 50000–50002 through base::os::UdpSocket, a Poller, the
 //                       follower, MidiHub::publishGrid on every change. Passive: it sends nothing (the unit as a
 //                       PRO DJ LINK device — keep-alives, its own beat — is not implemented, §17).
 #pragma once
@@ -17,6 +17,7 @@
 #include "base/os/Event.h"
 #include "base/os/Socket.h"
 #include "base/os/Thread.h"
+#include "base/threads/Role.h"
 #include "base/threads/ThreadMap.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "sync/PdjlPackets.h"
@@ -29,6 +30,9 @@
 
 namespace pdjl
 {
+// The PRO DJ LINK listener's thread: scheduled like the hot-plug listener.
+inline const base::threads::Role kPdjlRole = base::threads::defineRole("pdjl", base::threads::Role::Hotplug);
+
 enum class MasterChoice : std::uint8_t { Auto, Player1, Player2, Player3, Player4 }; // A p.72
 
 struct Device

@@ -107,10 +107,10 @@ bool ThreadMap::apply(std::string_view text, std::string& note)
 std::string ThreadMap::describe() const
 {
     std::string out;
-    for (std::size_t i = 0; i < kRoleCount; ++i)
+    for (std::size_t i = 0; i < roleCount(); ++i)
     {
         const RoleSpec& s = specs_[i];
-        out += (out.empty() ? "" : " ") + std::string(kRoleNames[i]) + ":" + coresText(s.cores) + "@"
+        out += (out.empty() ? "" : " ") + std::string(roleName(static_cast<Role>(i))) + ":" + coresText(s.cores) + "@"
              + (s.realtime ? "" : "nice") + std::to_string(s.priority);
     }
     return out;
@@ -149,6 +149,12 @@ void ThreadMap::clearCores()
         s.cores = 0;
 }
 
+void ThreadMap::inheritAppRoles()
+{
+    for (std::size_t i = kBuiltinRoleCount; i < roleCount(); ++i)
+        specs_[i] = specs_[static_cast<std::size_t>(roleBase(static_cast<Role>(i)))];
+}
+
 ThreadMap unitThreadMap()
 {
     constexpr std::uint64_t c0 = 1u << 0, c1 = 1u << 1, c2 = 1u << 2, c3 = 1u << 3;
@@ -168,9 +174,8 @@ ThreadMap unitThreadMap()
     m[Role::Strip] = fifo(65, c2);
     m[Role::DevMgr] = normal(0, c2);
     m[Role::Hotplug] = normal(0, c2);
-    m[Role::Pdjl] = normal(0, c2);
     m[Role::Watchdog] = fifo(90, c0 | c2 | c3);
-    m[Role::BeatSync] = normal(0, c2); // ~1 % of a core; its beats are time-stamped, so lateness costs nothing
+    m.inheritAppRoles();
     return m;
 }
 
@@ -180,6 +185,7 @@ ThreadMap desktopThreadMap()
     m.clearCores();
     m[Role::Ui] = normal(0, 0);
     m[Role::Render] = normal(0, 0);
+    m.inheritAppRoles();
     return m;
 }
 } // namespace base::threads

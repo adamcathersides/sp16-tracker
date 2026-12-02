@@ -44,7 +44,7 @@ base::Result<void> AudioBeatSync::start()
     tracker_ = std::make_unique<BeatTracker>(o);
     stopping_.store(false);
     engine_.acquireInputTap();
-    auto t = base::threads::spawn(map_, base::threads::Role::BeatSync, [this] { loop(); }, "beat_sync");
+    auto t = base::threads::spawn(map_, kBeatSyncRole, [this] { loop(); }, "beat_sync");
     if (! t.ok())
     {
         engine_.releaseInputTap();

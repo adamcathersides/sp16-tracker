@@ -201,7 +201,7 @@ base::Result<void> ProDjLinkListener::start(base::os::Ipv4 address, ListenerPort
         bound_[i] = sockets_[i].localPort();
     }
     stopping_.store(false);
-    auto t = base::threads::spawn(map_, base::threads::Role::Pdjl, [this] { loop(sockets_); }, "pdjl");
+    auto t = base::threads::spawn(map_, kPdjlRole, [this] { loop(sockets_); }, "pdjl");
     if (! t.ok())
         return base::Result<void>::failure("PRO DJ LINK: cannot start its thread", t.error().detail);
     thread_ = std::move(t.value());

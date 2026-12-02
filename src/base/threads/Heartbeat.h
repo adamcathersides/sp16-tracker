@@ -64,6 +64,6 @@ private:
         std::atomic<std::int64_t> allowed {0};
         std::atomic<std::uint64_t> count {0};
     };
-    std::array<Entry, kRoleCount> entries_ {};
+    std::array<Entry, kMaxRoles> entries_ {};
 };
 } // namespace base::threads

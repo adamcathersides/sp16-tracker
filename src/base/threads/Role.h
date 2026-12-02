@@ -1,8 +1,14 @@
 // Thread roles (plan §7.1). Every long-lived thread of the program has one; the platform's ThreadMap says what
 // scheduling each role gets on that platform, and base::threads::spawn applies it before the thread does any work.
+//
+// The roles of the enum are the ones the platform layers and every app share. An app adds its own with defineRole():
+// a name for the `thread_map` setting and the built-in role whose scheduling it starts from (kMaxRoles in all).
+// Define them during static initialisation or start-up, before a ThreadMap is built or a thread spawned:
+//
+//   inline const base::threads::Role kPdjlRole = base::threads::defineRole("pdjl", base::threads::Role::Hotplug);
 #pragma once
 
-#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -26,27 +32,22 @@ enum class Role : std::uint8_t
     Strip,    // touch strip reader
     DevMgr,   // audio device manager
     Hotplug,  // hot-plug listener
-    Pdjl,     // PRO DJ LINK
     Watchdog, // heartbeat monitor
-    BeatSync, // AUDIO IN sync: the input's beat tracker (app/AudioBeatSync)
-    Count
+    Count     // the built-in roles; app roles follow (defineRole)
 };
 
-inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Count);
+inline constexpr std::size_t kBuiltinRoleCount = static_cast<std::size_t>(Role::Count);
+inline constexpr std::size_t kMaxRoles = 32;
 
-inline constexpr std::array<std::string_view, kRoleCount> kRoleNames {
-    "ui",       "render",    "worker",  "audio",    "dsp",    "stream",  "recorder", "clock",   "midi_in",
-    "panel",    "usb_audio", "midi_out", "strip",   "devmgr", "hotplug", "pdjl",     "watchdog", "beat_sync"};
+// Roles defined so far: the built-ins, then the app's in the order they were defined.
+std::size_t roleCount() noexcept;
+std::string_view roleName(Role r) noexcept;
+std::optional<Role> roleFromName(std::string_view name) noexcept;
+// The built-in role whose scheduling an app role starts from; a built-in role is its own.
+Role roleBase(Role r) noexcept;
 
-constexpr std::string_view roleName(Role r) noexcept { return kRoleNames[static_cast<std::size_t>(r)]; }
-
-constexpr std::optional<Role> roleFromName(std::string_view name) noexcept
-{
-    for (std::size_t i = 0; i < kRoleCount; ++i)
-        if (kRoleNames[i] == name)
-            return static_cast<Role>(i);
-    return std::nullopt;
-}
+// Adds an app role (or returns the one already defined under `name`). Aborts past kMaxRoles. [start-up only]
+Role defineRole(std::string_view name, Role like) noexcept;
 
 // Roles whose threads run DSP: denormals are flushed to zero on them.
 constexpr bool runsDsp(Role r) noexcept { return r == Role::Audio || r == Role::Dsp || r == Role::UsbAudio; }

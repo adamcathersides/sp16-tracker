@@ -1,7 +1,7 @@
 // AUDIO IN sync (v2; SYNC SOURCE = AUDIO IN): the transport follows the beat of the monitored input, a DJ mixer or a
 // drum machine on LINE IN (the sampler's SOURCE), through the same correction as PRO DJ LINK.
 //
-//   thread    Role::BeatSync, while AUDIO IN is the sync source (MidiHost starts and stops it): every kPollNs it reads
+//   thread    kBeatSyncRole, while AUDIO IN is the sync source (MidiHost starts and stops it): every kPollNs it reads
 //             what the engine's input tap got since (the tap stays on while it runs), feeds
 //             services::analysis::BeatTracker and publishes the grid through MidiHub::publishAudioGrid whenever it
 //             changed. It falls behind only when it stalls longer than the tap holds (≈ 1.5 s): it then starts over.
@@ -20,6 +20,7 @@
 #include "base/Result.h"
 #include "base/os/Event.h"
 #include "base/os/Thread.h"
+#include "base/threads/Role.h"
 #include "services/analysis/BeatTracker.h"
 
 #include <atomic>
@@ -37,6 +38,9 @@ class Engine;
 
 namespace app
 {
+// The AUDIO IN beat tracker's thread: ~1 % of a core; its beats are time-stamped, so lateness costs nothing.
+inline const base::threads::Role kBeatSyncRole = base::threads::defineRole("beat_sync", base::threads::Role::Hotplug);
+
 class AudioBeatSync
 {
 public:
