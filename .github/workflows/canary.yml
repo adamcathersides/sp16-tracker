@@ -1,0 +1,35 @@
+# Nightly: freesp16 and app-template built and tested against deck main, so an API break shows up before a tag.
+name: canary
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  downstream:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: freesp16/freesp16
+            preset: headless
+          - app: freesp16/app-template
+            preset: headless
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: deck
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.app }}
+          path: app
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake g++ python3 libasound2-dev
+      # The app finds deck as its sibling checkout (../deck), as in local work.
+      - run: cmake --preset ${{ matrix.preset }}
+        working-directory: app
+      - run: cmake --build --preset ${{ matrix.preset }}
+        working-directory: app
+      - run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure
+        working-directory: app
