@@ -1,10 +1,10 @@
-#include "boards/sp16/keyboard/KeyBindings.h"
+#include "deck/boards/sp16/keyboard/KeyBindings.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <charconv>
 
-namespace sp16::keyboard
+namespace deck::sp16::keyboard
 {
 namespace
 {
@@ -174,4 +174,4 @@ void KeyBindings::restore(std::string_view text)
     }
     ++revision_;
 }
-} // namespace sp16::keyboard
+} // namespace deck::sp16::keyboard

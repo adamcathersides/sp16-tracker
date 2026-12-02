@@ -3,12 +3,12 @@
 // session bus when there is one).
 #include <catch_amalgamated.hpp>
 
-#include "hal/App.h"
-#include "platform/linux/system/DesktopPower.h"
-#include "platform/linux/system/Rtkit.h"
-#include "platform/shared/linux/system/LinuxStorage.h"
-#include "platform/shared/linux/system/SysfsSensors.h"
-#include "platform/shared/system/BasicStorage.h"
+#include "deck/hal/App.h"
+#include "platforms/linux/system/DesktopPower.h"
+#include "platforms/linux/system/Rtkit.h"
+#include "platforms/shared/linux/system/LinuxStorage.h"
+#include "platforms/shared/linux/system/SysfsSensors.h"
+#include "platforms/shared/system/BasicStorage.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -25,11 +25,11 @@
 #include <string>
 #include <vector>
 
-// The expectations below name the app: run as freesp16.
-static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
+// The expectations below name the app: run as decktest.
+static const bool kAppIdentity = (deck::hal::setAppIdentity({"decktest", "decktest"}), true);
 
-namespace sys = platform::shared::linux_sys;
-namespace pl = platform::linux_desktop;
+namespace sys = deck::platform::shared::linux_sys;
+namespace pl = deck::platform::linux_desktop;
 namespace fs = std::filesystem;
 
 namespace
@@ -53,7 +53,7 @@ void write(const fs::path& p, const std::string& text)
 
 fs::path tempTree(const char* name)
 {
-    const auto root = fs::temp_directory_path() / (std::string("freesp16-test-") + name + "-" + std::to_string(::getpid()));
+    const auto root = fs::temp_directory_path() / (std::string("deck-test-") + name + "-" + std::to_string(::getpid()));
     fs::remove_all(root);
     return root;
 }
@@ -99,9 +99,9 @@ TEST_CASE("the desktop storage: XDG paths, the data volume first, a quiet change
     ::setenv("XDG_CONFIG_HOME", (root / "config").c_str(), 1);
     ::setenv("XDG_CACHE_HOME", (root / "cache").c_str(), 1);
     {
-        sys::LinuxStorage storage(platform::shared::xdgPaths());
-        CHECK(storage.paths().data == (root / "data/freesp16").string());
-        CHECK(storage.paths().config == (root / "config/freesp16").string());
+        sys::LinuxStorage storage(deck::platform::shared::xdgPaths());
+        CHECK(storage.paths().data == (root / "data/decktest").string());
+        CHECK(storage.paths().config == (root / "config/decktest").string());
         CHECK(storage.paths().shared == storage.paths().data); // Plugins/ in the data folder on the desktop
         CHECK(fs::is_directory(storage.paths().cache));
         const auto v = storage.volumes();
@@ -130,7 +130,7 @@ TEST_CASE("a mount makes the storage's change handle readable (private mount nam
             ::_exit(77);
         ::mount(nullptr, "/", nullptr, MS_REC | MS_PRIVATE, nullptr);
         sys::LinuxStorage storage({});
-        const auto dir = fs::temp_directory_path() / ("freesp16-mnt-" + std::to_string(::getpid()));
+        const auto dir = fs::temp_directory_path() / ("decktest-mnt-" + std::to_string(::getpid()));
         fs::create_directories(dir);
         if (::mount("none", dir.c_str(), "tmpfs", 0, nullptr) != 0)
             ::_exit(77);
@@ -370,8 +370,8 @@ TEST_CASE("the idle inhibitor asks the screensaver service and gives its cookie 
         CHECK(inhibitor.set(true)); // already held: no second call
         CHECK_FALSE(inhibitor.set(false));
         const std::vector<std::string> expected {
-            "/org/freedesktop/ScreenSaver Inhibit s:freesp16 s:Playing",
-            "/ScreenSaver Inhibit s:freesp16 s:Playing",
+            "/org/freedesktop/ScreenSaver Inhibit s:decktest s:Playing",
+            "/ScreenSaver Inhibit s:decktest s:Playing",
             "/ScreenSaver UnInhibit u:42",
         };
         CHECK(fake.calls == expected);
@@ -407,7 +407,7 @@ TEST_CASE("the logind delay inhibitor turns PrepareForShutdown into a terminatio
         REQUIRE(fake.matches.size() == 1);
         CHECK(fake.matches[0].find("member='PrepareForShutdown'") != std::string::npos);
         CHECK(fake.calls == std::vector<std::string> {
-                                "/org/freedesktop/login1 Inhibit s:shutdown s:freesp16 s:Saving the project s:delay"});
+                                "/org/freedesktop/login1 Inhibit s:shutdown s:decktest s:Saving the project s:delay"});
         inhibitor.poll();
         CHECK(shutdowns == 0);
         // Another signal, a cancelled shutdown (false), then the real one.
@@ -469,13 +469,13 @@ TEST_CASE("desktop power with the real libdbus (or none) never fails", "[platfor
 
 // Manual (hidden; needs udisks2 and a block device the user may mount, e.g. a loop device of a FAT image:
 //   truncate -s 8M stick.img && mkfs.vfat -n FSPTEST stick.img && udisksctl loop-setup -f stick.img
-//   FREESP16_TEST_BLOCK=/dev/loopN tests_platform_linux "[manual]"
+//   DECK_TEST_BLOCK=/dev/loopN tests_platform_linux "[manual]"
 TEST_CASE("udisks: a mounted stick appears in the volume list, USB STOP ejects it", "[.][manual][storage]")
 {
-    const char* block = std::getenv("FREESP16_TEST_BLOCK");
+    const char* block = std::getenv("DECK_TEST_BLOCK");
     if (block == nullptr)
-        SKIP("FREESP16_TEST_BLOCK not set");
-    sys::LinuxStorage storage(platform::shared::rootedPaths(tempTree("udisks").string()));
+        SKIP("DECK_TEST_BLOCK not set");
+    sys::LinuxStorage storage(deck::platform::shared::rootedPaths(tempTree("udisks").string()));
     REQUIRE(storage.canEject());
     const auto before = storage.volumes().size();
     REQUIRE(std::system((std::string("udisksctl mount --no-user-interaction -b ") + block + " > /dev/null").c_str()) == 0);

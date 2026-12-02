@@ -4,12 +4,12 @@
 // test opens the real server when the default libjack reaches one (run the tests under `pw-jack` or with jackd up).
 #include <catch_amalgamated.hpp>
 
-#include "base/rt/RealtimeContract.h"
-#include "hal/App.h"
-#include "platform/linux/audio/JackApi.h"
-#include "platform/linux/audio/JackAudioDevice.h"
-#include "platform/linux/audio/JackMidi.h"
-#include "platform/linux/audio/LinuxAudioSystem.h"
+#include "deck/base/rt/RealtimeContract.h"
+#include "deck/hal/App.h"
+#include "platforms/linux/audio/JackApi.h"
+#include "platforms/linux/audio/JackAudioDevice.h"
+#include "platforms/linux/audio/JackMidi.h"
+#include "platforms/linux/audio/LinuxAudioSystem.h"
 
 #include <poll.h>
 
@@ -19,11 +19,11 @@
 #include <utility>
 #include <vector>
 
-// The expectations below name the app: run as freesp16.
-static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
+// The expectations below name the app: run as decktest.
+static const bool kAppIdentity = (deck::hal::setAppIdentity({"decktest", "decktest"}), true);
 
-namespace pl = platform::linux_desktop;
-namespace jk = platform::linux_desktop::jack;
+namespace pl = deck::platform::linux_desktop;
+namespace jk = deck::platform::linux_desktop::jack;
 
 namespace
 {
@@ -71,7 +71,7 @@ struct FakeServer
     FakePort* port(const std::string& shortName)
     {
         for (auto* p : ports)
-            if (p->name == "freesp16:" + shortName)
+            if (p->name == "decktest:" + shortName)
                 return p;
         return nullptr;
     }
@@ -80,7 +80,7 @@ struct FakeServer
 
 FakeServer* g = nullptr;
 jk::client_t* const kClient = reinterpret_cast<jk::client_t*>(0x1234);
-char kName[] = "freesp16";
+char kName[] = "decktest";
 
 jk::client_t* fOpen(const char*, int options, int* status, ...)
 {
@@ -103,7 +103,7 @@ jk::nframes_t fRate(jk::client_t*) { return g->rate; }
 jk::nframes_t fBuffer(jk::client_t*) { return g->buffer; }
 jk::port_t* fRegister(jk::client_t*, const char* name, const char* type, unsigned long flags, unsigned long)
 {
-    auto* p = new FakePort(std::string("freesp16:") + name, type, flags);
+    auto* p = new FakePort(std::string("decktest:") + name, type, flags);
     g->ports.push_back(p);
     return reinterpret_cast<jk::port_t*>(p);
 }
@@ -183,7 +183,7 @@ int fMidiGet(jk::midi_event_t* ev, void* buffer, std::uint32_t i)
 }
 void fMidiClear(void* buffer)
 {
-    base::rt::ScopedAllowAllocation fake;
+    deck::base::rt::ScopedAllowAllocation fake;
     static_cast<FakePort*>(buffer)->midiOut.clear();
     static_cast<FakePort*>(buffer)->midiOutTimes.clear();
 }
@@ -194,7 +194,7 @@ int fMidiWrite(void* buffer, jk::nframes_t time, const std::uint8_t* data, std::
         return -1;
     if (! p->midiOutTimes.empty() && time < p->midiOutTimes.back())
         return -1; // JACK refuses an event earlier than the last one
-    base::rt::ScopedAllowAllocation fake; // the fake server's own bookkeeping
+    deck::base::rt::ScopedAllowAllocation fake; // the fake server's own bookkeeping
     p->midiOut.emplace_back(data, data + size);
     p->midiOutTimes.push_back(time);
     return 0;
@@ -229,11 +229,11 @@ jk::JackApi fakeApi()
 }
 
 // Writes input + 0.25·(channel + 1) to every output, records the frame counts it was called with.
-class Echo final : public hal::AudioCallback
+class Echo final : public deck::hal::AudioCallback
 {
 public:
-    void prepare(const hal::AudioFormat& f) override { format = f; }
-    void process(const hal::AudioIO& io) noexcept override
+    void prepare(const deck::hal::AudioFormat& f) override { format = f; }
+    void process(const deck::hal::AudioIO& io) noexcept override
     {
         if (calls < std::size(frames))
             frames[calls] = io.frames;
@@ -243,7 +243,7 @@ public:
                 io.outputs[c][i] = (c < io.inputs.size() ? io.inputs[c][i] : 0.0f) + 0.25f * static_cast<float>(c + 1);
     }
     void stopped() noexcept override { ++stops; }
-    hal::AudioFormat format {};
+    deck::hal::AudioFormat format {};
     int frames[16] {};
     std::size_t calls = 0;
     int stops = 0;
@@ -273,7 +273,7 @@ TEST_CASE("JACK ports are named by logical output and input", "[platform_linux][
 TEST_CASE("the JACK device registers its ports, follows the server and connects MAIN", "[platform_linux][jack]")
 {
     Fixture f;
-    hal::AudioRequest r;
+    deck::hal::AudioRequest r;
     r.id = "jack";
     r.inputChannels = -1;
     auto opened = pl::JackAudioDevice::open(f.api, r);
@@ -288,18 +288,18 @@ TEST_CASE("the JACK device registers its ports, follows the server and connects 
     CHECK(d.outputs()[0].name == "main_L");
     CHECK(d.inputs()[1].name == "in_2");
     const auto names = d.portNames();
-    CHECK(names.front() == "freesp16:main_L");
-    CHECK(std::find(names.begin(), names.end(), "freesp16:out8") != names.end());
+    CHECK(names.front() == "decktest:main_L");
+    CHECK(std::find(names.begin(), names.end(), "decktest:out8") != names.end());
 
     Echo echo;
     REQUIRE(d.start(echo).ok());
     CHECK(f.server.active);
     CHECK(echo.format.rate == 48000.0);
     using C = std::pair<std::string, std::string>;
-    const std::vector<C> expected {{"freesp16:main_L", "system:playback_1"},
-                                   {"freesp16:main_R", "system:playback_2"},
-                                   {"system:capture_1", "freesp16:in_1"},
-                                   {"system:capture_2", "freesp16:in_2"}};
+    const std::vector<C> expected {{"decktest:main_L", "system:playback_1"},
+                                   {"decktest:main_R", "system:playback_2"},
+                                   {"system:capture_1", "decktest:in_1"},
+                                   {"system:capture_2", "decktest:in_2"}};
     CHECK(f.server.connections == expected);
 
     // One period: inputs through to the outputs.
@@ -330,7 +330,7 @@ TEST_CASE("the JACK device registers its ports, follows the server and connects 
 TEST_CASE("the JACK device is lost when the server goes or changes rate; no server, no device", "[platform_linux][jack]")
 {
     Fixture f;
-    hal::AudioRequest r;
+    deck::hal::AudioRequest r;
     r.id = "jack";
     pl::JackOptions o;
     o.autoConnect = false;
@@ -390,7 +390,7 @@ TEST_CASE("MIDI bytes are assembled into whole messages", "[platform_linux][jack
 TEST_CASE("JACK MIDI ports carry bytes both ways inside the process callback", "[platform_linux][jack]")
 {
     Fixture f;
-    hal::AudioRequest r;
+    deck::hal::AudioRequest r;
     r.id = "jack";
     pl::JackOptions o;
     o.autoConnect = false;
@@ -400,7 +400,7 @@ TEST_CASE("JACK MIDI ports carry bytes both ways inside the process callback", "
     REQUIRE(ports != nullptr);
     auto port = pl::JackMidiPorts::openPort(ports);
     CHECK(port->info().id == pl::kJackMidiId);
-    CHECK(port->info().kind == hal::MidiPortKind::Jack);
+    CHECK(port->info().kind == deck::hal::MidiPortKind::Jack);
     Echo echo;
     REQUIRE(d->start(echo).ok());
 
@@ -487,22 +487,22 @@ TEST_CASE("JACK MIDI is placed by time: input stamped from its frame offset, out
 
 TEST_CASE("jack=off keeps libjack unloaded; a live server is used when one runs", "[platform_linux][jack]")
 {
-    base::threads::ThreadMap map = base::threads::desktopThreadMap();
+    deck::base::threads::ThreadMap map = deck::base::threads::desktopThreadMap();
     {
         pl::LinuxAudioSystem off(map, {{"jack", "off"}});
         for (const auto& d : off.list())
             CHECK(d.id != "jack");
-        hal::AudioRequest r;
+        deck::hal::AudioRequest r;
         r.id = "jack";
         CHECK_FALSE(off.open(r).ok());
     }
-    pl::LinuxAudioSystem system(map, {{"jack_connect", "0"}, {"jack_client", "freesp16-test"}});
+    pl::LinuxAudioSystem system(map, {{"jack_connect", "0"}, {"jack_client", "decktest-test"}});
     bool listed = false;
     for (const auto& d : system.list())
         listed = listed || d.id == "jack";
     if (! listed)
         SKIP("no JACK server reachable through the default libjack (run under pw-jack or start jackd)");
-    hal::AudioRequest r;
+    deck::hal::AudioRequest r;
     r.id = "jack";
     auto opened = system.open(r);
     REQUIRE(opened.ok());

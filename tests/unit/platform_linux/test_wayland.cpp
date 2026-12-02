@@ -1,11 +1,11 @@
 // The Wayland window of the Linux desktop: the wheel and key-repeat helpers, and a live window on a private headless
 // KWin (kwin_wayland --virtual) when it is installed, else on the session's compositor, else skipped.
-#if APP_LINUX_WAYLAND
-#include "base/os/Process.h"
-#include "base/os/Time.h"
-#include "hal/Platform.h"
-#include "platform/linux/display/WaylandWindow.h"
-#include "platform/linux/input/WaylandInput.h"
+#if DECK_WITH_WAYLAND
+#include "deck/os/Process.h"
+#include "deck/os/Time.h"
+#include "deck/hal/Platform.h"
+#include "platforms/linux/display/WaylandWindow.h"
+#include "platforms/linux/input/WaylandInput.h"
 #include "unit/platform_linux/WaylandCompositor.h"
 
 #include <catch_amalgamated.hpp>
@@ -19,7 +19,7 @@
 #include <filesystem>
 #include <optional>
 
-using namespace platform::linux_desktop;
+using namespace deck::platform::linux_desktop;
 
 TEST_CASE("the wheel: discrete steps of a mouse, 10-unit detents of a touchpad", "[wayland]")
 {
@@ -41,11 +41,11 @@ TEST_CASE("the wheel: discrete steps of a mouse, 10-unit detents of a touchpad",
 TEST_CASE("fractional scales: the window is buffer / scale on the desktop, the buffer one screen pixel each",
           "[wayland]")
 {
-    CHECK(logicalWindowSize({1600, 960}, 1.2) == hal::Size {1333, 800});
-    CHECK(logicalWindowSize({1600, 960}, 2.0) == hal::Size {800, 480}); // lint-ok: the logical screen
-    CHECK(logicalWindowSize({1600, 960}, 1.0) == hal::Size {1600, 960});
-    CHECK(logicalWindowSize({1600, 960}, 1.005) == hal::Size {1600, 960}); // rounding noise is no scale
-    CHECK(logicalWindowSize({1600, 960}, 0.0) == hal::Size {1600, 960});
+    CHECK(logicalWindowSize({1600, 960}, 1.2) == deck::hal::Size {1333, 800});
+    CHECK(logicalWindowSize({1600, 960}, 2.0) == deck::hal::Size {800, 480}); // lint-ok: the logical screen
+    CHECK(logicalWindowSize({1600, 960}, 1.0) == deck::hal::Size {1600, 960});
+    CHECK(logicalWindowSize({1600, 960}, 1.005) == deck::hal::Size {1600, 960}); // rounding noise is no scale
+    CHECK(logicalWindowSize({1600, 960}, 0.0) == deck::hal::Size {1600, 960});
 
     ScreenInfo kde; // 2560 × 1440 at 120 %: wl_output says scale 2, xdg-output says 2133 × 1200
     kde.pixels = {2560, 1440};
@@ -53,14 +53,14 @@ TEST_CASE("fractional scales: the window is buffer / scale on the desktop, the b
     kde.logical = {2133, 1200};
     kde.viewporter = true;
     CHECK(kde.fractional() == Catch::Approx(1.2).margin(0.001));
-    CHECK(kde.windowPixels() == hal::Size {2560, 1440}); // with a viewport the window may use every pixel
+    CHECK(kde.windowPixels() == deck::hal::Size {2560, 1440}); // with a viewport the window may use every pixel
     kde.viewporter = false;
-    CHECK(kde.windowPixels() == hal::Size {2133, 1200}); // without, only the logical size
+    CHECK(kde.windowPixels() == deck::hal::Size {2133, 1200}); // without, only the logical size
     ScreenInfo hidpi; // no xdg-output: the integer scale
     hidpi.pixels = {3840, 2160};
     hidpi.integerScale = 2;
     CHECK(hidpi.fractional() == 2.0);
-    CHECK(hidpi.windowPixels() == hal::Size {1920, 1080});
+    CHECK(hidpi.windowPixels() == deck::hal::Size {1920, 1080});
 }
 
 TEST_CASE("display=auto leaves an undecorated Wayland window for XWayland's decorated one", "[wayland]")
@@ -139,12 +139,12 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
     WaylandWindowOptions o;
     o.width = 800;  // lint-ok: the logical screen
     o.height = 480; // lint-ok: the logical screen
-    o.title = "freesp16 test";
+    o.title = "decktest test";
     o.socket = compositor.socket;
     auto window = WaylandWindow::open(o, &seat);
     REQUIRE(window);
     auto& w = *window.value();
-    CHECK(w.size() == hal::Size {800, 480}); // lint-ok: the logical screen
+    CHECK(w.size() == deck::hal::Size {800, 480}); // lint-ok: the logical screen
     // The session's desktop may be fractionally scaled (the private KWin is not): the window follows the output.
     {
         auto* probeDisplay = w.display();
@@ -163,26 +163,26 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
         CHECK(w.serverDecorations()); // KWin offers xdg-decoration
         CHECK(w.fractionalScale() == 1.0);
         CHECK(seat.offered == 1);
-#if APP_WAYLAND_CURSOR_SHAPE
+#if DECK_WAYLAND_CURSOR_SHAPE
         CHECK(w.cursorShapes() != nullptr); // and cursor-shape
 #endif
     }
 
     WaylandDisplay display(w, 1);
-    auto surface = display.createSurface(hal::RenderBackend::Soft);
+    auto surface = display.createSurface(deck::hal::RenderBackend::Soft);
     REQUIRE(surface);
     auto& s = *surface.value();
-    CHECK(s.backend() == hal::RenderBackend::Soft);
-    CHECK(s.size() == hal::Size {800, 480}); // lint-ok: the logical screen
+    CHECK(s.backend() == deck::hal::RenderBackend::Soft);
+    CHECK(s.size() == deck::hal::Size {800, 480}); // lint-ok: the logical screen
 
     constexpr int kFrames = 30;
-    const auto start = base::os::monotonicNs();
+    const auto start = deck::base::os::monotonicNs();
     for (int f = 0; f < kFrames; ++f)
     {
         auto* fb = s.backBuffer();
         REQUIRE(fb != nullptr);
         REQUIRE(fb->pixels != nullptr);
-        CHECK(fb->format == hal::PixelFormat::Xrgb8888);
+        CHECK(fb->format == deck::hal::PixelFormat::Xrgb8888);
         CHECK(fb->strideBytes >= fb->size.width * 4);
         auto* row = static_cast<std::uint32_t*>(fb->pixels);
         for (int x = 0; x < fb->size.width; ++x)
@@ -190,7 +190,7 @@ TEST_CASE("a Wayland window: fixed size, decorations, paced soft frames, close",
         s.present({});
         REQUIRE(w.dispatch(0));
     }
-    const double seconds = static_cast<double>(base::os::monotonicNs() - start) / 1e9;
+    const double seconds = static_cast<double>(deck::base::os::monotonicNs() - start) / 1e9;
     // Paced by frame callbacks: not faster than the output (≤ 240 Hz), not stuck on the 50 ms fallback (the session's
     // compositor sends none while its screen is blanked, so only the private KWin is timed).
     CHECK(seconds > kFrames / 240.0);
@@ -206,13 +206,14 @@ TEST_CASE("the platform opens a Wayland window when asked and falls back to X11 
     Compositor compositor;
     if (! compositor.ok || compositor.socket.empty())
         SKIP("needs a private headless KWin");
-    const auto saved = base::os::environment("WAYLAND_DISPLAY");
+    const auto saved = deck::base::os::environment("WAYLAND_DISPLAY");
     ::setenv("WAYLAND_DISPLAY", compositor.socket.c_str(), 1);
-    const auto data = std::filesystem::temp_directory_path() / ("freesp16-wl-" + std::to_string(base::os::processId()));
+    const auto data =
+        std::filesystem::temp_directory_path() / ("decktest-wl-" + std::to_string(deck::base::os::processId()));
     {
-        hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
+        deck::hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
                                         {"logind", "0"}, {"dbus_library", "off"}, {"jack", "off"}};
-        auto p = hal::createPlatform({"freesp16", "freesp16"}, settings);
+        auto p = deck::hal::createPlatform({"decktest", "decktest"}, settings);
         REQUIRE(p);
         auto& platform = *p.value();
         CHECK(platform.describe().find("Wayland window") != std::string::npos);
@@ -220,8 +221,8 @@ TEST_CASE("the platform opens a Wayland window when asked and falls back to X11 
         CHECK(platform.touch() != nullptr);
         CHECK(platform.caps().pointer);
         // 1920 × 1200: two times the logical screen fits (within 90 % × 85 %).
-        CHECK(platform.display()->mode().size == hal::Size {1600, 960}); // lint-ok: the logical screen times 2
-        auto surface = platform.display()->createSurface(hal::RenderBackend::Soft);
+        CHECK(platform.display()->mode().size == deck::hal::Size {1600, 960}); // lint-ok: the logical screen times 2
+        auto surface = platform.display()->createSurface(deck::hal::RenderBackend::Soft);
         REQUIRE(surface);
         for (int f = 0; f < 3; ++f)
         {
@@ -232,10 +233,10 @@ TEST_CASE("the platform opens a Wayland window when asked and falls back to X11 
     }
     {
         // A socket nobody serves: the window falls back to X11 (or none), never throws.
-        ::setenv("WAYLAND_DISPLAY", "freesp16-nobody-here", 1);
-        hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
+        ::setenv("WAYLAND_DISPLAY", "decktest-nobody-here", 1);
+        deck::hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
                                         {"logind", "0"}, {"dbus_library", "off"}, {"jack", "off"}};
-        auto p = hal::createPlatform({"freesp16", "freesp16"}, settings);
+        auto p = deck::hal::createPlatform({"decktest", "decktest"}, settings);
         REQUIRE(p);
         CHECK(p.value()->describe().find("no Wayland window") != std::string::npos);
     }

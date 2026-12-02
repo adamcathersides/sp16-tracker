@@ -4,8 +4,9 @@
 // client too) — skipped without it.
 #include <catch_amalgamated.hpp>
 
-#include "platform/linux/midi/LinuxMidiSystem.h"
-#include "platform/shared/linux/midi/SeqMidi.h"
+#include "deck/hal/App.h"
+#include "platforms/linux/midi/LinuxMidiSystem.h"
+#include "platforms/shared/linux/midi/SeqMidi.h"
 
 #include <alsa/asoundlib.h>
 #include <poll.h>
@@ -18,7 +19,10 @@
 #include <string>
 #include <vector>
 
-namespace alsa = platform::shared::linux_alsa;
+// The client names below are the app id's.
+static const bool kAppIdentity = (deck::hal::setAppIdentity({"decktest", "decktest"}), true);
+
+namespace alsa = deck::platform::shared::linux_alsa;
 
 namespace
 {
@@ -64,13 +68,13 @@ public:
         e.port = port_;
         e.info.id = "seq:test:port";
         e.info.input = e.info.output = true;
-        e.info.kind = hal::MidiPortKind::Sequencer;
+        e.info.kind = deck::hal::MidiPortKind::Sequencer;
         return e;
     }
     // Connects our port to/from the virtual client's ports.
     bool connectToVirtual()
     {
-        const int c = findClientOfThisProcess("freesp16");
+        const int c = findClientOfThisProcess("decktest");
         if (c < 0)
             return false;
         return snd_seq_connect_to(seq_, port_, c, portNamed(c, "IN")) >= 0 &&
@@ -146,7 +150,7 @@ private:
     int port_ = -1;
 };
 
-std::vector<std::uint8_t> readPort(hal::MidiPort& port, std::size_t want, std::int64_t* firstNs = nullptr)
+std::vector<std::uint8_t> readPort(deck::hal::MidiPort& port, std::size_t want, std::int64_t* firstNs = nullptr)
 {
     std::vector<std::uint8_t> got;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -175,7 +179,7 @@ std::vector<std::uint8_t> sysex(std::size_t payload)
     return s;
 }
 
-void writeAll(hal::MidiPort& port, const std::vector<std::uint8_t>& bytes)
+void writeAll(deck::hal::MidiPort& port, const std::vector<std::uint8_t>& bytes)
 {
     std::size_t done = 0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -209,7 +213,7 @@ TEST_CASE("the virtual client carries bytes both ways, SysEx in chunks", "[platf
     REQUIRE(opened.ok());
     auto& port = *opened.value();
     REQUIRE(port.inputHandle() >= 0);
-    TestClient other("freesp16 test peer");
+    TestClient other("decktest test peer");
     REQUIRE(other.ok());
     REQUIRE(other.connectToVirtual());
 
@@ -239,7 +243,7 @@ TEST_CASE("a port of another client: subscribed input, direct output, lost when 
 {
     if (! haveSequencer())
         SKIP("no ALSA sequencer on this machine");
-    TestClient other("freesp16 test device");
+    TestClient other("decktest test device");
     REQUIRE(other.ok());
     auto opened = alsa::openSeqPort(other.endpoint());
     REQUIRE(opened.ok());
@@ -288,7 +292,7 @@ TEST_CASE("the desktop MIDI system lists the virtual port first, unique ids, ann
 {
     if (! haveSequencer())
         SKIP("no ALSA sequencer on this machine");
-    platform::linux_desktop::LinuxMidiSystem midi;
+    deck::platform::linux_desktop::LinuxMidiSystem midi;
     const auto ports = midi.list();
     REQUIRE_FALSE(ports.empty());
     CHECK(ports.front().id == alsa::kSeqVirtualId);
@@ -298,7 +302,7 @@ TEST_CASE("the desktop MIDI system lists the virtual port first, unique ids, ann
         CHECK(ids.insert(p.id).second);
         CHECK((p.id.starts_with("seq:") || p.id.starts_with("raw:")));
     }
-    // Our own clients are not listed (other test processes running in parallel may have clients named freesp16 too:
+    // Our own clients are not listed (other test processes running in parallel may have clients named decktest too:
     // only this process's count).
     std::set<std::string> ours, theirs; // a name both use is ambiguous: not checked
     {
@@ -332,7 +336,7 @@ TEST_CASE("the desktop MIDI system lists the virtual port first, unique ids, ann
         char c = 'x';
         if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_DUPLEX, 0) == 0)
         {
-            snd_seq_set_client_name(seq, "freesp16 test process");
+            snd_seq_set_client_name(seq, "decktest test process");
             if (snd_seq_create_simple_port(seq, "port",
                                            SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ | SND_SEQ_PORT_CAP_WRITE |
                                                SND_SEQ_PORT_CAP_SUBS_WRITE,
@@ -351,9 +355,9 @@ TEST_CASE("the desktop MIDI system lists the virtual port first, unique ids, ann
     CHECK(midi.changeCount() > before);
     bool listed = false;
     for (const auto& p : midi.list())
-        listed = listed || p.id == "seq:freesp16 test process:port";
+        listed = listed || p.id == "seq:decktest test process:port";
     CHECK(listed);
-    auto foreign = midi.open("seq:freesp16 test process:port");
+    auto foreign = midi.open("seq:decktest test process:port");
     REQUIRE(foreign.ok());
     CHECK(foreign.value()->info().input);
     (void) ::write(quit[1], &c, 1);

@@ -1,9 +1,9 @@
-#include "base/Sha256.h"
+#include "deck/base/Sha256.h"
 
 #include <algorithm>
 #include <cstring>
 
-namespace base
+namespace deck::base
 {
 namespace
 {
@@ -126,4 +126,4 @@ std::string Sha256::hex(const Digest& d)
 }
 
 std::string Sha256::contentId(std::span<const std::byte> bytes) { return "sha256:" + hex(of(bytes)); }
-} // namespace base
+} // namespace deck::base

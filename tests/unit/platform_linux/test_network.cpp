@@ -1,15 +1,15 @@
 // The desktop's network interfaces for PRO DJ LINK: the chosen one first, then usable wired, usable wireless, the rest.
-#include "platform/linux/system/DesktopNetwork.h"
+#include "platforms/linux/system/DesktopNetwork.h"
 
 #include <catch_amalgamated.hpp>
 
-using platform::linux_desktop::orderInterfaces;
+using deck::platform::linux_desktop::orderInterfaces;
 
 namespace
 {
-base::os::NetInterface iface(const char* name, bool up, bool loopback, std::uint8_t lastOctet)
+deck::base::os::NetInterface iface(const char* name, bool up, bool loopback, std::uint8_t lastOctet)
 {
-    base::os::NetInterface i;
+    deck::base::os::NetInterface i;
     i.name = name;
     i.up = up;
     i.loopback = loopback;
@@ -18,7 +18,7 @@ base::os::NetInterface iface(const char* name, bool up, bool loopback, std::uint
     return i;
 }
 
-std::vector<std::string> names(const std::vector<base::os::NetInterface>& list)
+std::vector<std::string> names(const std::vector<deck::base::os::NetInterface>& list)
 {
     std::vector<std::string> out;
     for (const auto& i : list)
@@ -29,7 +29,7 @@ std::vector<std::string> names(const std::vector<base::os::NetInterface>& list)
 
 TEST_CASE("network interfaces: the chosen one, then usable wired, usable wireless, the rest", "[platform_linux][net]")
 {
-    const std::vector<base::os::NetInterface> all {
+    const std::vector<deck::base::os::NetInterface> all {
         iface("lo", true, true, 1),       iface("wlp3s0", true, false, 20), iface("docker0", false, false, 30),
         iface("enp5s0", true, false, 10), iface("eth1", true, false, 0),     iface("enp6s0", true, false, 11)};
     using V = std::vector<std::string>;
@@ -41,7 +41,7 @@ TEST_CASE("network interfaces: the chosen one, then usable wired, usable wireles
 
 TEST_CASE("the desktop network lists this machine's interfaces", "[platform_linux][net]")
 {
-    platform::linux_desktop::DesktopNetwork net("lo");
+    deck::platform::linux_desktop::DesktopNetwork net("lo");
     const auto list = net.interfaces();
     REQUIRE_FALSE(list.empty());
     CHECK(list.front().name == "lo");

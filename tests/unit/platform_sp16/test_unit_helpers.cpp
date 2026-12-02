@@ -1,10 +1,10 @@
 // The unit's codec map and conversions, the analog loop's DAC law, the MIDI hardware helpers, the USB-B gadget switch
 // and the IRQ / kthread placement parsers.
-#include "platform/sp16/io/CodecMap.h"
-#include "platform/sp16/io/IrqPlan.h"
-#include "platform/sp16/io/UnitMidi.h"
-#include "platform/sp16/io/UsbGadget.h"
-#include "platform/shared/audio/PcmFormat.h"
+#include "platforms/sp16/io/CodecMap.h"
+#include "platforms/sp16/io/IrqPlan.h"
+#include "platforms/sp16/io/UnitMidi.h"
+#include "platforms/sp16/io/UsbGadget.h"
+#include "platforms/shared/audio/PcmFormat.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -14,14 +14,14 @@
 #include <fstream>
 #include <vector>
 
-using namespace platform::imx6::io;
+using namespace deck::platform::imx6::io;
 namespace fs = std::filesystem;
 
 namespace
 {
 fs::path tempDir(const char* name)
 {
-    auto d = fs::path(APP_ARTIFACT_DIR) / "platform_sp16" / name;
+    auto d = fs::path(DECK_ARTIFACT_DIR) / "platform_sp16" / name;
     fs::remove_all(d);
     fs::create_directories(d);
     return d;
@@ -40,24 +40,24 @@ TEST_CASE("sp16 codec: the TDM map puts each logical pair on its even slots, the
         ptr.push_back(ch[static_cast<std::size_t>(c)].data());
     }
     std::vector<std::int16_t> out(frames * 16);
-    packTdm(ptr, frames, platform::imx6::boards::kTdmMap, 1.0f, out.data());
+    packTdm(ptr, frames, deck::platform::imx6::boards::kTdmMap, 1.0f, out.data());
     auto at = [&](int frame, int slot) { return out[static_cast<std::size_t>(frame * 16 + slot)]; };
-    CHECK(at(0, 12) == platform::shared::toS16(0.01f)); // MAIN L
-    CHECK(at(0, 14) == platform::shared::toS16(0.02f)); // MAIN R
-    CHECK(at(1, 8) == platform::shared::toS16(0.06f));  // OUT 3, frame 1
-    CHECK(at(2, 2) == platform::shared::toS16(0.24f));  // OUT 8, frame 2
+    CHECK(at(0, 12) == deck::platform::shared::toS16(0.01f)); // MAIN L
+    CHECK(at(0, 14) == deck::platform::shared::toS16(0.02f)); // MAIN R
+    CHECK(at(1, 8) == deck::platform::shared::toS16(0.06f));  // OUT 3, frame 1
+    CHECK(at(2, 2) == deck::platform::shared::toS16(0.24f));  // OUT 8, frame 2
     for (int slot : {1, 3, 5, 7, 9, 11, 13, 15})
         CHECK(at(1, slot) == 0);
     // −6 dB and silent pairs.
     ptr[2] = ptr[3] = nullptr;
-    packTdm(ptr, frames, platform::imx6::boards::kTdmMap, 0.5f, out.data());
-    CHECK(at(0, 12) == platform::shared::toS16(0.005f));
+    packTdm(ptr, frames, deck::platform::imx6::boards::kTdmMap, 0.5f, out.data());
+    CHECK(at(0, 12) == deck::platform::shared::toS16(0.005f));
     CHECK(at(0, 8) == 0);
 }
 
 TEST_CASE("sp16 codec: audio_map corrects the slots; bad text leaves the map alone")
 {
-    auto map = platform::imx6::boards::kTdmMap;
+    auto map = deck::platform::imx6::boards::kTdmMap;
     REQUIRE(parseTdmMap("out34:9/11,out56:5/7", map));
     CHECK(map[1].left == 9);
     CHECK(map[1].right == 11);
@@ -66,7 +66,7 @@ TEST_CASE("sp16 codec: audio_map corrects the slots; bad text leaves the map alo
     for (const char* bad : {"main", "main:1", "main:1/x", "phones:1/2", "main:16/2", "main:-1/2"})
     {
         INFO(bad);
-        auto m = platform::imx6::boards::kTdmMap;
+        auto m = deck::platform::imx6::boards::kTdmMap;
         CHECK_FALSE(parseTdmMap(bad, m));
         CHECK(m[0].left == 12);
     }
@@ -78,7 +78,7 @@ TEST_CASE("sp16 codec: PHONES / LINE IN are S24_LE low-aligned round trips")
     const float l[] = {0.5f, -0.25f, 1.5f}, r[] = {-1.0f, 0.0f, 0.125f};
     std::int32_t inter[6];
     packS24(l, r, 3, 1.0f, inter);
-    CHECK(inter[0] == platform::shared::toS24(0.5f));
+    CHECK(inter[0] == deck::platform::shared::toS24(0.5f));
     CHECK(inter[4] == 8388607); // clipped
     CHECK((static_cast<std::uint32_t>(inter[1]) & 0xff000000u) == 0xff000000u); // sign-extended negative
     float lo[3], ro[3];
@@ -164,11 +164,11 @@ TEST_CASE("sp16 usb-b: the gadget probe, the host check and the switch commands"
     const auto root = tempDir("gadget");
     const auto modules = (root / "module").string();
     fs::create_directories(modules);
-    CHECK(probeUsbGadget(modules) == hal::UsbDeviceMode::Unavailable);
+    CHECK(probeUsbGadget(modules) == deck::hal::UsbDeviceMode::Unavailable);
     fs::create_directories(root / "module" / "g_mass_storage2");
-    CHECK(probeUsbGadget(modules) == hal::UsbDeviceMode::MassStorage);
+    CHECK(probeUsbGadget(modules) == deck::hal::UsbDeviceMode::MassStorage);
     fs::create_directories(root / "module" / "g_midi2");
-    CHECK(probeUsbGadget(modules) == hal::UsbDeviceMode::Midi);
+    CHECK(probeUsbGadget(modules) == deck::hal::UsbDeviceMode::Midi);
 
     const auto udc = root / "udc";
     fs::create_directories(udc / "s1r72v27_udc");
@@ -178,7 +178,7 @@ TEST_CASE("sp16 usb-b: the gadget probe, the host check and the switch commands"
     CHECK(usbHostConfigured(udc.string()));
     CHECK_FALSE(usbHostConfigured((root / "none").string()));
 
-    using M = hal::UsbDeviceMode;
+    using M = deck::hal::UsbDeviceMode;
     CHECK(usbGadgetCommand(M::Midi, M::Midi, true).empty());
     CHECK(usbGadgetCommand(M::Midi, M::MassStorage, true) ==
           std::vector<std::string> {kUsbGadgetScript, "midi", "probe"});

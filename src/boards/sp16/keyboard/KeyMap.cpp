@@ -1,11 +1,11 @@
 // Default keyboard map (03-ui/control-surface.md UI-120…122). See KeyMap.h.
-#include "boards/sp16/keyboard/KeyMap.h"
+#include "deck/boards/sp16/keyboard/KeyMap.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <cstring>
 
-namespace sp16::keyboard
+namespace deck::sp16::keyboard
 {
 namespace
 {
@@ -235,4 +235,4 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     press(code, c, 0, t, out);
     return true;
 }
-} // namespace sp16::keyboard
+} // namespace deck::sp16::keyboard

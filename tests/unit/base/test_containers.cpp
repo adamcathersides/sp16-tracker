@@ -1,9 +1,9 @@
-#include "base/FixedVector.h"
-#include "base/Result.h"
+#include "deck/base/FixedVector.h"
+#include "deck/base/Result.h"
 
 #include <catch_amalgamated.hpp>
 
-using namespace base;
+using namespace deck::base;
 
 TEST_CASE("FixedVector: bounded, no allocation")
 {

@@ -3,11 +3,11 @@
 // request) and the strip link, over a SOCK_SEQPACKET socket pair standing in for the device.
 #include "PanelTestFrames.h"
 
-#include "base/os/Time.h"
-#include "base/threads/ThreadMap.h"
-#include "boards/sp16/Controls.h"
-#include "platform/sp16/io/CdcStrip.h"
-#include "platform/sp16/io/PanelLink.h"
+#include "deck/os/Time.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "deck/boards/sp16/Controls.h"
+#include "platforms/sp16/io/CdcStrip.h"
+#include "platforms/sp16/io/PanelLink.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -20,7 +20,7 @@
 #include <mutex>
 #include <vector>
 
-using namespace platform::imx6::io;
+using namespace deck::platform::imx6::io;
 
 namespace
 {
@@ -91,7 +91,7 @@ struct Pair
     }
 };
 
-struct Sink final : hal::TriggerSink
+struct Sink final : deck::hal::TriggerSink
 {
     std::atomic<int> hits {0}, lastVelocity {0};
     void padHit(int, int velocity, std::int64_t) noexcept override
@@ -109,7 +109,7 @@ bool waitFor(F f)
     {
         if (f())
             return true;
-        base::os::sleepForNs(5'000'000);
+        deck::base::os::sleepForNs(5'000'000);
     }
     return false;
 }
@@ -160,7 +160,7 @@ TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lam
 {
     gDriver.reset();
     Pair pair;
-    const auto map = base::threads::desktopThreadMap();
+    const auto map = deck::base::threads::desktopThreadMap();
     PanelLinkOptions o;
     o.ioctl = &fakeIoctl;
     o.adoptFd = pair.dev;
@@ -180,9 +180,9 @@ TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lam
     f.button(2, 3, true); // PLAY
     f.pad(4, PadCurve::emulatorWord(90), 512);
     send();
-    std::vector<hal::ControlEvent> events;
+    std::vector<deck::hal::ControlEvent> events;
     REQUIRE(waitFor([&] {
-        hal::ControlEvent e;
+        deck::hal::ControlEvent e;
         while (link.pop(e))
             events.push_back(e);
         return events.size() >= 5;
@@ -192,8 +192,8 @@ TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lam
     bool play = false, pad = false;
     for (const auto& e : events)
     {
-        play = play || (e.control == sp16::Control::Play && e.kind == hal::ControlEvent::Kind::Press);
-        pad = pad || (e.control == sp16::pad(4) && e.value == 90);
+        play = play || (e.control == deck::sp16::Control::Play && e.kind == deck::hal::ControlEvent::Kind::Press);
+        pad = pad || (e.control == deck::sp16::pad(4) && e.value == 90);
     }
     CHECK(play);
     CHECK(pad);
@@ -209,14 +209,14 @@ TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lam
     f.touch(rx, ry);
     for (int i = 0; i < 4; ++i)
         send();
-    hal::TouchEvent te;
+    deck::hal::TouchEvent te;
     REQUIRE(waitFor([&] { return link.touch().pop(te); }));
-    CHECK(te.kind == hal::TouchEvent::Kind::Down);
+    CHECK(te.kind == deck::hal::TouchEvent::Kind::Down);
     CHECK(te.x == 123);
     CHECK(te.y == 321);
 
     // Lamps: staged on the UI thread, sent by the reader.
-    link.setLamp(sp16::pad(1), {255, 0, 0}, 255);
+    link.setLamp(deck::sp16::pad(1), {255, 0, 0}, 255);
     link.commitLamps();
     REQUIRE(waitFor([] {
         std::lock_guard lock(gDriver.mutex);
@@ -249,16 +249,16 @@ TEST_CASE("sp16 links: the strip link turns CDC frames into strip events")
 {
     gDriver.reset();
     Pair pair;
-    const auto map = base::threads::desktopThreadMap();
+    const auto map = deck::base::threads::desktopThreadMap();
     CdcStrip strip(map, "/dev/null", &fakeIoctl, pair.dev);
     REQUIRE(strip.start());
     const std::uint8_t touch[4] = {static_cast<std::uint8_t>(0x7f - 33), 0x80, 0, 0};
     const std::uint8_t lift[4] = {0x7f, 0x00, 0, 0};
     REQUIRE(::write(pair.test, touch, 4) == 4);
     REQUIRE(::write(pair.test, lift, 4) == 4);
-    std::vector<hal::StripEvent> events;
+    std::vector<deck::hal::StripEvent> events;
     REQUIRE(waitFor([&] {
-        hal::StripEvent e;
+        deck::hal::StripEvent e;
         while (strip.pop(e))
             events.push_back(e);
         return events.size() >= 2;

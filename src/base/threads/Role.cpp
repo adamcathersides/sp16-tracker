@@ -1,11 +1,11 @@
-#include "base/threads/Role.h"
+#include "deck/base/threads/Role.h"
 
 #include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 
-namespace base::threads
+namespace deck::base::threads
 {
 namespace
 {
@@ -59,4 +59,4 @@ Role defineRole(std::string_view name, Role like) noexcept
     count.store(i + 1, std::memory_order_release);
     return static_cast<Role>(i);
 }
-} // namespace base::threads
+} // namespace deck::base::threads

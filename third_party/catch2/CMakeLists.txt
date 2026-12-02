@@ -2,7 +2,7 @@
 add_library(catch2_main STATIC catch_amalgamated.cpp)
 target_include_directories(catch2_main SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(catch2_main PRIVATE -w)
-if(APP_SANITIZERS)
+if(DECK_SANITIZERS)
     target_compile_options(catch2_main PRIVATE -fsanitize=address,undefined)
 endif()
 add_library(Catch2::Catch2WithMain ALIAS catch2_main)

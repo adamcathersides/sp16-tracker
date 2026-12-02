@@ -4,8 +4,8 @@
 // skipped when the process has CAP_SYS_NICE.
 #include <catch_amalgamated.hpp>
 
-#include "base/os/Process.h"
-#include "base/os/Thread.h"
+#include "deck/os/Process.h"
+#include "deck/os/Thread.h"
 
 #include <sys/resource.h>
 #include <sys/wait.h>
@@ -30,20 +30,20 @@ bool fakeBroker(std::uint64_t tid, int prio, void* context)
 
 TEST_CASE(kName, "[base_os]")
 {
-    if (std::getenv("FREESP16_BROKER_CHILD") == nullptr)
+    if (std::getenv("DECK_BROKER_CHILD") == nullptr)
     {
-        const auto exe = base::os::executablePath();
+        const auto exe = deck::base::os::executablePath();
         const pid_t child = ::fork();
         REQUIRE(child >= 0);
         if (child == 0)
         {
             rlimit rl {0, 0};
             ::setrlimit(RLIMIT_RTPRIO, &rl);
-            ::setenv("FREESP16_BROKER_CHILD", "1", 1);
+            ::setenv("DECK_BROKER_CHILD", "1", 1);
             // Under qemu-user (scripts/armel-check.sh) the test binary is not runnable by itself: exec it through qemu.
-            if (const char* qemu = std::getenv("FREESP16_QEMU"); qemu != nullptr && *qemu != '\0')
+            if (const char* qemu = std::getenv("DECK_QEMU"); qemu != nullptr && *qemu != '\0')
             {
-                const char* sysroot = std::getenv("FREESP16_QEMU_SYSROOT");
+                const char* sysroot = std::getenv("DECK_QEMU_SYSROOT");
                 ::execl(qemu, qemu, "-L", sysroot != nullptr ? sysroot : "/", exe.c_str(), kName,
                         static_cast<char*>(nullptr));
             }
@@ -59,20 +59,20 @@ TEST_CASE(kName, "[base_os]")
         return;
     }
     // The child: no rights of its own.
-    if (base::os::realtimeByOwnRights())
+    if (deck::base::os::realtimeByOwnRights())
         std::_Exit(77);
-    CHECK(base::os::realtimePriorityLimit() == 0);
+    CHECK(deck::base::os::realtimePriorityLimit() == 0);
     static int context = 1;
-    base::os::setRealtimeBroker(&fakeBroker, &context, 20);
-    CHECK(base::os::realtimePriorityLimit() == 20);
-    base::os::ThreadSpec spec;
+    deck::base::os::setRealtimeBroker(&fakeBroker, &context, 20);
+    CHECK(deck::base::os::realtimePriorityLimit() == 20);
+    deck::base::os::ThreadSpec spec;
     spec.name = "rt-test";
-    spec.sched = base::os::SchedClass::Realtime;
+    spec.sched = deck::base::os::SchedClass::Realtime;
     spec.priority = 30;
-    base::os::Applied applied {};
+    deck::base::os::Applied applied {};
     std::atomic<std::uint64_t> tid {0};
-    auto t = base::os::Thread::start(spec, [&] { tid = base::os::currentThreadId(); },
-                                     [&](const base::os::Applied& a) { applied = a; });
+    auto t = deck::base::os::Thread::start(spec, [&] { tid = deck::base::os::currentThreadId(); },
+                                     [&](const deck::base::os::Applied& a) { applied = a; });
     REQUIRE(t.ok());
     t.value().join();
     CHECK(applied.realtime);
@@ -80,6 +80,6 @@ TEST_CASE(kName, "[base_os]")
     CHECK(askedPrio.load() == 20);
     CHECK(askedTid.load() == tid.load());
     CHECK(tid.load() != 0);
-    base::os::setRealtimeBroker(nullptr, nullptr, 0);
-    CHECK(base::os::realtimePriorityLimit() == 0);
+    deck::base::os::setRealtimeBroker(nullptr, nullptr, 0);
+    CHECK(deck::base::os::realtimePriorityLimit() == 0);
 }

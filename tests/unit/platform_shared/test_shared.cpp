@@ -1,17 +1,17 @@
-#include "boards/sp16/Controls.h"
-#include "platform/shared/Settings.h"
-#include "platform/shared/display/MemorySurface.h"
-#include "platform/shared/input/QueuedPanel.h"
-#include "platform/shared/midi/LoopbackMidi.h"
-#include "platform/shared/system/DesktopTuning.h"
-#include "platform/shared/system/VirtualClock.h"
+#include "deck/boards/sp16/Controls.h"
+#include "platforms/shared/Settings.h"
+#include "platforms/shared/display/MemorySurface.h"
+#include "platforms/shared/input/QueuedPanel.h"
+#include "platforms/shared/midi/LoopbackMidi.h"
+#include "platforms/shared/system/DesktopTuning.h"
+#include "platforms/shared/system/VirtualClock.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <array>
 #include <vector>
 
-using namespace platform::shared;
+using namespace deck::platform::shared;
 
 TEST_CASE("loopback MIDI returns what was written with its time")
 {
@@ -39,7 +39,7 @@ TEST_CASE("loopback MIDI returns what was written with its time")
 
 namespace
 {
-struct Sink final : hal::TriggerSink
+struct Sink final : deck::hal::TriggerSink
 {
     std::vector<int> hits, releases;
     void padHit(int pad, int velocity, std::int64_t) noexcept override
@@ -52,24 +52,24 @@ struct Sink final : hal::TriggerSink
 
 TEST_CASE("queued panel feeds the trigger sink and the UI queue")
 {
-    QueuedPanel panel {hal::PanelCaps {}, sp16::padIndex};
+    QueuedPanel panel {deck::hal::PanelCaps {}, deck::sp16::padIndex};
     Sink sink;
     REQUIRE(panel.start(&sink).ok());
-    panel.tap(sp16::pad(5), 90);
-    panel.tap(sp16::Control::Play);
+    panel.tap(deck::sp16::pad(5), 90);
+    panel.tap(deck::sp16::Control::Play);
     REQUIRE(sink.hits == std::vector<int> {5090});
     REQUIRE(sink.releases == std::vector<int> {5});
-    hal::ControlEvent e;
+    deck::hal::ControlEvent e;
     int n = 0;
     while (panel.pop(e))
     {
         REQUIRE(e.timeNs > 0);
-        REQUIRE(e.source == hal::kSourceScript);
+        REQUIRE(e.source == deck::hal::kSourceScript);
         ++n;
     }
     REQUIRE(n == 4);
     panel.stop();
-    panel.tap(sp16::pad(1));
+    panel.tap(deck::sp16::pad(1));
     REQUIRE(sink.hits.size() == 1);
 }
 
@@ -78,9 +78,9 @@ TEST_CASE("queued panel without a pad index has no fast path")
     QueuedPanel panel;
     Sink sink;
     REQUIRE(panel.start(&sink).ok());
-    panel.tap(sp16::pad(5), 90);
+    panel.tap(deck::sp16::pad(5), 90);
     REQUIRE(sink.hits.empty());
-    hal::ControlEvent e;
+    deck::hal::ControlEvent e;
     REQUIRE(panel.pop(e)); // the UI still gets it
 }
 
@@ -100,14 +100,14 @@ TEST_CASE("virtual clock only moves when told")
 TEST_CASE("memory display gives a soft surface")
 {
     MemoryDisplay d({16, 8});
-    REQUIRE_FALSE(d.createSurface(hal::RenderBackend::Gles2).ok());
-    auto s = d.createSurface(hal::RenderBackend::Soft);
+    REQUIRE_FALSE(d.createSurface(deck::hal::RenderBackend::Gles2).ok());
+    auto s = d.createSurface(deck::hal::RenderBackend::Soft);
     REQUIRE(s.ok());
     auto* fb = s.value()->backBuffer();
-    REQUIRE(fb->size == hal::Size {16, 8});
+    REQUIRE(fb->size == deck::hal::Size {16, 8});
     REQUIRE(fb->strideBytes == 64);
     static_cast<std::uint32_t*>(fb->pixels)[16 * 2 + 3] = 0xABCDEFu;
-    const hal::Rect r {1, 1, 2, 2};
+    const deck::hal::Rect r {1, 1, 2, 2};
     s.value()->present({&r, 1});
     auto& m = static_cast<MemorySurface&>(*s.value());
     REQUIRE(m.frames() == 1);
@@ -117,19 +117,19 @@ TEST_CASE("memory display gives a soft surface")
 
 TEST_CASE("desktop tuning honours realtime=off and thread_map")
 {
-    hal::PlatformSettings s {{"realtime", "off"}, {"thread_map", "worker:0@5"}};
+    deck::hal::PlatformSettings s {{"realtime", "off"}, {"thread_map", "worker:0@5"}};
     DesktopTuning t(s);
     auto map = t.threadMap();
     const auto report = t.apply(map);
     REQUIRE_FALSE(report.realtimeGranted);
-    REQUIRE_FALSE(map[base::threads::Role::Audio].realtime);
-    REQUIRE(map[base::threads::Role::Worker].priority == 5);
-    REQUIRE(map[base::threads::Role::Worker].cores == 1);
+    REQUIRE_FALSE(map[deck::base::threads::Role::Audio].realtime);
+    REQUIRE(map[deck::base::threads::Role::Worker].priority == 5);
+    REQUIRE(map[deck::base::threads::Role::Worker].cores == 1);
 }
 
 TEST_CASE("settings helpers")
 {
-    hal::PlatformSettings s {{"a", "12"}, {"b", "x"}, {"c", "on"}};
+    deck::hal::PlatformSettings s {{"a", "12"}, {"b", "x"}, {"c", "on"}};
     REQUIRE(settingInt(s, "a", 0) == 12);
     REQUIRE(settingInt(s, "b", 7) == 7);
     REQUIRE(settingBool(s, "c", false));

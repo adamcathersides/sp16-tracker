@@ -2,9 +2,9 @@
 // channel map (the sound server's "default" PCM when there is one; opened, never started).
 #include <catch_amalgamated.hpp>
 
-#include "platform/linux/audio/LinuxAudioSystem.h"
+#include "platforms/linux/audio/LinuxAudioSystem.h"
 
-namespace pl = platform::linux_desktop;
+namespace pl = deck::platform::linux_desktop;
 
 TEST_CASE("a master that cannot run at the asked rate is tried at the next engine-friendly one", "[platform_linux]")
 {
@@ -15,9 +15,9 @@ TEST_CASE("a master that cannot run at the asked rate is tried at the next engin
 
 TEST_CASE("an ALSA device names its channels from the channel map", "[platform_linux]")
 {
-    auto map = base::threads::desktopThreadMap();
+    auto map = deck::base::threads::desktopThreadMap();
     pl::LinuxAudioSystem system(map, {{"jack", "off"}});
-    hal::AudioRequest r;
+    deck::hal::AudioRequest r;
     r.id = "default";
     auto opened = system.open(r);
     if (! opened)

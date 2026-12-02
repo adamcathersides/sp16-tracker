@@ -1,19 +1,19 @@
 // base/os: every service, on the real operating system.
-#include "base/os/Cpu.h"
-#include "base/os/DynLib.h"
-#include "base/os/Event.h"
-#include "base/os/File.h"
-#include "base/os/Fpu.h"
-#include "base/os/Memory.h"
-#include "base/os/Mutex.h"
-#include "base/os/Os.h"
-#include "base/os/Paths.h"
-#include "base/os/Poller.h"
-#include "base/os/Process.h"
-#include "base/os/Socket.h"
-#include "base/os/Thread.h"
-#include "base/os/Time.h"
-#include "base/os/WaitWord.h"
+#include "deck/os/Cpu.h"
+#include "deck/os/DynLib.h"
+#include "deck/os/Event.h"
+#include "deck/os/File.h"
+#include "deck/os/Fpu.h"
+#include "deck/os/Memory.h"
+#include "deck/os/Mutex.h"
+#include "deck/os/Os.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Poller.h"
+#include "deck/os/Process.h"
+#include "deck/os/Socket.h"
+#include "deck/os/Thread.h"
+#include "deck/os/Time.h"
+#include "deck/os/WaitWord.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -26,14 +26,14 @@
 #include <thread>
 #include <vector>
 
-using namespace base::os;
+using namespace deck::base::os;
 namespace fs = std::filesystem;
 
 namespace
 {
 fs::path scratch(const char* name)
 {
-    const fs::path dir = fs::path(APP_ARTIFACT_DIR) / "base_os";
+    const fs::path dir = fs::path(DECK_ARTIFACT_DIR) / "base_os";
     fs::create_directories(dir);
     return dir / name;
 }
@@ -341,15 +341,15 @@ TEST_CASE("Paths: XDG variables are honoured")
 
 TEST_CASE("Process: the environment variables with a prefix")
 {
-    ::setenv("FREESP16TEST_A", "1", 1);
-    ::setenv("FREESP16TEST_B", "x=y", 1);
-    ::setenv("FREESP16TESTX", "", 1);
-    auto vars = environmentWithPrefix("FREESP16TEST_");
+    ::setenv("DECKTEST_A", "1", 1);
+    ::setenv("DECKTEST_B", "x=y", 1);
+    ::setenv("DECKTESTX", "", 1);
+    auto vars = environmentWithPrefix("DECKTEST_");
     std::sort(vars.begin(), vars.end());
-    const std::vector<std::pair<std::string, std::string>> want {{"FREESP16TEST_A", "1"}, {"FREESP16TEST_B", "x=y"}};
+    const std::vector<std::pair<std::string, std::string>> want {{"DECKTEST_A", "1"}, {"DECKTEST_B", "x=y"}};
     REQUIRE(vars == want);
-    ::unsetenv("FREESP16TEST_A");
-    ::unsetenv("FREESP16TEST_B");
-    ::unsetenv("FREESP16TESTX");
-    REQUIRE(environmentWithPrefix("FREESP16TEST_").empty());
+    ::unsetenv("DECKTEST_A");
+    ::unsetenv("DECKTEST_B");
+    ::unsetenv("DECKTESTX");
+    REQUIRE(environmentWithPrefix("DECKTEST_").empty());
 }

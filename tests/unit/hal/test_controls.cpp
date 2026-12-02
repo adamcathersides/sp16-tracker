@@ -1,27 +1,27 @@
-#include "boards/sp16/Board.h"
-#include "boards/sp16/Controls.h"
-#include "hal/Controls.h"
-#include "hal/Platform.h" // every hal interface must compile on its own and together
+#include "deck/boards/sp16/Board.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Controls.h"
+#include "deck/hal/Platform.h" // every hal interface must compile on its own and together
 
 #include <catch_amalgamated.hpp>
 
 #include <set>
 #include <string>
 
-using namespace sp16;
-using hal::BoardProfile;
-using hal::ControlEvent;
-using hal::ControlKind;
-using hal::LampKind;
-using hal::SystemClock;
-using hal::kindName;
+using namespace deck::sp16;
+using deck::hal::BoardProfile;
+using deck::hal::ControlEvent;
+using deck::hal::ControlKind;
+using deck::hal::LampKind;
+using deck::hal::SystemClock;
+using deck::hal::kindName;
 
 TEST_CASE("control names are unique and round-trip")
 {
     std::set<std::string_view> names;
     for (std::size_t i = 0; i < kControlCount; ++i)
     {
-        const auto c = static_cast<hal::Control>(i);
+        const auto c = static_cast<deck::hal::Control>(i);
         const auto name = nameOf(c);
         REQUIRE_FALSE(name.empty());
         REQUIRE(names.insert(name).second);

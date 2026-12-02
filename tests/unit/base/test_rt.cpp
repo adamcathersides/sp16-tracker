@@ -1,11 +1,11 @@
-#include "base/Config.h"
-#include "base/rt/MpscQueue.h"
-#include "base/rt/ObjectSwap.h"
-#include "base/rt/RealtimeContract.h"
-#include "base/rt/SeqLock.h"
-#include "base/rt/SequenceSignal.h"
-#include "base/rt/SpscQueue.h"
-#include "base/rt/TripleBuffer.h"
+#include "deck/Config.h"
+#include "deck/base/rt/MpscQueue.h"
+#include "deck/base/rt/ObjectSwap.h"
+#include "deck/base/rt/RealtimeContract.h"
+#include "deck/base/rt/SeqLock.h"
+#include "deck/base/rt/SequenceSignal.h"
+#include "deck/base/rt/SpscQueue.h"
+#include "deck/base/rt/TripleBuffer.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -13,7 +13,7 @@
 #include <thread>
 #include <vector>
 
-using namespace base::rt;
+using namespace deck::base::rt;
 
 TEST_CASE("SpscQueue: FIFO order across threads, bounded")
 {
@@ -186,8 +186,8 @@ TEST_CASE("SequenceSignal: timeout")
 
 TEST_CASE("Realtime contract: allocations on a marked thread are seen")
 {
-    if (! APP_RT_CHECKS)
-        SKIP("built without APP_RT_CHECKS");
+    if (! DECK_RT_CHECKS)
+        SKIP("built without DECK_RT_CHECKS");
     setAbortOnViolation(false);
     const auto before = violationCount();
     {

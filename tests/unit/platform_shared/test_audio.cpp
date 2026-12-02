@@ -1,26 +1,26 @@
-#include "app/TestTone.h"
-#include "base/audio/WavWriter.h"
-#include "base/os/File.h"
-#include "base/os/Time.h"
-#include "base/threads/ThreadMap.h"
-#include "platform/shared/audio/FileAudioDevice.h"
-#include "platform/shared/audio/NullAudioDevice.h"
-#include "platform/shared/audio/OfflineAudioDevice.h"
-#include "platform/shared/audio/PcmFormat.h"
-#include "platform/shared/audio/SoftwareDevices.h"
+#include "deck/hal/TestTone.h"
+#include "deck/base/audio/WavWriter.h"
+#include "deck/os/File.h"
+#include "deck/os/Time.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "platforms/shared/audio/FileAudioDevice.h"
+#include "platforms/shared/audio/NullAudioDevice.h"
+#include "platforms/shared/audio/OfflineAudioDevice.h"
+#include "platforms/shared/audio/PcmFormat.h"
+#include "platforms/shared/audio/SoftwareDevices.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
 #include <cstring>
 
-using namespace platform::shared;
+using namespace deck::platform::shared;
 
 namespace
 {
-hal::AudioFormat stereo(int period = 64)
+deck::hal::AudioFormat stereo(int period = 64)
 {
-    hal::AudioFormat f;
+    deck::hal::AudioFormat f;
     f.rate = 44100;
     f.periodFrames = period;
     f.outputChannels = 2;
@@ -34,9 +34,9 @@ std::uint32_t le32(const std::vector<std::byte>& b, std::size_t at)
     return v;
 }
 
-base::threads::ThreadMap normalMap()
+deck::base::threads::ThreadMap normalMap()
 {
-    auto m = base::threads::desktopThreadMap();
+    auto m = deck::base::threads::desktopThreadMap();
     m.fitToLimit(0); // tests never need real-time scheduling
     return m;
 }
@@ -53,14 +53,14 @@ TEST_CASE("PCM conversions saturate and round")
 
 TEST_CASE("WAV writer writes a patched header")
 {
-    const std::string path = std::string(APP_ARTIFACT_DIR) + "/wav-writer.wav";
+    const std::string path = std::string(DECK_ARTIFACT_DIR) + "/wav-writer.wav";
     WavWriter w;
     REQUIRE(w.open(path, 48000, 2, WavSampleFormat::Pcm16).ok());
     const std::int16_t frames[8] = {1, -1, 2, -2, 3, -3, 4, -4};
     REQUIRE(w.write(std::span<const std::int16_t>(frames)));
     REQUIRE(w.frames() == 4);
     REQUIRE(w.close().ok());
-    auto bytes = base::os::readFile(path);
+    auto bytes = deck::base::os::readFile(path);
     REQUIRE(bytes.ok());
     REQUIRE(bytes.value().size() == 44 + 16);
     REQUIRE(le32(bytes.value(), 4) == 36 + 16);
@@ -72,7 +72,7 @@ TEST_CASE("WAV writer writes a patched header")
     REQUIRE(w.write(std::span<const float>(f)));
     REQUIRE_FALSE(w.write(std::span<const std::int16_t>(frames))); // wrong sample type
     REQUIRE(w.close().ok());
-    bytes = base::os::readFile(path);
+    bytes = deck::base::os::readFile(path);
     REQUIRE(bytes.value().size() == 46 + 12);
     REQUIRE(le32(bytes.value(), 42) == 12);
 }
@@ -80,7 +80,7 @@ TEST_CASE("WAV writer writes a patched header")
 TEST_CASE("offline device renders the callback deterministically")
 {
     OfflineAudioDevice dev(stereo(128), true);
-    app::TestTone tone(1000.0);
+    deck::hal::TestTone tone(1000.0);
     REQUIRE(dev.start(tone).ok());
     REQUIRE(dev.render(100));
     REQUIRE(dev.stats().periods == 100);
@@ -91,7 +91,7 @@ TEST_CASE("offline device renders the callback deterministically")
     float peak = 0;
     for (std::size_t i = 4410; i < out[0].size(); ++i)
         peak = std::max(peak, std::abs(out[0][i]));
-    REQUIRE(peak == Catch::Approx(app::TestTone::kLevel).epsilon(0.01));
+    REQUIRE(peak == Catch::Approx(deck::hal::TestTone::kLevel).epsilon(0.01));
     REQUIRE(out[0] == out[1]);
     dev.stop();
     REQUIRE_FALSE(dev.render(1));
@@ -101,10 +101,10 @@ TEST_CASE("null device paces periods in real time")
 {
     const auto map = normalMap();
     NullAudioDevice dev(NullAudioDevice::describe(), stereo(441), map); // 10 ms periods
-    app::TestTone tone(0.0);
+    deck::hal::TestTone tone(0.0);
     REQUIRE(dev.start(tone).ok());
     REQUIRE_FALSE(dev.start(tone).ok());
-    base::os::sleepForNs(205'000'000);
+    deck::base::os::sleepForNs(205'000'000);
     dev.stop();
     const auto periods = dev.stats().periods;
     REQUIRE(periods >= 10); // ~20 expected; loose bounds for loaded CI machines
@@ -118,18 +118,18 @@ TEST_CASE("null device paces periods in real time")
 TEST_CASE("file device streams every period to the WAV file")
 {
     const auto map = normalMap();
-    const std::string path = std::string(APP_ARTIFACT_DIR) + "/file-device.wav";
+    const std::string path = std::string(DECK_ARTIFACT_DIR) + "/file-device.wav";
     auto opened = openSoftwareDevice({"file:" + path, 44100, 441, 3, -1, -1}, map);
     REQUIRE(opened.ok());
     auto& dev = *opened.value();
-    app::TestTone tone(440.0);
+    deck::hal::TestTone tone(440.0);
     REQUIRE(dev.start(tone).ok());
-    base::os::sleepForNs(150'000'000);
+    deck::base::os::sleepForNs(150'000'000);
     dev.stop();
     const auto periods = dev.stats().periods;
     REQUIRE(periods >= 5); // ~15 expected
     REQUIRE(dev.stats().xruns == 0);
-    auto bytes = base::os::readFile(path);
+    auto bytes = deck::base::os::readFile(path);
     REQUIRE(bytes.ok());
     REQUIRE(bytes.value().size() == 44 + periods * 441 * 4);
 }

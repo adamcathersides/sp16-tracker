@@ -1,17 +1,17 @@
 // The TX lamp frame and its schedule, the LCD touch debounce and calibration, the strip codec.
 #include "PanelTestFrames.h"
 
-#include "boards/sp16/Controls.h"
-#include "platform/sp16/io/LampSchedule.h"
-#include "platform/sp16/io/PanelMap.h"
-#include "platform/sp16/io/StripCodec.h"
-#include "platform/sp16/io/TouchDecoder.h"
+#include "deck/boards/sp16/Controls.h"
+#include "platforms/sp16/io/LampSchedule.h"
+#include "platforms/sp16/io/PanelMap.h"
+#include "platforms/sp16/io/StripCodec.h"
+#include "platforms/sp16/io/TouchDecoder.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <set>
 
-using namespace platform::imx6::io;
+using namespace deck::platform::imx6::io;
 
 namespace
 {
@@ -29,10 +29,10 @@ TEST_CASE("sp16 lamps: every lamp control of the vocabulary that the panel has m
     std::set<int> rgb, mono;
     for (const auto& l : kLamps)
     {
-        INFO(sp16::nameOf(l.control));
-        CHECK(sp16::info(l.control).lamp != hal::LampKind::None);
+        INFO(deck::sp16::nameOf(l.control));
+        CHECK(deck::sp16::info(l.control).lamp != deck::hal::LampKind::None);
         CHECK((l.rgb ? rgb : mono).insert(l.channel).second); // no channel twice
-        CHECK(l.rgb == (sp16::info(l.control).lamp == hal::LampKind::Rgb));
+        CHECK(l.rgb == (deck::sp16::info(l.control).lamp == deck::hal::LampKind::Rgb));
     }
     CHECK(rgb.size() == static_cast<std::size_t>(kRgbChannels));
     // The RGB channels' bytes never overlap the mono bytes, the flags or the trailer.
@@ -50,22 +50,22 @@ TEST_CASE("sp16 lamps: every lamp control of the vocabulary that the panel has m
 TEST_CASE("sp16 lamps: colour x level is scaled to the panel's full scale, mono lamps light and dim")
 {
     TxFrame f;
-    REQUIRE(f.setLamp(sp16::pad(1), {255, 128, 0}, 255));
+    REQUIRE(f.setLamp(deck::sp16::pad(1), {255, 128, 0}, 255));
     const auto* p = f.data() + rgbOffset(0x10);
     CHECK(p[0] == kRgbFullScale);
     CHECK(p[1] == 37);
     CHECK(p[2] == 0);
-    REQUIRE(f.setLamp(sp16::step(3), {1, 0, 0}, 1)); // a lit channel stays lit
+    REQUIRE(f.setLamp(deck::sp16::step(3), {1, 0, 0}, 1)); // a lit channel stays lit
     CHECK(f.data()[rgbOffset(2)] == 1);
-    REQUIRE(f.setLamp(sp16::Control::Play, {0, 255, 0}, 255));
+    REQUIRE(f.setLamp(deck::sp16::Control::Play, {0, 255, 0}, 255));
     const auto& play = kMono[7];
     CHECK((f.data()[play.byte] >> play.bit & 1) == 1);
     CHECK((f.data()[play.flagByte] >> play.bit & 1) == 0);
-    REQUIRE(f.setLamp(sp16::Control::Play, {0, 255, 0}, 40)); // dim
+    REQUIRE(f.setLamp(deck::sp16::Control::Play, {0, 255, 0}, 40)); // dim
     CHECK((f.data()[play.flagByte] >> play.bit & 1) == 1);
-    REQUIRE(f.setLamp(sp16::Control::Play, {0, 0, 0}, 255)); // black = off
+    REQUIRE(f.setLamp(deck::sp16::Control::Play, {0, 0, 0}, 255)); // black = off
     CHECK((f.data()[play.byte] >> play.bit & 1) == 0);
-    CHECK_FALSE(f.setLamp(sp16::Control::Knob1, {255, 255, 255}, 255)); // no lamp
+    CHECK_FALSE(f.setLamp(deck::sp16::Control::Knob1, {255, 255, 255}, 255)); // no lamp
     f.finish();
     CHECK(txOk(f));
     CHECK(f.data()[kTxBrightnessOffset] == 4);
@@ -81,7 +81,7 @@ TEST_CASE("sp16 lamps: the schedule sends on change at most every 10 ms, else th
     CHECK_FALSE(s.take(5 * kMs, out, wait));
     CHECK(wait >= 240 * kMs);
     TxFrame lit;
-    lit.setLamp(sp16::Control::Rec, {255, 0, 0}, 255);
+    lit.setLamp(deck::sp16::Control::Rec, {255, 0, 0}, 255);
     lit.finish();
     s.publish(lit);
     CHECK_FALSE(s.take(6 * kMs, out, wait)); // within 10 ms of the last frame
@@ -101,7 +101,7 @@ TEST_CASE("sp16 lamps: HardMute marks every frame at once; standby sends dark fr
     TxFrame out, lit;
     std::int64_t wait = 0;
     REQUIRE(s.take(0, out, wait));
-    lit.setLamp(sp16::pad(2), {255, 255, 255}, 255);
+    lit.setLamp(deck::sp16::pad(2), {255, 255, 255}, 255);
     lit.finish();
     s.publish(lit);
     REQUIRE(s.take(20 * kMs, out, wait));
@@ -130,14 +130,14 @@ TEST_CASE("sp16 touch: Down after 4 stable samples, Move, Up after 2 samples out
 {
     paneltest::RxFrame f;
     TouchDecoder d;
-    hal::TouchEvent e;
+    deck::hal::TouchEvent e;
     auto [rx, ry] = paneltest::rawTouch(400, 240);
     f.touch(rx, ry);
     f.finish();
     for (int i = 0; i < 3; ++i)
         CHECK_FALSE(d.decode(f.b.data(), i, e));
     REQUIRE(d.decode(f.b.data(), 3, e));
-    CHECK(e.kind == hal::TouchEvent::Kind::Down);
+    CHECK(e.kind == deck::hal::TouchEvent::Kind::Down);
     CHECK(e.x == 400);
     CHECK(e.y == 240);
     CHECK(e.timeNs == 3);
@@ -146,14 +146,14 @@ TEST_CASE("sp16 touch: Down after 4 stable samples, Move, Up after 2 samples out
     f.touch(rx, ry);
     f.finish();
     REQUIRE(d.decode(f.b.data(), 5, e));
-    CHECK(e.kind == hal::TouchEvent::Kind::Move);
+    CHECK(e.kind == deck::hal::TouchEvent::Kind::Move);
     CHECK(e.x == 410);
     CHECK(e.y == 250);
     f.touch(0, 0);
     f.finish();
     CHECK_FALSE(d.decode(f.b.data(), 6, e));
     REQUIRE(d.decode(f.b.data(), 7, e));
-    CHECK(e.kind == hal::TouchEvent::Kind::Up);
+    CHECK(e.kind == deck::hal::TouchEvent::Kind::Up);
     CHECK(e.x == 410);
 }
 
@@ -161,7 +161,7 @@ TEST_CASE("sp16 touch: jumps and single glitches never touch")
 {
     paneltest::RxFrame f;
     TouchDecoder d;
-    hal::TouchEvent e;
+    deck::hal::TouchEvent e;
     int k = 0;
     for (int i = 0; i < 12; ++i) // every sample far from the last: never stable
     {
@@ -199,7 +199,7 @@ TEST_CASE("sp16 touch: the factory map matches v1's, setCalibration's affine map
         raw[i][0] = rx;
         raw[i][1] = ry;
     }
-    hal::TouchCalibration solved;
+    deck::hal::TouchCalibration solved;
     REQUIRE(solveTouchCalibration(raw, screen, solved));
     for (int i = 0; i < 3; ++i)
     {
@@ -211,13 +211,13 @@ TEST_CASE("sp16 touch: the factory map matches v1's, setCalibration's affine map
     CHECK_FALSE(solveTouchCalibration(line, screen, solved));
 
     TouchDecoder d;
-    hal::TouchCalibration shift;
+    deck::hal::TouchCalibration shift;
     shift.c = 10; // identity + 10 px right
     d.setCalibration(shift);
     paneltest::RxFrame f;
     f.touch(300, 200);
     f.finish();
-    hal::TouchEvent e;
+    deck::hal::TouchEvent e;
     for (int i = 0; i < 3; ++i)
         CHECK_FALSE(d.decode(f.b.data(), i, e));
     REQUIRE(d.decode(f.b.data(), 3, e));
@@ -240,7 +240,7 @@ TEST_CASE("sp16 strip: contact, moves and release from the 4-byte CDC frames")
         CHECK(s.contact);
     }
     StripDecoder d;
-    hal::StripEvent e;
+    deck::hal::StripEvent e;
     CHECK_FALSE(d.decode(frame(10, false).data(), 0, e));
     REQUIRE(d.decode(frame(10, true).data(), 1, e));
     CHECK((e.contact && e.position == 10 && e.timeNs == 1));

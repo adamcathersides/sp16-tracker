@@ -1,8 +1,8 @@
-#include "hal/App.h"
+#include "deck/hal/App.h"
 
 #include <utility>
 
-namespace hal
+namespace deck::hal
 {
 namespace
 {
@@ -22,4 +22,4 @@ const AppIdentity& appIdentity() noexcept
 {
     return current();
 }
-} // namespace hal
+} // namespace deck::hal

@@ -1,9 +1,9 @@
 // Keyboard input of the Linux desktop: X keysyms → KeyMap codes, the UI-120 map, the strip wheel. Ported from v1
 // tests/unit/platform/test_linux_input.
-#include "boards/sp16/Controls.h"
-#include "boards/sp16/keyboard/KeyMap.h"
-#include "boards/sp16/keyboard/StripWheel.h"
-#include "platform/linux/input/XKeyMap.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/boards/sp16/keyboard/KeyMap.h"
+#include "deck/boards/sp16/keyboard/StripWheel.h"
+#include "platforms/linux/input/XKeyMap.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -13,9 +13,9 @@
 
 #include <vector>
 
-using namespace platform::linux_desktop;
-using namespace sp16::keyboard;
-using Kind = hal::ControlEvent::Kind;
+using namespace deck::platform::linux_desktop;
+using namespace deck::sp16::keyboard;
+using Kind = deck::hal::ControlEvent::Kind;
 
 TEST_CASE("x keysyms map to the KeyMap codes")
 {
@@ -55,20 +55,20 @@ TEST_CASE("x keysyms map to the KeyMap codes")
 
     // Through the UI-120 map: the a key is pad 5, z pad 1, space play.
     KeyMap map;
-    std::vector<hal::ControlEvent> out;
+    std::vector<deck::hal::ControlEvent> out;
     map.key(keyCodeForKeysym(XK_a), 0, true, false, 0, out);
     map.key(keyCodeForKeysym(XK_space), 0, true, false, 0, out);
     REQUIRE(out.size() == 2);
-    CHECK(out[0].control == sp16::pad(5));
-    CHECK(out[1].control == sp16::Control::Play);
+    CHECK(out[0].control == deck::sp16::pad(5));
+    CHECK(out[1].control == deck::sp16::Control::Play);
 }
 
 TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
 {
     KeyMap map;
-    std::vector<hal::ControlEvent> out;
+    std::vector<deck::hal::ControlEvent> out;
     REQUIRE(map.key('z', 0, true, false, 10, out));
-    REQUIRE(out.back().control == sp16::pad(1));
+    REQUIRE(out.back().control == deck::sp16::pad(1));
     REQUIRE(out.back().value == 100);
     REQUIRE(out.back().timeNs == 10);
     REQUIRE(map.key('z', 0, true, true, 11, out)); // auto-repeat: ignored for pads
@@ -79,15 +79,15 @@ TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
     out.clear();
     map.key('k', 0, true, false, 0, out); // ext.accent held → pads at 127
     map.key('x', 0, true, false, 0, out);
-    REQUIRE(out.back().control == sp16::pad(2));
+    REQUIRE(out.back().control == deck::sp16::pad(2));
     REQUIRE(out.back().value == 127);
 
     out.clear();
     map.key(kKeyRight, 0, true, false, 0, out); // focus column 2
     map.key(kKeyUp, kModAlt, true, false, 0, out); // fine: wrapped in Shift
     REQUIRE(out.size() == 3);
-    REQUIRE(out[0].control == sp16::Control::Shift);
-    REQUIRE(out[1].control == sp16::knob(2));
+    REQUIRE(out[0].control == deck::sp16::Control::Shift);
+    REQUIRE(out[1].control == deck::sp16::knob(2));
     REQUIRE(out[1].value == 1);
     REQUIRE(out[2].kind == Kind::Release);
 
@@ -99,11 +99,11 @@ TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
 
     out.clear();
     REQUIRE(map.key('z', kModCmd, true, false, 0, out));
-    REQUIRE(out.back().control == sp16::Control::ExtUndo);
+    REQUIRE(out.back().control == deck::sp16::Control::ExtUndo);
     map.setTextMode(true);
     REQUIRE_FALSE(map.key('a', 0, true, false, 0, out));
     REQUIRE(map.key(kKeyEscape, 0, true, false, 0, out));
-    REQUIRE(out.back().control == sp16::Control::Back);
+    REQUIRE(out.back().control == deck::sp16::Control::Back);
 }
 
 namespace
@@ -111,9 +111,9 @@ namespace
 struct SwapPlay final : KeyResolver
 {
     bool offer(int, unsigned) override { return false; }
-    hal::Control resolve(int code, unsigned, hal::Control fallback) override
+    deck::hal::Control resolve(int code, unsigned, deck::hal::Control fallback) override
     {
-        return code == ' ' ? sp16::Control::Stop : fallback;
+        return code == ' ' ? deck::sp16::Control::Stop : fallback;
     }
 };
 } // namespace
@@ -123,9 +123,9 @@ TEST_CASE("key map: a resolver remaps keys")
     KeyMap map;
     SwapPlay remap;
     map.setResolver(&remap);
-    std::vector<hal::ControlEvent> out;
+    std::vector<deck::hal::ControlEvent> out;
     map.key(' ', 0, true, false, 0, out);
-    REQUIRE(out.back().control == sp16::Control::Stop);
+    REQUIRE(out.back().control == deck::sp16::Control::Stop);
 }
 
 TEST_CASE("strip wheel: touch, move, lift")

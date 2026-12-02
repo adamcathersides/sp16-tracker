@@ -1,14 +1,14 @@
-#include "base/threads/Heartbeat.h"
-#include "base/threads/Spawn.h"
-#include "base/threads/ThreadMap.h"
-#include "base/time/Dll.h"
+#include "deck/base/threads/Heartbeat.h"
+#include "deck/base/threads/Spawn.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "deck/base/time/Dll.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <atomic>
 #include <random>
 
-using namespace base::threads;
+using namespace deck::base::threads;
 
 TEST_CASE("ThreadMap: the default follows the plan's priority order, unpinned")
 {
@@ -96,7 +96,7 @@ TEST_CASE("spawn: runs the body with the role applied and DSP roles flush denorm
                 ftz = (r == 0.0f);
                 ran = true;
             },
-            "dsp-test", [&](const base::os::Applied&) { appliedSeen = true; });
+            "dsp-test", [&](const deck::base::os::Applied&) { appliedSeen = true; });
         REQUIRE(t.ok());
         REQUIRE(t.value().id() != 0);
     }
@@ -122,7 +122,7 @@ TEST_CASE("Heartbeats: lateness grows when a role stops beating")
 
 TEST_CASE("Dll: converges to the true period length under wake-up jitter")
 {
-    base::time::Dll dll;
+    deck::base::time::Dll dll;
     constexpr int kPeriod = 256;
     constexpr double kRate = 44100.0;
     const double trueNsPerFrame = 1e9 / (kRate * (1.0 + 120e-6)); // a device 120 ppm fast

@@ -1,12 +1,12 @@
 // The unit's screen arithmetic: RGB565 conversion of the soft surface and the backlight's raw values.
-#include "hal/App.h"
-#include "platform/sp16/io/ScreenMath.h"
+#include "deck/hal/App.h"
+#include "platforms/sp16/io/ScreenMath.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <array>
 
-using namespace platform::imx6::io;
+using namespace deck::platform::imx6::io;
 
 TEST_CASE("XRGB8888 rows convert to RGB565 by dropping the low bits")
 {
@@ -35,11 +35,11 @@ TEST_CASE("The backlight's raw value: rounded, never black above zero, clamped")
     CHECK(backlightValue(0.5f, 0) == 0); // no device
 }
 
-#include "platform/sp16/io/TouchCalibrationFile.h"
-#include "platform/sp16/io/TouchDecoder.h"
+#include "platforms/sp16/io/TouchCalibrationFile.h"
+#include "platforms/sp16/io/TouchDecoder.h"
 
-// The expectations below name the app: run as freesp16.
-static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
+// The expectations below name the app: run as decktest.
+static const bool kAppIdentity = (deck::hal::setAppIdentity({"decktest", "decktest"}), true);
 
 TEST_CASE("The saved touch calibration round-trips and refuses damaged or impossible maps")
 {
@@ -56,8 +56,8 @@ TEST_CASE("The saved touch calibration round-trips and refuses damaged or imposs
 
     CHECK_FALSE(parseTouchCalibration(""));
     CHECK_FALSE(parseTouchCalibration("1 0 0 0 1 0\n"));                                  // no header
-    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 0 0 1\n"));     // five numbers
-    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 0 nan 1 0\n")); // not finite
-    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 2 0 2 4 0\n"));   // folded flat
-    CHECK_FALSE(parseTouchCalibration("freesp16-touch-calibration 1\n1 0 5000 0 1 0\n")); // centre off the screen
+    CHECK_FALSE(parseTouchCalibration("decktest-touch-calibration 1\n1 0 0 0 1\n"));     // five numbers
+    CHECK_FALSE(parseTouchCalibration("decktest-touch-calibration 1\n1 0 0 nan 1 0\n")); // not finite
+    CHECK_FALSE(parseTouchCalibration("decktest-touch-calibration 1\n1 2 0 2 4 0\n"));   // folded flat
+    CHECK_FALSE(parseTouchCalibration("decktest-touch-calibration 1\n1 0 5000 0 1 0\n")); // centre off the screen
 }

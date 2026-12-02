@@ -1,9 +1,9 @@
-#include "base/audio/WavWriter.h"
+#include "deck/base/audio/WavWriter.h"
 
 #include <cerrno>
 #include <cstring>
 
-namespace base::audio
+namespace deck::base::audio
 {
 namespace
 {
@@ -102,4 +102,4 @@ base::Result<void> WavWriter::close()
         return base::Result<void>::failure("Writing the audio file failed", path_);
     return {};
 }
-} // namespace base::audio
+} // namespace deck::base::audio

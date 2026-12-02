@@ -1,8 +1,8 @@
 // Raw MIDI naming, a byte round trip through a real ALSA raw MIDI port, and kernel uevent parsing.
 #include <catch_amalgamated.hpp>
 
-#include "platform/shared/linux/midi/RawMidi.h"
-#include "platform/shared/linux/system/Uevent.h"
+#include "platforms/shared/linux/midi/RawMidi.h"
+#include "platforms/shared/linux/system/Uevent.h"
 
 #include <alsa/asoundlib.h>
 #include <poll.h>
@@ -14,8 +14,8 @@
 #include <vector>
 
 using namespace std::string_literals;
-namespace alsa = platform::shared::linux_alsa;
-namespace sys = platform::shared::linux_sys;
+namespace alsa = deck::platform::shared::linux_alsa;
+namespace sys = deck::platform::shared::linux_sys;
 
 TEST_CASE("raw MIDI ports are named and keyed by card id", "[platform_linux]")
 {
@@ -26,9 +26,9 @@ TEST_CASE("raw MIDI ports are named and keyed by card id", "[platform_linux]")
     // Several: the subdevice's name, trailing blanks off, else card + numbers from 1.
     CHECK(alsa::rawMidiName("MIDISPORT 4x4", 4, 0, 2, "MIDISPORT 4x4 MIDI 3 ") == "MIDISPORT 4x4 MIDI 3");
     CHECK(alsa::rawMidiName("Virtual MIDI", 4, 1, 0, "") == "Virtual MIDI 2-1");
-    CHECK(alsa::rawMidiKind("USB-Audio") == hal::MidiPortKind::UsbHost);
-    CHECK(alsa::rawMidiKind("VirMIDI") == hal::MidiPortKind::Virtual);
-    CHECK(alsa::rawMidiKind("HDA-Intel") == hal::MidiPortKind::Card);
+    CHECK(alsa::rawMidiKind("USB-Audio") == deck::hal::MidiPortKind::UsbHost);
+    CHECK(alsa::rawMidiKind("VirMIDI") == deck::hal::MidiPortKind::Virtual);
+    CHECK(alsa::rawMidiKind("HDA-Intel") == deck::hal::MidiPortKind::Card);
 }
 
 TEST_CASE("every listed raw MIDI port has a direction and a unique id", "[platform_linux]")
@@ -84,7 +84,7 @@ TEST_CASE("a raw MIDI port carries bytes out and in (ALSA virtual port, looped i
 {
     if (::access("/dev/snd/seq", R_OK | W_OK) != 0)
         SKIP("no ALSA sequencer on this machine");
-    hal::MidiPortInfo info;
+    deck::hal::MidiPortInfo info;
     info.id = "raw:virtual";
     info.input = info.output = true;
     auto opened = alsa::openRawMidi(info, "virtual");

@@ -1,11 +1,11 @@
-#include "base/Log.h"
+#include "deck/base/Log.h"
 
-#include "base/os/File.h"
-#include "base/os/Time.h"
+#include "deck/os/File.h"
+#include "deck/os/Time.h"
 
 #include <cstring>
 
-namespace base
+namespace deck::base
 {
 namespace
 {
@@ -105,4 +105,4 @@ int Log::drainRealtime() noexcept
     }
     return n;
 }
-} // namespace base
+} // namespace deck::base

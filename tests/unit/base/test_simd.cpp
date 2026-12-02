@@ -1,4 +1,4 @@
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <random>
 
-using namespace base::simd;
+using namespace deck::base::simd;
 
 namespace
 {

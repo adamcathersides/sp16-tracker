@@ -1,7 +1,7 @@
 // Synthetic RX frames built from the documented layout (sp16-emulator panel_map.py E1–E11), never captured traffic.
 #pragma once
 
-#include "platform/sp16/io/PanelCodec.h"
+#include "platforms/sp16/io/PanelCodec.h"
 
 #include <array>
 #include <cstdint>
@@ -42,7 +42,7 @@ struct RxFrame
     }
     const std::uint8_t* finish()
     {
-        platform::imx6::io::sealFrame(b.data());
+        deck::platform::imx6::io::sealFrame(b.data());
         return b.data();
     }
 };

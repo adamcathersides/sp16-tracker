@@ -1,13 +1,13 @@
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 
-#include "base/Config.h"
+#include "deck/Config.h"
 
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
 
-namespace base::rt
+namespace deck::base::rt
 {
 namespace
 {
@@ -27,7 +27,7 @@ ScopedAllowAllocation::ScopedAllowAllocation() noexcept : previous_(allocationAl
 ScopedAllowAllocation::~ScopedAllowAllocation() { allocationAllowed = previous_; }
 
 
-#if APP_RT_CHECKS
+#if DECK_RT_CHECKS
 void reportViolation(const char* what) noexcept
 {
     violations.fetch_add(1);
@@ -41,14 +41,14 @@ void reportViolation(const char* what) noexcept
     }
 }
 #endif
-} // namespace base::rt
+} // namespace deck::base::rt
 
-#if APP_RT_CHECKS
+#if DECK_RT_CHECKS
 // Debug allocator hook: every global allocation checks the thread's real-time flag.
 void* operator new(std::size_t size)
 {
-    if (base::rt::isRealtimeThread())
-        base::rt::reportViolation("operator new");
+    if (deck::base::rt::isRealtimeThread())
+        deck::base::rt::reportViolation("operator new");
     if (void* p = std::malloc(size ? size : 1))
         return p;
     throw std::bad_alloc();
@@ -56,15 +56,15 @@ void* operator new(std::size_t size)
 void* operator new[](std::size_t size) { return ::operator new(size); }
 void* operator new(std::size_t size, const std::nothrow_t&) noexcept
 {
-    if (base::rt::isRealtimeThread())
-        base::rt::reportViolation("operator new(nothrow)");
+    if (deck::base::rt::isRealtimeThread())
+        deck::base::rt::reportViolation("operator new(nothrow)");
     return std::malloc(size ? size : 1);
 }
 void* operator new[](std::size_t size, const std::nothrow_t& t) noexcept { return ::operator new(size, t); }
 void operator delete(void* p) noexcept
 {
-    if (p && base::rt::isRealtimeThread())
-        base::rt::reportViolation("operator delete");
+    if (p && deck::base::rt::isRealtimeThread())
+        deck::base::rt::reportViolation("operator delete");
     std::free(p);
 }
 void operator delete[](void* p) noexcept { ::operator delete(p); }

@@ -1,8 +1,8 @@
-#include "base/threads/Spawn.h"
+#include "deck/base/threads/Spawn.h"
 
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 
-namespace base::threads
+namespace deck::base::threads
 {
 os::ThreadSpec specFor(const ThreadMap& map, Role role, std::string name)
 {
@@ -41,4 +41,4 @@ os::Applied adopt(const ThreadMap& map, Role role, const char* name) noexcept
         os::setDenormalsFlushToZero(true);
     return os::applyToCurrentThread(s);
 }
-} // namespace base::threads
+} // namespace deck::base::threads

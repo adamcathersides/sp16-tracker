@@ -1,5 +1,5 @@
 // SHA-256 against the FIPS 180-4 / NIST CAVP vectors, block boundaries and incremental updates.
-#include "base/Sha256.h"
+#include "deck/base/Sha256.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -9,7 +9,7 @@
 namespace
 {
 std::span<const std::byte> bytes(std::string_view s) { return std::as_bytes(std::span(s.data(), s.size())); }
-std::string hexOf(std::string_view s) { return base::Sha256::hex(base::Sha256::of(bytes(s))); }
+std::string hexOf(std::string_view s) { return deck::base::Sha256::hex(deck::base::Sha256::of(bytes(s))); }
 } // namespace
 
 TEST_CASE("sha256: the standard vectors", "[base]")
@@ -22,7 +22,7 @@ TEST_CASE("sha256: the standard vectors", "[base]")
                 "nopqrstu") == "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1");
     const std::string million(1'000'000, 'a');
     CHECK(hexOf(million) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
-    CHECK(base::Sha256::contentId(bytes("abc")).starts_with("sha256:ba7816bf"));
+    CHECK(deck::base::Sha256::contentId(bytes("abc")).starts_with("sha256:ba7816bf"));
 }
 
 TEST_CASE("sha256: any split into updates gives the one-shot digest", "[base]")
@@ -32,12 +32,12 @@ TEST_CASE("sha256: any split into updates gives the one-shot digest", "[base]")
         data[k] = static_cast<std::byte>(k * 31 + 7);
     for (std::size_t len : {55u, 56u, 63u, 64u, 65u, 119u, 128u, 300u})
     {
-        const auto whole = base::Sha256::of(std::span(data).first(len));
+        const auto whole = deck::base::Sha256::of(std::span(data).first(len));
         for (std::size_t cut : {0u, 1u, 13u, 63u, 64u})
         {
             if (cut > len)
                 continue;
-            base::Sha256 s;
+            deck::base::Sha256 s;
             s.update(std::span(data).first(cut));
             s.update(std::span(data).subspan(cut, len - cut));
             INFO(len << " / " << cut);

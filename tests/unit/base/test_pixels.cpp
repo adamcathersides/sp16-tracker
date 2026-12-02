@@ -1,7 +1,7 @@
 // The soft rasteriser's pixel kernels (base/simd/Pixels.h): the vector versions (NEON on the unit, SSE2 on x86-64) are
 // bit-exact with the scalar references. Exhaustive over coverage × alpha, random destinations, every length 0…37.
 // scripts/armel-check.sh runs this on the unit's ABI (NEON). Ported from v1 tests/unit/render/test_blend.cpp.
-#include "base/simd/Pixels.h"
+#include "deck/base/simd/Pixels.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -37,13 +37,13 @@ TEST_CASE("pixels: the vector kernels match the scalar references bit for bit", 
                 c = static_cast<std::uint8_t>(trial % 4 == 0 ? (rng() % 3 == 0 ? rng() : 0) : rng());
             a = start;
             b = start;
-            base::simd::blendSpanScalar(a.data() + 1, n, rgb, a256);
-            base::simd::blendSpan(b.data() + 1, n, rgb, a256);
+            deck::base::simd::blendSpanScalar(a.data() + 1, n, rgb, a256);
+            deck::base::simd::blendSpan(b.data() + 1, n, rgb, a256);
             REQUIRE(a == b);
             a = start;
             b = start;
-            base::simd::maskBlitScalar(a.data() + 3, cov.data() + 5, n, rgb, alpha);
-            base::simd::maskBlit(b.data() + 3, cov.data() + 5, n, rgb, alpha);
+            deck::base::simd::maskBlitScalar(a.data() + 3, cov.data() + 5, n, rgb, alpha);
+            deck::base::simd::maskBlit(b.data() + 3, cov.data() + 5, n, rgb, alpha);
             REQUIRE(a == b);
         }
     // Exhaustive: every coverage at every alpha, 256 pixels per row.
@@ -55,8 +55,8 @@ TEST_CASE("pixels: the vector kernels match the scalar references bit for bit", 
     {
         for (int i = 0; i < 256; ++i)
             x[static_cast<std::size_t>(i)] = y[static_cast<std::size_t>(i)] = (rng() & 0x00FFFFFFu);
-        base::simd::maskBlitScalar(x.data(), all.data(), 256, 0x123456u, alpha);
-        base::simd::maskBlit(y.data(), all.data(), 256, 0x123456u, alpha);
+        deck::base::simd::maskBlitScalar(x.data(), all.data(), 256, 0x123456u, alpha);
+        deck::base::simd::maskBlit(y.data(), all.data(), 256, 0x123456u, alpha);
         REQUIRE(x == y);
     }
 }
@@ -65,12 +65,12 @@ TEST_CASE("pixels: kernels hit the end points exactly", "[simd][pixels]")
 {
     std::uint32_t px[5] = {0x112233u, 0x112233u, 0x112233u, 0x112233u, 0x112233u};
     const std::uint8_t cov[5] = {0, 255, 255, 128, 1};
-    base::simd::maskBlit(px, cov, 5, 0xAABBCCu, 255);
+    deck::base::simd::maskBlit(px, cov, 5, 0xAABBCCu, 255);
     CHECK(px[0] == 0x112233u); // no coverage: untouched
     CHECK(px[1] == 0xAABBCCu); // full coverage, opaque: the colour
     CHECK(px[2] == 0xAABBCCu);
     CHECK(px[3] != 0x112233u);
     std::uint32_t span[3] = {0, 0, 0};
-    base::simd::blendSpan(span, 3, 0xFFFFFFu, 128);
+    deck::base::simd::blendSpan(span, 3, 0xFFFFFFu, 128);
     CHECK(span[0] == 0x7F7F7Fu);
 }

@@ -1,15 +1,15 @@
 // The sound card listing and USB stream parsing (platform/shared/linux/audio/AlsaCards.h) and the PCM sample formats
 // (platform/shared/audio/PcmFormat.h; S24_LE ≠ S32_LE). Ported from v1 tests/unit/platform/test_usb_audio_cards.
-#include "platform/shared/audio/PcmFormat.h"
-#include "platform/shared/linux/audio/AlsaCards.h"
+#include "platforms/shared/audio/PcmFormat.h"
+#include "platforms/shared/linux/audio/AlsaCards.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <cstdint>
 #include <string>
 
-using namespace platform::shared;
-using namespace platform::shared::linux_alsa;
+using namespace deck::platform::shared;
+using namespace deck::platform::shared::linux_alsa;
 
 namespace
 {
@@ -128,7 +128,7 @@ TEST_CASE("alsa cards: rate layouts follow the altsettings per rate")
     CHECK(fuse[4].outputChannels == 10);
     CHECK(fuse[5].outputChannels == 10);
     CHECK(fuse[0].inputChannels == 0);
-    CHECK(fuse[0].formats == std::vector<hal::SampleFormat> {hal::SampleFormat::S24_3LE});
+    CHECK(fuse[0].formats == std::vector<deck::hal::SampleFormat> {deck::hal::SampleFormat::S24_3LE});
 
     const auto codec = rateLayouts(parseUsbStream(kCodecStream), kCandidateRates);
     REQUIRE(codec.size() == 2); // 44.1 kHz (capture only) and 48 kHz

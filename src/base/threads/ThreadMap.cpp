@@ -1,10 +1,10 @@
-#include "base/threads/ThreadMap.h"
+#include "deck/base/threads/ThreadMap.h"
 
 #include <algorithm>
 #include <charconv>
 #include <vector>
 
-namespace base::threads
+namespace deck::base::threads
 {
 namespace
 {
@@ -177,4 +177,4 @@ ThreadMap desktopThreadMap()
     m.inheritAppRoles();
     return m;
 }
-} // namespace base::threads
+} // namespace deck::base::threads
