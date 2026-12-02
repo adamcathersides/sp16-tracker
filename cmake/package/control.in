@@ -1,0 +1,11 @@
+Package: @DECK_PKG_PROGRAM@
+Version: @DECK_PKG_VERSION@
+Architecture: @DECK_PKG_ARCH@
+Maintainer: @DECK_PKG_MAINTAINER@
+Section: sound
+Priority: optional
+Depends: libasound2, libdrm2
+Recommends: libgbm1, libegl1, libgles2
+Description: @DECK_PKG_NAME@
+ @DECK_PKG_NAME@ (@DECK_PKG_ID@), built on deck for the Raspberry Pi 5. The systemd unit
+ @DECK_PKG_PROGRAM@.service starts it full screen at boot once enabled.

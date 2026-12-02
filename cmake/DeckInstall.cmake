@@ -17,6 +17,7 @@ install(FILES ${DECK_GENERATED_DIR}/deck/Config.h DESTINATION ${CMAKE_INSTALL_IN
 install(DIRECTORY ${deck_SOURCE_DIR}/platforms DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/deck/internal
         FILES_MATCHING PATTERN "*.h")
 install(FILES ${deck_SOURCE_DIR}/cmake/DeckApp.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/deck)
+install(DIRECTORY ${deck_SOURCE_DIR}/cmake/package DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/deck)
 install(FILES ${deck_SOURCE_DIR}/tools/gen_app_info.py DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/tools)
 
 install(EXPORT deckTargets NAMESPACE deck:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/deck)

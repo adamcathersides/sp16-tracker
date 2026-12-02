@@ -18,6 +18,14 @@
 - Shared extras both apps carried: `deck::render` (the GUI's drawing; text sizes set by the app, an embedded atlas
   registered with `GlyphAtlas::setEmbedded()`), `deck::midi` (`Parser`, `DinBudget`), `deck::bootmenu`
   (`StandbyHandoff`), and `deck::sp16::StripInput` (the touch strip as control events) in the board.
+- `deck::runtime`: `DECK_MAIN`, the settings both apps merged the same way (command line, the boot menu's
+  `<PREFIX>_<KEY>` environment, a settings file), and freesp16's frame loop (`runtime::Loop`).
+- `deck_add_app()` / `deck_package_app()`: the executable plus what each platform ships (SP-16 note and deliverable,
+  Linux AppDir / AppImage, Pi 5 .deb with a systemd kiosk unit); `scripts/consumer-check.sh` builds the example
+  through FetchContent and through `find_package()`.
+- `deck::platform_headless` in every build, and a named factory per backend (`deck::platform::<p>::create()`).
+- `hal::BoardProfile::screenWidth/screenHeight` (the board's logical screen, no more 800 x 480 in the platforms) and
+  `hal::Panel::setPadCurve()` (PAD THRESHOLD / SENSITIVITY in the SP-16 panel's decoder).
 - `platforms/pi5/io` is built only where `<linux/gpio.h>` exists (not with the SP-16 toolchain's kernel headers).
 
 ### Porting notes (from freesp16's layers)

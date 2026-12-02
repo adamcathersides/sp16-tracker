@@ -1,23 +1,37 @@
-// The smallest complete deck app: it names itself, creates the platform this build is for, describes the board, plays
-// deck's test tone on the default audio device for a few seconds and echoes the controls that arrive meanwhile.
+// The smallest complete deck app: it names itself, reads its settings (command line, then the boot menu's
+// environment), creates the platform this build is for, plays deck's test tone on the default audio device and runs
+// deck's frame loop for a few seconds, echoing the controls that arrive meanwhile.
 //
-//   minimal [seconds] [key=value …]      settings go to the platform (audio_device=null, display=offscreen …)
+//   minimal [--seconds=<s>] [--<key>=<value> …]     the other settings go to the platform (audio_device=null,
+//                                                   display=offscreen …); MINIMAL_<KEY>=<value> in the environment too
 #include "deck/boards/sp16/Controls.h"
 #include "deck/hal/Platform.h"
 #include "deck/hal/TestTone.h"
+#include "deck/os/Signals.h"
+#include "deck/runtime/Loop.h"
+#include "deck/runtime/Main.h"
+#include "deck/runtime/Settings.h"
 
 #include <cstdio>
-#include <cstdlib>
+#include <span>
 #include <string>
 
-int main(int argc, char** argv)
+namespace
 {
-    namespace hal = deck::hal;
-    const double seconds = argc > 1 ? std::atof(argv[1]) : 2.0;
-    hal::PlatformSettings settings;
-    for (int i = 2; i < argc; ++i)
-        if (const std::string kv = argv[i]; kv.find('=') != std::string::npos)
-            settings[kv.substr(0, kv.find('='))] = kv.substr(kv.find('=') + 1);
+namespace hal = deck::hal;
+namespace runtime = deck::runtime;
+
+int run(std::span<const char* const> args)
+{
+    auto parsed = runtime::parseCommandLine(args);
+    if (! parsed)
+    {
+        std::fprintf(stderr, "minimal: %s: %s\n", parsed.error().message.c_str(), parsed.error().detail.c_str());
+        return 2;
+    }
+    auto settings = std::move(parsed.value());
+    runtime::mergeAppEnvironment("minimal", settings);
+    deck::base::os::TerminationRequests termination; // before any thread: Ctrl+C ends the loop
 
     auto created = hal::createPlatform({"minimal", "deck minimal"}, settings);
     if (! created)
@@ -30,9 +44,7 @@ int main(int argc, char** argv)
                 std::string(platform.board().name).c_str(), std::string(platform.board().id).c_str());
 
     hal::AudioRequest request;
-    request.id = settings.contains("audio_device") ? settings.at("audio_device")
-                 : platform.id() == "headless"      ? "null"
-                                                    : "default";
+    request.id = runtime::get(settings, "audio_device", platform.id() == "headless" ? "null" : "default");
     auto device = platform.audio().open(request);
     if (! device)
     {
@@ -45,22 +57,23 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "audio did not start: %s\n", started.error().message.c_str());
         return 1;
     }
-    hal::Panel* panel = platform.panel();
-    if (panel != nullptr)
+    if (auto* panel = platform.panel())
         (void) panel->start(nullptr);
 
-    const auto end = platform.clock().monotonicNs() + static_cast<std::int64_t>(seconds * 1e9);
-    while (platform.clock().monotonicNs() < end && platform.pumpEvents())
-    {
-        hal::ControlEvent e;
-        while (panel != nullptr && panel->pop(e))
-            std::printf("%s %s %d\n", std::string(hal::kindName(e.kind)).c_str(),
-                        std::string(deck::sp16::nameOf(e.control)).c_str(), e.value);
-        platform.clock().sleepUntilNs(platform.clock().monotonicNs() + 10'000'000);
-    }
-    if (panel != nullptr)
+    runtime::Loop loop(platform, {.runSeconds = runtime::getNumber(settings, "seconds", 2.0)}, &termination);
+    loop.setControlHook([](const hal::ControlEvent& e) {
+        std::printf("%s %s %d\n", std::string(hal::kindName(e.kind)).c_str(),
+                    std::string(deck::sp16::nameOf(e.control)).c_str(), e.value);
+    });
+    const auto result = loop.run();
+
+    if (auto* panel = platform.panel())
         panel->stop();
     device.value()->stop();
-    std::printf("played %llu periods\n", static_cast<unsigned long long>(tone.periods()));
+    std::printf("%llu frames, played %llu periods\n", static_cast<unsigned long long>(result.frames),
+                static_cast<unsigned long long>(tone.periods()));
     return 0;
 }
+} // namespace
+
+DECK_MAIN(run)

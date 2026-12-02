@@ -29,21 +29,35 @@ FetchContent_Declare(deck
     FIND_PACKAGE_ARGS 0.1 CONFIG)   # an installed deck wins over the download
 FetchContent_MakeAvailable(deck)
 
-add_executable(my_app src/Main.cpp)
-target_link_libraries(my_app PRIVATE deck::platform deck::board)
-deck_app_info(my_app NAME "My App" VERSION 1.0.0 ID org.example.myapp ICON resources/icon.png)  # SP-16 boot menu
-deck_deliverable(my_app)   # deliverables/<build>/my_app, stripped in Release
+deck_add_app(my_app NAME "My App" VERSION 1.0.0 ID org.example.myapp ICON resources/icon.png
+             SOURCES src/Main.cpp)   # links deck::platform, deck::board, deck::runtime
 ```
+
+`deck_add_app()` also makes what the platform ships: on the SP-16 the boot menu's app-info note and
+`deliverables/<build>/my_app` (stripped in Release); on `linux` a `my_app_appdir` target (an AppDir, and an AppImage
+when `appimagetool` is installed); on `pi5` a `my_app_deb` target (a .deb with a systemd unit that starts the app full
+screen at boot once enabled). An existing executable gets the same with `deck_package_app()`.
 
 Work on deck and an app together with `-DFETCHCONTENT_SOURCE_DIR_DECK=/path/to/deck`.
 
 ```cpp
 #include "deck/hal/Platform.h"
+#include "deck/runtime/Main.h"
+#include "deck/runtime/Settings.h"
 
-auto platform = deck::hal::createPlatform({"my_app", "My App"}, settings); // names folders, window, MIDI clients
+int run(std::span<const char* const> args)
+{
+    auto settings = deck::runtime::parseCommandLine(args).value();      // then the boot menu's MY_APP_<KEY> variables
+    deck::runtime::mergeAppEnvironment("my_app", settings);
+    auto platform = deck::hal::createPlatform({"my_app", "My App"}, settings); // names folders, window, MIDI clients
+    …                                                                     // deck::runtime::Loop runs the frames
+}
+DECK_MAIN(run)
 ```
 
-[`examples/minimal`](examples/minimal/Main.cpp) is a complete app: platform, board, test tone, controls.
+[`examples/minimal`](examples/minimal/Main.cpp) is a complete app: settings, platform, board, test tone, the frame
+loop. `scripts/consumer-check.sh [platform]` builds it as an app would, through FetchContent and through
+`find_package()` of an installed deck.
 
 ## Layout
 
@@ -56,12 +70,14 @@ auto platform = deck::hal::createPlatform({"my_app", "My App"}, settings); // na
 | `include/deck/render`, `src/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
 | `include/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
 | `include/deck/bootmenu`, `src/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |
+| `include/deck/runtime`, `src/runtime` | `deck::runtime` | `DECK_MAIN`, settings (command line, the boot menu's environment, a file), the frame loop |
 | `platforms/<platform>` | `deck::platform` | the selected backend; `platforms/shared` holds what several backends use |
+| `platforms/headless` | `deck::platform_headless` | built in every configuration: tests create it next to the real platform |
 | `toolchains/sp16` | | the armel cross toolchain (Docker image), `sp16-armel.cmake`, the glibc check |
-| `cmake/DeckApp.cmake` | | `deck_app_info()`, `deck_deliverable()` |
+| `cmake/DeckApp.cmake`, `cmake/package` | | `deck_add_app()`, `deck_package_app()`, `deck_app_info()`, `deck_deliverable()` |
 
 Namespaces follow: `deck::base` (with `deck::base::os`), `deck::hal`, `deck::sp16`, `deck::render`, `deck::midi`,
-`deck::bootmenu`, `deck::platform::…`. Macros and options start with `DECK_`; `deck/Config.h` (generated) holds
+`deck::bootmenu`, `deck::runtime`, `deck::platform::…`. Macros and options start with `DECK_`; `deck/Config.h` (generated) holds
 `DECK_PLATFORM_*`, `DECK_OS_*`, `DECK_RT_CHECKS`.
 
 ## Build and test deck itself

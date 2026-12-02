@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@DECK_PKG_NAME@
+Exec=@DECK_PKG_PROGRAM@
+Icon=@DECK_PKG_ID@
+Categories=AudioVideo;Audio;Music;
+Terminal=false
+X-AppImage-Version=@DECK_PKG_VERSION@
