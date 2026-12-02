@@ -3,10 +3,10 @@
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
 #include "deck/base/Log.h"
+#include "deck/hal/Audio.h"
 #include "deck/os/Time.h"
 #include "edit/CommandBus.h"
 #include "engine/Topology.h"
-#include "deck/hal/Audio.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
 

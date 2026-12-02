@@ -7,10 +7,10 @@
 
 #include "deck/base/simd/F32x4.h"
 
-#include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
-#include "fx/FxShell.h"
 #include "dsp/Vec.h"
+#include "fx/EffectRegistryOrder.h"
+#include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 #include <cmath>
 #include <cstring>

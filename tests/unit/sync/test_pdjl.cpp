@@ -1,9 +1,9 @@
 // sync/ProDjLink (plan §9.3, A p.71–73): packet parsing on synthetic fixtures built from the documented layout
 // (sync/PdjlPackets.h; no captured device data), master selection, the beat grid, the listener over UDP loopback and
 // the engine following the published grid.
+#include "deck/base/threads/ThreadMap.h"
 #include "deck/os/Socket.h"
 #include "deck/os/Time.h"
-#include "deck/base/threads/ThreadMap.h"
 #include "sync/ProDjLink.h"
 #include "unit/midi/MidiRig.h"
 

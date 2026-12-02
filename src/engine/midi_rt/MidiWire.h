@@ -13,9 +13,9 @@
 // carries messages of one to three bytes only.
 #pragma once
 
-#include "deck/os/Event.h"
 #include "deck/base/rt/SeqLock.h"
 #include "deck/base/rt/SpscQueue.h"
+#include "deck/os/Event.h"
 
 #include <array>
 #include <atomic>

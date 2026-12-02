@@ -30,9 +30,9 @@
 // case (M + 6CH, nothing assigned: OUT 1-2 is the master pointer, no copy).
 #pragma once
 
+#include "engine/BlockBuffers.h"
 #include "engine/Topology.h"
 #include "engine/mix/RouterKernels.h"
-#include "engine/BlockBuffers.h"
 
 #include <array>
 #include <cstdint>

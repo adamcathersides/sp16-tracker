@@ -6,10 +6,10 @@
 // (⊘ for NONE), LfoThumb (two cycles), KeyboardThumb, MidiPortThumb. Connectors: 16 × 2 border-strong at y kY + 87.
 #pragma once
 
-#include "gui/widgets/EnvelopeEditor.h"
-#include "gui/widgets/WaveformEditor.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Widget.h"
+#include "gui/widgets/EnvelopeEditor.h"
+#include "gui/widgets/WaveformEditor.h"
 
 #include <cstdint>
 #include <string_view>

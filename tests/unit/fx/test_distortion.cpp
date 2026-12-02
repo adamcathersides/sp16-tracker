@@ -3,10 +3,10 @@
 // (FX-1022/1023) and the knob set. The bit-exact comparison with distortion.py is tests/golden/distortion.
 #include "unit/fx/ColorTestUtil.h"
 
-#include "unit/fx/KnobRows.h"
-#include "fx/Knobs.h"
 #include "fx/EffectRegistry.h"
+#include "fx/Knobs.h"
 #include "fx/effects/Distortion.h"
+#include "unit/fx/KnobRows.h"
 
 #include <catch_amalgamated.hpp>
 

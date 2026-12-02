@@ -2,9 +2,9 @@
 
 #include "gui/widgets/EffectIcon.h"
 
+#include "gui/theme/Arc.h"
 #include "gui/theme/Draw.h"
 #include "gui/theme/Glyphs.h"
-#include "gui/theme/Arc.h"
 
 #include <algorithm>
 #include <cmath>

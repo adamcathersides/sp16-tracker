@@ -3,10 +3,10 @@
 // (descriptor, knob set, defaults FX-961). The bit-exact comparison with lofi.py is the golden set tests/golden/lofi.
 #include "unit/fx/ColorTestUtil.h"
 
-#include "unit/fx/KnobRows.h"
-#include "fx/Knobs.h"
 #include "fx/EffectRegistry.h"
+#include "fx/Knobs.h"
 #include "fx/effects/LoFi.h"
+#include "unit/fx/KnobRows.h"
 
 #include <catch_amalgamated.hpp>
 

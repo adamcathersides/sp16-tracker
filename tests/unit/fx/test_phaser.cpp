@@ -3,11 +3,11 @@
 // flag, the corners, the ramps, the notch positions, the lifecycle, the maths switch and the registration.
 #include "unit/fx/ModTestUtil.h"
 
-#include "unit/fx/KnobRows.h"
+#include "dsp/kernels/phaser_tanf.h"
 #include "fx/EffectRegistryOrder.h"
 #include "fx/FxShell.h"
-#include "dsp/kernels/phaser_tanf.h"
 #include "fx/effects/Phaser.h"
+#include "unit/fx/KnobRows.h"
 
 #include <catch_amalgamated.hpp>
 #include <catch_amalgamated.hpp>

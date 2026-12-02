@@ -5,9 +5,9 @@
 #pragma once
 
 #include "engine/Block.h"
+#include "engine/BlockContext.h"
 #include "engine/mod/AmpEnvelopeBank.h"
 #include "engine/notes/NoteRouter.h"
-#include "engine/BlockContext.h"
 #include "engine/sources/InstrumentSource.h"
 #include "engine/sources/SampleInstrument.h"
 #include "engine/sources/ThruSource.h"

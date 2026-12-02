@@ -40,9 +40,9 @@
 // everything else on the audio thread (noexcept).
 #pragma once
 
+#include "dsp/Ramps.h"
 #include "fx/EffectBase.h"
 #include "fx/FxShell.h"
-#include "dsp/Ramps.h"
 
 #include <array>
 #include <atomic>

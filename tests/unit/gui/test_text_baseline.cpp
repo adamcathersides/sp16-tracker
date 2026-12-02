@@ -1,9 +1,9 @@
 // Text placement (DrawList.h, the mockups' dominant-baseline="middle"): a text command's y is the centre of the
 // x-height — the alphabetic baseline sits half the x-height below it. Checked on the pixels of the soft backend for
 // every style: the ink of "x" is centred on y within a pixel. Ported from v1 tests/unit/render/test_text_baseline.cpp.
-#include "unit/gui/RenderFixtures.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
+#include "unit/gui/RenderFixtures.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -1,8 +1,8 @@
 #include "midi/PortManager.h"
 
+#include "deck/base/threads/Spawn.h"
 #include "deck/os/Poller.h"
 #include "deck/os/Time.h"
-#include "deck/base/threads/Spawn.h"
 
 #include <string>
 

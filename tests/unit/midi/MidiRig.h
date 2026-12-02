@@ -2,9 +2,9 @@
 // queues are drained into a list, and a fake hal::MidiPort that records what a writer sends.
 #pragma once
 
+#include "deck/hal/Midi.h"
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
-#include "deck/hal/Midi.h"
 
 #include <cstdint>
 #include <memory>

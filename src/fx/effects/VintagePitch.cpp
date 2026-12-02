@@ -5,10 +5,10 @@
 #include "core/Limits.h"
 #include "fx/effects/VintagePitch.h"
 
-#include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
-#include "fx/FxShell.h"
 #include "dsp/kernels/delay_kernels.h"
+#include "fx/EffectRegistryOrder.h"
+#include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 #include <algorithm>
 #include <cmath>

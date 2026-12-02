@@ -15,19 +15,19 @@
 #include "app/Settings.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripLive.h"
-#include "deck/hal/TestTone.h"
 #include "app/UtilitySync.h"
 #include "audio/bridge/MasterRateConverter.h"
 #include "deck/base/Log.h"
+#include "deck/base/simd/F32x4.h"
+#include "deck/boards/sp16/Board.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/TestTone.h"
 #include "deck/os/Cpu.h"
 #include "deck/os/Os.h"
 #include "deck/os/Process.h"
 #include "deck/os/Signals.h"
 #include "deck/os/Thread.h"
 #include "deck/os/Time.h"
-#include "deck/base/simd/F32x4.h"
-#include "deck/boards/sp16/Board.h"
-#include "deck/boards/sp16/Controls.h"
 
 #include <charconv>
 #include <cmath>

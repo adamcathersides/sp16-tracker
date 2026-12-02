@@ -6,8 +6,8 @@
 // (128 = INFINITY), the flags 0 / 1, the curves 0 LINEAR / 1 CURVE.
 #pragma once
 
-#include "model/EnvTime.h"
 #include "model/Enums.h"
+#include "model/EnvTime.h"
 #include "params/Params.h"
 
 #include <cstdint>

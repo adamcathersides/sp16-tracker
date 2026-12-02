@@ -1,7 +1,7 @@
 // Container + tree codec (FMT-043; research docs/project-format.md "Container", "JUCE binary ValueTree encoding").
+#include "InteropFixtures.h"
 #include "services/interop/sp16/StepMatrix.h"
 #include "services/interop/sp16/ValueTreeCodec.h"
-#include "InteropFixtures.h"
 
 #include <catch_amalgamated.hpp>
 

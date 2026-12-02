@@ -28,8 +28,8 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "fx/EffectBase.h"
 #include "dsp/kernels/filter_blocks.h"
+#include "fx/EffectBase.h"
 
 #include <cstdint>
 

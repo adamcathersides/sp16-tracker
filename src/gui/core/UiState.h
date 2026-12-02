@@ -5,8 +5,8 @@
 // allocates.
 #pragma once
 
-#include "deck/base/Compiler.h"
 #include "core/Limits.h"
+#include "deck/base/Compiler.h"
 
 #include <array>
 #include <cstdarg>

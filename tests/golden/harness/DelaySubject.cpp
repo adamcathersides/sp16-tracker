@@ -10,9 +10,9 @@
 // tempo is ProcessContext::bpm (the processors' parameter-7 feed, F017), as given (the processor clamps to 1…999).
 #include "Subject.h"
 
-#include "fx/Knobs.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxShell.h"
+#include "fx/Knobs.h"
 
 #include <cstdlib>
 #include <cstring>

@@ -2,11 +2,11 @@
 // boost forms (FX-421/422: a cut is narrower than a boost), the shelf/peak limits (FX-423), glide step counts against the
 // research model peq.py, the type swap's output gain (FX-426), the quirk profile (quirk_eq2: FX-480 start-up dip,
 // FX-056 trap). The goldens are tests/golden/eq2{,_48k}.
-#include "deck/os/Fpu.h"
 #include "deck/base/rt/RealtimeContract.h"
+#include "deck/os/Fpu.h"
+#include "dsp/kernels/filter_fdlibm.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxShell.h"
-#include "dsp/kernels/filter_fdlibm.h"
 #include "fx/effects/ParametricEq.h"
 
 #include <catch_amalgamated.hpp>

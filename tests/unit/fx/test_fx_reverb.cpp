@@ -5,8 +5,8 @@
 #include "unit/fx/FxTestUtil.h"
 
 #include "deck/base/rt/RealtimeContract.h"
-#include "fx/FxShell.h"
 #include "dsp/Filters.h"
+#include "fx/FxShell.h"
 #include "fx/effects/Reverb.h"
 
 #include <catch_amalgamated.hpp>

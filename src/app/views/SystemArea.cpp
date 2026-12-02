@@ -21,6 +21,7 @@
 #include "app/views/Areas.h"
 #include "app/views/system/SystemViews.h"
 #include "deck/base/Log.h"
+#include "deck/hal/Platform.h"
 #include "deck/os/Time.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
@@ -28,7 +29,6 @@
 #include "gui/screens/touchcal/TouchCalibrationView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
-#include "deck/hal/Platform.h"
 #include "model/Project.h"
 #include "params/Params.h"
 

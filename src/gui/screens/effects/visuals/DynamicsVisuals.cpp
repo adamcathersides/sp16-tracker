@@ -7,8 +7,8 @@
 //   duckEnvelope (DUCKER): SOURCE TRIGGER caption + 40 × 40 chip of the source track at (100, 384) whose frame flashes
 //     on every source trigger; graph x 248–1232 with the gain-reduction axis 0 / 50 / 100, the duck shape (ATTACK,
 //     CURVE, RELEASE, CURVE, DEPTH) 2 lpx in the slot ink and a `playhead` dot riding the live envelope.
-#include "gui/screens/effects/visuals/VisualDraw.h"
 #include "gui/core/UiState.h"
+#include "gui/screens/effects/visuals/VisualDraw.h"
 
 #include <array>
 #include <memory>

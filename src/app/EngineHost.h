@@ -8,12 +8,12 @@
 // on the device's audio thread; postNote from any thread.
 #pragma once
 
+#include "deck/hal/Audio.h"
+#include "deck/hal/Input.h"
 #include "domain/EngineSync.h"
 #include "domain/PadTriggers.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
-#include "deck/hal/Audio.h"
-#include "deck/hal/Input.h"
 
 #include <algorithm>
 #include <array>

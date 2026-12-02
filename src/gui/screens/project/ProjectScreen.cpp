@@ -18,17 +18,17 @@
 // The lifecycle calls go through ProjectSource (ProjectSource.h), which the app hands over in the "project" view; the
 // snapshot tests have none (the unavailable source: the untitled project, empty lists).
 #include "deck/boards/sp16/Controls.h"
-#include "gui/screens/project/ProjectSource.h"
 #include "gui/core/Layout.h"
-#include "gui/core/Touch.h"
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
+#include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
+#include "gui/screens/Screens.h"
+#include "gui/screens/project/ProjectSource.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
 #include "gui/widgets/ListRow.h"
 #include "gui/widgets/Progress.h"
-#include "gui/screens/Screens.h"
 
 #include <algorithm>
 #include <array>

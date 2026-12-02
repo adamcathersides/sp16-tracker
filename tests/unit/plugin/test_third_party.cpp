@@ -8,9 +8,9 @@
 #include "plugin/scan/Probe.h"
 #include "plugin/scan/Scanner.h"
 
+#include "deck/base/rt/RealtimeContract.h"
 #include "deck/os/Paths.h"
 #include "deck/os/Process.h"
-#include "deck/base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -3,10 +3,10 @@
 // differences of the Sixteen profile (one per quirk flag), the delay-dependent gain, the lifecycle and the registration.
 #include "unit/fx/ModTestUtil.h"
 
-#include "unit/fx/KnobRows.h"
 #include "fx/EffectRegistryOrder.h"
 #include "fx/FxShell.h"
 #include "fx/effects/Flanger.h"
+#include "unit/fx/KnobRows.h"
 
 #include <catch_amalgamated.hpp>
 #include <catch_amalgamated.hpp>

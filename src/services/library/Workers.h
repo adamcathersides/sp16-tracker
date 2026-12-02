@@ -10,9 +10,9 @@
 // No real-time thread touches this class (it locks).
 #pragma once
 
+#include "deck/base/threads/ThreadMap.h"
 #include "deck/os/Event.h"
 #include "deck/os/Thread.h"
-#include "deck/base/threads/ThreadMap.h"
 
 #include <condition_variable>
 #include <cstddef>

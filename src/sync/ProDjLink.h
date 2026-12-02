@@ -14,11 +14,11 @@
 #pragma once
 
 #include "deck/base/Result.h"
+#include "deck/base/threads/Role.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "deck/os/Event.h"
 #include "deck/os/Socket.h"
 #include "deck/os/Thread.h"
-#include "deck/base/threads/Role.h"
-#include "deck/base/threads/ThreadMap.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "sync/PdjlPackets.h"
 

@@ -1,8 +1,8 @@
 // Lamp rules (ported from v1 io/controllers/LampRules.cpp). See LampRules.h.
 #include "surface/LampRules.h"
 
-#include "deck/boards/sp16/Controls.h"
 #include "core/Limits.h"
+#include "deck/boards/sp16/Controls.h"
 #include "deck/hal/Input.h"
 
 #include <algorithm>

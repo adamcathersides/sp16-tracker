@@ -17,8 +17,8 @@
 // No allocation after construction; one writer per port, used by its thread only (push from the same thread).
 #pragma once
 
-#include "engine/midi_rt/MidiWire.h"
 #include "deck/hal/Midi.h"
+#include "engine/midi_rt/MidiWire.h"
 #include "midi/DinBudget.h"
 
 #include <array>

@@ -4,9 +4,9 @@
 // colour, size and duration comes from the theme tokens (UID-050).
 #pragma once
 
+#include "deck/hal/Controls.h"
 #include "gui/render/DrawList.h"
 #include "gui/theme/Theme.h"
-#include "deck/hal/Controls.h"
 
 #include <functional>
 #include <initializer_list>

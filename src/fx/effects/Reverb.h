@@ -34,8 +34,8 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "fx/EffectBase.h"
 #include "dsp/kernels/reverb_kernels.h"
+#include "fx/EffectBase.h"
 
 #include <cstddef>
 #include <cstdint>

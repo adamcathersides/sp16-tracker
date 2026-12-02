@@ -6,8 +6,8 @@
 #pragma once
 
 #include "deck/boards/sp16/Controls.h"
-#include "domain/Performer.h"
 #include "deck/hal/Controls.h"
+#include "domain/Performer.h"
 
 #include <cstdint>
 #include <string_view>

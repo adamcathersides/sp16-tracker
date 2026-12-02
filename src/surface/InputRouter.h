@@ -23,8 +23,8 @@
 #pragma once
 
 #include "deck/base/Compiler.h"
-#include "domain/Performer.h"
 #include "deck/hal/Controls.h"
+#include "domain/Performer.h"
 #include "surface/Encoders.h"
 #include "surface/KeyChords.h"
 #include "surface/LampRules.h"

@@ -6,8 +6,8 @@
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
-#include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/sampling/SamplingView.h"
+#include "gui/screens/utility/SettingsList.h"
 #include "model/InputCodes.h"
 
 #include "gui/core/Layout.h"

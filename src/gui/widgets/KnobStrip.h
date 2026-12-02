@@ -5,8 +5,8 @@
 // column n = encoder n; 1 lpx border-strong separators between column groups (y 676–764). Never hidden.
 #pragma once
 
-#include "gui/widgets/ParamColumn.h"
 #include "gui/core/Widget.h"
+#include "gui/widgets/ParamColumn.h"
 
 #include <array>
 #include <cstdint>

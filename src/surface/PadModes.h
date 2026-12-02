@@ -18,8 +18,8 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "domain/Performer.h"
 #include "deck/hal/Controls.h"
+#include "domain/Performer.h"
 
 #include <array>
 

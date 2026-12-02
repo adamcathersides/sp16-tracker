@@ -6,8 +6,8 @@
 #include "app/UiRouter.h"
 #include "app/views/system/SystemViews.h"
 #include "deck/boards/sp16/Controls.h"
-#include "gui/screens/controllers/ControllersView.h"
 #include "deck/hal/Input.h"
+#include "gui/screens/controllers/ControllersView.h"
 
 #include <algorithm>
 #include <memory>

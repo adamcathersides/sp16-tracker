@@ -16,8 +16,8 @@
 // key, MMC transport, user profile files. Message thread.
 #pragma once
 
-#include "deck/boards/sp16/Controls.h"
 #include "core/Limits.h"
+#include "deck/boards/sp16/Controls.h"
 #include "deck/hal/Controls.h"
 #include "midi/PortManager.h"
 

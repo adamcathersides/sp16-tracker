@@ -44,8 +44,8 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "fx/EffectBase.h"
 #include "dsp/kernels/vpitch_kernels.h"
+#include "fx/EffectBase.h"
 
 #include <cstdint>
 

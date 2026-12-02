@@ -8,8 +8,8 @@
 // padHit / padRelease: [reader thread, real-time safe]; setFeel: [message].
 #pragma once
 
-#include "domain/VelocityCurve.h"
 #include "deck/hal/Input.h"
+#include "domain/VelocityCurve.h"
 
 #include <atomic>
 #include <cstdint>

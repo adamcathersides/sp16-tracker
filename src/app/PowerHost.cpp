@@ -2,9 +2,9 @@
 
 #include "app/SettingsValues.h"
 #include "deck/base/Log.h"
-#include "engine/Engine.h"
 #include "deck/hal/Display.h"
 #include "deck/hal/Platform.h"
+#include "engine/Engine.h"
 
 #include <cmath>
 

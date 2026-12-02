@@ -6,11 +6,11 @@
 
 #include "deck/base/simd/F32x2.h"
 
-#include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
-#include "fx/FxShell.h"
 #include "dsp/kernels/filter_fdlibm.h"
 #include "dsp/kernels/phaser_tanf.h"
+#include "fx/EffectRegistryOrder.h"
+#include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 #include <bit>
 #include <cmath>

@@ -1,7 +1,7 @@
 #include "engine/mix/Metronome.h"
 
-#include "model/MusicTime.h"
 #include "dsp/BlockOps.h"
+#include "model/MusicTime.h"
 
 #include <cmath>
 #include <cstring>

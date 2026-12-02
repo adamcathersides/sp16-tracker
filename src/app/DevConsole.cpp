@@ -1,8 +1,8 @@
 #include "app/DevConsole.h"
 
+#include "deck/base/threads/Spawn.h"
 #include "deck/os/Poller.h"
 #include "deck/os/Process.h"
-#include "deck/base/threads/Spawn.h"
 
 #include <algorithm>
 #include <cstdio>

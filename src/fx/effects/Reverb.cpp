@@ -3,8 +3,8 @@
 #include "fx/effects/Reverb.h"
 
 #include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 #include <cmath>
 

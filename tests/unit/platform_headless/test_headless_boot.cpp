@@ -1,6 +1,6 @@
 #include "app/Loop.h"
-#include "deck/os/Time.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/os/Time.h"
 #include "platforms/headless/HeadlessPlatform.h"
 #include "platforms/shared/display/MemorySurface.h"
 

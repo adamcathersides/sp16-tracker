@@ -18,9 +18,9 @@
 #pragma once
 
 #include "deck/base/Result.h"
+#include "deck/base/threads/Role.h"
 #include "deck/os/Event.h"
 #include "deck/os/Thread.h"
-#include "deck/base/threads/Role.h"
 #include "services/analysis/BeatTracker.h"
 
 #include <atomic>

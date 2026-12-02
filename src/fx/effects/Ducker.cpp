@@ -2,8 +2,8 @@
 // a float32 rounding here (float + − × ÷ of two floats equal the model's double operation rounded once; its double
 // steps — the curve pow and the target sum — are written out in double).
 #include "core/Limits.h"
-#include "fx/effects/Effects.h"
 #include "fx/effects/Ducker.h"
+#include "fx/effects/Effects.h"
 
 #include "dsp/Vec.h"
 #include "dsp/kernels/ducker_tables.h"

@@ -4,9 +4,9 @@
 #include "app/SettingsValues.h"
 #include "deck/base/Log.h"
 #include "deck/boards/sp16/Controls.h"
-#include "gui/core/Shell.h"
 #include "deck/hal/Input.h"
 #include "deck/hal/Platform.h"
+#include "gui/core/Shell.h"
 
 #include <cmath>
 #include <string_view>

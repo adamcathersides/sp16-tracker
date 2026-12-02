@@ -3,8 +3,8 @@
 #pragma once
 
 #include "app/StripInput.h"
-#include "deck/os/Signals.h"
 #include "deck/hal/Platform.h"
+#include "deck/os/Signals.h"
 
 #include <atomic>
 #include <cstdint>

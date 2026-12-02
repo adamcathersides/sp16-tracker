@@ -29,8 +29,8 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "fx/EffectBase.h"
 #include "dsp/kernels/chorus_params.h"
+#include "fx/EffectBase.h"
 #include "fx/effects/Oscillator.h"
 
 #include <cstdint>

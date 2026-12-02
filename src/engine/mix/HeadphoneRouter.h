@@ -29,8 +29,8 @@
 
 #include "engine/Topology.h"
 #include "engine/mix/OutputRouter.h"
-#include "engine/mix/RouterKernels.h"
 #include "engine/mix/Ramps.h"
+#include "engine/mix/RouterKernels.h"
 
 #include <cstdint>
 

@@ -35,8 +35,8 @@
 #include "audio/bridge/MirroredRing.h"
 #include "deck/base/rt/ObjectSwap.h"
 #include "deck/base/rt/SeqLock.h"
-#include "dsp/Asrc.h"
 #include "deck/hal/Audio.h"
+#include "dsp/Asrc.h"
 
 #include <atomic>
 #include <memory>

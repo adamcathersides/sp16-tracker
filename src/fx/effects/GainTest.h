@@ -15,8 +15,8 @@
 // policy {} (gate open, no wet HPF, wet only). No mul-add pattern exists here, so contraction cannot change a result.
 #pragma once
 
-#include "dsp/GainLaw.h"
 #include "core/Limits.h"
+#include "dsp/GainLaw.h"
 #include "fx/EffectBase.h"
 
 namespace fx::effects

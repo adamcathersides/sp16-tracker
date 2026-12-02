@@ -5,11 +5,11 @@
 #include "surface/InputRouter.h"
 #include "surface/LampRules.h"
 
+#include "deck/hal/Input.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "model/Project.h"
 #include "params/Params.h"
-#include "deck/hal/Input.h"
 #include "surface/ShellPort.h"
 
 #include <catch_amalgamated.hpp>

@@ -10,8 +10,8 @@
 
 #include "core/Limits.h"
 #include "model/Enums.h"
-#include "params/Params.h"
 #include "model/PlaybackGrid.h"
+#include "params/Params.h"
 
 #include <cstdint>
 

@@ -1,9 +1,9 @@
 #include "services/store/Autosave.h"
 
 #include "deck/base/Log.h"
+#include "deck/base/threads/Spawn.h"
 #include "deck/os/File.h"
 #include "deck/os/Thread.h"
-#include "deck/base/threads/Spawn.h"
 #include "model/Project.h"
 #include "services/store/Bundle.h"
 #include "services/store/Cbor.h"

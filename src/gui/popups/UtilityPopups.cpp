@@ -17,8 +17,8 @@
 // as the views report them.
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
-#include "gui/screens/controllers/ControllersView.h"
 #include "gui/popups/Popups.h"
+#include "gui/screens/controllers/ControllersView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
 #include "gui/widgets/Button.h"

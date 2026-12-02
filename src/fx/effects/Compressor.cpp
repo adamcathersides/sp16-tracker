@@ -4,11 +4,11 @@
 #include "core/Limits.h"
 #include "fx/effects/Compressor.h"
 
-#include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
-#include "fx/FxShell.h"
 #include "dsp/Vec.h"
 #include "dsp/kernels/compressor_kernels.h"
+#include "fx/EffectRegistryOrder.h"
+#include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 #include <algorithm>
 #include <cmath>

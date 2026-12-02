@@ -3,9 +3,9 @@
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
 #include "deck/base/Log.h"
+#include "deck/hal/Midi.h"
 #include "edit/CommandBus.h"
 #include "engine/midi_rt/MidiStage.h"
-#include "deck/hal/Midi.h"
 #include "model/Project.h"
 
 #include <algorithm>

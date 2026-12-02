@@ -9,8 +9,8 @@
 //   INTEROP_PRIVATE_DIR=/path/to/disk tests_services "[.private]" -s
 #include "deck/base/Sha256.h"
 #include "services/interop/sp16/Exporter.h"
-#include "services/store/JsonDump.h"
 #include "services/interop/sp16/StockDisk.h"
+#include "services/store/JsonDump.h"
 
 #include "InteropCompare.h"
 #include "InteropFixtures.h"

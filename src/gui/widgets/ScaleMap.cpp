@@ -1,7 +1,7 @@
 #include "gui/widgets/ScaleMap.h"
 
-#include "params/Display.h"
 #include "gui/theme/Theme.h"
+#include "params/Display.h"
 
 #include <algorithm>
 #include <cmath>

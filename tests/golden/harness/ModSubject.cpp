@@ -10,10 +10,10 @@
 // knobs start at the descriptor's ParamSpec defaults (the Insert slot's, fx::effectParams), then "init".
 #include "Subject.h"
 
-#include "fx/Knobs.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxProcessor.h"
 #include "fx/FxShell.h"
+#include "fx/Knobs.h"
 
 #include <cstdlib>
 #include <cstring>

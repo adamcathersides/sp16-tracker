@@ -3,8 +3,8 @@
 #include "plugin/clap/Instance.h"
 
 #include "deck/base/Log.h"
-#include "deck/os/Time.h"
 #include "deck/base/rt/RealtimeContract.h"
+#include "deck/os/Time.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/HostImpl.h"
 #include "plugin/clap/ParamsState.h"

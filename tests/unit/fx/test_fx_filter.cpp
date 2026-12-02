@@ -1,8 +1,8 @@
 // Multi-mode filter (spec 02-features/effects/multimode-filter.md): parameter laws and kinds, glide step
 // counts against the research model mmf.py (values computed with the pinned model, same call sequence), the quirk
 // profile (quirk_filter: FX-580 start-up gate, FX-581 change-detection trap). The goldens are tests/golden/filter{,_48k}.
-#include "deck/os/Fpu.h"
 #include "deck/base/rt/RealtimeContract.h"
+#include "deck/os/Fpu.h"
 #include "fx/EffectRegistry.h"
 #include "fx/FxShell.h"
 #include "fx/effects/MultiModeFilter.h"

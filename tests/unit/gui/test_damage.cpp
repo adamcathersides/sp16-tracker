@@ -1,11 +1,11 @@
 // Damage tracking: the tracker merges rects; the frame diff finds exactly the commands that
 // changed (also when commands are inserted or removed); a partial redraw is pixel-identical to a full redraw of the
 // same frame, over random edit sequences. Ported from v1 tests/unit/render/test_damage.cpp (the JUCE backend dropped).
-#include "unit/gui/RenderFixtures.h"
 #include "gui/render/Damage.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/OffscreenRenderer.h"
 #include "gui/render/Renderer.h"
+#include "unit/gui/RenderFixtures.h"
 
 #include <catch_amalgamated.hpp>
 

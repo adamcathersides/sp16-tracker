@@ -4,9 +4,9 @@
 // limiter, the trim, hard mute, locks, meters, silent tracks and the real-time contract.
 #include "unit/engine/MixerTestUtil.h"
 
-#include "dsp/GainLaw.h"
 #include "deck/Config.h"
 #include "deck/base/rt/RealtimeContract.h"
+#include "dsp/GainLaw.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -2,8 +2,8 @@
 #include "fx/effects/None.h"
 
 #include "fx/EffectRegistryOrder.h"
-#include "fx/effects/Effects.h"
 #include "fx/FxShell.h"
+#include "fx/effects/Effects.h"
 
 const fx::EffectDescriptor fx::effects::kNoneEffect{
     .id = "none",

@@ -7,9 +7,9 @@
 #include "snapshot/Fixture.h"
 
 #include "deck/boards/sp16/Controls.h"
+#include "gui/core/Touch.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/utility/UtilityView.h"
-#include "gui/core/Touch.h"
 
 #include <string>
 #include <utility>
