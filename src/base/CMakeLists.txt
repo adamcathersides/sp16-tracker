@@ -7,7 +7,6 @@ endif()
 app_module(base
     SOURCES
         Log.cpp
-        Names.cpp
         Sha256.cpp
         audio/WavWriter.cpp
         rt/RealtimeContract.cpp

@@ -93,12 +93,12 @@ struct Pair
 struct Sink final : hal::TriggerSink
 {
     std::atomic<int> hits {0}, lastVelocity {0};
-    void padHit(base::PadIndex, int velocity, std::int64_t) noexcept override
+    void padHit(int, int velocity, std::int64_t) noexcept override
     {
         lastVelocity = velocity;
         ++hits;
     }
-    void padRelease(base::PadIndex, std::int64_t) noexcept override {}
+    void padRelease(int, std::int64_t) noexcept override {}
 };
 
 template <typename F>

@@ -5,7 +5,6 @@
 #pragma once
 
 #include "base/Result.h"
-#include "base/Types.h"
 #include "hal/Controls.h"
 
 #include <cstdint>
@@ -46,13 +45,14 @@ public:
     virtual std::optional<TouchCalibration> calibration() const { return std::nullopt; }
 };
 
-// Pad hits for the engine, called from an input reader thread. [reader thread, real-time safe]
+// Pad hits for the engine, called from an input reader thread. pad is 0-based (0 .. kPadCount − 1); anything else is
+// not a pad and is ignored. [reader thread, real-time safe]
 class TriggerSink
 {
 public:
     virtual ~TriggerSink() = default;
-    virtual void padHit(base::PadIndex pad, int velocity, std::int64_t timeNs) noexcept = 0;
-    virtual void padRelease(base::PadIndex pad, std::int64_t timeNs) noexcept = 0;
+    virtual void padHit(int pad, int velocity, std::int64_t timeNs) noexcept = 0;
+    virtual void padRelease(int pad, std::int64_t timeNs) noexcept = 0;
 };
 
 struct Rgb

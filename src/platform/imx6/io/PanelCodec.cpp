@@ -106,11 +106,11 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
 
     // Pads first: their hits are the latency-critical part.
     const auto& cal = config_.pads;
-    for (int i = 0; i < base::kPads; ++i)
+    for (int i = 0; i < hal::kPadCount; ++i)
     {
         const auto ui = static_cast<std::size_t>(i);
         const int pressure = be16(f + kPadPressureOffset + 2 * i), contact = be16(f + kPadContactOffset + 2 * i);
-        const auto pad = base::PadIndex {i};
+        const int pad = i;
         if (! padDown_[ui])
         {
             const int velocity = contact >= cal.contactMin ? curve_.velocity(pressure) : 0;

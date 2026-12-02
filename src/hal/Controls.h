@@ -180,6 +180,10 @@ constexpr std::optional<Control> controlFromName(std::string_view name) noexcept
 constexpr Control pad(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Pad1) + n - 1); }
 constexpr Control step(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Step1) + n - 1); }
 constexpr Control knob(int n) noexcept { return static_cast<Control>(static_cast<int>(Control::Knob1) + n - 1); }
+// How many pads and knobs the vocabulary has (from the table, so nothing else spells the number).
+inline constexpr int kPadCount = static_cast<int>(Control::Pad16) - static_cast<int>(Control::Pad1) + 1;
+inline constexpr int kKnobCount = static_cast<int>(Control::Knob6) - static_cast<int>(Control::Knob1) + 1;
+
 constexpr bool isPad(Control c) noexcept { return c >= Control::Pad1 && c <= Control::Pad16; }
 constexpr bool isStep(Control c) noexcept { return c >= Control::Step1 && c <= Control::Step16; }
 constexpr bool isKnob(Control c) noexcept { return c >= Control::Knob1 && c <= Control::Knob6; }

@@ -17,7 +17,6 @@
 // Device-independent: compiled into the host tests.
 #pragma once
 
-#include "base/Limits.h"
 #include "hal/Controls.h"
 
 #include <array>
@@ -128,13 +127,13 @@ struct LampRole
     std::uint8_t channel = 0;
 };
 // pads, steps, mono keys and indicators, strip LEDs, BAR keys, bar position lamps
-constexpr std::size_t kLampCount = base::kPads + base::kPads + 16 + 8 + 4 + 4; // lint-ok: mono lamp count, not pads
+constexpr std::size_t kLampCount = hal::kPadCount + hal::kPadCount + 16 + 8 + 4 + 4; // lint-ok: mono lamp count, not pads
 inline constexpr auto kLamps = [] {
     std::array<LampRole, kLampCount> t {};
     std::size_t k = 0;
-    for (int i = 1; i <= base::kPads; ++i)
+    for (int i = 1; i <= hal::kPadCount; ++i)
         t[k++] = {hal::pad(i), true, static_cast<std::uint8_t>(0x10 + i - 1)};
-    for (int i = 1; i <= base::kPads; ++i)
+    for (int i = 1; i <= hal::kPadCount; ++i)
         t[k++] = {hal::step(i), true, static_cast<std::uint8_t>(i - 1)};
     const LampRole mono[] = {
         {Control::PadModeTrack, false, 0},     {Control::PadModeMute, false, 1},

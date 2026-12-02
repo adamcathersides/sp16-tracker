@@ -108,8 +108,8 @@ private:
     int powerLevel_ = -1;
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
-    std::array<bool, base::kPads> padDown_ {};
-    std::array<std::uint8_t, base::kPads> padPressure_ {};
+    std::array<bool, hal::kPadCount> padDown_ {};
+    std::array<std::uint8_t, hal::kPadCount> padPressure_ {};
     std::array<int, std::size(kAnalog)> analog_ {-1, -1, -1};
 };
 
