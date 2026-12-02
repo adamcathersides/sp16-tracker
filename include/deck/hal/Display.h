@@ -63,9 +63,9 @@ public:
 
 struct DisplayMode
 {
-    Size size;            // physical pixels (the unit: 800 × 480)
+    Size size;            // physical pixels (the unit: its LCD, BoardProfile::screenWidth × screenHeight)
     double refreshHz = 60.0;
-    double scale = 1.0;   // desktop: window size / logical 800 × 480
+    double scale = 1.0;   // desktop: window size / the board's logical screen
 };
 
 class Display

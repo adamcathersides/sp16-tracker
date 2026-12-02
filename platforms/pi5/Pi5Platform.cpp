@@ -63,7 +63,7 @@ std::unique_ptr<KmsDisplay> openDisplay(const hal::PlatformSettings& settings, s
 
 hal::Size screen(const KmsDisplay* d)
 {
-    return d != nullptr ? d->mode().size : hal::Size {800, 480};
+    return d != nullptr ? d->mode().size : hal::Size {kPi5Board.screenWidth, kPi5Board.screenHeight};
 }
 } // namespace
 

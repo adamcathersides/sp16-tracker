@@ -15,7 +15,7 @@ constexpr hal::BoardProfile kBoard {
     "headless", "Headless",
     sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Out34) | sp16::bit(sp16::OutputPort::Out56) |
         sp16::bit(sp16::OutputPort::Out78) | sp16::bit(sp16::OutputPort::Phones),
-    sp16::bit(sp16::InputPort::LineIn), false};
+    sp16::bit(sp16::InputPort::LineIn), false, sp16::kScreenWidth, sp16::kScreenHeight};
 } // namespace
 
 std::vector<hal::AudioDeviceInfo> HeadlessAudioSystem::list() { return shared::softwareDevices(); }
@@ -36,7 +36,7 @@ HeadlessPlatform::HeadlessPlatform(const hal::PlatformSettings& settings)
       tuning_(settings)
 {
     if (shared::setting(settings, "display") == "offscreen")
-        display_ = std::make_unique<shared::MemoryDisplay>();
+        display_ = std::make_unique<shared::MemoryDisplay>(hal::Size {kBoard.screenWidth, kBoard.screenHeight});
 }
 
 std::string HeadlessPlatform::describe() const

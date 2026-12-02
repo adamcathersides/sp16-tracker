@@ -4,6 +4,8 @@
 #include "deck/base/threads/Spawn.h"
 #include "deck/os/Time.h"
 
+#include <algorithm>
+
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
@@ -92,6 +94,13 @@ void PanelLink::hardMute(bool on) noexcept
     wake();
 }
 
+void PanelLink::setPadCurve(int threshold, int sensitivity) noexcept
+{
+    const auto t = static_cast<std::uint32_t>(std::clamp(threshold, 1, 16));
+    const auto s = static_cast<std::uint32_t>(std::clamp(sensitivity, 1, 16));
+    padCurve_.store(1U << 16 | t << 8 | s, std::memory_order_release); // the next RX frame takes it
+}
+
 bool PanelLink::enterStandby() noexcept
 {
     if (! running())
@@ -142,6 +151,13 @@ void PanelLink::run() noexcept
             else
             {
                 const std::int64_t t = base::os::monotonicNs();
+                if (const auto curve = padCurve_.exchange(0, std::memory_order_acq_rel); curve != 0)
+                {
+                    DecoderConfig c = decoder_.config();
+                    c.pads.thresholdStep = static_cast<int>((curve >> 8) & 0xFF);
+                    c.pads.sensitivity = static_cast<int>(curve & 0xFF);
+                    decoder_.configure(c); // rebuilds the two fixed tables in place: no allocation
+                }
                 decoder_.setTriggers(triggers_.load(std::memory_order_acquire));
                 batch_.count = 0;
                 decoder_.decode(frame, t, batch_); // pad hits reach the TriggerSink inside

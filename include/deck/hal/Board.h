@@ -16,6 +16,9 @@ struct BoardProfile
     std::uint32_t outputs = 0;    // bit per board output port present
     std::uint32_t inputs = 0;     // bit per board input port present
     bool analogLoop = false;
+    // The logical screen the app lays out on, in points: the unit's LCD, which a desktop window and a touch screen
+    // are scaled to. 0 × 0 = no screen of its own (the app's canvas decides).
+    int screenWidth = 0, screenHeight = 0;
 
     constexpr bool hasOutput(int port) const noexcept { return (outputs >> port & 1u) != 0; }
     constexpr bool hasInput(int port) const noexcept { return (inputs >> port & 1u) != 0; }

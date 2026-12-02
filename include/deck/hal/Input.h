@@ -24,7 +24,7 @@ struct TouchEvent
         Up,
     };
     Kind kind = Kind::Down;
-    int x = 0, y = 0;     // logical screen coordinates (800 × 480 space)
+    int x = 0, y = 0;     // logical screen coordinates (the board's screen: BoardProfile::screenWidth × screenHeight)
     int finger = 0;
     std::int64_t timeNs = 0;
 };
@@ -83,6 +83,10 @@ public:
     virtual void commitLamps() noexcept {}
     // Mutes the analog outputs in hardware (the unit) at once. [any]
     virtual void hardMute(bool /*on*/) noexcept {}
+    // The pads' response in the device itself, where it has one: `threshold` 1…16 raises the lightest hit that
+    // registers, `sensitivity` 1…16 scales the pressure into velocity (8 = neutral). A panel without pressure pads
+    // ignores it; curves above the HAL (PAD CURVE, FIXED VELOCITY) stay the app's. [ui]
+    virtual void setPadCurve(int /*threshold*/, int /*sensitivity*/) noexcept {}
 };
 
 struct StripEvent

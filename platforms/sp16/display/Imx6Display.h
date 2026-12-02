@@ -12,6 +12,7 @@
 // backlight=<sysfs dir> (default /sys/class/backlight/pwm-backlight.1, "none" = off).
 #pragma once
 
+#include "deck/boards/sp16/Board.h"
 #include "deck/hal/Display.h"
 #include "deck/hal/Platform.h"
 #include "platforms/shared/linux/display/X11Window.h"
@@ -50,7 +51,7 @@ private:
     std::string fbDevice_, backlightDir_, note_;
     std::unique_ptr<shared::linux_x11::X11Window> window_; // display=x11
     int fb_ = -1; // kept open for restore()
-    hal::Size size_ {800, 480};
+    hal::Size size_ {sp16::kScreenWidth, sp16::kScreenHeight};
     int backlightMax_ = 0;
     float level_ = 1.0f;
     bool dimmed_ = false;

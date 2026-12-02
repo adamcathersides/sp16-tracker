@@ -20,6 +20,8 @@ inline constexpr hal::BoardProfile kPi5Board {
     sp16::bit(sp16::OutputPort::Main),
     sp16::bit(sp16::InputPort::LineIn),
     false,
+    sp16::kScreenWidth, // the SP-16 surface it runs, scaled to the attached screen
+    sp16::kScreenHeight,
 };
 
 inline base::threads::ThreadMap pi5ThreadMap()

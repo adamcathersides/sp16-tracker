@@ -21,9 +21,9 @@ constexpr hal::BoardProfile kBoard {
     "desktop", "Linux desktop",
     sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Out34) | sp16::bit(sp16::OutputPort::Out56) |
         sp16::bit(sp16::OutputPort::Out78) | sp16::bit(sp16::OutputPort::Phones),
-    sp16::bit(sp16::InputPort::LineIn), false};
+    sp16::bit(sp16::InputPort::LineIn), false, sp16::kScreenWidth, sp16::kScreenHeight};
 
-constexpr int kLogicalWidth = 800, kLogicalHeight = 480;
+constexpr int kLogicalWidth = kBoard.screenWidth, kLogicalHeight = kBoard.screenHeight;
 // Window pixels per logical point. The GUI draws its 1280 × 768 canvas pixel for pixel at a scale with an offline
 // glyph atlas (resources/atlas: 0.625 and 1) and letterboxes it in a larger window, so the window is one of those
 // canvas sizes: 800 × 480 or 1280 × 768.

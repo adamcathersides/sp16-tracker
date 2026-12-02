@@ -79,6 +79,7 @@ public:
     void setLamp(hal::Control c, hal::Rgb rgb, std::uint8_t level) noexcept override { staged_.setLamp(c, rgb, level); }
     void commitLamps() noexcept override;
     void hardMute(bool on) noexcept override;
+    void setPadCurve(int threshold, int sensitivity) noexcept override;
 
     hal::TouchInput& touch() noexcept { return touch_; }
     // The standby flag (with HardMute, every lamp dark) on every frame from now on, as after the stock application's
@@ -104,6 +105,7 @@ private:
     EventBatch batch_;
     base::rt::SpscQueue<hal::ControlEvent, 1024> queue_;
     std::atomic<hal::TriggerSink*> triggers_ {nullptr};
+    std::atomic<std::uint32_t> padCurve_ {0}; // UI → reader: 0 = unchanged, else 1 << 16 | threshold << 8 | sensitivity
     int wakeRead_ = -1, wakeWrite_ = -1;
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, running_ {false};

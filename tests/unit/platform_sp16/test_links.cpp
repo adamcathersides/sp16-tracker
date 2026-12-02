@@ -245,6 +245,46 @@ TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lam
     CHECK_FALSE(gDriver.timerOn);
 }
 
+TEST_CASE("sp16 links: setPadCurve reaches the decoder on the next frame")
+{
+    gDriver.reset();
+    Pair pair;
+    const auto map = deck::base::threads::desktopThreadMap();
+    PanelLinkOptions o;
+    o.ioctl = &fakeIoctl;
+    o.adoptFd = pair.dev;
+    PanelLink link(map, o);
+    Sink sink;
+    REQUIRE(link.start(&sink));
+
+    // A light press: a hit at the factory threshold, below the threshold PAD THRESHOLD 16 sets.
+    PadCalibration high;
+    high.thresholdStep = 16;
+    const PadCurve factory, raised(high);
+    int light = 0;
+    for (int w = 0; w <= PadCurve::kWordMax && light == 0; ++w)
+        if (factory.velocity(w) > 0 && raised.velocity(w) == 0)
+            light = w;
+    REQUIRE(light > 0);
+
+    paneltest::RxFrame f;
+    auto send = [&] { REQUIRE(::write(pair.test, f.finish(), kFrameBytes) == kFrameBytes); };
+    send(); // the reference frame
+    link.setPadCurve(16, 8);
+    f.pad(4, light, 512);
+    send();
+    f.pad(4, 0, 0);
+    send();
+    REQUIRE(waitFor([&] { return link.stats().frames >= 3; }));
+    CHECK(sink.hits == 0);
+
+    link.setPadCurve(1, 8); // back to the factory threshold: the same press is a hit
+    f.pad(4, light, 512);
+    send();
+    REQUIRE(waitFor([&] { return sink.hits == 1; }));
+    link.stop();
+}
+
 TEST_CASE("sp16 links: the strip link turns CDC frames into strip events")
 {
     gDriver.reset();

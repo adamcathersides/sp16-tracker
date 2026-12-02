@@ -27,6 +27,8 @@ inline constexpr hal::BoardProfile kSp16 {
         sp16::bit(sp16::OutputPort::FilterSend),
     sp16::bit(sp16::InputPort::LineIn) | sp16::bit(sp16::InputPort::FilterReturn),
     true,
+    sp16::kScreenWidth,
+    sp16::kScreenHeight,
 };
 
 inline constexpr const char* kMainPcm = "hw:ak4458audio,0";

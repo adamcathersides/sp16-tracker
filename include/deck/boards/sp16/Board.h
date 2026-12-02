@@ -11,6 +11,9 @@
 
 namespace deck::sp16
 {
+// The SP-16's 7-inch LCD (and its touch panel), in points: the logical screen of every platform that emulates it.
+inline constexpr int kScreenWidth = 800, kScreenHeight = 480;
+
 // Logical stereo outputs of the instrument.
 enum class OutputPort : std::uint8_t
 {
