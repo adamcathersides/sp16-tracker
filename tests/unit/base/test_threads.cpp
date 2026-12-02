@@ -20,8 +20,30 @@ TEST_CASE("ThreadMap: unit default follows the plan's core map")
     REQUIRE(m[Role::Clock].priority > m[Role::Audio].priority);
     REQUIRE(m[Role::Audio].priority > m[Role::Dsp].priority);
     REQUIRE(m[Role::Dsp].priority > m[Role::MidiIn].priority);
-    for (std::size_t i = 0; i < kRoleCount; ++i)
+    for (std::size_t i = 0; i < roleCount(); ++i)
         REQUIRE(m[static_cast<Role>(i)].priority < 99); // never 99 in user space
+}
+
+TEST_CASE("Roles: an app role has a name and starts from its built-in role's scheduling")
+{
+    const Role mine = defineRole("test_role", Role::Hotplug);
+    REQUIRE(static_cast<std::size_t>(mine) >= kBuiltinRoleCount);
+    REQUIRE(defineRole("test_role", Role::Audio) == mine); // same name: the same role
+    REQUIRE(roleName(mine) == "test_role");
+    REQUIRE(roleFromName("test_role") == mine);
+    REQUIRE(roleBase(mine) == Role::Hotplug);
+    REQUIRE(roleBase(Role::Audio) == Role::Audio);
+
+    const ThreadMap unit = unitThreadMap();
+    REQUIRE(unit[mine].cores == unit[Role::Hotplug].cores);
+    REQUIRE(unit[mine].priority == unit[Role::Hotplug].priority);
+    ThreadMap desk = desktopThreadMap();
+    REQUIRE(desk[mine].cores == 0);
+
+    std::string note;
+    REQUIRE(desk.apply("test_role:1@5", note)); // the thread_map setting reaches it by name
+    REQUIRE(desk[mine].cores == 0b10);
+    REQUIRE(desk.describe().find("test_role:1@nice5") != std::string::npos);
 }
 
 TEST_CASE("ThreadMap: parse overrides, report bad entries, describe")

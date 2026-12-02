@@ -48,8 +48,11 @@ public:
     // Drops all core pinning (desktop default).
     void clearCores();
 
+    // Gives every app role (defineRole) the spec of the built-in role it starts from. The default maps below do it.
+    void inheritAppRoles();
+
 private:
-    std::array<RoleSpec, kRoleCount> specs_ {};
+    std::array<RoleSpec, kMaxRoles> specs_ {};
 };
 
 // The core map of plan §7.1 for the SP-16 (i.MX6Q, 4 cores).

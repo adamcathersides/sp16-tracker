@@ -10,6 +10,7 @@ app_module(base
         Sha256.cpp
         audio/WavWriter.cpp
         rt/RealtimeContract.cpp
+        threads/Role.cpp
         threads/ThreadMap.cpp
         threads/Spawn.cpp
         ${BASE_OS_SOURCES}
