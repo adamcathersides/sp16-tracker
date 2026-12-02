@@ -1,16 +1,17 @@
 # Porting deck to a new platform
 
 A platform is two folders and a line of CMake, finished when it passes the contract suite. Linux-like systems reuse
-almost everything (the Pi 5 took `platforms/pi5` only); a new OS also needs its `src/os/<os>` layer.
+almost everything (the Pi 5 took `src/deck/platforms/pi5` only); a new OS also needs its `src/deck/os/<os>` layer.
+Every path below is under `src/deck/`, and code includes it from `src/` (`"deck/platforms/<name>/…"`).
 
 ## 1. The OS layer (new OS only)
 
-`include/deck/os/*.h` is deck's only OS boundary: threads, time, timers, WaitWord, Mutex, Poller, Event, files,
-paths, DynLib, process, signals, sockets, CPU and FPU. Implement each header in `src/os/<os>/` (or reuse
-`src/os/posix/`) and make `cmake/DeckPlatform.cmake` resolve `DECK_OS` for the system. `tests/unit/base_os` is the
+`os/*.h` is deck's only OS boundary: threads, time, timers, WaitWord, Mutex, Poller, Event, files,
+paths, DynLib, process, signals, sockets, CPU and FPU. Implement each header in `os/<os>/` (or reuse
+`os/posix/`) and make `cmake/DeckPlatform.cmake` resolve `DECK_OS` for the system. `tests/unit/base_os` is the
 portability gate: it must pass before anything above it.
 
-Nothing outside `src/os` may include an OS header; `tools/lint/check-deck.py` enforces the layers.
+Nothing outside `os/` may include an OS header; `tools/lint/check-deck.py` enforces the layers.
 
 ## 2. The backend (`platforms/<name>/`)
 
@@ -31,7 +32,7 @@ Nothing outside `src/os` may include an OS header; `tools/lint/check-deck.py` en
 
 ## 3. CMake
 
-- `platforms/<name>/CMakeLists.txt`: `deck_module(platform PLATFORM SOURCES … DEPS … LIBS …)`.
+- `platforms/<name>/CMakeLists.txt`: `deck_module(platform SOURCES … DEPS … LIBS …)`.
 - Add the name to `_deck_implemented` in `cmake/DeckPlatform.cmake` (and its `DECK_PLATFORM_<name>` macro to
   `cmake/Config.h.in`), a configure preset, and the packaging in `deck_package_app()` (`cmake/DeckApp.cmake`).
 - System libraries the backend links must also be found in `cmake/deckConfig.cmake.in`, so an installed deck works.

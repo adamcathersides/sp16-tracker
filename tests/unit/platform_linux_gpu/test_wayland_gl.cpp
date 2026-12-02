@@ -1,8 +1,8 @@
 // GLES2 on the Wayland window (wl_egl_window + EGL from Mesa): clear, read back, paced swaps. On a private headless
 // KWin, else the session's compositor; skipped without one or without a GLES2 driver.
 #if DECK_WITH_WAYLAND
-#include "platforms/linux/display/WaylandWindow.h"
-#include "platforms/shared/linux/display/EglSurface.h"
+#include "deck/platforms/linux/display/WaylandWindow.h"
+#include "deck/platforms/shared/linux/display/EglSurface.h"
 #include "unit/platform_linux/WaylandCompositor.h"
 
 #include <catch_amalgamated.hpp>

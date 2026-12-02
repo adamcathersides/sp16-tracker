@@ -40,7 +40,6 @@ include(cmake/DeckFlags.cmake)    # deck_target_defaults(), deck_module(), the g
 include(cmake/DeckApp.cmake)      # deck_app_info(), deck_deliverable(): helpers for the apps
 
 add_subdirectory(src)
-add_subdirectory(platforms)
 if(DECK_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()

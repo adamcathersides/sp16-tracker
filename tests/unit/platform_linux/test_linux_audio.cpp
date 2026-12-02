@@ -2,7 +2,7 @@
 // channel map (the sound server's "default" PCM when there is one; opened, never started).
 #include <catch_amalgamated.hpp>
 
-#include "platforms/linux/audio/LinuxAudioSystem.h"
+#include "deck/platforms/linux/audio/LinuxAudioSystem.h"
 
 namespace pl = deck::platform::linux_desktop;
 

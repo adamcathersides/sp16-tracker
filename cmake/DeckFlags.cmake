@@ -1,8 +1,8 @@
 # Compiler flags, the generated deck/Config.h and the module helper.
 #
-# deck_module(<name> [PLATFORM] [SOURCES ...] [DEPS ...] [LIBS ...])
-#   A static library deck_<name> (alias deck::<name>) with include/ and the generated headers on its public include
-#   path; PLATFORM adds the repository root, so platform code and tests include "platforms/<p>/…". DEPS are other
+# deck_module(<name> [SOURCES ...] [DEPS ...] [LIBS ...])
+#   A static library deck_<name> (alias deck::<name>) with src/ and the generated headers on its public include path:
+#   code includes "deck/<module>/…" and a backend's own headers as "deck/platforms/<p>/…". DEPS are other
 #   deck::<module> targets, LIBS system libraries; both are linked publicly.
 #
 # The platform, the OS and DECK_RT_CHECKS reach code through the generated "deck/Config.h", never through compile
@@ -57,18 +57,14 @@ function(deck_target_defaults target)
 endfunction()
 
 function(deck_module name)
-    cmake_parse_arguments(M "PLATFORM" "" "SOURCES;DEPS;LIBS" ${ARGN})
+    cmake_parse_arguments(M "" "" "SOURCES;DEPS;LIBS" ${ARGN})
     add_library(deck_${name} STATIC ${M_SOURCES})
     add_library(deck::${name} ALIAS deck_${name})
     set_target_properties(deck_${name} PROPERTIES EXPORT_NAME ${name})
     target_compile_features(deck_${name} PUBLIC cxx_std_20)
-    target_include_directories(deck_${name} PUBLIC $<BUILD_INTERFACE:${deck_SOURCE_DIR}/include>
+    target_include_directories(deck_${name} PUBLIC $<BUILD_INTERFACE:${deck_SOURCE_DIR}/src>
                                                    $<BUILD_INTERFACE:${DECK_GENERATED_DIR}>
                                                    $<INSTALL_INTERFACE:include>)
-    if(M_PLATFORM)
-        target_include_directories(deck_${name} PUBLIC $<BUILD_INTERFACE:${deck_SOURCE_DIR}>
-                                                       $<INSTALL_INTERFACE:include/deck/internal>)
-    endif()
     target_link_libraries(deck_${name} PUBLIC ${M_DEPS} ${M_LIBS})
     deck_target_defaults(deck_${name})
     set_property(GLOBAL APPEND PROPERTY DECK_MODULES deck_${name})

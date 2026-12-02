@@ -1,7 +1,7 @@
 // The folder every app on the stick shares (Plugins/), named after none of them: the unit's rule
 // (unitSharedFolder) and the rooted storage of the headless platform and the tests (Plugins/ in the data folder).
-#include "platforms/shared/system/BasicStorage.h"
-#include "platforms/shared/system/SharedFolder.h"
+#include "deck/platforms/shared/system/BasicStorage.h"
+#include "deck/platforms/shared/system/SharedFolder.h"
 #include <catch_amalgamated.hpp>
 
 #include <optional>

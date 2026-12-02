@@ -1,10 +1,10 @@
 #include "deck/boards/sp16/Controls.h"
-#include "platforms/shared/Settings.h"
-#include "platforms/shared/display/MemorySurface.h"
-#include "platforms/shared/input/QueuedPanel.h"
-#include "platforms/shared/midi/LoopbackMidi.h"
-#include "platforms/shared/system/DesktopTuning.h"
-#include "platforms/shared/system/VirtualClock.h"
+#include "deck/platforms/shared/Settings.h"
+#include "deck/platforms/shared/display/MemorySurface.h"
+#include "deck/platforms/shared/input/QueuedPanel.h"
+#include "deck/platforms/shared/midi/LoopbackMidi.h"
+#include "deck/platforms/shared/system/DesktopTuning.h"
+#include "deck/platforms/shared/system/VirtualClock.h"
 
 #include <catch_amalgamated.hpp>
 

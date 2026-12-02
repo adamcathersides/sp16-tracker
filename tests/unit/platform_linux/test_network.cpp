@@ -1,5 +1,5 @@
 // The desktop's network interfaces for PRO DJ LINK: the chosen one first, then usable wired, usable wireless, the rest.
-#include "platforms/linux/system/DesktopNetwork.h"
+#include "deck/platforms/linux/system/DesktopNetwork.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -3,7 +3,7 @@
 #include "deck/boards/sp16/Controls.h"
 #include "deck/boards/sp16/keyboard/KeyMap.h"
 #include "deck/boards/sp16/keyboard/StripWheel.h"
-#include "platforms/linux/input/XKeyMap.h"
+#include "deck/platforms/linux/input/XKeyMap.h"
 
 #include <catch_amalgamated.hpp>
 

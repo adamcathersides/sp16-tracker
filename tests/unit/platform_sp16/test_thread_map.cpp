@@ -1,6 +1,6 @@
 // The unit's core map (platform/sp16/boards/Sp16Board.h): the default priorities pinned to the i.MX6Q's four cores.
 #include "deck/base/threads/ThreadMap.h"
-#include "platforms/sp16/boards/Sp16Board.h"
+#include "deck/platforms/sp16/boards/Sp16Board.h"
 
 #include <catch_amalgamated.hpp>
 

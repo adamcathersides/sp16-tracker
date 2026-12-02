@@ -6,10 +6,10 @@
 
 #include "deck/base/rt/RealtimeContract.h"
 #include "deck/hal/App.h"
-#include "platforms/linux/audio/JackApi.h"
-#include "platforms/linux/audio/JackAudioDevice.h"
-#include "platforms/linux/audio/JackMidi.h"
-#include "platforms/linux/audio/LinuxAudioSystem.h"
+#include "deck/platforms/linux/audio/JackApi.h"
+#include "deck/platforms/linux/audio/JackAudioDevice.h"
+#include "deck/platforms/linux/audio/JackMidi.h"
+#include "deck/platforms/linux/audio/LinuxAudioSystem.h"
 
 #include <poll.h>
 

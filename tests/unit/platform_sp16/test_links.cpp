@@ -6,8 +6,8 @@
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/os/Time.h"
-#include "platforms/sp16/io/CdcStrip.h"
-#include "platforms/sp16/io/PanelLink.h"
+#include "deck/platforms/sp16/io/CdcStrip.h"
+#include "deck/platforms/sp16/io/PanelLink.h"
 
 #include <catch_amalgamated.hpp>
 

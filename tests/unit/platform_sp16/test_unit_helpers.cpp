@@ -1,10 +1,10 @@
 // The unit's codec map and conversions, the analog loop's DAC law, the MIDI hardware helpers, the USB-B gadget switch
 // and the IRQ / kthread placement parsers.
-#include "platforms/shared/audio/PcmFormat.h"
-#include "platforms/sp16/io/CodecMap.h"
-#include "platforms/sp16/io/IrqPlan.h"
-#include "platforms/sp16/io/UnitMidi.h"
-#include "platforms/sp16/io/UsbGadget.h"
+#include "deck/platforms/shared/audio/PcmFormat.h"
+#include "deck/platforms/sp16/io/CodecMap.h"
+#include "deck/platforms/sp16/io/IrqPlan.h"
+#include "deck/platforms/sp16/io/UnitMidi.h"
+#include "deck/platforms/sp16/io/UsbGadget.h"
 
 #include <catch_amalgamated.hpp>
 

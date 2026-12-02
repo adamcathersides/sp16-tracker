@@ -3,7 +3,7 @@
 #include "PanelTestFrames.h"
 
 #include "deck/boards/sp16/Controls.h"
-#include "platforms/sp16/io/PanelCodec.h"
+#include "deck/platforms/sp16/io/PanelCodec.h"
 
 #include <catch_amalgamated.hpp>
 

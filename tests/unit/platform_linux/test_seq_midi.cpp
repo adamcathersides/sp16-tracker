@@ -5,8 +5,8 @@
 #include <catch_amalgamated.hpp>
 
 #include "deck/hal/App.h"
-#include "platforms/linux/midi/LinuxMidiSystem.h"
-#include "platforms/shared/linux/midi/SeqMidi.h"
+#include "deck/platforms/linux/midi/LinuxMidiSystem.h"
+#include "deck/platforms/shared/linux/midi/SeqMidi.h"
 
 #include <alsa/asoundlib.h>
 #include <poll.h>

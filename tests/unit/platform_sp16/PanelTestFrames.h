@@ -1,7 +1,7 @@
 // Synthetic RX frames built from the documented layout (sp16-emulator panel_map.py E1–E11), never captured traffic.
 #pragma once
 
-#include "platforms/sp16/io/PanelCodec.h"
+#include "deck/platforms/sp16/io/PanelCodec.h"
 
 #include <array>
 #include <cstdint>

@@ -2,11 +2,11 @@
 // the GPIO button specs, the core map, DIN MIDI on a serial line (a pseudo-terminal stands in for the UART).
 #include "deck/boards/sp16/Controls.h"
 #include "deck/boards/sp16/keyboard/KeyMap.h"
-#include "platforms/pi5/boards/Pi5Board.h"
-#include "platforms/pi5/display/KmsModes.h"
-#include "platforms/pi5/io/Evdev.h"
-#include "platforms/pi5/io/GpioButtons.h"
-#include "platforms/pi5/io/UartMidi.h"
+#include "deck/platforms/pi5/boards/Pi5Board.h"
+#include "deck/platforms/pi5/display/KmsModes.h"
+#include "deck/platforms/pi5/io/Evdev.h"
+#include "deck/platforms/pi5/io/GpioButtons.h"
+#include "deck/platforms/pi5/io/UartMidi.h"
 
 #include <catch_amalgamated.hpp>
 

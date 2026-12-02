@@ -22,7 +22,7 @@ interfaces; an absent device returns null (`Platform::display()`, `panel()`, `st
 `macos`, `windows` and `android` are planned (the integration plan's platform order: macOS, then Windows, then
 Android); `DECK_PLATFORM` names them and stops at configure until they exist.
 
-## OS layer (`src/os`)
+## OS layer (`src/deck/os`)
 
 | | posix + linux (sp16, linux, pi5, headless) | macos | windows | android |
 | --- | --- | --- | --- | --- |

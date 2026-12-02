@@ -2,10 +2,10 @@
 #include "PanelTestFrames.h"
 
 #include "deck/boards/sp16/Controls.h"
-#include "platforms/sp16/io/LampSchedule.h"
-#include "platforms/sp16/io/PanelMap.h"
-#include "platforms/sp16/io/StripCodec.h"
-#include "platforms/sp16/io/TouchDecoder.h"
+#include "deck/platforms/sp16/io/LampSchedule.h"
+#include "deck/platforms/sp16/io/PanelMap.h"
+#include "deck/platforms/sp16/io/StripCodec.h"
+#include "deck/platforms/sp16/io/TouchDecoder.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -3,11 +3,11 @@
 #include "deck/hal/TestTone.h"
 #include "deck/os/File.h"
 #include "deck/os/Time.h"
-#include "platforms/shared/audio/FileAudioDevice.h"
-#include "platforms/shared/audio/NullAudioDevice.h"
-#include "platforms/shared/audio/OfflineAudioDevice.h"
-#include "platforms/shared/audio/PcmFormat.h"
-#include "platforms/shared/audio/SoftwareDevices.h"
+#include "deck/platforms/shared/audio/FileAudioDevice.h"
+#include "deck/platforms/shared/audio/NullAudioDevice.h"
+#include "deck/platforms/shared/audio/OfflineAudioDevice.h"
+#include "deck/platforms/shared/audio/PcmFormat.h"
+#include "deck/platforms/shared/audio/SoftwareDevices.h"
 
 #include <catch_amalgamated.hpp>
 

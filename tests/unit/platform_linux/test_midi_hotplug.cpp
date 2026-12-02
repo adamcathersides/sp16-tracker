@@ -1,8 +1,8 @@
 // Raw MIDI naming, a byte round trip through a real ALSA raw MIDI port, and kernel uevent parsing.
 #include <catch_amalgamated.hpp>
 
-#include "platforms/shared/linux/midi/RawMidi.h"
-#include "platforms/shared/linux/system/Uevent.h"
+#include "deck/platforms/shared/linux/midi/RawMidi.h"
+#include "deck/platforms/shared/linux/system/Uevent.h"
 
 #include <alsa/asoundlib.h>
 #include <poll.h>

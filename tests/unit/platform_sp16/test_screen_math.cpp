@@ -1,6 +1,6 @@
 // The unit's screen arithmetic: RGB565 conversion of the soft surface and the backlight's raw values.
 #include "deck/hal/App.h"
-#include "platforms/sp16/io/ScreenMath.h"
+#include "deck/platforms/sp16/io/ScreenMath.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -35,8 +35,8 @@ TEST_CASE("The backlight's raw value: rounded, never black above zero, clamped")
     CHECK(backlightValue(0.5f, 0) == 0); // no device
 }
 
-#include "platforms/sp16/io/TouchCalibrationFile.h"
-#include "platforms/sp16/io/TouchDecoder.h"
+#include "deck/platforms/sp16/io/TouchCalibrationFile.h"
+#include "deck/platforms/sp16/io/TouchDecoder.h"
 
 // The expectations below name the app: run as decktest.
 static const bool kAppIdentity = (deck::hal::setAppIdentity({"decktest", "decktest"}), true);

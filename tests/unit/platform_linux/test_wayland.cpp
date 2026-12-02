@@ -4,8 +4,8 @@
 #include "deck/hal/Platform.h"
 #include "deck/os/Process.h"
 #include "deck/os/Time.h"
-#include "platforms/linux/display/WaylandWindow.h"
-#include "platforms/linux/input/WaylandInput.h"
+#include "deck/platforms/linux/display/WaylandWindow.h"
+#include "deck/platforms/linux/input/WaylandInput.h"
 #include "unit/platform_linux/WaylandCompositor.h"
 
 #include <catch_amalgamated.hpp>

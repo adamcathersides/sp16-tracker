@@ -26,6 +26,9 @@
 - `deck::platform_headless` in every build, and a named factory per backend (`deck::platform::<p>::create()`).
 - `hal::BoardProfile::screenWidth/screenHeight` (the board's logical screen, no more 800 x 480 in the platforms) and
   `hal::Panel::setPadCurve()` (PAD THRESHOLD / SENSITIVITY in the SP-16 panel's decoder).
+- Every file of the library is under `src/deck/` (headers next to their sources, the platforms in
+  `src/deck/platforms/`); `src/` is the one include root. A backend's own headers are `"deck/platforms/<p>/…"`
+  (were `"platforms/<p>/…"`), and installed with the rest under `include/deck/`. `deck_module()` lost `PLATFORM`.
 - `platforms/pi5/io` is built only where `<linux/gpio.h>` exists (not with the SP-16 toolchain's kernel headers).
 
 ### Porting notes (from freesp16's layers)

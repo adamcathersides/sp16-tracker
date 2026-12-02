@@ -4,11 +4,11 @@
 #include <catch_amalgamated.hpp>
 
 #include "deck/hal/App.h"
-#include "platforms/linux/system/DesktopPower.h"
-#include "platforms/linux/system/Rtkit.h"
-#include "platforms/shared/linux/system/LinuxStorage.h"
-#include "platforms/shared/linux/system/SysfsSensors.h"
-#include "platforms/shared/system/BasicStorage.h"
+#include "deck/platforms/linux/system/DesktopPower.h"
+#include "deck/platforms/linux/system/Rtkit.h"
+#include "deck/platforms/shared/linux/system/LinuxStorage.h"
+#include "deck/platforms/shared/linux/system/SysfsSensors.h"
+#include "deck/platforms/shared/system/BasicStorage.h"
 
 #include <fcntl.h>
 #include <poll.h>

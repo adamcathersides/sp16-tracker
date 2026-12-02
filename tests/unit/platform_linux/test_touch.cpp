@@ -1,9 +1,9 @@
 // Touch devices on the desktop: the first finger is the unit's single-touch screen (FirstTouch, used by the X11
 // XInput2 and the Wayland wl_touch readers), and the X11 window selects XInput2 touch events where the server has 2.2.
 #include "deck/os/Process.h"
-#include "platforms/linux/input/FirstTouch.h"
-#include "platforms/linux/input/X11Input.h"
-#include "platforms/shared/linux/display/X11Window.h"
+#include "deck/platforms/linux/input/FirstTouch.h"
+#include "deck/platforms/linux/input/X11Input.h"
+#include "deck/platforms/shared/linux/display/X11Window.h"
 
 #include <catch_amalgamated.hpp>
 

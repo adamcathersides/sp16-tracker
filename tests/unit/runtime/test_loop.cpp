@@ -2,8 +2,8 @@
 // hook on the platform's display, and ends after runSeconds or on quit().
 #include "deck/boards/sp16/Board.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/platforms/headless/HeadlessPlatform.h"
 #include "deck/runtime/Loop.h"
-#include "platforms/headless/HeadlessPlatform.h"
 
 #include <catch_amalgamated.hpp>
 

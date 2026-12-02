@@ -25,7 +25,7 @@ endif()
 
 if(DECK_PLATFORM IN_LIST _deck_planned)
     message(FATAL_ERROR "DECK_PLATFORM=${DECK_PLATFORM}: planned, not implemented yet "
-                        "(see platforms/${DECK_PLATFORM}/README.md)")
+                        "(see src/deck/platforms/${DECK_PLATFORM}/README.md)")
 elseif(NOT DECK_PLATFORM IN_LIST _deck_implemented)
     message(FATAL_ERROR "DECK_PLATFORM=${DECK_PLATFORM}: unknown platform (use one of: ${_deck_implemented})")
 endif()

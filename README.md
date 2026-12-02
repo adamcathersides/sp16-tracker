@@ -14,7 +14,7 @@ kept) and is what freesp16 and [app-template](https://github.com/freesp16/app-te
 | `sp16` | the TORAIZ SP-16: AK4458/AK4452 codecs, the analog filter loop, the panel over SPI, the touch strip, DIN MIDI, USB-B gadget, fb0 + Vivante GLES2 | implemented |
 | `linux` | the Linux desktop: ALSA, JACK, X11 or Wayland, EGL GLES2, the SP-16 surface on the computer keyboard | implemented |
 | `headless` | tests and CI: virtual clock, null / offline / file audio, loopback MIDI, offscreen display, a scripted panel | implemented |
-| `pi5` | Raspberry Pi 5 without a desktop: the Linux audio and MIDI, DRM/KMS, evdev touch and keys, GPIO buttons, UART DIN MIDI ([platforms/pi5](platforms/pi5/README.md)) | implemented, hardware-untested |
+| `pi5` | Raspberry Pi 5 without a desktop: the Linux audio and MIDI, DRM/KMS, evdev touch and keys, GPIO buttons, UART DIN MIDI ([src/deck/platforms/pi5](src/deck/platforms/pi5/README.md)) | implemented, hardware-untested |
 | `macos`, `windows`, `android` | CoreAudio, ASIO / WASAPI, AAudio … | planned |
 
 Empty `DECK_PLATFORM` = from the target system; the SP-16 toolchain file selects `sp16`.
@@ -63,18 +63,22 @@ loop. `scripts/consumer-check.sh [platform]` builds it as an app would, through 
 
 | Path | Target | What |
 | --- | --- | --- |
-| `include/deck/base`, `src/base` | `deck::base` | real-time queues, SIMD, threads and roles, log, results, WAV writer |
-| `include/deck/os`, `src/os/<os>` | `deck::os` (= `deck::base`) | the only OS boundary: threads, time, futex, poller, files, paths, processes, sockets |
-| `include/deck/hal`, `src/hal` | `deck::hal` | the interfaces: audio, MIDI, display, input, storage, power, tuning, clock, platform, app identity |
-| `include/deck/boards/sp16`, `src/boards` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports, touch strip input and keyboard emulation |
-| `include/deck/render`, `src/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
-| `include/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
-| `include/deck/bootmenu`, `src/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |
-| `include/deck/runtime`, `src/runtime` | `deck::runtime` | `DECK_MAIN`, settings (command line, the boot menu's environment, a file), the frame loop |
-| `platforms/<platform>` | `deck::platform` | the selected backend; `platforms/shared` holds what several backends use |
-| `platforms/headless` | `deck::platform_headless` | built in every configuration: tests create it next to the real platform |
+| `src/deck/base` | `deck::base` | real-time queues, SIMD, threads and roles, log, results, WAV writer |
+| `src/deck/os`, `src/deck/os/<os>` | `deck::os` (= `deck::base`) | the only OS boundary: threads, time, futex, poller, files, paths, processes, sockets |
+| `src/deck/hal` | `deck::hal` | the interfaces: audio, MIDI, display, input, storage, power, tuning, clock, platform, app identity |
+| `src/deck/boards/sp16` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports, touch strip input and keyboard emulation |
+| `src/deck/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
+| `src/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
+| `src/deck/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |
+| `src/deck/runtime` | `deck::runtime` | `DECK_MAIN`, settings (command line, the boot menu's environment, a file), the frame loop |
+| `src/deck/platforms/<platform>` | `deck::platform` | the selected backend; `src/deck/platforms/shared` holds what several backends use |
+| `src/deck/platforms/headless` | `deck::platform_headless` | built in every configuration: tests create it next to the real platform |
 | `toolchains/sp16` | | the armel cross toolchain (Docker image), `sp16-armel.cmake`, the glibc check |
 | `cmake/DeckApp.cmake`, `cmake/package` | | `deck_add_app()`, `deck_package_app()`, `deck_app_info()`, `deck_deliverable()` |
+
+All the library code is under `src/deck/`: each module keeps its headers next to its sources, and `src/` is the
+one include root, so deck, its tests and the apps write `#include "deck/hal/Platform.h"` and a backend's own headers
+as `"deck/platforms/<p>/…"`.
 
 Namespaces follow: `deck::base` (with `deck::base::os`), `deck::hal`, `deck::sp16`, `deck::render`, `deck::midi`,
 `deck::bootmenu`, `deck::runtime`, `deck::platform::…`. Macros and options start with `DECK_`; `deck/Config.h` (generated) holds

@@ -1,7 +1,7 @@
 // The sound card listing and USB stream parsing (platform/shared/linux/audio/AlsaCards.h) and the PCM sample formats
 // (platform/shared/audio/PcmFormat.h; S24_LE ≠ S32_LE). Ported from v1 tests/unit/platform/test_usb_audio_cards.
-#include "platforms/shared/audio/PcmFormat.h"
-#include "platforms/shared/linux/audio/AlsaCards.h"
+#include "deck/platforms/shared/audio/PcmFormat.h"
+#include "deck/platforms/shared/linux/audio/AlsaCards.h"
 
 #include <catch_amalgamated.hpp>
 
