@@ -20,6 +20,7 @@ BASE = ("deck/base/", "deck/os/", "deck/Config.h")
 HAL = BASE + ("deck/hal/",)
 BOARDS = HAL + ("deck/boards/",)
 RENDER = HAL + ("deck/render/",)
+MIDI = ("deck/midi/",)
 
 
 def layer(rel: str):
@@ -28,7 +29,8 @@ def layer(rel: str):
     if p[0] == "include":
         area = p[2] if len(p) > 2 else ""
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
-                "boards": ("boards", BOARDS), "render": ("render", RENDER)}.get(area, ("deck", BOARDS))
+                "boards": ("boards", BOARDS), "render": ("render", RENDER),
+                "midi": ("midi", MIDI)}.get(area, ("deck", BOARDS))
     if p[0] == "src":
         return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL),
                 "boards": ("boards", BOARDS), "render": ("render", RENDER)}[p[1]]
