@@ -1,0 +1,45 @@
+# Release: on a v<version> tag, builds the unit binary in the toolchain container (toolchain/Dockerfile, cached between
+# runs) and publishes the binary, its tarball and their sums as the GitHub release, with the version's CHANGELOG.md
+# section as the notes (scripts/release-package.sh).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  TOOLCHAIN_IMAGE: sp16-toolchain:v2-gcc13
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag, version and changelog agree
+        run: |
+          version=$(sed -n 's/^project(freesp16 VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match CMakeLists.txt $version"; exit 1; }
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Toolchain image (GCC 13, armel, glibc 2.13)
+        uses: docker/build-push-action@v6
+        with:
+          context: toolchain
+          tags: ${{ env.TOOLCHAIN_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=sp16-toolchain
+          cache-to: type=gha,mode=max,scope=sp16-toolchain
+      - name: Build (unit-armel, glibc check)
+        run: scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
+      - name: Package
+        run: scripts/release-package.sh "$VERSION"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "freesp16 $VERSION" --notes-file deliverables/release-notes.md --verify-tag

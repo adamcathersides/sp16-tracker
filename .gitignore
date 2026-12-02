@@ -2,6 +2,7 @@
 /build/
 /out/
 /deliverables/
+/dist/
 # Never commit firmware, keys, update files, data images or session captures
 *.UPD
 *.upd
