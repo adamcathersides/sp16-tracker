@@ -87,8 +87,13 @@ cmake --preset linux-gcc && cmake --build --preset linux-gcc && ctest --preset l
 cmake --preset headless && cmake --build --preset headless && ctest --preset headless
 scripts/sp16-build.sh       # the SP-16 build in the toolchain image, glibc ≤ 2.13 check
 scripts/armel-check.sh      # the tests on the unit's ABI under qemu-arm
+scripts/consumer-check.sh   # the example built as an app: FetchContent and find_package()
 python3 tools/lint/check-deck.py
 ```
+
+`ctest -L contract` runs the hal contract suite (`tests/contract`) on the build's platform; real devices are opt-in:
+`DECK_CONTRACT_AUDIO=1` (the default sound card), `DECK_CONTRACT_DISPLAY=x11|offscreen|…`. Each platform's state is
+in [docs/platforms.md](docs/platforms.md); a new one follows [docs/porting.md](docs/porting.md).
 
 The toolchain image: `docker build -t sp16-toolchain:v2-gcc13 toolchains/sp16/`.
 
