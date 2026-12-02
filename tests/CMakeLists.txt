@@ -61,6 +61,20 @@ if(DECK_PLATFORM STREQUAL "linux")
     deck_unit_tests(platform_linux_gpu DEPS deck::platform ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
+# The hal contract (tests/contract): one suite against whatever platform this build selected. The XDG folders point
+# into the build tree, so a desktop run writes nothing in the user's home.
+file(GLOB contract_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/contract/*.cpp)
+add_executable(tests_contract ${contract_sources})
+target_link_libraries(tests_contract PRIVATE deck::platform Catch2::Catch2WithMain)
+target_compile_definitions(tests_contract PRIVATE DECK_ARTIFACT_DIR="${DECK_TEST_ARTIFACTS}")
+deck_target_defaults(tests_contract)
+set(contract_env "XDG_DATA_HOME=${DECK_TEST_ARTIFACTS}/contract/xdg-data"
+                 "XDG_CONFIG_HOME=${DECK_TEST_ARTIFACTS}/contract/xdg-config"
+                 "XDG_CACHE_HOME=${DECK_TEST_ARTIFACTS}/contract/xdg-cache"
+                 "XDG_STATE_HOME=${DECK_TEST_ARTIFACTS}/contract/xdg-state" "ASAN_OPTIONS=detect_leaks=0")
+catch_discover_tests(tests_contract TEST_PREFIX "contract ${DECK_PLATFORM}: " DISCOVERY_MODE ${DECK_DISCOVERY_MODE}
+                     PROPERTIES LABELS "contract" ENVIRONMENT "${contract_env}")
+
 # The app-info note: deck_app_info() on a tiny program, read back as the boot menu reads it.
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
 add_executable(deck_app_info_probe app_info/Probe.cpp)
