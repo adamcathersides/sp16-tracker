@@ -1,4 +1,5 @@
 #include "app/TestTone.h"
+#include "base/audio/WavWriter.h"
 #include "base/os/File.h"
 #include "base/os/Time.h"
 #include "base/threads/ThreadMap.h"
@@ -7,7 +8,6 @@
 #include "platform/shared/audio/OfflineAudioDevice.h"
 #include "platform/shared/audio/PcmFormat.h"
 #include "platform/shared/audio/SoftwareDevices.h"
-#include "platform/shared/audio/WavWriter.h"
 
 #include <catch_amalgamated.hpp>
 

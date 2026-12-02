@@ -6,9 +6,9 @@
 // and counts an xrun. stop() drains the ring and patches the RIFF sizes.
 #pragma once
 
+#include "base/audio/WavWriter.h"
 #include "base/os/Thread.h"
 #include "platform/shared/audio/PacedAudioDevice.h"
-#include "platform/shared/audio/WavWriter.h"
 
 #include <atomic>
 #include <string>
@@ -16,6 +16,9 @@
 
 namespace platform::shared
 {
+using base::audio::WavSampleFormat;
+using base::audio::WavWriter;
+
 class FileAudioDevice final : public PacedAudioDevice
 {
 public:

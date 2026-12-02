@@ -9,7 +9,7 @@
 #include <span>
 #include <string>
 
-namespace platform::shared
+namespace base::audio
 {
 enum class WavSampleFormat : std::uint8_t
 {
@@ -45,4 +45,4 @@ private:
     std::uint64_t dataBytes_ = 0;
     bool failed_ = false;
 };
-} // namespace platform::shared
+} // namespace base::audio

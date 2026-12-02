@@ -26,6 +26,7 @@
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
 #include "app/SampleHost.h"
+#include "base/audio/WavWriter.h"
 #include "base/rt/CaptureHub.h"
 #include "domain/SampleEdits.h"
 #include "edit/CommandBus.h"
@@ -36,7 +37,6 @@
 #include "gui/core/ScreenHost.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/Project.h"
-#include "platform/shared/audio/WavWriter.h"
 
 #include <algorithm>
 #include <array>
@@ -320,8 +320,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         fs::create_directories(file.parent_path(), ec);
         auto part = file;
         part += ".part";
-        platform::shared::WavWriter w;
-        if (frames <= 0 || ! w.open(part.string(), static_cast<int>(rate), channels, platform::shared::WavSampleFormat::Pcm16))
+        base::audio::WavWriter w;
+        if (frames <= 0 || ! w.open(part.string(), static_cast<int>(rate), channels, base::audio::WavSampleFormat::Pcm16))
             return false;
         std::vector<float> l(kChunk), r(kChunk);
         std::vector<std::int16_t> out(static_cast<std::size_t>(kChunk * channels));

@@ -1,9 +1,9 @@
-#include "platform/shared/audio/WavWriter.h"
+#include "base/audio/WavWriter.h"
 
 #include <cerrno>
 #include <cstring>
 
-namespace platform::shared
+namespace base::audio
 {
 namespace
 {
@@ -102,4 +102,4 @@ base::Result<void> WavWriter::close()
         return base::Result<void>::failure("Writing the audio file failed", path_);
     return {};
 }
-} // namespace platform::shared
+} // namespace base::audio
