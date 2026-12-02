@@ -7,4 +7,4 @@ app_module(midi
         PortManager.cpp
         Profiles.cpp
         Writer.cpp
-    DEPS app::engine deck::hal deck::base)
+    DEPS app::engine deck::hal deck::midi deck::base)

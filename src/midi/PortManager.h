@@ -23,11 +23,11 @@
 #include "deck/base/rt/SpscQueue.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Midi.h"
+#include "deck/midi/Parser.h"
 #include "deck/os/Event.h"
 #include "deck/os/Thread.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "midi/Merge.h"
-#include "midi/Parser.h"
 #include "midi/Writer.h"
 
 #include <array>

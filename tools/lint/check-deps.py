@@ -6,7 +6,7 @@
 A file's module is its first folder under src/. It may include headers of the modules listed for it, and its own
 module. deck's headers count as the layers they were in freesp16: "deck/base/…", "deck/os/…" and "deck/Config.h" as
 base, "deck/hal/…" as hal, "deck/boards/…" as boards, "platforms/…" (a backend's own headers) as platform,
-"deck/render/…" as gui/render (the GUI's drawing). Includes of modules that do
+"deck/render/…" as gui/render (the GUI's drawing), "deck/midi/…" as midi. Includes of modules that do
 not exist yet are still checked, so the table holds from the first line of each new module.
 
 """
@@ -54,7 +54,7 @@ def deck_layer(target: str) -> str:
     if target.startswith(("deck/base/", "deck/os/")) or target == "deck/Config.h":
         return "base/" + target.split("/", 1)[1]
     for prefix, layer in (("deck/hal/", "hal/"), ("deck/boards/", "boards/"), ("platforms/", "platform/"),
-                          ("deck/render/", "gui/render/")):
+                          ("deck/render/", "gui/render/"), ("deck/midi/", "midi/")):
         if target.startswith(prefix):
             return layer + target[len(prefix):]
     return target

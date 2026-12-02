@@ -18,8 +18,8 @@
 #pragma once
 
 #include "deck/hal/Midi.h"
+#include "deck/midi/DinBudget.h"
 #include "engine/midi_rt/MidiWire.h"
-#include "midi/DinBudget.h"
 
 #include <array>
 #include <cstdint>

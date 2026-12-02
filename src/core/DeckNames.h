@@ -18,6 +18,9 @@ namespace deck::platform
 namespace deck::render
 {
 }
+namespace deck::midi
+{
+}
 
 namespace base = deck::base;
 namespace hal = deck::hal;
@@ -28,4 +31,10 @@ namespace platform = deck::platform;
 namespace gui
 {
 using namespace ::deck::render;
+}
+
+// deck's MIDI parser and DIN budget are part of the app's midi:: (midi::Parser, midi::Message …).
+namespace midi
+{
+using namespace ::deck::midi;
 }
