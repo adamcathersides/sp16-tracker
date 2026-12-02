@@ -1,6 +1,7 @@
 // The saved touch calibration (see TouchCalibrationFile.h).
 #include "platform/imx6/io/TouchCalibrationFile.h"
 
+#include "hal/App.h"
 #include "platform/imx6/io/TouchDecoder.h"
 
 #include <cmath>
@@ -12,8 +13,12 @@ namespace platform::imx6::io
 {
 namespace
 {
-constexpr std::string_view kHeader = "freesp16-touch-calibration 1\n";
+// "<app id>-touch-calibration 1": each app keeps its own file, and files saved before keep their header.
+std::string header()
+{
+    return hal::appIdentity().id + "-touch-calibration 1\n";
 }
+} // namespace
 
 std::string formatTouchCalibration(const hal::TouchCalibration& c)
 {
@@ -21,14 +26,15 @@ std::string formatTouchCalibration(const hal::TouchCalibration& c)
     std::snprintf(line, sizeof line, "%.9g %.9g %.9g %.9g %.9g %.9g\n", static_cast<double>(c.a),
                   static_cast<double>(c.b), static_cast<double>(c.c), static_cast<double>(c.d),
                   static_cast<double>(c.e), static_cast<double>(c.f));
-    return std::string(kHeader) + line;
+    return header() + line;
 }
 
 std::optional<hal::TouchCalibration> parseTouchCalibration(std::string_view text)
 {
-    if (! text.starts_with(kHeader))
+    const std::string head = header();
+    if (! text.starts_with(head))
         return std::nullopt;
-    const std::string body(text.substr(kHeader.size()));
+    const std::string body(text.substr(head.size()));
     const char* p = body.c_str();
     float v[6];
     for (float& x : v)

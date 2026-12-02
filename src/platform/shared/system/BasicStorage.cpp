@@ -2,6 +2,7 @@
 
 #include "base/os/File.h"
 #include "base/os/Paths.h"
+#include "hal/App.h"
 
 #include <filesystem>
 #include <system_error>
@@ -29,11 +30,12 @@ std::vector<hal::Volume> BasicStorage::volumes()
 hal::StoragePaths xdgPaths(const std::string& dataOverride)
 {
     hal::StoragePaths p;
-    p.data = dataOverride.empty() ? base::os::dataDirectory() + "/freesp16" : dataOverride;
-    p.config = base::os::configDirectory() + "/freesp16";
-    p.cache = base::os::cacheDirectory() + "/freesp16";
-    p.logs = base::os::cacheDirectory() + "/freesp16/logs";
-    p.temp = base::os::tempDirectory() + "/freesp16";
+    const std::string app = "/" + hal::appIdentity().id;
+    p.data = dataOverride.empty() ? base::os::dataDirectory() + app : dataOverride;
+    p.config = base::os::configDirectory() + app;
+    p.cache = base::os::cacheDirectory() + app;
+    p.logs = base::os::cacheDirectory() + app + "/logs";
+    p.temp = base::os::tempDirectory() + app;
     p.shared = p.data; // the desktop has no other app to share plug-ins with
     return p;
 }

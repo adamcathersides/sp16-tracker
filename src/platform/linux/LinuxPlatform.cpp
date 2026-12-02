@@ -2,6 +2,7 @@
 
 #include "base/os/Process.h"
 #include "base/os/Thread.h"
+#include "hal/App.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/linux/display/EglSurface.h"
 #include "platform/shared/system/BasicStorage.h"
@@ -118,7 +119,7 @@ bool LinuxPlatform::openX11(double scale)
     o.managed = true;
     o.width = windowPixels(kLogicalWidth, scale);
     o.height = windowPixels(kLogicalHeight, scale);
-    o.title = "freesp16";
+    o.title = hal::appIdentity().displayName;
     auto w = shared::linux_x11::X11Window::open(o);
     if (! w)
     {
@@ -141,7 +142,8 @@ bool LinuxPlatform::openWayland(double scale, bool forced)
     WaylandWindowOptions o;
     o.width = windowPixels(kLogicalWidth, scale);
     o.height = windowPixels(kLogicalHeight, scale);
-    o.title = "freesp16";
+    o.title = hal::appIdentity().displayName;
+    o.appId = hal::appIdentity().id;
     auto input = std::make_unique<WaylandInput>(scale, panel_, touch_);
     auto w = WaylandWindow::open(o, input.get());
     if (! w)
@@ -195,8 +197,9 @@ const hal::BoardProfile& LinuxPlatform::board() const noexcept { return kBoard; 
 
 namespace hal
 {
-base::Result<std::unique_ptr<Platform>> createPlatform(const PlatformSettings& settings)
+base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
 {
+    setAppIdentity(app);
     auto p = std::make_unique<platform::linux_desktop::LinuxPlatform>(settings);
     p->openWindow();
     return std::unique_ptr<Platform>(std::move(p));

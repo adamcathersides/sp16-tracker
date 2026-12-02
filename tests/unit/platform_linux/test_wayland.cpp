@@ -212,7 +212,7 @@ TEST_CASE("the platform opens a Wayland window when asked and falls back to X11 
     {
         hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
                                         {"logind", "0"}, {"dbus_library", "off"}, {"jack", "off"}};
-        auto p = hal::createPlatform(settings);
+        auto p = hal::createPlatform({"freesp16", "freesp16"}, settings);
         REQUIRE(p);
         auto& platform = *p.value();
         CHECK(platform.describe().find("Wayland window") != std::string::npos);
@@ -235,7 +235,7 @@ TEST_CASE("the platform opens a Wayland window when asked and falls back to X11 
         ::setenv("WAYLAND_DISPLAY", "freesp16-nobody-here", 1);
         hal::PlatformSettings settings {{"display", "wayland"}, {"data_dir", data.string()}, {"rtkit", "0"},
                                         {"logind", "0"}, {"dbus_library", "off"}, {"jack", "off"}};
-        auto p = hal::createPlatform(settings);
+        auto p = hal::createPlatform({"freesp16", "freesp16"}, settings);
         REQUIRE(p);
         CHECK(p.value()->describe().find("no Wayland window") != std::string::npos);
     }

@@ -5,6 +5,7 @@
 #include <catch_amalgamated.hpp>
 
 #include "base/rt/RealtimeContract.h"
+#include "hal/App.h"
 #include "platform/linux/audio/JackApi.h"
 #include "platform/linux/audio/JackAudioDevice.h"
 #include "platform/linux/audio/JackMidi.h"
@@ -17,6 +18,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+// The expectations below name the app: run as freesp16.
+static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
 
 namespace pl = platform::linux_desktop;
 namespace jk = platform::linux_desktop::jack;

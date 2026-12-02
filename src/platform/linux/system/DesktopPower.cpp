@@ -123,7 +123,8 @@ ShutdownInhibitor::ShutdownInhibitor(const dbus::DBusApi* api, std::function<voi
     if (m == nullptr)
         return;
     const char* what = "shutdown";
-    const char* who = "freesp16";
+    const std::string app = hal::appIdentity().id;
+    const char* who = app.c_str();
     const char* why = "Saving the project";
     const char* mode = "delay";
     api_->message_append_args(m, dbus::kTypeString, &what, dbus::kTypeString, &who, dbus::kTypeString, &why,

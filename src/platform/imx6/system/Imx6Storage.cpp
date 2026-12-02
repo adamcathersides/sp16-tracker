@@ -3,6 +3,7 @@
 
 #include "base/Log.h"
 #include "base/os/Process.h"
+#include "hal/App.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/system/SharedFolder.h"
 
@@ -21,12 +22,12 @@ namespace sys = shared::linux_sys;
 
 namespace
 {
-// The boot menu's id for this program, when it is a plain folder name, else freesp16.
+// The boot menu's id for this program, when it is a plain folder name, else the app id.
 std::string appId()
 {
     const auto id = base::os::environment("BOOTMENU_APP_ID");
     if (! id || id->empty() || *id == "." || *id == ".." || id->find('/') != std::string::npos)
-        return "freesp16";
+        return hal::appIdentity().id;
     return *id;
 }
 
@@ -37,7 +38,7 @@ hal::StoragePaths unitPaths(const hal::PlatformSettings& settings)
     p.config = p.data + "/config";
     p.cache = p.data + "/cache";
     p.logs = p.data + "/logs";
-    p.temp = "/tmp/freesp16"; // tmpfs
+    p.temp = "/tmp/" + hal::appIdentity().id; // tmpfs
     p.shared =
         shared::setting(settings, "shared_dir", shared::unitSharedFolder(base::os::environment("BOOTMENU_STICK")));
     return p;
