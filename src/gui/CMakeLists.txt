@@ -21,12 +21,7 @@ file(GLOB_RECURSE APP_GUI_POPUPS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/p
 app_module(gui
     SOURCES
         ${APP_THEME_HEADER}
-        render/Damage.cpp
-        render/GlesRenderer.cpp
-        render/GlyphAtlas.cpp
-        render/EmbeddedAtlas.cpp
-        render/OffscreenRenderer.cpp
-        render/SoftRasterizer.cpp
+        EmbeddedAtlas.cpp
         core/Columns.cpp
         core/Feeds.cpp
         core/Navigator.cpp
@@ -36,13 +31,13 @@ app_module(gui
         ${APP_GUI_WIDGETS}
         ${APP_GUI_POPUPS}
         ${APP_GUI_SCREENS}
-    DEPS deck::base deck::hal deck::board app::params)
+    DEPS deck::base deck::hal deck::board deck::render app::params)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
-# The unit's build carries its 0.625 atlas inside the program (GlyphAtlas::embedded): a boot menu starts it from a RAM
-# disk, where no resources/ folder sits beside it.
+# The unit's build carries its 0.625 atlas inside the program (gui::registerEmbeddedAtlas → deck's
+# GlyphAtlas::setEmbedded): a boot menu starts it from a RAM disk, where no resources/ folder sits beside it.
 if(DECK_PLATFORM STREQUAL "sp16")
     set(APP_EMBEDDED_ATLAS ${PROJECT_SOURCE_DIR}/resources/atlas/atlas-inter-4.1-0.625.bin)
-    set_source_files_properties(render/EmbeddedAtlas.cpp PROPERTIES
+    set_source_files_properties(EmbeddedAtlas.cpp PROPERTIES
         COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_EMBEDDED_ATLAS}\""
         OBJECT_DEPENDS ${APP_EMBEDDED_ATLAS})
 endif()

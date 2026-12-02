@@ -15,7 +15,7 @@
 // fx.plugin.selector (a = 0 turn by b / 1 push, c = scope); fx.pluginSelect (popups/Commands.md).
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 #include "gui/screens/plugin/PluginPresets.h"
 
 #include <array>

@@ -5,7 +5,7 @@
 // model changes; appending it is a copy.
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 #include "gui/screens/effects/visuals/VisualModel.h"
 #include "gui/theme/Theme.h"
 

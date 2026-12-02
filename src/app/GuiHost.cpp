@@ -7,10 +7,11 @@
 #include "app/views/Areas.h"
 #include "deck/base/Log.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/render/GlesRenderer.h"
 #include "edit/CommandBus.h"
+#include "gui/EmbeddedAtlas.h"
 #include "gui/core/Touch.h"
 #include "gui/popups/InputSourcesView.h"
-#include "gui/render/GlesRenderer.h"
 #include "gui/screens/Screens.h"
 
 #include <algorithm>
@@ -182,6 +183,7 @@ bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
     surfaceSize_ = surface.size();
     // The largest canvas scale with an offline atlas that fits the surface.
     const float scale = surfaceSize_.width >= 1280 && surfaceSize_.height >= 768 ? 1.0f : 0.625f;
+    gui::registerEmbeddedAtlas(); // the unit's build: the 0.625 atlas inside the program
     if (! atlas_.loaded() || atlas_.scale() != scale)
         if (! atlas_.loadFrom(atlasDir_, scale, error))
             return false;

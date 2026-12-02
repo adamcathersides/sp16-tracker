@@ -5,8 +5,8 @@
 // Screen packages check their own rects with insideTemplate() in their tests.
 #pragma once
 
+#include "deck/render/DrawList.h"
 #include "gui/core/ScreenSpec.h"
-#include "gui/render/DrawList.h"
 #include "gui/theme/Theme.h"
 
 #include <array>

@@ -3,8 +3,8 @@
 // tests/unit/render/RenderFixtures.h (referenceList unchanged: v1's pixels of it are the parity reference).
 #pragma once
 
-#include "gui/render/DrawList.h"
-#include "gui/render/GlyphAtlas.h"
+#include "deck/render/DrawList.h"
+#include "deck/render/GlyphAtlas.h"
 
 #include <algorithm>
 #include <cmath>

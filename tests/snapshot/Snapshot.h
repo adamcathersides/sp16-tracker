@@ -4,7 +4,7 @@
 // exactly. A failure writes <name>-v1.ppm, <name>-v2.ppm and <name>-diff.ppm into the build's artifacts folder.
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 
 #include <cstdint>
 #include <string>

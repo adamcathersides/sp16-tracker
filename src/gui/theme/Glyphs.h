@@ -5,7 +5,7 @@
 // (PROJECT, BACK, TRACKS, MIXER, ARRANGER, UTILITY) and UTILITY's category tiles (PLAYBACK … DISPLAY). Coordinates are canvas lpx; colours are palette tokens.
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 
 #include <cstdint>
 

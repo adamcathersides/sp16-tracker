@@ -3,7 +3,7 @@
 // and the section caption on a hairline. Every colour comes from the palette passed in; sizes from the tokens.
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 #include "gui/theme/Theme.h"
 
 #include <string_view>

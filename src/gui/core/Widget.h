@@ -5,7 +5,7 @@
 #pragma once
 
 #include "deck/hal/Controls.h"
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 #include "gui/theme/Theme.h"
 
 #include <functional>

@@ -13,9 +13,9 @@
 #include "app/UiRouter.h"
 #include "deck/hal/Display.h"
 #include "deck/hal/Input.h"
+#include "deck/render/GlyphAtlas.h"
+#include "deck/render/Renderer.h"
 #include "gui/core/Shell.h"
-#include "gui/render/GlyphAtlas.h"
-#include "gui/render/Renderer.h"
 
 #include <memory>
 #include <string>

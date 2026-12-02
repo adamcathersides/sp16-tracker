@@ -15,8 +15,17 @@ namespace deck::sp16
 namespace deck::platform
 {
 }
+namespace deck::render
+{
+}
 
 namespace base = deck::base;
 namespace hal = deck::hal;
 namespace sp16 = deck::sp16;
 namespace platform = deck::platform;
+
+// deck's 2D drawing (DrawList, the renderers, the glyph atlas) is part of the GUI's vocabulary: gui::DrawList ….
+namespace gui
+{
+using namespace ::deck::render;
+}

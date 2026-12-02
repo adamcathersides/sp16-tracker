@@ -1,7 +1,7 @@
 // The desktop window's surfaces, on a real X display. Skipped (passes without checks) when there is no display.
 #include "deck/os/Process.h"
-#include "gui/render/GlesRenderer.h"
-#include "gui/render/Renderer.h"
+#include "deck/render/GlesRenderer.h"
+#include "deck/render/Renderer.h"
 #include "platforms/shared/linux/display/EglSurface.h"
 #include "platforms/shared/linux/display/X11Window.h"
 

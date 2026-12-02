@@ -3,7 +3,7 @@
 // the ring widgets (MIXER rings, the ⊘ NONE effect glyph, the MIDI port thumbnail).
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 
 #include <algorithm>
 #include <cmath>

@@ -5,7 +5,7 @@
 // the commands of Commands.md. Null: no plug-in host (plugins=0, tests). BYPASS is the parameter plugin.bypass.
 #pragma once
 
-#include "gui/render/DrawList.h"
+#include "deck/render/DrawList.h"
 
 #include "core/Limits.h"
 

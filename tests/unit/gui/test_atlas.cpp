@@ -4,8 +4,8 @@
 #include "unit/gui/RenderFixtures.h"
 
 #include "deck/Config.h"
-#include "gui/render/Charset.h"
-#include "gui/render/GlyphAtlas.h"
+#include "deck/render/Charset.h"
+#include "deck/render/GlyphAtlas.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -1,6 +1,6 @@
 #include "snapshot/Snapshot.h"
 
-#include "gui/render/OffscreenRenderer.h"
+#include "deck/render/OffscreenRenderer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -18,13 +18,13 @@ namespace
 std::string goldenDir() { return std::string(APP_SOURCE_DIR) + "/tests/snapshot/v1"; }
 std::string atlasDir() { return std::string(APP_SOURCE_DIR) + "/resources/atlas"; }
 
-gui::render::OffscreenRenderer& offscreen(int w, int h)
+gui::OffscreenRenderer& offscreen(int w, int h)
 {
-    static std::map<std::pair<int, int>, std::unique_ptr<gui::render::OffscreenRenderer>> cache;
+    static std::map<std::pair<int, int>, std::unique_ptr<gui::OffscreenRenderer>> cache;
     auto& r = cache[{w, h}];
     if (! r)
     {
-        r = std::make_unique<gui::render::OffscreenRenderer>();
+        r = std::make_unique<gui::OffscreenRenderer>();
         std::string error;
         if (! r->open(w, h, atlasDir(), error))
             std::fprintf(stderr, "snapshot: offscreen %dx%d: %s\n", w, h, error.c_str());
