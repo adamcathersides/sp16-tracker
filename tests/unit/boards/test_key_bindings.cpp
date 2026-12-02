@@ -2,14 +2,14 @@
 // KeyMap (the next key binds; Esc cancels; reserved keys are refused), the moved control no longer answers to its old
 // key and the key's previous control is left without one, reset, and the overrides as preference text.
 #include "boards/sp16/Controls.h"
-#include "platform/linux/input/KeyBindings.h"
-#include "platform/linux/input/KeyMap.h"
+#include "boards/sp16/keyboard/KeyBindings.h"
+#include "boards/sp16/keyboard/KeyMap.h"
 
 #include <catch_amalgamated.hpp>
 
 #include <algorithm>
 
-using namespace platform::linux_desktop;
+using namespace sp16::keyboard;
 using hal::Control;
 
 namespace

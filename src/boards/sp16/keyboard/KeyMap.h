@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace platform::linux_desktop
+namespace sp16::keyboard
 {
 // Printable keys are their lower-case ASCII code; the others:
 enum KeyCode : int
@@ -76,4 +76,4 @@ private:
     int velocity_ = 100, column_ = 1;
     KeyResolver* resolver_ = nullptr;
 };
-} // namespace platform::linux_desktop
+} // namespace sp16::keyboard

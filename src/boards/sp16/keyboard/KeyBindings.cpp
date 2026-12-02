@@ -1,10 +1,10 @@
-#include "platform/linux/input/KeyBindings.h"
+#include "boards/sp16/keyboard/KeyBindings.h"
 
 #include "boards/sp16/Controls.h"
 
 #include <charconv>
 
-namespace platform::linux_desktop
+namespace sp16::keyboard
 {
 namespace
 {
@@ -174,4 +174,4 @@ void KeyBindings::restore(std::string_view text)
     }
     ++revision_;
 }
-} // namespace platform::linux_desktop
+} // namespace sp16::keyboard

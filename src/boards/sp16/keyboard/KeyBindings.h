@@ -6,11 +6,11 @@
 #pragma once
 
 #include "hal/Input.h"
-#include "platform/linux/input/KeyMap.h"
+#include "boards/sp16/keyboard/KeyMap.h"
 
 #include <map>
 
-namespace platform::linux_desktop
+namespace sp16::keyboard
 {
 std::string keyName(int code); // "Z", "1", "F1", "SPACE", "ESC", "RETURN", …
 
@@ -44,4 +44,4 @@ private:
     hal::Control capturing_ = hal::kNoControl;
     std::uint64_t revision_ = 0;
 };
-} // namespace platform::linux_desktop
+} // namespace sp16::keyboard

@@ -15,7 +15,7 @@
 
 #include "hal/Platform.h"
 #include "platform/linux/audio/LinuxAudioSystem.h"
-#include "platform/linux/input/KeyBindings.h"
+#include "boards/sp16/keyboard/KeyBindings.h"
 #include "platform/linux/input/X11Input.h"
 #if APP_LINUX_WAYLAND
 #include "platform/linux/input/WaylandInput.h"
@@ -35,6 +35,8 @@
 
 namespace platform::linux_desktop
 {
+using namespace sp16::keyboard; // the SP-16 keyboard emulation: KeyMap, KeyBindings, StripWheel, key codes
+
 class X11Display final : public hal::Display
 {
 public:
