@@ -139,7 +139,7 @@ int run(hal::PlatformSettings settings)
     static const char* crashContext = "start-up";
     base::os::installCrashReporter(2, &crashContext);
 
-    auto created = hal::createPlatform(settings);
+    auto created = hal::createPlatform({"freesp16", "freesp16"}, settings);
     if (! created)
     {
         APP_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());

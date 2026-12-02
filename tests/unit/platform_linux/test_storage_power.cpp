@@ -3,6 +3,7 @@
 // session bus when there is one).
 #include <catch_amalgamated.hpp>
 
+#include "hal/App.h"
 #include "platform/linux/system/DesktopPower.h"
 #include "platform/linux/system/Rtkit.h"
 #include "platform/shared/linux/system/LinuxStorage.h"
@@ -23,6 +24,9 @@
 #include <fstream>
 #include <string>
 #include <vector>
+
+// The expectations below name the app: run as freesp16.
+static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
 
 namespace sys = platform::shared::linux_sys;
 namespace pl = platform::linux_desktop;

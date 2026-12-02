@@ -139,8 +139,9 @@ const hal::BoardProfile& Imx6Platform::board() const noexcept { return boards::k
 
 namespace hal
 {
-base::Result<std::unique_ptr<Platform>> createPlatform(const PlatformSettings& settings)
+base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
 {
+    setAppIdentity(app);
     // The boot menu also runs on the DJS-1000 (BOOTMENU_UNIT=djs1000), whose panel reports its controls elsewhere in
     // the frame: this build drives the SP-16 only, so it ends before touching the panel and the menu comes back.
     if (const auto unit = base::os::environment("BOOTMENU_UNIT"); unit && ! unit->empty() && *unit != "sp16")

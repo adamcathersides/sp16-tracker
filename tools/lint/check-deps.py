@@ -8,8 +8,8 @@ src/platform/<p>). It may include headers of the modules listed for it, and its 
 not exist yet are still checked, so the table holds from the first line of each new module.
 
 base/, hal/ and platform/ become the deck library (Phase 0 of the deck split): they also stay app-neutral. The app's
-name may appear in them only as often as APP_NAME_ALLOW records per file. The table only shrinks: a new mention, or a
-file whose count dropped without the table following, fails, so every Phase 0 change lowers it until it is empty.
+name may appear in them only as often as APP_NAME_ALLOW records per file (now: never; the app's name reaches them at
+run time through hal::AppIdentity). A new mention fails, and so does a count that dropped without the table following.
 """
 import pathlib
 import re
@@ -54,31 +54,8 @@ INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 NEUTRAL = ("base", "hal", "platform")
 APP_NAME = re.compile(r"freesp16", re.IGNORECASE)
 
-# Mentions left in the deck layers, per file (relative to src/). Phase 0 empties this table.
-APP_NAME_ALLOW = {
-    "hal/Platform.h": 1,
-    "hal/System.h": 1,
-    "platform/headless/HeadlessPlatform.cpp": 1,
-    "platform/headless/HeadlessPlatform.h": 1,
-    "platform/imx6/io/TouchCalibrationFile.cpp": 1,
-    "platform/imx6/io/TouchCalibrationFile.h": 1,
-    "platform/imx6/system/Imx6Storage.cpp": 3,
-    "platform/imx6/system/Imx6Storage.h": 2,
-    "platform/linux/LinuxPlatform.cpp": 2,
-    "platform/linux/audio/JackAudioDevice.h": 3,
-    "platform/linux/audio/JackMidi.cpp": 1,
-    "platform/linux/audio/LinuxAudioSystem.cpp": 2,
-    "platform/linux/audio/LinuxAudioSystem.h": 1,
-    "platform/linux/display/WaylandWindow.cpp": 1,
-    "platform/linux/display/WaylandWindow.h": 2,
-    "platform/linux/midi/LinuxMidiSystem.h": 1,
-    "platform/linux/system/DesktopPower.cpp": 1,
-    "platform/linux/system/DesktopPower.h": 1,
-    "platform/shared/linux/midi/SeqMidi.cpp": 3,
-    "platform/shared/linux/midi/SeqMidi.h": 3,
-    "platform/shared/system/BasicStorage.cpp": 5,
-    "platform/shared/system/BasicStorage.h": 1,
-}
+# Mentions left in the deck layers, per file (relative to src/). Empty since AppIdentity: keep it that way.
+APP_NAME_ALLOW: dict[str, int] = {}
 
 
 def module_of(rel: str) -> str:
@@ -133,7 +110,7 @@ def main() -> int:
     for e in errors:
         print(e)
     if errors:
-        print(f"check-deps: {len(errors)} forbidden include(s)", file=sys.stderr)
+        print(f"check-deps: {len(errors)} finding(s)", file=sys.stderr)
         return 1
     print("check-deps: ok")
     return 0

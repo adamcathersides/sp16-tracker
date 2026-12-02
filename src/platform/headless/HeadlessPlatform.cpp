@@ -1,6 +1,7 @@
 #include "platform/headless/HeadlessPlatform.h"
 
 #include "base/os/Paths.h"
+#include "hal/App.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/audio/SoftwareDevices.h"
 #include "platform/shared/system/VirtualClock.h"
@@ -30,7 +31,7 @@ HeadlessPlatform::HeadlessPlatform(const hal::PlatformSettings& settings)
                  : std::unique_ptr<hal::Clock>(std::make_unique<hal::SystemClock>())),
       audio_(map_),
       storage_(shared::rootedPaths(
-          shared::setting(settings, "data_root", base::os::tempDirectory() + "/freesp16-headless"))),
+          shared::setting(settings, "data_root", base::os::tempDirectory() + "/" + hal::appIdentity().id + "-headless"))),
       tuning_(settings)
 {
     if (shared::setting(settings, "display") == "offscreen")
@@ -55,8 +56,9 @@ const hal::BoardProfile& HeadlessPlatform::board() const noexcept { return kBoar
 
 namespace hal
 {
-base::Result<std::unique_ptr<Platform>> createPlatform(const PlatformSettings& settings)
+base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings)
 {
+    setAppIdentity(app);
     return std::unique_ptr<Platform>(std::make_unique<platform::headless::HeadlessPlatform>(settings));
 }
 } // namespace hal

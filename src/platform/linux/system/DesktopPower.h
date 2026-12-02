@@ -10,6 +10,7 @@
 #pragma once
 
 #include "base/os/DynLib.h"
+#include "hal/App.h"
 #include "hal/System.h"
 #include "platform/linux/system/DBus.h"
 
@@ -24,7 +25,7 @@ class IdleInhibitor
 {
 public:
     // `api` null: never inhibits. The api must outlive the inhibitor.
-    explicit IdleInhibitor(const dbus::DBusApi* api, std::string application = "freesp16");
+    explicit IdleInhibitor(const dbus::DBusApi* api, std::string application = hal::appIdentity().id);
     ~IdleInhibitor();
     IdleInhibitor(const IdleInhibitor&) = delete;
     IdleInhibitor& operator= (const IdleInhibitor&) = delete;

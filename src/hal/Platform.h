@@ -3,6 +3,7 @@
 // Optional devices return null (a desktop has no Strip; headless has no Display unless asked for one).
 #pragma once
 
+#include "hal/App.h"
 #include "hal/Audio.h"
 #include "hal/Board.h"
 #include "hal/Clock.h"
@@ -18,7 +19,7 @@
 
 namespace hal
 {
-// key=value settings the platform reads (freesp16.conf on the unit, the command line / config file on the desktop).
+// key=value settings the platform reads (the app's .conf on the unit, the command line / config file on the desktop).
 using PlatformSettings = std::map<std::string, std::string>;
 
 class Platform
@@ -53,5 +54,6 @@ public:
     virtual bool pumpEvents() { return true; }
 };
 
-base::Result<std::unique_ptr<Platform>> createPlatform(const PlatformSettings& settings);
+// Sets the app identity (setAppIdentity), then builds the platform this build was compiled for.
+base::Result<std::unique_ptr<Platform>> createPlatform(const AppIdentity& app, const PlatformSettings& settings);
 } // namespace hal

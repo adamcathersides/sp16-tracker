@@ -10,7 +10,7 @@ TEST_CASE("the headless platform boots the UI loop on a virtual clock")
     hal::PlatformSettings s {{"clock", "virtual"},
                              {"display", "offscreen"},
                              {"data_root", std::string(APP_ARTIFACT_DIR) + "/headless-root"}};
-    auto created = hal::createPlatform(s);
+    auto created = hal::createPlatform({"freesp16", "freesp16"}, s);
     REQUIRE(created.ok());
     auto& p = static_cast<platform::headless::HeadlessPlatform&>(*created.value());
     REQUIRE(p.id() == "headless");

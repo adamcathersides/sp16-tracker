@@ -1,4 +1,5 @@
 // The unit's screen arithmetic: RGB565 conversion of the soft surface and the backlight's raw values.
+#include "hal/App.h"
 #include "platform/imx6/io/ScreenMath.h"
 
 #include <catch_amalgamated.hpp>
@@ -36,6 +37,9 @@ TEST_CASE("The backlight's raw value: rounded, never black above zero, clamped")
 
 #include "platform/imx6/io/TouchCalibrationFile.h"
 #include "platform/imx6/io/TouchDecoder.h"
+
+// The expectations below name the app: run as freesp16.
+static const bool kAppIdentity = (hal::setAppIdentity({"freesp16", "freesp16"}), true);
 
 TEST_CASE("The saved touch calibration round-trips and refuses damaged or impossible maps")
 {

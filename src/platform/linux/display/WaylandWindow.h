@@ -1,5 +1,5 @@
 // The Wayland window of the Linux desktop (plan §13.2 "Display and input"): an xdg-shell toplevel of fixed size
-// (minimum = maximum), title and app id "freesp16", server-side decorations through xdg-decoration when the
+// (minimum = maximum), title and app id from the options (LinuxPlatform: hal::appIdentity), server-side decorations through xdg-decoration when the
 // compositor offers them (KDE, wlroots; GNOME draws none: see keepWaylandWindow), the wl_shm software
 // surface and the GLES2 surface. LinuxPlatform picks it when WAYLAND_DISPLAY is set (display=wayland forces it,
 // display=x11 keeps the X11 window, which also runs under XWayland). The platform's pumpEvents() dispatches the
@@ -32,7 +32,7 @@ struct WaylandWindowOptions
 {
     int width = 0, height = 0;    // the fixed size of the window
     std::string title {};
-    std::string appId {"freesp16"}; // matches the .desktop file (packaging/linux)
+    std::string appId {};           // matches the .desktop file (LinuxPlatform: the app id)
     std::string socket {};          // empty: $WAYLAND_DISPLAY
 };
 
