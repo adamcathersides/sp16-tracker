@@ -24,6 +24,16 @@
 #else
  #define APP_SIMD_PLAIN 1
 #endif
+// The other two are 0, so `#if APP_SIMD_SSE2` reads the same as `#ifdef` (and -Wundef stays quiet).
+#ifndef APP_SIMD_NEON
+ #define APP_SIMD_NEON 0
+#endif
+#ifndef APP_SIMD_SSE2
+ #define APP_SIMD_SSE2 0
+#endif
+#ifndef APP_SIMD_PLAIN
+ #define APP_SIMD_PLAIN 0
+#endif
 
 namespace base::simd
 {

@@ -3,6 +3,7 @@
 // (gui/render/Charset.h) with '?' for code points outside it; text metrics are sane.
 #include "unit/gui/RenderFixtures.h"
 
+#include "base/Config.h"
 #include "gui/render/Charset.h"
 #include "gui/render/GlyphAtlas.h"
 

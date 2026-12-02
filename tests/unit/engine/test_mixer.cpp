@@ -5,6 +5,7 @@
 #include "unit/engine/MixerTestUtil.h"
 
 #include "dsp/GainLaw.h"
+#include "base/Config.h"
 #include "base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>

@@ -11,6 +11,7 @@
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "base/Config.h"
 #include "base/os/DynLib.h"
 #include "base/os/Paths.h"
 #include "base/os/Process.h"

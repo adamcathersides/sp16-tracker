@@ -22,7 +22,7 @@ L0_4 = ["base", "hal", "dsp", "presets", "model", "params", "fx", "engine", "edi
 
 # module → modules it may include (besides itself). "base/os" is the OS boundary inside base.
 RULES = {
-    "base/os": ["base/os", "base/Compiler.h", "base/Result.h"],
+    "base/os": ["base/os", "base/Compiler.h", "base/Config.h", "base/Result.h"],
     "base": ["base"],
     "hal": ["base"],
     "dsp": ["base"],
