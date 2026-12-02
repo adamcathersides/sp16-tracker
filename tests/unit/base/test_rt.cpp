@@ -1,3 +1,4 @@
+#include "base/Config.h"
 #include "base/rt/MpscQueue.h"
 #include "base/rt/ObjectSwap.h"
 #include "base/rt/RealtimeContract.h"

@@ -7,6 +7,7 @@
 #pragma once
 
 #include "base/Compiler.h"
+#include "base/Config.h"
 #include "base/rt/RealtimeContract.h"
 
 #include <array>

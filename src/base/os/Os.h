@@ -8,6 +8,8 @@
 //           Signals · Paths · Mutex (PiMutex)
 #pragma once
 
+#include "base/Config.h"
+
 namespace base::os
 {
 enum class OsId

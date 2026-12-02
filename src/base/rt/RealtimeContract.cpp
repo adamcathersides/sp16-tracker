@@ -1,5 +1,7 @@
 #include "base/rt/RealtimeContract.h"
 
+#include "base/Config.h"
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
