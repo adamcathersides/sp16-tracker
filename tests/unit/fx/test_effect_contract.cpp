@@ -1,11 +1,11 @@
 // The effect contract, run for every registered effect × supported slot ×
-// 44.1/48/96 kHz: no allocation after prepare (APP_RT_CHECKS aborts), kClearState + reset is bit-equal to a fresh
+// 44.1/48/96 kHz: no allocation after prepare (DECK_RT_CHECKS aborts), kClearState + reset is bit-equal to a fresh
 // instance, no NaN/Inf from ±1 noise at parameters 0, 1 and seeded random, declared latency = measured impulse delay,
 // deterministic, parameter ids resolve (insert ParamSpecs lockable, bus ones not), bytes per instance reported.
 // A new effect is picked up from the registry with no edit here.
 #include "unit/fx/FxTestUtil.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "fx/FxShell.h"
 #include "fx/effects/GainTest.h"
 

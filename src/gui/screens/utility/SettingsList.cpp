@@ -29,7 +29,7 @@
 // editing, tap ‹ / › = step, elsewhere = commit.
 #include "gui/screens/utility/SettingsList.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/utility/Categories.h"
 
 #include "gui/core/Layout.h"

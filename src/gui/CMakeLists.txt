@@ -36,11 +36,11 @@ app_module(gui
         ${APP_GUI_WIDGETS}
         ${APP_GUI_POPUPS}
         ${APP_GUI_SCREENS}
-    DEPS app::base app::hal app::board_sp16 app::params)
+    DEPS deck::base deck::hal deck::board app::params)
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
 # The unit's build carries its 0.625 atlas inside the program (GlyphAtlas::embedded): a boot menu starts it from a RAM
 # disk, where no resources/ folder sits beside it.
-if(APP_PLATFORM STREQUAL "sp16")
+if(DECK_PLATFORM STREQUAL "sp16")
     set(APP_EMBEDDED_ATLAS ${PROJECT_SOURCE_DIR}/resources/atlas/atlas-inter-4.1-0.625.bin)
     set_source_files_properties(render/EmbeddedAtlas.cpp PROPERTIES
         COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_EMBEDDED_ATLAS}\""

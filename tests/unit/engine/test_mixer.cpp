@@ -5,8 +5,8 @@
 #include "unit/engine/MixerTestUtil.h"
 
 #include "dsp/GainLaw.h"
-#include "base/Config.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/Config.h"
+#include "deck/base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -398,7 +398,7 @@ TEST_CASE("mixer.realtime: 16 strips with ramps, hooks, limiter and meters never
             rig.block(0xFFFFu, [&](int, int) { return noise.next(); });
         }
     }
-#if APP_RT_CHECKS
+#if DECK_RT_CHECKS
     CHECK(base::rt::violationCount() == 0);
 #endif
     for (int i = 0; i < kN; ++i)

@@ -2,7 +2,7 @@
 // undo step labelled RECORD (EDT-U3), closed by STOP or REC off; end to end through a real engine (SEQ-013/041/046).
 #include "domain/Recorder.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "domain/Performer.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"

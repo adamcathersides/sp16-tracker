@@ -4,10 +4,10 @@
 #include "app/PowerHost.h"
 #include "app/SurfaceHost.h"
 #include "app/UiSync.h"
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
 #include "app/views/Areas.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "edit/CommandBus.h"
 #include "gui/core/Touch.h"
 #include "gui/render/GlesRenderer.h"
@@ -93,12 +93,12 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
         // Canvas lpx: the atlas measures surface pixels at its scale. Before the atlas exists: a rough width.
         return atlas_.loaded() ? atlas_.measure(s, t) / atlas_.scale() : 9.0f * static_cast<float>(t.size());
     };
-    cfg.log = [](const std::string& line) { APP_LOG_DEBUG("gui", "%s", line.c_str()); };
+    cfg.log = [](const std::string& line) { DECK_LOG_DEBUG("gui", "%s", line.c_str()); };
     cfg.commands = [this](const gui::UiCommand& c) {
         if (router_.command(c))
             return true;
         if (! router_.hasCommand(c.id))
-            APP_LOG_INFO("gui", "command %.*s (%d, %d, %d): not implemented yet", static_cast<int>(c.id.size()),
+            DECK_LOG_INFO("gui", "command %.*s (%d, %d, %d): not implemented yet", static_cast<int>(c.id.size()),
                          c.id.data(), c.a, c.b, c.c);
         return false;
     };
@@ -193,7 +193,7 @@ bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
         renderer_ = gui::makeGlesRenderer(surface, atlas_, error);
         if (! renderer_)
             return false;
-        APP_LOG_INFO("gui", "%s", renderer_->describe().c_str());
+        DECK_LOG_INFO("gui", "%s", renderer_->describe().c_str());
         return true;
     }
     auto presenter = std::make_unique<Presenter>(canvasW_, canvasH_);
@@ -205,7 +205,7 @@ bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
         return false;
     }
     renderer_->setDamageTracking(false); // the window copy is full anyway; skipping idle frames saves the CPU
-    APP_LOG_INFO("gui", "canvas %d x %d (atlas %.3f) in a %d x %d surface", canvasW_, canvasH_,
+    DECK_LOG_INFO("gui", "canvas %d x %d (atlas %.3f) in a %d x %d surface", canvasW_, canvasH_,
                  static_cast<double>(scale), surfaceSize_.width, surfaceSize_.height);
     return true;
 }
@@ -240,7 +240,7 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     if (! ensureRenderer(surface, error))
     {
         if (! atlasFailed_)
-            APP_LOG_ERROR("gui", "renderer: %s", error.c_str());
+            DECK_LOG_ERROR("gui", "renderer: %s", error.c_str());
         atlasFailed_ = true;
         return false;
     }

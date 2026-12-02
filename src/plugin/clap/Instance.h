@@ -48,8 +48,8 @@
 //            allows for an inactive plug-in; PR #16's state editor) and its state is the one saved.
 #pragma once
 
-#include "base/Result.h"
-#include "base/rt/SpscQueue.h"
+#include "deck/base/Result.h"
+#include "deck/base/rt/SpscQueue.h"
 #include "engine/BlockContext.h"
 #include "engine/notes/NoteEvent.h"
 #include "plugin/clap/Events.h"
@@ -196,7 +196,7 @@ public:
     void clearDirty() noexcept { dirty_.store(false, std::memory_order_release); }
 
     // The render extension (false: the plug-in has none). Set before activate(): an instance in offline mode may
-    // allocate in its audio-thread calls (CLAP's offline render), which APP_RT_CHECKS then allows for those calls.
+    // allocate in its audio-thread calls (CLAP's offline render), which DECK_RT_CHECKS then allows for those calls.
     bool setOfflineRender(bool offline);
     std::uint32_t latency() const noexcept { return latency_; }
     NoteDialect noteDialect() const noexcept { return dialect_; }

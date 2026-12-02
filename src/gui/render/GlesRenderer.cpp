@@ -1,9 +1,9 @@
 #include "gui/render/GlesRenderer.h"
 
-#include "base/os/Time.h"
+#include "deck/os/Time.h"
 #include "gui/render/GlyphAtlas.h"
-#include "hal/Display.h"
-#include "hal/Gles2.h"
+#include "deck/hal/Display.h"
+#include "deck/hal/Gles2.h"
 
 #include <algorithm>
 #include <cmath>

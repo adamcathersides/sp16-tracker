@@ -10,7 +10,7 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp Loop.cpp DevConso
                       views/track/Browse.cpp views/track/Motion.cpp views/track/Slices.cpp views/track/Lfo.cpp
                       views/track/TrackMisc.cpp views/track/Sampling.cpp views/track/Plugins.cpp
                       views/track/PluginPage.cpp views/track/PluginFx.cpp
-           DEPS app::platform app::services app::edit app::params app::domain app::surface app::gui app::engine
+           DEPS deck::platform app::services app::edit app::params app::domain app::surface app::gui app::engine
                 app::midi app::sync app::audio app::plugin)
 # The release version (project() in the top CMakeLists.txt): UTILITY › INFORMATION › Version No. and the start-up log.
 target_compile_definitions(app_app PRIVATE APP_VERSION="${PROJECT_VERSION}")
@@ -18,16 +18,8 @@ add_executable(freesp16 Main.cpp)
 target_link_libraries(freesp16 PRIVATE app::app app::plugin)
 
 # The app-info ELF note (.note.appinfo): the name, version and 128 x 128 icon (resources/icons/app-icon.png) the boot
-# menu shows without running the program (github.com/freesp16/bootmenu, docs/apps.md). Format: tools/gen/gen_app_info.py.
-find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
-set(APP_INFO_SOURCE ${CMAKE_BINARY_DIR}/generated/app/AppInfoNote.cpp)
-add_custom_command(
-    OUTPUT ${APP_INFO_SOURCE}
-    COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen/gen_app_info.py ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.png
-            ${APP_INFO_SOURCE} freesp16 ${PROJECT_VERSION} org.freesp16.app
-    DEPENDS ${PROJECT_SOURCE_DIR}/tools/gen/gen_app_info.py ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.png
-    COMMENT "Generating the app-info note"
-    VERBATIM)
-target_sources(freesp16 PRIVATE ${APP_INFO_SOURCE})
+# menu shows without running the program (the boot menu's docs/apps.md). deck_app_info(): deck's cmake/DeckApp.cmake.
+deck_app_info(freesp16 NAME freesp16 VERSION ${PROJECT_VERSION} ID org.freesp16.app
+              ICON ${PROJECT_SOURCE_DIR}/resources/icons/app-icon.png)
 app_target_defaults(freesp16)
-app_deliverable(freesp16)
+deck_deliverable(freesp16)

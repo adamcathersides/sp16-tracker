@@ -3,7 +3,7 @@
 // the same path back.
 #include "domain/EngineSync.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/Engine.h"

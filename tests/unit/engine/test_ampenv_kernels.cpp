@@ -1,6 +1,6 @@
 // Amp-envelope gain kernels: the vector kernels (base::simd: SSE2 here, NEON under scripts/armel-check.sh) against
 // the scalar references bit for bit, every length 0…67, aligned and unaligned.
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 #include "engine/mod/AmpEnvelopeKernels.h"
 
 #include <catch_amalgamated.hpp>

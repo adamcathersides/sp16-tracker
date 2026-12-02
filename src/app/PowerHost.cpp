@@ -1,10 +1,10 @@
 #include "app/PowerHost.h"
 
 #include "app/SettingsValues.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "engine/Engine.h"
-#include "hal/Display.h"
-#include "hal/Platform.h"
+#include "deck/hal/Display.h"
+#include "deck/hal/Platform.h"
 
 #include <cmath>
 
@@ -52,7 +52,7 @@ void PowerHost::apply(const domain::PowerPolicy::Decision& d)
     {
         if (! standbyHere_ || ! standby_)
             return; // the desktop: no standby (the policy still reports it once; WAKE UP never comes)
-        APP_LOG_INFO("power", "auto standby (4 h without activity)");
+        DECK_LOG_INFO("power", "auto standby (4 h without activity)");
         standby_(); // the app saves first, then hands over to the boot menu, or refuses and calls woke()
     }
 }

@@ -3,13 +3,11 @@
 
   tools/lint/check-deps.py            exit 1 and list every forbidden edge
 
-A file's module is the longest matching prefix in MODULES (src/platform/shared/linux before src/platform/shared before
-src/platform/<p>). It may include headers of the modules listed for it, and its own module. Includes of modules that do
+A file's module is its first folder under src/. It may include headers of the modules listed for it, and its own
+module. deck's headers count as the layers they were in freesp16: "deck/base/…", "deck/os/…" and "deck/Config.h" as
+base, "deck/hal/…" as hal, "deck/boards/…" as boards, "platforms/…" (a backend's own headers) as platform. Includes of modules that do
 not exist yet are still checked, so the table holds from the first line of each new module.
 
-base/, hal/ and platform/ become the deck library (Phase 0 of the deck split): they also stay app-neutral. The app's
-name may appear in them only as often as APP_NAME_ALLOW records per file (now: never; the app's name reaches them at
-run time through hal::AppIdentity). A new mention fails, and so does a count that dropped without the table following.
 """
 import pathlib
 import re
@@ -20,13 +18,9 @@ SRC = ROOT / "src"
 
 L0_4 = ["base", "core", "hal", "dsp", "presets", "model", "params", "fx", "engine", "edit", "audio", "midi", "sync", "plugin", "services"]
 
-# module → modules it may include (besides itself). "base/os" is the OS boundary inside base.
+# module → modules it may include (besides itself). base, hal, boards and platform are deck's (deck_layer below).
 RULES = {
-    "base/os": ["base/os", "base/Compiler.h", "base/Config.h", "base/Result.h"],
-    "base": ["base"],
     "core": ["base"],  # the instrument's dimensions and index types: app-side, never in the deck layers
-    "hal": ["base"],
-    "boards": ["base", "hal"],  # what a board's controls mean (hal::Control ids, the control table)
     "dsp": ["base", "core"],
     "presets": ["base", "core"],
     "model": ["base", "core"],
@@ -44,42 +38,31 @@ RULES = {
     "viewmodel": ["base", "core", "model", "params", "domain"],
     "gui": ["base", "core", "viewmodel", "params", "hal", "boards"],
     "app": L0_4 + ["boards", "domain", "surface", "viewmodel", "gui", "platform"],
-    "platform/shared/linux": ["base", "hal", "platform/shared"],
-    "platform/shared": ["base", "hal"],  # board-neutral: a board's meaning comes in as data (QueuedPanel::PadIndexFn)
-    "platform/*": ["base", "hal", "boards", "platform/shared"],  # platform/<p>: also its own folder
 }
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 
-# The layers that move to the deck library, and the app names they may not carry.
-NEUTRAL = ("base", "hal", "platform")
-APP_NAME = re.compile(r"freesp16", re.IGNORECASE)
-
-# Mentions left in the deck layers, per file (relative to src/). Empty since AppIdentity: keep it that way.
-APP_NAME_ALLOW: dict[str, int] = {}
-
 
 def module_of(rel: str) -> str:
     """Module key for a path relative to src/."""
-    parts = rel.split("/")
-    if parts[0] == "base" and len(parts) > 1 and parts[1] == "os":
-        return "base/os"
-    if parts[0] == "platform":
-        if len(parts) > 2 and parts[1] == "shared":
-            return "platform/shared/linux" if parts[2] == "linux" else "platform/shared"
-        return "platform/" + parts[1]
-    return parts[0]
+    return rel.split("/")[0]
+
+
+def deck_layer(target: str) -> str:
+    """deck's include paths as the layer names of RULES."""
+    if target.startswith(("deck/base/", "deck/os/")) or target == "deck/Config.h":
+        return "base/" + target.split("/", 1)[1]
+    for prefix, layer in (("deck/hal/", "hal/"), ("deck/boards/", "boards/"), ("platforms/", "platform/")):
+        if target.startswith(prefix):
+            return layer + target[len(prefix):]
+    return target
 
 
 def allowed(src_module: str, target: str) -> bool:
-    # platform/shared is OS-neutral: it never includes its OS sub-folders.
-    if src_module == "platform/shared" and target.startswith("platform/shared/linux"):
-        return False
+    target = deck_layer(target)
     if target == src_module or target.startswith(src_module + "/"):
         return True
-    key = "platform/*" if src_module.startswith("platform/") and not src_module.startswith("platform/shared") \
-        else src_module
-    return any(target == r or target.startswith(r + "/") for r in RULES.get(key, []))
+    return any(target == r or target.startswith(r + "/") for r in RULES.get(src_module, []))
 
 
 def main() -> int:
@@ -90,12 +73,6 @@ def main() -> int:
         rel = path.relative_to(SRC).as_posix()
         mod = module_of(rel)
         text = path.read_text(errors="replace")
-        if rel.split("/")[0] in NEUTRAL:
-            found, allow = len(APP_NAME.findall(text)), APP_NAME_ALLOW.get(rel, 0)
-            if found > allow:
-                errors.append(f"src/{rel}: names the app {found} time(s), {allow} allowed (deck layers stay app-neutral)")
-            elif found < allow:
-                errors.append(f"src/{rel}: names the app {found} time(s): lower APP_NAME_ALLOW to {found}")
         for n, line in enumerate(text.splitlines(), 1):
             m = INCLUDE.match(line)
             if not m:
@@ -105,9 +82,6 @@ def main() -> int:
                 continue
             if not allowed(mod, inc):
                 errors.append(f"src/{rel}:{n}: {mod} may not include {inc}")
-    for rel in APP_NAME_ALLOW:
-        if not (SRC / rel).is_file():
-            errors.append(f"src/{rel}: gone: drop it from APP_NAME_ALLOW")
     for e in errors:
         print(e)
     if errors:

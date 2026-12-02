@@ -20,15 +20,15 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/system/SystemViews.h"
-#include "base/Log.h"
-#include "base/os/Time.h"
+#include "deck/base/Log.h"
+#include "deck/os/Time.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/screens/touchcal/TouchCalibrationView.h"
 #include "gui/screens/touchstrip/TouchStripView.h"
 #include "gui/screens/utility/UtilityView.h"
-#include "hal/Platform.h"
+#include "deck/hal/Platform.h"
 #include "model/Project.h"
 #include "params/Params.h"
 
@@ -225,11 +225,11 @@ private:
         const auto next = touchcal::recalibrate(*current, touched_, targets);
         if (! next)
         {
-            APP_LOG_INFO("touch", "calibration refused: the touches are too far from the crosses");
+            DECK_LOG_INFO("touch", "calibration refused: the touches are too far from the crosses");
             return false;
         }
         touch->setCalibration(*next);
-        APP_LOG_INFO("touch", "calibration: x = %.4f·x + %.4f·y + %.2f, y = %.4f·x + %.4f·y + %.2f",
+        DECK_LOG_INFO("touch", "calibration: x = %.4f·x + %.4f·y + %.2f, y = %.4f·x + %.4f·y + %.2f",
                      static_cast<double>(next->a), static_cast<double>(next->b), static_cast<double>(next->c),
                      static_cast<double>(next->d), static_cast<double>(next->e), static_cast<double>(next->f));
         return true;

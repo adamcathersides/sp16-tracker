@@ -1,6 +1,6 @@
 #include "app/SettingsValues.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/utility/SettingsColumns.h"
@@ -134,7 +134,7 @@ void SettingsValues::load()
         values_[{key, static_cast<std::uint16_t>(scope)}] = s->column.clamp(value);
     }
     if (skipped > 0)
-        APP_LOG_WARN("settings", "%s: %d unknown or malformed lines ignored", file_.string().c_str(), skipped);
+        DECK_LOG_WARN("settings", "%s: %d unknown or malformed lines ignored", file_.string().c_str(), skipped);
 }
 
 bool SettingsValues::save()
@@ -152,14 +152,14 @@ bool SettingsValues::save()
             out << '@' << k << ' ' << v << '\n';
         if (! out.flush())
         {
-            APP_LOG_WARN("settings", "%s: not writable", tmp.c_str());
+            DECK_LOG_WARN("settings", "%s: not writable", tmp.c_str());
             return false;
         }
     }
     std::filesystem::rename(tmp, file_, ec);
     if (ec)
     {
-        APP_LOG_WARN("settings", "%s: %s", file_.string().c_str(), ec.message().c_str());
+        DECK_LOG_WARN("settings", "%s: %s", file_.string().c_str(), ec.message().c_str());
         return false;
     }
     unsaved_ = false;

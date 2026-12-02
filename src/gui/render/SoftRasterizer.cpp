@@ -6,7 +6,7 @@
 // value a full draw gives it, so partial redraws are bit-identical (tests/unit/gui/test_damage.cpp). The blend loops
 // are the integer kernels of base/simd/Pixels.h. Ported from v1 ui/render/SoftRasterizer.cpp; the pixels are identical
 // to v1's (tests/unit/gui/test_render_parity.cpp).
-#include "base/simd/Pixels.h"
+#include "deck/base/simd/Pixels.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
 

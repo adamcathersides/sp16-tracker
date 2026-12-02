@@ -11,12 +11,12 @@
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
-#include "base/Config.h"
-#include "base/os/DynLib.h"
-#include "base/os/Paths.h"
-#include "base/os/Process.h"
-#include "base/rt/RealtimeContract.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/Config.h"
+#include "deck/os/DynLib.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Process.h"
+#include "deck/base/rt/RealtimeContract.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "domain/FxEdits.h"
 #include "domain/Render.h"
 #include "dsp/SampleBuffer.h"
@@ -455,7 +455,7 @@ TEST_CASE("Render with plug-ins: a plug-in in offline mode may allocate in its a
     CHECK(peak(r.left) > 0.1f);
     CHECK(fx.offlineAllocations > 100); // every block of the render
     CHECK(base::rt::violationCount() == before);
-#if APP_RT_CHECKS
+#if DECK_RT_CHECKS
     // The check still holds for a plug-in that is not in offline mode, on a real-time thread.
     plugintest::Hosted live(plugintest::behaviourFixture(), "test.synth.clap");
     plugintest::Block b;

@@ -3,10 +3,10 @@
 // Appendix A.2 forwards input between ports (SysEx kept whole). Real threads and the real clock: the timing bounds are
 // loose (a loaded build machine), the order and the counts are exact.
 #include "core/Limits.h"
-#include "base/os/Time.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/os/Time.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "midi/PortManager.h"
-#include "platform/shared/midi/LoopbackMidi.h"
+#include "platforms/shared/midi/LoopbackMidi.h"
 
 #include <catch_amalgamated.hpp>
 

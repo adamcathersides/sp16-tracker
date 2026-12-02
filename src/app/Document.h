@@ -14,8 +14,8 @@
 // before removes what the hook wrote into it.
 #pragma once
 
-#include "base/Result.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/Result.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
 #include "services/store/Autosave.h"
 #include "services/store/Resume.h"

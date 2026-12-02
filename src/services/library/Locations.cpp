@@ -1,7 +1,7 @@
 // Sample path aliases and their resolution (Locations.h).
 #include "services/library/Locations.h"
 
-#include "base/Sha256.h"
+#include "deck/base/Sha256.h"
 
 #include <cstring>
 #include <fstream>

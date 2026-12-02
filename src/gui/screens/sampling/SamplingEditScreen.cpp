@@ -23,7 +23,7 @@
 // take's document side in the "sampling" view (SamplingView.h) and takes UiCommands (sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"

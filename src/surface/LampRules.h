@@ -20,14 +20,14 @@
 // Device-independent and allocation-free; resolve() is a few multiplies per lamp. Message thread.
 #pragma once
 
-#include "boards/sp16/Controls.h"
-#include "hal/Controls.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <array>
 #include <cstdint>
 #include <span>
 
-namespace hal
+namespace deck::hal
 {
 class Panel;
 }

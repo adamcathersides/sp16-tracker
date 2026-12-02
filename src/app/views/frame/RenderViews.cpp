@@ -13,7 +13,7 @@
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/frame/FrameParts.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "domain/Render.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/render/RenderColumns.h"
@@ -167,7 +167,7 @@ public:
         ++status_.written;
         status_.lastFile = file.string();
         if (! r.missing.empty())
-            APP_LOG_WARN("render", "%s: rendered without %zu plug-in(s): %s", file.filename().string().c_str(),
+            DECK_LOG_WARN("render", "%s: rendered without %zu plug-in(s): %s", file.filename().string().c_str(),
                          r.missing.size(), r.missing.front().c_str());
         status_.peakDb = peakDb;
         status_.bars = r.sixteenths / 16.0; // lint-ok: sixteenths per bar

@@ -8,7 +8,7 @@
 // and REPLACE PRESET.
 #include "snapshot/Fixture.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"

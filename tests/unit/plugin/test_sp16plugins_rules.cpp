@@ -7,8 +7,8 @@
 #include "PluginTestUtil.h"
 #include "plugin/adapters/PluginInstrument.h"
 
-#include "base/os/Paths.h"
-#include "base/os/Process.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Process.h"
 
 #include <clap/factory/preset-discovery.h>
 

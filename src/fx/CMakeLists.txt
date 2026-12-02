@@ -11,4 +11,4 @@ app_module(fx
         Knobs.cpp
         ${APP_FX_KNOBS}
         ${APP_FX_EFFECTS}
-    DEPS app::dsp app::params app::base)
+    DEPS app::dsp app::params deck::base)

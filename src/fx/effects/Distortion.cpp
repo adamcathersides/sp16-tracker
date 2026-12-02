@@ -4,8 +4,8 @@
 #include "core/Limits.h"
 #include "fx/effects/Distortion.h"
 
-#include "base/simd/F32x2.h"
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x2.h"
+#include "deck/base/simd/F32x4.h"
 
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"

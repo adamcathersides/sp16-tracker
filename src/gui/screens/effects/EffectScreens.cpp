@@ -30,7 +30,7 @@
 // the plug-in's screen in kEditor at its aspect ratio, fitted and centred (touch: fx.plugin.touch in its pixels; the
 // selector turns and pushes it: fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page
 // goes. Focus order after BYPASS / MASTER | SEND: PRESETS, EDITOR, PAGE.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/effects/visuals/VisualModel.h"

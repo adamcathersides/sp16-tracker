@@ -4,7 +4,7 @@
 // NOTE2–4 as MIDI NOTE; AS-1: NOTE, VELOCITY, LENGTH — one note).
 #include "gui/screens/home/TrackGrid.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"

@@ -4,7 +4,7 @@
 #include "app/GuiHost.h"
 #include "app/SurfaceHost.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "edit/CommandBus.h"
 #include "gui/core/Shell.h"
 #include "model/Project.h"

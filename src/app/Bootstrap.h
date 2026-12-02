@@ -2,7 +2,7 @@
 // Everything here is wiring; no feature logic.
 #pragma once
 
-#include "hal/Platform.h"
+#include "deck/hal/Platform.h"
 
 namespace app
 {

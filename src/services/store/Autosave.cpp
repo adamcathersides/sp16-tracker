@@ -1,9 +1,9 @@
 #include "services/store/Autosave.h"
 
-#include "base/Log.h"
-#include "base/os/File.h"
-#include "base/os/Thread.h"
-#include "base/threads/Spawn.h"
+#include "deck/base/Log.h"
+#include "deck/os/File.h"
+#include "deck/os/Thread.h"
+#include "deck/base/threads/Spawn.h"
 #include "model/Project.h"
 #include "services/store/Bundle.h"
 #include "services/store/Cbor.h"
@@ -216,7 +216,7 @@ void Autosave::finish()
         // Nothing lost: those chunks are still to write, and the copy may be torn — write it whole next time.
         pending_.merge(job->taken);
         full_ = true;
-        APP_LOG_WARN("autosave", "%s: %s", job->file.string().c_str(), job->result.error().message.c_str());
+        DECK_LOG_WARN("autosave", "%s: %s", job->file.string().c_str(), job->result.error().message.c_str());
     }
     else
         ++writes_;

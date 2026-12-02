@@ -11,7 +11,7 @@
 // (bench_decode `decode_preview_5s`). Message thread only; the owner calls tick() once per frame.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "dsp/SampleBuffer.h"
 #include "services/library/SamplePool.h"
 #include "services/library/Workers.h"

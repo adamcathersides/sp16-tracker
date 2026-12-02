@@ -1,8 +1,8 @@
 // Bench harness: clock, registry, statistics, the report line and main (see Bench.h).
 #include "bench/harness/Bench.h"
 
-#include "base/os/Fpu.h"
-#include "base/os/Time.h"
+#include "deck/os/Fpu.h"
+#include "deck/os/Time.h"
 
 #include <cstdio>
 #include <cstdlib>

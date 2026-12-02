@@ -1,6 +1,6 @@
 // StretcherBank (engine/voice/stretch/StretcherBank.h): the per-voice set of the selected backend, the RT-safe swap
 // (base::rt::ObjectSwap), the priming budget, the sample tempos, the governor wiring.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/voice/stretch/StretcherBank.h"
 #include "unit/dsp/StretchHarness.h"
 

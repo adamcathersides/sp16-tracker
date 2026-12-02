@@ -9,7 +9,7 @@
 // request writes again) or when the receipt cannot be created. Message thread.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <functional>
 #include <string>

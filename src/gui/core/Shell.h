@@ -123,7 +123,7 @@ private:
     void showCautions();
     void buildPopups(DrawList&, const tokens::Palette&, UiContext&, double nowMs);
 
-    APP_PRINTF_FORMAT(2, 3) void log(const char* fmt, ...) const;
+    DECK_PRINTF_FORMAT(2, 3) void log(const char* fmt, ...) const;
     void enterScreen(double nowMs);
     void resolveStrip();
     void updateFrameModels(double nowMs);

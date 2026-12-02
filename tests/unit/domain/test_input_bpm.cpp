@@ -2,7 +2,7 @@
 // tap's input (AUDIO IN SOURCE, LINE IN by default; Engine::setInputTapSource) reaches the detector through it, and
 // the reading follows the input's tempo.
 #include "core/CaptureHub.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "domain/InputBpm.h"
 #include "engine/Engine.h"
 

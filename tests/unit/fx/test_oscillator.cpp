@@ -5,7 +5,7 @@
 #include "fx/effects/Oscillator.h"
 #include "fx/effects/OscillatorRandomTable.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
 

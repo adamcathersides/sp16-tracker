@@ -2,11 +2,11 @@
 
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
-#include "base/Log.h"
-#include "base/os/Time.h"
+#include "deck/base/Log.h"
+#include "deck/os/Time.h"
 #include "edit/CommandBus.h"
 #include "engine/Topology.h"
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
 
@@ -51,7 +51,7 @@ ExtAudioHost::ExtAudioHost(hal::AudioSystem& system, EngineHost& engine, Setting
     // The user chooses it again in UTILITY › AUDIO DEVICE › AUDIO INTERFACE once the app runs.
     if (const auto saved = chosen(); ! saved.empty())
     {
-        APP_LOG_INFO("audio", "interface: starting on INTERNAL (was %s; choose it again in AUDIO INTERFACE)",
+        DECK_LOG_INFO("audio", "interface: starting on INTERNAL (was %s; choose it again in AUDIO INTERFACE)",
                      saved.c_str());
         settings_.setText(kInterfacePref, {});
     }
@@ -189,7 +189,7 @@ void ExtAudioHost::frame(double nowMs)
     {
         wanted_ = key;
         manager_->setWanted(key.empty() ? std::vector<std::string> {} : std::vector<std::string> {key}, key);
-        APP_LOG_INFO("audio", "interface: %s", key.empty() ? "INTERNAL" : key.c_str());
+        DECK_LOG_INFO("audio", "interface: %s", key.empty() ? "INTERNAL" : key.c_str());
     }
     // The THRU tracks', the sampler's SOURCE (extra_) and AUDIO IN SOURCE (the input tap: AUDIO INPUT BPM, AUDIO IN).
     const auto tapSource = static_cast<int>(std::lround(settings_.get("sync.audioSource", 0)));
@@ -212,9 +212,9 @@ void ExtAudioHost::frame(double nowMs)
         case audio::DeviceEvent::Kind::Restarting: text = "Reopening " + e.device + ": " + e.message; break;
         }
         if (e.kind == audio::DeviceEvent::Kind::Running && ! e.message.empty())
-            APP_LOG_INFO("audio", "%s (%s)", text.c_str(), e.message.c_str());
+            DECK_LOG_INFO("audio", "%s (%s)", text.c_str(), e.message.c_str());
         else
-            APP_LOG_INFO("audio", "%s", text.c_str());
+            DECK_LOG_INFO("audio", "%s", text.c_str());
         // Only the chosen interface concerns the user (the others are merely listed); a reopen ends in Running.
         if (notice_ && e.device == wanted_ && e.kind != audio::DeviceEvent::Kind::Restarting)
             notice_(text);

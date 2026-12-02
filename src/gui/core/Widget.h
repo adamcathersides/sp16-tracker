@@ -6,7 +6,7 @@
 
 #include "gui/render/DrawList.h"
 #include "gui/theme/Theme.h"
-#include "hal/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <functional>
 #include <initializer_list>

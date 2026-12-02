@@ -9,8 +9,8 @@
 #include "services/store/ModelCodec.h"
 
 #include "core/Names.h"
-#include "base/Sha256.h"
-#include "base/os/File.h"
+#include "deck/base/Sha256.h"
+#include "deck/os/File.h"
 
 #include <algorithm>
 #include <array>

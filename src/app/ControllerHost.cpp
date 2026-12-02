@@ -2,8 +2,8 @@
 
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
-#include "base/Log.h"
-#include "boards/sp16/Controls.h"
+#include "deck/base/Log.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <algorithm>
 #include <charconv>
@@ -180,7 +180,7 @@ int ControllerHost::connectedCount() const
 void ControllerHost::setRole(const std::string& port, Role r)
 {
     saved(port).role = r;
-    APP_LOG_INFO("controllers", "%s: %s", port.c_str(),
+    DECK_LOG_INFO("controllers", "%s: %s", port.c_str(),
                  r == Role::Controller ? "CONTROLLER" : (r == Role::Instrument ? "INSTRUMENT" : "AUTO"));
     if (r != Role::Controller && learnPort_ == port)
         cancelLearn();
@@ -242,7 +242,7 @@ bool ControllerHost::assignLearned(hal::Control c)
         return x.source == b.source && x.number == b.number && x.channel == b.channel;
     });
     list.push_back(b);
-    APP_LOG_INFO("controllers", "%s: %s = %.*s", learnPort_.c_str(), controllers::describe(learned_).c_str(),
+    DECK_LOG_INFO("controllers", "%s: %s = %.*s", learnPort_.c_str(), controllers::describe(learned_).c_str(),
                  static_cast<int>(sp16::nameOf(c).size()), sp16::nameOf(c).data());
     save();
     learn_ = Learn::Waiting; // keeps learning

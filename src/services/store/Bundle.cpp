@@ -1,8 +1,8 @@
 #include "services/store/Bundle.h"
 
-#include "base/os/Cpu.h"
-#include "base/os/File.h"
-#include "base/os/Thread.h"
+#include "deck/os/Cpu.h"
+#include "deck/os/File.h"
+#include "deck/os/Thread.h"
 #include "services/store/AtomicWriter.h"
 
 #include <algorithm>

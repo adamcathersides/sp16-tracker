@@ -14,7 +14,7 @@
 //     ext.copy / ext.paste / ext.clear / ext.undo / ext.redo do the same on this screen.
 //   - Playing: ▶ + play bar on the playing row, its REPEAT cell `remaining / repeats` in `play` (UID-579); the view
 //     follows the playing row unless the focus moved in the last 4 s (UID-583); SCENE | PATTERN greyed (ARR-007).
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/arranger/ArrangerColumns.h"
 #include "gui/screens/arranger/ArrangerView.h"
 

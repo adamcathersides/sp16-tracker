@@ -1,6 +1,6 @@
 #include "surface/KeyChords.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "surface/ShellPort.h"
 
 namespace surface

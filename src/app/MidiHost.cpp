@@ -2,10 +2,10 @@
 
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "edit/CommandBus.h"
 #include "engine/midi_rt/MidiStage.h"
-#include "hal/Midi.h"
+#include "deck/hal/Midi.h"
 #include "model/Project.h"
 
 #include <algorithm>
@@ -105,7 +105,7 @@ void MidiHost::rescan()
         auto* port = ports_->port(s);
         if (listed(slot->id) && (port == nullptr || ! port->lost()))
             continue;
-        APP_LOG_INFO("midi", "port %d: %s gone", s + 1, slot->name.c_str());
+        DECK_LOG_INFO("midi", "port %d: %s gone", s + 1, slot->name.c_str());
         ports_->detach(s);
         slot.reset();
         changed = true;
@@ -140,7 +140,7 @@ void MidiHost::rescan()
                 slot = s;
         if (slot < 0)
         {
-            APP_LOG_WARN("midi", "%s: no free MIDI port slot", info.name.c_str());
+            DECK_LOG_WARN("midi", "%s: no free MIDI port slot", info.name.c_str());
             continue;
         }
         Slot s;
@@ -164,7 +164,7 @@ void MidiHost::attachSlot(int slot)
     auto opened = system_.open(s->id);
     if (! opened)
     {
-        APP_LOG_WARN("midi", "%s: %s (%s)", s->name.c_str(), opened.error().message.c_str(),
+        DECK_LOG_WARN("midi", "%s: %s (%s)", s->name.c_str(), opened.error().message.c_str(),
                      opened.error().detail.c_str());
         return;
     }
@@ -174,11 +174,11 @@ void MidiHost::attachSlot(int slot)
     o.tap = (tapped_ >> slot & 1u) != 0;
     if (auto r = ports_->attach(slot, std::move(opened.value()), o); ! r)
     {
-        APP_LOG_WARN("midi", "%s: %s (%s)", s->name.c_str(), r.error().message.c_str(), r.error().detail.c_str());
+        DECK_LOG_WARN("midi", "%s: %s (%s)", s->name.c_str(), r.error().message.c_str(), r.error().detail.c_str());
         return;
     }
     s->attached = true;
-    APP_LOG_INFO("midi", "port %d: %s%s%s%s", slot + 1, s->name.c_str(), s->input && o.input ? " in" : "",
+    DECK_LOG_INFO("midi", "port %d: %s%s%s%s", slot + 1, s->name.c_str(), s->input && o.input ? " in" : "",
                  s->output ? " out" : "", o.tap ? " (controller)" : "");
 }
 
@@ -322,9 +322,9 @@ void MidiHost::apply(const Config& c)
     if (c.pdjl && ! pdjl_->running() && (all || ! old.pdjl)) // a failed start is tried again when chosen again
     {
         if (auto r = pdjl_->start(); ! r)
-            APP_LOG_WARN("sync", "PRO DJ LINK: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            DECK_LOG_WARN("sync", "PRO DJ LINK: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
         else
-            APP_LOG_INFO("sync", "PRO DJ LINK: listening");
+            DECK_LOG_INFO("sync", "PRO DJ LINK: listening");
     }
     else if (! c.pdjl && pdjl_->running())
         pdjl_->stop();
@@ -335,9 +335,9 @@ void MidiHost::apply(const Config& c)
     if (c.audioSync && ! audio_->running() && (all || ! old.audioSync))
     {
         if (auto r = audio_->start(); ! r)
-            APP_LOG_WARN("sync", "AUDIO IN: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            DECK_LOG_WARN("sync", "AUDIO IN: %s (%s)", r.error().message.c_str(), r.error().detail.c_str());
         else
-            APP_LOG_INFO("sync", "AUDIO IN: following the input's beat");
+            DECK_LOG_INFO("sync", "AUDIO IN: following the input's beat");
     }
     else if (! c.audioSync && audio_->running())
         audio_->stop();

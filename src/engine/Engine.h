@@ -29,8 +29,8 @@
 #pragma once
 
 #include "core/CaptureHub.h"
-#include "base/rt/SeqLock.h"
-#include "base/rt/SpscQueue.h"
+#include "deck/base/rt/SeqLock.h"
+#include "deck/base/rt/SpscQueue.h"
 #include "engine/BlockBuffers.h"
 #include "engine/BlockContext.h"
 #include "engine/EngineEvent.h"

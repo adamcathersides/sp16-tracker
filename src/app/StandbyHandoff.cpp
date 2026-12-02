@@ -1,7 +1,7 @@
 // The boot menu's standby handoff (see StandbyHandoff.h).
 #include "app/StandbyHandoff.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 
 #include <filesystem>
 #include <fstream>
@@ -29,7 +29,7 @@ base::Result<void> StandbyHandoff::prepare(const Persist& persist)
     }
     if (! ready_)
         return base::Result<void>::failure("Could not send the power-off request to Boot menu", receipt_);
-    APP_LOG_INFO("app", "standby: everything written and checked; the boot menu switches the unit off (%s)",
+    DECK_LOG_INFO("app", "standby: everything written and checked; the boot menu switches the unit off (%s)",
                  receipt_.c_str());
     return {};
 }

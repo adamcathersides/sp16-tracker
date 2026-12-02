@@ -13,7 +13,7 @@
 // Hot helpers are inline (the device ABI is softfp: float arguments travel in core registers).
 #pragma once
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 #include "dsp/Numerics.h"
 
 

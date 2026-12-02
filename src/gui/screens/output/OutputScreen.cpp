@@ -9,7 +9,7 @@
 //   - Knobs VOLUME · PAN · OUT ASSIGN | HEADPHONES · — · MASTER (UID-558). OUT ASSIGN walks the mode's list (UI-277).
 //     On a THRU track knob 5 binds THRU BYPASS (MIX-051).
 //   - While a step is held, columns 4–6 are disabled (UID-563).
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"

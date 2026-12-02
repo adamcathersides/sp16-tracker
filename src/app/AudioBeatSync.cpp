@@ -1,9 +1,9 @@
 #include "app/AudioBeatSync.h"
 
 #include "core/Limits.h"
-#include "base/os/Poller.h"
+#include "deck/os/Poller.h"
 #include "core/CaptureHub.h"
-#include "base/threads/Spawn.h"
+#include "deck/base/threads/Spawn.h"
 #include "engine/Engine.h"
 
 #include <algorithm>

@@ -3,9 +3,9 @@
 // composition root; the console knows none of them except "help".
 #pragma once
 
-#include "base/os/Thread.h"
-#include "base/rt/MpscQueue.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/os/Thread.h"
+#include "deck/base/rt/MpscQueue.h"
+#include "deck/base/threads/ThreadMap.h"
 
 #include <array>
 #include <atomic>

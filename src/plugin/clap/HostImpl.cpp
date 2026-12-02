@@ -3,8 +3,8 @@
 // extension. Each callback checks the thread CLAP gives it and counts a plug-in calling on the wrong one.
 #include "plugin/clap/HostImpl.h"
 
-#include "base/Log.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/Log.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "plugin/clap/Instance.h"
 #include "plugin/clap/ScreenExt.h"
 
@@ -40,9 +40,9 @@ struct HostCallbacks
     {
         i.pluginViolations_.fetch_add(1, std::memory_order_relaxed);
         if (base::rt::isRealtimeThread())
-            APP_RTLOG(kTag, "plug-in called %s on the wrong thread", what);
+            DECK_RTLOG(kTag, "plug-in called %s on the wrong thread", what);
         else
-            APP_LOG_WARN(kTag, "%s called %s on the wrong thread", i.info_.id.c_str(), what);
+            DECK_LOG_WARN(kTag, "%s called %s on the wrong thread", i.info_.id.c_str(), what);
     }
     static Instance* main(const clap_host_t* h, const char* what) noexcept
     {
@@ -78,15 +78,15 @@ struct HostCallbacks
             msg = "";
         if (base::rt::isRealtimeThread())
         {
-            APP_RTLOG(kTag, "%s", msg);
+            DECK_RTLOG(kTag, "%s", msg);
             return;
         }
         switch (severity)
         {
-            case CLAP_LOG_DEBUG: APP_LOG_DEBUG(kTag, "%s: %s", id, msg); break;
-            case CLAP_LOG_INFO: APP_LOG_INFO(kTag, "%s: %s", id, msg); break;
-            case CLAP_LOG_WARNING: APP_LOG_WARN(kTag, "%s: %s", id, msg); break;
-            default: APP_LOG_ERROR(kTag, "%s: %s", id, msg); break;
+            case CLAP_LOG_DEBUG: DECK_LOG_DEBUG(kTag, "%s: %s", id, msg); break;
+            case CLAP_LOG_INFO: DECK_LOG_INFO(kTag, "%s: %s", id, msg); break;
+            case CLAP_LOG_WARNING: DECK_LOG_WARN(kTag, "%s: %s", id, msg); break;
+            default: DECK_LOG_ERROR(kTag, "%s: %s", id, msg); break;
         }
     }
 

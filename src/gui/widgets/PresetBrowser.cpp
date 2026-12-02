@@ -1,6 +1,6 @@
 #include "gui/widgets/PresetBrowser.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"

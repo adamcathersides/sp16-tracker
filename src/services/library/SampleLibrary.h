@@ -17,7 +17,7 @@
 // separately (FileOps.h). Message thread API; list() / search() run on Workers.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "services/library/Locations.h"
 #include "services/library/Workers.h"
 

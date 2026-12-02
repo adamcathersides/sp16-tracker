@@ -13,7 +13,7 @@
 //     over the card's number parameter, e.g. `midi.cc1.p3.cc`; miditrack/Commands.md); SHIFT + turn on a column steps that card's CC
 //     number.
 // The popups SELECT CH, BANK SELECT and PROG CHANGE that TRACK MENU's MIDI cards open belong to the popup stack.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"

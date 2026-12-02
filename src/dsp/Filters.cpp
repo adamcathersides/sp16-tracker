@@ -1,6 +1,6 @@
 #include "dsp/Filters.h"
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 
 #include <cmath>
 

@@ -4,7 +4,7 @@
 // adopted on demand), runs it in FX1 / FX2 / SEND / MASTER, passes inserts and MASTER without one and silences the
 // SEND return; a scene switch or an uninstall drops the one the bank stops running, on the audio thread; the bridge
 // retires the replaced one.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/fx/FxModel.h"

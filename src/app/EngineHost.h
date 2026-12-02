@@ -12,8 +12,8 @@
 #include "domain/PadTriggers.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
-#include "hal/Audio.h"
-#include "hal/Input.h"
+#include "deck/hal/Audio.h"
+#include "deck/hal/Input.h"
 
 #include <algorithm>
 #include <array>

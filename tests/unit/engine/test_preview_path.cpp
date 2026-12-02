@@ -1,7 +1,7 @@
 // The BROWSE preview path (LIB-011): EngineBridge::installPreview hands a retained buffer to the engine's preview
 // voice, which plays it once into aux (added after the master fader, so it reaches MAIN); null fades it out; the
 // gain control scales it; every reference is given back.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/SampleBuffer.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"

@@ -3,8 +3,8 @@
 // Thru, sample-accurate frames, SoA bank = single envelopes, real-time safety.
 #include "AmpEnvHarness.h"
 
-#include "base/os/Fpu.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/os/Fpu.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/mod/AmpEnvelopeBank.h"
 
 #include <catch_amalgamated.hpp>

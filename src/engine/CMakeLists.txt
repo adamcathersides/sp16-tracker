@@ -64,4 +64,4 @@ app_module(engine
         voice/stretch/StretchGovernor.cpp
         voice/stretch/StretchMode.cpp
         voice/stretch/VoiceStretch.cpp
-    DEPS app::fx app::params app::model app::dsp app::base)
+    DEPS app::fx app::params app::model app::dsp deck::base)

@@ -19,7 +19,7 @@
 
 #include "core/Limits.h"
 #include "domain/Performer.h"
-#include "hal/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <array>
 

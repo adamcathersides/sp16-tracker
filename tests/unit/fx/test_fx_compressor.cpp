@@ -4,7 +4,7 @@
 // tests/golden/harness/selftest/test_compressor_behaviour.cpp; the app-maths golden is tests/golden/compressor.
 #include "unit/fx/FxTestUtil.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "fx/FxShell.h"
 #include "fx/effects/Compressor.h"
 

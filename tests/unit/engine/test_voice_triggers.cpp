@@ -1,7 +1,7 @@
 // Triggers and voice hand-off (PLY-040…044, PLY-022): sample-accurate start inside the block, the 2 ms release tail
 // on retrigger (no step above 1/88 of full scale on a full-scale DC sample), stop / choke fades, the 64-frame cut of a
 // tail on a fast third trigger, bypass, sample swaps with reference counting, pitch modulation, and no allocation
-// after prepare (the whole run is on a real-time-marked thread: APP_RT_CHECKS aborts on allocation).
+// after prepare (the whole run is on a real-time-marked thread: DECK_RT_CHECKS aborts on allocation).
 #include "VoiceHarness.h"
 
 #include <catch_amalgamated.hpp>
@@ -247,7 +247,7 @@ TEST_CASE("voice.rt: nothing allocates after prepare", "[voice][rt]")
     pv.prepare(kRate);
     std::vector<float> l(64), r(64), tl(64), tr(64);
     {
-        base::rt::ScopedRealtimeThread realtime; // APP_RT_CHECKS: any allocation from here on aborts
+        base::rt::ScopedRealtimeThread realtime; // DECK_RT_CHECKS: any allocation from here on aborts
         for (int block = 0; block < 400; ++block)
         {
             v.setSample(block % 100 < 50 ? b.get() : c.get());

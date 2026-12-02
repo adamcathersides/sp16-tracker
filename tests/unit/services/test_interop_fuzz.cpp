@@ -4,7 +4,7 @@
 // valid import — never a crash, a hang or an unbounded allocation (the sanitizer builds check the last two).
 // Deterministic seeds; time-bounded per target: INTEROP_FUZZ_SECONDS=600 for a local soak (default 2 s, with a small
 // minimum of runs so a slow emulator still exercises every target).
-#include "base/os/Time.h"
+#include "deck/os/Time.h"
 #include "services/interop/sp16/Importer.h"
 #include "services/interop/sp16/StepMatrix.h"
 #include "services/interop/sp16/StockDisk.h"

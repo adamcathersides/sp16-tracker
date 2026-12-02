@@ -1,7 +1,7 @@
 #include "plugin/scan/ElfCheck.h"
 
-#include "base/os/File.h"
-#include "base/os/Process.h"
+#include "deck/os/File.h"
+#include "deck/os/Process.h"
 
 #include <algorithm>
 #include <cstring>

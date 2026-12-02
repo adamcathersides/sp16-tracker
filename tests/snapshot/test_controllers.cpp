@@ -3,7 +3,7 @@
 // io/controllers/profiles/KeyRemap.cpp kDefaults, one row per logical control, none changed).
 #include "snapshot/Fixture.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/controllers/ControllersView.h"
 
 #include <catch_amalgamated.hpp>

@@ -11,7 +11,7 @@
 //   - While a step is held, locked S / L / E positions show as mod ghost flags (UID-707).
 // v2: the sample comes from the "samples" view, the slice grid from "slices" (gui/screens/setslice/SliceView.h).
 // v1's playback.gridSnap has no catalogue row yet: GRID SNAP reads OFF until the domain provides the key.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/setslice/SliceView.h"
 

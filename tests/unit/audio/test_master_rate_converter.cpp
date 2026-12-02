@@ -3,7 +3,7 @@
 // same frequency and ≤ −84 dB THD+N; a sine at the device's inputs must reach the engine the same way; neither FIFO may
 // run dry or over over long runs of irregular device periods.
 #include "audio/bridge/MasterRateConverter.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -8,7 +8,7 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 
-#include "base/threads/ThreadMap.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "domain/SampleEdits.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/project/ProjectSource.h"

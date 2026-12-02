@@ -2,7 +2,7 @@
 // (scene, track) through the bridge, taking the track's notes only while the track is PLUGIN, rendering into the
 // track, the release tail after a type change, the fade of the outgoing scene's instrument at a scene switch, and the
 // retirement of a replaced instrument (≥ 2 blocks, freed by collect, never on the audio thread).
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/sources/InstrumentSource.h"

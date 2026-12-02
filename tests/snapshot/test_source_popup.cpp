@@ -4,7 +4,7 @@
 // screens' SOURCE chip opens the same popup for sampling.source (code 3 = RESAMPLE, MASTER OUT).
 #include "snapshot/Fixture.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/sampling/SamplingView.h"

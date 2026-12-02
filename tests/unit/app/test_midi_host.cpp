@@ -4,12 +4,12 @@
 #include "app/EngineHost.h"
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "model/Project.h"
-#include "platform/shared/midi/LoopbackMidi.h"
+#include "platforms/shared/midi/LoopbackMidi.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -5,7 +5,7 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "edit/CommandBus.h"
 #include "engine/fx/FxSlotState.h"
 #include "gui/popups/FxSelectView.h"

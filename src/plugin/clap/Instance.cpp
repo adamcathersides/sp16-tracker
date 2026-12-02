@@ -2,9 +2,9 @@
 // holds the audio side).
 #include "plugin/clap/Instance.h"
 
-#include "base/Log.h"
-#include "base/os/Time.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/Log.h"
+#include "deck/os/Time.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/HostImpl.h"
 #include "plugin/clap/ParamsState.h"
@@ -102,7 +102,7 @@ base::Result<std::unique_ptr<Instance>> Instance::create(DsoRegistry& registry, 
         return ports.error();
     inst->queryNotePorts();
     if (role == Role::Instrument && inst->dialect_ == NoteDialect::None && info.instrument && inst->notePortsExt_ != nullptr)
-        APP_LOG_INFO(kTag, "%s has no note input: it plays without notes", info.id.c_str());
+        DECK_LOG_INFO(kTag, "%s has no note input: it plays without notes", info.id.c_str());
     inst->refreshParams();
     return inst;
 }
@@ -133,7 +133,7 @@ void Instance::checkMain(const char* what) const noexcept
     if (! onMainThread())
     {
         hostViolations_.fetch_add(1, std::memory_order_relaxed);
-        APP_LOG_ERROR(kTag, "host called %s of %s off the main thread", what, info_.id.c_str());
+        DECK_LOG_ERROR(kTag, "host called %s of %s off the main thread", what, info_.id.c_str());
     }
 }
 
@@ -142,7 +142,7 @@ void Instance::checkAudio(const char* what) const noexcept
     if (! onAudioThread())
     {
         hostViolations_.fetch_add(1, std::memory_order_relaxed);
-        APP_RTLOG(kTag, "host called %s off the audio thread", what);
+        DECK_RTLOG(kTag, "host called %s off the audio thread", what);
     }
 }
 
@@ -398,7 +398,7 @@ void Instance::advanceRestart()
     deactivate();
     queryExtensions();
     if (auto r = queryPorts(); ! r)
-        APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
+        DECK_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
     queryNotePorts();
     refreshParams();
     if (wasActive)
@@ -411,7 +411,7 @@ void Instance::advanceRestart()
         fadeIn_ = true;
         const std::uint64_t delivered = delivered_.load(std::memory_order_acquire); // what the last activation took
         if (auto r = activate(sr, maxFrames_); ! r)
-            APP_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
+            DECK_LOG_ERROR(kTag, "%s: restart: %s", info_.id.c_str(), r.error().message.c_str());
         else
             resumeGestures(delivered);
     }
@@ -455,7 +455,7 @@ void Instance::idle(std::uint32_t nowMs)
     if (startFailed_.load(std::memory_order_acquire) && ! startFailLogged_)
     {
         startFailLogged_ = true;
-        APP_LOG_WARN(kTag, "%s cannot start processing: it stays silent, its parameters still reach it",
+        DECK_LOG_WARN(kTag, "%s cannot start processing: it stays silent, its parameters still reach it",
                      info_.id.c_str());
     }
 }
@@ -708,14 +708,14 @@ base::Result<std::vector<std::byte>> Instance::saveThroughCopy(std::span<const s
     auto copy = Instance::create(*registry_, info_.path, info_.id, role_, hostInfo_);
     if (! copy)
     {
-        APP_LOG_WARN(kTag, "%s: saved without the edits still queued (no second instance: %s)", info_.id.c_str(),
+        DECK_LOG_WARN(kTag, "%s: saved without the edits still queued (no second instance: %s)", info_.id.c_str(),
                      copy.error().message.c_str());
         return std::vector<std::byte>(live.begin(), live.end());
     }
     auto& c = *copy.value();
     if (auto r = c.loadState(live); ! r)
     {
-        APP_LOG_WARN(kTag, "%s: saved without the edits still queued (%s)", info_.id.c_str(),
+        DECK_LOG_WARN(kTag, "%s: saved without the edits still queued (%s)", info_.id.c_str(),
                      r.error().message.c_str());
         return std::vector<std::byte>(live.begin(), live.end());
     }

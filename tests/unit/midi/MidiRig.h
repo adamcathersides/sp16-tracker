@@ -4,7 +4,7 @@
 
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
-#include "hal/Midi.h"
+#include "deck/hal/Midi.h"
 
 #include <cstdint>
 #include <memory>

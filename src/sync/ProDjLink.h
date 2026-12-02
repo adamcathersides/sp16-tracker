@@ -13,12 +13,12 @@
 //                       PRO DJ LINK device — keep-alives, its own beat — is not implemented, §17).
 #pragma once
 
-#include "base/Result.h"
-#include "base/os/Event.h"
-#include "base/os/Socket.h"
-#include "base/os/Thread.h"
-#include "base/threads/Role.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/Result.h"
+#include "deck/os/Event.h"
+#include "deck/os/Socket.h"
+#include "deck/os/Thread.h"
+#include "deck/base/threads/Role.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "sync/PdjlPackets.h"
 

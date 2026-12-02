@@ -1,6 +1,6 @@
 #include "gui/widgets/Segmented.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
 

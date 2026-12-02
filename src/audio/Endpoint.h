@@ -12,7 +12,7 @@
 // AudioFuse rule); `excludeRate` skips a rate that failed on the previous attempt. Message thread, plain logic.
 #pragma once
 
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 
 #include <optional>
 

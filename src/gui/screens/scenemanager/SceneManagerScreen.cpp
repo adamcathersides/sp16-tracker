@@ -25,7 +25,7 @@
 // buttons and marks show. NAME / COLOR are StripOwner columns of the focused scene. Interim: BACK always closes the
 // screen (the shell handles BACK before the body, so "BACK from the pattern row returns to the scene row" needs a
 // shell hook).
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/scenemanager/SceneManagerColumns.h"
 #include "gui/screens/scenemanager/SceneManagerView.h"
 

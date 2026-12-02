@@ -1,6 +1,6 @@
 // dsp/Asrc: the polyphase sinc / Hermite converter of the hybrid clock bridge (plan §8.4). Quality gate: THD+N
 // < −84 dB up to 15 kHz at clock ratios within ±300 ppm (Standard), and for the fixed 48 → 44.1 kHz master path (High).
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/Asrc.h"
 
 #include <catch_amalgamated.hpp>

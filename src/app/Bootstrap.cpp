@@ -15,19 +15,19 @@
 #include "app/Settings.h"
 #include "app/StandbyHandoff.h"
 #include "app/StripLive.h"
-#include "app/TestTone.h"
+#include "deck/hal/TestTone.h"
 #include "app/UtilitySync.h"
 #include "audio/bridge/MasterRateConverter.h"
-#include "base/Log.h"
-#include "base/os/Cpu.h"
-#include "base/os/Os.h"
-#include "base/os/Process.h"
-#include "base/os/Signals.h"
-#include "base/os/Thread.h"
-#include "base/os/Time.h"
-#include "base/simd/F32x4.h"
-#include "boards/sp16/Board.h"
-#include "boards/sp16/Controls.h"
+#include "deck/base/Log.h"
+#include "deck/os/Cpu.h"
+#include "deck/os/Os.h"
+#include "deck/os/Process.h"
+#include "deck/os/Signals.h"
+#include "deck/os/Thread.h"
+#include "deck/os/Time.h"
+#include "deck/base/simd/F32x4.h"
+#include "deck/boards/sp16/Board.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <charconv>
 #include <cmath>
@@ -144,7 +144,7 @@ int run(hal::PlatformSettings settings)
     auto created = hal::createPlatform({"freesp16", "freesp16"}, settings);
     if (! created)
     {
-        APP_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());
+        DECK_LOG_ERROR("app", "%s (%s)", created.error().message.c_str(), created.error().detail.c_str());
         return 1;
     }
     auto& platform = *created.value();
@@ -152,8 +152,8 @@ int run(hal::PlatformSettings settings)
     if (! paths.logs.empty() && settings.contains("log_file"))
         log.openFile(get(settings, "log_file") == "1" ? paths.logs + "/freesp16.log" : get(settings, "log_file"));
 
-    APP_LOG_INFO("app", "freesp16 %s on %s: %s", APP_VERSION, base::os::osName(), platform.describe().c_str());
-    APP_LOG_INFO("app", "cpu: %s, %d cores, simd %s", base::os::cpuModel().c_str(), base::os::coreCount(),
+    DECK_LOG_INFO("app", "freesp16 %s on %s: %s", APP_VERSION, base::os::osName(), platform.describe().c_str());
+    DECK_LOG_INFO("app", "cpu: %s, %d cores, simd %s", base::os::cpuModel().c_str(), base::os::coreCount(),
                  base::simd::backendName());
 
     if (settings.contains("list_audio"))
@@ -175,10 +175,10 @@ int run(hal::PlatformSettings settings)
     {
         const auto nl = text.find('\n');
         const auto line = text.substr(0, nl);
-        APP_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
+        DECK_LOG_INFO("tuning", "%.*s", static_cast<int>(line.size()), line.data());
         text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
     }
-    APP_LOG_DEBUG("tuning", "thread map: %s", map.describe().c_str());
+    DECK_LOG_DEBUG("tuning", "thread map: %s", map.describe().c_str());
 
     // The UTILITY settings (machine preferences; the project-stored ones through the bus), shared by the GUI and the
     // subsystems that follow them (read before the audio opens: AFS RETURN asks for inputs).
@@ -202,7 +202,7 @@ int run(hal::PlatformSettings settings)
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
     // The device callback: the engine, or a sine for a quick output check (test_tone=<Hz>).
     const double toneHz = getNumber(settings, "test_tone", 0.0);
-    TestTone tone(toneHz);
+    hal::TestTone tone(toneHz);
     std::unique_ptr<hal::AudioDevice> audio;
     // The samples (declared before the engine: the pool outlives the engine's references). $Bundle follows the
     // document, which exists only further down.
@@ -219,7 +219,7 @@ int run(hal::PlatformSettings settings)
         format = audio->format();
     }
     else
-        APP_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
+        DECK_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
     // A master off 44.1 kHz (a 48 kHz-only card, a JACK server at 48/96 kHz) gets the fixed-ratio converter in front of
     // the engine (plan §8.6), which then runs at 44.1 kHz as everywhere.
@@ -235,7 +235,7 @@ int run(hal::PlatformSettings settings)
     if (convert)
     {
         converter = std::make_unique<audio::MasterRateConverter>(*engine);
-        APP_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
+        DECK_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
                      core::kEngineRate);
     }
     samples.attach(*engine);
@@ -246,7 +246,7 @@ int run(hal::PlatformSettings settings)
 
     if (auto* panel = platform.panel())
         if (auto r = engine->attachPanel(*panel); ! r) // the pads' fast path to the engine (plan §7.3)
-            APP_LOG_WARN("input", "panel: %s", r.error().message.c_str());
+            DECK_LOG_WARN("input", "panel: %s", r.error().message.c_str());
 
     // The document: the last project (resume), autosave, the save at shutdown. Every applied change reaches the engine
     // (EngineSync), the opened project first. Without a document (document=0): a new project in a bare command bus.
@@ -268,7 +268,7 @@ int run(hal::PlatformSettings settings)
         engineHook(document->bus());
         const auto nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
         for (const auto& line : document->start(nowMs))
-            APP_LOG_INFO("doc", "%s", line.c_str());
+            DECK_LOG_INFO("doc", "%s", line.c_str());
     }
     else
         scratchBus = std::make_unique<edit::CommandBus>();
@@ -285,14 +285,14 @@ int run(hal::PlatformSettings settings)
                                                    : *engine;
         if (auto started = audio->start(callback))
         {
-            APP_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(), format.rate,
+            DECK_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(), format.rate,
                          format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
             // The frames from a rendered frame to the speaker: the playhead and a pad hit's recorded step use it.
             engine->setOutputLatency(static_cast<int>(audio->stats().outputLatencyFrames));
         }
         else
         {
-            APP_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),
+            DECK_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),
                           started.error().detail.c_str());
             audio.reset();
         }
@@ -431,7 +431,7 @@ int run(hal::PlatformSettings settings)
         {
             if (powerKey && e.control == sp16::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
             {
-                APP_LOG_INFO("app", "POWER key: saving, then standby");
+                DECK_LOG_INFO("app", "POWER key: saving, then standby");
                 standby.request();
                 return;
             }
@@ -441,7 +441,7 @@ int run(hal::PlatformSettings settings)
         });
     if (auto* s = platform.strip())
         if (auto r = s->start(); ! r)
-            APP_LOG_WARN("input", "touch strip: %s", r.error().message.c_str());
+            DECK_LOG_WARN("input", "touch strip: %s", r.error().message.c_str());
 
     DevConsole console;
     console.add("quit", "quit the program",
@@ -517,7 +517,7 @@ int run(hal::PlatformSettings settings)
     const bool consoleOn = get(settings, "console") == "1";
     if (consoleOn)
         if (auto r = console.start(map); ! r)
-            APP_LOG_WARN("console", "%s", r.error().message.c_str());
+            DECK_LOG_WARN("console", "%s", r.error().message.c_str());
     // Everything a standby writes, each write checked: the plug-in states into the project, the unsaved changes and
     // the resume state (Document::prepareStandby), the preferences.
     const auto saveForStandby = [&]() -> base::Result<void>
@@ -552,7 +552,7 @@ int run(hal::PlatformSettings settings)
                     loop.quit();
                 else
                 {
-                    APP_LOG_WARN("app", "standby cancelled: %s (%s)", r.error().message.c_str(),
+                    DECK_LOG_WARN("app", "standby cancelled: %s (%s)", r.error().message.c_str(),
                                  r.error().detail.c_str());
                     if (gui)
                         gui->shell().showToast(r.error().message);
@@ -600,9 +600,9 @@ int run(hal::PlatformSettings settings)
     if (const auto shot = get(settings, "screenshot"); gui && ! shot.empty())
     {
         if (gui->writeScreenshot(shot))
-            APP_LOG_INFO("gui", "screenshot %s", shot.c_str());
+            DECK_LOG_INFO("gui", "screenshot %s", shot.c_str());
         else
-            APP_LOG_WARN("gui", "screenshot %s: no frame or not writable", shot.c_str());
+            DECK_LOG_WARN("gui", "screenshot %s: no frame or not writable", shot.c_str());
     }
     console.stop();
     crashContext = "shut-down";
@@ -624,7 +624,7 @@ int run(hal::PlatformSettings settings)
     {
         const auto s = audio->stats();
         audio->stop();
-        APP_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
+        DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
                      static_cast<unsigned long long>(s.xruns));
     }
     audio.reset();    // the device is closed before the engine it called goes
@@ -643,7 +643,7 @@ int run(hal::PlatformSettings settings)
                       : result.windowClosed ? "window closed"
                       : powerOff            ? "standby"
                                             : "done";
-    APP_LOG_INFO("app", "quit (%s) after %llu frames", why, static_cast<unsigned long long>(result.frames));
+    DECK_LOG_INFO("app", "quit (%s) after %llu frames", why, static_cast<unsigned long long>(result.frames));
     platform.tuning().restore();
     log.drainRealtime();
     log.sync();

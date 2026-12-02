@@ -4,7 +4,7 @@
 // screen's zone (scaled to the screen's pixels) while the header stays the panel's (SLOT MIX closes it). SELECT
 // FX's PLUGIN opens SELECT EFFECT PLUGIN, whose choice is the command fx.pluginSelect. PRESETS (touch, or its focus
 // slot after BYPASS) opens the tracks' PRESETS list over the slot's source; a load from it reaches that source.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "snapshot/Fixture.h"
 #include "snapshot/Snapshot.h"
 

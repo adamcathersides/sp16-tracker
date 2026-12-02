@@ -1,10 +1,10 @@
 // FxProcessor and FxSlotBank behaviour (spec effect-shell.md FX-023…050, parameters.md FX-056/076…094, README.md
 // FX-002…009) with the built-in test effects (GainTest, None; flag "fx.test") and a probe effect, and the model →
 // bank translation (FxModel.h). Every block runs under base::rt::ScopedRealtimeThread: an allocation on the audio path
-// aborts the test (APP_RT_CHECKS).
+// aborts the test (DECK_RT_CHECKS).
 #include "unit/engine/FxBankTestUtil.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/GainLaw.h"
 #include "fx/FxShell.h"
 #include "fx/effects/InsertDelay.h"

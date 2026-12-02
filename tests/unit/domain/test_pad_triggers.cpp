@@ -3,7 +3,7 @@
 // Covers PAD-001/002.
 #include "domain/PadTriggers.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 

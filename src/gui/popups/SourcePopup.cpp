@@ -26,7 +26,7 @@
 // Input: the rotary walks INTERNAL, its channels, EXTERNAL, its channels (the right side follows the device in focus);
 // SHIFT + turn jumps between the devices; push on a device enters its channels, push on a channel chooses it and
 // closes. Touch: a device shows its channels, a channel focuses, a second tap chooses. BACK, ✕ or outside: no change.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"

@@ -4,7 +4,7 @@
 #include "core/Limits.h"
 #include "fx/effects/Phaser.h"
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 
 #include "fx/EffectRegistryOrder.h"
 #include "fx/effects/Effects.h"

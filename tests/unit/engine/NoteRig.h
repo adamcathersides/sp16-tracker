@@ -1,11 +1,11 @@
 // Test rig of the note router (tests only): the SourceBank's 16 tracks on one AmpEnvelopeBank, a Mixer for the lock /
 // mute state, and a block driver that runs the router and the sources the way the engine's steps 6 and 9 do, on a
-// thread marked real-time (any allocation aborts under APP_RT_CHECKS).
+// thread marked real-time (any allocation aborts under DECK_RT_CHECKS).
 #pragma once
 
 #include "VoiceHarness.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Block.h"
 #include "engine/mix/Mixer.h"
 #include "engine/notes/NoteRouter.h"

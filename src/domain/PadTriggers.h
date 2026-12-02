@@ -9,7 +9,7 @@
 #pragma once
 
 #include "domain/VelocityCurve.h"
-#include "hal/Input.h"
+#include "deck/hal/Input.h"
 
 #include <atomic>
 #include <cstdint>

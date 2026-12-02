@@ -31,7 +31,7 @@
 #include "plugin/clap/Presets.h"
 #include "plugin/clap/UserPresets.h"
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstdint>
 #include <functional>

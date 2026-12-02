@@ -36,7 +36,7 @@
 #include "audio/RoutingMatrix.h"
 #include "audio/bridge/BridgeSet.h"
 #include "audio/bridge/SecondaryBridge.h"
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 
 #include <array>
 #include <atomic>

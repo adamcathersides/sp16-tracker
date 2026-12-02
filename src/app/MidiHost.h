@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-namespace base::threads
+namespace deck::base::threads
 {
 class ThreadMap;
 }
@@ -43,7 +43,7 @@ namespace edit
 {
 class CommandBus;
 }
-namespace hal
+namespace deck::hal
 {
 class MidiSystem;
 }

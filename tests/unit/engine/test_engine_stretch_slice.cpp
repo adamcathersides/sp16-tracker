@@ -3,7 +3,7 @@
 // tempo at its own pitch, a backend change is installed at a block start; the slice table travels as an install per
 // scene × track, swaps in at a block start and retires the old one, and SLICE pad hits play the selected track's paged
 // slice. Every block renders under the real-time contract.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "unit/engine/VoiceHarness.h"

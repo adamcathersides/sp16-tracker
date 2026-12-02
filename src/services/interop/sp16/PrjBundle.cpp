@@ -1,7 +1,7 @@
 #include "services/interop/sp16/PrjBundle.h"
 
-#include "base/Sha256.h"
-#include "base/os/File.h"
+#include "deck/base/Sha256.h"
+#include "deck/os/File.h"
 #include "services/store/ModelCodec.h"
 
 #include <map>

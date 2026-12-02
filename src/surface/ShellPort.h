@@ -3,7 +3,7 @@
 // id, and asks the current screen's capture mask instead of comparing screen ids (plan §2 rule 3).
 #pragma once
 
-#include "hal/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <cstdint>
 

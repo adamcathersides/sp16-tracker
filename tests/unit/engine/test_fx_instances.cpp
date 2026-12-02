@@ -2,7 +2,7 @@
 // prefetched instance (fx/FxProcessor.h), a type without an instance plays as Off until it arrives, and the output
 // equals the pre-allocated (AllTypes) slot bit for bit whenever the instance is there before the type change. Then the
 // engine path: the bridge makes the instances a slot waits for (collect), prefetches, retires the released ones.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "fx/EffectRegistry.h"

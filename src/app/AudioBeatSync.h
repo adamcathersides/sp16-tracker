@@ -17,17 +17,17 @@
 // Threads: start / stop / settings on the message thread; status() any thread.
 #pragma once
 
-#include "base/Result.h"
-#include "base/os/Event.h"
-#include "base/os/Thread.h"
-#include "base/threads/Role.h"
+#include "deck/base/Result.h"
+#include "deck/os/Event.h"
+#include "deck/os/Thread.h"
+#include "deck/base/threads/Role.h"
 #include "services/analysis/BeatTracker.h"
 
 #include <atomic>
 #include <cstdint>
 #include <memory>
 
-namespace base::threads
+namespace deck::base::threads
 {
 class ThreadMap;
 }

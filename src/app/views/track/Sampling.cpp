@@ -26,7 +26,7 @@
 #include "app/EngineHost.h"
 #include "app/ExtAudioHost.h"
 #include "app/SampleHost.h"
-#include "base/audio/WavWriter.h"
+#include "deck/base/audio/WavWriter.h"
 #include "core/CaptureHub.h"
 #include "domain/SampleEdits.h"
 #include "edit/CommandBus.h"

@@ -3,9 +3,9 @@
 // delivers (hal/Controls.h, Control::Strip). UI thread.
 #pragma once
 
-#include "boards/sp16/Controls.h"
-#include "hal/Controls.h"
-#include "hal/Input.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Controls.h"
+#include "deck/hal/Input.h"
 
 namespace app
 {

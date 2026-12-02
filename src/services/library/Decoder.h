@@ -8,7 +8,7 @@
 // Budget on one A9 core: 16-bit stereo 44.1 kHz ≥ 100× real time, resampling ≥ 15× real time (bench_decode).
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "dsp/SampleBuffer.h"
 #include "services/library/AudioFile.h"
 

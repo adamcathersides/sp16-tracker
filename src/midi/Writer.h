@@ -18,7 +18,7 @@
 #pragma once
 
 #include "engine/midi_rt/MidiWire.h"
-#include "hal/Midi.h"
+#include "deck/hal/Midi.h"
 #include "midi/DinBudget.h"
 
 #include <array>

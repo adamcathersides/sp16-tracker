@@ -12,7 +12,7 @@
 #include "plugin/host/PluginRef.h"
 
 #include "core/Limits.h"
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <array>
 #include <cstddef>

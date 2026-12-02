@@ -12,11 +12,11 @@
 //            from `deviceStallAt` the device thread does the same for `deviceStallMs` (the URBs keep completing).
 //
 // Signals: the device's capture channel 0 is a sine (or DC) in device time; the engine's MAIN L is a sine in master
-// time. Everything runs inside a ScopedRealtimeThread (an allocation would abort under APP_RT_CHECKS).
+// time. Everything runs inside a ScopedRealtimeThread (an allocation would abort under DECK_RT_CHECKS).
 #pragma once
 
 #include "audio/bridge/SecondaryBridge.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 
 #include <cmath>
 #include <random>

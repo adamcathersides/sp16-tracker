@@ -4,7 +4,7 @@
 // live sampling (stock and RETRO windows, MANUAL, LOOP AFTER REC's On with its locks).
 #include "NoteRig.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/taps/SamplingStage.h"
 #include "engine/voice/PlaybackParams.h"

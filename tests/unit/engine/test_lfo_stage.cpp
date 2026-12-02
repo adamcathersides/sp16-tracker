@@ -3,7 +3,7 @@
 // option, and the sink's pitch / envelope / strip destinations on top of their stored or locked base.
 #include "NoteRig.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/mod/LfoStage.h"
 #include "engine/mod/ModMatrix.h"
 #include "model/LfoLaw.h"

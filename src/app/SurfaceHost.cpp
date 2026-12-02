@@ -2,11 +2,11 @@
 
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
-#include "base/Log.h"
-#include "boards/sp16/Controls.h"
+#include "deck/base/Log.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Shell.h"
-#include "hal/Input.h"
-#include "hal/Platform.h"
+#include "deck/hal/Input.h"
+#include "deck/hal/Platform.h"
 
 #include <cmath>
 #include <string_view>
@@ -103,7 +103,7 @@ public:
                 if (auto r = storage.eject(v.id); r)
                     ++ejected;
                 else
-                    APP_LOG_WARN("surface", "eject %s: %s", v.id.c_str(), r.error().message.c_str());
+                    DECK_LOG_WARN("surface", "eject %s: %s", v.id.c_str(), r.error().message.c_str());
             }
         shell_.showToast(ejected > 0 ? "USB STOP: the media can be removed" : "USB STOP: nothing to remove");
     }
@@ -133,7 +133,7 @@ SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* e
       perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), recorder_(bus), port_(std::make_unique<Port>(shell, perf_, platform)),
       router_(perf_, *port_)
 {
-    router_.log = [](const std::string& line) { APP_LOG_DEBUG("surface", "%s", line.c_str()); };
+    router_.log = [](const std::string& line) { DECK_LOG_DEBUG("surface", "%s", line.c_str()); };
     // The ANALOG FILTER section: ACTIVE toggles afs.active, DRIVE and HP CUTOFF set their afs.* values (0–1023; LP
     // CUTOFF / RESONANCE act on the analog board only).
     router_.analogFilter = [this](const hal::ControlEvent& e)

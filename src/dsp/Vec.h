@@ -4,7 +4,7 @@
 // (4-wide body + scalar tail); pointers need no alignment; in place where documented.
 #pragma once
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 #include "dsp/Numerics.h"
 
 #include <cstring>

@@ -1,6 +1,6 @@
 #include "engine/mix/StripKernels.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 namespace engine::mix::kernels
 {

@@ -19,7 +19,7 @@
 
 #include "core/Limits.h"
 #include "dsp/Asrc.h"
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 
 #include <array>
 #include <atomic>

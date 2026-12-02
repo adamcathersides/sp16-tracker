@@ -1,6 +1,6 @@
 #include "app/Document.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "model/Project.h"
 #include "services/store/AtomicWriter.h"
 #include "services/store/Bundle.h"
@@ -44,7 +44,7 @@ Document::Document(Config config)
     autosave_.onWritten = [](const base::Result<void>& r)
     {
         if (r)
-            APP_LOG_DEBUG("doc", "autosaved");
+            DECK_LOG_DEBUG("doc", "autosaved");
     };
 }
 
@@ -215,12 +215,12 @@ void Document::shutdown()
     {
         bus_.flush();
         if (auto r = autosave_.writeBlocking(); ! r)
-            APP_LOG_ERROR("doc", "autosave at shutdown: %s", r.error().message.c_str());
+            DECK_LOG_ERROR("doc", "autosave at shutdown: %s", r.error().message.c_str());
         else
-            APP_LOG_INFO("doc", "unsaved changes kept in %s", autosave_.file().string().c_str());
+            DECK_LOG_INFO("doc", "unsaved changes kept in %s", autosave_.file().string().c_str());
     }
     if (auto r = resume_.updateSelection(selection_); ! r)
-        APP_LOG_WARN("doc", "resume state at shutdown: %s", r.error().message.c_str());
+        DECK_LOG_WARN("doc", "resume state at shutdown: %s", r.error().message.c_str());
     resume_.settle(); // a clean exit is not an early one
 }
 

@@ -3,7 +3,7 @@
 // MIDI input port known / no key binding (CONTROLLERS: "0 connected", "No MIDI input ports").
 #pragma once
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "core/Limits.h"
 
 #include <array>

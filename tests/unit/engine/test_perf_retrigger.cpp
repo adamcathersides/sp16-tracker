@@ -3,7 +3,7 @@
 // speeds and the step lengths of 60 / 120 / 300 BPM; a new step cancels; locks are copied; gated repeats are paired.
 #include "engine/seq/Retrigger.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "model/Project.h"
 #include "params/Params.h"
 

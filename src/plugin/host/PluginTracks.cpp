@@ -4,7 +4,7 @@
 #include "plugin/clap/StateFiles.h"
 #include "plugin/scan/Scanner.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "engine/bridge/EngineBridge.h"
 
 namespace plugin::host
@@ -138,7 +138,7 @@ base::Result<void> PluginTracks::mount(int scene, int track, const PluginRef& re
     else
     {
         lastError_ = stateError;
-        APP_LOG_WARN(kTag, "%d/%d %s: %s (%s): defaults", scene, track, ref.pluginId.c_str(), stateError.c_str(),
+        DECK_LOG_WARN(kTag, "%d/%d %s: %s (%s): defaults", scene, track, ref.pluginId.c_str(), stateError.c_str(),
                      ref.stateFile.c_str());
     }
     return {};
@@ -297,7 +297,7 @@ void PluginTracks::bringUp(int scene, int track)
     {
         lastError_ = made.error().message;
         s.failed = true; // logged once, not every frame
-        APP_LOG_WARN(kTag, "%d/%d %s: %s", scene, track, s.pluginId.c_str(), made.error().detail.c_str());
+        DECK_LOG_WARN(kTag, "%d/%d %s: %s", scene, track, s.pluginId.c_str(), made.error().detail.c_str());
         return;
     }
     auto& inst = *made.value();
@@ -306,14 +306,14 @@ void PluginTracks::bringUp(int scene, int track)
     if (! adopted && ! s.state.empty())
     {
         if (auto r = inst.loadState(s.state); ! r)
-            APP_LOG_WARN(kTag, "%d/%d %s: state not restored: %s", scene, track, s.pluginId.c_str(),
+            DECK_LOG_WARN(kTag, "%d/%d %s: state not restored: %s", scene, track, s.pluginId.c_str(),
                          r.error().message.c_str());
     }
     else if (! adopted && ! s.presetRef.empty() && clap::parsePresetRef(s.presetRef, kind, location, key))
     {
         // No state to restore (a plug-in that cannot save one): the preset it came from.
         if (auto r = inst.loadPreset(kind, location, key); ! r)
-            APP_LOG_WARN(kTag, "%d/%d %s: preset %s not loaded: %s", scene, track, s.pluginId.c_str(),
+            DECK_LOG_WARN(kTag, "%d/%d %s: preset %s not loaded: %s", scene, track, s.pluginId.c_str(),
                          s.presetRef.c_str(), r.error().message.c_str());
     }
     if (auto r = inst.activate(sampleRate_); ! r)
@@ -321,7 +321,7 @@ void PluginTracks::bringUp(int scene, int track)
         // Not retried every frame (a plug-in that refuses to start would be created and dropped for ever).
         lastError_ = r.error().message;
         s.failed = true;
-        APP_LOG_WARN(kTag, "%d/%d %s: not started: %s", scene, track, s.pluginId.c_str(), lastError_.c_str());
+        DECK_LOG_WARN(kTag, "%d/%d %s: not started: %s", scene, track, s.pluginId.c_str(), lastError_.c_str());
         return;
     }
     inst.clearDirty();
@@ -335,7 +335,7 @@ void PluginTracks::bringUp(int scene, int track)
         if (++s.busyTries >= kBusyTries)
         {
             s.failed = true;
-            APP_LOG_WARN(kTag, "%d/%d %s: not started: the engine took no new plug-in for %d frames", scene, track,
+            DECK_LOG_WARN(kTag, "%d/%d %s: not started: the engine took no new plug-in for %d frames", scene, track,
                          s.pluginId.c_str(), static_cast<int>(kBusyTries));
         }
         return;

@@ -12,7 +12,7 @@
 // UID-726…731: with SYNC the time axis is labelled in note values (UID-728), and a playhead dot rides the envelope of
 // the track's last trigger (amp-envelope-lfo.md "Playing"). The graph widget is the complete EnvelopeEditor (no
 // separate `EnvelopeGraph` widget).
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"

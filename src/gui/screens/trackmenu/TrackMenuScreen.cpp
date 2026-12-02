@@ -18,7 +18,7 @@
 //     (the manual, p.36).
 // v2: the FX slots, the sample overview and the recorded motion come through views (fx.slots, samples, motion), FX
 // bypass through the fx.toggleBypass command; the popups (track.type, the MIDI pickers) are opened by id.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"

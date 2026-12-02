@@ -1,7 +1,7 @@
 // The shell's popup stack (v1 tests/unit/ui/test_shell.cpp "[popup]"; popups-and-feedback.md UID-900…916): list,
 // setting, message, dialog, toast, progress, bindings, nesting and cautions, on the v2 shell with the snapshot
 // fixture's HOME.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/widgets/Dialog.h"
 #include "gui/widgets/ListPopup.h"

@@ -4,7 +4,7 @@
 // flash as the sequencer plays them (the pad a step sounds on in the pad mode: its track, its SCALE note, its SLICE;
 // Performer::stepPad) as they do for a hit; the step keys show the step entry bar, or the patterns / scenes / length of
 // a SCENE / PATTERN mode; the mode keys, PLAY, REC, SCENE and PATTERN show their state.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "surface/InputRouter.h"
 #include "surface/ShellPort.h"
 

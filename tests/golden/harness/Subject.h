@@ -22,7 +22,7 @@
 //
 // Adding an effect golden: a subject that builds the effect, applies the case's parameter events per block
 // and calls process(); register it in Subjects.cpp. configure() runs off the audio path (may allocate); process() runs
-// under base::rt::ScopedRealtimeThread (APP_RT_CHECKS aborts on allocation) and must be noexcept.
+// under base::rt::ScopedRealtimeThread (DECK_RT_CHECKS aborts on allocation) and must be noexcept.
 #pragma once
 
 #include "GoldenCase.h"

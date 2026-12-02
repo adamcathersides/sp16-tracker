@@ -16,7 +16,7 @@
 #include "domain/Packages.h"
 #include "domain/Projects.h"
 #include "gui/core/UiState.h"
-#include "hal/Platform.h"
+#include "deck/hal/Platform.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "model/Project.h"
 #include "services/interop/sp16/StockPackage.h"

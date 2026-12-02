@@ -24,5 +24,5 @@ app_module(plugin
         host/PluginFxSlots.cpp
         host/PluginRef.cpp
         host/PluginTracks.cpp
-    DEPS app::engine app::presets app::base app::clap)
+    DEPS app::engine app::presets deck::base app::clap)
 target_include_directories(app_plugin SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/include)

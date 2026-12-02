@@ -29,7 +29,7 @@ add_library(${harness} STATIC
     harness/OscillatorSubject.cpp
     harness/RoutingSubject.cpp
     harness/TrackStripSubject.cpp)
-target_link_libraries(${harness} PUBLIC app::engine app::fx app::dsp app::base)
+target_link_libraries(${harness} PUBLIC app::engine app::fx app::dsp deck::base)
 target_include_directories(${harness} PUBLIC ${PROJECT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/harness)
 app_target_defaults(${harness})
 # Bit-exact parity with the float32 models: no fused multiply-add contraction in the harness and the subjects.

@@ -1,7 +1,7 @@
 #include "app/PluginHost.h"
 
-#include "base/Log.h"
-#include "base/Sha256.h"
+#include "deck/base/Log.h"
+#include "deck/base/Sha256.h"
 #include "domain/FxEdits.h"
 #include "domain/PluginState.h"
 #include "edit/CommandBus.h"
@@ -25,7 +25,7 @@ std::unique_ptr<plugin::scan::Scanner> runScan(const plugin::scan::ScanOptions& 
     s->scanAll(dirs);
     if (! options.cacheFile.empty())
         if (auto saved = s->saveCache(); ! saved)
-            APP_LOG_WARN("plugin", "scan cache: %s", saved.error().message.c_str());
+            DECK_LOG_WARN("plugin", "scan cache: %s", saved.error().message.c_str());
     return s;
 }
 } // namespace
@@ -62,7 +62,7 @@ void PluginHost::startScan()
 {
     if (scanner_ != nullptr || worker_.joinable())
         return;
-    APP_LOG_INFO("plugin", "scanning %zu CLAP folder(s)", opt_.searchPaths.size());
+    DECK_LOG_INFO("plugin", "scanning %zu CLAP folder(s)", opt_.searchPaths.size());
     if (! opt_.background)
     {
         scanner_ = runScan(opt_.scan, opt_.searchPaths);
@@ -91,7 +91,7 @@ void PluginHost::adoptScan()
     std::size_t usable = 0;
     for (const auto& f : scanner_->files())
         usable += f.blocked.empty() ? f.plugins.size() : 0;
-    APP_LOG_INFO("plugin", "scan: %zu binaries, %zu plug-ins usable", scanner_->files().size(), usable);
+    DECK_LOG_INFO("plugin", "scan: %zu binaries, %zu plug-ins usable", scanner_->files().size(), usable);
 }
 
 void PluginHost::rescan()
@@ -166,11 +166,11 @@ void PluginHost::reconcile()
             {
                 tracks_.unmount(s, t);
                 lastError_ = r.error().message;
-                APP_LOG_WARN("plugin", "scene %d track %d: %s: %s", s + 1, t + 1, track.plugin.id.c_str(),
+                DECK_LOG_WARN("plugin", "scene %d track %d: %s: %s", s + 1, t + 1, track.plugin.id.c_str(),
                              lastError_.c_str());
             }
             else if (! tracks_.lastError().empty() && ! track.plugin.state.empty())
-                APP_LOG_WARN("plugin", "scene %d track %d: state %s: %s", s + 1, t + 1, track.plugin.state.c_str(),
+                DECK_LOG_WARN("plugin", "scene %d track %d: state %s: %s", s + 1, t + 1, track.plugin.state.c_str(),
                              tracks_.lastError().c_str());
         }
     reconcileFx(store);
@@ -223,7 +223,7 @@ void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
             {
                 fx_.unmount(s, e);
                 lastError_ = r.error().message;
-                APP_LOG_WARN("plugin", "scene %d FX slot %d: %s: %s", s + 1, e, fx.plugin.id.c_str(),
+                DECK_LOG_WARN("plugin", "scene %d FX slot %d: %s: %s", s + 1, e, fx.plugin.id.c_str(),
                              lastError_.c_str());
             }
         }
@@ -334,14 +334,14 @@ base::Result<int> PluginHost::saveInto(const std::filesystem::path& dir, bool se
     if (! written)
     {
         lastError_ = written.error().message;
-        APP_LOG_WARN("plugin", "saving states: %s", lastError_.c_str());
+        DECK_LOG_WARN("plugin", "saving states: %s", lastError_.c_str());
         failed = failed ? failed : written.error();
     }
     auto writtenFx = fx_.saveDirty(store, settle);
     if (! writtenFx)
     {
         lastError_ = writtenFx.error().message;
-        APP_LOG_WARN("plugin", "saving FX states: %s", lastError_.c_str());
+        DECK_LOG_WARN("plugin", "saving FX states: %s", lastError_.c_str());
         failed = failed ? failed : writtenFx.error();
     }
     recordFxStates();
@@ -387,13 +387,13 @@ base::Result<void> PluginHost::saveFor(const std::filesystem::path& bundle)
         auto bytes = from.get(id);
         if (! bytes) // damaged in the open store already: a slot naming it mounts with its defaults either way
         {
-            APP_LOG_WARN("plugin", "state %s not taken along: %s", id.c_str(), bytes.error().message.c_str());
+            DECK_LOG_WARN("plugin", "state %s not taken along: %s", id.c_str(), bytes.error().message.c_str());
             continue;
         }
         if (auto put = to.put(bytes.value()); ! put)
         {
             lastError_ = put.error().message;
-            APP_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
+            DECK_LOG_WARN("plugin", "state %s into %s: %s", id.c_str(), target.string().c_str(), lastError_.c_str());
             return put.error();
         }
     }
@@ -568,7 +568,7 @@ std::string PluginHost::keep(const std::vector<std::byte>& state)
         auto put = plugin::clap::StateStore(dir.string()).put(state);
         if (put)
             return id;
-        APP_LOG_WARN("plugin", "preset state: %s (kept in memory)", put.error().message.c_str());
+        DECK_LOG_WARN("plugin", "preset state: %s (kept in memory)", put.error().message.c_str());
     }
     held_.emplace(id, state);
     return id;

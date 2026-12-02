@@ -11,8 +11,8 @@
 #include "plugin/host/PluginTracks.h"
 #include "plugin/scan/Probe.h"
 
-#include "base/Log.h"
-#include "base/os/DynLib.h"
+#include "deck/base/Log.h"
+#include "deck/os/DynLib.h"
 
 #include "fixtures/clap/FixtureProbe.h"
 

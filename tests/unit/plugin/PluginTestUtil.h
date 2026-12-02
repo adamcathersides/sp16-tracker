@@ -1,8 +1,8 @@
 // Test helpers for the CLAP host: a stand-in audio thread (a worker marked real-time, so the allocation hook of
-// APP_RT_CHECKS aborts on any allocation in the audio path), the fixture paths, block rendering.
+// DECK_RT_CHECKS aborts on any allocation in the audio path), the fixture paths, block rendering.
 #pragma once
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/BlockContext.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/Instance.h"

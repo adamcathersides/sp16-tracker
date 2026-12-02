@@ -9,4 +9,4 @@ app_module(audio
         bridge/DriftController.cpp
         bridge/SecondaryBridge.cpp
         bridge/MasterRateConverter.cpp
-    DEPS app::hal app::dsp app::base)
+    DEPS deck::hal app::dsp deck::base)

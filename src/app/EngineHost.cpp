@@ -1,7 +1,7 @@
 #include "app/EngineHost.h"
 
 #include "audio/bridge/BridgeSet.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "model/InputCodes.h"
 
 #include <algorithm>
@@ -28,7 +28,7 @@ EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, Chann
     engine::EngineConfig config;
     config.sampleRate = core::kEngineRate;
     if (std::abs(rate - core::kEngineRate) > 0.5)
-        APP_LOG_WARN("engine", "the device runs at %.0f Hz, the engine at %.0f Hz: pitch and tempo are off until the "
+        DECK_LOG_WARN("engine", "the device runs at %.0f Hz, the engine at %.0f Hz: pitch and tempo are off until the "
                                "device rate converter exists",
                      rate, core::kEngineRate);
     config.topology.outputs = 0;

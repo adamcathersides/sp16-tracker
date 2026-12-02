@@ -1,6 +1,6 @@
 #include "engine/mod/AmpEnvelopeKernels.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 namespace engine::mod::envk
 {

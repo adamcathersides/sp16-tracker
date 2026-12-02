@@ -31,7 +31,7 @@ namespace gui
 {
 class Shell;
 }
-namespace hal
+namespace deck::hal
 {
 class Platform;
 }

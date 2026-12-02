@@ -1,7 +1,7 @@
 // Durable library file operations (FileOps.h).
 #include "services/library/FileOps.h"
 
-#include "base/os/File.h"
+#include "deck/os/File.h"
 #include "services/library/Locations.h"
 
 #include <atomic>

@@ -9,7 +9,7 @@
 // Bytes come through a ByteSource (a file, or memory in tests and for embedded data). Worker threads only.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstddef>
 #include <cstdint>

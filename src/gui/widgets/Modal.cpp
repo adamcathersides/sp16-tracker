@@ -1,6 +1,6 @@
 #include "gui/widgets/Modal.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/theme/Draw.h"
 

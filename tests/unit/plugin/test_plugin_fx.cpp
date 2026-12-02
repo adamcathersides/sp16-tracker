@@ -16,9 +16,9 @@
 #include "plugin/host/PluginFxSlots.h"
 #include "plugin/host/PluginTracks.h"
 
-#include "base/os/DynLib.h"
-#include "base/os/Paths.h"
-#include "base/os/Process.h"
+#include "deck/os/DynLib.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Process.h"
 
 #include "fixtures/clap/FixtureProbe.h"
 

@@ -15,8 +15,8 @@
 // Thread: any non-real-time thread (the message thread, the render worker, the probe process).
 #pragma once
 
-#include "base/Result.h"
-#include "base/os/DynLib.h"
+#include "deck/base/Result.h"
+#include "deck/os/DynLib.h"
 
 #include <clap/entry.h>
 #include <clap/factory/plugin-factory.h>

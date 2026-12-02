@@ -1,7 +1,7 @@
 // The SceneImage (engine/scene/SceneImage, plan §4.4): built from a model::Project off the audio thread and installed
 // into the engine's per-scene tables; the current scene's single-scene stages (sample playback, envelope, FX) follow
 // at once, another scene's at the switch.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "model/Project.h"
 

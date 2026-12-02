@@ -25,7 +25,7 @@
 // <file>.tmp-<pid>-<random> → sync → rename over the target → sync the folder. Worker threads only.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstddef>
 #include <filesystem>

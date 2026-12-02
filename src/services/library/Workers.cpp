@@ -1,8 +1,8 @@
 // Worker threads and the completion queue (Workers.h).
 #include "services/library/Workers.h"
 
-#include "base/Log.h"
-#include "base/threads/Spawn.h"
+#include "deck/base/Log.h"
+#include "deck/base/threads/Spawn.h"
 
 #include <string>
 #include <utility>
@@ -17,7 +17,7 @@ Workers::Workers(const base::threads::ThreadMap& map, int threads)
                                       "lib-worker-" + std::to_string(i));
         if (! t)
         {
-            APP_LOG_WARN("library", "worker thread %d: %s", i, t.error().message.c_str());
+            DECK_LOG_WARN("library", "worker thread %d: %s", i, t.error().message.c_str());
             break;
         }
         threads_.push_back(std::move(t.value()));

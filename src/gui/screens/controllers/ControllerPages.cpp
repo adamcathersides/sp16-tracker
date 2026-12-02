@@ -14,7 +14,7 @@
 // the controller layer and the two lists (PROFILE, LOGICAL CONTROL) are the popup layer's (Commands.md).
 #include "gui/screens/controllers/ControllersView.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"

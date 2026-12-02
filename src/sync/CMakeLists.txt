@@ -4,4 +4,4 @@ app_module(sync
     SOURCES
         PdjlPackets.cpp
         ProDjLink.cpp
-    DEPS app::engine app::hal app::base)
+    DEPS app::engine deck::hal deck::base)

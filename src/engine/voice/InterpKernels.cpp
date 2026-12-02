@@ -1,6 +1,6 @@
 #include "engine/voice/InterpKernels.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 #include <cmath>
 #include <cstring>
@@ -51,7 +51,7 @@ using base::simd::F32x4;
 
 // One channel's 4 output frames: rows a…d are the taps of frames 0…3; transposed, row m holds tap m of every frame.
 // Summed in the scalar reference's order: ((t0·wm1 + t1·w0) + t2·w1) + t3·w2.
-APP_ALWAYS_INLINE F32x4 hermiteGroup(const float* s, const std::int64_t (&i)[4], F32x4 wm1, F32x4 w0, F32x4 w1,
+DECK_ALWAYS_INLINE F32x4 hermiteGroup(const float* s, const std::int64_t (&i)[4], F32x4 wm1, F32x4 w0, F32x4 w1,
                                      F32x4 w2) noexcept
 {
     F32x4 t0 = F32x4::load(s + i[0] - 1), t1 = F32x4::load(s + i[1] - 1);

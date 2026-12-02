@@ -10,8 +10,8 @@
 // Config file: one key=value per line, '#' starts a comment.
 #pragma once
 
-#include "base/Result.h"
-#include "hal/Platform.h"
+#include "deck/base/Result.h"
+#include "deck/hal/Platform.h"
 
 #include <span>
 #include <string>

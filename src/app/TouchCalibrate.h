@@ -4,7 +4,7 @@
 // app/views/SystemArea.
 #pragma once
 
-#include "hal/Input.h"
+#include "deck/hal/Input.h"
 
 #include <array>
 #include <optional>

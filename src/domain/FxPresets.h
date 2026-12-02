@@ -21,7 +21,7 @@
 
 #include "model/Track.h"
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstdint>
 #include <span>

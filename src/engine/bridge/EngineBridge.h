@@ -17,9 +17,9 @@
 // refs 0). The destructor (engine stopped) frees everything still held, queued or retired.
 #pragma once
 
-#include "base/rt/MpscQueue.h"
-#include "base/rt/RetireQueue.h"
-#include "base/rt/SpscQueue.h"
+#include "deck/base/rt/MpscQueue.h"
+#include "deck/base/rt/RetireQueue.h"
+#include "deck/base/rt/SpscQueue.h"
 #include "engine/bridge/EngineMsg.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/notes/NoteRouter.h"

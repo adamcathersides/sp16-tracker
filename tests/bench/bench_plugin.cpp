@@ -7,7 +7,7 @@
 //   plugin_example_8_voices  the SDK example synth with all 8 voices sounding
 #include "bench/harness/Bench.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/BlockContext.h"
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/Instance.h"
@@ -51,7 +51,7 @@ struct Hosted
         inst->process(ctx, nullptr, nullptr, l.data(), r.data());
         bench::doNotOptimize(l[7]);
     }
-    // Timed on a thread marked real-time (APP_RT_CHECKS aborts on an allocation there); set-up is not.
+    // Timed on a thread marked real-time (DECK_RT_CHECKS aborts on an allocation there); set-up is not.
     template <typename Fn>
     void timed(Fn&& fn)
     {

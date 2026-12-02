@@ -1,6 +1,6 @@
 #include "dsp/Asrc.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 #include "dsp/Interp.h"
 
 #include <cmath>

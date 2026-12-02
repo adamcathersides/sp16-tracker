@@ -2,7 +2,7 @@
 
 #include "app/EngineHost.h"
 #include "core/Limits.h"
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "domain/SliceEdits.h"
 #include "engine/bridge/EngineBridge.h"
 
@@ -29,7 +29,7 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     browser_ = std::make_unique<lib::SampleLibrary>(*workers_);
     if (! library_.empty())
         if (auto r = browser_->setRoot(library_); ! r)
-            APP_LOG_WARN("samples", "library %s: %s", library_.string().c_str(), r.error().message.c_str());
+            DECK_LOG_WARN("samples", "library %s: %s", library_.string().c_str(), r.error().message.c_str());
     preview_ = std::make_unique<lib::PreviewService>(*pool_, *workers_, core::kEngineRate);
 }
 
@@ -48,7 +48,7 @@ void SampleHost::attach(EngineHost& engine)
     tracks_->onInstalled = [this](core::SceneIndex s, core::TrackIndex t, const dsp::SampleBuffer* buffer)
     {
         if (engine_ != nullptr && ! engine_->bridge().installSample(s.value(), t.value(), buffer))
-            APP_LOG_WARN("samples", "scene %d track %d: the engine's queue is full, the sample waits for a re-sync",
+            DECK_LOG_WARN("samples", "scene %d track %d: the engine's queue is full, the sample waits for a re-sync",
                          s.value() + 1, t.value() + 1);
         installSlices(s.value(), t.value()); // the table follows the new frame count
     };
@@ -66,7 +66,7 @@ void SampleHost::attach(EngineHost& engine)
                              const lib::LoadInfo&)
                           {
                               if (! r)
-                                  APP_LOG_WARN("samples", "scene %d track %d: %s", s.value() + 1, t.value() + 1,
+                                  DECK_LOG_WARN("samples", "scene %d track %d: %s", s.value() + 1, t.value() + 1,
                                                r.error().message.c_str());
                           });
             const auto at = static_cast<std::size_t>((scene & (core::kScenes - 1)) * core::kTracks +
@@ -125,7 +125,7 @@ bool SampleHost::setVolumes(std::vector<lib::Location> volumes, const model::Pro
     std::string names;
     for (const auto& l : browser_->locations())
         names += (names.empty() ? "" : ", ") + l.alias + " = " + l.root.string();
-    APP_LOG_INFO("samples", "locations: %s", names.c_str());
+    DECK_LOG_INFO("samples", "locations: %s", names.c_str());
     if (project != nullptr)
         tracks_->retryFailed(*project, core::kEngineRate);
     return true;

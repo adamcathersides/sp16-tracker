@@ -5,7 +5,7 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "gui/screens/arranger/ArrangerView.h"

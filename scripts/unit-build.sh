@@ -10,8 +10,10 @@ set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 jobs=${2:--j4}
 root=$(cd "$(dirname "$0")/.." && pwd)
-docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e JOBS="$jobs" "$image" sh -ec '
+# deck (the hardware, board and OS layer; its toolchain file and glibc check): ../deck next to this checkout, or DECK_DIR.
+deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
+docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e JOBS="$jobs" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/unit-armel deliverables 2>/dev/null || true" EXIT
   cmake --preset unit-armel >/dev/null
   cmake --build --preset unit-armel -- $JOBS
-  sh toolchain/check-glibc.sh build/unit-armel/src/app/freesp16'
+  sh /deck/toolchains/sp16/check-glibc.sh build/unit-armel/src/app/freesp16'

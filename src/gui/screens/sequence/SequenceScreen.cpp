@@ -17,7 +17,7 @@
 // seq.shift has no catalogue row (v1 kept it as a parameter): a screen-local column.
 #include "gui/screens/sequence/SequenceView.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"

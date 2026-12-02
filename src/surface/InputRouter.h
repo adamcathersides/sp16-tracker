@@ -22,9 +22,9 @@
 // on the screen reaching the engine); lamps() fills a lamp frame (surface/LampModel). Message thread.
 #pragma once
 
-#include "base/Compiler.h"
+#include "deck/base/Compiler.h"
 #include "domain/Performer.h"
-#include "hal/Controls.h"
+#include "deck/hal/Controls.h"
 #include "surface/Encoders.h"
 #include "surface/KeyChords.h"
 #include "surface/LampRules.h"
@@ -93,7 +93,7 @@ private:
     void updateSilence();
     bool chord(const Chord& ch, const hal::ControlEvent& e, double nowMs);
     void knob(const hal::ControlEvent& e, double nowMs);
-    APP_PRINTF_FORMAT(2, 3) void trace(const char* fmt, ...) const;
+    DECK_PRINTF_FORMAT(2, 3) void trace(const char* fmt, ...) const;
 
     domain::Performer& perf_;
     ShellPort& shell_;

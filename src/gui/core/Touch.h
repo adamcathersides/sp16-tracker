@@ -2,8 +2,8 @@
 // point; value = up / down / drag. Canvas lpx = point × 1.6.
 #pragma once
 
-#include "boards/sp16/Controls.h"
-#include "hal/Controls.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <cstdint>
 

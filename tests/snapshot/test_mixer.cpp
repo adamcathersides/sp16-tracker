@@ -2,7 +2,7 @@
 // rail (ANALOG FILTER, the FX SETTING card, OUTPUT SETTING) and the MIXER strip, opened from HOME.
 #include "snapshot/Fixture.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Touch.h"
 #include "gui/screens/mixer/GainDb.h"
 #include "gui/widgets/ChannelStrip.h"

@@ -2,7 +2,7 @@
 // a THRU track end to end (input stage → source → strip → master → output router → the logical MAIN port), the
 // transport advancing through the block, the real-time contract, and dsp_threads = 1 ≡ dsp_threads = 0 on the
 // whole engine.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 
 #include <catch_amalgamated.hpp>

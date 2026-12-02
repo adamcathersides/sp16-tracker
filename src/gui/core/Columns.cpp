@@ -4,7 +4,7 @@
 #include "params/Display.h"
 #include "params/Params.h"
 
-#include "base/Compiler.h"
+#include "deck/base/Compiler.h"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@ namespace
 {
 using params::ParamType;
 
-int put(char* buf, int n, const char* fmt, ...) APP_PRINTF_FORMAT(3, 4);
+int put(char* buf, int n, const char* fmt, ...) DECK_PRINTF_FORMAT(3, 4);
 int put(char* buf, int n, const char* fmt, ...)
 {
     std::va_list args;

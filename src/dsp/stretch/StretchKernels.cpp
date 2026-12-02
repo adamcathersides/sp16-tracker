@@ -1,6 +1,6 @@
 #include "dsp/stretch/StretchKernels.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 #include <cmath>
 

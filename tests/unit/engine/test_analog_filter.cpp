@@ -1,7 +1,7 @@
 // The analog filter slot (engine/afs/AnalogFilterSlot) in the whole engine: MASTER through the loop (the send carries
 // the master, the return replaces MAIN), the pass-through without a loop, a track point that renders while its source
 // is silent, the latency measurement over a simulated loop, and the stock settings' mapping (scene image).
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/scene/SceneImage.h"
 #include "model/Scene.h"

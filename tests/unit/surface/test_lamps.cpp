@@ -1,7 +1,7 @@
 // surface::LampRules and the lamp model (InputRouter::lamps): the state ladder, flashes, blinks and the brightness
 // preference; the pads, mode keys, transport keys and step keys of a lamp frame; staging on a hal::Panel.
 // Covers UI-150…159, A p.83 (a muted pad is not lit as audible: off, or at MUTE LED BRIGHTNESS).
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "surface/InputRouter.h"
 #include "surface/LampRules.h"
 
@@ -9,7 +9,7 @@
 #include "edit/Commands.h"
 #include "model/Project.h"
 #include "params/Params.h"
-#include "hal/Input.h"
+#include "deck/hal/Input.h"
 #include "surface/ShellPort.h"
 
 #include <catch_amalgamated.hpp>

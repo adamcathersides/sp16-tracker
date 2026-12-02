@@ -2,7 +2,7 @@
 
 #include "plugin/clap/DsoRegistry.h"
 
-#include "base/os/File.h"
+#include "deck/os/File.h"
 
 #include <clap/ext/audio-ports.h>
 #include <clap/ext/note-ports.h>

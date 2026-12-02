@@ -2,10 +2,10 @@
 
 #include "plugin/clap/StateFiles.h"
 
-#include "base/Log.h"
-#include "base/os/File.h"
-#include "base/os/Paths.h"
-#include "base/os/Process.h"
+#include "deck/base/Log.h"
+#include "deck/os/File.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Process.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -202,7 +202,7 @@ void Scanner::scanAll(const std::vector<std::string>& dirs)
                     continue;
                 std::string first;
                 if (plugin(p.info.id, &first) != nullptr && first != files_[k].path)
-                    APP_LOG_WARN(kTag, "%s: plug-in %s ignored, %s offers it first", files_[k].path.c_str(),
+                    DECK_LOG_WARN(kTag, "%s: plug-in %s ignored, %s offers it first", files_[k].path.c_str(),
                                  p.info.id.c_str(), first.c_str());
             }
 }
@@ -223,7 +223,7 @@ ScannedFile Scanner::probe(const std::string& path, std::uint64_t size, std::int
         out.blocked = std::move(why);
         out.detail = std::move(detail);
         out.crashed = crashed;
-        APP_LOG_WARN(kTag, "%s: %s (%s)", path.c_str(), out.blocked.c_str(), out.detail.c_str());
+        DECK_LOG_WARN(kTag, "%s: %s (%s)", path.c_str(), out.blocked.c_str(), out.detail.c_str());
         return out;
     };
 
@@ -282,7 +282,7 @@ ScannedFile Scanner::probe(const std::string& path, std::uint64_t size, std::int
     }
     if (out.plugins.empty())
         return block("The file holds no plug-ins", "", false);
-    APP_LOG_INFO(kTag, "%s: %zu plug-in(s)", path.c_str(), out.plugins.size());
+    DECK_LOG_INFO(kTag, "%s: %zu plug-in(s)", path.c_str(), out.plugins.size());
     return out;
 }
 

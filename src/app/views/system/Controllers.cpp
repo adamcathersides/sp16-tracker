@@ -5,9 +5,9 @@
 #include "app/ControllerHost.h"
 #include "app/UiRouter.h"
 #include "app/views/system/SystemViews.h"
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/controllers/ControllersView.h"
-#include "hal/Input.h"
+#include "deck/hal/Input.h"
 
 #include <algorithm>
 #include <memory>

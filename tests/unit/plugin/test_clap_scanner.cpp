@@ -6,9 +6,9 @@
 #include "plugin/scan/Probe.h"
 #include "plugin/scan/Scanner.h"
 
-#include "base/os/File.h"
-#include "base/os/Paths.h"
-#include "base/os/Process.h"
+#include "deck/os/File.h"
+#include "deck/os/Paths.h"
+#include "deck/os/Process.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -10,7 +10,7 @@
 // Pure (no file access); the package code reads and writes the files.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstddef>
 #include <cstdint>

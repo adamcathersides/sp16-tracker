@@ -23,7 +23,7 @@
 
 #include "audio/DeviceManager.h"
 #include "audio/bridge/BridgeSet.h"
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 
 #include <cstdint>
 #include <functional>

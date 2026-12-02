@@ -12,7 +12,7 @@
 // row: screen-local columns, read through the ParamSource when it knows the key, else kept here with v1's defaults.
 #include "gui/screens/browse/BrowseView.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"

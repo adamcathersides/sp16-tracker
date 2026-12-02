@@ -20,7 +20,7 @@
 // Every block takes host-rate samples; coefficients are set at control rate (never per sample).
 #pragma once
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 
 #include <cmath>

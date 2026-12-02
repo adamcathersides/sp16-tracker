@@ -29,7 +29,7 @@
 // ringing modes of the long lines. The pole is capped at a plain one-pole low-pass at fd (absorbent() below).
 #pragma once
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 #include "dsp/kernels/delay_kernels.h"
 
 #include <cmath>

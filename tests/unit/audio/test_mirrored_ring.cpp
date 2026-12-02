@@ -1,7 +1,7 @@
 // audio/bridge/MirroredRing: contiguous windows across the wrap, the writer's room bounded by what the reader still
 // needs, commit stamps and the burst statistics, and a two-thread run that sees every frame in order.
 #include "audio/bridge/MirroredRing.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 
 #include <catch_amalgamated.hpp>
 

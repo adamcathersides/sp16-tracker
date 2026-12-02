@@ -15,7 +15,7 @@
 //   - RENDER → the blocking Progress with CANCEL (live output muted meanwhile, REN-005); the end is a Toast with the
 //     file count and the last file's analysis (peak, bars / BPM: REN-020/021); a failure or a cancel says so.
 //   - Rotary: the tracks in pad order, then MIX, then the right column, then RENDER; push toggles / selects / renders.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/screens/render/RenderColumns.h"
 #include "gui/screens/render/RenderHost.h"
 

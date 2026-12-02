@@ -1,7 +1,7 @@
 #include "domain/Render.h"
 
-#include "base/Log.h"
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/Log.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "domain/Arrangement.h"
 #include "domain/EngineSync.h"
 #include "domain/FxEdits.h"
@@ -223,7 +223,7 @@ void OfflineRender::hostPlugins(const Plugins& with)
         if (st)
             bytes = std::move(st.value());
         else
-            APP_LOG_WARN("render", "%s %s: %s (%s): defaults", where.c_str(), ref.pluginId.c_str(),
+            DECK_LOG_WARN("render", "%s %s: %s (%s): defaults", where.c_str(), ref.pluginId.c_str(),
                          st.error().message.c_str(), ref.stateFile.c_str());
         return bytes;
     };
@@ -239,7 +239,7 @@ void OfflineRender::hostPlugins(const Plugins& with)
         if (added)
             return;
         out_.missing.push_back(where + " " + ref.pluginId + ": " + added.error().message);
-        APP_LOG_WARN("render", "%s: rendered as missing", out_.missing.back().c_str());
+        DECK_LOG_WARN("render", "%s: rendered as missing", out_.missing.back().c_str());
     };
     const std::uint32_t scenes = scenesOf(p, job_);
     for (int s = 0; s < core::kScenes; ++s)

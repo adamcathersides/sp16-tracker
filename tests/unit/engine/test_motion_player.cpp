@@ -1,6 +1,6 @@
 // The motion lanes in the engine (engine/mod/MotionPlayer): compiling a pattern's lanes, linear / stepped evaluation,
 // the playhead against the pattern start, the Motion Override in the matrix and its release.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/mod/MotionPlayer.h"
 #include "params/Params.h"
 

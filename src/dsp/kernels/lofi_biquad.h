@@ -12,7 +12,7 @@
 // Header-only, real-time safe: no allocation, no libm in process (tan only in setCoefs()).
 #pragma once
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 
 #include <cmath>

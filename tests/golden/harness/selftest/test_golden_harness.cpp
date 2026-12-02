@@ -4,7 +4,7 @@
 #include "GoldenCase.h"
 #include "Subject.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/GainLaw.h"
 
 #include <catch_amalgamated.hpp>

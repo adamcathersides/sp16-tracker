@@ -1,7 +1,7 @@
 // The engine bridge (engine/bridge, plan §4.4 / §5.1 step 1): typed messages applied at the block start in post order,
 // the parameter dispatch, object swaps with the ≥ 2-block retire grace, sample references, live notes through the
 // MPSC queue, the per-block budget, and the destructor's clean-up. The drain runs inside the real-time contract.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/SampleBuffer.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"

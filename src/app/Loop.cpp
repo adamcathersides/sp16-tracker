@@ -1,7 +1,7 @@
 #include "app/Loop.h"
 
-#include "base/Log.h"
-#include "boards/sp16/Controls.h"
+#include "deck/base/Log.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <cstring>
 
@@ -15,17 +15,17 @@ Loop::Loop(hal::Platform& platform, LoopOptions options, base::os::TerminationRe
         auto s = d->createSurface(options_.backend);
         if (! s && options_.backend != hal::RenderBackend::Soft)
         {
-            APP_LOG_WARN("loop", "GLES2: %s (%s) — using the software renderer", s.error().message.c_str(),
+            DECK_LOG_WARN("loop", "GLES2: %s (%s) — using the software renderer", s.error().message.c_str(),
                          s.error().detail.c_str());
             s = d->createSurface(hal::RenderBackend::Soft);
         }
         if (s)
             surface_ = std::move(s.value());
         else
-            APP_LOG_ERROR("loop", "no render surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
+            DECK_LOG_ERROR("loop", "no render surface: %s (%s)", s.error().message.c_str(), s.error().detail.c_str());
         if (surface_ && surface_->backend() == hal::RenderBackend::Gles2)
             if (const auto* gl = surface_->gles())
-                APP_LOG_INFO("loop", "GLES2: %s, %s", reinterpret_cast<const char*>(gl->getString(hal::gl::kRenderer)),
+                DECK_LOG_INFO("loop", "GLES2: %s, %s", reinterpret_cast<const char*>(gl->getString(hal::gl::kRenderer)),
                              reinterpret_cast<const char*>(gl->getString(hal::gl::kVersion)));
         options_.frameHz = d->mode().refreshHz > 0 ? d->mode().refreshHz : options_.frameHz;
     }
@@ -106,7 +106,7 @@ LoopResult Loop::run()
             while (panel->pop(e))
             {
                 ++r.panelEvents;
-                APP_LOG_DEBUG("input", "%s %.*s %d (source %u)", hal::kindName(e.kind).data(),
+                DECK_LOG_DEBUG("input", "%s %.*s %d (source %u)", hal::kindName(e.kind).data(),
                               static_cast<int>(sp16::nameOf(e.control).size()), sp16::nameOf(e.control).data(), e.value,
                               e.source);
                 if (controlHook_)
@@ -121,7 +121,7 @@ LoopResult Loop::run()
             {
                 if (! stripInput_.translate(s, e))
                     continue;
-                APP_LOG_DEBUG("input", "%s strip %d (source %u)", hal::kindName(e.kind).data(), e.value, e.source);
+                DECK_LOG_DEBUG("input", "%s strip %d (source %u)", hal::kindName(e.kind).data(), e.value, e.source);
                 if (controlHook_)
                     controlHook_(e);
             }

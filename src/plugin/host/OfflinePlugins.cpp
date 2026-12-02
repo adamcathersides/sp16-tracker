@@ -2,7 +2,7 @@
 
 #include "plugin/clap/Presets.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 #include "engine/bridge/EngineBridge.h"
 
 namespace plugin::host
@@ -39,13 +39,13 @@ base::Result<std::unique_ptr<clap::Instance>> OfflinePlugins::make(const std::st
     if (! state.empty())
     {
         if (auto r = inst.loadState(state); ! r)
-            APP_LOG_WARN(kTag, "%s: state not restored: %s", pluginId.c_str(), r.error().message.c_str());
+            DECK_LOG_WARN(kTag, "%s: state not restored: %s", pluginId.c_str(), r.error().message.c_str());
     }
     else if (! presetRef.empty() && clap::parsePresetRef(presetRef, kind, location, key))
     {
         // No state (a plug-in that cannot save one): the preset it came from, as PluginTracks::bringUp loads it.
         if (auto r = inst.loadPreset(kind, location, key); ! r)
-            APP_LOG_WARN(kTag, "%s: preset %s not loaded: %s", pluginId.c_str(), presetRef.c_str(),
+            DECK_LOG_WARN(kTag, "%s: preset %s not loaded: %s", pluginId.c_str(), presetRef.c_str(),
                          r.error().message.c_str());
     }
     // Before activate (CLAP lets it be set at any time on the main thread; a plug-in may size its work by it).

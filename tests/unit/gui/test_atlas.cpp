@@ -3,7 +3,7 @@
 // (gui/render/Charset.h) with '?' for code points outside it; text metrics are sane.
 #include "unit/gui/RenderFixtures.h"
 
-#include "base/Config.h"
+#include "deck/Config.h"
 #include "gui/render/Charset.h"
 #include "gui/render/GlyphAtlas.h"
 
@@ -109,7 +109,7 @@ TEST_CASE("atlas: loadBytes reads an atlas from memory; a desktop build carries 
     gui::GlyphAtlas b;
     CHECK_FALSE(b.loadBytes(std::span(bytes).first(bytes.size() - 1), 0.625f, "memory", error)); // truncated
     CHECK(gui::GlyphAtlas::embedded(1.0f).empty());
-#if ! APP_PLATFORM_sp16
+#if ! DECK_PLATFORM_sp16
     CHECK(gui::GlyphAtlas::embedded(0.625f).empty());
     CHECK_FALSE(b.loadFrom("/nonexistent", 0.625f, error));
 #endif

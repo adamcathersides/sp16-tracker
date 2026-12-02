@@ -5,7 +5,7 @@
 #include "app/EngineHost.h"
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"

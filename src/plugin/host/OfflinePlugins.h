@@ -20,7 +20,7 @@
 #include "plugin/clap/DsoRegistry.h"
 #include "plugin/clap/Instance.h"
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstddef>
 #include <cstdint>

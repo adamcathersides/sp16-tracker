@@ -2,7 +2,7 @@
 // router's block events become the FX context's trigger mask and offsets (FX-1240…1242) — unmuted On / Half hits
 // only, the later one in frame order wins, LockOnly never ducks — and a MIDI-track Source never ducks (FX-1241).
 // Six Duckers on that context duck exactly at block start + offset.
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "fx/effects/Ducker.h"
 

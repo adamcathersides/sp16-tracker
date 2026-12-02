@@ -1,9 +1,9 @@
 // Test harness for TimeStretcher implementations (tests only): drives a stretcher block by block the way the voice
 // does (framesNeeded(n) frames in, n frames out) on a thread marked real-time (any allocation aborts under
-// APP_RT_CHECKS), and measures what the contract asks: consumption rate, output length, frequency, onset, level.
+// DECK_RT_CHECKS), and measures what the contract asks: consumption rate, output length, frequency, onset, level.
 #pragma once
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "dsp/stretch/TimeStretcher.h"
 
 #include <algorithm>

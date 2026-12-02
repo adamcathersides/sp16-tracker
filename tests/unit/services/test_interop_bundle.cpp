@@ -1,7 +1,7 @@
 // A stock project imported into a native bundle: source/original.prj, the report and the import state beside the
 // chunks; the re-import of an unedited project imported by an older importer, and the cases that keep the project.
-#include "base/Sha256.h"
-#include "base/os/File.h"
+#include "deck/base/Sha256.h"
+#include "deck/os/File.h"
 #include "services/interop/sp16/PrjBundle.h"
 
 #include "InteropFixtures.h"

@@ -7,9 +7,9 @@
 
 #include <catch_amalgamated.hpp>
 
-#include "base/Sha256.h"
-#include "base/os/File.h"
-#include "base/os/Process.h"
+#include "deck/base/Sha256.h"
+#include "deck/os/File.h"
+#include "deck/os/Process.h"
 
 #include <filesystem>
 #include <span>

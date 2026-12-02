@@ -8,13 +8,13 @@
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
-#include "base/os/Time.h"
-#include "base/threads/ThreadMap.h"
-#include "boards/sp16/Controls.h"
+#include "deck/os/Time.h"
+#include "deck/base/threads/ThreadMap.h"
+#include "deck/boards/sp16/Controls.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/controllers/ControllersView.h"
 #include "gui/screens/utility/UtilityView.h"
-#include "platform/shared/midi/LoopbackMidi.h"
+#include "platforms/shared/midi/LoopbackMidi.h"
 
 #include <catch_amalgamated.hpp>
 

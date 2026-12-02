@@ -8,7 +8,7 @@
 // - MIDI: v2 shows "000" where v1 showed "---".
 // - TRACK TYPE lists v1's four types and PLUGIN (a CLAP instrument, freesp16 PR #16) last; the rows are also checked
 //   by name.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/FxSelectView.h"
 #include "snapshot/Fixture.h"
 

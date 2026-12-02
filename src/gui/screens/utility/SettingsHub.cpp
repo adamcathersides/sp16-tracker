@@ -9,7 +9,7 @@
 // page; tap a tile = open it. The focused tile is remembered per host, so BACK from a category lands on its tile.
 #include "gui/screens/utility/Categories.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"

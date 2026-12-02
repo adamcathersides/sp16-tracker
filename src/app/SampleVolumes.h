@@ -10,7 +10,7 @@
 // directory, are left out: those files are $Lib already. Stats a few folders; message thread.
 #pragma once
 
-#include "hal/System.h"
+#include "deck/hal/System.h"
 #include "services/library/SampleLibrary.h"
 
 #include <filesystem>

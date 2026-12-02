@@ -3,7 +3,7 @@
 // UiCommands the app's Track area handles; the enum lists write their parameter.
 #include "snapshot/Fixture.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/screens/lfo/LfoView.h"
 #include "gui/screens/motion/MotionView.h"

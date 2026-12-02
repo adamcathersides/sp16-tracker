@@ -1,6 +1,6 @@
 #include "app/PluginPresets.h"
 
-#include "base/Log.h"
+#include "deck/base/Log.h"
 
 #include <algorithm>
 
@@ -37,7 +37,7 @@ std::vector<PluginPresets::Entry> PluginPresets::entries(PresetSlot& slot) const
     {
         auto index = plugin::clap::BundledPresets::index(live->registry(), info.path, info.id);
         if (! index)
-            APP_LOG_WARN("plugin", "%s: presets: %s", info.id.c_str(), index.error().message.c_str());
+            DECK_LOG_WARN("plugin", "%s: presets: %s", info.id.c_str(), index.error().message.c_str());
         else
             for (const auto& p : index.value().presets())
             {
@@ -88,7 +88,7 @@ base::Result<bool> PluginPresets::save(PresetSlot& slot, const std::string& name
         if (presets::PresetFiles::sameName(n, name))
             kept = std::move(n);
     if (auto m = slot.saved(std::move(state.value()), {kept, model::PresetOrigin::User, {}, {}}, "SAVE PRESET"); ! m)
-        APP_LOG_WARN("plugin", "%s: preset %s: %s", live->info().id.c_str(), kept.c_str(), m.error().message.c_str());
+        DECK_LOG_WARN("plugin", "%s: preset %s: %s", live->info().id.c_str(), kept.c_str(), m.error().message.c_str());
     return true;
 }
 

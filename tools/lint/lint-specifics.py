@@ -9,10 +9,11 @@
                same code on every OS and allowed anywhere; <clap/*> and <sixteen/*> only in plugin/.
   os-macro     __linux__, _WIN32, __APPLE__, __ANDROID__, __unix__ … outside base/os/<os>/ and platform/<target>/.
   arch-macro   __x86_64__, __arm__, __aarch64__, __ARM_NEON, __SSE2__ … outside base/ (Compiler.h, simd, rt).
-  count        a literal track/pad/knob count (16, 6) as a bound or array size outside core/Limits.h and boards/sp16/Controls.h:
+  count        a literal track/pad/knob count (16, 6) as a bound or array size outside core/Limits.h (deck's
+               boards/sp16/Controls.h has the panel's):
                `< 16`, `<= 16`, `[16]`, `== 16`, the same for 6.
   scope-pack   `(scene << 4) | track`-style packing or `& 15` (use base::Scope).
-  ext-key      an "ext." or "native." string key outside boards/sp16/Controls.h.
+  ext-key      an "ext." or "native." string key (the control names live in deck's boards/sp16/Controls.h).
 
 A line that needs one carries `// lint-ok: <reason>` (a reason is mandatory).
 """
@@ -101,7 +102,7 @@ def main() -> int:
         rel = path.relative_to(SRC).as_posix()
         in_os = os_folder(rel)
         in_base = rel.startswith("base/")
-        count_exempt = rel in ("core/Limits.h", "boards/sp16/Controls.h")
+        count_exempt = rel == "core/Limits.h"
         state = {}
         for n, raw in enumerate(path.read_text(errors="replace").splitlines(), 1):
             if OK.search(raw):
@@ -132,7 +133,7 @@ def main() -> int:
                     flag("count", c.group(0).strip() + " (use core/Limits.h)")
             if SCOPE_PACK.search(code):
                 flag("scope-pack", SCOPE_PACK.search(code).group(0) + " (use base::Scope)")
-            if rel != "boards/sp16/Controls.h" and EXT_KEY.search(raw.split("//")[0]):
+            if EXT_KEY.search(raw.split("//")[0]):
                 flag("ext-key", EXT_KEY.search(raw).group(0))
     for f in findings:
         print(f)

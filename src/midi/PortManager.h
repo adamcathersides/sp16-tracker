@@ -19,13 +19,13 @@
 // hub's output mask; detach() stops the threads and does the same.
 #pragma once
 
-#include "base/Result.h"
-#include "base/os/Event.h"
-#include "base/os/Thread.h"
-#include "base/rt/SpscQueue.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/Result.h"
+#include "deck/os/Event.h"
+#include "deck/os/Thread.h"
+#include "deck/base/rt/SpscQueue.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "engine/midi_rt/MidiWire.h"
-#include "hal/Midi.h"
+#include "deck/hal/Midi.h"
 #include "midi/Merge.h"
 #include "midi/Parser.h"
 #include "midi/Writer.h"

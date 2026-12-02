@@ -7,7 +7,7 @@
 // Every .wav.dat there must parse. The reports are printed, for sending back (with INTEROP_PRIVATE_JSON set, the
 // imported model too, as JSON). Hidden ([.private]): run with
 //   INTEROP_PRIVATE_DIR=/path/to/disk tests_services "[.private]" -s
-#include "base/Sha256.h"
+#include "deck/base/Sha256.h"
 #include "services/interop/sp16/Exporter.h"
 #include "services/store/JsonDump.h"
 #include "services/interop/sp16/StockDisk.h"

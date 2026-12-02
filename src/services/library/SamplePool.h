@@ -17,7 +17,7 @@
 // Message thread API; decoding, hashing and the waveform overview run on Workers.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "dsp/SampleBuffer.h"
 #include "services/library/AudioFile.h"
 #include "services/library/Workers.h"

@@ -3,7 +3,7 @@
 // destination follows the effect the slot holds; an empty slot waits).
 #include "FxBankTestUtil.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/mod/ModMatrix.h"
 
 #include <catch_amalgamated.hpp>

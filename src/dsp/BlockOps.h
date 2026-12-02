@@ -5,7 +5,7 @@
 // four partial sums (fixed order). Real-time safe.
 #pragma once
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 namespace dsp
 {

@@ -33,5 +33,5 @@ app_module(services
         interop/sp16/StockZip.cpp
         interop/sp16/StockIR.cpp
         interop/sp16/ValueTreeCodec.cpp
-    DEPS app::base app::dsp app::model app::params app::edit
+    DEPS deck::base app::dsp app::model app::params app::edit
     LIBS app::zlib)

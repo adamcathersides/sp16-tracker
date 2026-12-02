@@ -4,7 +4,7 @@
 // extremes, the laws and the parameter texts (all four slot kinds), and memory per instance.
 #include "unit/fx/FxTestUtil.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "fx/FxShell.h"
 #include "dsp/Filters.h"
 #include "fx/effects/Reverb.h"

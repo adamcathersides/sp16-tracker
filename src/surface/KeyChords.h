@@ -5,9 +5,9 @@
 // own chords (fine adjust, folder jump, zoom, SHIFT + HOME …): the router passes the event on and does nothing else.
 #pragma once
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "domain/Performer.h"
-#include "hal/Controls.h"
+#include "deck/hal/Controls.h"
 
 #include <cstdint>
 #include <string_view>

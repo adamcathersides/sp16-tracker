@@ -28,12 +28,12 @@ namespace edit
 class CommandBus;
 }
 
-namespace hal
+namespace deck::hal
 {
 class AnalogLoop;
 class KeyBindings;
 class Platform;
-} // namespace hal
+} // namespace deck::hal
 
 namespace gui
 {

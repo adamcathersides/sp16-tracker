@@ -25,7 +25,7 @@
 // denormals; so does the app on its audio thread (FTZ, FX-055).
 #pragma once
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 #include "dsp/Interp.h"
 #include "dsp/Numerics.h"
 #include "dsp/Ramps.h"

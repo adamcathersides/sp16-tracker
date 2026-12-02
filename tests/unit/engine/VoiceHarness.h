@@ -1,10 +1,10 @@
 // Test harness for the sample voices (tests only): owned, zero-padded SampleBuffers and a block-by-block driver for
 // TrackVoice / PreviewVoice, the way the track's sample source calls them (setSample → events → render, 64 frames).
-// The voice calls of every block run on a thread marked real-time: under APP_RT_CHECKS (host preset) any allocation
+// The voice calls of every block run on a thread marked real-time: under DECK_RT_CHECKS (host preset) any allocation
 // aborts the test.
 #pragma once
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "engine/voice/PreviewVoice.h"
 #include "engine/voice/TrackVoice.h"
 

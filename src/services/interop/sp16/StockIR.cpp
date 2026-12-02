@@ -1,6 +1,6 @@
 #include "services/interop/sp16/StockIR.h"
 
-#include "base/Compiler.h"
+#include "deck/base/Compiler.h"
 
 #include <algorithm>
 #include <climits>
@@ -618,7 +618,7 @@ MidiCc fromFlat(const CcFlat& f)
 // Not inlined (here and writeProps): inlined into callers that pass aggregate temporaries, GCC 13 -O3 (armel)
 // reports their optionals as uninitialised or out of bounds.
 template <typename Ir, std::size_t N>
-APP_NOINLINE void restoreProps(Ir& out, const Ir& ref, const Ir& orig, const PropDesc<Ir> (&table)[N])
+DECK_NOINLINE void restoreProps(Ir& out, const Ir& ref, const Ir& orig, const PropDesc<Ir> (&table)[N])
 {
     auto one = [&](auto member)
     {
@@ -786,7 +786,7 @@ void put(Node& n, std::string_view name, std::string_view alias, Var v)
 }
 
 template <typename Ir, std::size_t N>
-APP_NOINLINE void writeProps(Node& n, const Ir& ir, const PropDesc<Ir> (&table)[N])
+DECK_NOINLINE void writeProps(Node& n, const Ir& ir, const PropDesc<Ir> (&table)[N])
 {
     for (const auto& d : table)
     {

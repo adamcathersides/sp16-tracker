@@ -12,8 +12,8 @@
 // Cost on the message thread: one copy of the model into the snapshot (≈ 1.2 MB).
 #pragma once
 
-#include "base/Result.h"
-#include "base/threads/ThreadMap.h"
+#include "deck/base/Result.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
 
 #include <cstdint>

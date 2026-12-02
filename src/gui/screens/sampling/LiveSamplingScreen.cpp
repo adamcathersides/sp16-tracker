@@ -15,7 +15,7 @@
 // REC key arms / disarms like the rail item. The sampler is the app's (the "sampling" view, sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/popups/SourceButton.h"
 #include "gui/popups/SourcePicker.h"
 

@@ -14,8 +14,8 @@
 #include "gui/core/Shell.h"
 #include "gui/render/GlyphAtlas.h"
 #include "gui/render/Renderer.h"
-#include "hal/Display.h"
-#include "hal/Input.h"
+#include "deck/hal/Display.h"
+#include "deck/hal/Input.h"
 
 #include <memory>
 #include <string>

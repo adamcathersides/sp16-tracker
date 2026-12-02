@@ -4,7 +4,7 @@
 // Covers PAD-001/002, SEQ-006/040/044, SCN-011/020/021, A p.23 / p.89.
 #include "domain/Performer.h"
 
-#include "base/rt/RealtimeContract.h"
+#include "deck/base/rt/RealtimeContract.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/Engine.h"

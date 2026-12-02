@@ -33,10 +33,10 @@
 #include "audio/bridge/BridgeTypes.h"
 #include "audio/bridge/DriftController.h"
 #include "audio/bridge/MirroredRing.h"
-#include "base/rt/ObjectSwap.h"
-#include "base/rt/SeqLock.h"
+#include "deck/base/rt/ObjectSwap.h"
+#include "deck/base/rt/SeqLock.h"
 #include "dsp/Asrc.h"
-#include "hal/Audio.h"
+#include "deck/hal/Audio.h"
 
 #include <atomic>
 #include <memory>

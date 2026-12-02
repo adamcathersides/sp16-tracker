@@ -26,7 +26,7 @@
 // bit-equal on normal inputs (tests/unit/fx/test_filter_simd.cpp). NEON flushes denormals; so does the app (FTZ, FX-055).
 #pragma once
 
-#include "base/simd/F32x2.h"
+#include "deck/base/simd/F32x2.h"
 #include "dsp/Numerics.h"
 #include "dsp/Vec.h"
 

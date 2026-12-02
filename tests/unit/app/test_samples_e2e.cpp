@@ -4,7 +4,7 @@
 #include "app/EngineHost.h"
 #include "app/SampleHost.h"
 
-#include "base/threads/ThreadMap.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
 #include "model/Project.h"
 

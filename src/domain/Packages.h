@@ -6,7 +6,7 @@
 // package. Blocking file I/O: message thread on request or a worker.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "edit/CommandBus.h"
 #include "model/Project.h"
 

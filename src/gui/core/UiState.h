@@ -5,7 +5,7 @@
 // allocates.
 #pragma once
 
-#include "base/Compiler.h"
+#include "deck/base/Compiler.h"
 #include "core/Limits.h"
 
 #include <array>
@@ -48,7 +48,7 @@ template <std::size_t N> struct FixedText
             text[i] = s[static_cast<std::size_t>(i)];
         text[length] = 0;
     }
-    APP_PRINTF_FORMAT(2, 3) void format(const char* fmt, ...) noexcept
+    DECK_PRINTF_FORMAT(2, 3) void format(const char* fmt, ...) noexcept
     {
         std::va_list args;
         va_start(args, fmt);

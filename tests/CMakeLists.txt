@@ -38,11 +38,7 @@ function(app_unit_tests module)
     endif()
 endfunction()
 
-app_unit_tests(base DEPS app::base)
-app_unit_tests(base_os DEPS app::base)
 app_unit_tests(core DEPS app::core)
-app_unit_tests(hal DEPS app::hal)
-app_unit_tests(boards DEPS app::board_sp16)
 app_unit_tests(model DEPS app::model)
 app_unit_tests(params DEPS app::params)
 app_unit_tests(edit DEPS app::edit)
@@ -50,22 +46,18 @@ app_unit_tests(dsp DEPS app::dsp)
 app_unit_tests(presets DEPS app::presets)
 app_unit_tests(fx DEPS app::fx)
 app_unit_tests(engine DEPS app::engine)
-app_unit_tests(midi DEPS app::midi app::platform_shared)
+app_unit_tests(midi DEPS app::midi deck::platform_shared)
 app_unit_tests(sync DEPS app::sync)
 app_unit_tests(services DEPS app::services)
 app_unit_tests(domain DEPS app::domain)
 app_unit_tests(surface DEPS app::surface)
 app_unit_tests(audio DEPS app::audio)
 app_unit_tests(gui DEPS app::gui)
-app_unit_tests(platform_shared DEPS app::platform_shared)
-if(TARGET app_platform_sp16_io)
-    app_unit_tests(platform_sp16 DEPS app::platform_sp16_io)
-endif()
 
-# The boot menu's app-info note in the program (tools/gen/gen_app_info.py): read back as the menu reads it. A file check, so
-# cross builds run it on the host too.
+# The boot menu's app-info note in the program (deck's tools/gen_app_info.py): read back as the menu reads it. A file
+# check, so cross builds run it on the host too.
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
-add_test(NAME "app: app-info note" COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tools/gen/gen_app_info.py --check
+add_test(NAME "app: app-info note" COMMAND Python3::Interpreter ${DECK_APP_INFO_TOOL} --check
                                            $<TARGET_FILE:freesp16>)
 set_tests_properties("app: app-info note" PROPERTIES LABELS "unit:app" PASS_REGULAR_EXPRESSION
                      "app-info: freesp16 ${PROJECT_VERSION} \\(org.freesp16.app\\), icon 128 x 128")
@@ -133,15 +125,12 @@ if(TARGET tests_app AND TARGET clap_probe_tool)
                                                  CLAP_FIXTURE_DIR="${APP_CLAP_FIXTURE_DIR}")
     target_include_directories(tests_app PRIVATE ${PROJECT_SOURCE_DIR}/sdk/sp16-clap/example)
 endif()
-if(APP_PLATFORM STREQUAL "headless")
+if(DECK_PLATFORM STREQUAL "headless")
     app_unit_tests(platform_headless DEPS app::app)
 endif()
-if(APP_PLATFORM STREQUAL "linux")
-    # libjack and libdbus (loaded with dlopen) keep allocations of their own for the process's life (libjack's
-    # constructors, libdbus's shared bus connection): LeakSanitizer cannot name them once unloaded.
-    app_unit_tests(platform_linux DEPS app::platform ENV "ASAN_OPTIONS=detect_leaks=0")
+if(DECK_PLATFORM STREQUAL "linux")
     # Real X display and GPU driver (skipped without DISPLAY). The drivers' own allocations are never freed.
-    app_unit_tests(platform_linux_gpu DEPS app::platform app::gui ENV "ASAN_OPTIONS=detect_leaks=0")
+    app_unit_tests(platform_linux_gpu DEPS deck::platform app::gui ENV "ASAN_OPTIONS=detect_leaks=0")
 endif()
 
 # Python tests below tests/unit (tests/unit/<area>/test_*.py): one ctest per script, label "unit:<area>"; exit 77 =
@@ -185,8 +174,8 @@ function(app_harness_bench name)
     set_tests_properties("bench: ${name}" PROPERTIES LABELS bench)
 endfunction()
 
-app_harness_bench(bench_fx DEPS app::engine app::fx app::dsp app::base)
-app_harness_bench(bench_engine DEPS app::engine app::fx app::dsp app::base)
+app_harness_bench(bench_fx DEPS app::engine app::fx app::dsp deck::base)
+app_harness_bench(bench_engine DEPS app::engine app::fx app::dsp deck::base)
 app_harness_bench(bench_decode DEPS app::services)
 app_harness_bench(bench_plugin DEPS app::plugin)
 add_dependencies(bench_plugin clap_behaviour_fixture sp16_example_synth)

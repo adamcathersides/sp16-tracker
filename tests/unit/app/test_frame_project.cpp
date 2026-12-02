@@ -9,7 +9,7 @@
 #include "model/Project.h"
 #include "services/interop/sp16/Exporter.h"
 
-#include "base/os/File.h"
+#include "deck/os/File.h"
 
 #include <catch_amalgamated.hpp>
 

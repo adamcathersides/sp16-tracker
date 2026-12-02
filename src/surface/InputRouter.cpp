@@ -1,6 +1,6 @@
 #include "surface/InputRouter.h"
 
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "surface/ShellPort.h"
 
 #include <cstdarg>

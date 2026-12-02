@@ -13,7 +13,7 @@
 // defaults for what it holds (one scene, not the project) and is reported. Worker threads only.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "model/Project.h"
 #include "services/store/ModelCodec.h"
 

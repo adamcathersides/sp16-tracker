@@ -6,7 +6,7 @@
 //   UPDATE_GOLDEN=1 tests_services "golden*"     rewrites the files in the source tree (then review and commit them)
 //
 // Imported without a disk: every sample is missing ("sp16:<url>"), so nothing depends on where the tests run.
-#include "base/os/File.h"
+#include "deck/os/File.h"
 #include "services/interop/sp16/Importer.h"
 #include "services/store/JsonDump.h"
 

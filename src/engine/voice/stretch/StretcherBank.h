@@ -18,7 +18,7 @@
 #pragma once
 
 #include "core/Limits.h"
-#include "base/rt/ObjectSwap.h"
+#include "deck/base/rt/ObjectSwap.h"
 #include "dsp/stretch/TimeStretcher.h"
 #include "engine/voice/stretch/StretchGovernor.h"
 

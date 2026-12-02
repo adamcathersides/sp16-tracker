@@ -22,7 +22,7 @@
 // is its plug-ins' main thread and, inside the engine's blocks (marked real-time), their audio thread.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 #include "edit/Command.h"
 #include "model/Project.h"
 

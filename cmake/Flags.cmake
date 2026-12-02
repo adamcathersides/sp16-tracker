@@ -2,11 +2,11 @@
 #
 # app_module(<name> [SOURCES ...] [DEPS ...] [LIBS ...])
 #   A static library app_<name> (alias app::<name>) with src/ and the generated headers on the include path. DEPS are
-#   other app::<module> targets; tools/lint/check-deps.py checks that #include lines respect the same layer rules
-#   (plan §3.2).
+#   other app::<module> targets or deck's (deck::base, deck::hal, deck::board, deck::platform …);
+#   tools/lint/check-deps.py checks that #include lines respect the same layer rules (plan §3.2).
 #
-# The target platform, OS and APP_RT_CHECKS reach code through the generated "base/Config.h", not through compile
-# definitions: a public header that tests them then means the same in every target that includes it.
+# The target platform, OS and DECK_RT_CHECKS reach code through deck's generated "deck/Config.h". Every freesp16 file
+# is compiled with src/core/DeckNames.h force-included: base::, hal::, sp16::, platform:: name deck's namespaces.
 
 set(APP_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wcast-align -Wunused -Woverloaded-virtual
                  -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough -Wundef)
@@ -19,34 +19,21 @@ endif()
 set(APP_FP_FLAGS -ffp-contract=off -fno-math-errno)
 
 set(APP_ARCH_FLAGS "")
-if(APP_ARCH STREQUAL "x86_64")
+if(DECK_ARCH STREQUAL "x86_64")
     list(APPEND APP_ARCH_FLAGS -msse2)
-elseif(APP_ARCH STREQUAL "armv7" AND APP_PLATFORM STREQUAL "sp16")
+elseif(DECK_ARCH STREQUAL "armv7" AND DECK_PLATFORM STREQUAL "sp16")
     list(APPEND APP_ARCH_FLAGS -march=armv7-a -mtune=cortex-a9 -mfpu=neon -mfloat-abi=softfp -mthumb)
-elseif(APP_ARCH STREQUAL "armv7")
+elseif(DECK_ARCH STREQUAL "armv7")
     list(APPEND APP_ARCH_FLAGS -mfpu=neon)
 endif()
 
 set(APP_GENERATED_DIR ${PROJECT_BINARY_DIR}/generated)
-foreach(p sp16 linux headless)
-    set(APP_IS_PLATFORM_${p} 0)
-endforeach()
-set(APP_IS_PLATFORM_${APP_PLATFORM} 1)
-foreach(os linux macos windows android)
-    set(APP_IS_OS_${os} 0)
-endforeach()
-set(APP_IS_OS_${APP_OS} 1)
-if(APP_RT_CHECKS)
-    set(APP_RT_CHECKS_01 1)
-else()
-    set(APP_RT_CHECKS_01 0)
-endif()
-configure_file(${CMAKE_CURRENT_LIST_DIR}/Config.h.in ${APP_GENERATED_DIR}/base/Config.h @ONLY)
 
 function(app_target_defaults target)
     target_compile_options(${target} PRIVATE ${APP_WARNINGS} ${APP_FP_FLAGS} ${APP_ARCH_FLAGS}
                                              -ffunction-sections -fdata-sections)
     target_include_directories(${target} PRIVATE ${APP_GENERATED_DIR})
+    target_compile_options(${target} PRIVATE "SHELL:-include ${PROJECT_SOURCE_DIR}/src/core/DeckNames.h")
     if(APP_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)

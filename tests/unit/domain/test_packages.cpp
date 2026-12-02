@@ -1,8 +1,8 @@
 // domain::packages::savePackage (SAVE AS PACKAGE, manual A p.74): a v2 project becomes a stock .tpkg holding its
 // samples (with their .dat sidecars), and opening that package brings the tracks' samples back from
 // Samples/[Imported]/<name>/.
-#include "base/os/File.h"
-#include "base/os/Process.h"
+#include "deck/os/File.h"
+#include "deck/os/Process.h"
 #include "domain/Packages.h"
 #include "model/Project.h"
 #include "services/interop/sp16/StockPackage.h"

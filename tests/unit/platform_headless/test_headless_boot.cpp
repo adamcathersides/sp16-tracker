@@ -1,8 +1,8 @@
 #include "app/Loop.h"
-#include "base/os/Time.h"
-#include "boards/sp16/Controls.h"
-#include "platform/headless/HeadlessPlatform.h"
-#include "platform/shared/display/MemorySurface.h"
+#include "deck/os/Time.h"
+#include "deck/boards/sp16/Controls.h"
+#include "platforms/headless/HeadlessPlatform.h"
+#include "platforms/shared/display/MemorySurface.h"
 
 #include <catch_amalgamated.hpp>
 

@@ -4,7 +4,7 @@
 // only; nothing is loaded or run.
 #pragma once
 
-#include "base/Result.h"
+#include "deck/base/Result.h"
 
 #include <cstdint>
 #include <string>

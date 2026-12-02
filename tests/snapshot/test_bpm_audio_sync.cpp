@@ -1,7 +1,7 @@
 // BPM/QUANTIZE under AUDIO IN sync (v2, BpmQuantizeView::audioSync): the AUDIO INPUT BPM box shows the followed grid's
 // tempo (and BAR once beat 1 is marked), TAP is BEAT 1 and sends sync.beatOne (on screen and the TAP key), disabled
 // while the grid is searching; the BPM field shows the AUDIO badge. Renders the frame into the artifacts folder.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "snapshot/Fixture.h"
 #include "snapshot/Snapshot.h"
 

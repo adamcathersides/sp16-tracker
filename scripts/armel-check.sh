@@ -7,11 +7,13 @@
 set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/.." && pwd)
-docker run --rm -v "$root":/w -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" "$image" sh -ec '
+# deck (the hardware, board and OS layer; its toolchain file and glibc check): ../deck next to this checkout, or DECK_DIR.
+deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
+docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/armel-headless" EXIT
   cmake --preset armel-headless >/dev/null
   cmake --build --preset armel-headless
-  sh toolchain/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake] \
+  sh /deck/toolchains/sp16/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake] \
     build/armel-headless/tests/golden/tests_golden
   command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; } # images before v2
   status=0

@@ -2,7 +2,7 @@
 // converters and the compander at every level, the A/D clip only on hot transients), the pitch actually produced
 // (zero-crossing rate of a shifted sine), the pointer/splice law, feedback stability at ±100 %, AGE's dead LSBs, the
 // DELAY knob's crossfaded jump, and determinism.
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 #include "dsp/Numerics.h"
 #include "fx/effects/VintagePitch.h"
 

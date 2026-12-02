@@ -4,7 +4,7 @@
 // SYNC, tempo and reset events in both quirk profiles. NEON on the unit (scripts/armel-check.sh), SSE2 on x86-64, plain
 // lanes on the scalar backend.
 #include "core/Limits.h"
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 #include "dsp/Numerics.h"
 #include "dsp/kernels/compressor_kernels.h"
 #include "dsp/kernels/delay_kernels.h"

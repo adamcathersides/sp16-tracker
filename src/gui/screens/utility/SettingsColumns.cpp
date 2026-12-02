@@ -1,6 +1,6 @@
 #include "gui/screens/utility/SettingsColumns.h"
 
-#include "base/Compiler.h"
+#include "deck/base/Compiler.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -13,7 +13,7 @@ namespace
 {
 using Kind = ColumnSpec::Kind;
 
-int put(char* buf, int n, const char* fmt, ...) APP_PRINTF_FORMAT(3, 4);
+int put(char* buf, int n, const char* fmt, ...) DECK_PRINTF_FORMAT(3, 4);
 int put(char* buf, int n, const char* fmt, ...)
 {
     std::va_list args;

@@ -1,6 +1,6 @@
 // TOUCH PANEL CALIBRATION (gui/screens/touchcal): three touches on the body record a point per cross, then the
 // screen sends touch.calibrationPoint × 3 and touch.calibrate; a refused calibration asks for another round.
-#include "boards/sp16/Controls.h"
+#include "deck/boards/sp16/Controls.h"
 #include "gui/core/Shell.h"
 #include "gui/core/Touch.h"
 #include "gui/screens/Screens.h"

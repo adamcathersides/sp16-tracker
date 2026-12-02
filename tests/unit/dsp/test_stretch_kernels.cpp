@@ -1,7 +1,7 @@
 // Stretch kernels (dsp/stretch/StretchKernels.h, StretchFft.h): the scalar references against plain maths, the FFT
 // against a direct DFT, and the vector kernels (base::simd: SSE2 here, NEON under scripts/armel-check.sh) against the
 // scalar references bit for bit on random data for every length 0…67, aligned and unaligned.
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 #include "dsp/stretch/StretchFft.h"
 #include "dsp/stretch/StretchKernels.h"
 

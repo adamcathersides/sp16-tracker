@@ -1,11 +1,11 @@
-# freesp16 v2 (docs/v2/integration-plan.md).
+# freesp16 v2 (docs/v2/integration-plan.md), on deck: the hardware, board and OS layer (cmake/Deck.cmake).
 #
-# One target platform per build tree, chosen at configure time (plan §13, §15):
-#   APP_PLATFORM = sp16      the TORAIZ SP-16 (armel, glibc 2.13; toolchain/cross.cmake); imx6 = old name
+# One target platform per build tree, chosen at configure time (plan §13, §15) and passed to deck:
+#   APP_PLATFORM = sp16      the TORAIZ SP-16 (armel, glibc 2.13; deck's toolchains/sp16/sp16-armel.cmake); imx6 = old
+#                            name
 #                  linux     the Linux desktop host (x86-64, aarch64, armv7hf)
 #                  headless  tests and CI: virtual clock, offline audio, offscreen display
-#   reserved (not implemented yet): macos, windows, android
-# The platform implies the operating system (APP_OS) whose base/os implementation is compiled.
+#   planned in deck: pi5, macos, windows, android
 cmake_minimum_required(VERSION 3.25)
 
 project(freesp16 VERSION 0.2.3 LANGUAGES C CXX)
@@ -23,9 +23,8 @@ option(APP_SANITIZERS "Build with ASan + UBSan (host only)" OFF)
 option(APP_WERROR "Treat warnings as errors" ON)
 option(APP_LINUX_JACK "Linux desktop: JACK audio/MIDI backend (libjack is loaded at run time)" ON)
 
-include(cmake/Platform.cmake) # validates APP_PLATFORM, sets APP_OS
-include(cmake/Flags.cmake)    # app_target_defaults(), app_module()
-include(cmake/Deliverables.cmake) # app_deliverable(): the programs copied to deliverables/<build>/
+include(cmake/Deck.cmake)  # deck (FetchContent): deck::base, deck::hal, deck::board, deck::platform, deck_deliverable()
+include(cmake/Flags.cmake) # app_target_defaults(), app_module()
 
 add_subdirectory(third_party/zlib) # stock project import/export
 add_subdirectory(third_party/clap) # PLUGIN tracks (header-only)

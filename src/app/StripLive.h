@@ -3,8 +3,8 @@
 // event on its way to the GUI. UI thread.
 #pragma once
 
-#include "boards/sp16/Controls.h"
-#include "hal/Controls.h"
+#include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Controls.h"
 
 namespace app
 {

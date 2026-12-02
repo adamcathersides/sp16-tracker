@@ -16,4 +16,4 @@ app_module(dsp
         stretch/StretchFft.cpp
         stretch/StretchKernels.cpp
         stretch/WsolaStretcher.cpp
-    DEPS app::base app::core)
+    DEPS deck::base app::core)

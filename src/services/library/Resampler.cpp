@@ -1,7 +1,7 @@
 // Polyphase windowed-sinc resampler (Resampler.h).
 #include "services/library/Resampler.h"
 
-#include "base/simd/F32x4.h"
+#include "deck/base/simd/F32x4.h"
 
 #include <algorithm>
 #include <cmath>

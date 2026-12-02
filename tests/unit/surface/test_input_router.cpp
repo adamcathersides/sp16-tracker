@@ -3,8 +3,8 @@
 // Covers PAD-001/004/006/007, SCN-011/020/021/027, SEQ-040, UI-104, A p.23, p.89.
 #include "surface/InputRouter.h"
 
-#include "base/rt/RealtimeContract.h"
-#include "boards/sp16/Controls.h"
+#include "deck/base/rt/RealtimeContract.h"
+#include "deck/boards/sp16/Controls.h"
 #include "domain/PadTriggers.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"

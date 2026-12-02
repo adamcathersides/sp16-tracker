@@ -13,7 +13,7 @@
 
 #include <functional>
 
-namespace hal
+namespace deck::hal
 {
 class Platform;
 }

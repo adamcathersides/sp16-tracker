@@ -13,7 +13,7 @@
 #include "GoldenCase.h"
 #include "Subject.h"
 
-#include "base/os/Fpu.h"
+#include "deck/os/Fpu.h"
 
 #include <cstdio>
 #include <cstdlib>
