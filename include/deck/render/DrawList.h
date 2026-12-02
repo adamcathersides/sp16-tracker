@@ -1,6 +1,6 @@
-// A frame's drawing commands in canvas coordinates (lpx on the 1280 x 768 canvas, 03-layout-grid.md). Screens and
-// widgets only ever append to a DrawList; every Renderer backend (GLES2, the software rasteriser) consumes the same
-// list, so backends are interchangeable and comparable. Ported from v1 ui/render/DrawList.h unchanged.
+// A frame's drawing commands in canvas coordinates (lpx on the canvas, canvasSize(): 1280 x 768 by default). Screens
+// and widgets only ever append to a DrawList; every Renderer backend (GLES2, the software rasteriser) consumes the
+// same list, so backends are interchangeable and comparable. Ported from v1 ui/render/DrawList.h.
 //
 // Colours are 0xAARRGGBB with straight alpha (theme tokens). Text is UTF-8, positioned by its vertical centre line
 // like the mockups' dominant-baseline="middle": the alphabetic baseline sits half the style's
@@ -60,6 +60,15 @@ inline constexpr std::array<float, static_cast<std::size_t>(TextStyleId::Count)>
 // The sizes in use (default kTokenTextSizes). [message thread, before the first frame]
 void setTextSizes(const std::array<float, static_cast<std::size_t>(TextStyleId::Count)>& sizes) noexcept;
 float textSize(TextStyleId style) noexcept;
+
+// The canvas every DrawList is laid out on, in lpx: the SP-16 apps' 1280 x 768 unless the app sets its own. The
+// renderers fit it into the surface (uniform scale, centred). [message thread, before the first frame]
+struct CanvasSize
+{
+    float width = 1280, height = 768;
+};
+void setCanvasSize(CanvasSize size) noexcept;
+CanvasSize canvasSize() noexcept;
 
 // A rectangle of image pixels.
 struct ImageRect

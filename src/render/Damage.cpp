@@ -12,7 +12,12 @@ namespace deck::render
 namespace
 {
 std::array<float, static_cast<std::size_t>(TextStyleId::Count)> textSizes = kTokenTextSizes;
+CanvasSize canvas {};
 } // namespace
+
+void setCanvasSize(CanvasSize size) noexcept { canvas = size; }
+
+CanvasSize canvasSize() noexcept { return canvas; }
 
 void setTextSizes(const std::array<float, static_cast<std::size_t>(TextStyleId::Count)>& sizes) noexcept
 {
@@ -74,7 +79,8 @@ void DamageTracker::invalidate(RectF r) noexcept
     if (full_ || r.w <= 0 || r.h <= 0)
         return;
     const float x0 = std::max(0.0f, r.x), y0 = std::max(0.0f, r.y);
-    const float x1 = std::min(kCanvasW, r.right()), y1 = std::min(kCanvasH, r.bottom());
+    const auto c = canvasSize();
+    const float x1 = std::min(c.width, r.right()), y1 = std::min(c.height, r.bottom());
     if (x1 <= x0 || y1 <= y0)
         return;
     add({x0, y0, x1 - x0, y1 - y0});
@@ -126,7 +132,7 @@ std::span<const RectF> DamageTracker::take() noexcept
 {
     std::size_t n = 0;
     if (full_)
-        taken_[n++] = {0, 0, kCanvasW, kCanvasH};
+        taken_[n++] = {0, 0, canvasSize().width, canvasSize().height};
     else
         for (int i = 0; i < count_; ++i)
             taken_[n++] = rects_[static_cast<std::size_t>(i)];
@@ -221,7 +227,7 @@ RectF FrameDiff::bounds(const DrawList& list, const DrawCmd& c) const noexcept
     }
     const float size = textSize(c.style);
     if (atlas_ == nullptr || atlas_->scale() <= 0)
-        return {0, c.rect.y - size, DamageTracker::kCanvasW, 2 * size};
+        return {0, c.rect.y - size, canvasSize().width, 2 * size};
     const float w = atlas_->measure(c.style, list.textOf(c)) / atlas_->scale();
     const float x = c.align == Align::Left ? c.rect.x : c.align == Align::Centre ? c.rect.x - w * 0.5f : c.rect.x - w;
     const float pad = size * 0.25f + 2.0f; // side bearings, tracking, synthetic bold

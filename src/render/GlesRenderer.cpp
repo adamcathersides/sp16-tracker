@@ -366,8 +366,9 @@ private:
         cut(nullptr);
         // The canvas at the atlas's scale (glyph metrics are surface pixels at that scale), centred like the soft path.
         const float s = atlas_.scale();
-        const float ox = std::round((static_cast<float>(w_) - 1280.0f * s) * 0.5f); // lint-ok: the canvas size
-        const float oy = std::round((static_cast<float>(h_) - 768.0f * s) * 0.5f);  // lint-ok: the canvas size
+        const auto canvas = canvasSize();
+        const float ox = std::round((static_cast<float>(w_) - canvas.width * s) * 0.5f);
+        const float oy = std::round((static_cast<float>(h_) - canvas.height * s) * 0.5f);
         const float aw = 1.0f / static_cast<float>(atlas_.width()), ah = 1.0f / static_cast<float>(atlas_.height());
         for (const auto& c : list.commands())
         {

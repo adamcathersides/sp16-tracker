@@ -9,8 +9,8 @@
 // rectangles when the texture holds the serial before. Client-side vertex arrays, no per-frame allocation after the
 // first frames.
 //
-// Scale: the canvas (1280 × 768 lpx) is drawn at the atlas's scale, centred in the surface; the letterbox takes the
-// canvas background (the first full-canvas fill). Glyphs are rasterised offline at that scale, so text stays exact.
+// Scale: the canvas (canvasSize(), 1280 × 768 lpx by default) is drawn at the atlas's scale, centred in the surface;
+// the letterbox takes the canvas background (the first full-canvas fill). Glyphs are rasterised offline at that scale, so text stays exact.
 //
 // Damage: a frame in which nothing changed is neither drawn nor presented (gui/render/Damage.h). A changed frame is
 // redrawn in full: the surface does not report the back buffer's age, so partial redraws are not safe.

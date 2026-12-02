@@ -48,9 +48,10 @@ public:
         const auto cmds = list.commands();
         // Frames start with an opaque full-canvas fill (the screen background); otherwise clear the clip first so a
         // frame never depends on the previous one (letterbox and uncovered pixels are black).
+        const auto canvas = canvasSize();
         const bool opaqueBase = ! cmds.empty() && cmds[0].op == DrawCmd::Op::Fill && cmds[0].radius <= 0 &&
                                 (cmds[0].argb >> 24) == 255 && cmds[0].rect.x <= 0 && cmds[0].rect.y <= 0 &&
-                                cmds[0].rect.right() >= 1280 && cmds[0].rect.bottom() >= 768;
+                                cmds[0].rect.right() >= canvas.width && cmds[0].rect.bottom() >= canvas.height;
         if (! opaqueBase || t_.offsetX > 0 || t_.offsetY > 0)
             for (int y = clip_.y0; y < clip_.y1; ++y)
                 std::fill(px_ + static_cast<std::ptrdiff_t>(y) * stride_ + clip_.x0,
