@@ -5,11 +5,11 @@
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
 #include "deck/base/threads/ThreadMap.h"
+#include "deck/platforms/shared/midi/LoopbackMidi.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "model/Project.h"
-#include "platforms/shared/midi/LoopbackMidi.h"
 
 #include <catch_amalgamated.hpp>
 

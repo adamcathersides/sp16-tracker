@@ -5,8 +5,8 @@
 #include "core/Limits.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/os/Time.h"
+#include "deck/platforms/shared/midi/LoopbackMidi.h"
 #include "midi/PortManager.h"
-#include "platforms/shared/midi/LoopbackMidi.h"
 
 #include <catch_amalgamated.hpp>
 
