@@ -36,6 +36,7 @@ public:
     Imx6AnalogLoop& operator= (const Imx6AnalogLoop&) = delete;
 
     void selectLoop() override;
+    void selectThru() override;
     void setLimiter(bool on) override;
     // `value12bit`: the afs.hpCutoff value 0…1023 scaled by the caller, or a raw code; values above 1023 are taken as
     // DAC codes, the others go through the board's law (CodecMap.h hpCutoffDacCode).
@@ -47,7 +48,7 @@ private:
     std::string gpioPath_, dacPath_;
     int gpioFd_ = -1, dacFd_ = -1;
     bool gpioFailed_ = false, dacFailed_ = false;
-    bool loopSelected_ = false;
+    int lastSelect_ = -1; // the select line's level written last (−1 = not yet)
     int lastLimiter_ = -1, lastCode_ = -1, dacErrors_ = 0;
 };
 } // namespace deck::platform::imx6

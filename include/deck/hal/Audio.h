@@ -186,6 +186,9 @@ class AnalogLoop
 public:
     virtual ~AnalogLoop() = default;
     virtual void selectLoop() = 0; // the board's filter on the send / return loop (its normal position)
+    // MAIN straight out, the board's filter out of its path (the select line high): for an app that sends nothing to
+    // FILTER SEND and still wants MAIN heard (app-template's demo).
+    virtual void selectThru() {}
     virtual void setLimiter(bool on) = 0;
     virtual void setHighpassCv(std::uint16_t value12bit) = 0;
 };

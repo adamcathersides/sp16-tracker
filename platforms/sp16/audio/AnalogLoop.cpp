@@ -41,8 +41,14 @@ bool Imx6AnalogLoop::writeLine(int line, unsigned char level, const char* what) 
 
 void Imx6AnalogLoop::selectLoop()
 {
-    if (! loopSelected_ && writeLine(kSelectLine, 0, "filter select"))
-        loopSelected_ = true;
+    if (lastSelect_ != 0 && writeLine(kSelectLine, 0, "filter select"))
+        lastSelect_ = 0;
+}
+
+void Imx6AnalogLoop::selectThru()
+{
+    if (lastSelect_ != 1 && writeLine(kSelectLine, 1, "filter select"))
+        lastSelect_ = 1;
 }
 
 void Imx6AnalogLoop::setLimiter(bool on)
