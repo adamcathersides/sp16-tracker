@@ -25,7 +25,7 @@ Empty `DECK_PLATFORM` = from the target system; the SP-16 toolchain file selects
 include(FetchContent)
 FetchContent_Declare(deck
     GIT_REPOSITORY https://github.com/freesp16/deck.git
-    GIT_TAG        v0.1.0
+    GIT_TAG        main             # a release tag once v0.1.0 is out
     FIND_PACKAGE_ARGS 0.1 CONFIG)   # an installed deck wins over the download
 FetchContent_MakeAvailable(deck)
 
