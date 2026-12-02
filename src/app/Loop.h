@@ -2,7 +2,7 @@
 // Without a draw hook (no GUI) the frame is a plain fill that shows the loop is alive.
 #pragma once
 
-#include "app/StripInput.h"
+#include "deck/boards/sp16/StripInput.h"
 #include "deck/hal/Platform.h"
 #include "deck/os/Signals.h"
 
@@ -57,7 +57,7 @@ private:
     std::function<void(const hal::ControlEvent&)> controlHook_;
     std::function<void(const hal::TouchEvent&)> touchHook_;
     std::function<bool(hal::RenderSurface&)> drawHook_;
-    StripInput stripInput_; // the board's touch strip (Platform::strip) as Control::Strip events
+    sp16::StripInput stripInput_; // the board's touch strip (Platform::strip) as Control::Strip events
     std::atomic<bool> quit_ {false};
 };
 } // namespace app
