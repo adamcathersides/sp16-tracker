@@ -155,36 +155,25 @@ void ThreadMap::inheritAppRoles()
         specs_[i] = specs_[static_cast<std::size_t>(roleBase(static_cast<Role>(i)))];
 }
 
-ThreadMap unitThreadMap()
-{
-    constexpr std::uint64_t c0 = 1u << 0, c1 = 1u << 1, c2 = 1u << 2, c3 = 1u << 3;
-    ThreadMap m;
-    m[Role::Ui] = normal(-2, c0);
-    m[Role::Render] = normal(-2, c0);
-    m[Role::Worker] = normal(10, c0 | c2);
-    m[Role::Audio] = fifo(80, c1);
-    m[Role::Dsp] = fifo(79, c3);
-    m[Role::Stream] = fifo(45, c3);
-    m[Role::Recorder] = fifo(40, c3);
-    m[Role::Clock] = fifo(85, c2);
-    m[Role::MidiIn] = fifo(75, c2);
-    m[Role::Panel] = fifo(72, c2);
-    m[Role::MidiOut] = fifo(70, c2);
-    m[Role::UsbAudio] = fifo(68, c2);
-    m[Role::Strip] = fifo(65, c2);
-    m[Role::DevMgr] = normal(0, c2);
-    m[Role::Hotplug] = normal(0, c2);
-    m[Role::Watchdog] = fifo(90, c0 | c2 | c3);
-    m.inheritAppRoles();
-    return m;
-}
-
 ThreadMap desktopThreadMap()
 {
-    ThreadMap m = unitThreadMap();
-    m.clearCores();
+    ThreadMap m;
     m[Role::Ui] = normal(0, 0);
     m[Role::Render] = normal(0, 0);
+    m[Role::Worker] = normal(10, 0);
+    m[Role::Audio] = fifo(80, 0);
+    m[Role::Dsp] = fifo(79, 0);
+    m[Role::Stream] = fifo(45, 0);
+    m[Role::Recorder] = fifo(40, 0);
+    m[Role::Clock] = fifo(85, 0);
+    m[Role::MidiIn] = fifo(75, 0);
+    m[Role::Panel] = fifo(72, 0);
+    m[Role::MidiOut] = fifo(70, 0);
+    m[Role::UsbAudio] = fifo(68, 0);
+    m[Role::Strip] = fifo(65, 0);
+    m[Role::DevMgr] = normal(0, 0);
+    m[Role::Hotplug] = normal(0, 0);
+    m[Role::Watchdog] = fifo(90, 0);
     m.inheritAppRoles();
     return m;
 }

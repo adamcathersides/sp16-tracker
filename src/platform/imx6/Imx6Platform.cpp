@@ -90,7 +90,7 @@ void UnitTouch::setCalibration(const hal::TouchCalibration& c)
 }
 
 Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings)
-    : settings_(settings), map_(base::threads::unitThreadMap()), tuning_(settings), audio_(map_, settings),
+    : settings_(settings), map_(boards::unitThreadMap()), tuning_(settings), audio_(map_, settings),
       storage_(settings), display_(settings), panel_(makePanel(settings, map_, tuning_)),
       strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), &display_),
       touch_(panel_.get(), display_, storage_.paths().config)

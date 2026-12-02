@@ -11,6 +11,7 @@
 //   hw:ak4452audio,1  AUD6 the analog filter's send (playback) and return (capture): never snd_pcm_link'ed.
 #pragma once
 
+#include "base/threads/ThreadMap.h"
 #include "boards/sp16/Board.h"
 #include "hal/Board.h"
 
@@ -44,4 +45,33 @@ inline constexpr TdmMap kTdmMap {{{sp16::OutputPort::Main, 12, 14},
                                   {sp16::OutputPort::Out34, 8, 10},
                                   {sp16::OutputPort::Out56, 4, 6},
                                   {sp16::OutputPort::Out78, 0, 2}}};
+// The core map of plan §7.1 for the SP-16 (i.MX6Q, 4 cores): the desktop priorities, pinned, with the UI a little
+// ahead of the workers on core 0.
+inline base::threads::ThreadMap unitThreadMap()
+{
+    using base::threads::Role;
+    constexpr std::uint64_t c0 = 1u << 0, c1 = 1u << 1, c2 = 1u << 2, c3 = 1u << 3;
+    auto m = base::threads::desktopThreadMap();
+    const auto pin = [&m](Role r, std::uint64_t cores) { m[r].cores = cores; };
+    m[Role::Ui].priority = -2;
+    m[Role::Render].priority = -2;
+    pin(Role::Ui, c0);
+    pin(Role::Render, c0);
+    pin(Role::Worker, c0 | c2);
+    pin(Role::Audio, c1);
+    pin(Role::Dsp, c3);
+    pin(Role::Stream, c3);
+    pin(Role::Recorder, c3);
+    pin(Role::Clock, c2);
+    pin(Role::MidiIn, c2);
+    pin(Role::Panel, c2);
+    pin(Role::MidiOut, c2);
+    pin(Role::UsbAudio, c2);
+    pin(Role::Strip, c2);
+    pin(Role::DevMgr, c2);
+    pin(Role::Hotplug, c2);
+    pin(Role::Watchdog, c0 | c2 | c3);
+    m.inheritAppRoles();
+    return m;
+}
 } // namespace platform::imx6::boards

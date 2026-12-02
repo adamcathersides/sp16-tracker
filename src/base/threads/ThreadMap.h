@@ -55,8 +55,7 @@ private:
     std::array<RoleSpec, kMaxRoles> specs_ {};
 };
 
-// The core map of plan §7.1 for the SP-16 (i.MX6Q, 4 cores).
-ThreadMap unitThreadMap();
-// The same roles and priority order without pinning (Linux desktop, headless).
+// Every built-in role's priority, in the order of plan §7.1 (clock > audio > dsp > midi_in > …), without core pinning:
+// the desktop and headless default, and the base a board's core map pins (platform/imx6/boards/Sp16Board.h).
 ThreadMap desktopThreadMap();
 } // namespace base::threads
