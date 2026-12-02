@@ -1,5 +1,6 @@
 #include "surface/PadModes.h"
 
+#include "boards/sp16/Controls.h"
 #include "surface/ShellPort.h"
 
 namespace surface
@@ -12,10 +13,10 @@ PadMode modeOf(hal::Control key) noexcept
 {
     switch (key)
     {
-    case hal::Control::PadModeTrack: return PadMode::Track;
-    case hal::Control::PadModeMute: return PadMode::Mute;
-    case hal::Control::PadModeSlice: return PadMode::Slice;
-    case hal::Control::PadModeScale: return PadMode::Scale;
+    case sp16::Control::PadModeTrack: return PadMode::Track;
+    case sp16::Control::PadModeMute: return PadMode::Mute;
+    case sp16::Control::PadModeSlice: return PadMode::Slice;
+    case sp16::Control::PadModeScale: return PadMode::Scale;
     default: return PadMode::Play;
     }
 }

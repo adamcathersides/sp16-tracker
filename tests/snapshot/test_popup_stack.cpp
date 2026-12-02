@@ -1,6 +1,7 @@
 // The shell's popup stack (v1 tests/unit/ui/test_shell.cpp "[popup]"; popups-and-feedback.md UID-900…916): list,
 // setting, message, dialog, toast, progress, bindings, nesting and cautions, on the v2 shell with the snapshot
 // fixture's HOME.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/widgets/Dialog.h"
 #include "gui/widgets/ListPopup.h"
@@ -40,8 +41,8 @@ struct Harness : snapshot::ShellFixture
     {
         const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
-        send({Kind::Touch, Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
-        send({Kind::Touch, Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
     }
     bool drewText(std::string_view t) const
     {
@@ -82,14 +83,14 @@ TEST_CASE("popup stack: a ListPopup opens on the current value, chooses on push,
     CHECK(h.hasScrim());
     CHECK(h.drewText("TRACK TYPE"));
     // The strip is dimmed (no bindings) but the encoders keep editing the screen behind (UI-289, UID-125).
-    h.turn(hal::knob(1), -1);
+    h.turn(sp16::knob(1), -1);
     CHECK(h.value("track.volume") == 99.0f);
     // Pads keep working (UID-913).
-    h.press(hal::pad(7));
+    h.press(sp16::pad(7));
     CHECK(h.shell->state().selectedTrack == 7);
-    h.turn(Control::Selector, 5); // no wrap
+    h.turn(sp16::Control::Selector, 5); // no wrap
     CHECK(list->focusedItem() == 3);
-    h.press(Control::Back);
+    h.press(sp16::Control::Back);
     CHECK(cancelled);
     CHECK(chosen == -1);
     CHECK(h.shell->popupDepth() == 0);
@@ -115,14 +116,14 @@ TEST_CASE("popup stack: group headers are skipped and SHIFT + turn jumps by grou
     REQUIRE(list != nullptr);
     CHECK(list->focusedItem() == 0);
     CHECK(list->rowCount() == 15);
-    h.turn(Control::Selector, 4); // crosses the AMP header
+    h.turn(sp16::Control::Selector, 4); // crosses the AMP header
     CHECK(list->focusedItem() == 4);
-    h.press(Control::Shift);
-    h.turn(Control::Selector, 1);
+    h.press(sp16::Control::Shift);
+    h.turn(sp16::Control::Selector, 1);
     CHECK(list->focusedItem() == 8);
-    h.turn(Control::Selector, -1);
+    h.turn(sp16::Control::Selector, -1);
     CHECK(list->focusedItem() == 4);
-    h.release(Control::Shift);
+    h.release(sp16::Control::Shift);
     h.frame();
     CHECK(list->firstVisibleRow() > 0); // scrolled with one row of context
 }
@@ -139,21 +140,21 @@ TEST_CASE("popup stack: a SettingPopup edits with push, turn, push; BACK restore
     h.shell->showSetting(r);
     auto* s = dynamic_cast<gui::SettingPopup*>(h.shell->topPopup());
     REQUIRE(s != nullptr);
-    h.turn(Control::Selector, 1);
+    h.turn(sp16::Control::Selector, 1);
     CHECK(s->focusedRow() == 1);
-    h.press(Control::SelectorPush);
+    h.press(sp16::Control::SelectorPush);
     CHECK(s->editing());
-    h.turn(Control::Selector, 2);
-    h.press(Control::Back); // value side → name side, value restored
+    h.turn(sp16::Control::Selector, 2);
+    h.press(sp16::Control::Back); // value side → name side, value restored
     CHECK_FALSE(s->editing());
     CHECK(s->row(1).current == 0);
     CHECK(committedRow == -1);
-    h.press(Control::SelectorPush);
-    h.turn(Control::Selector, 1);
-    h.press(Control::SelectorPush);
+    h.press(sp16::Control::SelectorPush);
+    h.turn(sp16::Control::Selector, 1);
+    h.press(sp16::Control::SelectorPush);
     CHECK(committedRow == 1);
     CHECK(committedOption == 1);
-    h.press(Control::Back);
+    h.press(sp16::Control::Back);
     CHECK(h.shell->popupDepth() == 0);
 }
 
@@ -163,14 +164,14 @@ TEST_CASE("popup stack: a long enum row opens the nested list (UID-914)", "[gui]
     REQUIRE(h.shell->open("midi.progChange"));
     h.frame();
     REQUIRE(h.shell->popupDepth() == 1);
-    h.press(Control::SelectorPush); // 128 options: the nested ListPopup
+    h.press(sp16::Control::SelectorPush); // 128 options: the nested ListPopup
     h.frame();
     REQUIRE(h.shell->popupDepth() == 2);
     auto* list = dynamic_cast<gui::ListPopup*>(h.shell->topPopup());
     REQUIRE(list != nullptr);
     CHECK(list->focusedItem() == 0);
-    h.turn(Control::Selector, 5);
-    h.press(Control::SelectorPush);
+    h.turn(sp16::Control::Selector, 5);
+    h.press(sp16::Control::SelectorPush);
     h.frame();
     CHECK(h.shell->popupDepth() == 1);
     CHECK(h.value("midi.program") == 5.0f);
@@ -189,15 +190,15 @@ TEST_CASE("popup stack: a Message defaults to the affirmative button, BACK is CA
     auto* msg = dynamic_cast<gui::Message*>(h.shell->topPopup());
     REQUIRE(msg != nullptr);
     CHECK(msg->focusedButton() == 1);
-    h.press(Control::Back);
+    h.press(sp16::Control::Back);
     CHECK(result == 0);
     h.shell->showMessage(m);
-    h.press(Control::SelectorPush);
+    h.press(sp16::Control::SelectorPush);
     CHECK(result == 1);
     // HOME cancels a popup (UID-913)
     h.shell->showMessage(m);
     result = -1;
-    h.press(Control::Home);
+    h.press(sp16::Control::Home);
     h.frame();
     CHECK(result == 0);
     CHECK(h.shell->popupDepth() == 0);
@@ -266,7 +267,7 @@ TEST_CASE("popup stack: toasts never block input and hide after 2 s; progress sh
     h.frame(10);
     CHECK(h.drewText("Saved"));
     CHECK_FALSE(h.hasScrim());
-    h.press(hal::pad(2)); // input still reaches the screen
+    h.press(sp16::pad(2)); // input still reaches the screen
     CHECK(h.shell->state().selectedTrack == 2);
     h.frame(2200);
     h.frame(10);
@@ -286,7 +287,7 @@ TEST_CASE("popup stack: toasts never block input and hide after 2 s; progress sh
     CHECK_FALSE(h.drewText("LOADING"));
     h.frame(300);
     CHECK(h.drewText("LOADING"));
-    h.press(Control::Home); // ignored until done
+    h.press(sp16::Control::Home); // ignored until done
     CHECK(h.shell->popupDepth() == 1);
     progress->set(1.0f);
     progress->done();
@@ -304,7 +305,7 @@ TEST_CASE("popup stack: popup bindings rebind the strip, nesting stops at two (U
     h.frame();
     CHECK(h.shell->strip().model().columns[0].spec == h.values.spec("playback.pitch"));
     CHECK(h.shell->strip().model().columns[1].spec == nullptr);
-    h.turn(hal::knob(3), 4);
+    h.turn(sp16::knob(3), 4);
     CHECK(h.value("track.pan") == 4.0f);
     gui::ListRequest r;
     r.title = "NESTED";
@@ -312,8 +313,8 @@ TEST_CASE("popup stack: popup bindings rebind the strip, nesting stops at two (U
     h.shell->showList(r);
     h.shell->showList(r); // a third modal popup is refused
     CHECK(h.shell->popupDepth() == 2);
-    h.press(Control::Back);
-    h.press(Control::Back);
+    h.press(sp16::Control::Back);
+    h.press(sp16::Control::Back);
     h.frame();
     CHECK(h.shell->popupDepth() == 0);
     CHECK(h.shell->strip().model().columns[0].spec == h.values.spec("track.volume")); // the screen's own strip again
@@ -329,13 +330,13 @@ TEST_CASE("popup stack: caution chips persist and SHIFT + BACK opens the CAUTION
     CHECK(h.drewText("+2"));
     CHECK(h.drewText("CPU OVERLOAD"));
     CHECK_FALSE(h.drewText("DISK FULL"));
-    h.press(Control::Shift);
-    h.press(Control::Back);
-    h.release(Control::Shift);
+    h.press(sp16::Control::Shift);
+    h.press(sp16::Control::Back);
+    h.release(sp16::Control::Shift);
     h.frame();
     REQUIRE(h.shell->popupDepth() == 1);
     CHECK(h.drewText("CAUTIONS"));
-    h.press(Control::Back);
+    h.press(sp16::Control::Back);
     h.shell->clearCaution("cpu");
     h.shell->clearCaution("midi");
     h.frame();
@@ -349,8 +350,8 @@ TEST_CASE("popup stack: a registered list popup writes its bound parameter; a cl
     Harness h;
     REQUIRE(h.shell->open("track.type"));
     h.frame();
-    h.turn(Control::Selector, 2); // SAMPLE → THRU → MIDI
-    h.press(Control::SelectorPush);
+    h.turn(sp16::Control::Selector, 2); // SAMPLE → THRU → MIDI
+    h.press(sp16::Control::SelectorPush);
     CHECK(h.value("track.type") == 2.0f);
     CHECK(h.shell->popupDepth() == 0);
     // The close fade runs only without input in between (input ends every transition at once).

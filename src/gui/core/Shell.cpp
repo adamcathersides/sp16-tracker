@@ -1,5 +1,6 @@
 #include "gui/core/Shell.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Timing.h"
 #include "gui/core/Touch.h"
@@ -46,11 +47,11 @@ std::string_view jumpTarget(Control c, bool shift) noexcept
 {
     switch (c)
     {
-    case Control::ExtMixer:
+    case sp16::Control::ExtMixer:
         return shift ? kMenuTargets[2] : kMenuTargets[1];
-    case Control::ExtUtility:
+    case sp16::Control::ExtUtility:
         return shift ? kMenuTargets[0] : kUtility;
-    case Control::ExtProject:
+    case sp16::Control::ExtProject:
         return kProject;
     default:
         return {};
@@ -884,7 +885,7 @@ void Shell::dragColumn(int column0)
 bool Shell::jumpKey(Control c)
 {
     std::string_view target = jumpTarget(c, state_.shift);
-    if (c == Control::ExtBrowse)
+    if (c == sp16::Control::ExtBrowse)
     {
         // BROWSE of the selected track (UI-403); a track that has no BROWSE (THRU, MIDI) opens its TRACK MENU.
         const bool sample = values_ == nullptr || values_->spec("track.type") == nullptr ||
@@ -893,7 +894,7 @@ bool Shell::jumpKey(Control c)
     }
     if (target.empty())
         return false;
-    const auto name = hal::nameOf(c);
+    const auto name = sp16::nameOf(c);
     log("INPUT key %s%.*s -> %.*s", state_.shift ? "shift+" : "", static_cast<int>(name.size()), name.data(),
         static_cast<int>(target.size()), target.data());
     if (nav_.current().id != target)
@@ -930,14 +931,14 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
     eraseClosedPopups();
     auto ctx = context(theme::palette(state_.dark), nowMs_);
 
-    if (e.control == Control::Shift && (e.kind == Kind::Press || e.kind == Kind::Release))
+    if (e.control == sp16::Control::Shift && (e.kind == Kind::Press || e.kind == Kind::Release))
     {
         state_.shift = e.kind == Kind::Press;
         return;
     }
-    if (hal::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
+    if (sp16::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
     {
-        const int n = hal::indexOf(e.control);
+        const int n = sp16::indexOf(e.control);
         if (e.kind == Kind::Press)
             state_.stepHeld = n;
         else if (state_.stepHeld == n)
@@ -946,7 +947,7 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
             body_->handle(e, ctx);
         return;
     }
-    if (e.control == Control::Home && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Home && e.kind == Kind::Press)
     {
         if (state_.shift)
         {
@@ -959,7 +960,7 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
     }
     if (e.kind == Kind::Press && jumpKey(e.control))
         return;
-    if (e.kind == Kind::Press && e.control == Control::ExtTap && state_.shift)
+    if (e.kind == Kind::Press && e.control == sp16::Control::ExtTap && state_.shift)
     {
         if (! popupOpen())
         {
@@ -974,27 +975,27 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
     switch (e.kind)
     {
     case Kind::Press:
-        if (hal::isPad(e.control))
+        if (sp16::isPad(e.control))
         {
-            const int n = hal::indexOf(e.control);
+            const int n = sp16::indexOf(e.control);
             state_.tracks[static_cast<std::size_t>((n - 1) & (core::kTracks - 1))].lastHitMs = nowMs_;
             log("INPUT pad%d down velocity=%d", n, e.value);
             if (! (body_ && body_->handle(e, ctx)))
                 selectTrack(n); // default pad mode: pads play and select (home.md)
             return;
         }
-        if (e.control == Control::Back && state_.shift && cautionCount_ > 0)
+        if (e.control == sp16::Control::Back && state_.shift && cautionCount_ > 0)
         {
             showCautions(); // SHIFT + BACK opens the CAUTIONS list (popups-and-feedback.md)
             return;
         }
-        if (e.control == Control::Back)
+        if (e.control == sp16::Control::Back)
         {
             log("INPUT back");
             back();
             return;
         }
-        if (e.control == Control::SelectorPush)
+        if (e.control == sp16::Control::SelectorPush)
         {
             const bool bodyShiftPush = focus_.focused < 0 && railOwner_ != nullptr && railOwner_->ownsShiftPush();
             if (state_.shift && ! bodyShiftPush && toggleRailFocus())
@@ -1009,13 +1010,13 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
             body_->handle(e, ctx);
         return;
     case Kind::Turn:
-        if (hal::isKnob(e.control))
+        if (sp16::isKnob(e.control))
         {
             updateStripModel(nowMs_);
-            turnEncoder(hal::indexOf(e.control) - 1, e.value, nowMs_);
+            turnEncoder(sp16::indexOf(e.control) - 1, e.value, nowMs_);
             return;
         }
-        if (e.control == Control::Selector)
+        if (e.control == sp16::Control::Selector)
         {
             // The rotary moves the screen's one focus (UID-150): within the rail while it holds the focus, else the
             // body; a body that does not use the rotary hands it to the rail.
@@ -1045,24 +1046,24 @@ bool Shell::popupHandle(const hal::ControlEvent& e, UiContext& ctx)
     auto* top = topPopup();
     if (top == nullptr)
         return false;
-    const bool encoder = hal::isKnob(e.control) && e.kind == Kind::Turn;
+    const bool encoder = sp16::isKnob(e.control) && e.kind == Kind::Turn;
     if (encoder && ! top->bindings().empty())
     {
         if (top->swallowsEncoders() && top->handle(e, ctx))
             return true;
         resolveStrip();
         updateStripModel(nowMs_);
-        turnEncoder(hal::indexOf(e.control) - 1, e.value, nowMs_);
+        turnEncoder(sp16::indexOf(e.control) - 1, e.value, nowMs_);
         return true;
     }
-    if (encoder || hal::isPad(e.control) || e.control == Control::Play || e.control == Control::Stop ||
-        e.control == Control::Rec)
+    if (encoder || sp16::isPad(e.control) || e.control == sp16::Control::Play || e.control == sp16::Control::Stop ||
+        e.control == sp16::Control::Rec)
         return false; // performance controls and unbound encoders reach the screen behind
-    if (e.control == Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
         log("INPUT back (popup)");
-    else if (e.control == Control::SelectorPush && e.kind == Kind::Press)
+    else if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         log("INPUT sel.push%s (popup)", state_.shift ? " shift" : "");
-    else if (e.control == Control::Selector && e.kind == Kind::Turn)
+    else if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         log("INPUT sel %+d (popup)", e.value);
     top->handle(e, ctx);
     eraseClosedPopups();

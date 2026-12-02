@@ -14,6 +14,7 @@
 //     ext.copy / ext.paste / ext.clear / ext.undo / ext.redo do the same on this screen.
 //   - Playing: ▶ + play bar on the playing row, its REPEAT cell `remaining / repeats` in `play` (UID-579); the view
 //     follows the playing row unless the focus moved in the last 4 s (UID-583); SCENE | PATTERN greyed (ARR-007).
+#include "boards/sp16/Controls.h"
 #include "gui/screens/arranger/ArrangerColumns.h"
 #include "gui/screens/arranger/ArrangerView.h"
 
@@ -191,7 +192,7 @@ public:
             return false;
         auto& state = host_->state();
         const int n = rowCount();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (state.shift && focus_ < n) // SHIFT + turn: move the focused row (ARR-003)
             {
@@ -212,25 +213,25 @@ public:
             return touch::isTouch(e) && touchAt(e, ctx);
         switch (e.control)
         {
-        case hal::Control::SelectorPush:
+        case sp16::Control::SelectorPush:
             if (state.shift)
                 startFromFocus();
             else if (host_->command({"arranger.insertCurrent", focus_}))
                 ++focus_; // UI-303: the focus stays on the row it was on
             return true;
-        case hal::Control::ExtCopy:
+        case sp16::Control::ExtCopy:
             copy();
             return true;
-        case hal::Control::ExtPaste:
+        case sp16::Control::ExtPaste:
             paste();
             return true;
-        case hal::Control::ExtClear:
+        case sp16::Control::ExtClear:
             erase();
             return true;
-        case hal::Control::ExtUndo:
+        case sp16::Control::ExtUndo:
             host_->command({"edit.undo"});
             return true;
-        case hal::Control::ExtRedo:
+        case sp16::Control::ExtRedo:
             host_->command({"edit.redo"});
             return true;
         default:

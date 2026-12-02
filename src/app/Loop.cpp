@@ -1,6 +1,7 @@
 #include "app/Loop.h"
 
 #include "base/Log.h"
+#include "boards/sp16/Controls.h"
 
 #include <cstring>
 
@@ -106,7 +107,7 @@ LoopResult Loop::run()
             {
                 ++r.panelEvents;
                 APP_LOG_DEBUG("input", "%s %.*s %d (source %u)", hal::kindName(e.kind).data(),
-                              static_cast<int>(hal::nameOf(e.control).size()), hal::nameOf(e.control).data(), e.value,
+                              static_cast<int>(sp16::nameOf(e.control).size()), sp16::nameOf(e.control).data(), e.value,
                               e.source);
                 if (controlHook_)
                     controlHook_(e);

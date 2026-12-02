@@ -1,5 +1,6 @@
 #include "gui/widgets/PresetBrowser.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
@@ -451,7 +452,7 @@ void PresetBrowser::act(Action a)
 
 bool PresetBrowser::handle(const hal::ControlEvent& e, UiContext&)
 {
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         if (button_ >= 0) // the side panel: turn walks the buttons
             button_ = std::clamp(button_ + e.value, 0, kActions - 1);
@@ -459,7 +460,7 @@ bool PresetBrowser::handle(const hal::ControlEvent& e, UiContext&)
             moveSelection(e.value, state != nullptr && state->shift);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         if (button_ >= 0)
             act(static_cast<Action>(button_));
@@ -469,7 +470,7 @@ bool PresetBrowser::handle(const hal::ControlEvent& e, UiContext&)
             loadSelected();
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         if (button_ >= 0)
             button_ = -1; // BACK leaves the side panel first

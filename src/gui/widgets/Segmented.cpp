@@ -1,5 +1,6 @@
 #include "gui/widgets/Segmented.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
 
@@ -48,7 +49,7 @@ int Segmented::segmentAt(float x, float y) const noexcept
 
 bool Segmented::handle(const hal::ControlEvent& e, UiContext&)
 {
-    if (e.control != hal::Control::Selector || e.kind != hal::ControlEvent::Kind::Turn || ! model_.focused)
+    if (e.control != sp16::Control::Selector || e.kind != hal::ControlEvent::Kind::Turn || ! model_.focused)
         return false;
     const auto n = static_cast<int>(model_.items.size());
     int s = model_.selected;

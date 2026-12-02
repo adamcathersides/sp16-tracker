@@ -26,6 +26,7 @@ RULES = {
     "base": ["base"],
     "core": ["base"],  # the instrument's dimensions and index types: app-side, never in the deck layers
     "hal": ["base"],
+    "boards": ["base", "hal"],  # what a board's controls mean (hal::Control ids, the control table)
     "dsp": ["base", "core"],
     "presets": ["base", "core"],
     "model": ["base", "core"],
@@ -39,13 +40,13 @@ RULES = {
     "plugin": ["base", "core", "hal", "engine", "presets"],
     "services": ["base", "core", "hal", "model", "params", "edit", "dsp"],
     "domain": L0_4,
-    "surface": ["base", "core", "hal", "domain"],
+    "surface": ["base", "core", "hal", "boards", "domain"],
     "viewmodel": ["base", "core", "model", "params", "domain"],
-    "gui": ["base", "core", "viewmodel", "params", "hal"],
-    "app": L0_4 + ["domain", "surface", "viewmodel", "gui", "platform"],
+    "gui": ["base", "core", "viewmodel", "params", "hal", "boards"],
+    "app": L0_4 + ["boards", "domain", "surface", "viewmodel", "gui", "platform"],
     "platform/shared/linux": ["base", "hal", "platform/shared"],
-    "platform/shared": ["base", "hal"],
-    "platform/*": ["base", "hal", "platform/shared"],  # platform/<p>: also its own folder
+    "platform/shared": ["base", "hal"],  # board-neutral: a board's meaning comes in as data (QueuedPanel::PadIndexFn)
+    "platform/*": ["base", "hal", "boards", "platform/shared"],  # platform/<p>: also its own folder
 }
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')

@@ -1,5 +1,6 @@
 #include "gui/widgets/SettingPopup.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
@@ -126,17 +127,17 @@ void SettingPopup::turn(int d, bool fine)
 
 bool SettingPopup::handle(const hal::ControlEvent& e, UiContext&)
 {
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         turn(e.value, state != nullptr && state->shift);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         push();
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         back();
         return true;

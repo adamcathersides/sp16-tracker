@@ -29,6 +29,7 @@
 // editing, tap ‹ / › = step, elsewhere = commit.
 #include "gui/screens/utility/SettingsList.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/screens/utility/Categories.h"
 
 #include "gui/core/Layout.h"
@@ -707,7 +708,7 @@ public:
         if (host_ == nullptr)
             return false;
         const bool shift = host_->state().shift;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (editing_)
                 editTurn(e.value, shift);
@@ -717,7 +718,7 @@ public:
                 moveFocus(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (editing_)
                 editCommit();

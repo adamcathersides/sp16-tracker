@@ -12,6 +12,7 @@
 // row: screen-local columns, read through the ParamSource when it knows the key, else kept here with v1's defaults.
 #include "gui/screens/browse/BrowseView.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -161,7 +162,7 @@ public:
         if (host_ == nullptr)
             return false;
         sync();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (host_->state().shift) // SHIFT + turn: folder to folder (LIB-017)
             {
@@ -181,7 +182,7 @@ public:
                 setFocus(focus_ + e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             activate(focus_);
             return true;

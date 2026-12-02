@@ -10,6 +10,7 @@
 #include "app/views/Areas.h"
 #include "base/os/Time.h"
 #include "base/threads/ThreadMap.h"
+#include "boards/sp16/Controls.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/controllers/ControllersView.h"
 #include "gui/screens/utility/UtilityView.h"
@@ -78,7 +79,7 @@ TEST_CASE("controller profiles: pads, encoders, buttons, the strip, realtime")
     auto e = feed(m, {0x99, 37, 100}); // channel 10, pad 2
     REQUIRE(e.size() == 1);
     CHECK(e[0].kind == Kind::Press);
-    CHECK(e[0].control == hal::pad(2));
+    CHECK(e[0].control == sp16::pad(2));
     CHECK(e[0].value == 100); // LINEAR, neutral sensitivity
     CHECK(feed(m, {0x99, 37, 90}).empty()); // already down
     e = feed(m, {0x89, 37, 0});
@@ -89,7 +90,7 @@ TEST_CASE("controller profiles: pads, encoders, buttons, the strip, realtime")
     e = feed(m, {0xB9, 71, 1});
     REQUIRE(e.size() == 1);
     CHECK(e[0].kind == Kind::Turn);
-    CHECK(e[0].control == hal::knob(2));
+    CHECK(e[0].control == sp16::knob(2));
     CHECK(e[0].value == 1);
     CHECK(feed(m, {0xB9, 71, 126})[0].value == -2);
     e = feed(m, {0xB9, 77, 2}); // MAIN VOLUME: relative × 8 on an absolute control
@@ -99,7 +100,7 @@ TEST_CASE("controller profiles: pads, encoders, buttons, the strip, realtime")
     CHECK(feed(m, {0xB9, 115, 127})[0].kind == Kind::Press);
     CHECK(feed(m, {0xB9, 115, 127}).empty());
     CHECK(feed(m, {0xB9, 115, 0})[0].kind == Kind::Release);
-    CHECK(feed(m, {0x99, 53, 64})[0].control == hal::Control::Back);
+    CHECK(feed(m, {0x99, 53, 64})[0].control == sp16::Control::Back);
 
     e = feed(m, {0xE9, 0, 0x50}); // pitch bend off centre: the strip is touched
     REQUIRE(e.size() == 1);
@@ -125,15 +126,15 @@ TEST_CASE("controller profiles: pads, encoders, buttons, the strip, realtime")
     // Reference profile: any channel, absolute CCs by difference, realtime transport.
     ctl::Mapper r;
     r.setProfile(reference);
-    CHECK(feed(r, {0x93, 61, 100})[0].control == hal::pad(2));
+    CHECK(feed(r, {0x93, 61, 100})[0].control == sp16::pad(2));
     CHECK(feed(r, {0xB0, 7, 40}).empty()); // the first value only sets the reference
     e = feed(r, {0xB0, 7, 43});
     REQUIRE(e.size() == 1);
-    CHECK(e[0].control == hal::knob(3));
+    CHECK(e[0].control == sp16::knob(3));
     CHECK(e[0].value == 3);
     e = feed(r, {0xFA});
     REQUIRE(e.size() == 2);
-    CHECK(e[0].control == hal::Control::Play);
+    CHECK(e[0].control == sp16::Control::Play);
     CHECK(e[0].kind == Kind::Press);
     CHECK(e[1].kind == Kind::Release);
 
@@ -141,8 +142,8 @@ TEST_CASE("controller profiles: pads, encoders, buttons, the strip, realtime")
     ctl::Learned l;
     REQUIRE(ctl::learnable(msg({0xB0, 7, 9}), l));
     CHECK(ctl::describe(l) == "CC 7  CH 1");
-    r.setLearned({ctl::bindingOf(l, hal::Control::Rec)});
-    CHECK(feed(r, {0xB0, 7, 127})[0].control == hal::Control::Rec);
+    r.setLearned({ctl::bindingOf(l, sp16::Control::Rec)});
+    CHECK(feed(r, {0xB0, 7, 127})[0].control == sp16::Control::Rec);
     CHECK(feed(r, {0xB1, 7, 50}).size() == 1); // channel 2: still the profile's (enc.3)
     CHECK_FALSE(ctl::learnable(msg({0x80, 36, 0}), l));
 }
@@ -209,7 +210,7 @@ TEST_CASE("ControllerHost: a CONTROLLER port is tapped and drives the logical co
     REQUIRE(midi.ports().port(0)->write(hit) == 3);
     waitFor(1);
     REQUIRE(events.size() == 1);
-    CHECK(events[0].control == hal::pad(1));
+    CHECK(events[0].control == sp16::pad(1));
     CHECK(events[0].kind == Kind::Press);
     CHECK(events[0].source == hal::kSourceMidi);
     CHECK(view().ports[0].lastVelocity == events[0].value);
@@ -237,7 +238,7 @@ TEST_CASE("ControllerHost: a CONTROLLER port is tapped and drives the logical co
     REQUIRE(midi.ports().port(0)->write(cc) == 3);
     waitFor(1);
     REQUIRE_FALSE(events.empty());
-    CHECK(events[0].control == hal::Control::Play);
+    CHECK(events[0].control == sp16::Control::Play);
 
     // The settings are preferences: a new host reads them back.
     REQUIRE(router.command({"controllers.setProfile", 0, 2}));
@@ -249,5 +250,5 @@ TEST_CASE("ControllerHost: a CONTROLLER port is tapped and drives the logical co
     CHECK(ports[0].response.threshold == 2);
     CHECK(ports[0].profile == "reference-sampler-midi-out");
     REQUIRE(ports[0].learned.size() == 1);
-    CHECK(ports[0].learned[0].control == hal::Control::Play);
+    CHECK(ports[0].learned[0].control == sp16::Control::Play);
 }

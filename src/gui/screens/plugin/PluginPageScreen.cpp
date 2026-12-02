@@ -13,6 +13,7 @@
 //     to them.
 //   - The six encoders: PluginKnobs (plugin.turn, through the plug-in's remote-controls pages).
 //   - No plug-in on the track: NO PLUGIN and SELECT PLUGIN; one that does not run: its name, why, SELECT PLUGIN.
+#include "boards/sp16/Controls.h"
 #include "gui/screens/plugin/PluginKnobs.h"
 #include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"
@@ -129,7 +130,7 @@ public:
         const auto* v = view();
         const bool live = v != nullptr && v->status == Status::Live;
         const bool shift = host_->state().shift;
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (! live)
                 host_->open("plugin.select");
@@ -139,7 +140,7 @@ public:
                 host_->command({"plugin.push", 0, 0, 0});
             return true;
         }
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (live)
                 host_->command({canvas(*v) ? "plugin.selector" : "plugin.page", e.value, 0, 0});

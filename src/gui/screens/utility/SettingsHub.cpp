@@ -9,6 +9,7 @@
 // page; tap a tile = open it. The focused tile is remembered per host, so BACK from a category lands on its tile.
 #include "gui/screens/utility/Categories.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
@@ -92,13 +93,13 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             const int step = host_->state().shift ? kColumns : 1;
             focus_ = std::clamp(focus_ + e.value * step, 0, kCount - 1);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             openFocused();
             return true;

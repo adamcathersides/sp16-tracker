@@ -1,5 +1,6 @@
 #include "surface/KeyChords.h"
 
+#include "boards/sp16/Controls.h"
 #include "surface/ShellPort.h"
 
 namespace surface
@@ -11,8 +12,8 @@ bool targets(const Chord& ch, hal::Control c) noexcept
     switch (ch.target)
     {
     case Target::Control: return ch.control == c;
-    case Target::AnyPad: return hal::isPad(c);
-    case Target::AnyKnob: return hal::isKnob(c);
+    case Target::AnyPad: return sp16::isPad(c);
+    case Target::AnyKnob: return sp16::isKnob(c);
     }
     return false;
 }

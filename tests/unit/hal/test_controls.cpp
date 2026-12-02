@@ -1,3 +1,5 @@
+#include "boards/sp16/Board.h"
+#include "boards/sp16/Controls.h"
 #include "hal/Controls.h"
 #include "hal/Platform.h" // every hal interface must compile on its own and together
 
@@ -6,14 +8,20 @@
 #include <set>
 #include <string>
 
-using namespace hal;
+using namespace sp16;
+using hal::BoardProfile;
+using hal::ControlEvent;
+using hal::ControlKind;
+using hal::LampKind;
+using hal::SystemClock;
+using hal::kindName;
 
 TEST_CASE("control names are unique and round-trip")
 {
     std::set<std::string_view> names;
     for (std::size_t i = 0; i < kControlCount; ++i)
     {
-        const auto c = static_cast<Control>(i);
+        const auto c = static_cast<hal::Control>(i);
         const auto name = nameOf(c);
         REQUIRE_FALSE(name.empty());
         REQUIRE(names.insert(name).second);
@@ -68,9 +76,10 @@ TEST_CASE("control table is consistent")
 TEST_CASE("board profile bits")
 {
     constexpr BoardProfile b {"t", "test", bit(OutputPort::Main) | bit(OutputPort::Phones), bit(InputPort::LineIn)};
-    STATIC_REQUIRE(b.has(OutputPort::Main));
-    STATIC_REQUIRE_FALSE(b.has(OutputPort::Out34));
-    STATIC_REQUIRE(b.has(InputPort::LineIn));
+    STATIC_REQUIRE(has(b, OutputPort::Main));
+    STATIC_REQUIRE_FALSE(has(b, OutputPort::Out34));
+    STATIC_REQUIRE(has(b, InputPort::LineIn));
+    STATIC_REQUIRE(b.hasOutput(static_cast<int>(OutputPort::Phones)));
 }
 
 TEST_CASE("system clock is monotonic and trusted on a host")

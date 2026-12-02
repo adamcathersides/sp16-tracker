@@ -16,6 +16,7 @@
 //     motion/Commands.md; the lanes come from the "motion" view (MotionView.h).
 #include "gui/screens/motion/MotionView.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -173,7 +174,7 @@ public:
             return false;
         refresh();
         const int zoom = zoomLane();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (zoom >= 0)
                 cursor_ = std::clamp(cursor_ + e.value, 0, length_ - 1);
@@ -181,7 +182,7 @@ public:
                 moveFocus(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (zoom >= 0)
                 togglePoint(zoom);

@@ -3,6 +3,7 @@
 // event on its way to the GUI. UI thread.
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Controls.h"
 
 namespace app
@@ -14,7 +15,7 @@ struct StripLive
 
     void observe(const hal::ControlEvent& e) noexcept
     {
-        if (e.control != hal::Control::Strip)
+        if (e.control != sp16::Control::Strip)
             return;
         using Kind = hal::ControlEvent::Kind;
         if (e.kind == Kind::Touch || e.kind == Kind::Value)

@@ -11,6 +11,7 @@
 // TRACK, INSERT ORDER (disabled while INSERT TRACK = MASTER), ACTIVE, PROCESSOR (EXTERNAL, the analog filter: opens
 // `mixer.afs`), DRIVE, HP CUTOFF (LP CUTOFF and RESONANCE are the analog board's own pots). FX MODE is
 // routing.fxMode; the bus effects' names come from the "mixer" view.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -139,7 +140,7 @@ public:
             return false;
         // The body holds the focus on the strips: the rotary walks them, turning back from strip 1 hands the focus to
         // the rail's last item (the shell, on false).
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             const int t = host_->state().selectedTrack + e.value;
             if (t < 1)
@@ -147,7 +148,7 @@ public:
             host_->selectTrack(std::min(t, kTracks));
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
             return true;
         if (touch::isTouch(e))
             return touchAt(e);

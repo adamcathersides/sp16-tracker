@@ -9,6 +9,7 @@
 //   - Knobs VOLUME · PAN · OUT ASSIGN | HEADPHONES · — · MASTER (UID-558). OUT ASSIGN walks the mode's list (UI-277).
 //     On a THRU track knob 5 binds THRU BYPASS (MIX-051).
 //   - While a step is held, columns 4–6 are disabled (UID-563).
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -93,7 +94,7 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             const int t = host_->state().selectedTrack + e.value;
             if (t < 1)
@@ -101,7 +102,7 @@ public:
             host_->selectTrack(std::min(t, kTracks));
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
             return true; // no second level on a strip: a push never leaves the screen
         if (touch::isTouch(e))
             return touchAt(e);

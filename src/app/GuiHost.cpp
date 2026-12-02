@@ -4,6 +4,7 @@
 #include "app/PowerHost.h"
 #include "app/SurfaceHost.h"
 #include "app/UiSync.h"
+#include "boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
 #include "app/views/Areas.h"
 #include "base/Log.h"
@@ -134,7 +135,7 @@ bool GuiHost::admit(const hal::ControlEvent& e, double nowMs)
     {
         if (e.control == swallowControl_)
         {
-            swallowControl_ = hal::Control::Count;
+            swallowControl_ = hal::kNoControl;
             return false; // the release of the press that woke the screen
         }
         return true;
@@ -161,7 +162,7 @@ void GuiHost::touch(const hal::TouchEvent& t, double nowMs)
 {
     hal::ControlEvent e;
     e.kind = hal::ControlEvent::Kind::Touch;
-    e.control = hal::Control::Screen;
+    e.control = sp16::Control::Screen;
     e.value = t.kind == hal::TouchEvent::Kind::Down ? gui::touch::kDown
               : t.kind == hal::TouchEvent::Kind::Move ? gui::touch::kDrag
                                                       : gui::touch::kUp;

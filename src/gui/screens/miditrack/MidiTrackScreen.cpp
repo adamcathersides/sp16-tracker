@@ -13,6 +13,7 @@
 //     over the card's number parameter, e.g. `midi.cc1.p3.cc`; miditrack/Commands.md); SHIFT + turn on a column steps that card's CC
 //     number.
 // The popups SELECT CH, BANK SELECT and PROG CHANGE that TRACK MENU's MIDI cards open belong to the popup stack.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -111,13 +112,13 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             (void) model();
             window_ = std::clamp(window_ + e.value, 0, 8); // the shown octaves (‹ ›)
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
             return true;
         if (! touch::isTouch(e) || e.value != touch::kDown)
             return false;
@@ -187,12 +188,12 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             focus_ = std::clamp(focus_ + e.value, 0, kCards - 1);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (host_->state().shift)
                 ccList(focus_);

@@ -3,6 +3,7 @@
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
 #include "base/Log.h"
+#include "boards/sp16/Controls.h"
 
 #include <algorithm>
 #include <charconv>
@@ -67,7 +68,7 @@ void ControllerHost::load()
         const auto f = split(line, kSep);
         if (f.size() < 5)
             continue;
-        const auto c = hal::controlFromName(f[4]);
+        const auto c = sp16::controlFromName(f[4]);
         if (! c)
             continue;
         controllers::Learned l {static_cast<controllers::Source>(std::clamp(number(f[1], 0), 0, 4)), number(f[2], 0),
@@ -92,7 +93,7 @@ void ControllerHost::save()
         for (const auto& b : s.learned)
             learned.push_back(name + kSep + std::to_string(static_cast<int>(b.source)) + kSep +
                               std::to_string(b.number) + kSep + std::to_string(b.channel) + kSep +
-                              std::string(hal::nameOf(b.control)));
+                              std::string(sp16::nameOf(b.control)));
     }
     settings_.setList(kPortsPref, ports);
     settings_.setList(kLearnedPref, learned);
@@ -232,7 +233,7 @@ std::string ControllerHost::learnedText() const
 
 bool ControllerHost::assignLearned(hal::Control c)
 {
-    if (learn_ != Learn::Captured || c >= hal::Control::Count)
+    if (learn_ != Learn::Captured || ! sp16::isControl(c))
         return false;
     auto& list = saved(learnPort_).learned;
     const auto b = controllers::bindingOf(learned_, c);
@@ -242,7 +243,7 @@ bool ControllerHost::assignLearned(hal::Control c)
     });
     list.push_back(b);
     APP_LOG_INFO("controllers", "%s: %s = %.*s", learnPort_.c_str(), controllers::describe(learned_).c_str(),
-                 static_cast<int>(hal::nameOf(c).size()), hal::nameOf(c).data());
+                 static_cast<int>(sp16::nameOf(c).size()), sp16::nameOf(c).data());
     save();
     learn_ = Learn::Waiting; // keeps learning
     return true;

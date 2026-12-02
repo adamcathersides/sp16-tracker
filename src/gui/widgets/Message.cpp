@@ -1,5 +1,6 @@
 #include "gui/widgets/Message.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/theme/Draw.h"
 
@@ -60,17 +61,17 @@ void Message::press(int button)
 bool Message::handle(const hal::ControlEvent& e, UiContext& ctx)
 {
     const int n = static_cast<int>(req_.buttons.size());
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         focus_ = std::clamp(focus_ + (e.value > 0 ? 1 : -1), 0, n - 1);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         press(focus_);
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         press(req_.cancelButton);
         return true;

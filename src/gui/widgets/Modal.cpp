@@ -1,5 +1,6 @@
 #include "gui/widgets/Modal.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/theme/Draw.h"
 
@@ -40,7 +41,7 @@ bool Modal::handle(const hal::ControlEvent& e, UiContext& ctx)
 {
     if (body_ && body_->handle(e, ctx))
         return true;
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         cancel();
         return true;
@@ -53,6 +54,6 @@ bool Modal::handle(const hal::ControlEvent& e, UiContext& ctx)
             cancel(); // ✕
         return true;  // click outside a modal: ignored
     }
-    return e.control == hal::Control::Selector || e.control == hal::Control::SelectorPush;
+    return e.control == sp16::Control::Selector || e.control == sp16::Control::SelectorPush;
 }
 } // namespace gui

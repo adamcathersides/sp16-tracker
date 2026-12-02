@@ -1,5 +1,6 @@
 #include "app/Loop.h"
 #include "base/os/Time.h"
+#include "boards/sp16/Controls.h"
 #include "platform/headless/HeadlessPlatform.h"
 #include "platform/shared/display/MemorySurface.h"
 
@@ -21,8 +22,8 @@ TEST_CASE("the headless platform boots the UI loop on a virtual clock")
     REQUIRE(p.storage().paths().data == std::string(APP_ARTIFACT_DIR) + "/headless-root/data");
 
     REQUIRE(p.panel()->start(nullptr).ok());
-    p.scriptedPanel().tap(hal::Control::Play);
-    p.scriptedPanel().tap(hal::knob(3), 1);
+    p.scriptedPanel().tap(sp16::Control::Play);
+    p.scriptedPanel().tap(sp16::knob(3), 1);
 
     const auto wallStart = base::os::monotonicNs();
     app::Loop loop(p, {2.0, 60.0}, nullptr);

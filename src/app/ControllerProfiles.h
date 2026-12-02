@@ -16,6 +16,7 @@
 // key, MMC transport, user profile files. Message thread.
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "core/Limits.h"
 #include "hal/Controls.h"
 #include "midi/PortManager.h"
@@ -43,7 +44,7 @@ struct Binding
     int number = 0;  // note / CC number; Realtime: the status byte (0xFA start, 0xFB continue, 0xFC stop)
     int count = 1;   // consecutive numbers bound to consecutive controls (pads, encoders)
     int channel = 0; // 1–16, 0 = the profile's (and its 0 = any)
-    hal::Control control = hal::Control::Count;
+    hal::Control control = hal::kNoControl;
     Encoding encoding = Encoding::Absolute;
     int scale = 1; // detents per relative step
 };
@@ -99,8 +100,8 @@ private:
     std::array<std::uint8_t, 128> velocity_ = velocityTable({});
     std::array<std::int8_t, core::kPads> trim_ {};
     std::array<bool, core::kPads> padDown_ {};
-    std::array<int, hal::kControlCount> last_ {}; // absolute sources: the last value (+1, 0 = none yet)
-    std::array<int, hal::kControlCount> level_ {}; // relative sources on Absolute controls: the accumulated value
+    std::array<int, sp16::kControlCount> last_ {}; // absolute sources: the last value (+1, 0 = none yet)
+    std::array<int, sp16::kControlCount> level_ {}; // relative sources on Absolute controls: the accumulated value
     int stripPosition_ = 64;
     bool stripContactCc_ = false, stripTouched_ = false;
     int lastVelocity_ = 0;

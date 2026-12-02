@@ -6,6 +6,7 @@
 // cover it.
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/utility/UtilityView.h"
 #include "gui/core/Touch.h"
@@ -74,31 +75,31 @@ void send(snapshot::ShellFixture& fx, Kind kind, hal::Control c, int value = 0)
 }
 void turn(snapshot::ShellFixture& fx, int detents)
 {
-    send(fx, Kind::Turn, hal::Control::Selector, detents);
+    send(fx, Kind::Turn, sp16::Control::Selector, detents);
 }
 void push(snapshot::ShellFixture& fx)
 {
-    send(fx, Kind::Press, hal::Control::SelectorPush);
-    send(fx, Kind::Release, hal::Control::SelectorPush);
+    send(fx, Kind::Press, sp16::Control::SelectorPush);
+    send(fx, Kind::Release, sp16::Control::SelectorPush);
 }
 void back(snapshot::ShellFixture& fx)
 {
-    send(fx, Kind::Press, hal::Control::Back);
-    send(fx, Kind::Release, hal::Control::Back);
+    send(fx, Kind::Press, sp16::Control::Back);
+    send(fx, Kind::Release, sp16::Control::Back);
 }
 } // namespace
 
 void shiftTurn(snapshot::ShellFixture& fx, int detents)
 {
-    send(fx, Kind::Press, hal::Control::Shift);
+    send(fx, Kind::Press, sp16::Control::Shift);
     turn(fx, detents);
-    send(fx, Kind::Release, hal::Control::Shift);
+    send(fx, Kind::Release, sp16::Control::Shift);
 }
 void tap(snapshot::ShellFixture& fx, float canvasX, float canvasY)
 {
     hal::ControlEvent e;
     e.kind = Kind::Touch;
-    e.control = hal::Control::Screen;
+    e.control = sp16::Control::Screen;
     e.x = static_cast<std::int16_t>(canvasX / gui::touch::kToCanvas);
     e.y = static_cast<std::int16_t>(canvasY / gui::touch::kToCanvas);
     e.value = gui::touch::kDown;

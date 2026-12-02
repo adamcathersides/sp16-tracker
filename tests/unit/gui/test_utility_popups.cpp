@@ -2,6 +2,7 @@
 // subject from the views and answers with the app's command (SELECT PARAMETER → ribbon.assignItem / deleteItem,
 // DELETE, CHANNEL MAPPING RESET, REMOVE LOCATION, PROFILE, LOGICAL CONTROL); without its subject it opens a plain
 // "Not available" message instead of an empty list.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Shell.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/controllers/ControllersView.h"
@@ -59,8 +60,8 @@ struct Rig
     ~Rig() { shell.reset(); }
     void push()
     {
-        shell->dispatch({hal::ControlEvent::Kind::Press, hal::Control::SelectorPush}, now += 50);
-        shell->dispatch({hal::ControlEvent::Kind::Release, hal::Control::SelectorPush}, now += 50);
+        shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::SelectorPush}, now += 50);
+        shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::SelectorPush}, now += 50);
     }
 };
 } // namespace

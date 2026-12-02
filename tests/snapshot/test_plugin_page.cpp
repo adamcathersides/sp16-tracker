@@ -8,6 +8,7 @@
 // and REPLACE PRESET.
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"
@@ -183,7 +184,7 @@ struct PageFixture
     void touch(float x, float y, std::int16_t phase)
     {
         hal::ControlEvent e;
-        e.control = hal::Control::Screen;
+        e.control = sp16::Control::Screen;
         e.kind = Kind::Touch;
         e.value = phase;
         e.x = static_cast<std::int16_t>(x / gui::touch::kToCanvas);
@@ -249,24 +250,24 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     CHECK(fx.column(2).stepped);
     CHECK(fx.column(3).spec == nullptr);
     CHECK(fx.shell->strip().model().tab == "Main");
-    fx.send(hal::Control::Knob1, Kind::Turn, 2);
+    fx.send(sp16::Control::Knob1, Kind::Turn, 2);
     CHECK(fx.sentLast("plugin.turn 0 2 0"));
-    fx.send(hal::Control::Knob5, Kind::Turn, -1);
+    fx.send(sp16::Control::Knob5, Kind::Turn, -1);
     CHECK(fx.sentLast("plugin.turn 4 -1 0"));
     // SHIFT: encoders 1–2 show and turn slots 7–8; the others turn finely.
-    fx.send(hal::Control::Shift, Kind::Press);
+    fx.send(sp16::Control::Shift, Kind::Press);
     CHECK(fx.column(0).spec->label == "Width");
     CHECK(fx.column(1).valueText == "+1");
     CHECK_FALSE(fx.column(0).fine);
     CHECK(fx.column(2).fine);
     CHECK(fx.drew("Width")); // the cards follow
-    fx.send(hal::Control::Knob1, Kind::Turn, 1);
+    fx.send(sp16::Control::Knob1, Kind::Turn, 1);
     CHECK(fx.sentLast("plugin.turn 0 1 1"));
-    fx.send(hal::Control::Shift, Kind::Release);
+    fx.send(sp16::Control::Shift, Kind::Release);
     CHECK(fx.column(0).spec->label == "Cutoff");
 
     // The rotary and ‹ › step the page; a new page renames the strip.
-    fx.send(hal::Control::Selector, Kind::Turn, 1);
+    fx.send(sp16::Control::Selector, Kind::Turn, 1);
     CHECK(fx.sentLast("plugin.page 1 0 0"));
     fx.tap(702, 196); // ›
     CHECK(fx.sentLast("plugin.page 1 0 0"));
@@ -302,7 +303,7 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     CHECK(fx.value("plugin.bypass") == 0.0f);
     fx.tap(1004, 196);
     REQUIRE(fx.list() != nullptr);
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     CHECK(fx.shell->popupDepth() == 0);
 
     // A touch on a card turns its parameter by dragging (8 lpx a detent).
@@ -312,7 +313,7 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     fx.touch(128, 336, gui::touch::kUp);
 
     // Leaving closes the canvas.
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     CHECK(fx.shell->current().id != "track.plugin");
     CHECK(fx.sentLast("plugin.screen 0 0 0"));
 }
@@ -348,12 +349,12 @@ TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the p
     CHECK(fx.sentLast("plugin.touch 1 120 60"));
     fx.touch(16 + 120 * 1.6f, 700, gui::touch::kUp); // released over the strip: clamped to the canvas
     CHECK(fx.sentLast("plugin.touch 2 120 284"));
-    fx.send(hal::Control::Selector, Kind::Turn, 2);
+    fx.send(sp16::Control::Selector, Kind::Turn, 2);
     CHECK(fx.sentLast("plugin.selector 2 0 0"));
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     CHECK(fx.sentLast("plugin.push 0 0 0"));
     // The encoders stay the plug-in's parameters.
-    fx.send(hal::Control::Knob2, Kind::Turn, 1);
+    fx.send(sp16::Control::Knob2, Kind::Turn, 1);
     CHECK(fx.sentLast("plugin.turn 1 1 0"));
 
     // A new picture redraws the page.
@@ -363,35 +364,35 @@ TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the p
     CHECK(fx.shell->dirty(fx.now + 1));
 
     // SHIFT + push: SELECT PLUGIN, PRESETS and BYPASS.
-    fx.send(hal::Control::Shift, Kind::Press);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
-    fx.send(hal::Control::Shift, Kind::Release);
+    fx.send(sp16::Control::Shift, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Shift, Kind::Release);
     REQUIRE(fx.list() != nullptr);
     CHECK(fx.drew("SELECT PLUGIN"));
     CHECK(fx.drew("PRESETS"));
     CHECK(fx.drew("BYPASS: OFF"));
-    fx.send(hal::Control::Selector, Kind::Turn, 1);
-    fx.send(hal::Control::SelectorPush, Kind::Press); // PRESETS: the plug-in's presets
+    fx.send(sp16::Control::Selector, Kind::Turn, 1);
+    fx.send(sp16::Control::SelectorPush, Kind::Press); // PRESETS: the plug-in's presets
     REQUIRE(fx.browser() != nullptr);
     fx.settle();
     CHECK(fx.drew("SAVE AS\xE2\x80\xA6"));
     CHECK(fx.drew("Soft Pad"));
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     REQUIRE(fx.shell->popupDepth() == 0);
-    fx.send(hal::Control::Shift, Kind::Press);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
-    fx.send(hal::Control::Shift, Kind::Release);
-    fx.send(hal::Control::Selector, Kind::Turn, 2);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Shift, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Shift, Kind::Release);
+    fx.send(sp16::Control::Selector, Kind::Turn, 2);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     CHECK(fx.value("plugin.bypass") == 1.0f);
     CHECK(fx.shell->popupDepth() == 0);
     CHECK(fx.drew("BYPASSED"));
-    fx.send(hal::Control::Shift, Kind::Press);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
-    fx.send(hal::Control::Shift, Kind::Release);
+    fx.send(sp16::Control::Shift, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Shift, Kind::Release);
     REQUIRE(fx.list() != nullptr);
     CHECK(fx.drew("BYPASS: ON"));
-    fx.send(hal::Control::SelectorPush, Kind::Press); // SELECT PLUGIN: the list of plug-ins
+    fx.send(sp16::Control::SelectorPush, Kind::Press); // SELECT PLUGIN: the list of plug-ins
     REQUIRE(fx.list() != nullptr);
     CHECK(fx.drew("Bass Station \xC2\xB7 Acme"));
 }
@@ -406,11 +407,11 @@ TEST_CASE("plugin page: no plug-in on the track: NO PLUGIN and SELECT PLUGIN; on
     CHECK(fx.drew("NO PLUGIN"));
     CHECK(fx.drew("SELECT PLUGIN"));
     CHECK(fx.column(0).spec == nullptr); // no parameters on the encoders
-    fx.send(hal::Control::Knob1, Kind::Turn, 1);
+    fx.send(sp16::Control::Knob1, Kind::Turn, 1);
     CHECK(std::none_of(fx.sent.begin(), fx.sent.end(), [](const auto& s) { return s.rfind("plugin.turn", 0) == 0; }));
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     REQUIRE(fx.list() != nullptr);
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
 
     fx.page.status = PluginPageView::Status::Missing;
     fx.page.error = "NOT INSTALLED";
@@ -445,7 +446,7 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     fx.settle();
     CHECK(fx.drew("SAVE AS\xE2\x80\xA6"));
     CHECK(fx.drew("My Bass"));
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     REQUIRE(fx.shell->popupDepth() == 0);
     REQUIRE(fx.shell->current().id == "track.menu");
 
@@ -456,17 +457,17 @@ TEST_CASE("track menu: OPEN UI and the PLUGIN card open the plug-in page; the ca
     REQUIRE(fx.column(0).spec != nullptr);
     CHECK(fx.column(0).spec->label == "Cutoff");
     CHECK(fx.shell->strip().model().tab == "Main");
-    fx.send(hal::Control::Knob6, Kind::Turn, 3);
+    fx.send(sp16::Control::Knob6, Kind::Turn, 3);
     CHECK(fx.sentLast("plugin.turn 5 3 0"));
     fx.tap(card.x + card.w / 2, card.y + card.h / 2);
     CHECK(fx.shell->current().id == "track.plugin");
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     REQUIRE(fx.shell->current().id == "track.menu");
 
     // OPEN UI (the fourth header action).
     fx.tap(1088 + 80, 168 + 36);
     CHECK(fx.shell->current().id == "track.plugin");
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     REQUIRE(fx.shell->current().id == "track.menu");
 
     // BYPASS mode: a tap on the PLUGIN card bypasses the plug-in.
@@ -506,8 +507,8 @@ TEST_CASE("track menu: SELECT PLUGIN opened while the scan runs lists the plug-i
     fx.settle();
     CHECK_FALSE(fx.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
     CHECK(fx.drew("Bass Station \xC2\xB7 Acme"));
-    fx.send(hal::Control::Selector, Kind::Turn, 1);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Selector, Kind::Turn, 1);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     CHECK(fx.sentLast("plugin.select 0 0 0"));
 }
 
@@ -532,14 +533,14 @@ TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads;
     }
     CHECK(b->selectedItem() == 2);           // the current preset (My Bass, Init, Soft Pad)
     CHECK_FALSE(b->enabled(Action::Rename)); // a factory preset
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     REQUIRE(fx.presets.calls.size() == 1);
     CHECK(fx.presets.calls.back() == "load 2 41");
     CHECK(fx.shell->popupDepth() == 1); // the browser stays: audition
 
     // A preset that does not load says why.
-    fx.send(hal::Control::Selector, Kind::Turn, -1);
-    fx.send(hal::Control::SelectorPush, Kind::Press);
+    fx.send(sp16::Control::Selector, Kind::Turn, -1);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
     CHECK(fx.presets.calls.back() == "load 1 42");
     CHECK(fx.drew("The plug-in could not load the preset"));
 
@@ -574,7 +575,7 @@ TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads;
         CHECK(confirm->focusedButton() == 0);
         if (replace == 0)
         {
-            fx.send(hal::Control::SelectorPush, Kind::Press); // CANCEL
+            fx.send(sp16::Control::SelectorPush, Kind::Press); // CANCEL
             CHECK(fx.presets.calls.back().rfind("save My Bass ", 0) == 0);
         }
         else
@@ -610,7 +611,7 @@ TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads;
     CHECK(fx.drew("DELETE PRESET"));
     sure->press(1);
     CHECK(fx.presets.calls.back().rfind("remove 0 ", 0) == 0);
-    fx.send(hal::Control::Back, Kind::Press);
+    fx.send(sp16::Control::Back, Kind::Press);
     CHECK(fx.shell->popupDepth() == 0);
 
     // The card's \xE2\x80\xBA steps to the next preset.

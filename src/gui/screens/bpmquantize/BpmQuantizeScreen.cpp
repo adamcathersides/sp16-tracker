@@ -19,6 +19,7 @@
 // Values: project.tempo and project.swing (0–75 %, as the stock screen shows it); the record quantise grid and the metronome come from the view "bpmQuantize" and change by commands
 // (BpmQuantizeView.h, Commands.md). The panel writes the context bar's BPM / QUANTIZE texts (UiState) until the
 // transport feeds them.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
@@ -145,12 +146,12 @@ public:
             return false;
         auto& state = host_->state();
         const bool external = ! state.syncBadge.empty();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             turn(e.value, external);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (state.shift) // SHIFT + push toggles the metronome (its LED toggle is touch-only)
                 toggleMetronome();
@@ -158,14 +159,14 @@ public:
                 focus_ = (focus_ + 1) % 3; // BPM → SWING → QUANTIZE → BPM
             return true;
         }
-        if (e.control == hal::Control::ExtTap && e.kind == Kind::Press && tapEnabled(view(), external))
+        if (e.control == sp16::Control::ExtTap && e.kind == Kind::Press && tapEnabled(view(), external))
         {
             tap(ctx.nowMs);
             return true;
         }
-        if ((e.control == hal::Control::ExtNudgeDown || e.control == hal::Control::ExtNudgeUp) && ! external)
+        if ((e.control == sp16::Control::ExtNudgeDown || e.control == sp16::Control::ExtNudgeUp) && ! external)
         {
-            const int dir = e.control == hal::Control::ExtNudgeUp ? 1 : -1;
+            const int dir = e.control == sp16::Control::ExtNudgeUp ? 1 : -1;
             setNudge(e.kind == Kind::Press ? dir : 0);
             return true;
         }

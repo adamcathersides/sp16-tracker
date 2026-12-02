@@ -1,6 +1,7 @@
 #include "platform/headless/HeadlessPlatform.h"
 
 #include "base/os/Paths.h"
+#include "boards/sp16/Board.h"
 #include "hal/App.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/audio/SoftwareDevices.h"
@@ -12,9 +13,9 @@ namespace
 {
 constexpr hal::BoardProfile kBoard {
     "headless", "Headless",
-    hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Out34) | hal::bit(hal::OutputPort::Out56) |
-        hal::bit(hal::OutputPort::Out78) | hal::bit(hal::OutputPort::Phones),
-    hal::bit(hal::InputPort::LineIn), false};
+    sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Out34) | sp16::bit(sp16::OutputPort::Out56) |
+        sp16::bit(sp16::OutputPort::Out78) | sp16::bit(sp16::OutputPort::Phones),
+    sp16::bit(sp16::InputPort::LineIn), false};
 } // namespace
 
 std::vector<hal::AudioDeviceInfo> HeadlessAudioSystem::list() { return shared::softwareDevices(); }

@@ -7,6 +7,7 @@
 #include "app/StripLive.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "boards/sp16/Controls.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/controllers/ControllersView.h"
@@ -84,13 +85,13 @@ TEST_CASE("SystemArea: TOUCH STRIP SETTING assigns and deletes the USER places")
     CHECK_FALSE(f.strip().contact);
     app::StripLive live;
     f.context.strip = &live;
-    live.observe({hal::ControlEvent::Kind::Touch, hal::Control::Strip, 90});
+    live.observe({hal::ControlEvent::Kind::Touch, sp16::Control::Strip, 90});
     CHECK(f.strip().contact);
     CHECK(f.strip().position == 90);
-    live.observe({hal::ControlEvent::Kind::Value, hal::Control::Strip, 200});
+    live.observe({hal::ControlEvent::Kind::Value, sp16::Control::Strip, 200});
     CHECK(f.strip().position == 127);
-    live.observe({hal::ControlEvent::Kind::Press, hal::Control::Play});
-    live.observe({hal::ControlEvent::Kind::Release, hal::Control::Strip, 127});
+    live.observe({hal::ControlEvent::Kind::Press, sp16::Control::Play});
+    live.observe({hal::ControlEvent::Kind::Release, sp16::Control::Strip, 127});
     CHECK_FALSE(f.strip().contact);
 }
 
@@ -138,25 +139,25 @@ class FakeKeys final : public hal::KeyBindings
 public:
     std::vector<Row> rows() const override
     {
-        return {{hal::pad(1), padKey, padKey != "Z"}, {hal::Control::Play, "SPACE", false}};
+        return {{sp16::pad(1), padKey, padKey != "Z"}, {sp16::Control::Play, "SPACE", false}};
     }
     bool capture(hal::Control c) override
     {
         capturing_ = c;
         return true;
     }
-    void cancelCapture() override { capturing_ = hal::Control::Count; }
+    void cancelCapture() override { capturing_ = hal::kNoControl; }
     hal::Control capturing() const override { return capturing_; }
     void reset(hal::Control c) override
     {
-        if (c == hal::pad(1))
+        if (c == sp16::pad(1))
             padKey = "Z";
     }
     std::string save() const override { return {}; }
     void restore(std::string_view) override {}
     std::uint64_t revision() const noexcept override { return 0; }
     std::string padKey = "K";
-    hal::Control capturing_ = hal::Control::Count;
+    hal::Control capturing_ = hal::kNoControl;
 };
 } // namespace
 

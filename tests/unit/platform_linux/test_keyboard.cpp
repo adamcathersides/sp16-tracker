@@ -1,5 +1,6 @@
 // Keyboard input of the Linux desktop: X keysyms → KeyMap codes, the UI-120 map, the strip wheel. Ported from v1
 // tests/unit/platform/test_linux_input.
+#include "boards/sp16/Controls.h"
 #include "platform/linux/input/KeyMap.h"
 #include "platform/linux/input/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
@@ -57,8 +58,8 @@ TEST_CASE("x keysyms map to the KeyMap codes")
     map.key(keyCodeForKeysym(XK_a), 0, true, false, 0, out);
     map.key(keyCodeForKeysym(XK_space), 0, true, false, 0, out);
     REQUIRE(out.size() == 2);
-    CHECK(out[0].control == hal::pad(5));
-    CHECK(out[1].control == hal::Control::Play);
+    CHECK(out[0].control == sp16::pad(5));
+    CHECK(out[1].control == sp16::Control::Play);
 }
 
 TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
@@ -66,7 +67,7 @@ TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
     KeyMap map;
     std::vector<hal::ControlEvent> out;
     REQUIRE(map.key('z', 0, true, false, 10, out));
-    REQUIRE(out.back().control == hal::pad(1));
+    REQUIRE(out.back().control == sp16::pad(1));
     REQUIRE(out.back().value == 100);
     REQUIRE(out.back().timeNs == 10);
     REQUIRE(map.key('z', 0, true, true, 11, out)); // auto-repeat: ignored for pads
@@ -77,15 +78,15 @@ TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
     out.clear();
     map.key('k', 0, true, false, 0, out); // ext.accent held → pads at 127
     map.key('x', 0, true, false, 0, out);
-    REQUIRE(out.back().control == hal::pad(2));
+    REQUIRE(out.back().control == sp16::pad(2));
     REQUIRE(out.back().value == 127);
 
     out.clear();
     map.key(kKeyRight, 0, true, false, 0, out); // focus column 2
     map.key(kKeyUp, kModAlt, true, false, 0, out); // fine: wrapped in Shift
     REQUIRE(out.size() == 3);
-    REQUIRE(out[0].control == hal::Control::Shift);
-    REQUIRE(out[1].control == hal::knob(2));
+    REQUIRE(out[0].control == sp16::Control::Shift);
+    REQUIRE(out[1].control == sp16::knob(2));
     REQUIRE(out[1].value == 1);
     REQUIRE(out[2].kind == Kind::Release);
 
@@ -97,11 +98,11 @@ TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
 
     out.clear();
     REQUIRE(map.key('z', kModCmd, true, false, 0, out));
-    REQUIRE(out.back().control == hal::Control::ExtUndo);
+    REQUIRE(out.back().control == sp16::Control::ExtUndo);
     map.setTextMode(true);
     REQUIRE_FALSE(map.key('a', 0, true, false, 0, out));
     REQUIRE(map.key(kKeyEscape, 0, true, false, 0, out));
-    REQUIRE(out.back().control == hal::Control::Back);
+    REQUIRE(out.back().control == sp16::Control::Back);
 }
 
 namespace
@@ -111,7 +112,7 @@ struct SwapPlay final : KeyResolver
     bool offer(int, unsigned) override { return false; }
     hal::Control resolve(int code, unsigned, hal::Control fallback) override
     {
-        return code == ' ' ? hal::Control::Stop : fallback;
+        return code == ' ' ? sp16::Control::Stop : fallback;
     }
 };
 } // namespace
@@ -123,7 +124,7 @@ TEST_CASE("key map: a resolver remaps keys")
     map.setResolver(&remap);
     std::vector<hal::ControlEvent> out;
     map.key(' ', 0, true, false, 0, out);
-    REQUIRE(out.back().control == hal::Control::Stop);
+    REQUIRE(out.back().control == sp16::Control::Stop);
 }
 
 TEST_CASE("strip wheel: touch, move, lift")

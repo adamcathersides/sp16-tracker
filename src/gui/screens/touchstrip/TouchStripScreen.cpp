@@ -14,6 +14,7 @@
 //     inverted strip).
 #include "gui/screens/touchstrip/TouchStripView.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -133,7 +134,7 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (ctx.focus.focused >= 0)
                 return false; // the rail holds the focus (DELETE): the shell moves it
@@ -143,7 +144,7 @@ public:
             bind();
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             openSelect();
             return true;

@@ -13,6 +13,7 @@
 //            These are the screen's own columns (v1's UI-only slice.* view values), not parameters.
 // v2: the slices come from the "slices" view, the edits are UiCommands (setslice/Commands.md) — the domain applies
 // them as one undo step each, with the zero-crossing snap of coarse moves (SLC-006).
+#include "boards/sp16/Controls.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/setslice/SliceView.h"
 
@@ -102,7 +103,7 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             zoom(e.value, host_->state().shift);
             return true;

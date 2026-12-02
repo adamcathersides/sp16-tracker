@@ -2,6 +2,7 @@
 // rail (ANALOG FILTER, the FX SETTING card, OUTPUT SETTING) and the MIXER strip, opened from HOME.
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Touch.h"
 #include "gui/screens/mixer/GainDb.h"
 #include "gui/widgets/ChannelStrip.h"
@@ -27,7 +28,7 @@ float dragVolume(snapshot::ShellFixture& fx, int t, float x, float y0, float y1)
 {
     hal::ControlEvent e;
     e.kind = hal::ControlEvent::Kind::Touch;
-    e.control = hal::Control::Screen;
+    e.control = sp16::Control::Screen;
     const auto at = [&e](float cx, float cy) {
         e.x = static_cast<std::int16_t>(std::lround(cx / gui::touch::kToCanvas));
         e.y = static_cast<std::int16_t>(std::lround(cy / gui::touch::kToCanvas));
@@ -78,7 +79,7 @@ TEST_CASE("snapshot.mixer: a tap on FX SETTING › TYPE opens the MASTER/SEND FX
         fx.settle();
         hal::ControlEvent e;
         e.kind = hal::ControlEvent::Kind::Touch;
-        e.control = hal::Control::Screen;
+        e.control = sp16::Control::Screen;
         e.x = static_cast<std::int16_t>(std::lround(80 / gui::touch::kToCanvas));
         e.y = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
         e.value = gui::touch::kDown;

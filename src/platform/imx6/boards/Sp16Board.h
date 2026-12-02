@@ -11,6 +11,7 @@
 //   hw:ak4452audio,1  AUD6 the analog filter's send (playback) and return (capture): never snd_pcm_link'ed.
 #pragma once
 
+#include "boards/sp16/Board.h"
 #include "hal/Board.h"
 
 #include <array>
@@ -20,12 +21,11 @@ namespace platform::imx6::boards
 inline constexpr hal::BoardProfile kSp16 {
     "sp16",
     "TORAIZ SP-16",
-    hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Out34) | hal::bit(hal::OutputPort::Out56) |
-        hal::bit(hal::OutputPort::Out78) | hal::bit(hal::OutputPort::Phones) | hal::bit(hal::OutputPort::FilterSend),
-    hal::bit(hal::InputPort::LineIn) | hal::bit(hal::InputPort::FilterReturn),
+    sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Out34) | sp16::bit(sp16::OutputPort::Out56) |
+        sp16::bit(sp16::OutputPort::Out78) | sp16::bit(sp16::OutputPort::Phones) |
+        sp16::bit(sp16::OutputPort::FilterSend),
+    sp16::bit(sp16::InputPort::LineIn) | sp16::bit(sp16::InputPort::FilterReturn),
     true,
-    800,
-    480,
 };
 
 inline constexpr const char* kMainPcm = "hw:ak4458audio,0";
@@ -36,12 +36,12 @@ inline constexpr int kMainPcmChannels = 16;
 // A logical stereo port on the main TDM PCM.
 struct TdmSlot
 {
-    hal::OutputPort port;
+    sp16::OutputPort port;
     int left, right; // channels of the 16; −1 = not on this PCM
 };
 using TdmMap = std::array<TdmSlot, 4>;
-inline constexpr TdmMap kTdmMap {{{hal::OutputPort::Main, 12, 14},
-                                  {hal::OutputPort::Out34, 8, 10},
-                                  {hal::OutputPort::Out56, 4, 6},
-                                  {hal::OutputPort::Out78, 0, 2}}};
+inline constexpr TdmMap kTdmMap {{{sp16::OutputPort::Main, 12, 14},
+                                  {sp16::OutputPort::Out34, 8, 10},
+                                  {sp16::OutputPort::Out56, 4, 6},
+                                  {sp16::OutputPort::Out78, 0, 2}}};
 } // namespace platform::imx6::boards

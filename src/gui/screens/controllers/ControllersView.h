@@ -3,6 +3,7 @@
 // MIDI input port known / no key binding (CONTROLLERS: "0 connected", "No MIDI input ports").
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "core/Limits.h"
 
 #include <array>
@@ -56,7 +57,7 @@ struct KeyboardMapView
 {
     struct Row
     {
-        std::string_view control; // the logical control's name (hal::nameOf: "pad.1")
+        std::string_view control; // the logical control's name (sp16::nameOf: "pad.1")
         std::string key;          // its key ("Z", "F1", "⌘C", "—")
     };
     std::vector<Row> rows; // one per logical control with a key, the default bindings' order (UI-120)

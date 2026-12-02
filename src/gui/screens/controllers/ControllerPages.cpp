@@ -14,6 +14,7 @@
 // the controller layer and the two lists (PROFILE, LOGICAL CONTROL) are the popup layer's (Commands.md).
 #include "gui/screens/controllers/ControllersView.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
@@ -94,7 +95,7 @@ public:
     bool handle(const hal::ControlEvent& e, UiContext& ctx) override
     {
         refresh(ctx.nowMs);
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (editing_ && focus_ >= 0)
                 step(rows_[static_cast<std::size_t>(focus_)], e.value);
@@ -102,12 +103,12 @@ public:
                 move(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             push(host_ != nullptr && host_->state().shift); // SHIFT is the shell's (UiState)
             return true;
         }
-        if (e.control == hal::Control::ExtClear && e.kind == Kind::Press && focus_ >= 0)
+        if (e.control == sp16::Control::ExtClear && e.kind == Kind::Press && focus_ >= 0)
         {
             push(true);
             return true;

@@ -1,5 +1,6 @@
 #include "gui/widgets/Progress.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Timing.h"
 #include "gui/theme/Draw.h"
@@ -46,7 +47,7 @@ void Progress::cancel()
 
 bool Progress::handle(const hal::ControlEvent& e, UiContext&)
 {
-    if ((e.control == hal::Control::SelectorPush || e.control == hal::Control::Back) && e.kind == Kind::Press)
+    if ((e.control == sp16::Control::SelectorPush || e.control == sp16::Control::Back) && e.kind == Kind::Press)
     {
         cancel();
         return true;
@@ -59,7 +60,7 @@ bool Progress::handle(const hal::ControlEvent& e, UiContext&)
             cancel();
         return true;
     }
-    return e.control == hal::Control::Selector;
+    return e.control == sp16::Control::Selector;
 }
 
 bool Progress::textKey(TextKey k)

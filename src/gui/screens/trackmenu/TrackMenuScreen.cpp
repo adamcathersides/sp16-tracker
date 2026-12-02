@@ -18,6 +18,7 @@
 //     (the manual, p.36).
 // v2: the FX slots, the sample overview and the recorded motion come through views (fx.slots, samples, motion), FX
 // bypass through the fx.toggleBypass command; the popups (track.type, the MIDI pickers) are opened by id.
+#include "boards/sp16/Controls.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
@@ -274,12 +275,12 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             moveFocus(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             activate(focus_);
             return true;

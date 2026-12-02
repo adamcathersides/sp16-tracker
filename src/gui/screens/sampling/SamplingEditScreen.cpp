@@ -23,6 +23,7 @@
 // take's document side in the "sampling" view (SamplingView.h) and takes UiCommands (sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -142,20 +143,20 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (! host_->state().shift)
                 return false; // the rail takes the rotary
             zoom(e.value);
             return true;
         }
-        if (e.control == hal::Control::Rec && e.kind == Kind::Press)
+        if (e.control == sp16::Control::Rec && e.kind == Kind::Press)
         {
             toggleRec();
             return true;
         }
-        if (hal::isPad(e.control) && e.kind == Kind::Press)
-            return padHit(hal::indexOf(e.control) - 1);
+        if (sp16::isPad(e.control) && e.kind == Kind::Press)
+            return padHit(sp16::indexOf(e.control) - 1);
         if (touch::isTouch(e))
             return touchAt(e);
         return false;

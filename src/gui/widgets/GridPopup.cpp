@@ -1,5 +1,6 @@
 #include "gui/widgets/GridPopup.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/UiState.h"
 #include "gui/theme/Draw.h"
@@ -51,7 +52,7 @@ void GridPopup::choose()
 bool GridPopup::handle(const hal::ControlEvent& e, UiContext&)
 {
     const int n = static_cast<int>(visible_.size());
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         if (n > 0)
         {
@@ -62,12 +63,12 @@ bool GridPopup::handle(const hal::ControlEvent& e, UiContext&)
         }
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         choose();
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         cancel();
         return true;

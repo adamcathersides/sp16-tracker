@@ -1,6 +1,7 @@
 // Lamp rules (ported from v1 io/controllers/LampRules.cpp). See LampRules.h.
 #include "surface/LampRules.h"
 
+#include "boards/sp16/Controls.h"
 #include "core/Limits.h"
 #include "hal/Input.h"
 
@@ -70,10 +71,11 @@ LampState dim(std::uint32_t rgb) noexcept { return {LampMode::Dim, rgb, 0}; }
 LampState faint(std::uint32_t rgb) noexcept { return {LampMode::Faint, rgb, 0}; }
 LampState lit(bool b, std::uint32_t rgb) noexcept { return b ? on(rgb) : LampState {}; }
 
-constexpr Control kModeKeys[] = {Control::PadModeTrack, Control::PadModeMute, Control::PadModeSlice, Control::PadModeScale};
-constexpr Control kBarKeys[] = {Control::Bar1, Control::Bar2, Control::Bar3, Control::Bar4};
-constexpr Control kBarPosition[] = {Control::BarPosition1, Control::BarPosition2, Control::BarPosition3,
-                                    Control::BarPosition4};
+constexpr Control kModeKeys[] = {sp16::Control::PadModeTrack, sp16::Control::PadModeMute, sp16::Control::PadModeSlice,
+                                 sp16::Control::PadModeScale};
+constexpr Control kBarKeys[] = {sp16::Control::Bar1, sp16::Control::Bar2, sp16::Control::Bar3, sp16::Control::Bar4};
+constexpr Control kBarPosition[] = {sp16::Control::BarPosition1, sp16::Control::BarPosition2,
+                                    sp16::Control::BarPosition3, sp16::Control::BarPosition4};
 constexpr int kStripLeds = 8;
 } // namespace
 
@@ -104,10 +106,10 @@ LampOutput resolve(const LampState& s, double nowMs, LampBrightness b) noexcept
 
 void apply(const LampFrame& frame, double nowMs, LampBrightness b, hal::Panel& panel)
 {
-    for (std::size_t i = 0; i < hal::kControlCount; ++i)
+    for (std::size_t i = 0; i < sp16::kControlCount; ++i)
     {
         const auto c = static_cast<Control>(i);
-        if (hal::info(c).lamp == hal::LampKind::None)
+        if (sp16::info(c).lamp == hal::LampKind::None)
             continue;
         const auto out = resolve(frame.lamps[i], nowMs, b);
         panel.setLamp(c, hal::Rgb {static_cast<std::uint8_t>(out.rgb >> 16), static_cast<std::uint8_t>(out.rgb >> 8),
@@ -122,18 +124,18 @@ void modeLamps(const ModeLamps& m, LampFrame& f) noexcept
     for (int i = 0; i < 4; ++i)
         f[kModeKeys[i]] = lit(static_cast<int>(m.padMode) == i + 1, lampcolour::white);
     if (m.muteHeldSinceMs >= 0) // MUTE held: solo, the key blinks fast
-        f[Control::PadModeMute] = {LampMode::BlinkFast, lampcolour::white, m.muteHeldSinceMs};
+        f[sp16::Control::PadModeMute] = {LampMode::BlinkFast, lampcolour::white, m.muteHeldSinceMs};
     const LampState recBlink {LampMode::BlinkSlow, lampcolour::red, 0}, playBlink {LampMode::BlinkSlow, lampcolour::green, 0};
-    f[Control::Rec] = m.recWaiting ? recBlink : lit(m.recArmed, lampcolour::red);
-    f[Control::Play] = m.paused ? playBlink : lit(m.playing, lampcolour::green);
-    f[Control::Stop] = {};
-    f[Control::Scene] = lit(m.sceneMode, lampcolour::white);
-    f[Control::Pattern] = lit(m.patternMode, lampcolour::white);
-    f[Control::StripHold] = lit(m.hold, lampcolour::white);
-    f[Control::AfsActive] = lit(m.afsActive, lampcolour::red);
-    f[Control::AfsOver] = lit(m.over, lampcolour::amber);
-    const Control modes[] = {Control::StripModePitch, Control::StripModeRepeat, Control::StripModeUser1,
-                             Control::StripModeUser2};
+    f[sp16::Control::Rec] = m.recWaiting ? recBlink : lit(m.recArmed, lampcolour::red);
+    f[sp16::Control::Play] = m.paused ? playBlink : lit(m.playing, lampcolour::green);
+    f[sp16::Control::Stop] = {};
+    f[sp16::Control::Scene] = lit(m.sceneMode, lampcolour::white);
+    f[sp16::Control::Pattern] = lit(m.patternMode, lampcolour::white);
+    f[sp16::Control::StripHold] = lit(m.hold, lampcolour::white);
+    f[sp16::Control::AfsActive] = lit(m.afsActive, lampcolour::red);
+    f[sp16::Control::AfsOver] = lit(m.over, lampcolour::amber);
+    const Control modes[] = {sp16::Control::StripModePitch, sp16::Control::StripModeRepeat,
+                             sp16::Control::StripModeUser1, sp16::Control::StripModeUser2};
     for (int i = 0; i < 4; ++i)
         f[modes[i]] = lit(static_cast<int>(m.stripMode) == i, lampcolour::white);
 }
@@ -141,7 +143,8 @@ void modeLamps(const ModeLamps& m, LampFrame& f) noexcept
 void stripLamps(std::uint8_t mask, LampFrame& f) noexcept
 {
     for (int i = 0; i < kStripLeds; ++i)
-        f[static_cast<Control>(static_cast<int>(Control::StripLed1) + i)] = lit((mask >> i & 1u) != 0, lampcolour::white);
+        f[static_cast<Control>(static_cast<int>(sp16::Control::StripLed1) + i)] =
+            lit((mask >> i & 1u) != 0, lampcolour::white);
 }
 
 LampState padLamp(LampPadMode mode, const PadLamp& p) noexcept
@@ -202,7 +205,7 @@ void sequenceStepLamps(std::span<const std::uint8_t, 16> trig, std::uint16_t loc
         }
         if (playStep == static_cast<int>(i) + 1)
             s = on(lampcolour::white);
-        f[hal::step(static_cast<int>(i) + 1)] = s;
+        f[sp16::step(static_cast<int>(i) + 1)] = s;
     }
 }
 
@@ -219,14 +222,14 @@ void slotStepLamps(std::span<const SlotState, 16> slots, std::span<const std::ui
         case SlotState::Current: s = on(rgb[i]); break;
         case SlotState::Pending: s = {LampMode::BlinkSlow, rgb[i], 0}; break; // SCN-022: 2 Hz, the SCENE MANAGER's rate
         }
-        f[hal::step(static_cast<int>(i) + 1)] = s;
+        f[sp16::step(static_cast<int>(i) + 1)] = s;
     }
 }
 
 void lengthModeLamps(int bars, LampFrame& f) noexcept
 {
     for (int i = 1; i <= core::kPads; ++i)
-        f[hal::step(i)] = on(lampcolour::white);
+        f[sp16::step(i)] = on(lampcolour::white);
     for (int i = 0; i < 4; ++i)
         f[kBarKeys[i]] = lit(i < bars, lampcolour::blue);
 }

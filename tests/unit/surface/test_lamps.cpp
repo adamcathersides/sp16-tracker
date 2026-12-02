@@ -1,6 +1,7 @@
 // surface::LampRules and the lamp model (InputRouter::lamps): the state ladder, flashes, blinks and the brightness
 // preference; the pads, mode keys, transport keys and step keys of a lamp frame; staging on a hal::Panel.
 // Covers UI-150…159, A p.83 (a muted pad is not lit as audible: off, or at MUTE LED BRIGHTNESS).
+#include "boards/sp16/Controls.h"
 #include "surface/InputRouter.h"
 #include "surface/LampRules.h"
 
@@ -224,56 +225,56 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     r.perf.toggleMute(0, 1);
     r.perf.toggleMute(0, 3); // an empty track muted
     auto f = r.frame();
-    CHECK(f[Control::Pad1].mode == LampMode::On);  // selected
-    CHECK(f[Control::Pad2].mode == LampMode::Off); // muted (A p.83): off
-    CHECK(f[Control::Pad3].mode == LampMode::Dim); // empty: lit like the others
-    CHECK(f[Control::Pad4].mode == LampMode::Off); // empty and muted: the mute shows
-    CHECK(f[Control::Pad1].rgb == ledColour(0));
+    CHECK(f[sp16::Control::Pad1].mode == LampMode::On);  // selected
+    CHECK(f[sp16::Control::Pad2].mode == LampMode::Off); // muted (A p.83): off
+    CHECK(f[sp16::Control::Pad3].mode == LampMode::Dim); // empty: lit like the others
+    CHECK(f[sp16::Control::Pad4].mode == LampMode::Off); // empty and muted: the mute shows
+    CHECK(f[sp16::Control::Pad1].rgb == ledColour(0));
     // MUTE LED BRIGHTNESS (SurfaceOptions::mutedPadLevel): the muted pads at its level, the others as before.
     auto o = r.router.options();
     o.mutedPadLevel = mutedPadLevel(3); // MEDIUM
     r.router.setOptions(o);
     f = r.frame();
-    CHECK(f[Control::Pad2].mode == LampMode::Level);
-    CHECK(f[Control::Pad2].level == mutedPadLevel(3));
-    CHECK(f[Control::Pad2].rgb == ledColour(1));
-    CHECK(f[Control::Pad4].mode == LampMode::Level);
-    CHECK(f[Control::Pad1].mode == LampMode::On);
-    CHECK(f[Control::Pad3].mode == LampMode::Dim);
+    CHECK(f[sp16::Control::Pad2].mode == LampMode::Level);
+    CHECK(f[sp16::Control::Pad2].level == mutedPadLevel(3));
+    CHECK(f[sp16::Control::Pad2].rgb == ledColour(1));
+    CHECK(f[sp16::Control::Pad4].mode == LampMode::Level);
+    CHECK(f[sp16::Control::Pad1].mode == LampMode::On);
+    CHECK(f[sp16::Control::Pad3].mode == LampMode::Dim);
     o.mutedPadLevel = 0;
     r.router.setOptions(o);
     f = r.frame();
-    CHECK(f[Control::Pad2].mode == LampMode::Off);
-    CHECK(f[Control::PadModeMute].mode == LampMode::Off);
-    r.tap(Control::PadModeMute);
-    r.tap(Control::Rec);
-    r.tap(Control::Play);
+    CHECK(f[sp16::Control::Pad2].mode == LampMode::Off);
+    CHECK(f[sp16::Control::PadModeMute].mode == LampMode::Off);
+    r.tap(sp16::Control::PadModeMute);
+    r.tap(sp16::Control::Rec);
+    r.tap(sp16::Control::Play);
     f = r.frame();
-    CHECK(f[Control::PadModeMute].mode == LampMode::On);
-    CHECK(f[Control::PadModeTrack].mode == LampMode::Off);
-    CHECK(f[Control::Rec].mode == LampMode::On);
-    CHECK(f[Control::Rec].rgb == lampcolour::red);
-    CHECK(f[Control::Play].mode == LampMode::On);
+    CHECK(f[sp16::Control::PadModeMute].mode == LampMode::On);
+    CHECK(f[sp16::Control::PadModeTrack].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Rec].mode == LampMode::On);
+    CHECK(f[sp16::Control::Rec].rgb == lampcolour::red);
+    CHECK(f[sp16::Control::Play].mode == LampMode::On);
     r.perf.setStepTrigger(0, 0, 0, 2, true);
     f = r.frame();
-    CHECK(f[Control::Step3].mode == LampMode::On);
-    CHECK(f[Control::Step4].mode == LampMode::Off);
-    CHECK(f[Control::Bar1].mode == LampMode::On); // the shown bar, inside the length
-    CHECK(f[Control::Bar2].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Step3].mode == LampMode::On);
+    CHECK(f[sp16::Control::Step4].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Bar1].mode == LampMode::On); // the shown bar, inside the length
+    CHECK(f[sp16::Control::Bar2].mode == LampMode::Off);
 }
 
 TEST_CASE("lamp frame: PATTERN mode shows the current, pending and recorded patterns")
 {
     Rig r;
     r.perf.setStepTrigger(0, 5, 0, 0, true);
-    r.tap(Control::Pattern);
-    r.tap(Control::Step3); // request pattern 3
+    r.tap(sp16::Control::Pattern);
+    r.tap(sp16::Control::Step3); // request pattern 3
     auto f = r.frame();
-    CHECK(f[Control::Pattern].mode == LampMode::On);
-    CHECK(f[Control::Step1].mode == LampMode::On);       // current
-    CHECK(f[Control::Step3].mode == LampMode::BlinkSlow); // pending (SCN-022)
-    CHECK(f[Control::Step6].mode == LampMode::Dim);       // has triggers
-    CHECK(f[Control::Step7].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Pattern].mode == LampMode::On);
+    CHECK(f[sp16::Control::Step1].mode == LampMode::On);       // current
+    CHECK(f[sp16::Control::Step3].mode == LampMode::BlinkSlow); // pending (SCN-022)
+    CHECK(f[sp16::Control::Step6].mode == LampMode::Dim);       // has triggers
+    CHECK(f[sp16::Control::Step7].mode == LampMode::Off);
 }
 
 TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTERN mode")
@@ -290,16 +291,16 @@ TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTER
     lock(1);
     lock(2); // a lock without a trigger
     auto f = r.frame();
-    CHECK(f[Control::Step1].mode == LampMode::On);
-    CHECK(f[Control::Step2].mode == LampMode::Pulse);
-    CHECK(f[Control::Step3].mode == LampMode::Dim);
-    CHECK(f[Control::Step3].rgb == lampcolour::white);
-    CHECK(f[Control::Step4].mode == LampMode::Off);
-    r.tap(Control::Pattern);
+    CHECK(f[sp16::Control::Step1].mode == LampMode::On);
+    CHECK(f[sp16::Control::Step2].mode == LampMode::Pulse);
+    CHECK(f[sp16::Control::Step3].mode == LampMode::Dim);
+    CHECK(f[sp16::Control::Step3].rgb == lampcolour::white);
+    CHECK(f[sp16::Control::Step4].mode == LampMode::Off);
+    r.tap(sp16::Control::Pattern);
     f = r.frame();
-    CHECK(f[Control::Bar1].mode == LampMode::On); // two bars, the first shown
-    CHECK(f[Control::Bar2].mode == LampMode::Dim);
-    CHECK(f[Control::Bar3].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Bar1].mode == LampMode::On); // two bars, the first shown
+    CHECK(f[sp16::Control::Bar2].mode == LampMode::Dim);
+    CHECK(f[sp16::Control::Bar3].mode == LampMode::Off);
 }
 
 TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its track, its SCALE note)")
@@ -314,19 +315,19 @@ TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its tr
     feed.stepSinceMs = 1000.0;
     LampFrame f;
     r.router.lamps(f, feed, 1000.0);
-    CHECK(f[Control::Pad4].mode == LampMode::Flash); // track 4 triggers on step 3
-    CHECK(f[Control::Pad4].sinceMs == 1000.0);
-    CHECK(f[Control::Pad5].mode != LampMode::Flash);
+    CHECK(f[sp16::Control::Pad4].mode == LampMode::Flash); // track 4 triggers on step 3
+    CHECK(f[sp16::Control::Pad4].sinceMs == 1000.0);
+    CHECK(f[sp16::Control::Pad5].mode != LampMode::Flash);
     // SCALE on the selected track: a step locked 4 semitones up flashes pad 5 (chromatic, AREA 0).
     r.shell.selected = 3;
     r.bus.execute(std::make_unique<edit::SetStepLock>(
         edit::StepAt {core::SceneIndex {0}, core::PatternIndex {0}, core::TrackIndex {3}, 2}, model::LockSlot::Pitch,
         edit::SetStepLock::Lock {4.0}));
-    r.tap(Control::PadModeScale);
+    r.tap(sp16::Control::PadModeScale);
     f = {};
     r.router.lamps(f, feed, 1000.0);
-    CHECK(f[Control::Pad5].mode == LampMode::Flash);
-    CHECK(f[Control::Pad1].mode != LampMode::Flash);
+    CHECK(f[sp16::Control::Pad5].mode == LampMode::Flash);
+    CHECK(f[sp16::Control::Pad1].mode != LampMode::Flash);
 }
 
 TEST_CASE("apply stages every lamp control on the panel and commits once")
@@ -334,12 +335,12 @@ TEST_CASE("apply stages every lamp control on the panel and commits once")
     Rig r;
     Panel panel;
     LampFrame f;
-    f[Control::Play] = {LampMode::On, lampcolour::green};
+    f[sp16::Control::Play] = {LampMode::On, lampcolour::green};
     apply(f, 0.0, LampBrightness::Normal, panel);
     CHECK(panel.commits == 1);
-    REQUIRE(panel.lamps.count(Control::Play) == 1);
-    CHECK(panel.lamps[Control::Play].first == hal::Rgb {0x28, 0xF0, 0x3C});
-    CHECK(panel.lamps[Control::Play].second == 255);
-    CHECK(panel.lamps.count(Control::Knob1) == 0); // no lamp
-    CHECK(panel.lamps.count(Control::BarPosition2) == 1);
+    REQUIRE(panel.lamps.count(sp16::Control::Play) == 1);
+    CHECK(panel.lamps[sp16::Control::Play].first == hal::Rgb {0x28, 0xF0, 0x3C});
+    CHECK(panel.lamps[sp16::Control::Play].second == 255);
+    CHECK(panel.lamps.count(sp16::Control::Knob1) == 0); // no lamp
+    CHECK(panel.lamps.count(sp16::Control::BarPosition2) == 1);
 }

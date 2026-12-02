@@ -2,6 +2,8 @@
 
 #include "base/os/Process.h"
 #include "base/os/Thread.h"
+#include "boards/sp16/Board.h"
+#include "boards/sp16/Controls.h"
 #include "hal/App.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/linux/display/EglSurface.h"
@@ -17,9 +19,9 @@ namespace
 {
 constexpr hal::BoardProfile kBoard {
     "desktop", "Linux desktop",
-    hal::bit(hal::OutputPort::Main) | hal::bit(hal::OutputPort::Out34) | hal::bit(hal::OutputPort::Out56) |
-        hal::bit(hal::OutputPort::Out78) | hal::bit(hal::OutputPort::Phones),
-    hal::bit(hal::InputPort::LineIn), false};
+    sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Out34) | sp16::bit(sp16::OutputPort::Out56) |
+        sp16::bit(sp16::OutputPort::Out78) | sp16::bit(sp16::OutputPort::Phones),
+    sp16::bit(sp16::InputPort::LineIn), false};
 
 constexpr int kLogicalWidth = 800, kLogicalHeight = 480;
 // Window pixels per logical point. The GUI draws its 1280 × 768 canvas pixel for pixel at a scale with an offline
@@ -55,7 +57,7 @@ LinuxPlatform::LinuxPlatform(const hal::PlatformSettings& settings)
       power_(shared::setting(settings, "dbus_library"), shared::settingBool(settings, "logind", true)),
       network_(shared::setting(settings, "network_interface")),
       tuning_(settings),
-      panel_(hal::PanelCaps {})
+      panel_(hal::PanelCaps {}, sp16::padIndex)
 {
     // Before any thread starts (tuning().apply() reads the limit): rtkit stands in for missing rights of our own.
     if (shared::settingBool(settings, "realtime", true) && shared::settingBool(settings, "rtkit", true) &&

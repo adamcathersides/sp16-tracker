@@ -25,6 +25,7 @@
 // buttons and marks show. NAME / COLOR are StripOwner columns of the focused scene. Interim: BACK always closes the
 // screen (the shell handles BACK before the body, so "BACK from the pattern row returns to the scene row" needs a
 // shell hook).
+#include "boards/sp16/Controls.h"
 #include "gui/screens/scenemanager/SceneManagerColumns.h"
 #include "gui/screens/scenemanager/SceneManagerView.h"
 
@@ -205,17 +206,17 @@ public:
     bool handle(const hal::ControlEvent& e, UiContext&) override
     {
         const bool fine = state != nullptr && state->shift;
-        if (e.control == hal::Control::Selector && e.kind == hal::ControlEvent::Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == hal::ControlEvent::Kind::Turn)
         {
             step(e.value, fine);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == hal::ControlEvent::Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == hal::ControlEvent::Kind::Press)
         {
             finish(3);
             return true;
         }
-        if (e.control == hal::Control::Back && e.kind == hal::ControlEvent::Kind::Press)
+        if (e.control == sp16::Control::Back && e.kind == hal::ControlEvent::Kind::Press)
         {
             cancel();
             return true;
@@ -356,7 +357,7 @@ public:
         if (shell_ == nullptr || state_ == nullptr)
             return false;
         auto& mem = memory();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             if (state_->shift) // SHIFT + rotary changes the tab (our choice)
             {
@@ -386,26 +387,27 @@ public:
         // COPY / PASTE / DELETE from the keyboard (UI-102: ext.copy, ext.paste, ext.clear = Cmd+C, Cmd+V, Delete), as
         // the buttons: disabled buttons do nothing; SHIFT + PASTE swaps.
         if (e.kind == Kind::Press
-            && (e.control == hal::Control::ExtCopy || e.control == hal::Control::ExtPaste || e.control == hal::Control::ExtClear))
+            && (e.control == sp16::Control::ExtCopy || e.control == sp16::Control::ExtPaste
+                || e.control == sp16::Control::ExtClear))
         {
             const auto b = buttons();
-            if (e.control == hal::Control::ExtCopy && b[0])
+            if (e.control == sp16::Control::ExtCopy && b[0])
                 copy();
-            else if (e.control == hal::Control::ExtPaste && b[1])
+            else if (e.control == sp16::Control::ExtPaste && b[1])
                 paste();
-            else if (e.control == hal::Control::ExtClear && b[2])
+            else if (e.control == sp16::Control::ExtClear && b[2])
                 remove();
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (mem.tab == 0)
                 enter();
             return true;
         }
-        if (hal::isPad(e.control) && e.kind == Kind::Press && mem.tab == 2)
+        if (sp16::isPad(e.control) && e.kind == Kind::Press && mem.tab == 2)
         {
-            chosenTrack_ = hal::indexOf(e.control); // a pad chooses the track (the shell still selects it)
+            chosenTrack_ = sp16::indexOf(e.control); // a pad chooses the track (the shell still selects it)
             return false;
         }
         if (touch::isTouch(e))

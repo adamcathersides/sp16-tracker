@@ -20,6 +20,7 @@
 // Device-independent and allocation-free; resolve() is a few multiplies per lamp. Message thread.
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Controls.h"
 
 #include <array>
@@ -93,7 +94,7 @@ LampOutput resolve(const LampState&, double nowMs, LampBrightness = LampBrightne
 // One state per control (only controls with a lamp are sent).
 struct LampFrame
 {
-    std::array<LampState, hal::kControlCount> lamps {};
+    std::array<LampState, sp16::kControlCount> lamps {};
     LampState& operator[] (hal::Control c) noexcept { return lamps[static_cast<std::size_t>(c)]; }
     const LampState& operator[] (hal::Control c) const noexcept { return lamps[static_cast<std::size_t>(c)]; }
 };

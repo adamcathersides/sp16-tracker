@@ -3,6 +3,7 @@
 // UiCommands the app's Track area handles; the enum lists write their parameter.
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/screens/lfo/LfoView.h"
 #include "gui/screens/motion/MotionView.h"
@@ -69,7 +70,7 @@ struct PopupFixture
     {
         hal::ControlEvent e;
         e.kind = kind;
-        e.control = kind == hal::ControlEvent::Kind::Turn ? hal::Control::Selector : hal::Control::SelectorPush;
+        e.control = kind == hal::ControlEvent::Kind::Turn ? sp16::Control::Selector : sp16::Control::SelectorPush;
         e.value = static_cast<std::int16_t>(value);
         shell->dispatch(e, now);
         settle();

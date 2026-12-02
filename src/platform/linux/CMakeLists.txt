@@ -75,7 +75,7 @@ app_module(platform
         system/DesktopNetwork.cpp
         system/DesktopPower.cpp
         system/Rtkit.cpp
-    DEPS app::platform_shared app::platform_shared_linux
+    DEPS app::board_sp16 app::platform_shared app::platform_shared_linux
     LIBS X11::Xi ${LINUX_WAYLAND_LIBS})
 target_compile_definitions(app_platform PUBLIC APP_LINUX_JACK=$<BOOL:${APP_LINUX_JACK}>
                                                APP_LINUX_WAYLAND=$<BOOL:${APP_LINUX_WAYLAND}>)

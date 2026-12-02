@@ -1,5 +1,6 @@
 #include "gui/widgets/Dialog.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/UiState.h"
 #include "gui/theme/Draw.h"
@@ -99,7 +100,7 @@ bool Dialog::textKey(TextKey k)
 bool Dialog::handle(const hal::ControlEvent& e, UiContext& ctx)
 {
     field_.caretSinceMs = ctx.nowMs;
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         if (state != nullptr && state->shift)
             field_.moveWord(e.value);
@@ -107,12 +108,12 @@ bool Dialog::handle(const hal::ControlEvent& e, UiContext& ctx)
             field_.moveCaret(e.value);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         finish(req_.primary);
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         finish(req_.cancel);
         return true;

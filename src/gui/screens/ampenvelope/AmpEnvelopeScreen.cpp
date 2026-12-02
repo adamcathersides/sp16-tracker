@@ -12,6 +12,7 @@
 // UID-726…731: with SYNC the time axis is labelled in note values (UID-728), and a playhead dot rides the envelope of
 // the track's last trigger (amp-envelope-lfo.md "Playing"). The graph widget is the complete EnvelopeEditor (no
 // separate `EnvelopeGraph` widget).
+#include "boards/sp16/Controls.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
@@ -152,12 +153,12 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             active_ = std::clamp(active_ + (e.value > 0 ? 1 : -1), 0, 2);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             openSetting();
             return true;

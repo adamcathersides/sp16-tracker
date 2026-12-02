@@ -1,5 +1,7 @@
 #include "app/ControllerProfiles.h"
 
+#include "boards/sp16/Controls.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -25,20 +27,22 @@ std::vector<Profile> makeProfiles()
     using enum Source;
     std::vector<Profile> p;
     p.push_back({"generic-16-8", "Generic 16 + 8", kGenericChannel,
-                 {b(Note, 36, Control::Pad1, Encoding::Absolute, core::kPads),
-                  b(Cc, 70, Control::Knob1, Encoding::TwosComplement, core::kKnobs),
-                  b(Cc, 76, Control::Selector, Encoding::TwosComplement),
-                  b(Cc, 77, Control::MainVolume, Encoding::TwosComplement, 1, 8),
-                  b(Note, 52, Control::SelectorPush), b(Note, 53, Control::Back), b(Note, 54, Control::Home),
-                  b(Cc, 115, Control::Play), b(Cc, 116, Control::Stop), b(Cc, 117, Control::Rec),
-                  b(Cc, 118, Control::Shift), b(PitchBend, 0, Control::Strip),
-                  b(Cc, 119, Control::Strip, Encoding::Contact)}});
+                 {b(Note, 36, sp16::Control::Pad1, Encoding::Absolute, core::kPads),
+                  b(Cc, 70, sp16::Control::Knob1, Encoding::TwosComplement, core::kKnobs),
+                  b(Cc, 76, sp16::Control::Selector, Encoding::TwosComplement),
+                  b(Cc, 77, sp16::Control::MainVolume, Encoding::TwosComplement, 1, 8),
+                  b(Note, 52, sp16::Control::SelectorPush), b(Note, 53, sp16::Control::Back),
+                  b(Note, 54, sp16::Control::Home),
+                  b(Cc, 115, sp16::Control::Play), b(Cc, 116, sp16::Control::Stop), b(Cc, 117, sp16::Control::Rec),
+                  b(Cc, 118, sp16::Control::Shift), b(PitchBend, 0, sp16::Control::Strip),
+                  b(Cc, 119, sp16::Control::Strip, Encoding::Contact)}});
     p.push_back({"reference-sampler-midi-out", "Reference sampler MIDI OUT", 0,
-                 {b(Note, 60, Control::Pad1, Encoding::Absolute, core::kPads), b(PitchBend, 0, hal::knob(1)),
-                  b(Pressure, 0, hal::knob(2)), b(Cc, 7, hal::knob(3)), b(Cc, 1, hal::knob(4)), b(Cc, 2, hal::knob(5)),
-                  b(Cc, 10, hal::knob(core::kKnobs)), b(Cc, 71, Control::Knob1, Encoding::Absolute, core::kKnobs),
-                  b(Realtime, 0xFA, Control::Play), b(Realtime, 0xFB, Control::Play),
-                  b(Realtime, 0xFC, Control::Stop)}});
+                 {b(Note, 60, sp16::Control::Pad1, Encoding::Absolute, core::kPads), b(PitchBend, 0, sp16::knob(1)),
+                  b(Pressure, 0, sp16::knob(2)), b(Cc, 7, sp16::knob(3)), b(Cc, 1, sp16::knob(4)),
+                  b(Cc, 2, sp16::knob(5)), b(Cc, 10, sp16::knob(core::kKnobs)),
+                  b(Cc, 71, sp16::Control::Knob1, Encoding::Absolute, core::kKnobs),
+                  b(Realtime, 0xFA, sp16::Control::Play), b(Realtime, 0xFB, sp16::Control::Play),
+                  b(Realtime, 0xFC, sp16::Control::Stop)}});
     return p;
 }
 
@@ -215,16 +219,16 @@ void Mapper::emit(const Binding& b, int index, int value, int bits, bool on, std
 {
     using Kind = hal::ControlEvent::Kind;
     const Control c = offset(b.control, index);
-    if (c >= Control::Count)
+    if (! sp16::isControl(c))
         return;
     const auto ci = static_cast<std::size_t>(c);
     const auto event = [&](Kind k, int v) { out.push_back({k, c, static_cast<std::int16_t>(v), source, t, 0, 0}); };
-    const auto& info = hal::info(c);
+    const auto& info = sp16::info(c);
     switch (info.kind)
     {
     case hal::ControlKind::Pad:
     {
-        const int pad0 = hal::indexOf(c) - 1;
+        const int pad0 = sp16::indexOf(c) - 1;
         auto& down = padDown_[static_cast<std::size_t>(pad0)];
         if (! on)
         {

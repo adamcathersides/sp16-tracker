@@ -1,5 +1,7 @@
 #include "platform/linux/input/KeyBindings.h"
 
+#include "boards/sp16/Controls.h"
+
 #include <charconv>
 
 namespace platform::linux_desktop
@@ -59,7 +61,7 @@ std::string keyName(int code)
 KeyBindings::KeyBindings()
 {
     for (int code : scanOrder())
-        if (const auto c = defaultControl(code); c != Control::Count)
+        if (const auto c = defaultControl(code); c != hal::kNoControl)
             defaults_.try_emplace(c, code);
 }
 
@@ -112,22 +114,22 @@ void KeyBindings::reset(Control c)
         return;
     bind(c, d->second);
     if (capturing_ == c)
-        capturing_ = Control::Count;
+        capturing_ = hal::kNoControl;
 }
 
 bool KeyBindings::offer(int code, unsigned mods)
 {
-    if (capturing_ == Control::Count)
+    if (capturing_ == hal::kNoControl)
         return false;
     if (code == kKeyEscape)
     {
-        capturing_ = Control::Count; // cancelled
+        capturing_ = hal::kNoControl; // cancelled
         return true;
     }
     if (reserved(code) || (mods & (kModCmd | kModCtrl)) != 0)
         return true; // refused: still waiting
     bind(capturing_, code);
-    capturing_ = Control::Count;
+    capturing_ = hal::kNoControl;
     return true;
 }
 
@@ -138,8 +140,8 @@ Control KeyBindings::resolve(int code, unsigned mods, Control fallback)
     for (const auto& [c, k] : overrides_)
         if (k == code)
             return c;
-    if (fallback != Control::Count && overrides_.contains(fallback))
-        return Control::Count; // the control moved to another key
+    if (fallback != hal::kNoControl && overrides_.contains(fallback))
+        return hal::kNoControl; // the control moved to another key
     return fallback;
 }
 
@@ -147,7 +149,7 @@ std::string KeyBindings::save() const
 {
     std::string out;
     for (const auto& [c, code] : overrides_)
-        out += (out.empty() ? "" : ",") + std::string(hal::nameOf(c)) + "=" + std::to_string(code);
+        out += (out.empty() ? "" : ",") + std::string(sp16::nameOf(c)) + "=" + std::to_string(code);
     return out;
 }
 
@@ -162,7 +164,7 @@ void KeyBindings::restore(std::string_view text)
         const auto eq = item.find('=');
         if (eq == std::string_view::npos)
             continue;
-        const auto c = hal::controlFromName(item.substr(0, eq));
+        const auto c = sp16::controlFromName(item.substr(0, eq));
         int code = 0;
         const auto v = item.substr(eq + 1);
         const bool parsed = std::from_chars(v.data(), v.data() + v.size(), code).ec == std::errc {};

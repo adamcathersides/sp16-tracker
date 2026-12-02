@@ -8,6 +8,7 @@
 // - MIDI: v2 shows "000" where v1 showed "---".
 // - TRACK TYPE lists v1's four types and PLUGIN (a CLAP instrument, freesp16 PR #16) last; the rows are also checked
 //   by name.
+#include "boards/sp16/Controls.h"
 #include "gui/popups/FxSelectView.h"
 #include "snapshot/Fixture.h"
 
@@ -74,8 +75,8 @@ TEST_CASE("snapshot.popup track.type: choosing PLUGIN makes the track a PLUGIN t
         fx.shell->dispatch(e, fx.now);
         fx.settle();
     };
-    send(hal::Control::Selector, hal::ControlEvent::Kind::Turn, 4); // SAMPLE → … → PLUGIN
-    send(hal::Control::SelectorPush, hal::ControlEvent::Kind::Press, 0);
+    send(sp16::Control::Selector, hal::ControlEvent::Kind::Turn, 4); // SAMPLE → … → PLUGIN
+    send(sp16::Control::SelectorPush, hal::ControlEvent::Kind::Press, 0);
     CHECK(fx.values.get("track.type", fx.shell->state().trackScope()) == 4.0f);
     CHECK(fx.shell->popupDepth() == 0);
 }

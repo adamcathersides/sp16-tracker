@@ -4,6 +4,7 @@
 // screen's zone (scaled to the screen's pixels) while the header stays the panel's (SLOT MIX closes it). SELECT
 // FX's PLUGIN opens SELECT EFFECT PLUGIN, whose choice is the command fx.pluginSelect. PRESETS (touch, or its focus
 // slot after BYPASS) opens the tracks' PRESETS list over the slot's source; a load from it reaches that source.
+#include "boards/sp16/Controls.h"
 #include "snapshot/Fixture.h"
 #include "snapshot/Snapshot.h"
 
@@ -104,7 +105,7 @@ struct Panel
     {
         const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
-        send({Kind::Touch, Control::Screen, phase, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly});
     }
     void tap(float x, float y)
     {
@@ -171,8 +172,8 @@ TEST_CASE("fx plugin panel: the header names the plug-in or says it is unavailab
     CHECK(page->a == 0);
     CHECK(page->c == 1);
     // Rotary: SELECT FX → BYPASS → PRESETS → PAGE; push steps the page.
-    p.send({Kind::Turn, Control::Selector, 4});
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Turn, sp16::Control::Selector, 4});
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     CHECK(std::count_if(p.sent.begin(), p.sent.end(), [](const auto& c) { return c.id == "fx.plugin.page"; }) == 2);
 
     v.loaded = false; // taken down (not installed after a rescan)
@@ -259,12 +260,12 @@ TEST_CASE("fx plugin panel: EDITOR | SLOT MIX; the EDITOR takes the screen's inp
     CHECK(t->b == 16);
     CHECK(t->c == 16);
     p.touch(img->rect.x + img->rect.w / 4, img->rect.y + img->rect.h / 2, gui::touch::kUp);
-    p.send({Kind::Turn, Control::Selector, -2});
+    p.send({Kind::Turn, sp16::Control::Selector, -2});
     const auto* sel = p.last("fx.plugin.selector");
     REQUIRE(sel != nullptr);
     CHECK(sel->a == 0);
     CHECK(sel->b == -2);
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     CHECK(p.last("fx.plugin.selector")->a == 1);
     p.tap(80, 180); // the header is still the panel's: no touch for the plug-in there
     CHECK(p.last("fx.plugin.touch")->a == 2);
@@ -293,14 +294,14 @@ TEST_CASE("fx plugin panel: SELECT FX's PLUGIN opens SELECT EFFECT PLUGIN; its c
     p.settle();
     REQUIRE(p.shell->open("fx.select"));
     p.settle();
-    p.send({Kind::Turn, Control::Selector, 2}); // NONE → CHORUS → PLUGIN
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Turn, sp16::Control::Selector, 2}); // NONE → CHORUS → PLUGIN
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     CHECK(p.last("fx.select") == nullptr); // PLUGIN is not chosen in the grid
     CHECK(p.drew("SELECT EFFECT PLUGIN"));
     CHECK(p.drew("Mono gain \xC2\xB7 test"));
     CHECK(p.drew("Stereo gain \xC2\xB7 test"));
-    p.send({Kind::Turn, Control::Selector, -1}); // from the current (Stereo gain) up to Mono gain
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Turn, sp16::Control::Selector, -1}); // from the current (Stereo gain) up to Mono gain
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     const auto* chosen = p.last("fx.pluginSelect");
     REQUIRE(chosen != nullptr);
     CHECK(chosen->a == 0);
@@ -331,8 +332,8 @@ TEST_CASE("fx plugin panel: SELECT EFFECT PLUGIN opened while the scan runs list
     CHECK_FALSE(p.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
     CHECK(p.drew("Mono gain \xC2\xB7 test"));
     CHECK_FALSE(p.shell->dirty(p.now + 1000));
-    p.send({Kind::Turn, Control::Selector, 1}); // NONE → Mono gain
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Turn, sp16::Control::Selector, 1}); // NONE → Mono gain
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     const auto* chosen = p.last("fx.pluginSelect");
     REQUIRE(chosen != nullptr);
     CHECK(chosen->c == 0);
@@ -398,18 +399,18 @@ TEST_CASE("fx plugin panel: PRESETS opens the plug-in's presets over the slot's 
     CHECK(p.drew("INIT (parameter defaults)"));
     CHECK(p.drew("SAVE AS\xE2\x80\xA6"));
     CHECK(browser->selectedItem() == 0);             // no current preset: the first
-    p.send({Kind::Press, Control::SelectorPush, 1}); // loads Loud; the browser stays to audition
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1}); // loads Loud; the browser stays to audition
     REQUIRE(fx1.calls.size() == 3);
     CHECK(fx1.calls[1] == "load 0 8");
     CHECK(fx1.calls[2] == "list");
     CHECK(p.shell->popupDepth() == 1);
-    p.send({Kind::Press, Control::Back, 1});
+    p.send({Kind::Press, sp16::Control::Back, 1});
     CHECK(p.shell->popupDepth() == 0);
 
     // The rotary: SELECT FX → BYPASS → PRESETS.
     p.settle();
-    p.send({Kind::Turn, Control::Selector, 3});
-    p.send({Kind::Press, Control::SelectorPush, 1});
+    p.send({Kind::Turn, sp16::Control::Selector, 3});
+    p.send({Kind::Press, sp16::Control::SelectorPush, 1});
     CHECK(fx1.calls.back() == "list");
     CHECK(dynamic_cast<gui::PresetBrowser*>(p.shell->topPopup()) != nullptr);
 

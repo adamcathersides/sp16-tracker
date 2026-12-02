@@ -5,6 +5,7 @@
 // own chords (fine adjust, folder jump, zoom, SHIFT + HOME …): the router passes the event on and does nothing else.
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "domain/Performer.h"
 #include "hal/Controls.h"
 
@@ -64,29 +65,29 @@ struct Chord
     std::string_view source; // manual page or "freesp16"
 };
 
-using hal::Control;
+namespace ctl = sp16::Control;
 // clang-format off
 inline constexpr Chord kChords[] = {
-    {kHeldMute | kHeldShift, Target::AnyPad,  Control::Count,          When::Always,      ChordAction::MuteOthers,        "A p.89"},
-    {kHeldMute,              Target::AnyPad,  Control::Count,          When::Always,      ChordAction::Solo,              "freesp16"},
-    {kHeldPattern,           Target::AnyPad,  Control::Count,          When::Always,      ChordAction::ClearTriggers,     "A p.23"},
-    {kHeldShift,             Target::AnyPad,  Control::Count,          When::MuteMode,    ChordAction::MuteOthers,        "A p.89"},
-    {kHeldShift,             Target::AnyPad,  Control::Count,          When::NotMuteMode, ChordAction::PauseTrack,        "A p.89"},
-    {kHeldShift,             Target::AnyKnob, Control::Count,          When::Always,      ChordAction::Shell,             "A p.89"}, // fine adjust
-    {kHeldShift,             Target::Control, Control::Selector,       When::Always,      ChordAction::Shell,             "A p.89"}, // folder jump, zoom, 0.1 BPM
-    {kHeldShift,             Target::Control, Control::SelectorPush,   When::Always,      ChordAction::Shell,             "A p.89"}, // ARRANGER start from
-    {kHeldShift,             Target::Control, Control::Rec,            When::RecFree,     ChordAction::UndoRecordingPass, "A p.23, p.89"},
-    {kHeldShift,             Target::Control, Control::Pattern,        When::Always,      ChordAction::PatternLength,     "A p.89"},
-    {kHeldShift,             Target::Control, Control::Home,           When::Always,      ChordAction::Shell,             "A p.89"}, // UTILITY
-    {kHeldShift,             Target::Control, Control::PadModeTrack,   When::Always,      ChordAction::LiveSampling,      "A p.89"},
-    {kHeldShift,             Target::Control, Control::Scene,          When::Always,      ChordAction::SceneManager,      "freesp16"},
-    {kHeldShift,             Target::Control, Control::PadModeScale,   When::ScaleLit,    ChordAction::SetScale,          "freesp16"},
-    {kHeldShift,             Target::Control, Control::PadModeSlice,   When::SliceLit,    ChordAction::SetSlice,          "freesp16"},
-    {kHeldShift,             Target::Control, Control::ExtCopy,        When::Always,      ChordAction::Shell,             "freesp16"}, // duplicate
-    {kHeldShift,             Target::Control, Control::ExtClear,       When::Always,      ChordAction::Shell,             "freesp16"}, // clear
-    {kHeldShift,             Target::Control, Control::ExtPaste,       When::Always,      ChordAction::Shell,             "freesp16"}, // swap
-    {kHeldShift,             Target::Control, Control::ExtTap,         When::Always,      ChordAction::Shell,             "freesp16"}, // BPM/QUANTIZE
-    {kHeldNone,              Target::Control, Control::UsbStop,        When::Always,      ChordAction::SafeEject,         "BM"},
+    {kHeldMute | kHeldShift, Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::MuteOthers,        "A p.89"},
+    {kHeldMute,              Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::Solo,              "freesp16"},
+    {kHeldPattern,           Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::ClearTriggers,     "A p.23"},
+    {kHeldShift,             Target::AnyPad,  hal::kNoControl,     When::MuteMode,    ChordAction::MuteOthers,        "A p.89"},
+    {kHeldShift,             Target::AnyPad,  hal::kNoControl,     When::NotMuteMode, ChordAction::PauseTrack,        "A p.89"},
+    {kHeldShift,             Target::AnyKnob, hal::kNoControl,     When::Always,      ChordAction::Shell,             "A p.89"}, // fine adjust
+    {kHeldShift,             Target::Control, ctl::Selector,       When::Always,      ChordAction::Shell,             "A p.89"}, // folder jump, zoom, 0.1 BPM
+    {kHeldShift,             Target::Control, ctl::SelectorPush,   When::Always,      ChordAction::Shell,             "A p.89"}, // ARRANGER start from
+    {kHeldShift,             Target::Control, ctl::Rec,            When::RecFree,     ChordAction::UndoRecordingPass, "A p.23, p.89"},
+    {kHeldShift,             Target::Control, ctl::Pattern,        When::Always,      ChordAction::PatternLength,     "A p.89"},
+    {kHeldShift,             Target::Control, ctl::Home,           When::Always,      ChordAction::Shell,             "A p.89"}, // UTILITY
+    {kHeldShift,             Target::Control, ctl::PadModeTrack,   When::Always,      ChordAction::LiveSampling,      "A p.89"},
+    {kHeldShift,             Target::Control, ctl::Scene,          When::Always,      ChordAction::SceneManager,      "freesp16"},
+    {kHeldShift,             Target::Control, ctl::PadModeScale,   When::ScaleLit,    ChordAction::SetScale,          "freesp16"},
+    {kHeldShift,             Target::Control, ctl::PadModeSlice,   When::SliceLit,    ChordAction::SetSlice,          "freesp16"},
+    {kHeldShift,             Target::Control, ctl::ExtCopy,        When::Always,      ChordAction::Shell,             "freesp16"}, // duplicate
+    {kHeldShift,             Target::Control, ctl::ExtClear,       When::Always,      ChordAction::Shell,             "freesp16"}, // clear
+    {kHeldShift,             Target::Control, ctl::ExtPaste,       When::Always,      ChordAction::Shell,             "freesp16"}, // swap
+    {kHeldShift,             Target::Control, ctl::ExtTap,         When::Always,      ChordAction::Shell,             "freesp16"}, // BPM/QUANTIZE
+    {kHeldNone,              Target::Control, ctl::UsbStop,        When::Always,      ChordAction::SafeEject,         "BM"},
 };
 // clang-format on
 

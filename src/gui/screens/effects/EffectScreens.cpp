@@ -30,6 +30,7 @@
 // the plug-in's screen in kEditor at its aspect ratio, fitted and centred (touch: fx.plugin.touch in its pixels; the
 // selector turns and pushes it: fx.plugin.selector) and the encoders on slots 1–6; the app closes it when the page
 // goes. Focus order after BYPASS / MASTER | SEND: PRESETS, EDITOR, PAGE.
+#include "boards/sp16/Controls.h"
 #include "gui/screens/effects/FxPluginView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/effects/visuals/VisualModel.h"
@@ -221,13 +222,13 @@ public:
         }
         if (editing() && editorInput(e))
             return true;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             const int n = focusCount();
             focus_ = std::clamp(focus_ < 0 ? (e.value > 0 ? e.value - 1 : 0) : focus_ + e.value, 0, std::max(0, n - 1));
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             activate(focus_ < 0 ? 0 : focus_);
             return true;
@@ -748,9 +749,9 @@ private:
     bool editorInput(const hal::ControlEvent& e)
     {
         const int scope = host_->state().trackScope();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
             return host_->command({"fx.plugin.selector", 0, e.value, scope});
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
             return host_->command({"fx.plugin.selector", 1, 0, scope});
         if (! touch::isTouch(e))
             return false;

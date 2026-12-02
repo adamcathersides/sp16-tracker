@@ -6,6 +6,7 @@
 // engine (the unit strip's reader thread does that itself). Header-only and toolkit-independent (tests/unit/ribbon).
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Controls.h"
 
 #include <cstdint>
@@ -26,7 +27,7 @@ public:
         position_ = p;
         const auto kind = touching_ ? hal::ControlEvent::Kind::Value : hal::ControlEvent::Kind::Touch;
         touching_ = true;
-        return {kind, hal::Control::Strip, static_cast<std::int16_t>(p), hal::kSourceKeyboard, timeNs};
+        return {kind, sp16::Control::Strip, static_cast<std::int16_t>(p), hal::kSourceKeyboard, timeNs};
     }
     // Ctrl went up (or the window lost the focus): the finger leaves the strip.
     std::optional<hal::ControlEvent> lift(std::int64_t timeNs) noexcept
@@ -34,7 +35,7 @@ public:
         if (! touching_)
             return std::nullopt;
         touching_ = false;
-        return hal::ControlEvent {hal::ControlEvent::Kind::Release, hal::Control::Strip,
+        return hal::ControlEvent {hal::ControlEvent::Kind::Release, sp16::Control::Strip,
                                   static_cast<std::int16_t>(position_), hal::kSourceKeyboard, timeNs};
     }
     bool touching() const noexcept { return touching_; }

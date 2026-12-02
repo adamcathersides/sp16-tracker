@@ -3,6 +3,7 @@
 // io/controllers/profiles/KeyRemap.cpp kDefaults, one row per logical control, none changed).
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/screens/controllers/ControllersView.h"
 
 #include <catch_amalgamated.hpp>
@@ -13,10 +14,10 @@ namespace sc = gui::screens::controllers;
 
 sc::KeyboardMapView defaultKeys()
 {
-    using C = hal::Control;
+    namespace C = sp16::Control;
     struct K
     {
-        C control;
+        hal::Control control;
         std::string_view key;
     };
     static constexpr K keys[] = {
@@ -40,7 +41,7 @@ sc::KeyboardMapView defaultKeys()
     };
     sc::KeyboardMapView v;
     for (const auto& k : keys)
-        v.rows.push_back({hal::nameOf(k.control), std::string(k.key)});
+        v.rows.push_back({sp16::nameOf(k.control), std::string(k.key)});
     return v;
 }
 } // namespace

@@ -15,6 +15,7 @@
 // REC key arms / disarms like the rail item. The sampler is the app's (the "sampling" view, sampling/Commands.md).
 #include "gui/screens/sampling/SamplingParts.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/popups/SourceButton.h"
 #include "gui/popups/SourcePicker.h"
 
@@ -129,7 +130,7 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (e.control == hal::Control::Rec && e.kind == Kind::Press)
+        if (e.control == sp16::Control::Rec && e.kind == Kind::Press)
         {
             toggleRec();
             return true;

@@ -5,6 +5,7 @@
 
 #include "base/os/Time.h"
 #include "base/threads/ThreadMap.h"
+#include "boards/sp16/Controls.h"
 #include "platform/imx6/io/CdcStrip.h"
 #include "platform/imx6/io/PanelLink.h"
 
@@ -191,8 +192,8 @@ TEST_CASE("imx6 links: the panel link decodes frames, fast-paths pads, sends lam
     bool play = false, pad = false;
     for (const auto& e : events)
     {
-        play = play || (e.control == hal::Control::Play && e.kind == hal::ControlEvent::Kind::Press);
-        pad = pad || (e.control == hal::pad(4) && e.value == 90);
+        play = play || (e.control == sp16::Control::Play && e.kind == hal::ControlEvent::Kind::Press);
+        pad = pad || (e.control == sp16::pad(4) && e.value == 90);
     }
     CHECK(play);
     CHECK(pad);
@@ -215,7 +216,7 @@ TEST_CASE("imx6 links: the panel link decodes frames, fast-paths pads, sends lam
     CHECK(te.y == 321);
 
     // Lamps: staged on the UI thread, sent by the reader.
-    link.setLamp(hal::pad(1), {255, 0, 0}, 255);
+    link.setLamp(sp16::pad(1), {255, 0, 0}, 255);
     link.commitLamps();
     REQUIRE(waitFor([] {
         std::lock_guard lock(gDriver.mutex);

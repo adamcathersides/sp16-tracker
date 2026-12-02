@@ -4,6 +4,7 @@
 // screens' SOURCE chip opens the same popup for sampling.source (code 3 = RESAMPLE, MASTER OUT).
 #include "snapshot/Fixture.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/sampling/SamplingView.h"
@@ -46,9 +47,9 @@ struct SourceFixture : snapshot::ShellFixture
         shell->dispatch(e, now);
         settle();
     }
-    void turn(int detents) { send({Kind::Turn, Control::Selector, static_cast<std::int16_t>(detents)}); }
-    void push() { send({Kind::Press, Control::SelectorPush, 100}); }
-    void back() { send({Kind::Press, Control::Back, 100}); }
+    void turn(int detents) { send({Kind::Turn, sp16::Control::Selector, static_cast<std::int16_t>(detents)}); }
+    void push() { send({Kind::Press, sp16::Control::SelectorPush, 100}); }
+    void back() { send({Kind::Press, sp16::Control::Back, 100}); }
     void shiftTurn(int detents)
     {
         shell->state().shift = true;
@@ -260,14 +261,14 @@ struct SamplingFixture
         shell->dispatch(e, now);
         settle();
     }
-    void turn(int detents) { send({Kind::Turn, Control::Selector, static_cast<std::int16_t>(detents)}); }
-    void push() { send({Kind::Press, Control::SelectorPush, 100}); }
+    void turn(int detents) { send({Kind::Turn, sp16::Control::Selector, static_cast<std::int16_t>(detents)}); }
+    void push() { send({Kind::Press, sp16::Control::SelectorPush, 100}); }
     void tap(float x, float y)
     {
         const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
-        send({Kind::Touch, Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
-        send({Kind::Touch, Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
     }
     bool drewText(std::string_view t) const
     {

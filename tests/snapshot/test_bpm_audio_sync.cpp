@@ -1,6 +1,7 @@
 // BPM/QUANTIZE under AUDIO IN sync (v2, BpmQuantizeView::audioSync): the AUDIO INPUT BPM box shows the followed grid's
 // tempo (and BAR once beat 1 is marked), TAP is BEAT 1 and sends sync.beatOne (on screen and the TAP key), disabled
 // while the grid is searching; the BPM field shows the AUDIO badge. Renders the frame into the artifacts folder.
+#include "boards/sp16/Controls.h"
 #include "snapshot/Fixture.h"
 #include "snapshot/Snapshot.h"
 
@@ -81,8 +82,8 @@ struct BpmFixture
     {
         const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
-        send({Kind::Touch, Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
-        send({Kind::Touch, Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kDown, 0, 0, lx, ly});
+        send({Kind::Touch, sp16::Control::Screen, gui::touch::kUp, 0, 0, lx, ly});
     }
     bool drewText(std::string_view t) const
     {
@@ -116,7 +117,7 @@ TEST_CASE("BPM/QUANTIZE under AUDIO IN sync: the followed tempo, BEAT 1, BAR", "
     CHECK(fx.drewText("128.0"));
     fx.tap(288, 244);
     CHECK(fx.count("sync.beatOne") == 1);
-    fx.send({Kind::Press, Control::ExtTap, 100}); // the TAP key too
+    fx.send({Kind::Press, sp16::Control::ExtTap, 100}); // the TAP key too
     CHECK(fx.count("sync.beatOne") == 2);
     CHECK(fx.values.get("project.tempo", 0) == Catch::Approx(120.0f)); // never the tap tempo
 

@@ -17,6 +17,7 @@
 //   - RENDER AUDIO (UID-858…860) is ui/screens/render/ (wired to the offline render service).
 // The lifecycle calls go through ProjectSource (ProjectSource.h), which the app hands over in the "project" view; the
 // snapshot tests have none (the unavailable source: the untitled project, empty lists).
+#include "boards/sp16/Controls.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
@@ -271,12 +272,12 @@ public:
         if (shell_ == nullptr)
             return false;
         auto& row = memory().lastRow;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             row = std::clamp(row + e.value, 0, kRowCount - 1);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             run(row);
             return true;
@@ -462,12 +463,12 @@ public:
             return false;
         if (projectSource(shell_).revision() != seen_)
             refresh();
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             move(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (shell_->state().shift && ! importing_)
                 actions(focus_);

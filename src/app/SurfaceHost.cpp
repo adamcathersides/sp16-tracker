@@ -3,6 +3,7 @@
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
 #include "base/Log.h"
+#include "boards/sp16/Controls.h"
 #include "gui/core/Shell.h"
 #include "hal/Input.h"
 #include "hal/Platform.h"
@@ -139,7 +140,7 @@ SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* e
     {
         auto& values = shell_.values();
         using Kind = hal::ControlEvent::Kind;
-        if (e.control == hal::Control::AfsActive)
+        if (e.control == sp16::Control::AfsActive)
         {
             if (e.kind == Kind::Press && values.spec("afs.active") != nullptr)
                 values.set("afs.active", 0, values.get("afs.active", 0) >= 0.5f ? 0.0f : 1.0f);
@@ -147,8 +148,8 @@ SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* e
         }
         if (e.kind != Kind::Value)
             return;
-        const std::string_view key = e.control == hal::Control::AfsDrive      ? "afs.drive"
-                                     : e.control == hal::Control::AfsHpCutoff ? "afs.hpCutoff"
+        const std::string_view key = e.control == sp16::Control::AfsDrive      ? "afs.drive"
+                                     : e.control == sp16::Control::AfsHpCutoff ? "afs.hpCutoff"
                                                                               : std::string_view {};
         if (! key.empty() && values.spec(key) != nullptr)
             values.set(key, 0, static_cast<float>(e.value));

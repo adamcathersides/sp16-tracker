@@ -2,6 +2,7 @@
 // point; value = up / down / drag. Canvas lpx = point × 1.6.
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Controls.h"
 
 #include <cstdint>
@@ -12,7 +13,7 @@ inline constexpr std::int16_t kUp = 0, kDown = 1, kDrag = 2;
 inline constexpr float kToCanvas = 1280.0f / 800.0f;
 inline bool isTouch(const hal::ControlEvent& e) noexcept
 {
-    return e.kind == hal::ControlEvent::Kind::Touch && e.control == hal::Control::Screen;
+    return e.kind == hal::ControlEvent::Kind::Touch && e.control == sp16::Control::Screen;
 }
 inline float x(const hal::ControlEvent& e) noexcept { return static_cast<float>(e.x) * kToCanvas; }
 inline float y(const hal::ControlEvent& e) noexcept { return static_cast<float>(e.y) * kToCanvas; }

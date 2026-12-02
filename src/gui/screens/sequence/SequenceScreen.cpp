@@ -17,6 +17,7 @@
 // seq.shift has no catalogue row (v1 kept it as a parameter): a screen-local column.
 #include "gui/screens/sequence/SequenceView.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -104,22 +105,22 @@ public:
     {
         if (host_ == nullptr)
             return false;
-        if (hal::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
+        if (sp16::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
         {
-            stepKey(hal::indexOf(e.control), e.kind == Kind::Press);
+            stepKey(sp16::indexOf(e.control), e.kind == Kind::Press);
             return true;
         }
-        if (e.kind == Kind::Press && e.control >= hal::Control::Bar1 && e.control <= hal::Control::Bar4)
+        if (e.kind == Kind::Press && e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4)
         {
-            selectBar(static_cast<int>(e.control) - static_cast<int>(hal::Control::Bar1) + 1);
+            selectBar(static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1) + 1);
             return true;
         }
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             focus_ = std::clamp(focus_ + e.value, 0, 3); // TRIGGER TYPE → BAR → CLEAR → QUANTIZE
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             activate(focus_, -1);
             return true;

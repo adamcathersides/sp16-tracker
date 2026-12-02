@@ -26,6 +26,7 @@
 // Input: the rotary walks INTERNAL, its channels, EXTERNAL, its channels (the right side follows the device in focus);
 // SHIFT + turn jumps between the devices; push on a device enters its channels, push on a channel chooses it and
 // closes. Touch: a device shows its channels, a channel focuses, a second tap chooses. BACK, ✕ or outside: no change.
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
@@ -108,17 +109,17 @@ public:
     bool handle(const hal::ControlEvent& e, UiContext&) override
     {
         const bool shift = state != nullptr && state->shift;
-        if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
             shift ? jumpDevice(e.value) : moveFocus(e.value);
             return true;
         }
-        if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             push();
             return true;
         }
-        if (e.control == hal::Control::Back && e.kind == Kind::Press)
+        if (e.control == sp16::Control::Back && e.kind == Kind::Press)
         {
             cancel();
             return true;

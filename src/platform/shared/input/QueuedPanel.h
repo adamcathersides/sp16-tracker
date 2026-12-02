@@ -14,7 +14,10 @@ namespace platform::shared
 class QueuedPanel : public hal::Panel
 {
 public:
-    explicit QueuedPanel(hal::PanelCaps caps = {}) : caps_(caps) {}
+    // The board's pad fast path index of a control (0-based, −1 = not a pad), e.g. sp16::padIndex; none = no fast path.
+    using PadIndexFn = int (*)(hal::Control) noexcept;
+
+    explicit QueuedPanel(hal::PanelCaps caps = {}, PadIndexFn padIndex = nullptr) : caps_(caps), padIndex_(padIndex) {}
 
     hal::PanelCaps caps() const noexcept override { return caps_; }
     base::Result<void> start(hal::TriggerSink* triggers) override
@@ -30,10 +33,9 @@ public:
     {
         if (e.timeNs == 0)
             e.timeNs = base::os::monotonicNs();
-        if (hal::isPad(e.control))
+        if (const int pad = padIndex_ != nullptr ? padIndex_(e.control) : -1; pad >= 0)
             if (auto* t = triggers_.load(std::memory_order_acquire))
             {
-                const int pad = hal::indexOf(e.control) - 1;
                 if (e.kind == hal::ControlEvent::Kind::Press)
                     t->padHit(pad, e.value, e.timeNs);
                 else if (e.kind == hal::ControlEvent::Kind::Release)
@@ -51,6 +53,7 @@ public:
 
 private:
     hal::PanelCaps caps_;
+    PadIndexFn padIndex_ = nullptr;
     std::atomic<hal::TriggerSink*> triggers_ {nullptr};
     base::rt::MpscQueue<hal::ControlEvent, 512> queue_;
 };

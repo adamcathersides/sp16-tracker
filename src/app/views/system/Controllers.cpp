@@ -5,6 +5,7 @@
 #include "app/ControllerHost.h"
 #include "app/UiRouter.h"
 #include "app/views/system/SystemViews.h"
+#include "boards/sp16/Controls.h"
 #include "gui/screens/controllers/ControllersView.h"
 #include "hal/Input.h"
 
@@ -20,9 +21,9 @@ namespace cv = gui::screens::controllers;
 std::vector<std::string_view> logicalControls()
 {
     std::vector<std::string_view> out;
-    for (std::size_t i = 0; i < hal::kControlCount; ++i)
+    for (std::size_t i = 0; i < sp16::kControlCount; ++i)
     {
-        const auto& info = hal::kControls[i];
+        const auto& info = sp16::kControls[i];
         if (info.kind != hal::ControlKind::LampOnly && info.kind != hal::ControlKind::Screen)
             out.push_back(info.name);
     }
@@ -86,7 +87,7 @@ public:
         }
         if (c.id == "controllers.assignLearned")
             return c.a >= 0 && c.a < static_cast<int>(logical_.size()) &&
-                   host->assignLearned(*hal::controlFromName(logical_[static_cast<std::size_t>(c.a)]));
+                   host->assignLearned(*sp16::controlFromName(logical_[static_cast<std::size_t>(c.a)]));
         const auto ports = host->ports();
         if (c.a < 0 || c.a >= static_cast<int>(ports.size()))
             return false;
@@ -149,7 +150,7 @@ public:
         {
             if (r.control == capturing)
                 v.capturing = static_cast<int>(v.rows.size());
-            v.rows.push_back({hal::nameOf(r.control), r.key});
+            v.rows.push_back({sp16::nameOf(r.control), r.key});
             v.changed += r.changed ? 1 : 0;
         }
         return &v;

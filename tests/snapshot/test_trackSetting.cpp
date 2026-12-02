@@ -3,6 +3,7 @@
 // MODE STOP SOUND).
 #include "snapshot/Screens.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 
@@ -22,7 +23,7 @@ TEST_CASE("snapshot.trackSetting: TRACKS opens TRACK SETTING from HOME and retur
         const auto b = gui::layout::menuButton(0);
         hal::ControlEvent e;
         e.kind = hal::ControlEvent::Kind::Touch;
-        e.control = hal::Control::Screen;
+        e.control = sp16::Control::Screen;
         e.x = static_cast<std::int16_t>((b.x + b.w / 2) / gui::touch::kToCanvas);
         e.y = static_cast<std::int16_t>((b.y + b.h / 2) / gui::touch::kToCanvas);
         e.value = gui::touch::kDown;

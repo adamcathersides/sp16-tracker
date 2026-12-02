@@ -1,3 +1,4 @@
+#include "boards/sp16/Controls.h"
 #include "platform/shared/Settings.h"
 #include "platform/shared/display/MemorySurface.h"
 #include "platform/shared/input/QueuedPanel.h"
@@ -51,11 +52,11 @@ struct Sink final : hal::TriggerSink
 
 TEST_CASE("queued panel feeds the trigger sink and the UI queue")
 {
-    QueuedPanel panel;
+    QueuedPanel panel {hal::PanelCaps {}, sp16::padIndex};
     Sink sink;
     REQUIRE(panel.start(&sink).ok());
-    panel.tap(hal::pad(5), 90);
-    panel.tap(hal::Control::Play);
+    panel.tap(sp16::pad(5), 90);
+    panel.tap(sp16::Control::Play);
     REQUIRE(sink.hits == std::vector<int> {5090});
     REQUIRE(sink.releases == std::vector<int> {5});
     hal::ControlEvent e;
@@ -68,8 +69,19 @@ TEST_CASE("queued panel feeds the trigger sink and the UI queue")
     }
     REQUIRE(n == 4);
     panel.stop();
-    panel.tap(hal::pad(1));
+    panel.tap(sp16::pad(1));
     REQUIRE(sink.hits.size() == 1);
+}
+
+TEST_CASE("queued panel without a pad index has no fast path")
+{
+    QueuedPanel panel;
+    Sink sink;
+    REQUIRE(panel.start(&sink).ok());
+    panel.tap(sp16::pad(5), 90);
+    REQUIRE(sink.hits.empty());
+    hal::ControlEvent e;
+    REQUIRE(panel.pop(e)); // the UI still gets it
 }
 
 TEST_CASE("virtual clock only moves when told")

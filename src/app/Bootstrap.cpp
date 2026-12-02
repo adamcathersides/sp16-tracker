@@ -26,6 +26,8 @@
 #include "base/os/Thread.h"
 #include "base/os/Time.h"
 #include "base/simd/F32x4.h"
+#include "boards/sp16/Board.h"
+#include "boards/sp16/Controls.h"
 
 #include <charconv>
 #include <cmath>
@@ -193,7 +195,7 @@ int run(hal::PlatformSettings settings)
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
     // Inputs: on the unit (a board with LINE IN) all of them (LINE IN, the filter's return); on a desktop (a
     // microphone) only when asked for.
-    const bool boardInputs = platform.board().has(hal::InputPort::LineIn) && platform.board().analogLoop;
+    const bool boardInputs = sp16::has(platform.board(), sp16::InputPort::LineIn) && platform.board().analogLoop;
     // On a computer the analog filter's return (UTILITY AFS RETURN with AFS SEND, both set) needs them too.
     const bool loopInputs = utility.get("audio.in.afsReturn", 0) > 0.5f && utility.get("audio.out.afsSend", 0) > 0.5f;
     request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs || loopInputs ? -1 : 0));
@@ -427,7 +429,7 @@ int run(hal::PlatformSettings settings)
     loop.setControlHook(
         [&gui, &strip, &standby, powerKey](const hal::ControlEvent& e)
         {
-            if (powerKey && e.control == hal::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
+            if (powerKey && e.control == sp16::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
             {
                 APP_LOG_INFO("app", "POWER key: saving, then standby");
                 standby.request();

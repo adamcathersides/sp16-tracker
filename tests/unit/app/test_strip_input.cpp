@@ -1,5 +1,7 @@
 #include "app/StripInput.h"
 
+#include "boards/sp16/Controls.h"
+
 #include <catch_amalgamated.hpp>
 
 using Kind = hal::ControlEvent::Kind;
@@ -12,7 +14,7 @@ TEST_CASE("Strip input: contact, moves and the lift become Touch / Value / Relea
 
     REQUIRE(in.translate({true, 40, 10}, e));
     CHECK(e.kind == Kind::Touch);
-    CHECK(e.control == hal::Control::Strip);
+    CHECK(e.control == sp16::Control::Strip);
     CHECK(e.value == 40);
     CHECK(e.source == hal::kSourceStrip);
     CHECK(e.timeNs == 10);

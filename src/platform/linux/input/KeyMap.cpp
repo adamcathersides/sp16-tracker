@@ -1,6 +1,8 @@
 // Default keyboard map (03-ui/control-surface.md UI-120…122). See KeyMap.h.
 #include "platform/linux/input/KeyMap.h"
 
+#include "boards/sp16/Controls.h"
+
 #include <cstring>
 
 namespace platform::linux_desktop
@@ -27,79 +29,79 @@ Control plainControl(int code) noexcept
 {
     switch (code)
     {
-    case '1': return hal::pad(13);
-    case '2': return hal::pad(14);
-    case '3': return hal::pad(15);
-    case '4': return hal::pad(16);
-    case 'q': return hal::pad(9);
-    case 'w': return hal::pad(10);
-    case 'e': return hal::pad(11);
-    case 'r': return hal::pad(12);
-    case 'a': return hal::pad(5);
-    case 's': return hal::pad(6);
-    case 'd': return hal::pad(7);
-    case 'f': return hal::pad(8);
-    case 'z': return hal::pad(1);
-    case 'x': return hal::pad(2);
-    case 'c': return hal::pad(3);
-    case 'v': return hal::pad(4);
-    case '5': return hal::step(1);
-    case '6': return hal::step(2);
-    case '7': return hal::step(3);
-    case '8': return hal::step(4);
-    case '9': return hal::step(5);
-    case '0': return hal::step(6);
-    case '-': return hal::step(7);
-    case '=': return hal::step(8);
-    case 't': return hal::step(9);
-    case 'y': return hal::step(10);
-    case 'u': return hal::step(11);
-    case 'i': return hal::step(12);
-    case 'o': return hal::step(13);
-    case 'p': return hal::step(14);
-    case '[': return hal::step(15);
-    case ']': return hal::step(16);
-    case ' ': return Control::Play;
-    case 'b': return Control::Stop;
-    case 'g': return Control::Rec;
-    case 'n': return Control::ExtTap;
-    case 'm': return Control::ExtCue;
-    case 'j': return Control::ExtErase;
-    case 'k': return Control::ExtAccent;
+    case '1': return sp16::pad(13);
+    case '2': return sp16::pad(14);
+    case '3': return sp16::pad(15);
+    case '4': return sp16::pad(16);
+    case 'q': return sp16::pad(9);
+    case 'w': return sp16::pad(10);
+    case 'e': return sp16::pad(11);
+    case 'r': return sp16::pad(12);
+    case 'a': return sp16::pad(5);
+    case 's': return sp16::pad(6);
+    case 'd': return sp16::pad(7);
+    case 'f': return sp16::pad(8);
+    case 'z': return sp16::pad(1);
+    case 'x': return sp16::pad(2);
+    case 'c': return sp16::pad(3);
+    case 'v': return sp16::pad(4);
+    case '5': return sp16::step(1);
+    case '6': return sp16::step(2);
+    case '7': return sp16::step(3);
+    case '8': return sp16::step(4);
+    case '9': return sp16::step(5);
+    case '0': return sp16::step(6);
+    case '-': return sp16::step(7);
+    case '=': return sp16::step(8);
+    case 't': return sp16::step(9);
+    case 'y': return sp16::step(10);
+    case 'u': return sp16::step(11);
+    case 'i': return sp16::step(12);
+    case 'o': return sp16::step(13);
+    case 'p': return sp16::step(14);
+    case '[': return sp16::step(15);
+    case ']': return sp16::step(16);
+    case ' ': return sp16::Control::Play;
+    case 'b': return sp16::Control::Stop;
+    case 'g': return sp16::Control::Rec;
+    case 'n': return sp16::Control::ExtTap;
+    case 'm': return sp16::Control::ExtCue;
+    case 'j': return sp16::Control::ExtErase;
+    case 'k': return sp16::Control::ExtAccent;
     // Ours: NUDGE (SYN-005, held) has no key in UI-120; the two keys right of L (US layout).
-    case ';': return Control::ExtNudgeDown;
-    case '\'': return Control::ExtNudgeUp;
-    case '`': return Control::Home;
-    case kKeyHome: return Control::Home;
-    case kKeyEscape: return Control::Back;
-    case kKeyReturn: return Control::SelectorPush;
+    case ';': return sp16::Control::ExtNudgeDown;
+    case '\'': return sp16::Control::ExtNudgeUp;
+    case '`': return sp16::Control::Home;
+    case kKeyHome: return sp16::Control::Home;
+    case kKeyEscape: return sp16::Control::Back;
+    case kKeyReturn: return sp16::Control::SelectorPush;
     case kKeyDelete:
-    case kKeyBackspace: return Control::ExtClear;
+    case kKeyBackspace: return sp16::Control::ExtClear;
     default: break;
     }
     if (code >= kKeyF1 && code < kKeyF1 + 12)
     {
-        constexpr Control f[] = {Control::Bar1,         Control::Bar2,         Control::Bar3,
-                                 Control::Bar4,         Control::PadModeTrack, Control::PadModeMute,
-                                 Control::PadModeSlice, Control::PadModeScale, Control::Scene,
-                                 Control::Pattern,      Control::StripMode,    Control::StripHold};
+        constexpr Control f[] = {sp16::Control::Bar1,         sp16::Control::Bar2,         sp16::Control::Bar3,
+                                 sp16::Control::Bar4,         sp16::Control::PadModeTrack, sp16::Control::PadModeMute,
+                                 sp16::Control::PadModeSlice, sp16::Control::PadModeScale, sp16::Control::Scene,
+                                 sp16::Control::Pattern,      sp16::Control::StripMode,    sp16::Control::StripHold};
         return f[code - kKeyF1];
     }
-    return Control::Count;
+    return hal::kNoControl;
 }
 
 Control commandControl(int code, unsigned mods) noexcept
 {
     switch (code)
     {
-    case '1': return Control::ExtMixer;
-    case '2': return Control::ExtBrowse;
-    case '3': return Control::ExtUtility;
-    case '4': return Control::ExtProject;
-    case 'c': return Control::ExtCopy;
-    case 'v': return Control::ExtPaste;
-    case 'z': return (mods & kModShift) != 0 ? Control::ExtRedo : Control::ExtUndo;
-    default: return Control::Count;
+    case '1': return sp16::Control::ExtMixer;
+    case '2': return sp16::Control::ExtBrowse;
+    case '3': return sp16::Control::ExtUtility;
+    case '4': return sp16::Control::ExtProject;
+    case 'c': return sp16::Control::ExtCopy;
+    case 'v': return sp16::Control::ExtPaste;
+    case 'z': return (mods & kModShift) != 0 ? sp16::Control::ExtRedo : sp16::Control::ExtUndo;
+    default: return hal::kNoControl;
     }
 }
 } // namespace
@@ -121,10 +123,10 @@ void KeyMap::turn(Control c, int detents, bool fine, std::int64_t t, std::vector
     using Kind = hal::ControlEvent::Kind;
     const bool wrap = fine && ! shift_;
     if (wrap)
-        out.push_back({Kind::Press, Control::Shift, 0, hal::kSourceKeyboard, t});
+        out.push_back({Kind::Press, sp16::Control::Shift, 0, hal::kSourceKeyboard, t});
     out.push_back({Kind::Turn, c, static_cast<std::int16_t>(detents), hal::kSourceKeyboard, t});
     if (wrap)
-        out.push_back({Kind::Release, Control::Shift, 0, hal::kSourceKeyboard, t});
+        out.push_back({Kind::Release, sp16::Control::Shift, 0, hal::kSourceKeyboard, t});
 }
 
 void KeyMap::releaseAll(std::int64_t t, std::vector<hal::ControlEvent>& out)
@@ -136,7 +138,7 @@ void KeyMap::releaseAll(std::int64_t t, std::vector<hal::ControlEvent>& out)
     if (shift_)
     {
         shift_ = false;
-        out.push_back({hal::ControlEvent::Kind::Release, Control::Shift, 0, hal::kSourceKeyboard, t});
+        out.push_back({hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0, hal::kSourceKeyboard, t});
     }
 }
 
@@ -146,7 +148,7 @@ void KeyMap::modifiers(unsigned mods, std::int64_t t, std::vector<hal::ControlEv
     if (shift == shift_)
         return;
     shift_ = shift;
-    out.push_back({shift ? hal::ControlEvent::Kind::Press : hal::ControlEvent::Kind::Release, Control::Shift, 0,
+    out.push_back({shift ? hal::ControlEvent::Kind::Press : hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0,
                    hal::kSourceKeyboard, t});
 }
 
@@ -163,7 +165,7 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
                 continue;
             const auto c = h.control;
             h = held_[static_cast<std::size_t>(--heldCount_)];
-            if (c == Control::ExtAccent)
+            if (c == sp16::Control::ExtAccent)
                 accent_ = false;
             out.push_back({hal::ControlEvent::Kind::Release, c, 0, hal::kSourceKeyboard, t});
             return true;
@@ -190,7 +192,7 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     // Encoders: repeats allowed (a held arrow keeps turning).
     if (code == kKeyUp || code == kKeyDown)
     {
-        turn(hal::knob(column_), code == kKeyUp ? 1 : -1, (mods & kModAlt) != 0, t, out);
+        turn(sp16::knob(column_), code == kKeyUp ? 1 : -1, (mods & kModAlt) != 0, t, out);
         return true;
     }
     if (code == kKeyLeft || code == kKeyRight)
@@ -200,7 +202,7 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     }
     if ((code == ',' || code == '.') && (mods & (kModCmd | kModCtrl)) == 0)
     {
-        turn(Control::Selector, code == '.' ? 1 : -1, false, t, out);
+        turn(sp16::Control::Selector, code == '.' ? 1 : -1, false, t, out);
         return true;
     }
     if ((mods & kModCtrl) != 0 && code >= '1' && code <= '6')
@@ -210,24 +212,24 @@ bool KeyMap::key(int code, unsigned mods, bool down, bool repeat, std::int64_t t
     }
 
     Control c = (mods & kModCmd) != 0 ? commandControl(code, mods)
-              : (mods & kModCtrl) != 0 ? Control::Count
+              : (mods & kModCtrl) != 0 ? hal::kNoControl
                                        : plainControl(code);
     if (resolver_ != nullptr) // the user's key map
         c = resolver_->resolve(code, mods, c);
-    if (c == Control::Count)
+    if (c == hal::kNoControl)
         return false;
     if (repeat)
         return true; // UI-121: auto-repeat ignored for pads and buttons
     for (int i = 0; i < heldCount_; ++i)
         if (held_[static_cast<std::size_t>(i)].code == code)
             return true; // already down (a repeat that did not say so)
-    if (hal::isPad(c))
+    if (sp16::isPad(c))
     {
         const int velocity = accent_ ? 127 : velocity_;
         press(code, c, static_cast<std::int16_t>(velocity), t, out);
         return true;
     }
-    if (c == Control::ExtAccent)
+    if (c == sp16::Control::ExtAccent)
         accent_ = true;
     press(code, c, 0, t, out);
     return true;

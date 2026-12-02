@@ -4,6 +4,7 @@
 // NOTE2–4 as MIDI NOTE; AS-1: NOTE, VELOCITY, LENGTH — one note).
 #include "gui/screens/home/TrackGrid.h"
 
+#include "boards/sp16/Controls.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
@@ -147,12 +148,12 @@ bool TrackGrid::handle(const hal::ControlEvent& e, UiContext&)
         return false;
     auto& state = host_->state();
     const bool home = variant_ == TrackTileModel::Variant::Home;
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn) // selection follows the rotary, wraps 1 → 16
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn) // selection follows the rotary, wraps 1 → 16
     {
         host_->selectTrack(((state.selectedTrack - 1 + e.value) % kTracks + kTracks) % kTracks + 1);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         // push = TRACK MENU of the selected track (UI-401); SHIFT + push = its BROWSE (UI-403; a track without
         // BROWSE — THRU, MIDI — opens its TRACK MENU)

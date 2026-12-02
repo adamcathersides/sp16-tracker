@@ -1,6 +1,8 @@
 // The panel link's frames (see PanelCodec.h). Device-independent.
 #include "platform/imx6/io/PanelCodec.h"
 
+#include "boards/sp16/Controls.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -106,7 +108,7 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
 
     // Pads first: their hits are the latency-critical part.
     const auto& cal = config_.pads;
-    for (int i = 0; i < hal::kPadCount; ++i)
+    for (int i = 0; i < sp16::kPadCount; ++i)
     {
         const auto ui = static_cast<std::size_t>(i);
         const int pressure = be16(f + kPadPressureOffset + 2 * i), contact = be16(f + kPadContactOffset + 2 * i);
@@ -120,19 +122,19 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
             padPressure_[ui] = curve_.pressure(pressure);
             if (triggers_ != nullptr)
                 triggers_->padHit(pad, velocity, t);
-            event(Kind::Press, hal::pad(i + 1), velocity);
+            event(Kind::Press, sp16::pad(i + 1), velocity);
         }
         else if (contact < cal.contactMin || pressure < curve_.releaseWord())
         {
             padDown_[ui] = false;
             if (triggers_ != nullptr)
                 triggers_->padRelease(pad, t);
-            event(Kind::Release, hal::pad(i + 1), 0);
+            event(Kind::Release, sp16::pad(i + 1), 0);
         }
         else if (const auto p = curve_.pressure(pressure); p != padPressure_[ui])
         {
             padPressure_[ui] = p;
-            event(Kind::Pressure, hal::pad(i + 1), p);
+            event(Kind::Pressure, sp16::pad(i + 1), p);
         }
     }
 
@@ -144,7 +146,7 @@ void PanelDecoder::decode(const std::uint8_t* f, std::int64_t t, EventBatch& out
         {
             const auto bit = static_cast<std::size_t>(__builtin_ctz(changed));
             changed &= changed - 1;
-            if (const auto c = kButtonGrid.at[b][bit]; c != Control::Count)
+            if (const auto c = kButtonGrid.at[b][bit]; c != hal::kNoControl)
                 event((f[b] >> bit) & 1 ? Kind::Press : Kind::Release, c, 0);
         }
         buttons_[b] = f[b];
@@ -199,7 +201,7 @@ void PanelDecoder::decodePower(const std::uint8_t* f, std::int64_t t, EventBatch
     {
         powerDown_ = true;
         powerUpSeen_ = false; // once per press
-        out.push({hal::ControlEvent::Kind::Press, Control::Power, 0, hal::kSourcePanel, t});
+        out.push({hal::ControlEvent::Kind::Press, sp16::Control::Power, 0, hal::kSourcePanel, t});
     }
     else if (! down)
     {
@@ -207,7 +209,7 @@ void PanelDecoder::decodePower(const std::uint8_t* f, std::int64_t t, EventBatch
         if (powerDown_)
         {
             powerDown_ = false;
-            out.push({hal::ControlEvent::Kind::Release, Control::Power, 0, hal::kSourcePanel, t});
+            out.push({hal::ControlEvent::Kind::Release, sp16::Control::Power, 0, hal::kSourcePanel, t});
         }
     }
 }
@@ -244,7 +246,7 @@ void TxFrame::setMono(int channel, bool lit, bool dim) noexcept
 bool TxFrame::setLamp(Control c, hal::Rgb rgb, std::uint8_t level) noexcept
 {
     const auto ci = static_cast<std::size_t>(c);
-    if (ci >= hal::kControlCount || kLampIndex[ci] < 0)
+    if (ci >= sp16::kControlCount || kLampIndex[ci] < 0)
         return false;
     const auto& role = kLamps[static_cast<std::size_t>(kLampIndex[ci])];
     if (role.rgb)

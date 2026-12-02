@@ -1,5 +1,6 @@
 #include "gui/widgets/ListPopup.h"
 
+#include "boards/sp16/Controls.h"
 #include "core/Limits.h"
 #include "gui/core/Layout.h"
 #include "gui/core/UiState.h"
@@ -160,17 +161,17 @@ int ListPopup::rowAt(float x, float y) const noexcept
 bool ListPopup::handle(const hal::ControlEvent& e, UiContext&)
 {
     const bool shift = state != nullptr && state->shift;
-    if (e.control == hal::Control::Selector && e.kind == Kind::Turn)
+    if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
     {
         moveFocus(e.value, shift);
         return true;
     }
-    if (e.control == hal::Control::SelectorPush && e.kind == Kind::Press)
+    if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
     {
         choose();
         return true;
     }
-    if (e.control == hal::Control::Back && e.kind == Kind::Press)
+    if (e.control == sp16::Control::Back && e.kind == Kind::Press)
     {
         cancel();
         return true;
@@ -200,7 +201,7 @@ bool ListPopup::handle(const hal::ControlEvent& e, UiContext&)
         }
         return true;
     }
-    if (e.control == hal::Control::Shift)
+    if (e.control == sp16::Control::Shift)
         return false; // SHIFT state is tracked by the shell
     return false;
 }

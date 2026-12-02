@@ -1,5 +1,6 @@
 #include "surface/InputRouter.h"
 
+#include "boards/sp16/Controls.h"
 #include "surface/ShellPort.h"
 
 #include <cstdarg>
@@ -18,8 +19,8 @@ constexpr std::string_view destinationName(Destination d) noexcept
     return names[static_cast<int>(d)];
 }
 
-bool isBar(Control c) noexcept { return c >= Control::Bar1 && c <= Control::Bar4; }
-int barOf(Control c) noexcept { return static_cast<int>(c) - static_cast<int>(Control::Bar1) + 1; }
+bool isBar(Control c) noexcept { return c >= sp16::Control::Bar1 && c <= sp16::Control::Bar4; }
+int barOf(Control c) noexcept { return static_cast<int>(c) - static_cast<int>(sp16::Control::Bar1) + 1; }
 } // namespace
 
 InputRouter::InputRouter(domain::Performer& perf, ShellPort& shell)
@@ -55,7 +56,7 @@ void InputRouter::knob(const hal::ControlEvent& e, double nowMs)
     hal::ControlEvent out = e;
     if (options_.accelerate && e.source == hal::kSourcePanel && ! shift_)
     {
-        const int n0 = hal::indexOf(e.control) - 1;
+        const int n0 = sp16::indexOf(e.control) - 1;
         const double t = e.timeNs != 0 ? static_cast<double>(e.timeNs) / 1e6 : nowMs;
         const auto turn = accel_.turn(n0, e.value, t);
         out.value = static_cast<std::int16_t>(turn.scaled(EncoderAccel::maxMultiplier(shell_.knobSteps(n0))));
@@ -65,9 +66,9 @@ void InputRouter::knob(const hal::ControlEvent& e, double nowMs)
 
 bool InputRouter::chord(const Chord& ch, const hal::ControlEvent& e, double nowMs)
 {
-    const auto name = hal::nameOf(e.control);
+    const auto name = sp16::nameOf(e.control);
     const bool padsCaptured = (shell_.captures() & kCapturePads) != 0;
-    const int pad = hal::isPad(e.control) ? hal::indexOf(e.control) - 1 : -1;
+    const int pad = sp16::isPad(e.control) ? sp16::indexOf(e.control) - 1 : -1;
     const auto open = [&](Destination d, bool toggle) {
         if (shell_.showing(d))
         {
@@ -145,7 +146,7 @@ void InputRouter::updateSilence()
 
 void InputRouter::handle(const hal::ControlEvent& e, double nowMs)
 {
-    if (hal::isPad(e.control))
+    if (sp16::isPad(e.control))
         perf_.setDirectPads(direct_ && e.source < hal::kSourceMidi); // the fast path played it already
     route(e, nowMs);
     updateSilence(); // PATTERN went down / up, a screen opened that takes the pads
@@ -155,14 +156,14 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
 {
     const bool press = e.kind == Kind::Press, release = e.kind == Kind::Release;
     const auto c = e.control;
-    if (c == Control::Shift && (press || release))
+    if (c == sp16::Control::Shift && (press || release))
     {
         shift_ = press;
         perf_.setShift(shift_);
         shell_.forward(e, nowMs);
         return;
     }
-    if (hal::isKnob(c) && e.kind == Kind::Turn)
+    if (sp16::isKnob(c) && e.kind == Kind::Turn)
     {
         knob(e, nowMs); // SHIFT + knob: fine adjust (the shell's; never accelerated)
         return;
@@ -178,7 +179,7 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
         if (const auto* ch = findChord(c, ctx); ch != nullptr && chord(*ch, e, nowMs))
             return;
     }
-    if (hal::isPad(c))
+    if (sp16::isPad(c))
     {
         if ((cap & kCapturePads) != 0)
         {
@@ -186,16 +187,16 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
             return;
         }
         if (press || release)
-            pads_.pad(hal::indexOf(c) - 1, e.value, press, nowMs);
+            pads_.pad(sp16::indexOf(c) - 1, e.value, press, nowMs);
         if ((cap & kSharePads) != 0)
             shell_.forward(e, nowMs);
         return; // pressure: no consumer yet
     }
     // A SCENE / PATTERN / length mode owns the step and BAR keys over the screen's capture (StepKeys.h).
     const bool keyMode = steps_.ownsStepKeys();
-    if (hal::isStep(c) && (press || release))
+    if (sp16::isStep(c) && (press || release))
     {
-        if (((cap & kCaptureSteps) != 0 && ! keyMode) || ! steps_.stepKey(hal::indexOf(c), press))
+        if (((cap & kCaptureSteps) != 0 && ! keyMode) || ! steps_.stepKey(sp16::indexOf(c), press))
             shell_.forward(e, nowMs);
         return;
     }
@@ -209,87 +210,87 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
     }
     switch (c)
     {
-    case Control::PadModeTrack:
-    case Control::PadModeMute:
-    case Control::PadModeSlice:
-    case Control::PadModeScale:
+    case sp16::Control::PadModeTrack:
+    case sp16::Control::PadModeMute:
+    case sp16::Control::PadModeSlice:
+    case sp16::Control::PadModeScale:
         if (press || release)
             pads_.modeKey(c, press, nowMs);
         return;
-    case Control::Scene:
+    case sp16::Control::Scene:
         steps_.sceneKey(press);
         return;
-    case Control::Pattern:
+    case sp16::Control::Pattern:
         if (press || release)
             steps_.patternKey(press, false);
         return;
-    case Control::Play:
+    case sp16::Control::Play:
         if (press)
             perf_.play();
         return;
-    case Control::Stop:
+    case sp16::Control::Stop:
         if (press)
             perf_.stop();
         return;
-    case Control::Rec:
+    case sp16::Control::Rec:
         if ((cap & kCaptureRec) != 0)
             shell_.forward(e, nowMs); // the sampler's REC
         else if (press)
             perf_.toggleRecArm();
         return;
-    case Control::ExtUndo:
-    case Control::ExtRedo:
+    case sp16::Control::ExtUndo:
+    case sp16::Control::ExtRedo:
         if (press)
         {
-            const bool undo = c == Control::ExtUndo;
+            const bool undo = c == sp16::Control::ExtUndo;
             const bool ok = undo ? perf_.undo() : perf_.redo();
             trace("EDIT %s %s", undo ? "undo" : "redo", ok ? "ok" : "refused");
         }
         return;
-    case Control::ExtTap:
+    case sp16::Control::ExtTap:
         if (press)
             perf_.tap(nowMs);
         return;
-    case Control::ExtNudgeDown:
-    case Control::ExtNudgeUp:
+    case sp16::Control::ExtNudgeDown:
+    case sp16::Control::ExtNudgeUp:
         if (press || release)
-            perf_.nudge(c == Control::ExtNudgeUp ? 1 : -1, press);
+            perf_.nudge(c == sp16::Control::ExtNudgeUp ? 1 : -1, press);
         return;
-    case Control::ExtErase:
+    case sp16::Control::ExtErase:
         if (press || release)
             perf_.erase(shell_.selectedTrack(), press);
         return;
-    case Control::StripMode:
+    case sp16::Control::StripMode:
         if (press)
         {
             perf_.nextStripMode();
             trace("RIBBON mode %d", perf_.stripMode());
         }
         return;
-    case Control::StripHold:
+    case sp16::Control::StripHold:
         if (press)
             perf_.toggleStripHold();
         return;
-    case Control::Strip:
+    case sp16::Control::Strip:
         // Touch = contact at a position, Value = a move, Release = lifted (the position stays the last touched).
         if (e.kind == Kind::Touch || e.kind == Kind::Value || press)
             perf_.strip(e.value, true);
         else if (release)
             perf_.strip(e.value, false);
         return;
-    case Control::MainVolume:
+    case sp16::Control::MainVolume:
         if (e.kind == Kind::Value)
             perf_.setMainVolume(e.value);
         return;
-    case Control::AfsActive:
-    case Control::AfsDrive:
-    case Control::AfsCutoff:
-    case Control::AfsResonance:
-    case Control::AfsHpCutoff:
+    case sp16::Control::AfsActive:
+    case sp16::Control::AfsDrive:
+    case sp16::Control::AfsCutoff:
+    case sp16::Control::AfsResonance:
+    case sp16::Control::AfsHpCutoff:
         if (analogFilter)
             analogFilter(e);
         return;
-    case Control::UsbStop:
+    case sp16::Control::UsbStop:
         if (release)
         {
             usbStopDownMs_ = -1;
