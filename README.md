@@ -52,7 +52,7 @@ auto platform = deck::hal::createPlatform({"my_app", "My App"}, settings); // na
 | `include/deck/base`, `src/base` | `deck::base` | real-time queues, SIMD, threads and roles, log, results, WAV writer |
 | `include/deck/os`, `src/os/<os>` | `deck::os` (= `deck::base`) | the only OS boundary: threads, time, futex, poller, files, paths, processes, sockets |
 | `include/deck/hal`, `src/hal` | `deck::hal` | the interfaces: audio, MIDI, display, input, storage, power, tuning, clock, platform, app identity |
-| `include/deck/boards/sp16`, `src/boards` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports and keyboard emulation |
+| `include/deck/boards/sp16`, `src/boards` | `deck::board_sp16` (`deck::board`) | the SP-16's controls, ports, touch strip input and keyboard emulation |
 | `include/deck/render`, `src/render` | `deck::render` | the GUI's 2D drawing: draw lists, damage, glyph atlas, software / GLES2 / offscreen renderers |
 | `include/deck/midi` | `deck::midi` | the MIDI byte-stream parser and the DIN byte budget (header-only) |
 | `include/deck/bootmenu`, `src/bootmenu` | `deck::bootmenu` | the boot menu's launcher protocol: the standby handoff |

@@ -17,7 +17,7 @@
   main-stream restart, `hal::AnalogLoop::selectThru()`.
 - Shared extras both apps carried: `deck::render` (the GUI's drawing; text sizes set by the app, an embedded atlas
   registered with `GlyphAtlas::setEmbedded()`), `deck::midi` (`Parser`, `DinBudget`), `deck::bootmenu`
-  (`StandbyHandoff`).
+  (`StandbyHandoff`), and `deck::sp16::StripInput` (the touch strip as control events) in the board.
 - `platforms/pi5/io` is built only where `<linux/gpio.h>` exists (not with the SP-16 toolchain's kernel headers).
 
 ### Porting notes (from freesp16's layers)
