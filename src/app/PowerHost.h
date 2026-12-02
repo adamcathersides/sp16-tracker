@@ -1,8 +1,8 @@
 // AUTO STANDBY / SCREEN SAVER / LCD BRIGHTNESS in the application (domain/PowerPolicy.h, manual p.43–44): reads the
 // three UTILITY settings, feeds the policy what the unit is doing, and applies its decisions — to the platform,
 // hal::Display::setBacklight (capability backlight) and hal::Power::setScreenDimmed, and the standby to the app's
-// standby hook (capability standby: the boot menu's handoff, app/StandbyHandoff.h, saves first and may refuse). The
-// screen saver itself is the GUI's: while dimmed the GUI draws a dark screen, and the first operation only wakes it.
+// standby hook (capability standby: the boot menu's handoff, deck/bootmenu/StandbyHandoff.h, saves first and may
+// refuse). The screen saver itself is the GUI's: while dimmed the GUI draws a dark screen, and the first operation only wakes it.
 // It runs where UTILITY offers it (a platform with a backlight or a standby: the unit); a desktop has its own screen
 // saver (kept away while playing, hal::Power::inhibitIdle).
 //

@@ -13,7 +13,7 @@
 #include "app/SampleHost.h"
 #include "app/SampleVolumes.h"
 #include "app/Settings.h"
-#include "app/StandbyHandoff.h"
+#include "deck/bootmenu/StandbyHandoff.h"
 #include "app/StripLive.h"
 #include "app/UtilitySync.h"
 #include "audio/bridge/MasterRateConverter.h"
@@ -37,6 +37,8 @@
 
 namespace app
 {
+using deck::bootmenu::StandbyHandoff;
+
 namespace
 {
 std::string get(const hal::PlatformSettings& s, const std::string& key, std::string fallback = {})

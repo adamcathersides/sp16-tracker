@@ -59,8 +59,8 @@ public:
     void moved(const std::filesystem::path& bundle);
     // Leaving: unsaved changes go to the autosave copy, the resume state keeps the selection, the watch ends.
     void shutdown();
-    // Before a standby (the POWER key, AUTO STANDBY; app/StandbyHandoff.h): the same writes, made here and each one
-    // checked. A failure keeps the project open and unsaved, and the next call writes again (the whole copy).
+    // Before a standby (the POWER key, AUTO STANDBY; deck/bootmenu/StandbyHandoff.h): the same writes, made here and
+    // each one checked. A failure keeps the project open and unsaved, and the next call writes again (the whole copy).
     base::Result<void> prepareStandby();
     // The before-save hook (empty: none); `bundle` is the file the save writes (for SAVE AS, not yet bundle()). A
     // failure fails the save before the project is written (it would name what is not there), with the hook's reason.
