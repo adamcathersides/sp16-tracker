@@ -6,6 +6,10 @@
 A file's module is the longest matching prefix in MODULES (src/platform/shared/linux before src/platform/shared before
 src/platform/<p>). It may include headers of the modules listed for it, and its own module. Includes of modules that do
 not exist yet are still checked, so the table holds from the first line of each new module.
+
+base/, hal/ and platform/ become the deck library (Phase 0 of the deck split): they also stay app-neutral. The app's
+name may appear in them only as often as APP_NAME_ALLOW records per file. The table only shrinks: a new mention, or a
+file whose count dropped without the table following, fails, so every Phase 0 change lowers it until it is empty.
 """
 import pathlib
 import re
@@ -45,6 +49,36 @@ RULES = {
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
 
+# The layers that move to the deck library, and the app names they may not carry.
+NEUTRAL = ("base", "hal", "platform")
+APP_NAME = re.compile(r"freesp16", re.IGNORECASE)
+
+# Mentions left in the deck layers, per file (relative to src/). Phase 0 empties this table.
+APP_NAME_ALLOW = {
+    "hal/Platform.h": 1,
+    "hal/System.h": 1,
+    "platform/headless/HeadlessPlatform.cpp": 1,
+    "platform/headless/HeadlessPlatform.h": 1,
+    "platform/imx6/io/TouchCalibrationFile.cpp": 1,
+    "platform/imx6/io/TouchCalibrationFile.h": 1,
+    "platform/imx6/system/Imx6Storage.cpp": 3,
+    "platform/imx6/system/Imx6Storage.h": 2,
+    "platform/linux/LinuxPlatform.cpp": 2,
+    "platform/linux/audio/JackAudioDevice.h": 3,
+    "platform/linux/audio/JackMidi.cpp": 1,
+    "platform/linux/audio/LinuxAudioSystem.cpp": 2,
+    "platform/linux/audio/LinuxAudioSystem.h": 1,
+    "platform/linux/display/WaylandWindow.cpp": 1,
+    "platform/linux/display/WaylandWindow.h": 2,
+    "platform/linux/midi/LinuxMidiSystem.h": 1,
+    "platform/linux/system/DesktopPower.cpp": 1,
+    "platform/linux/system/DesktopPower.h": 1,
+    "platform/shared/linux/midi/SeqMidi.cpp": 3,
+    "platform/shared/linux/midi/SeqMidi.h": 3,
+    "platform/shared/system/BasicStorage.cpp": 5,
+    "platform/shared/system/BasicStorage.h": 1,
+}
+
 
 def module_of(rel: str) -> str:
     """Module key for a path relative to src/."""
@@ -76,7 +110,14 @@ def main() -> int:
             continue
         rel = path.relative_to(SRC).as_posix()
         mod = module_of(rel)
-        for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        text = path.read_text(errors="replace")
+        if rel.split("/")[0] in NEUTRAL:
+            found, allow = len(APP_NAME.findall(text)), APP_NAME_ALLOW.get(rel, 0)
+            if found > allow:
+                errors.append(f"src/{rel}: names the app {found} time(s), {allow} allowed (deck layers stay app-neutral)")
+            elif found < allow:
+                errors.append(f"src/{rel}: names the app {found} time(s): lower APP_NAME_ALLOW to {found}")
+        for n, line in enumerate(text.splitlines(), 1):
             m = INCLUDE.match(line)
             if not m:
                 continue
@@ -85,6 +126,9 @@ def main() -> int:
                 continue
             if not allowed(mod, inc):
                 errors.append(f"src/{rel}:{n}: {mod} may not include {inc}")
+    for rel in APP_NAME_ALLOW:
+        if not (SRC / rel).is_file():
+            errors.append(f"src/{rel}: gone: drop it from APP_NAME_ALLOW")
     for e in errors:
         print(e)
     if errors:
