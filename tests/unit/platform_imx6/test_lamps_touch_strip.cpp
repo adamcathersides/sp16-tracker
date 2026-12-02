@@ -1,6 +1,7 @@
 // The TX lamp frame and its schedule, the LCD touch debounce and calibration, the strip codec.
 #include "PanelTestFrames.h"
 
+#include "boards/sp16/Controls.h"
 #include "platform/imx6/io/LampSchedule.h"
 #include "platform/imx6/io/PanelMap.h"
 #include "platform/imx6/io/StripCodec.h"
@@ -28,10 +29,10 @@ TEST_CASE("imx6 lamps: every lamp control of the vocabulary that the panel has m
     std::set<int> rgb, mono;
     for (const auto& l : kLamps)
     {
-        INFO(hal::nameOf(l.control));
-        CHECK(hal::info(l.control).lamp != hal::LampKind::None);
+        INFO(sp16::nameOf(l.control));
+        CHECK(sp16::info(l.control).lamp != hal::LampKind::None);
         CHECK((l.rgb ? rgb : mono).insert(l.channel).second); // no channel twice
-        CHECK(l.rgb == (hal::info(l.control).lamp == hal::LampKind::Rgb));
+        CHECK(l.rgb == (sp16::info(l.control).lamp == hal::LampKind::Rgb));
     }
     CHECK(rgb.size() == static_cast<std::size_t>(kRgbChannels));
     // The RGB channels' bytes never overlap the mono bytes, the flags or the trailer.
@@ -49,22 +50,22 @@ TEST_CASE("imx6 lamps: every lamp control of the vocabulary that the panel has m
 TEST_CASE("imx6 lamps: colour x level is scaled to the panel's full scale, mono lamps light and dim")
 {
     TxFrame f;
-    REQUIRE(f.setLamp(hal::pad(1), {255, 128, 0}, 255));
+    REQUIRE(f.setLamp(sp16::pad(1), {255, 128, 0}, 255));
     const auto* p = f.data() + rgbOffset(0x10);
     CHECK(p[0] == kRgbFullScale);
     CHECK(p[1] == 37);
     CHECK(p[2] == 0);
-    REQUIRE(f.setLamp(hal::step(3), {1, 0, 0}, 1)); // a lit channel stays lit
+    REQUIRE(f.setLamp(sp16::step(3), {1, 0, 0}, 1)); // a lit channel stays lit
     CHECK(f.data()[rgbOffset(2)] == 1);
-    REQUIRE(f.setLamp(hal::Control::Play, {0, 255, 0}, 255));
+    REQUIRE(f.setLamp(sp16::Control::Play, {0, 255, 0}, 255));
     const auto& play = kMono[7];
     CHECK((f.data()[play.byte] >> play.bit & 1) == 1);
     CHECK((f.data()[play.flagByte] >> play.bit & 1) == 0);
-    REQUIRE(f.setLamp(hal::Control::Play, {0, 255, 0}, 40)); // dim
+    REQUIRE(f.setLamp(sp16::Control::Play, {0, 255, 0}, 40)); // dim
     CHECK((f.data()[play.flagByte] >> play.bit & 1) == 1);
-    REQUIRE(f.setLamp(hal::Control::Play, {0, 0, 0}, 255)); // black = off
+    REQUIRE(f.setLamp(sp16::Control::Play, {0, 0, 0}, 255)); // black = off
     CHECK((f.data()[play.byte] >> play.bit & 1) == 0);
-    CHECK_FALSE(f.setLamp(hal::Control::Knob1, {255, 255, 255}, 255)); // no lamp
+    CHECK_FALSE(f.setLamp(sp16::Control::Knob1, {255, 255, 255}, 255)); // no lamp
     f.finish();
     CHECK(txOk(f));
     CHECK(f.data()[kTxBrightnessOffset] == 4);
@@ -80,7 +81,7 @@ TEST_CASE("imx6 lamps: the schedule sends on change at most every 10 ms, else th
     CHECK_FALSE(s.take(5 * kMs, out, wait));
     CHECK(wait >= 240 * kMs);
     TxFrame lit;
-    lit.setLamp(hal::Control::Rec, {255, 0, 0}, 255);
+    lit.setLamp(sp16::Control::Rec, {255, 0, 0}, 255);
     lit.finish();
     s.publish(lit);
     CHECK_FALSE(s.take(6 * kMs, out, wait)); // within 10 ms of the last frame
@@ -100,7 +101,7 @@ TEST_CASE("imx6 lamps: HardMute marks every frame at once; standby sends dark fr
     TxFrame out, lit;
     std::int64_t wait = 0;
     REQUIRE(s.take(0, out, wait));
-    lit.setLamp(hal::pad(2), {255, 255, 255}, 255);
+    lit.setLamp(sp16::pad(2), {255, 255, 255}, 255);
     lit.finish();
     s.publish(lit);
     REQUIRE(s.take(20 * kMs, out, wait));

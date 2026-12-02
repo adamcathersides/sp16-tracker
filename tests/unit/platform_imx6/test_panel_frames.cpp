@@ -2,6 +2,7 @@
 // from the emulator's documented layout, every control the panel carries.
 #include "PanelTestFrames.h"
 
+#include "boards/sp16/Controls.h"
 #include "platform/imx6/io/PanelCodec.h"
 
 #include <catch_amalgamated.hpp>
@@ -61,7 +62,7 @@ TEST_CASE("imx6 panel: every button role produces Press and Release of its contr
 {
     for (const auto& role : kButtons)
     {
-        INFO(hal::nameOf(role.control) << " at byte " << int(role.byte) << " bit " << int(role.bit));
+        INFO(sp16::nameOf(role.control) << " at byte " << int(role.byte) << " bit " << int(role.bit));
         paneltest::RxFrame f;
         auto d = primed(f);
         f.button(role.byte, role.bit, true);
@@ -97,8 +98,8 @@ TEST_CASE("imx6 panel: chords report every key in one frame")
     f.button(2, 7, true); // pattern
     const auto ev = run(d, f);
     REQUIRE(ev.size() == 2);
-    CHECK(ev[0].control == hal::Control::Shift);
-    CHECK(ev[1].control == hal::Control::Pattern);
+    CHECK(ev[0].control == sp16::Control::Shift);
+    CHECK(ev[1].control == sp16::Control::Pattern);
 }
 
 TEST_CASE("imx6 panel: pads hit with the emulator's velocities, reach the trigger sink first, then release")
@@ -116,7 +117,7 @@ TEST_CASE("imx6 panel: pads hit with the emulator's velocities, reach the trigge
             auto ev = run(d, f);
             REQUIRE(ev.size() == 1);
             CHECK(ev[0].kind == Kind::Press);
-            CHECK(ev[0].control == hal::pad(n));
+            CHECK(ev[0].control == sp16::pad(n));
             CHECK(ev[0].value == velocity);
             REQUIRE(sink.hits.size() == 1);
             CHECK(sink.hits[0].pad == n - 1);
@@ -126,7 +127,7 @@ TEST_CASE("imx6 panel: pads hit with the emulator's velocities, reach the trigge
             ev = run(d, f);
             REQUIRE(ev.size() == 1);
             CHECK(ev[0].kind == Kind::Release);
-            CHECK(ev[0].control == hal::pad(n));
+            CHECK(ev[0].control == sp16::pad(n));
             REQUIRE(sink.hits.size() == 2);
             CHECK(sink.hits[1].release);
         }
@@ -177,7 +178,7 @@ TEST_CASE("imx6 panel: pressure while held is Pressure 0-127")
     auto ev = run(d, f);
     REQUIRE(ev.size() == 1);
     CHECK(ev[0].kind == Kind::Pressure);
-    CHECK(ev[0].control == hal::pad(7));
+    CHECK(ev[0].control == sp16::pad(7));
     CHECK(ev[0].value == 127);
     f.pad(7, 100, 512); // above the release word (threshold / 2)
     ev = run(d, f);
@@ -197,16 +198,16 @@ TEST_CASE("imx6 panel: encoder and selector counters are cumulative int16 with w
     auto ev = run(d, f);
     REQUIRE(ev.size() == 2);
     CHECK(ev[0].kind == Kind::Turn);
-    CHECK(ev[0].control == hal::knob(3));
+    CHECK(ev[0].control == sp16::knob(3));
     CHECK(ev[0].value == 3);
-    CHECK(ev[1].control == hal::Control::Selector);
+    CHECK(ev[1].control == sp16::Control::Selector);
     CHECK(ev[1].value == 2);
-    for (int k = 1; k <= hal::kKnobCount; ++k)
+    for (int k = 1; k <= sp16::kKnobCount; ++k)
     {
         f.counter(0x30 + 2 * (k - 1), (k == 3 ? 0x8001 : 0) - k);
         ev = run(d, f);
         REQUIRE(ev.size() == 1);
-        CHECK(ev[0].control == hal::knob(k));
+        CHECK(ev[0].control == sp16::knob(k));
         CHECK(ev[0].value == -k);
     }
 }
@@ -217,18 +218,18 @@ TEST_CASE("imx6 panel: analog pots are absolute 0-1023, clockwise more, with a d
     PanelDecoder d;
     auto ev = run(d, f); // first frame: every pot reports its position
     REQUIRE(ev.size() == 3);
-    CHECK(ev[0].control == hal::Control::AfsDrive);
+    CHECK(ev[0].control == sp16::Control::AfsDrive);
     CHECK(ev[0].value == 0);
-    CHECK(ev[1].control == hal::Control::MainVolume);
+    CHECK(ev[1].control == sp16::Control::MainVolume);
     CHECK(ev[1].value == 1023);
-    CHECK(ev[2].control == hal::Control::AfsHpCutoff);
+    CHECK(ev[2].control == sp16::Control::AfsHpCutoff);
     CHECK(ev[2].value == 0);
     f.word(38, 1023 - 512);
     f.word(40, 1022); // 1 LSB: inside the deadband
     ev = run(d, f);
     REQUIRE(ev.size() == 1);
     CHECK(ev[0].kind == Kind::Value);
-    CHECK(ev[0].control == hal::Control::AfsDrive);
+    CHECK(ev[0].control == sp16::Control::AfsDrive);
     CHECK(ev[0].value == 512);
     f.word(40, 1023);
     CHECK(run(d, f).empty());
@@ -237,7 +238,7 @@ TEST_CASE("imx6 panel: analog pots are absolute 0-1023, clockwise more, with a d
     ev = run(d, f);
     REQUIRE(ev.size() == 2);
     CHECK(ev[0].value == 500);
-    CHECK(ev[1].control == hal::Control::AfsHpCutoff);
+    CHECK(ev[1].control == sp16::Control::AfsHpCutoff);
     CHECK(ev[1].value == 1023);
 }
 
@@ -274,7 +275,7 @@ TEST_CASE("imx6 panel: the power key (debounced) is Press / Release of Control::
             std::vector<Kind> power;
             for (const std::int64_t end = t + ms * kMs; t < end; t += 3 * kMs)
                 for (const auto& e : run(d, f, t))
-                    if (e.control == hal::Control::Power)
+                    if (e.control == sp16::Control::Power)
                         power.push_back(e.kind);
             return power;
         };
@@ -305,7 +306,7 @@ TEST_CASE("imx6 panel: a power key that reads pressed when the link opens never 
     auto frames = [&](int ms) {
         for (const std::int64_t end = t + ms * kMs; t < end; t += 3 * kMs)
             for (const auto& e : run(d, f, t))
-                presses += e.control == hal::Control::Power && e.kind == Kind::Press;
+                presses += e.control == sp16::Control::Power && e.kind == Kind::Press;
     };
     f.button(kPowerKeyByte, kPowerKeyBit, false); // reads "pressed"
     frames(200);

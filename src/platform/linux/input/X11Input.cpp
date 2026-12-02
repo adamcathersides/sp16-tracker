@@ -1,6 +1,7 @@
 #include "platform/linux/input/X11Input.h"
 
 #include "base/os/Time.h"
+#include "boards/sp16/Controls.h"
 #include "platform/linux/input/XKeyMap.h"
 
 #include <X11/XKBlib.h>
@@ -138,7 +139,7 @@ bool X11Input::pump()
                     events_.push_back(strip_.wheel(detents, t));
                 else
                     events_.push_back(
-                        {hal::ControlEvent::Kind::Turn, hal::Control::Selector, detents, hal::kSourceKeyboard, t});
+                        {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, detents, hal::kSourceKeyboard, t});
             }
             break;
         case MotionNotify:

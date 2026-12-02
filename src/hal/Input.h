@@ -108,7 +108,7 @@ class KeyBindings
 public:
     struct Row
     {
-        Control control = Control::Count;
+        Control control = kNoControl;
         std::string key;      // the key's name ("Z", "F1", "SPACE"); "—" = none (its key was given to another)
         bool changed = false; // not the default
     };
@@ -119,7 +119,7 @@ public:
     // when `c` has no row.
     virtual bool capture(Control c) = 0;
     virtual void cancelCapture() = 0;
-    virtual Control capturing() const = 0; // Control::Count = no capture
+    virtual Control capturing() const = 0; // kNoControl = no capture
     virtual void reset(Control c) = 0;     // back to its default key
     // The overrides as one line of text (the preferences) and back; restore() replaces them all.
     virtual std::string save() const = 0;

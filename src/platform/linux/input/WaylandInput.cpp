@@ -1,6 +1,7 @@
 #include "platform/linux/input/WaylandInput.h"
 
 #include "base/os/Time.h"
+#include "boards/sp16/Controls.h"
 #include "platform/linux/input/FirstTouch.h"
 #include "platform/linux/input/StripWheel.h"
 #include "platform/linux/input/XKeyMap.h"
@@ -177,8 +178,8 @@ struct WaylandInput::Impl
         if ((mods & kModCtrl) != 0) // Ctrl + wheel = the touch strip
             events.push_back(strip.wheel(detents, t));
         else
-            events.push_back(
-                {hal::ControlEvent::Kind::Turn, hal::Control::Selector, static_cast<std::int16_t>(detents), hal::kSourceKeyboard, t});
+            events.push_back({hal::ControlEvent::Kind::Turn, sp16::Control::Selector,
+                              static_cast<std::int16_t>(detents), hal::kSourceKeyboard, t});
     }
 
     void flush()

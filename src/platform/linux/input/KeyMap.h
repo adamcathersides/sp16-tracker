@@ -37,11 +37,11 @@ public:
     virtual ~KeyResolver() = default;
     // True when the key was taken (a KEYBOARD MAP capture in progress).
     virtual bool offer(int code, unsigned mods) = 0;
-    // The control for the key, given the default (hal::Control::Count = unmapped).
+    // The control for the key, given the default (hal::kNoControl = unmapped).
     virtual hal::Control resolve(int code, unsigned mods, hal::Control fallback) = 0;
 };
 
-// A plain key's control in the default map (UI-120; no modifiers), Control::Count = unmapped.
+// A plain key's control in the default map (UI-120; no modifiers), hal::kNoControl = unmapped.
 hal::Control defaultControl(int code) noexcept;
 
 class KeyMap

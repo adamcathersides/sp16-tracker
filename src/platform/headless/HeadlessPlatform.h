@@ -9,6 +9,7 @@
 //   storage: one tree under data_root (default <temp>/<app id>-headless)
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Platform.h"
 #include "platform/shared/display/MemorySurface.h"
 #include "platform/shared/input/QueuedPanel.h"
@@ -65,6 +66,6 @@ private:
     hal::Sensors sensors_;
     shared::DesktopTuning tuning_;
     std::unique_ptr<shared::MemoryDisplay> display_;
-    shared::QueuedPanel panel_;
+    shared::QueuedPanel panel_ {hal::PanelCaps {}, sp16::padIndex};
 };
 } // namespace platform::headless

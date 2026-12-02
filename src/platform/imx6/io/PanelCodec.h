@@ -14,6 +14,7 @@
 // Cost: decode() touches 128 bytes, walks only the changed button bits and never allocates (reader thread).
 #pragma once
 
+#include "boards/sp16/Controls.h"
 #include "hal/Input.h"
 #include "platform/imx6/io/PanelMap.h"
 
@@ -108,8 +109,8 @@ private:
     int powerLevel_ = -1;
     std::int64_t powerSinceNs_ = 0;
     bool powerUpSeen_ = false, powerDown_ = false;
-    std::array<bool, hal::kPadCount> padDown_ {};
-    std::array<std::uint8_t, hal::kPadCount> padPressure_ {};
+    std::array<bool, sp16::kPadCount> padDown_ {};
+    std::array<std::uint8_t, sp16::kPadCount> padPressure_ {};
     std::array<int, std::size(kAnalog)> analog_ {-1, -1, -1};
 };
 

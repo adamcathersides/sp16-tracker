@@ -22,7 +22,7 @@ public:
     // hal::KeyBindings
     std::vector<Row> rows() const override;
     bool capture(hal::Control c) override;
-    void cancelCapture() override { capturing_ = hal::Control::Count; }
+    void cancelCapture() override { capturing_ = hal::kNoControl; }
     hal::Control capturing() const override { return capturing_; }
     void reset(hal::Control c) override;
     std::string save() const override;
@@ -41,7 +41,7 @@ private:
 
     std::map<hal::Control, int> defaults_;  // each control's first default key (the scan order of KeyBindings.cpp)
     std::map<hal::Control, int> overrides_; // control → its key, when not the default
-    hal::Control capturing_ = hal::Control::Count;
+    hal::Control capturing_ = hal::kNoControl;
     std::uint64_t revision_ = 0;
 };
 } // namespace platform::linux_desktop
