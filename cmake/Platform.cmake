@@ -1,5 +1,12 @@
 # Target platform → operating system. Reserved targets stop here: their folders hold only a README (plan §13.3).
-set(_app_implemented imx6 linux headless)
+set(_app_implemented sp16 linux headless)
+
+# The unit's platform was called imx6 until the deck split: old build trees and command lines keep working.
+if(APP_PLATFORM STREQUAL "imx6")
+    message(DEPRECATION "APP_PLATFORM=imx6 is now APP_PLATFORM=sp16")
+    set_property(CACHE APP_PLATFORM PROPERTY VALUE "sp16")
+    set(APP_PLATFORM "sp16")
+endif()
 set(_app_reserved macos windows android)
 
 if(APP_PLATFORM IN_LIST _app_reserved)

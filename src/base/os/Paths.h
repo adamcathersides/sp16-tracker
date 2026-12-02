@@ -1,4 +1,4 @@
-// Per-user directories. On the desktop these follow the XDG base-directory rules; on the unit the imx6 platform
+// Per-user directories. On the desktop these follow the XDG base-directory rules; on the unit the sp16 platform
 // supplies fixed paths of its own and does not use these.
 #pragma once
 

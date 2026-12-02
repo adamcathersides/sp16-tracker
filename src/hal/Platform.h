@@ -1,5 +1,5 @@
 // The platform: everything the program needs from the machine it runs on (plan §13). Exactly one implementation is
-// compiled into a build (APP_PLATFORM: imx6 | linux | headless); app/ creates it with hal::createPlatform().
+// compiled into a build (APP_PLATFORM: sp16 | linux | headless); app/ creates it with hal::createPlatform().
 // Optional devices return null (a desktop has no Strip; headless has no Display unless asked for one).
 #pragma once
 
@@ -27,7 +27,7 @@ class Platform
 public:
     virtual ~Platform() = default;
 
-    virtual std::string_view id() const noexcept = 0; // "imx6", "linux", "headless"
+    virtual std::string_view id() const noexcept = 0; // "sp16", "linux", "headless"
     virtual std::string describe() const = 0;         // one line for the log
     virtual Capabilities caps() const noexcept = 0;
     virtual const BoardProfile& board() const noexcept = 0;

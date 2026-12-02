@@ -1,4 +1,4 @@
-# platform/shared/linux: Linux pieces shared by platform/linux and platform/imx6 (ALSA, X11, netlink). OS headers allowed.
+# platform/shared/linux: Linux pieces shared by platform/linux and platform/sp16 (ALSA, X11, netlink). OS headers allowed.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 find_package(X11 REQUIRED)
