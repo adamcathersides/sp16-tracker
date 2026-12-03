@@ -37,6 +37,14 @@
   (were `"platforms/<p>/…"`), and installed with the rest under `include/deck/`. `deck_module()` lost `PLATFORM`.
 - `platforms/pi5/io` is built only where `<linux/gpio.h>` exists (not with the SP-16 toolchain's kernel headers).
 
+### Fixed
+- SP-16 audio start-up: about 1 start in 3 fell into ~100 xruns over ~10 s, sometimes with MAIN silent. The codec
+  group now prepares and prefills every stream, lets the audio thread write its first period and start them all
+  together (no stream starts by itself), and reopens the streams after a MAIN error (drop + prepare left the DMA at
+  its old position, so each restart xran again). A full MAIN buffer (`-EAGAIN` from the kernel although MAIN is
+  blocking) is waited for with `snd_pcm_wait()` instead of retried, which kept the audio core at 100 %. On the unit:
+  20 of 20 clean starts; a forced 50 ms stall costs one xrun.
+
 ### Porting notes (from freesp16's layers)
 - Namespaces `base`, `hal`, `sp16`, `platform` are now `deck::base`, `deck::hal`, `deck::sp16`, `deck::platform`.
 - Includes `"base/…"`, `"base/os/…"`, `"hal/…"`, `"boards/…"` are now `"deck/base/…"`, `"deck/os/…"`, `"deck/hal/…"`,

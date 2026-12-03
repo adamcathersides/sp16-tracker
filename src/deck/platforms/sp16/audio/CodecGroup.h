@@ -81,10 +81,15 @@ private:
         return options_.djs1000 ? static_cast<const void*>(mainBytes_.data() + frame * 2)
                                 : static_cast<const void*>(tdm_.data() + frame * boards::kMainPcmChannels);
     }
-    bool restartMain(int error) noexcept;
+    bool restartMain() noexcept;
     void writeAux(Pcm& pcm, const std::int32_t* bytes) noexcept;
     void readCapture(Pcm& pcm, std::int32_t* bytes, int firstInput, float gain) noexcept;
-    void prefill() noexcept;
+    bool startAll() noexcept;                              // prepareAll() + startStreams()
+    bool prepareAll() noexcept;                            // every stream stopped, prepared and prefilled
+    bool startStreams() noexcept;                          // every prepared stream started, back to back
+    bool reopen() noexcept;                                // every open stream closed and opened again
+    void fillSilence(Pcm& pcm) noexcept;                   // prefillPeriods() of silence
+    int prefillPeriods() const noexcept;
 
     hal::AudioDeviceInfo info_;
     CodecOptions options_;
@@ -94,13 +99,16 @@ private:
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
     std::vector<std::int16_t> tdm_;
-    std::vector<std::int32_t> mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
+    std::vector<std::int32_t> silence_, mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     shared::PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, lost_ {false};
     std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0}, errors_ {0};
     std::atomic<int> lastError_ {0};
+    std::int64_t lastRestartNs_ = 0; // audio thread only
+    int quickRestarts_ = 0;
+    bool pendingStart_ = false; // prepared by start(), started by the audio thread after its first period
     hal::LoadMeter load_;
     std::string note_;
 };

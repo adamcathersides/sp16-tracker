@@ -70,7 +70,11 @@ base::Result<std::unique_ptr<CodecGroup::Pcm>> openPcm(const std::string& name, 
     snd_pcm_sw_params_t* sw = nullptr;
     snd_pcm_sw_params_alloca(&sw);
     snd_pcm_sw_params_current(p->pcm, sw);
-    snd_pcm_sw_params_set_start_threshold(p->pcm, sw, stream == SND_PCM_STREAM_PLAYBACK ? period : 1);
+    // Never started by a write: MAIN and PHONES are linked, and a threshold start of either one would start both with
+    // the other still empty (an instant xrun of the pair). startAll() fills every stream, then starts them together.
+    snd_pcm_uframes_t boundary = 0;
+    snd_pcm_sw_params_get_boundary(sw, &boundary);
+    snd_pcm_sw_params_set_start_threshold(p->pcm, sw, boundary);
     snd_pcm_sw_params_set_avail_min(p->pcm, sw, period);
     if (int s = snd_pcm_sw_params(p->pcm, sw); s < 0)
         return R::failure("The internal audio device refuses the start settings", alsaError(name, "sw_params", s));
@@ -165,6 +169,7 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
         d->mainBytes_.assign(period * 2, 0);
     else
         d->tdm_.assign(period * boards::kMainPcmChannels, 0);
+    d->silence_.assign(period * boards::kMainPcmChannels / 2, 0); // int32 words: 32 bytes a frame, the widest stream
     d->phonesBytes_.assign(period * 2, 0);
     d->lineBytes_.assign(period * 2, 0);
     d->sendBytes_.assign(period * 2, 0);
@@ -194,19 +199,14 @@ base::Result<void> CodecGroup::start(hal::AudioCallback& callback)
     callback.prepare(format_);
     quit_.store(false, std::memory_order_release);
     lost_.store(false, std::memory_order_release);
-    snd_pcm_prepare(main_->pcm);
-    if (phones_ && ! linked_)
-        snd_pcm_prepare(phones_->pcm);
-    if (send_)
-        snd_pcm_prepare(send_->pcm);
-    prefill();
-    for (auto* c : {lineIn_.get(), return_.get()})
-        if (c != nullptr)
-        {
-            snd_pcm_prepare(c->pcm);
-            snd_pcm_start(c->pcm);
-        }
-    auto t = base::threads::spawn(map_, base::threads::Role::Audio, [this] { run(); }, "audio");
+    // Prepared and prefilled here, started by the audio thread once its first period is in (run()): started here, the
+    // streams ran while the thread was still being created and making its first period, and MAIN, with 2 periods of
+    // prefill, sometimes ran dry before the thread's first write (measured 2026-12-03, about 1 start in 3).
+    if (! prepareAll())
+        return base::Result<void>::failure("The internal audio device cannot start",
+                                           options_.mainPcm + ": " + snd_strerror(lastError_.load()));
+    pendingStart_ = true;
+    auto t =base::threads::spawn(map_, base::threads::Role::Audio, [this] { run(); }, "audio");
     if (! t)
         return base::Result<void>::failure("The audio thread cannot start", t.error().detail);
     thread_ = std::move(t.value());
@@ -227,25 +227,103 @@ void CodecGroup::stop()
             snd_pcm_drop(p->pcm);
 }
 
-void CodecGroup::prefill() noexcept
+int CodecGroup::prefillPeriods() const noexcept { return std::max(1, format_.periods - 1); }
+
+void CodecGroup::fillSilence(Pcm& p) noexcept
 {
-    // One period of silence ahead of the first computed one (the write below then blocks one period at most).
-    std::fill(tdm_.begin(), tdm_.end(), std::int16_t {0});
-    std::fill(mainBytes_.begin(), mainBytes_.end(), 0);
-    std::fill(phonesBytes_.begin(), phonesBytes_.end(), 0);
-    std::fill(sendBytes_.begin(), sendBytes_.end(), 0);
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
-    (void) snd_pcm_writei(main_->pcm, mainFrames(0), period);
-    if (phones_)
-        (void) snd_pcm_writei(phones_->pcm, phonesBytes_.data(), period);
-    if (send_)
-        (void) snd_pcm_writei(send_->pcm, sendBytes_.data(), period);
+    for (int k = 0; k < prefillPeriods(); ++k)
+        (void) snd_pcm_writei(p.pcm, silence_.data(), period); // zeros: as long as a TDM16 S16 or a stereo S24 period
+}
+
+bool CodecGroup::reopen() noexcept
+{
+    // The same streams, closed and opened again. After a MAIN xrun, drop + prepare is not enough on the unit's kernel:
+    // the restarted DMA reports the position where the stream stopped (2 periods in), so MAIN is at once past its
+    // prefill and xruns again, restart after restart (measured 2026-12-03: PREPARED 0/0 → XRUN 512/512 within 3 ms).
+    // A freshly opened stream starts from 0. A stream other than MAIN that does not open again stays away.
+    const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
+    const auto periods = static_cast<unsigned>(format_.periods);
+    const bool djs = options_.djs1000;
+    const bool phones = phones_ != nullptr, lineIn = lineIn_ != nullptr, send = send_ != nullptr,
+               ret = return_ != nullptr;
+    return_.reset();
+    send_.reset();
+    lineIn_.reset();
+    phones_.reset();
+    main_.reset();
+    linked_ = false;
+    auto m = openPcm(options_.mainPcm, SND_PCM_STREAM_PLAYBACK, djs ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S16_LE,
+                     djs ? 2 : boards::kMainPcmChannels, 44100, period, periods, true);
+    if (! m)
+        return false;
+    main_ = std::move(m.value());
+    if (phones)
+        if (auto p = openPcm(options_.phonesPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
+                             periods, false))
+        {
+            phones_ = std::move(p.value());
+            linked_ = snd_pcm_link(main_->pcm, phones_->pcm) == 0;
+        }
+    if (lineIn)
+        if (auto c = openPcm(options_.lineInPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
+                             periods, false))
+            lineIn_ = std::move(c.value());
+    if (send)
+        if (auto p = openPcm(options_.loopPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
+                             periods, false))
+            send_ = std::move(p.value());
+    if (ret)
+        if (auto c = openPcm(options_.loopPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
+                             periods, false))
+            return_ = std::move(c.value());
+    return true;
+}
+
+bool CodecGroup::prepareAll() noexcept
+{
+    // Every stream from a standstill: stopped, prepared, prefillPeriods() of silence in each playback buffer (room for
+    // the audio thread's first periods). Nothing starts by itself (see openPcm): startStreams() starts them.
+    for (auto* p : {main_.get(), phones_.get(), send_.get(), lineIn_.get(), return_.get()})
+        if (p != nullptr)
+            snd_pcm_drop(p->pcm);
+    for (auto* p : {main_.get(), phones_.get(), send_.get(), lineIn_.get(), return_.get()})
+        if (p != nullptr)
+            if (const int r = snd_pcm_prepare(p->pcm); r < 0 && p == main_.get())
+            {
+                lastError_.store(r, std::memory_order_relaxed);
+                return false;
+            }
+    for (auto* p : {main_.get(), phones_.get(), send_.get()})
+        if (p != nullptr)
+            fillSilence(*p);
+    return true;
+}
+
+bool CodecGroup::startAll() noexcept { return prepareAll() && startStreams(); }
+
+bool CodecGroup::startStreams() noexcept
+{
+    // One start each, back to back: MAIN (PHONES with it when linked), the filter send, the captures, so no stream
+    // runs while another is empty.
+    if (const int r = snd_pcm_start(main_->pcm); r < 0)
+    {
+        lastError_.store(r, std::memory_order_relaxed);
+        return false;
+    }
+    if (phones_ && ! linked_)
+        snd_pcm_start(phones_->pcm);
+    for (auto* p : {send_.get(), lineIn_.get(), return_.get()})
+        if (p != nullptr)
+            snd_pcm_start(p->pcm);
+    return true;
 }
 
 bool CodecGroup::writeMain() noexcept
 {
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
     snd_pcm_uframes_t done = 0;
+    int stalls = 0;
     while (done < period)
     {
         const auto n = snd_pcm_writei(main_->pcm, mainFrames(done), period - done);
@@ -254,43 +332,51 @@ bool CodecGroup::writeMain() noexcept
             done += static_cast<snd_pcm_uframes_t>(n);
             continue;
         }
-        if (n == -EINTR || n == -EAGAIN)
+        if (n == -EINTR)
             continue;
+        if (n == -EAGAIN)
+        {
+            // The unit's kernel answers a full MAIN buffer with -EAGAIN even though MAIN is opened blocking: wait for
+            // room (poll, woken by the period interrupt) instead of retrying, which spun the audio core at 100 % with
+            // the stream lock taking interrupts off. A wait that times out three times in a row is a stalled DMA.
+            if (snd_pcm_wait(main_->pcm, 50) == 0 && ++stalls >= 3)
+            {
+                stalls = 0;
+                lastError_.store(-EIO, std::memory_order_relaxed);
+                errors_.fetch_add(1, std::memory_order_relaxed);
+                if (! restartMain())
+                    return false;
+            }
+            continue;
+        }
         lastError_.store(static_cast<int>(n), std::memory_order_relaxed);
         if (n == -EPIPE || n == -ESTRPIPE)
             xruns_.fetch_add(1, std::memory_order_relaxed);
         else
             errors_.fetch_add(1, std::memory_order_relaxed);
-        if (! restartMain(static_cast<int>(n)))
+        if (! restartMain())
             return false; // the codec is gone
     }
     return true;
 }
 
-bool CodecGroup::restartMain(int error) noexcept
+bool CodecGroup::restartMain() noexcept
 {
-    // An xrun is recovered (prepare); any other error (a DMA timeout, -EIO, a stream left in a bad state) gets the
-    // stream stopped and prepared again, a few times, before the device counts as lost. The streams then restart on
-    // the prefilled period. (From app-template 2.0.2, where a stream error otherwise ended the audio thread.)
+    // Any MAIN error (an xrun, a DMA timeout, -EIO, a stream left in a bad state) opens every stream again (reopen())
+    // and starts them together (startAll), a few times, before the device counts as lost. Restarts that follow each
+    // other within 100 ms leave the streams stopped (silent) a little longer each time instead of spinning. (The
+    // retries are from app-template 2.0.2, where a stream error otherwise ended the audio thread.)
+    const std::int64_t now = base::os::monotonicNs();
+    quickRestarts_ = now - lastRestartNs_ < 100'000'000 ? quickRestarts_ + 1 : 0;
+    if (quickRestarts_ >= 3)
+        base::os::sleepForNs(std::min<std::int64_t>(quickRestarts_, 10) * 10'000'000);
     for (int attempt = 0; attempt < 50 && ! quit_.load(std::memory_order_acquire); ++attempt)
     {
-        int r = snd_pcm_recover(main_->pcm, error, 1);
-        if (r < 0)
+        if (reopen() && startAll())
         {
-            snd_pcm_drop(main_->pcm);
-            r = snd_pcm_prepare(main_->pcm);
-        }
-        if (r == 0)
-        {
-            if (phones_ && ! linked_)
-                snd_pcm_prepare(phones_->pcm);
-            if (send_)
-                snd_pcm_prepare(send_->pcm);
-            prefill();
+            lastRestartNs_ = base::os::monotonicNs();
             return true;
         }
-        error = r;
-        lastError_.store(r, std::memory_order_relaxed);
         errors_.fetch_add(1, std::memory_order_relaxed);
         base::os::sleepForNs(20'000'000);
     }
@@ -304,8 +390,11 @@ void CodecGroup::writeAux(Pcm& p, const std::int32_t* bytes) noexcept
     if (n == static_cast<snd_pcm_sframes_t>(period))
         return;
     auxDrops_.fetch_add(1, std::memory_order_relaxed); // full, short or an xrun: never wait for it
-    if (n == -EPIPE)
-        snd_pcm_prepare(p.pcm); // restarts at its threshold
+    if (n != -EPIPE || (&p == phones_.get() && linked_))
+        return; // linked PHONES: the pair stopped together, and MAIN's next write restarts every stream
+    snd_pcm_prepare(p.pcm); // a stream of its own: refilled and started again on its own
+    fillSilence(p);
+    snd_pcm_start(p.pcm);
 }
 
 void CodecGroup::readCapture(Pcm& p, std::int32_t* bytes, int firstInput, float gain) noexcept
@@ -342,9 +431,15 @@ void CodecGroup::run() noexcept
     std::int64_t wake = base::os::monotonicNs();
     while (! quit_.load(std::memory_order_acquire))
     {
-        if (lineIn_)
+        if (pendingStart_) // the captures have not started: silence in
+            for (int c = 0; c < format_.inputChannels; ++c)
+            {
+                float* in = buffers_.input(c);
+                std::fill(in, in + frames, 0.0f);
+            }
+        if (lineIn_ && ! pendingStart_)
             readCapture(*lineIn_, lineBytes_.data(), 0, 1.0f);
-        if (return_)
+        if (return_ && ! pendingStart_)
             readCapture(*return_, returnBytes_.data(), 2, options_.returnGain);
         for (int c = 0; c < format_.outputChannels; ++c)
         {
@@ -383,6 +478,19 @@ void CodecGroup::run() noexcept
             lost_.store(true, std::memory_order_release);
             callback_->stopped();
             return;
+        }
+        if (pendingStart_)
+        {
+            // The first period is in behind the prefill (MAIN full, the others a period short of it): start now.
+            pendingStart_ = false;
+            if (! startStreams() && ! restartMain())
+            {
+                if (options_.audioLive != nullptr)
+                    options_.audioLive->store(false, std::memory_order_release);
+                lost_.store(true, std::memory_order_release);
+                callback_->stopped();
+                return;
+            }
         }
         const std::int64_t now = base::os::monotonicNs();
         const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;
