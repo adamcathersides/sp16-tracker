@@ -3,6 +3,20 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.2.4] - 2026-12-02
+
+The analog filter works again on the unit: ACTIVE filters the master, at the same level as with ACTIVE off.
+
+### Fixed
+- **Analog filter:** ACTIVE did nothing on the unit since 0.2.2; only DRIVE changed the sound. MASTER goes round the
+  filter's send/return loop again, as in 0.2.1, with the filter select line held where the stock factory test keeps
+  it. The return comes back phase-inverted from the board and is turned back.
+- **Analog filter level:** with ACTIVE on, the master came out about 6 dB quieter, because the send's 6 dB pad and
+  the MAIN output's pad both applied. The return now gets the send's pad back, so the MAIN pad applies once on either
+  path. Two new unit settings trim the loop if the board loses or adds level: `filter_send_gain` (0 to 1, default
+  0.5) and `filter_return_gain` (0 to 8, default 1 / send gain), in `freesp16.conf` or as `FREESP16_FILTER_*`
+  variables.
+
 ## [0.2.3] - 2026-11-30
 
 CLAP plug-ins on the unit: instruments on PLUGIN tracks and effects in the FX slots, with presets for both and for the
