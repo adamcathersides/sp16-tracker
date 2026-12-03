@@ -532,6 +532,33 @@ std::unique_ptr<edit::Command> resetTrack(const Project& p, int scene, int track
     return finish(std::move(g));
 }
 
+std::unique_ptr<edit::Command> swapTracks(const Project& p, int scene, int a, int b)
+{
+    if (! sceneOk(scene) || ! trackOk(a) || ! trackOk(b) || a == b)
+        return nullptr;
+    auto g = std::make_unique<edit::CommandGroup>("SWAP TRACK");
+    const auto& tracks = p.scenes[at(scene)].tracks;
+    if (tracks[at(a)] != tracks[at(b)])
+        for (const auto& [to, from] : {std::pair {a, b}, std::pair {b, a}})
+        {
+            const core::TrackIndex ix {to};
+            g->add(edit::makeExchange("SWAP TRACK", edit::trackSlot(sceneIx(scene), ix),
+                                      std::make_unique<Track>(tracks[at(from)])));
+            g->add(std::make_unique<Touch>(
+                edit::StructuralChange {edit::Structure::Motion, core::Scope::ofTrack(sceneIx(scene), ix), {}}));
+        }
+    for (int pat = 0; pat < core::kPatterns; ++pat)
+    {
+        const Pattern& old = patternOf(p, scene, pat);
+        Pattern np = old;
+        putColumn(np, a, columnOf(old, b));
+        putColumn(np, b, columnOf(old, a));
+        if (np != old)
+            g->add(exchangePattern("SWAP TRACK", scene, pat, std::move(np)));
+    }
+    return finish(std::move(g));
+}
+
 std::unique_ptr<edit::Command> renameScene(const Project& p, int scene, std::string_view name)
 {
     if (! sceneOk(scene))

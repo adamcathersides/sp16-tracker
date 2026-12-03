@@ -210,6 +210,33 @@ TEST_CASE("scenes: tracks with and without their sequence, the pool check")
     CHECK_FALSE(foreign.pasteTrack(bus.project(), 0, 4, false));
 }
 
+TEST_CASE("scenes: swap two tracks with their columns in every pattern (TRACK SETTING)")
+{
+    auto p = sample();
+    p->scenes[0].tracks[7].volume = 12;
+    p->scenes[0].patterns[3].cells[7][5].trig = model::Trig::Full;
+    edit::CommandBus bus(std::move(p));
+    const auto original = bus.project();
+    REQUIRE(run(bus, swapTracks(bus.project(), 0, 2, 7)));
+    const auto& s = bus.project().scenes[0];
+    CHECK(s.tracks[7].volume == 77);
+    CHECK(s.tracks[2].volume == 12);
+    CHECK(s.patterns[0].cells[7][4].trig == model::Trig::Full);
+    CHECK(s.patterns[0].cells[2][4].empty());
+    CHECK(s.patterns[0].trackMutes[7]);
+    CHECK_FALSE(s.patterns[0].trackMutes[2]);
+    CHECK(s.patterns[0].lock(4, 7, model::LockSlot::Volume) != nullptr);
+    CHECK(s.patterns[0].lock(4, 2, model::LockSlot::Volume) == nullptr);
+    CHECK(s.patterns[3].cells[2][5].trig == model::Trig::Full);
+    CHECK(s.patterns[3].cells[7][5].empty());
+    CHECK(bus.project().scenes[1] == original.scenes[1]); // other scenes untouched
+    REQUIRE(bus.undo()); // one undo step
+    CHECK(bus.project() == original);
+
+    CHECK_FALSE(swapTracks(bus.project(), 0, 4, 4));   // the same track
+    CHECK_FALSE(swapTracks(bus.project(), 0, 2, 16));  // out of range
+}
+
 TEST_CASE("scenes: name and selection")
 {
     edit::CommandBus bus(sample());

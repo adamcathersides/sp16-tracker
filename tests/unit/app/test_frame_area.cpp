@@ -105,7 +105,10 @@ TEST_CASE("Frame area: SCENE MANAGER commands and view")
     REQUIRE(r.cmd("track.copy", 4, 3, 1));
     REQUIRE(r.cmd("track.paste", 5, 8, 1));
     CHECK(r.p().scenes[5].patterns[0].cells[8][9].trig == model::Trig::Full);
-    REQUIRE(r.cmd("track.delete", 5, 8, 1));
+    REQUIRE(r.cmd("track.exchange", 5, 8, 1)); // TRACK SETTING swap: track 9 ↔ track 2 of scene 6
+    CHECK(r.p().scenes[5].patterns[0].cells[1][9].trig == model::Trig::Full);
+    CHECK(r.p().scenes[5].patterns[0].cells[8][9].empty());
+    REQUIRE(r.cmd("track.delete", 5, 1, 1));
     REQUIRE(r.cmd("scene.swap", 4, 6));
     REQUIRE(r.cmd("scene.delete", 6));
     CHECK_FALSE(r.cmd("scene.delete", 6)); // already the default

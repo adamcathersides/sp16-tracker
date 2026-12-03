@@ -76,6 +76,14 @@ TrackTileModel TrackGrid::model(int t, const UiContext& ctx) const noexcept
         m.velBadge = vel;
         m.chokeBadge = choke;
         m.colourBadge = kNumbers[static_cast<std::size_t>((m.colour - 1) & (kTracks - 1))];
+        if (sourceTrack_ != 0 && sourceScene_ == state.scene - 1)
+        {
+            m.swapSource = t == sourceTrack_;
+            if (m.swapSource)
+                m.swapBadge = "SWAP FROM";
+            else if (m.selected)
+                m.swapBadge = "SWAP TO";
+        }
     }
     return m;
 }
@@ -125,7 +133,7 @@ void TrackGrid::swapSelection(int picked)
     {
         sourceTrack_ = picked;
         sourceScene_ = sceneIndex;
-        host_->showToast("Tap the destination track");
+        host_->showToast("Pick the track to swap with");
         return;
     }
     const int source = sourceTrack_ - 1;

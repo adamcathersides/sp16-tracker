@@ -460,6 +460,9 @@ void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
     r.addCommand("track.delete", [s](const UiCommand& c) {
         return s->run(sc::resetTrack(s->project(), c.a, c.b, c.c != 0));
     });
+    r.addCommand("track.exchange", [s](const UiCommand& c) { // TRACK SETTING swap: a = scene, b / c = the tracks
+        return s->run(sc::swapTracks(s->project(), c.a, c.b, c.c));
+    });
 }
 
 void registerMixerAndTransport(UiRouter& r, const std::shared_ptr<FrameState>& s)
