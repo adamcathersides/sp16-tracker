@@ -3,7 +3,24 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.4.1] - 2026-12-03
+
+The first published release of the 0.4.0 changes (XFADER, XY FX, mute latch, TRACK LENGTH, track names, peak
+readouts, BROWSE folders and DELETE), with the effect option lists fixed.
+
+### Fixed
+- **2 BAND EQ:** both band TYPE selectors open their list again (HPF, LPF, PEAK, HI-SHELF, LO-SHELF), in FX1, FX2,
+  SEND and MASTER, by touch or with the selector.
+
+### Changed
+- **The Ducker's SOURCE** lists the 16 tracks by name, with their pad colours, the current source focused. BACK
+  cancels; a choice can be undone.
+- **Long lists page by touch:** tap the upper or lower half of a list's scrollbar to move a page up or down, so every
+  row of a list longer than the screen can be reached.
+
 ## [0.4.0] - 2026-12-03
+
+Tagged but not published: its changes ship in 0.4.1.
 
 Performance tools: a crossfader between two groups of tracks, a KP3-style XY effect pad, mutes that land on the
 pattern end, and tracks with lengths of their own. Projects saved by 0.4.0 open in 0.3.0, which plays every track at

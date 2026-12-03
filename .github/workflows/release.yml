@@ -1,7 +1,7 @@
 # Release: on a v<version> tag, builds the unit binary in the toolchain container (deck's toolchains/sp16/Dockerfile,
 # cached between runs) against the deck commit cmake/Deck.cmake pins (DECK_GIT_TAG), and publishes the binary, its
-# tarball and their sums as the GitHub release, with the version's CHANGELOG.md section as the notes
-# (scripts/release-package.sh).
+# tarball and their sums as the GitHub release, with the version's CHANGELOG.md section as the notes (or every section
+# after the annotated tag's "Notes-Since: <version>" line; scripts/release-package.sh).
 name: release
 
 on:
@@ -27,6 +27,10 @@ jobs:
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match CMakeLists.txt $version"; exit 1; }
           grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          # An annotated tag's "Notes-Since: <version>" line: the notes cover every version after that one.
+          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          since=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed -n 's/^Notes-Since: *\([0-9.]*\) *$/\1/p' | head -1)
+          echo "NOTES_SINCE=$since" >> "$GITHUB_ENV"
       - name: deck at the pinned commit
         run: |
           ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
@@ -47,7 +51,7 @@ jobs:
       - name: Build (unit-armel, glibc check)
         run: scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
       - name: Package
-        run: scripts/release-package.sh "$VERSION"
+        run: scripts/release-package.sh "$VERSION" "$NOTES_SINCE"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

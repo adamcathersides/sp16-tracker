@@ -4,13 +4,15 @@
 #   dist/freesp16                         the stripped device binary (deliverables/unit-armel/freesp16)
 #   dist/freesp16-<version>-armel.tar.gz  the same binary with LICENSE, LICENSING.md, THIRD_PARTY.md and INSTALL.txt
 #   dist/freesp16-<version>.sha256        SHA-256 sums of the two files above
-#   deliverables/release-notes.md         the CHANGELOG.md section of <version>, then the files table
+#   deliverables/release-notes.md         the CHANGELOG.md section of <version>, then the files table; with <since>,
+#                                         every section after <since> up to <version>, each under its version
 #
 # The version must be the one project() in CMakeLists.txt names and must have a section in CHANGELOG.md.
 #
-#   scripts/release-package.sh <version>          after scripts/unit-build.sh
+#   scripts/release-package.sh <version> [<since>]          after scripts/unit-build.sh
 set -euo pipefail
-version=${1:?usage: scripts/release-package.sh <version>}
+version=${1:?usage: scripts/release-package.sh <version> [<since>]}
+since=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
@@ -43,15 +45,25 @@ chmod 644 "$stage/$pkg/INSTALL.txt"
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$pkg.tar.gz" "$pkg"
 (cd dist && sha256sum freesp16 "$pkg.tar.gz" > "freesp16-$version.sha256")
 
-# Release notes: the version's CHANGELOG.md section, one heading level up, then how to update and the files.
-python3 - "$version" > deliverables/release-notes.md <<'EOF'
+# Release notes: the version's CHANGELOG.md section, one heading level up, then how to update and the files. With
+# <since>: every section from <version> down to the one after <since>, each under a "## <version> - <date>" heading.
+python3 - "$version" "$since" > deliverables/release-notes.md <<'EOF'
 import re, sys
-version = sys.argv[1]
+version, since = sys.argv[1], sys.argv[2]
 text = open("CHANGELOG.md", encoding="utf-8").read()
-m = re.search(r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
-if not m or not m.group(1).strip():
+sections = re.findall(r"^## \[([^\]]+)\]([^\n]*)\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
+names = [v for v, _, _ in sections]
+if version not in names or not sections[names.index(version)][2].strip():
     sys.exit(f"CHANGELOG.md has no section for {version}")
-body = re.sub(r"^### ", "## ", m.group(1).strip(), flags=re.M)
+if not since:
+    body = re.sub(r"^### ", "## ", sections[names.index(version)][2].strip(), flags=re.M)
+else:
+    if since not in names or names.index(since) <= names.index(version):
+        sys.exit(f"CHANGELOG.md has no section for {since} older than {version}")
+    parts = [f"Every change since {since}, newest first."]
+    for v, date, part in sections[names.index(version):names.index(since)]:
+        parts.append(f"## {v}{date}\n\n{part.strip()}")
+    body = "\n\n".join(parts)
 print(f"""{body}
 
 To update, copy the new `freesp16` over the old one. `freesp16-data/` stays.
