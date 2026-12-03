@@ -82,10 +82,10 @@ public:
         if (host_ == nullptr)
             return false;
         const auto& f = host_->feeds();
-        if (f.master().db[0] > -120.0f)
+        if (Meter::moving(f.master()))
             return true;
         for (int t = 1; t <= kTracks; ++t)
-            if (f.track(t).db[0] > -120.0f || f.track(t).db[1] > -120.0f)
+            if (Meter::moving(f.track(t)))
                 return true;
         return false;
     }
@@ -214,12 +214,7 @@ private:
         if (l.substr(0, 3) == "OUT")
             l.remove_prefix(3);
         m.outAssign = l.empty() ? std::string_view("--") : l;
-        const auto& lv = h.feeds().track(t);
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            m.levelDb[ch] = lv.db[ch];
-            m.peakDb[ch] = lv.peakDb[ch];
-        }
+        m.setLevel(h.feeds().track(t));
         return m;
     }
 

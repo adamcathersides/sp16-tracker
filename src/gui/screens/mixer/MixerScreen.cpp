@@ -99,12 +99,7 @@ public:
         outText_[static_cast<std::size_t>((t - 1) & (kTracks - 1))].set(out);
         const auto shown = outText_[static_cast<std::size_t>((t - 1) & (kTracks - 1))].view();
         m.outAssign = shown.empty() ? std::string_view("--") : shown;
-        const auto& lv = h.feeds().track(t);
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            m.levelDb[ch] = lv.db[ch];
-            m.peakDb[ch] = lv.peakDb[ch];
-        }
+        m.setLevel(h.feeds().track(t));
         return m;
     }
 
@@ -126,10 +121,10 @@ public:
         if (host_ == nullptr)
             return false;
         const auto& f = host_->feeds();
-        if (f.master().db[0] > -120.0f || f.send().db[0] > -120.0f)
+        if (Meter::moving(f.master()) || Meter::moving(f.send()))
             return true;
         for (int t = 1; t <= kTracks; ++t)
-            if (f.track(t).db[0] > -120.0f || f.track(t).db[1] > -120.0f)
+            if (Meter::moving(f.track(t)))
                 return true;
         return false;
     }
