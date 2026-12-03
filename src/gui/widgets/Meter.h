@@ -34,11 +34,22 @@ struct MeterModel
     bool dim = false;     // 40 % (muted strip, non-soloed strip while a solo is on)
     bool markerOver = false; // fader marker as a cap across the bars instead of a triangle right of them
     float topDb = kMeterTopDb; // the dB at the top of the bars (meterY)
+    float holdDb = -120.0f;    // the held peak (EngineFeeds::Level::holdDb): drawBusPair's readout
 };
 
 class Meter final : public Widget
 {
 public:
+    // A peak readout (ChannelStrip, drawBusPair): the held peak in dB, one decimal, centred at (cx, cy) in caption —
+    // text-2, warn above −3 dB, at 0 dBFS or over "+x.x" on a rec-filled 16 lpx box (w wide), "-∞" in text-3 at or
+    // below kReadoutFloorDb; `dim` (a muted strip) draws the value in text-3.
+    static constexpr float kReadoutFloorDb = -60.0f;
+    static void peakReadout(DrawList&, const UiContext&, float cx, float cy, float w, float holdDb, bool dim);
+    // Whether a level still moves on screen: its bars, or its readout above the floor (for a screen's dirty()).
+    static bool moving(const EngineFeeds::Level& l) noexcept
+    {
+        return l.db[0] > -120.0f || l.db[1] > -120.0f || l.holdDb > kReadoutFloorDb;
+    }
     Meter(RectF column, std::string_view binds, const UiState* state, const EngineFeeds* feeds) noexcept
         : column_(column), binds_(binds), state_(state), feeds_(feeds)
     {
@@ -58,10 +69,12 @@ public:
     static void drawBars(DrawList&, const UiContext&, float x, float top, float bottom, float pitch, const MeterModel&);
     // The compact bus pair right of the MIXER / OUTPUT SETTING strips (template rail+content+meters2, its meter and
     // meter2 columns): two 48-wide columns at kBusX and kBusX + kBusPitch, captions at y 160 (156 / 174 when too wide
-    // for one line) and the bars centred under them over y 184–624 (8 above the content bottom) with the fader marker across the bars — bars only,
-    // no dB scale (hardware feedback: the room goes to the strips).
+    // for one line), the peak readouts on a 16 lpx row at y 186 and the bars centred under them over y 206–624 (8 above
+    // the content bottom) with the fader marker across the bars — no dB scale (hardware feedback: the room goes to the
+    // strips).
     static constexpr float kBusX = 1168, kBusPitch = 48, kBusW = 48;
-    static constexpr float kBusTop = 184, kBusBottom = layout::contentBottom - 8;
+    static constexpr float kBusTop = 184, kBusBottom = layout::contentBottom - 8; // drawColumn's bars
+    static constexpr float kBusReadoutY = 186, kBusBarsTop = kBusReadoutY + 20;
     static void drawBusPair(DrawList&, const UiContext&, std::string_view leftCaption, const MeterModel& left,
                             std::string_view rightCaption, const MeterModel& right);
     // The model of the MASTER (binds "master") or SEND (binds "send") meter at nowMs (feeds null = silent).

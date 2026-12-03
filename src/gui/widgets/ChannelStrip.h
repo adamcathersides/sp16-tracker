@@ -3,14 +3,15 @@
 // the height (requested: finer fader resolution): OUT ASSIGN text on a 16 lpx row at y 152 (a 20 lpx badge in the
 // output variant), SEND and PAN MiniBars on two 16 lpx rows at y 168 / 184 (caption letter + 4 lpx bar in the track
 // colour), compact MUTE / SOLO toggles 58 × 28 at y 204 / 236 (LED accent / warn; requested "very compact": below
-// size.hit-min, so kept full width and stacked — side by side they would be 29 wide), a two-bar meter centred in the
-// strip over y 272–608 with the fader marker drawn across the bars (hardware feedback: wider strips — the rail and the
+// size.hit-min, so kept full width and stacked — side by side they would be 29 wide), the held peak in dB on a 20 lpx
+// row at y 268 (Meter::peakReadout), a two-bar meter centred in the strip over y 292–608 with the fader marker drawn across the bars (hardware feedback: wider strips — the rail and the
 // bus pair are compacted for them — meters aligned under the toggles and chip), and the track chip 50 × 20 (Caption
 // number) at y 612 (the meter and chip follow the content bottom). States: selected (one 1.6 lpx track-colour outline
 // inside the strip), muted (bars, meter, chip 40 %, ✕ glyph on the chip), soloed, dimmed by another strip's solo, empty
 // (chip dim), MIDI (no send bar).
 #pragma once
 
+#include "gui/core/Feeds.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Widget.h"
 
@@ -28,6 +29,7 @@ struct ChannelStripModel
     };
     int track = 1;
     float levelDb[2] = {-120.0f, -120.0f}, peakDb[2] = {-120.0f, -120.0f};
+    float holdDb = -120.0f; // the peak readout
     float faderDb = 0; // track volume in dB (fader marker)
     float pan = 0;     // −1 … +1
     float send01 = 0;  // 0 … 1
@@ -37,6 +39,16 @@ struct ChannelStripModel
     std::uint32_t colourDim = 0;
     std::string_view outAssign = "--";
     Variant variant = Variant::Mixer;
+
+    void setLevel(const EngineFeeds::Level& l) noexcept // the meter and the readout from the feeds
+    {
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            levelDb[ch] = l.db[ch];
+            peakDb[ch] = l.peakDb[ch];
+        }
+        holdDb = l.holdDb;
+    }
 };
 
 class ChannelStrip
@@ -49,7 +61,8 @@ public:
     static constexpr float kOutY = 152, kSendY = 168, kPanY = 184, kRowH = 16;
     static constexpr float kMuteY = 204, kSoloY = 236, kToggleH = 28;
     static constexpr float kChipH = 20, kChipY = layout::contentBottom - kChipH;
-    static constexpr float kMeterTop = 272, kMeterBottom = kChipY - 4;
+    static constexpr float kReadoutY = 268, kReadoutH = 20;
+    static constexpr float kMeterTop = kReadoutY + kReadoutH + 4, kMeterBottom = kChipY - 4;
     // The strip meter's top: the fader's full travel, volume 127 = ×2 (+6.02 dB), so every 0–127 step has its own y.
     static constexpr float kMeterTopDb = 6.0206f;
     static constexpr RectF rect(int track1Based) noexcept

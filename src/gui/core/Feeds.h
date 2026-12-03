@@ -23,6 +23,8 @@ struct MeterSnapshot
 {
     std::array<std::array<float, 2>, core::kTracks> trackPeak {}; // linear
     std::array<float, 2> masterPeak {}, sendPeak {};
+    std::array<std::array<float, 2>, core::kTracks> trackHold {}; // the engine's held peaks, linear
+    std::array<float, 2> masterHold {}, sendHold {};
 };
 struct PlayheadSnapshot
 {
@@ -52,6 +54,7 @@ public:
     {
         float db[2] = {-120.0f, -120.0f}, peakDb[2] = {-120.0f, -120.0f};
         double peakAtMs[2] = {-1e9, -1e9}, clipAtMs[2] = {-1e9, -1e9};
+        float holdDb = -120.0f; // the engine's held peak, both channels' max (engine::UiFeed::peakHold)
     };
     const Level& track(int track1Based) const noexcept
     {
