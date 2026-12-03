@@ -3,6 +3,61 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.4.0] - 2026-12-03
+
+Performance tools: a crossfader between two groups of tracks, a KP3-style XY effect pad, mutes that land on the
+pattern end, and tracks with lengths of their own. Projects saved by 0.4.0 open in 0.3.0, which plays every track at
+the pattern's length and ignores the crossfader groups (it keeps them when it saves).
+
+### Added
+- **XFADER** (MIXER › XFADER): a DJ-style crossfader between two groups of tracks. Both groups play all the time; the
+  fader sets how much of each you hear, each side at full level up to the middle. The groups are per pattern (tracks
+  9–16 in B by default; tap a track's chip to move it). Each group has a high-pass with resonance (HP A / HP B,
+  RES A / RES B). AUTO moves the fader to the other side over 1, 2, 4 or 8 pattern lengths, and a hand on the fader
+  stops it. XFADER OFF leaves every track untouched, and so does a project until you first use the crossfader.
+- **XY FX** (the new XY FX button between MIXER and ARRANGER): a touch pad that plays an effect on the master while
+  your finger is on it, moving two of its knobs. RELEASE lets it ring out (10 ms to 4 s), HOLD keeps it on. Effects:
+  FILTER, DELAY, REVERB, FLANGER, PHASER, LO-FI, DISTORTION, CHORUS, VINTAGE PITCH, the pairs FILTER / REVERB and
+  FILTER / DELAY, a LOOPER that loops the master from the nearest beat (length, direction, tape-style speed, REVERSE),
+  and the transition effects NOISE SWEEP, SYNTH SWEEP, BEAT REPEAT, GATE, TAPE STOP, ECHO OUT, SPIRAL and PING-PONG.
+  X PARAM / Y PARAM choose which knobs the pad moves; DRY / WET sets the mix.
+- **The touch strip can play XFADER or XY FX** from any screen (their STRIP buttons). With both on, XFADER has the
+  strip and XY FX waits for it; with neither, the strip plays the ribbon as before.
+- **STRIP in the status row:** while XFADER or XY FX has the touch strip, the status row shows STRIP and its name
+  (filled: it has the strip; outlined: switched on, waiting). The STRIP buttons and these chips share a colour of their
+  own, so a strip taken on another screen stays visible.
+- **Mute latch:** hold MUTE, hold TRACK, tap pads, let go. While the sequencer plays, the picked tracks mute (or
+  unmute) together at the end of the pattern, whatever its length; stopped, at once. The status row shows MUTE LATCH
+  during the gesture and MUTES ARMED until the change. Picking nothing disarms; STOP cancels.
+- **TRACK LENGTH:** each track of a pattern can have its own length, 1 to 64 steps, for polyrhythms (a 5-step hi-hat
+  against a 4/4 kick). Set it with SEQUENCE's new LENGTH button, in length mode (SHIFT + PATTERN) with a pad held, or
+  with knob 1 on TRACK MENU's SEQUENCE card. The pattern stays the master clock; steps past a track's length are kept.
+- **Track names:** name a track (up to 16 characters) in TRACK MENU with the pencil on its name row. HOME and TRACK
+  MENU show the name instead of the sample's file name, and it stays when the sample changes. Empty = the sample's
+  name again.
+- **Peak readouts:** every channel strip in MIXER and OUTPUT SETTING, and the SEND / HP / MASTER meters, show the
+  held peak in dB (held 2 s, then falling). They turn the warning colour above −3 dB and red at 0 dBFS.
+- **BROWSE › DELETE:** deletes the focused sample file, after a confirmation that says how many tracks of the project
+  use it. The file and its stock `.dat` file go for good. Files only, and never in read-only locations such as the
+  factory samples.
+
+### Changed
+- **BROWSE › BACK goes up a folder** instead of leaving: it closes the folder you are in and focuses it, or brings a
+  search back to the folder tree. It leaves BROWSE once every folder is closed.
+- **BROWSE remembers where you were:** coming back from another screen or track reopens the same folders, read again
+  from the disk, with the focus on the same file. The first visit and ASSIGNED SAMPLE still open down to the track's
+  sample.
+
+### Fixed
+- **The PLUGIN page no longer turns to NO PLUGIN** when you hit the pad of another track: the pad plays, and the page
+  stays on the instrument. Another PLUGIN track's pad still switches to that instrument.
+- **REPEAT on the grid:** with the transport running and the strip in REPEAT, a pad press heard just after a grid line
+  played at once, off the grid. Its first note is now always the next grid line.
+- **TRACK SETTING swaps tracks again:** the two tracks swap with their settings, sample, motion and steps in every
+  pattern, as one undo step. The picked track shows SWAP FROM and the selected one SWAP TO.
+- **The Ducker's SOURCE** (and any effect option shown as a list) can be changed again; the list did not open.
+- **Pro DJ Link:** a player's keep-alive messages no longer reset the received beat grid.
+
 ## [0.3.0] - 2026-12-03
 
 Audio starts cleanly every time, and freesp16 now runs on [deck](https://github.com/freesp16/deck), the hardware

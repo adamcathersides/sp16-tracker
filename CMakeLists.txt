@@ -8,7 +8,7 @@
 #   planned in deck: pi5, macos, windows, android
 cmake_minimum_required(VERSION 3.25)
 
-project(freesp16 VERSION 0.3.0 LANGUAGES C CXX)
+project(freesp16 VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
