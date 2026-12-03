@@ -214,6 +214,7 @@ APP_FIELD(Pattern, trackSolos, 3, "")
 APP_FIELD(Pattern, cells,      4, "")
 APP_FIELD(Pattern, locks,      5, "")
 APP_FIELD(Pattern, trackLength, 7, "") // TRACK LENGTH: 0 = the pattern's length
+APP_FIELD(Pattern, xfadeB,     6, "") // XFADER: the tracks in group B
 APP_MODEL_END(Pattern)
 
 APP_MODEL_STRUCT(SceneRouting)

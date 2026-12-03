@@ -288,3 +288,18 @@ TEST_CASE("scenes: TRACK NAME — trimmed, at most 16 characters, empty again, o
     REQUIRE(bus.undo());
     CHECK(bus.project().scenes[2].tracks[5].name.empty());
 }
+
+TEST_CASE("scenes: XFADER groups per pattern")
+{
+    edit::CommandBus bus(sample());
+    const auto& pat = [&]() -> const model::Pattern& { return bus.project().scenes[2].patterns[5]; };
+    for (int t = 0; t < core::kTracks; ++t) // a pattern never set: 1–8 in A, 9–16 in B
+        CHECK(pat().xfadeB[static_cast<std::size_t>(t)] == (t >= 8));
+    REQUIRE(run(bus, setXfadeGroup(bus.project(), 2, 5, 0, true)));
+    CHECK(pat().xfadeB[0]);
+    CHECK_FALSE(bus.project().scenes[2].patterns[4].xfadeB[0]); // the other patterns keep theirs
+    CHECK_FALSE(setXfadeGroup(bus.project(), 2, 5, 0, true));    // no change, no command
+    CHECK_FALSE(setXfadeGroup(bus.project(), 2, 5, 16, false));  // out of range
+    REQUIRE(bus.undo());                                         // one step
+    CHECK_FALSE(pat().xfadeB[0]);
+}

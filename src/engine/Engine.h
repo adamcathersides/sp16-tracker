@@ -38,6 +38,7 @@
 #include "engine/afs/AnalogFilterSlot.h"
 #include "engine/fx/FxPlugin.h"
 #include "engine/fx/FxSlotBank.h"
+#include "engine/mix/Xfader.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "engine/mix/Mixer.h"
 #include "engine/mix/OutputRouterStage.h"
@@ -154,6 +155,10 @@ struct UiFeed
     // previous pass's last step), and the run step: the pass's number × the pattern's length + that step.
     long long heardStep() const noexcept { return static_cast<long long>(std::floor((heardPpq - patternStartPpq) * 4.0)); }
     long long heardRunStep(int patternLength) const noexcept { return patternPass * patternLength + heardStep(); }
+    // XFADER: the fader 0 = A … 1 = B, AUTO running and its progress 0–1, each track's crossfade gain.
+    float xfadePos = 0.0f, xfadeProgress = 0.0f;
+    bool xfadeAuto = false, xfadeEngaged = false;
+    std::array<float, kTracks> xfadeGain {};
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
 
@@ -200,6 +205,7 @@ public:
     afs::AnalogFilterSlot& analogFilter() noexcept { return afs_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
     const fxbank::FxSlotBank& fx() const noexcept { return fx_; }
+    mix::Xfader& xfader() noexcept { return xfader_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
     mix::Mixer& mixer() noexcept { return mixer_; }
     mix::TrackSlots& tracks() noexcept { return slots_; }
@@ -342,6 +348,7 @@ private:
     mod::MotionPlayer motion_;
     mod::Ribbon ribbon_;
     fxbank::FxSlotBank fx_;
+    mix::Xfader xfader_; // XFADER
     mix::Hooks hooks_ {};
     afs::AnalogFilterSlot afs_;
     std::array<afs::AfsConfig, kScenes> afsScenes_ {};
