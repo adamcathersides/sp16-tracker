@@ -87,7 +87,7 @@ Shell::Shell(ShellConfig cfg)
       views_(std::move(cfg.views)), nav_(screens_)
 {
     nav_.setPresenter(this);
-    rail_.reserve(L::railCompactMax);
+    rail_.reserve(L::railDenseMax);
     slideList_.reserve(2048, 16384);
     stack_.reserve(4);
     closing_.reserve(4);
@@ -133,12 +133,12 @@ void Shell::enterScreen(double nowMs)
     focus_.screen = s.id;
     focus_.stripBound = false;
     const int remembered = nav_.focusOf(s.id);
-    const bool compact = s.rail.size() > L::railMax;
     rail_.clear();
     const auto rects = L::bodyRects(s.body);
     const float railWidth = rects.rail.w > 0 ? rects.rail.w : L::railW;
-    for (std::size_t i = 0; i < s.rail.size() && i < L::railCompactMax; ++i)
-        rail_.emplace_back(&s.rail[i], static_cast<int>(i), compact, railWidth);
+    const std::size_t items = std::min(s.rail.size(), L::railDenseMax);
+    for (std::size_t i = 0; i < items; ++i)
+        rail_.emplace_back(&s.rail[i], static_cast<int>(i), items, railWidth);
     railOwner_ = nullptr;
     stripOwner_ = nullptr;
     leaveGuard_ = nullptr;

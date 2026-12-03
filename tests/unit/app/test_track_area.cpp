@@ -9,6 +9,10 @@
 #include "deck/base/threads/ThreadMap.h"
 #include "domain/FxEdits.h"
 #include "edit/CommandBus.h"
+#include "gui/core/Feeds.h"
+#include "gui/core/Popup.h"
+#include "gui/core/ScreenHost.h"
+#include "gui/core/UiState.h"
 #include "gui/popups/FxSelectView.h"
 #include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/browse/BrowseView.h"
@@ -27,6 +31,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -296,6 +301,117 @@ TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and u
     CHECK(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
     REQUIRE(a.bus.undo());
     CHECK_FALSE(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
+}
+
+namespace
+{
+// The shell as BROWSE's DELETE sees it: the last message (its buttons answered by the test) and toast.
+struct MessageHost final : gui::ScreenHost
+{
+    MessageHost() { page.id = "track.browse"; }
+    using gui::ScreenHost::showToast;
+    gui::ScreenSpec page {};
+    gui::UiState ui;
+    gui::EngineFeeds feeds_;
+    gui::ParamSource* source = nullptr;
+    std::optional<gui::MessageRequest> message;
+    std::string toast;
+    bool open(std::string_view) override { return false; }
+    void back() override {}
+    void home() override {}
+    void selectTrack(int) override {}
+    void bindStrip(const gui::StripSpec*) override {}
+    void showToast(std::string_view text) override { toast = text; }
+    void showMessage(gui::MessageRequest m) override { message = std::move(m); }
+    void dragColumn(int) override {}
+    bool command(const gui::UiCommand&) override { return false; }
+    const void* view(std::string_view) const override { return nullptr; }
+    gui::UiState& state() override { return ui; }
+    const gui::EngineFeeds& feeds() const override { return feeds_; }
+    gui::ParamSource& values() override { return *source; }
+    const gui::ScreenSpec& current() const override { return page; }
+};
+} // namespace
+
+TEST_CASE("track area: BROWSE resumes its tree, keeps it over a search and deletes a file after asking",
+          "[app][track]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-browse-resume";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples" / "Drums");
+    fs::create_directories(lib / "Samples" / "Loops");
+    writeWav(lib / "Samples" / "Drums" / "clap.wav", 441);
+    writeWav(lib / "Samples" / "Drums" / "kick.wav", 441);
+    writeWav(lib / "Samples" / "Drums" / "snare.wav", 441);
+    std::ofstream(lib / "Samples" / "Drums" / "kick.wav.dat") << "sidecar";
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    Area a(&samples);
+    MessageHost host;
+    host.source = &a.router.values();
+    a.ctx.host = &host;
+    auto view = [&] { return a.view<gui::screens::BrowseView>("browse"); };
+    auto rowOf = [&](std::string_view name) {
+        const auto* b = view();
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    auto focused = [&] {
+        const auto* b = view();
+        return b->focusRow >= 0 ? b->rows[static_cast<std::size_t>(b->focusRow)].name : std::string_view {};
+    };
+
+    // The first entry is browse.open (the roots: nothing assigned); then the user opens Drums, focuses kick.
+    REQUIRE(a.cmd("browse.resume", 0));
+    REQUIRE(view()->rows.size() == 1);
+    REQUIRE(a.cmd("browse.toggle", 0, 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Drums"), 0));
+    REQUIRE(a.cmd("browse.focus", rowOf("kick.wav")));
+
+    // Back from another screen or track: the same folders open (listed afresh), the focus on kick.
+    writeWav(lib / "Samples" / "Drums" / "hat.wav", 441);
+    auto serial = view()->focusSerial;
+    REQUIRE(a.cmd("browse.resume", 5));
+    CHECK(view()->focusSerial == serial + 1);
+    CHECK(focused() == "kick.wav");
+    CHECK(rowOf("hat.wav") > rowOf("Drums"));
+    CHECK(rowOf("Loops") > 0);
+
+    // A search, then FOLDER again: the tree it left.
+    REQUIRE(a.cmd("browse.search.snare"));
+    REQUIRE(view()->rows.size() == 1);
+    a.router.values().set("browse.filterType", 0, 0.0f);
+    CHECK(rowOf("kick.wav") > 0);
+    CHECK(focused() == "kick.wav");
+
+    // DELETE asks first (CANCEL keeps the file); kick is track 1's sample, so the question says so.
+    const int kick = rowOf("kick.wav");
+    REQUIRE(view()->info[static_cast<std::size_t>(kick)].deletable);
+    CHECK_FALSE(view()->info[static_cast<std::size_t>(rowOf("Drums"))].deletable);
+    REQUIRE(a.cmd("browse.load", 0, kick, 0));
+    samples.workers().drain();
+    samples.frame();
+    REQUIRE(a.cmd("browse.delete", rowOf("kick.wav")));
+    REQUIRE(host.message.has_value());
+    CHECK(host.message->title == "DELETE SAMPLE");
+    REQUIRE(host.message->lines.size() == 3);
+    CHECK(host.message->lines[0] == "Delete kick.wav?");
+    CHECK(host.message->lines[1] == "1 track of this project uses it.");
+    CHECK(host.message->defaultButton == 0);
+    host.message->onResult(0);
+    CHECK(fs::exists(lib / "Samples" / "Drums" / "kick.wav"));
+
+    // DELETE: the file and its sidecar go, the tree stays open, the next file takes the focus.
+    REQUIRE(a.cmd("browse.delete", rowOf("kick.wav")));
+    host.message->onResult(1);
+    CHECK_FALSE(fs::exists(lib / "Samples" / "Drums" / "kick.wav"));
+    CHECK_FALSE(fs::exists(lib / "Samples" / "Drums" / "kick.wav.dat"));
+    CHECK(rowOf("kick.wav") < 0);
+    CHECK(focused() == "snare.wav");
+    CHECK(host.toast == "Deleted kick.wav");
+    CHECK_FALSE(a.cmd("browse.delete", rowOf("Drums"))); // folders are not deleted
 }
 
 TEST_CASE("track area: MOTION lists the track's lanes and clears them", "[app][track]")
