@@ -5,6 +5,7 @@
 #include "app/views/Areas.h"
 
 #include "edit/CommandBus.h"
+#include "gui/core/TouchStripView.h"
 #include "gui/screens/arranger/ArrangerView.h"
 #include "gui/screens/bpmquantize/BpmQuantizeView.h"
 #include "gui/screens/mixer/MixerView.h"
@@ -13,6 +14,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <string_view>
 #include <vector>
 
 namespace
@@ -242,4 +244,25 @@ TEST_CASE("EngineHost: on a computer, AFS SEND / AFS RETURN put the analog filte
     host.setLoopPairs(5, 2);         // a pair the device does not have: no loop
     periods(8);
     CHECK_FALSE(host.feed().afsLoop);
+}
+
+TEST_CASE("Frame area: the touchStrip view lists the screens that took the touch strip, in the engine's order")
+{
+    Rig r;
+    auto& values = r.router.values();
+    const auto owners = [&r] {
+        const auto& v = r.view<gui::TouchStripView>(gui::kTouchStripView);
+        return std::vector<std::string_view>(v.owners.begin(), v.owners.begin() + v.count);
+    };
+    REQUIRE(values.spec("xy.strip") != nullptr);
+    REQUIRE(values.spec("xf.strip") != nullptr);
+    CHECK(owners().empty()); // the ribbon has it
+    values.set("xy.strip", 0, 1.0f);
+    CHECK(owners() == std::vector<std::string_view> {"XY FX"});
+    values.set("xf.strip", 0, 1.0f); // XFADER first: it has the strip, XY FX waits
+    CHECK(owners() == std::vector<std::string_view> {"XFADER", "XY FX"});
+    values.set("xf.enabled", 0, 0.0f); // XFADER OFF: its STRIP takes nothing
+    CHECK(owners() == std::vector<std::string_view> {"XY FX"});
+    values.set("xy.strip", 0, 0.0f);
+    CHECK(owners().empty());
 }

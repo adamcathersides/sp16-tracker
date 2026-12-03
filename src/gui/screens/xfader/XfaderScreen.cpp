@@ -303,10 +303,11 @@ private:
                 TextStyleId::Label, enabled ? p.accent : p.text2, enabled ? "XFADER ON" : "XFADER OFF");
         const bool strip = get("xf.strip") >= 0.5f;
         drawnStrip_ = strip;
-        dl.fill(kStripButton, strip ? theme::withOpacity(p.accent, 0.18f) : p.surface2, tk::radiusS);
-        dl.stroke(kStripButton, strip ? p.accent : p.borderStrong, 1, tk::radiusS);
+        // In the touch strip's colour (as its status-row chip).
+        dl.fill(kStripButton, strip ? theme::withOpacity(p.strip, 0.18f) : p.surface2, tk::radiusS);
+        dl.stroke(kStripButton, strip ? p.strip : p.borderStrong, 1, tk::radiusS);
         dl.text(kStripButton.x + kStripButton.w / 2, kStripButton.y + kStripButton.h / 2, Align::Centre,
-                TextStyleId::Label, strip ? p.accent : p.text2, strip ? "STRIP XFADE" : "STRIP OFF");
+                TextStyleId::Label, strip ? p.strip : p.text2, strip ? "STRIP XFADE" : "STRIP OFF");
         dl.text(kStripButton.x - 16, 418, Align::Right, TextStyleId::Caption, p.text2,
                 "DRAG \xC2\xB7 TAP A / B \xC2\xB7 KNOB 1");
         // The engine's curve (engine::mix::xfadeGains): each side full up to the middle, then a quarter cosine to 0.

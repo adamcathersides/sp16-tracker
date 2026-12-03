@@ -13,7 +13,8 @@ import re
 import sys
 
 COLOUR_KEYS = ["bg", "surface-1", "surface-2", "surface-3", "overlay", "border", "border-strong", "text-1", "text-2",
-               "text-3", "accent", "accent-weak", "on-accent", "mod", "play", "rec", "warn", "playhead"]
+               "text-3", "accent", "accent-weak", "on-accent", "mod", "play", "rec", "warn", "playhead",
+               "strip"]
 DARK_ONLY = ["meter-low", "meter-mid", "meter-high"]
 TEXT_STYLES = ["caption", "label", "body", "body-strong", "title", "value-s", "value", "value-l", "display"]
 RADII = ["xs", "s", "m", "l", "pill"]
