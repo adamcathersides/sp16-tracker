@@ -107,6 +107,22 @@ TEST_CASE("track area: SEQUENCE view and commands edit the current pattern", "[a
     CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
 }
 
+TEST_CASE("track area: seq.trackLength is the track's TRACK LENGTH in the current pattern", "[app][track]")
+{
+    Area a;
+    auto& values = a.router.values();
+    REQUIRE(values.spec("seq.trackLength") != nullptr);
+    const auto& pat = a.bus.project().scenes[0].patterns[0];
+    CHECK(values.get("seq.trackLength", 0x02) == 16.0f); // following the pattern
+    values.set("seq.trackLength", 0x02, 5.0f);           // scene 1, track 3
+    CHECK(pat.trackLength[2] == 5);
+    CHECK(values.get("seq.trackLength", 0x02) == 5.0f);
+    CHECK(values.get("seq.trackLength", 0x03) == 16.0f);
+    CHECK(a.view<gui::screens::SequenceView>("sequence") != nullptr);
+    values.set("seq.trackLength", 0x02, 16.0f); // the pattern's length: follows it again
+    CHECK(pat.trackLength[2] == 0);
+}
+
 TEST_CASE("track area: SELECT FX, bypass, FX mode and the effect knob keys", "[app][track]")
 {
     Area a;

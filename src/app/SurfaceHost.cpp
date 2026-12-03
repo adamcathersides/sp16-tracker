@@ -230,9 +230,10 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
         // The step being heard of the current pattern (from its pass start, less the output latency): the step a
         // pad hit is recorded on.
         const long long length = std::max(1, perf_.patternLength(perf_.currentScene(), perf_.currentPattern()));
-        const auto step = static_cast<long long>(std::floor((feed->heardPpq - feed->patternStartPpq) * 4.0));
+        const auto step = feed->heardStep();
         lf.playing = true;
         lf.playStep = static_cast<int>((step % length + length) % length);
+        lf.runStep = std::max(0LL, feed->heardRunStep(static_cast<int>(length)));
         lf.beatPhase = feed->heardPpq - std::floor(feed->heardPpq);
         const double intoStep = feed->heardPpq * 4.0 - std::floor(feed->heardPpq * 4.0); // 0…1
         lf.stepSinceMs = nowMs - intoStep * 15000.0 / std::max(1.0, static_cast<double>(feed->bpm));

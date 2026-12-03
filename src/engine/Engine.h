@@ -64,6 +64,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <type_traits>
@@ -128,6 +129,7 @@ struct UiFeed
     double ppq = 0.0;                       // the transport's position (the render's)
     double heardPpq = 0.0;                  // the position being heard (ppq less the output latency): the playhead
     double patternStartPpq = 0.0;           // where the current pattern's pass started (its step 1)
+    long long patternPass = 0;              // that pass's number in the run (TRACK LENGTH's free-running tracks)
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
@@ -146,6 +148,10 @@ struct UiFeed
     bool syncLost = false;                  // the followed source is lost now (the transport keeps its tempo)
     std::int32_t periodFrames = 0;          // the device's period (the audio input's latency estimate)
     std::int32_t leadFrames = 0;            // frames from render to heard (the output latency; 0 = unknown)
+    // The heard step counted from the pass start (negative just after a wrap while the output latency still plays the
+    // previous pass's last step), and the run step: the pass's number × the pattern's length + that step.
+    long long heardStep() const noexcept { return static_cast<long long>(std::floor((heardPpq - patternStartPpq) * 4.0)); }
+    long long heardRunStep(int patternLength) const noexcept { return patternPass * patternLength + heardStep(); }
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
 

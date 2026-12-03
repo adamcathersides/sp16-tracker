@@ -22,6 +22,7 @@
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
+#include "gui/screens/sequence/SequenceView.h"
 
 #include "gui/popups/InputSourcesView.h"
 #include "gui/popups/PluginSelectView.h"
@@ -77,7 +78,8 @@ constexpr StripSpec kPlaybackStrip {"PLAYBACK",
                                      "playback.loop", "track.triggerMode"}};
 constexpr StripSpec kAmpStrip {"AMP ENVELOPE",
                                {"env.velocity", "env.attack", "env.hold", "env.release", "track.triggerMode", ""}};
-constexpr StripSpec kLfoStrip {"LFO", {"lfo.speed", "lfo.depth", "lfo.phase", "", "", ""}}, kSeqStrip {"SEQUENCE", {}},
+constexpr StripSpec kLfoStrip {"LFO", {"lfo.speed", "lfo.depth", "lfo.phase", "", "", ""}},
+    kSeqStrip {"SEQUENCE", {"seq.trackLength", "", "", "", "", ""}}, // knob 1: TRACK LENGTH
     kNoteStrip {"NOTE", {}}, kCc1Strip {"CC1", {}}, kCc2Strip {"CC2", {}}, kMixerStrip {"MIXER", {}};
 constexpr StripSpec kBrowseStrip {"BROWSE", {}}, kLiveStrip {"LIVE SAMPLING", {}}, kEditStrip {"SAMPLING/EDIT", {}},
     kSelectChStrip {"SELECT CH", {}}, kAs1BankStrip {"BANK SELECT", {}}, kAs1ProgStrip {"PROG CHANGE", {}},
@@ -304,6 +306,7 @@ public:
     }
 
 private:
+    mutable std::array<char, 24> cardLengthText_ {}; // the SEQUENCE card's LENGTH n
     static inline int s_returnFocus = -1; // rt-ok: message thread; the module page opened last (BACK lands on it)
     static constexpr int kPluginMode = 4; // TrackInfo trackMode: PLUGIN
 
@@ -821,6 +824,14 @@ private:
         }
         dl.fill(r, p.surface2, tk::radiusM);
         dl.text(r.x + r.w / 2, r.y + 14, Align::Centre, TextStyleId::Label, p.text1, "SEQUENCE");
+        // TRACK LENGTH: the track's steps, accent while its own (knob 1 sets it while the card is focused).
+        if (const auto* sv = host_->viewAs<SequenceView>("sequence"); sv != nullptr)
+        {
+            const int len = std::snprintf(cardLengthText_.data(), cardLengthText_.size(), "LENGTH %d", sv->length);
+            dl.text(r.x + r.w - 24, r.y + 14, Align::Right, TextStyleId::Caption,
+                    sv->trackLength > 0 ? p.accent : p.text2,
+                    std::string_view(cardLengthText_.data(), static_cast<std::size_t>(std::max(0, len))));
+        }
         dl.fill({r.x + 16, r.y + 26, r.w - 32, 54}, p.surface1, tk::radiusS);
         const float ix = r.x + 32, iw = r.w - 64;
         static constexpr std::string_view steps[] = {"1", "2",  "3",  "4",  "5",  "6",  "7",  "8",
