@@ -58,6 +58,8 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 namespace gui::screens
 {
@@ -730,9 +732,30 @@ private:
         }
         case Control::Selector:
         case Control::None:
-            host_->open(o.key); // the option's list over its parameter (current ✓)
+            openOptionList(o.key, spec);
             break;
         }
+    }
+    // A list option (the Ducker's SOURCE TRACK 1 … 16): the list of its values, the current one ✓, a choice writes the
+    // parameter. No popup is registered per option key, so the list is built here from the parameter's own labels.
+    void openOptionList(std::string_view key, const ColumnSpec& spec)
+    {
+        const int n = std::max(1, static_cast<int>(std::lround(spec.maxValue - spec.minValue)) + 1);
+        optionListText_.assign(static_cast<std::size_t>(n), std::string {});
+        ListRequest r;
+        r.title = spec.label;
+        for (int i = 0; i < n; ++i)
+        {
+            auto& t = optionListText_[static_cast<std::size_t>(i)];
+            char b[32];
+            const int len = spec.formatValue(spec.minValue + static_cast<float>(i), b, static_cast<int>(sizeof b));
+            t.assign(b, static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(sizeof b) - 1)));
+            r.items.push_back({.label = t, .value = i});
+        }
+        r.current = std::min(enumIndex(spec, value(key)), n - 1);
+        r.onChoose = [host = host_, key, scope = host_->state().trackScope(), lo = spec.minValue](int, const ListItem& it)
+        { host->values().set(key, scope, lo + static_cast<float>(it.value)); };
+        host_->showList(std::move(r));
     }
     void activateTarget(Target t)
     {
@@ -842,6 +865,7 @@ private:
     mutable FixedText<64> bannerText_;
     mutable std::array<std::array<char, 24>, kMaxSegments> segmentText_{};
     mutable std::array<std::string_view, kMaxSegments> segmentItems_{};
+    std::vector<std::string> optionListText_; // the open option list's labels (the popup views them)
     mutable std::array<char, 32> valueText_{};
 };
 
