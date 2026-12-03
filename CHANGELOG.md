@@ -3,6 +3,24 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.3.0] - 2026-12-03
+
+Audio starts cleanly every time, and freesp16 now runs on [deck](https://github.com/freesp16/deck), the hardware
+and OS layer it shares with other apps for the SP-16.
+
+### Fixed
+- **Audio at start-up:** about one start in three began with a burst of audio dropouts lasting up to 10 seconds, and
+  sometimes outputs 1/2 (MAIN) stayed silent although the meters moved. The streams now start only once the first
+  sound is ready, and after a dropout they are opened again instead of restarted, so one dropout no longer turns into
+  hundreds. Tested on the unit: 20 clean starts out of 20, with sound on MAIN every time.
+- The audio thread no longer keeps one CPU core busy all the time while it waits for the outputs.
+
+### Changed
+- The hardware, board and OS code (audio devices, panel, display, MIDI ports, boot menu hand-off) moved into deck,
+  built from a pinned deck commit. Nothing changes for projects, settings or the stick layout.
+- Building: the unit build needs a deck checkout next to this one (`../deck`, or `DECK_DIR`); the toolchain image is
+  built from deck's `toolchains/sp16/Dockerfile`. `APP_PLATFORM=imx6` is now `APP_PLATFORM=sp16`.
+
 ## [0.2.4] - 2026-12-02
 
 The analog filter works again on the unit: ACTIVE filters the master, at the same level as with ACTIVE off.

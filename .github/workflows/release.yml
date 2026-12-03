@@ -1,6 +1,7 @@
-# Release: on a v<version> tag, builds the unit binary in the toolchain container (toolchain/Dockerfile, cached between
-# runs) and publishes the binary, its tarball and their sums as the GitHub release, with the version's CHANGELOG.md
-# section as the notes (scripts/release-package.sh).
+# Release: on a v<version> tag, builds the unit binary in the toolchain container (deck's toolchains/sp16/Dockerfile,
+# cached between runs) against the deck commit cmake/Deck.cmake pins (DECK_GIT_TAG), and publishes the binary, its
+# tarball and their sums as the GitHub release, with the version's CHANGELOG.md section as the notes
+# (scripts/release-package.sh).
 name: release
 
 on:
@@ -26,11 +27,19 @@ jobs:
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match CMakeLists.txt $version"; exit 1; }
           grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: deck at the pinned commit
+        run: |
+          ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
+          [ -n "$ref" ] || { echo "::error::no DECK_GIT_TAG in cmake/Deck.cmake"; exit 1; }
+          git init -q "$RUNNER_TEMP/deck"
+          git -C "$RUNNER_TEMP/deck" fetch -q --depth 1 https://github.com/freesp16/deck.git "$ref"
+          git -C "$RUNNER_TEMP/deck" checkout -q FETCH_HEAD
+          echo "DECK_DIR=$RUNNER_TEMP/deck" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - name: Toolchain image (GCC 13, armel, glibc 2.13)
         uses: docker/build-push-action@v6
         with:
-          context: toolchain
+          context: ${{ env.DECK_DIR }}/toolchains/sp16
           tags: ${{ env.TOOLCHAIN_IMAGE }}
           load: true
           cache-from: type=gha,scope=sp16-toolchain

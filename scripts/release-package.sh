@@ -65,6 +65,6 @@ The changes of every version since 0.1.0 are in [CHANGELOG.md](https://github.co
 | `freesp16-{version}-armel.tar.gz` | the same binary with LICENSE, LICENSING.md, THIRD_PARTY.md and INSTALL.txt |
 | `freesp16-{version}.sha256` | SHA-256 sums of the two files above |
 
-Built by GitHub Actions from the `v{version}` tag (toolchain/Dockerfile, `scripts/unit-build.sh`, glibc symbols checked ≤ 2.13).""")
+Built by GitHub Actions from the `v{version}` tag (deck's toolchains/sp16/Dockerfile, `scripts/unit-build.sh`, glibc symbols checked ≤ 2.13).""")
 EOF
 ls -l dist
