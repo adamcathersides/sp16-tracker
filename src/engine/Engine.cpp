@@ -69,6 +69,10 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     fx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances);
     fx_.prepare(fs, kBlockFrames);
     xfader_.prepare(fs);   // XFADER
+    xyFx_.build(::fx::EffectRegistry::builtin()); // XY FX: its own Master processors
+    xyFx_.prepare(fs, kBlockFrames);
+    xyFx_.setContext(&fx_.context());
+    xyFx_.setBlock(&ctx_); // LOOPER: the transport's grid
     slots_.attach(&sources_, &fx_, &mixer_);
     outputs_.prepare(fs);
     outputs_.setTopology(config.topology);
@@ -622,6 +626,7 @@ void Engine::stepTracks() noexcept
         xfader_.beginBlock(ps, pp, ctx_, static_cast<double>(switcher_.patternLength(ps, pp)) * seq::kQuartersPerStep);
         hooks_.xfader = &xfader_;
     }
+    hooks_.xyFx = &xyFx_;
     slots_.setKeepAlive(afs_.keepAliveMask());
     slots_.process(b, hooks_);
 }

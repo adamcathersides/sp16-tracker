@@ -39,6 +39,7 @@
 #include "engine/fx/FxPlugin.h"
 #include "engine/fx/FxSlotBank.h"
 #include "engine/mix/Xfader.h"
+#include "engine/fx/XyFx.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "engine/mix/Mixer.h"
 #include "engine/mix/OutputRouterStage.h"
@@ -206,6 +207,7 @@ public:
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
     const fxbank::FxSlotBank& fx() const noexcept { return fx_; }
     mix::Xfader& xfader() noexcept { return xfader_; }
+    fxbank::XyFx& xyFx() noexcept { return xyFx_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
     mix::Mixer& mixer() noexcept { return mixer_; }
     mix::TrackSlots& tracks() noexcept { return slots_; }
@@ -349,6 +351,7 @@ private:
     mod::Ribbon ribbon_;
     fxbank::FxSlotBank fx_;
     mix::Xfader xfader_; // XFADER
+    fxbank::XyFx xyFx_; // XY FX
     mix::Hooks hooks_ {};
     afs::AnalogFilterSlot afs_;
     std::array<afs::AfsConfig, kScenes> afsScenes_ {};

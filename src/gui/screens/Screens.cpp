@@ -29,6 +29,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerBpmQuantize(screens, bodies);
     registerMixer(screens, bodies);
     registerXfader(screens, bodies);
+    registerXyFx(screens, bodies);
     registerOutput(screens, bodies);
     registerAfs(screens, bodies);
     registerArranger(screens, bodies);

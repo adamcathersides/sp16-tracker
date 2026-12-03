@@ -478,8 +478,10 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::RibbonHold: e.ribbon().setHold(m.flag); break;
         case ControlId::RibbonApplyTo: e.ribbon().setApplyTo(static_cast<mod::RibbonApplyTo>(v)); break;
         case ControlId::RibbonStrip:
-            if (e.xfader().stripEnabled()) // XFADER plays the strip instead of the ribbon
+            if (e.xfader().stripEnabled()) // XFADER plays the strip instead of the ribbon (first: it wins over XY FX)
                 e.xfader().onStrip(v, m.flag);
+            else if (e.xyFx().stripEnabled()) // XY FX plays the strip instead of the ribbon
+                e.xyFx().onStrip(v, m.flag);
             else
                 e.ribbon().onStrip(v, m.flag);
             break;
@@ -534,6 +536,10 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::Xfade:
             if (m.a < static_cast<int>(mix::XfField::Count))
                 e.xfader().onField(static_cast<mix::XfField>(m.a), m.value);
+            break;
+        case ControlId::Xy:
+            if (m.a < static_cast<int>(fxbank::XyField::Count))
+                e.xyFx().onField(static_cast<fxbank::XyField>(m.a), m.value, m.b);
             break;
         case ControlId::Count: break;
     }

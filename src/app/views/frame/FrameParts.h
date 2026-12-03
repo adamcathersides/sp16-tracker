@@ -12,5 +12,6 @@ namespace frame
 void registerProjectViews(UiRouter&, AppContext&);
 void registerRenderViews(UiRouter&, AppContext&);
 void registerXfaderViews(UiRouter&, AppContext&); // XFADER
+void registerXyFxViews(UiRouter&, AppContext&); // XY FX
 } // namespace frame
 } // namespace app

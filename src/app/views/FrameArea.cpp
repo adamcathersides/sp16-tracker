@@ -518,5 +518,6 @@ void registerFrameArea(UiRouter& router, AppContext& context)
     frame::registerProjectViews(router, context);
     frame::registerRenderViews(router, context);
     frame::registerXfaderViews(router, context);
+    frame::registerXyFxViews(router, context);
 }
 } // namespace app
