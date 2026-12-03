@@ -142,6 +142,7 @@ void Shell::enterScreen(double nowMs)
     stripOwner_ = nullptr;
     leaveGuard_ = nullptr;
     presetOwner_ = nullptr;
+    selectionKeeper_ = nullptr;
     body_.reset(); // the old body goes before the new one is made (it may unbind what the new one binds)
     const auto make = s.bodyComponent.empty() ? nullptr : bodies_.find(s.bodyComponent);
     body_ = make != nullptr ? make(s, BodyArgs{rects.content, {}, this}) : nullptr;
@@ -149,6 +150,7 @@ void Shell::enterScreen(double nowMs)
     stripOwner_ = dynamic_cast<StripOwner*>(body_.get());
     leaveGuard_ = dynamic_cast<LeaveGuard*>(body_.get());
     presetOwner_ = dynamic_cast<PresetOwner*>(body_.get());
+    selectionKeeper_ = dynamic_cast<SelectionKeeper*>(body_.get());
     meter_.reset();
     if (! s.meter.empty())
         meter_ = std::make_unique<Meter>(rects.meter, s.meter, &state_, &feeds_);
@@ -214,6 +216,8 @@ void Shell::selectTrack(int t)
 {
     if (t < 1 || t > core::kTracks || t == state_.selectedTrack)
         return;
+    if (selectionKeeper_ != nullptr && selectionKeeper_->keepsSelection(t))
+        return; // the pad still plays; the screen keeps its track (the PLUGIN page keeps its instrument)
     state_.selectedTrack = t; // screens follow the selection (UI-205, UI-405)
     changedSinceFrame_ = true;
 }

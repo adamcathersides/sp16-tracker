@@ -164,6 +164,7 @@ private:
     StripOwner* stripOwner_ = nullptr;
     LeaveGuard* leaveGuard_ = nullptr;
     PresetOwner* presetOwner_ = nullptr;
+    SelectionKeeper* selectionKeeper_ = nullptr;
     PresetInfo presetInfo_{};                // the card's slot, read every frame
     std::string presetCaption_, presetName_; // what the card's views point at
 
