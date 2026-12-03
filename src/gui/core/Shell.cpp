@@ -372,6 +372,18 @@ void Shell::updateStripModel(double nowMs)
 }
 
 // The status row's MUTE badge detail: the current scene's tracks' MUTE MODE — one name when they agree, else the split.
+// The touch strip's takers (the app's view), clamped; none without the view.
+TouchStripView Shell::touchStrip() const
+{
+    TouchStripView t;
+    if (const auto* v = static_cast<const TouchStripView*>(view(kTouchStripView)); v != nullptr)
+    {
+        t = *v;
+        t.count = std::clamp(t.count, 0, TouchStripView::kMaxOwners);
+    }
+    return t;
+}
+
 std::string_view Shell::muteModeSummary()
 {
     if (state_.padMuteView != UiState::PadMuteView::Mute || values_ == nullptr ||
@@ -419,6 +431,7 @@ void Shell::updateFrameModels(double nowMs)
             dspText_.set("--");
     }
     dspShown_ = showDsp;
+    drawnStrip_ = touchStrip();
     statusRow_.set({nav_.breadcrumb(),
                     state_.playing,
                     state_.recArmed || state_.samplerRec,
@@ -429,7 +442,8 @@ void Shell::updateFrameModels(double nowMs)
                     showDsp ? dspText_.view() : std::string_view{},
                     showDsp && dspHigh_,
                     state_.padMuteView,
-                    muteModeSummary()});
+                    muteModeSummary(),
+                    {drawnStrip_.owners.data(), static_cast<std::size_t>(drawnStrip_.count)}});
     drawnPadMuteView_ = state_.padMuteView;
     ContextBarModel cb = contextBar_.model();
     cb.kind = s.contextBar;
@@ -639,6 +653,8 @@ bool Shell::dirty(double nowMs) const
     if (changedSinceFrame_ || nowMs - screenSinceMs_ < tk::motionSlowMs + 20 || strip_.dirty(nowMs) ||
         statusRow_.dirty(nowMs) || state_.padMuteView != drawnPadMuteView_)
         return true;
+    if (const auto t = touchStrip(); t.count != drawnStrip_.count || t.owners != drawnStrip_.owners)
+        return true; // a screen took the touch strip or gave it back
     if (dspShown() != dspShown_ || (dspShown_ && nowMs - dspSampledMs_ >= kDspIntervalMs))
         return true; // the DSP readout turned on or off, or is due
     if ((body_ && body_->dirty(nowMs)) || (meter_ && meter_->dirty(nowMs)) || (toast_ && ! toast_->closed))

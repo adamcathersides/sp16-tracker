@@ -674,13 +674,14 @@ private:
             RectF r;
             std::string_view name, value;
             bool lit;
-        } toggles[] = {{kHoldRow, "HOLD", hold ? "ON" : "OFF", hold},
-                       {kStripRow, "STRIP", strip ? "XY" : "OFF", strip}};
+            std::uint32_t colour; // lit: STRIP in the touch strip's colour (as its status-row chip)
+        } toggles[] = {{kHoldRow, "HOLD", hold ? "ON" : "OFF", hold, p.accent},
+                       {kStripRow, "STRIP", strip ? "XY" : "OFF", strip, p.strip}};
         for (const auto& r : toggles)
         {
-            dl.fill(r.r, r.lit ? theme::withOpacity(p.accent, 0.18f) : p.surface2, tk::radiusS);
+            dl.fill(r.r, r.lit ? theme::withOpacity(r.colour, 0.18f) : p.surface2, tk::radiusS);
             dl.text(r.r.x + r.r.w / 2, r.r.y + 17, Align::Centre, TextStyleId::Caption, p.text2, r.name);
-            dl.text(r.r.x + r.r.w / 2, r.r.y + 36, Align::Centre, TextStyleId::Label, r.lit ? p.accent : p.text1,
+            dl.text(r.r.x + r.r.w / 2, r.r.y + 36, Align::Centre, TextStyleId::Label, r.lit ? r.colour : p.text1,
                     r.value);
         }
         // The rotary's row in this box: a focus ring (an accent frame while its value is edited).

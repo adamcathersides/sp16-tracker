@@ -21,6 +21,7 @@
 #include "gui/core/Popup.h"
 #include "gui/core/PopupSpec.h"
 #include "gui/core/ScreenHost.h"
+#include "gui/core/TouchStripView.h"
 #include "gui/core/UiState.h"
 #include "gui/widgets/ContextBar.h"
 #include "gui/widgets/KnobStrip.h"
@@ -192,6 +193,8 @@ private:
     FixedText<8> dspText_{}; // "37%", the status row's readout
     std::array<std::array<char, 32>, layout::railDenseMax> railText_{};
     UiState::PadMuteView drawnPadMuteView_ = UiState::PadMuteView::None;
+    TouchStripView drawnStrip_{}; // the STRIP chips in the status row
+    TouchStripView touchStrip() const;
 
     enum class TouchOwner : std::uint8_t
     {
