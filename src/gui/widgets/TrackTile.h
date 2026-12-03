@@ -33,6 +33,9 @@ struct TrackTileModel
     float loading = -1;      // 0–1 while a sample loads (UI-410), < 0 = not loading
     // TRACK SETTING badges (text views of static storage or of the caller's buffers).
     std::string_view velBadge{}, chokeBadge{}, colourBadge{};
+    // TRACK SETTING swap (manual addendum 1.40 §4): "SWAP FROM" on the picked track, "SWAP TO" on the destination.
+    std::string_view swapBadge{};
+    bool swapSource = false;
 };
 
 class TrackTile

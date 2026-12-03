@@ -115,6 +115,16 @@ void TrackTile::draw(DrawList& dl, const UiContext& ctx, RectF b, const TrackTil
                     k < segs ? colour : p.surface3, 1);
     }
 
+    // TRACK SETTING swap: the SWAP FROM / SWAP TO badge at the right of the name row (also on an empty track).
+    float swapW = 0;
+    if (! m.swapBadge.empty())
+    {
+        const float w = textW(ctx, TextStyleId::Caption, m.swapBadge) + 16;
+        badge(dl, ctx, b.x + b.w - 16 - w, b.y + 45, m.swapBadge, m.swapSource ? p.accent : p.surface1,
+              m.swapSource ? p.onAccent : p.accent, w);
+        swapW = w + 8;
+    }
+
     if (m.loading >= 0) // UI-410: a 4 lpx accent progress bar instead of the name
     {
         const float w = b.w - 32;
@@ -125,6 +135,7 @@ void TrackTile::draw(DrawList& dl, const UiContext& ctx, RectF b, const TrackTil
     {
         // sampling.md "Take ready (unsaved)": an UNSAVED TAKE badge at the right of the name row until it is saved.
         float nameW = (setting ? b.w - 16 : meterX - b.x - 8) - 16;
+        nameW -= swapW;
         if (s.unsavedTake)
         {
             constexpr std::string_view kUnsaved = "UNSAVED TAKE";
