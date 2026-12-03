@@ -402,6 +402,12 @@ void Engine::publishFeed() noexcept
     for (int t = 0; t < kTracks; ++t)
         feedAcc_.position[static_cast<std::size_t>(t)] = sources_.sample(t).playPosition();
     feedAcc_.ppq = transport_.ppq();
+    const auto& anchor = midi_.clock().anchor();
+    feedAcc_.renderHeardNs =
+        anchor.valid && ! midi_.clock().synthetic()
+            ? static_cast<std::int64_t>(anchor.nsOf(static_cast<double>(ctx_.blockIndex) * kBlockFrames)) +
+                  anchor.leadNs
+            : 0;
     feedAcc_.patternStartPpq = b_->timing.patternStartPpq;
     {
         // The playhead is what is heard: the render's position less the output latency (the MIDI clock's lead).
