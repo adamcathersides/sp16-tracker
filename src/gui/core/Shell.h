@@ -189,7 +189,7 @@ private:
     DspLoad dsp_{};
     bool dspHigh_ = false; // the last window's load was high, or the device had an xrun in it
     FixedText<8> dspText_{}; // "37%", the status row's readout
-    std::array<std::array<char, 32>, layout::railCompactMax> railText_{};
+    std::array<std::array<char, 32>, layout::railDenseMax> railText_{};
     UiState::PadMuteView drawnPadMuteView_ = UiState::PadMuteView::None;
 
     enum class TouchOwner : std::uint8_t
