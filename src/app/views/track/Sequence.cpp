@@ -1,5 +1,5 @@
 // SEQUENCE (sequence/Commands.md): view "sequence" (the selected track's cells of the current pattern, the playing
-// step) and the commands seq.shift, seq.confirmClear, seq.quantize over
+// step), the value seq.trackLength (TRACK LENGTH) and the commands seq.shift, seq.confirmClear, seq.quantize over
 // domain/StepEdits.
 #include "app/views/track/TrackShared.h"
 
@@ -36,11 +36,56 @@ gui::StepKind kindOf(model::Trig t) noexcept
     return StepKind::Empty;
 }
 
+int formatSteps(const void*, float v, char* buf, int n) noexcept
+{
+    return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "%d", static_cast<int>(std::lround(v)));
+}
+
+// seq.trackLength: the scope's track's steps in the current pattern (TRACK LENGTH 1–64; the pattern's length = follow
+// the pattern), so any strip or screen binds it as a value.
+class TrackLengthValue final : public gui::ParamSource
+{
+public:
+    explicit TrackLengthValue(Shared& s) : sh_(s)
+    {
+        spec_.label = "LENGTH";
+        spec_.kind = gui::ColumnSpec::Kind::Integer;
+        spec_.minValue = 1;
+        spec_.maxValue = core::kStepsPerPattern;
+        spec_.format = &formatSteps;
+    }
+    const gui::ColumnSpec* spec(std::string_view key) const override { return key == kKey ? &spec_ : nullptr; }
+    float get(std::string_view key, std::uint16_t scope) const override
+    {
+        if (key != kKey)
+            return 0.0f;
+        const auto at = where(scope);
+        const auto& pat = sh_.project().scenes[static_cast<std::size_t>(at.scene)].patterns[static_cast<std::size_t>(
+            at.pattern)];
+        return static_cast<float>(pat.trackSteps(at.track));
+    }
+    void set(std::string_view key, std::uint16_t scope, float value) override
+    {
+        if (key == kKey)
+            domain::setTrackLength(sh_.bus(), where(scope), static_cast<int>(std::lround(value)));
+    }
+
+private:
+    static constexpr std::string_view kKey = "seq.trackLength";
+    domain::TrackPattern where(std::uint16_t scope) const noexcept
+    {
+        return {scope >> 4 & (core::kScenes - 1), sh_.pattern(), scope & (core::kTracks - 1)};
+    }
+    Shared& sh_;
+    gui::ColumnSpec spec_;
+};
+
 struct SequencePart
 {
-    explicit SequencePart(Shared& s) : sh(s) {}
+    explicit SequencePart(Shared& s) : sh(s), trackLength(s) {}
     Shared& sh;
     gui::screens::SequenceView view;
+    TrackLengthValue trackLength;
 
     const gui::screens::SequenceView* fill()
     {
@@ -49,7 +94,9 @@ struct SequencePart
         const auto& pat = scene.patterns[static_cast<std::size_t>(sh.pattern())];
         const int t = sh.track();
         const auto& seq = scene.tracks[static_cast<std::size_t>(t)].seq;
-        view.length = std::clamp(pat.length, core::kMinPatternSteps, core::kStepsPerPattern);
+        view.patternLength = std::clamp(pat.length, core::kMinPatternSteps, core::kStepsPerPattern);
+        view.trackLength = pat.trackLength[static_cast<std::size_t>(t)];
+        view.length = pat.trackSteps(t);
         const auto& cells = pat.cells[static_cast<std::size_t>(t)];
         for (int s = 0; s < core::kStepsPerPattern; ++s)
         {
@@ -75,7 +122,8 @@ struct SequencePart
             else if (l.slot == model::LockSlot::RetriggerSpeed)
                 v.retrigSpeed = value;
         }
-        view.playStep = sh.playStep(view.length, &view.playFraction);
+        // The pattern's step, then the track's: the pattern is the master clock (TRACK LENGTH).
+        view.playStep = sh.trackPlayStep(view.patternLength, view.trackLength > 0 ? view.length : 0, &view.playFraction);
         return &view;
     }
 
@@ -124,6 +172,7 @@ void registerSequence(UiRouter& r, Shared& sh)
 {
     auto part = std::make_shared<SequencePart>(sh);
     r.addView("sequence", [part] { return static_cast<const void*>(part->fill()); });
+    r.addValues(&part->trackLength);
     r.addCommand("seq.shift", [part](const gui::UiCommand& c) {
         domain::shiftSteps(part->sh.bus(), part->at(c.a), c.b < 0 ? -1 : std::clamp(c.b, 0, 3), c.c);
         return true;

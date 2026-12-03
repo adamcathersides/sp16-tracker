@@ -57,6 +57,7 @@ struct LampFeed
 {
     bool playing = false;
     int playStep = -1;      // 0-based step of the current pattern, −1 = not playing
+    long long runStep = -1; // the run step (pass × length + step): TRACK LENGTH's free-running tracks
     double stepSinceMs = 0; // when that step began to be heard (the pads' sequencer flash)
     double beatPhase = 0.0; // 0…1 within the beat
     bool afsActive = false; // the analog filter's ACTIVE (red)
@@ -78,7 +79,7 @@ public:
     void frame(double nowMs);
     void lamps(LampFrame& f, const LampFeed& feed, double nowMs) const;
 
-    // One line per decision (emulator traces), e.g. "SURFACE chord shift+scene -> sceneManager (freesp16)".
+    // One line per decision (emulator traces), e.g. "SURFACE chord shift+scene -> sceneManager".
     std::function<void(const std::string&)> log;
     // The analog filter's controls (ACTIVE, DRIVE, LP CUTOFF, RESONANCE, HP CUTOFF): the app writes the afs.* values.
     std::function<void(const hal::ControlEvent&)> analogFilter;

@@ -70,6 +70,15 @@ int Shared::playStep(int length, float* fraction) const noexcept
     return static_cast<int>(((static_cast<long long>(whole) % len) + len) % len) + 1;
 }
 
+int Shared::trackPlayStep(int patternLength, int ownSteps, float* fraction) const noexcept
+{
+    const int step = playStep(patternLength, fraction);
+    if (step <= 0 || ownSteps <= 0)
+        return step;
+    const long long run = ctx.engine->feed().heardRunStep(patternLength), own = ownSteps;
+    return static_cast<int>((run % own + own) % own) + 1;
+}
+
 void Shared::toast(std::string_view text) const
 {
     if (ctx.host != nullptr)
