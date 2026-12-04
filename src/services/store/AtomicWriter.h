@@ -59,6 +59,8 @@ public:
     // Hard-links (copies where links are refused) every file of `from` into the staging folder unless
     // `skip(relativePath)` says so or the caller already wrote it. Keeps a bundle's samples/ and unknown files.
     base::Result<void> carryOver(const Path& from, const std::function<bool(const Path&)>& skip = {});
+    // One file into the staging folder at `relativePath`, hard-linked from `source` (copied where links are refused).
+    base::Result<void> linkIn(const Path& relativePath, const Path& source);
 
     base::Result<void> commit();
 

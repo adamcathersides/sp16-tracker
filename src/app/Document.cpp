@@ -157,6 +157,8 @@ base::Result<void> Document::save()
     const auto chunks = bus_.takeDirtyChunks();
     store::SaveOptions options;
     options.dirty = {chunks.project, chunks.scenes};
+    if (companions_)
+        options.folders.push_back(companions_(bus_.project()));
     if (auto r = store::saveBundle(bus_.project(), bundle_, options); ! r)
     {
         bus_.markModified(chunks); // still to write
@@ -184,7 +186,10 @@ base::Result<void> Document::saveAs(const fs::path& bundle)
     target(bundle);
     bus_.flush();
     const auto chunks = bus_.takeDirtyChunks();
-    if (auto r = store::saveBundle(bus_.project(), bundle_); ! r) // every chunk: a new file
+    store::SaveOptions options; // every chunk: a new file
+    if (companions_)
+        options.folders.push_back(companions_(bus_.project()));
+    if (auto r = store::saveBundle(bus_.project(), bundle_, options); ! r)
     {
         bus_.markModified(chunks);
         target(previous);

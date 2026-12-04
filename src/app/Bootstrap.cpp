@@ -337,13 +337,13 @@ int run(hal::PlatformSettings settings)
         }
         if (! settingsFile.empty())
             o.scan.cacheFile = (settingsFile.parent_path() / "plugin-scan.cache").string();
+        if (document) // the states the session writes, beside the document's autosave and resume state
+            o.sessionFolder = (document->systemDir() / "plugin-session").string();
         plugins = std::make_unique<PluginHost>(
             clapLibraries, engine->bridge(), engine->engine().sampleRate(), bus,
             [&document] { return document ? document->bundle() : std::filesystem::path{}; }, std::move(o));
-        if (document) // a user SAVE writes the live plug-in states first (not up to the autosave interval later)
-            document->setBeforeSave(
-                [&plugins](const std::filesystem::path& bundle) // a state not written fails the SAVE, saying why
-                { return plugins ? plugins->saveFor(bundle) : base::Result<void>{}; });
+        if (document) // a user SAVE writes the live plug-in states first, then the bundle gets the ones it names
+            plugins->attach(*document);
     }
 
     // The GUI (gui=0: none, the loop's plain frame).
@@ -622,7 +622,8 @@ int run(hal::PlatformSettings settings)
     if (document)
     {
         document->shutdown(); // unsaved changes are autosaved (after a standby's checked writes: nothing is left)
-        document->setBeforeSave({}); // the plug-in host goes before the document
+        if (plugins)
+            plugins->detach(*document); // the plug-in host goes before the document
     }
 
     if (auto* s = platform.strip())

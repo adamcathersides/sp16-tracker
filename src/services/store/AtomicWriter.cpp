@@ -318,21 +318,32 @@ Result<void> AtomicWriter::carryOver(const Path& from, const std::function<bool(
         const auto rel = it->path().lexically_relative(from);
         if (skip && skip(rel))
             continue;
-        const auto dst = stagingFile(rel);
-        if (present(dst))
+        if (present(staging_ / rel))
             continue; // the caller wrote a newer version
-        std::error_code linkError;
-        fs::create_hard_link(it->path(), dst, linkError);
-        if (linkError)
-        {
-            std::error_code copyError;
-            fs::copy_file(it->path(), dst, copyError);
-            if (copyError)
-                return failure("copy " + str(it->path()) + " to", dst, copyError.message());
-        }
+        if (auto r = linkIn(rel, it->path()); ! r)
+            return r;
     }
     if (ec)
         return failure("read", from, ec.message());
+    return {};
+}
+
+Result<void> AtomicWriter::linkIn(const Path& relativePath, const Path& source)
+{
+    if (! initError_.empty())
+        return Result<void>::failure("Could not save: " + initError_);
+    if (relativePath.is_absolute() || relativePath.lexically_normal().string().starts_with(".."))
+        return Result<void>::failure("Could not save: " + relativePath.string() + " is outside the bundle");
+    const auto dst = stagingFile(relativePath);
+    std::error_code linkError;
+    fs::create_hard_link(source, dst, linkError);
+    if (linkError)
+    {
+        std::error_code copyError;
+        fs::copy_file(source, dst, fs::copy_options::overwrite_existing, copyError);
+        if (copyError)
+            return failure("copy " + str(source) + " to", dst, copyError.message());
+    }
     return {};
 }
 

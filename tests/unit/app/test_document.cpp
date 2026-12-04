@@ -6,6 +6,7 @@
 #include "edit/Commands.h"
 #include "model/Project.h"
 #include "params/Params.h"
+#include "services/store/Bundle.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -190,4 +191,42 @@ TEST_CASE("document: a save that fails leaves no new bundle behind, whatever the
         CHECK(fs::is_regular_file(d.projectsDir() / "Kept.sixteen" / "manifest.cbor"));
     }
     d.setBeforeSave({});
+}
+
+TEST_CASE("document: a save rebuilds the companions' folder from exactly the files the hook names", "[app][document]")
+{
+    const auto dir = scratch("companions");
+    app::Document d(config(dir, false));
+    d.start(0);
+    const auto session = dir / "session";
+    fs::create_directories(session);
+    for (const char* f : {"a.clapstate", "b.clapstate"})
+        std::ofstream(session / f) << f;
+    std::vector<std::string> named {"a.clapstate"};
+    d.setCompanions(
+        [&](const model::Project&)
+        {
+            services::store::Folder f {"plugins", {}};
+            for (const auto& n : named)
+                f.files.emplace_back(n, session / n);
+            return f;
+        });
+    REQUIRE(d.saveAs(d.projectsDir() / "Song.sixteen").ok());
+    const auto store = d.bundle() / "plugins";
+    CHECK(fs::is_regular_file(store / "a.clapstate"));
+    CHECK_FALSE(fs::exists(store / "b.clapstate"));
+    std::ofstream(store / "stray.clapstate") << "left by an older version";
+
+    named = {"a.clapstate", "b.clapstate"}; // the project names another one now
+    setTempo(d, 101);
+    REQUIRE(d.save().ok());
+    CHECK(fs::is_regular_file(store / "a.clapstate")); // from the bundle itself
+    CHECK(fs::is_regular_file(store / "b.clapstate"));
+    CHECK_FALSE(fs::exists(store / "stray.clapstate")); // named by nothing: not carried over
+
+    named.clear();
+    setTempo(d, 102);
+    REQUIRE(d.save().ok());
+    CHECK_FALSE(fs::exists(store / "a.clapstate"));
+    d.setCompanions({});
 }
