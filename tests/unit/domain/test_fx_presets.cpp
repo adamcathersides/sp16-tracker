@@ -17,9 +17,11 @@ using model::PresetOrigin;
 
 TEST_CASE("domain: every factory preset loads on every slot kind that holds its effect", "[domain][presets]")
 {
-    for (int t = 1; t < static_cast<int>(EffectType::Plugin); ++t)
+    for (int t = 1; t <= static_cast<int>(model::kLastEffectType); ++t)
     {
         const auto type = static_cast<EffectType>(t);
+        if (type == EffectType::Plugin)
+            continue;
         const auto family = domain::fxPresetFamily(type);
         INFO(std::string(family));
         const auto presets = domain::fxFactoryPresets(family);

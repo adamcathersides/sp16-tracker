@@ -61,12 +61,27 @@ bool irMidi(const std::optional<ir::Track>& t)
 std::int64_t packed(int hi, int lo) { return (static_cast<std::int64_t>(hi) << 16) | lo; } // lint-ok: a 16-bit half
 
 // ── effects ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// freesp16's own effects (no stock counterpart: written as Off), else null.
+const char* ownEffectName(model::EffectType t) noexcept
+{
+    switch (t)
+    {
+        case model::EffectType::VintagePitch: return "VINTAGE PITCH";
+        case model::EffectType::Limiter: return "LIMITER";
+        case model::EffectType::StereoImager: return "STEREO IMAGER";
+        case model::EffectType::TransientShaper: return "TRANSIENT SHAPER";
+        case model::EffectType::FreqShifter: return "FREQ SHIFTER";
+        case model::EffectType::Resonator: return "RESONATOR";
+        default: return nullptr;
+    }
+}
+
 void effectToIr(Ctx& c, const model::EffectSlot& in, ir::Effect& out, const std::string& path, bool insert)
 {
     const ir::Effect orig = out;
-    if (in.type == model::EffectType::VintagePitch)
+    if (const char* own = ownEffectName(in.type))
     {
-        c.lost(path + ".effectType", "VINTAGE PITCH", "Off", "freesp16's own effect (no stock counterpart)", As);
+        c.lost(path + ".effectType", own, "Off", "freesp16's own effect (no stock counterpart)", As);
         out.type = "Off";
     }
     else if (in.type == model::EffectType::Plugin)

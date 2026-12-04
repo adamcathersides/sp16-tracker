@@ -10,6 +10,7 @@
 #include "dsp/kernels/lofi_biquad.h"
 #include "dsp/kernels/phaser_tanf.h"
 #include "dsp/kernels/reverb_kernels.h"
+#include "dsp/kernels/vec_math.h"
 #include "dsp/kernels/vpitch_kernels.h"
 
 #include <catch_amalgamated.hpp>

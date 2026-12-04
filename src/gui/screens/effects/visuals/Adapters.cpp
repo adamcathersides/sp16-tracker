@@ -119,6 +119,18 @@ void pitch(const VisualInputs& in, VisualModel& m) noexcept
     m.pitchAge = static_cast<float>(std::lround(in.knob01[4] * 100)) / 100.0f;
     m.limit = in.telemetry[0]; // VintagePitch::kTelLimit
 }
+
+// GAIN · CEILING · RELEASE · LINK · CLIP (LIMITER; the grids of fx/effects/Limiter): the meters kind with the
+// threshold where GAIN drives the input into CEILING (linear, as the IN / OUT bars), a brickwall ratio, CLIP as the knee.
+void limiter(const VisualInputs& in, VisualModel& m) noexcept
+{
+    common(in, m);
+    const float gainDb = 0.5f * static_cast<float>(std::lround(in.knob01[0] * 48));
+    const float ceilingDb = 0.1f * static_cast<float>(std::lround(in.knob01[1] * 120) - 120);
+    m.ratio = 20;
+    m.threshold = std::clamp(std::pow(10.0f, (ceilingDb - gainDb) / 20.0f), 0.0f, 1.0f);
+    m.softKnee = in.knob01[4] > 0.25f;
+}
 } // namespace
 
 VisualAdapter visualAdapter(std::string_view kind) noexcept
@@ -139,6 +151,8 @@ VisualAdapter visualAdapter(std::string_view kind) noexcept
         return &duck;
     if (kind == "pitchSplice")
         return &pitch;
+    if (kind == "limiter")
+        return &limiter;
     return &common;
 }
 
@@ -154,7 +168,7 @@ std::unique_ptr<FxVisual> makeFxVisual(std::string_view kind, RectF zone)
         return makeDelayTaps(zone);
     if (kind == "decayCurve")
         return makeDecayCurve(zone);
-    if (kind == "meters")
+    if (kind == "meters" || kind == "limiter")
         return makeMeters(zone);
     if (kind == "duckEnvelope")
         return makeDuckEnvelope(zone);

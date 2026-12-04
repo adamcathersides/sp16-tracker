@@ -24,6 +24,8 @@ std::string_view titleOf(std::string_view family) noexcept
         {"chorus", "CHORUS"},         {"flanger", "FLANGER"},       {"phaser", "PHASER"}, {"eq2", "2 BAND EQ"},
         {"filter", "FILTER"},         {"delay", "DELAY"},           {"reverb", "REVERB"}, {"lofi", "LO-FI"},
         {"distortion", "DISTORTION"}, {"compressor", "COMPRESSOR"}, {"ducker", "DUCKER"}, {"vpitch", "VINTAGE PITCH"},
+        {"limiter", "LIMITER"},       {"imager", "IMAGER"},         {"transient", "TRANSIENT"},
+        {"freqshift", "FREQ SHIFT"},  {"resonator", "RESONATOR"},
     };
     for (const auto& t : titles)
         if (t.family == family)

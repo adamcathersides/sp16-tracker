@@ -81,6 +81,9 @@ inline constexpr XyFxEffect kXyFxEffects[] = {
     {"echoOut", "ECHO OUT", 0, 1, false, false, {}, XyOwn::EchoOut},
     {"spiral", "SPIRAL", 0, 1, false, false, {}, XyOwn::Spiral},
     {"pingPong", "PING-PONG", 0, 1, false, false, {}, XyOwn::PingPong},
+    // freesp16's later effects (appended: a saved XY FX keeps its index). X = SHIFT, Y = FEEDBACK; X = NOTE, Y = DECAY.
+    {"freqshift", "FREQ SHIFTER", 0, 1, true},
+    {"resonator", "RESONATOR", 0, 2, true},
 };
 inline constexpr int kXyFxCount = static_cast<int>(std::size(kXyFxEffects));
 // An effect's place in the list by its label (−1 = none).

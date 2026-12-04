@@ -13,7 +13,8 @@ from a USB stick, without flashing or changing anything on the instrument, and o
 - 16 scenes of 16 patterns, pattern chains and an arranger.
 - A mixer with sends, separate outputs, headphone cue and the analog-filter loop.
 - Two insert effects per track plus send and master effects (chorus, flanger, phaser, EQ, filter, delay, reverb,
-  lo-fi, compressor, distortion, ducker), an LFO per track, sampling and time-stretch.
+  lo-fi, compressor, distortion, ducker), plus freesp16's own: vintage pitch, limiter, stereo imager, transient
+  shaper, frequency shifter and resonator. An LFO per track, sampling and time-stretch.
 - Opens the projects and samples made with the instrument's own software.
 
 ## How it runs on the instrument: the boot menu

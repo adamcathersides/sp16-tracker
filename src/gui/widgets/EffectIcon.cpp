@@ -59,6 +59,20 @@ constexpr IconPart kDucker[] = {{K::Path, "M 7 3 V 21", {}, 0, 0, 0, 0, 0.4f},
 constexpr IconPart kVpitch[] = {
     {K::Path, "M 2 19 L 9.5 6 V 19 L 17 6 V 19 L 22 10.5"},
     {K::Path, "M 2 12.5 L 5.75 6 V 19 L 13.25 6 V 19 L 20.75 6 V 19", {}, 0, 0, 0, 0, 0.35f}};
+// limiter: the level bars all stopped at the ceiling line
+constexpr IconPart kLimiter[] = {{K::Path, "M 2 4.5 H 22"},
+    {K::Path, "M 5 21 V 8 M 9.5 21 V 12 M 14 21 V 8 M 18.5 21 V 10", {}, 0, 0, 0, 0, 0.6f}};
+// imager: one source spreading to both sides, the centre kept
+constexpr IconPart kImager[] = {{K::Path, "M 12 20 L 3.5 5 M 12 20 L 20.5 5"},
+    {K::Path, "M 12 20 V 4", {}, 0, 0, 0, 0, 0.4f}};
+// transient: an envelope with its attack lifted over the original
+constexpr IconPart kTransient[] = {{K::Path, "M 2 20 H 6 L 8 3.5 L 10.5 13 C 13.5 15.5 17 18.5 22 20"},
+    {K::Path, "M 6 20 L 8 10.5 C 12 13 17 17 22 20", {}, 0, 0, 0, 0, 0.35f}};
+// freqshift: the partials, each moved by the same hertz
+constexpr IconPart kFreqshift[] = {{K::Path, "M 4 20 V 9 M 10 20 V 9 M 16 20 V 9", {}, 0, 0, 0, 0, 0.35f},
+    {K::Path, "M 7 20 V 5 M 13 20 V 5 M 19 20 V 5"}};
+// resonator: a ringing string dying away
+constexpr IconPart kResonator[] = {{K::Path, "M 2 12 C 3.5 3 5 3 6.5 12 C 8 19.5 9.5 19.5 11 12 C 12.3 6 13.7 6 15 12 C 16.2 16 17.4 16 18.6 12 C 19.6 9.5 20.6 9.5 22 12"}};
 // ext: any effect without its own drawing (P3 extensions, test effects)
 constexpr IconPart kExt[] = {{K::Path, "M 4 4 H 20 V 20 H 4 Z"}, {K::Path, "M 12 8 V 16 M 8 12 H 16"}};
 
@@ -76,6 +90,11 @@ constexpr IconDef kIcons[] = {{"none", kNone},
                               {"compressor", kCompressor},
                               {"ducker", kDucker},
                               {"vpitch", kVpitch},
+                              {"limiter", kLimiter},
+                              {"imager", kImager},
+                              {"transient", kTransient},
+                              {"freqshift", kFreqshift},
+                              {"resonator", kResonator},
                               {"ext", kExt}};
 
 // --- flattening into primitives
