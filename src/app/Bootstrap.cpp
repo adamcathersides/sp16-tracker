@@ -175,7 +175,7 @@ int run(hal::PlatformSettings settings)
     request.rate = getNumber(settings, "audio_rate", 44100.0);
     request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-    // The unit (app/units) the platform runs on.
+    // The unit (app/units: the SP-16 or the DJS-1000) the platform runs on.
     const Unit& unit = unitOf(platform.board());
     DECK_LOG_INFO("app", "unit: %.*s", static_cast<int>(unit.name().size()), unit.name().data());
     // Inputs: on a unit all of its codecs' (LINE IN, the SP-16's filter return); on a desktop (a microphone) only when
@@ -211,7 +211,7 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<audio::MasterRateConverter> converter;
     const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
-    // The unit's own codecs map to its ports (the SP-16's PHONES, FILTER SEND and the filter's return).
+    // The unit's own codecs map to its ports (the SP-16's PHONES, FILTER SEND and return; the DJS-1000's PHONES).
     const auto channelMap = audio ? unit.channelMap(*audio) : EngineHost::ChannelMap::Desktop;
     engine =
         std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,

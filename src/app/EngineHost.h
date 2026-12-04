@@ -2,7 +2,8 @@
 // device callback that runs it. The device's physical channels map to the engine's logical ports in pairs —
 // outputs 1–2 MAIN, 3–4 OUT 3/4, 5–6 OUT 5/6, 7–8 OUT 7/8 as far as the device has them; inputs 1–2 the engine's
 // first inputs (LINE IN L/R, model/InputCodes.h order). The unit's codec group adds 9–10 PHONES, 11–12 FILTER SEND
-// and inputs 3–4 the filter's return (ChannelMap::UnitCodecs).
+// and inputs 3–4 the filter's return (ChannelMap::UnitCodecs). The DJS-1000's codecs have MAIN then PHONES only
+// (ChannelMap::MainPhones: outputs 3–4 PHONES).
 //
 // Threads: construct, prepare, collect and the bridge's message-thread calls on the message (UI) thread; process()
 // on the device's audio thread; postNote from any thread.
@@ -19,6 +20,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <span>
 
 namespace audio::bridge
 {
@@ -32,11 +34,12 @@ class EngineHost final : public hal::AudioCallback
 public:
     // How the device's channels map to the engine's ports: the desktop's fixed pairs (MAIN, OUT 3/4 … 7/8; LINE IN
     // L/R), or the unit's codec group, which goes on with PHONES and FILTER SEND (outputs 9–12) and the filter's
-    // return (inputs 3/4).
+    // return (inputs 3/4), or a codec pair MAIN then PHONES (the DJS-1000; LINE IN L/R).
     enum class ChannelMap
     {
         Desktop,
         UnitCodecs,
+        MainPhones,
     };
     // The engine is prepared for `outputChannels` / `inputChannels` device channels (the topology).
     EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map = ChannelMap::Desktop);
@@ -81,6 +84,7 @@ private:
     bool padsDirect_ = false;
     std::array<float*, engine::Engine::kOutputs> out_ {};
     std::array<const float*, engine::Engine::kInputs> in_ {};
+    std::span<const engine::OutPort> ports_; // the engine port of each device pair
     int pairs_ = 1, inputs_ = 0;
     bool unit_ = false;
     std::atomic<int> sendPair_ {0}, returnPair_ {0};

@@ -37,6 +37,12 @@ public:
     bool lockOf(std::string_view, std::uint16_t, int, float&) const override { return false; }
     void setLock(std::string_view, std::uint16_t, int, float) override {}
 
+    // A value for this session only (the DJS-1000's SYNC key): get() reads it, nothing is saved, and set() of the key
+    // (UTILITY) ends it, as endSession() does. Scope 0 keys only.
+    void setSession(std::string_view key, float value);
+    void endSession(std::string_view key);
+    bool inSession(std::string_view key) const noexcept { return sessions_.contains(key); }
+
     // The project-stored keys go to `bus`'s project (null: kept here like the rest).
     void attachProject(edit::CommandBus* bus) noexcept { bus_ = bus; }
 
@@ -58,6 +64,7 @@ private:
     std::filesystem::path file_;
     std::map<std::pair<std::string, std::uint16_t>, float, std::less<>> values_;
     std::map<std::string, std::string, std::less<>> texts_;
+    std::map<std::string, float, std::less<>> sessions_;
     edit::CommandBus* bus_ = nullptr;
     std::uint64_t revision_ = 0;
     bool unsaved_ = false;

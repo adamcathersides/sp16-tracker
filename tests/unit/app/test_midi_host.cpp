@@ -227,3 +227,23 @@ TEST_CASE("MidiHost: MIDI OUT MODE of the further ports and the IN switch")
     CHECK(r.host->ports().attached(1));
     CHECK_FALSE(r.host->wanted().portIn[1]);
 }
+
+TEST_CASE("MidiHost: a session SYNC SOURCE (the DJS-1000's SYNC key) follows the clock without IN CLOCK")
+{
+    Rig r;
+    r.start();
+    r.step();
+    r.settings.set("midi.in.clock", 0, 0);
+    r.settings.setSession("midi.syncSource", 1); // MIDI CLOCK, this session only
+    r.step();
+    CHECK(r.settings.get("midi.syncSource", 0) == 1.0f);
+    CHECK(r.host->wanted().in[0]);
+    r.settings.setSession("midi.syncSource", 0); // SYNC again: INTERNAL
+    r.step();
+    CHECK_FALSE(r.host->wanted().in[0]);
+    r.settings.setSession("midi.syncSource", 1);
+    r.settings.set("midi.syncSource", 0, 0); // UTILITY ends the session's choice
+    CHECK_FALSE(r.settings.inSession("midi.syncSource"));
+    CHECK(r.settings.get("midi.syncSource", 0) == 0.0f);
+    CHECK_FALSE(r.host->wanted().in[0]);
+}

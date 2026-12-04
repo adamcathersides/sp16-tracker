@@ -1,8 +1,9 @@
 // The units freesp16 runs on (app/units): which one a board is, the inputs it opens, how its codecs map to the engine,
-// and whether it has a section of its own.
+// and which has a section of its own.
 #include "app/units/Unit.h"
 
 #include "app/GuiHost.h"
+#include "deck/boards/djs1000/Board.h"
 #include "deck/boards/sp16/Board.h"
 #include "deck/hal/Audio.h"
 #include "edit/CommandBus.h"
@@ -20,6 +21,9 @@ constexpr hal::BoardProfile kSp16 {"sp16",
                                        sp16::bit(sp16::OutputPort::FilterSend),
                                    sp16::bit(sp16::InputPort::LineIn) | sp16::bit(sp16::InputPort::FilterReturn),
                                    true};
+constexpr hal::BoardProfile kDjs1000 {djs1000::kBoardId, "DJS-1000",
+                                      sp16::bit(sp16::OutputPort::Main) | sp16::bit(sp16::OutputPort::Phones),
+                                      sp16::bit(sp16::InputPort::LineIn), false};
 constexpr hal::BoardProfile kDesktop {"desktop", "Desktop", sp16::bit(sp16::OutputPort::Main), 0, false};
 
 struct Loop final : hal::AnalogLoop
@@ -79,4 +83,21 @@ TEST_CASE("units: the SP-16 (and a computer) opens LINE IN with the filter's ret
     app::GuiHost gui {bus, nullptr, ""};
     Port port;
     CHECK(unit.section({gui.shell(), port}) == nullptr); // its controls are the shared surface's
+}
+
+TEST_CASE("units: the DJS-1000 opens LINE IN and maps MAIN then PHONES; its DJ section")
+{
+    const auto& unit = app::unitOf(kDjs1000);
+    CHECK(unit.name() == "DJS-1000");
+    CHECK(&unit != &app::unitOf(kSp16));
+    CHECK(unit.boardInputs(kDjs1000));
+    Device codecs {hal::AudioDeviceKind::Internal};
+    Device usb {hal::AudioDeviceKind::System};
+    CHECK(unit.channelMap(codecs) == Map::MainPhones);
+    CHECK(unit.channelMap(usb) == Map::Desktop); // a USB interface: the desktop's pairs
+
+    edit::CommandBus bus;
+    app::GuiHost gui {bus, nullptr, ""};
+    Port port;
+    CHECK(unit.section({gui.shell(), port}) != nullptr);
 }

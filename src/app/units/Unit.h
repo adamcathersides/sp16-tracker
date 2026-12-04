@@ -1,10 +1,11 @@
-// The units freesp16 runs on, and what differs between them. deck's sp16 platform drives Pioneer DJ units of one
-// family (deck's boards/, Platform::board() says which), which share the screen, the pads and most keys. The rest of
-// the app is written for that shared family and is the same on each; what one unit does that another does not is
-// here, one folder each:
+// The units freesp16 runs on, and what differs between them. deck's sp16 platform drives two of Pioneer DJ's units
+// (deck's boards/sp16 and boards/djs1000, Platform::board() says which): the SP-16, and the DJS-1000 of the same family,
+// which shares its screen, pads and most of its keys. The rest of the app is written for that shared family and is the
+// same on both; what one unit does that the other does not is here, one folder each:
 //
 //   units/sp16      the SP-16 (also a computer: deck's desktop and headless boards are the SP-16's layout)
 //                   LINE IN and the filter's return opened at start-up; MAIN … OUT 7/8, PHONES, FILTER SEND
+//   units/djs1000   the DJS-1000: LINE IN; MAIN then PHONES; its DJ section (TEMPO, SYNC, MASTER, FX, LIVE SAMPLING …)
 //
 // unitOf() picks one from the board the platform runs on. Bootstrap asks it how to open and map the audio device,
 // SurfaceHost for the controls only that unit has (a UnitSection). UI thread only.
@@ -75,6 +76,6 @@ public:
     virtual std::unique_ptr<UnitSection> section(const UnitHosts&) const { return nullptr; }
 };
 
-// The unit for the board the platform runs on (the SP-16's for any board no other unit claims).
+// The unit for the board the platform runs on: the DJS-1000's, else the SP-16's.
 const Unit& unitOf(const hal::BoardProfile& board) noexcept;
 } // namespace app

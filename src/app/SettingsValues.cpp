@@ -30,6 +30,9 @@ float SettingsValues::get(std::string_view key, std::uint16_t scope) const
     const auto* s = utility::findSetting(key);
     if (s == nullptr)
         return 0;
+    if (scope == 0)
+        if (const auto it = sessions_.find(key); it != sessions_.end())
+            return it->second;
     if (bus_ != nullptr)
         if (const auto v = domain::system::projectSetting(bus_->project(), key, scope))
             return *v;
@@ -43,6 +46,7 @@ void SettingsValues::set(std::string_view key, std::uint16_t scope, float value)
     const auto* s = utility::findSetting(key);
     if (s == nullptr)
         return;
+    endSession(key);
     const float v = s->column.clamp(value);
     if (get(key, scope) == v)
         return;
@@ -52,6 +56,27 @@ void SettingsValues::set(std::string_view key, std::uint16_t scope, float value)
     unsaved_ = true;
     ++revision_;
     save();
+}
+
+void SettingsValues::setSession(std::string_view key, float value)
+{
+    const auto* s = utility::findSetting(key);
+    if (s == nullptr)
+        return;
+    const float v = s->column.clamp(value);
+    if (const auto it = sessions_.find(key); it != sessions_.end() && it->second == v)
+        return;
+    sessions_.insert_or_assign(std::string(key), v);
+    ++revision_;
+}
+
+void SettingsValues::endSession(std::string_view key)
+{
+    if (const auto it = sessions_.find(key); it != sessions_.end())
+    {
+        sessions_.erase(it);
+        ++revision_;
+    }
 }
 
 std::string SettingsValues::text(std::string_view key) const
