@@ -128,6 +128,24 @@ TEST_CASE("track area: seq.trackLength is the track's TRACK LENGTH in the curren
     CHECK(pat.trackLength[2] == 0);
 }
 
+TEST_CASE("areas: SELECT FX under MIXER's MASTER/SEND FX lists the page's bus slot", "[app][track]")
+{
+    // MIXER's part owns "mixer.busPage" (registered first, as in the app): SELECT FX follows its page.
+    edit::CommandBus bus;
+    app::AppContext ctx;
+    ctx.bus = &bus;
+    app::UiRouter router;
+    app::registerFrameArea(router, ctx);
+    app::registerTrackArea(router, ctx);
+    const auto select = [&] { return static_cast<const gui::popups::FxSelectView*>(router.view("fx.select")); };
+    REQUIRE(select() != nullptr);
+    CHECK(select()->busPage == gui::popups::FxSlot::Send);
+    REQUIRE(router.command({"mixer.busPage", 1}));
+    CHECK(select()->busPage == gui::popups::FxSlot::Master);
+    REQUIRE(router.command({"mixer.busPage", 0}));
+    CHECK(select()->busPage == gui::popups::FxSlot::Send);
+}
+
 TEST_CASE("track area: SELECT FX, bypass, FX mode and the effect knob keys", "[app][track]")
 {
     Area a;
