@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 namespace app
 {
@@ -410,12 +411,14 @@ int run(hal::PlatformSettings settings)
     // a standby) asks for the standby, which the frame hook runs. Elsewhere Control::Power goes to the GUI like any key
     // (nothing binds it).
     const bool powerKey = platform.caps().standby;
+    bool standbyByKey = false; // the request came from the POWER key (not AUTO STANDBY)
     loop.setControlHook(
-        [&gui, &strip, &standby, powerKey](const hal::ControlEvent& e)
+        [&gui, &strip, &standby, &standbyByKey, powerKey](const hal::ControlEvent& e)
         {
             if (powerKey && e.control == sp16::Control::Power && e.kind == hal::ControlEvent::Kind::Press)
             {
                 DECK_LOG_INFO("app", "POWER key: saving, then standby");
+                standbyByKey = true;
                 standby.request();
                 return;
             }
@@ -544,6 +547,11 @@ int run(hal::PlatformSettings settings)
             return base::Result<void>::failure("Could not write the preferences", settingsFile.string());
         return {};
     };
+    // A standby the POWER key asked for, refused because a write failed (a stick the kernel made read-only after a
+    // FAT error, a full or failing stick): the screen asks whether to switch off anyway, without those writes. Nothing
+    // more could be written, and the boot menu still releases and unmounts the stick before the power goes; without
+    // it, pulling the plug was the only way out, which damages the stick further.
+    bool standbyWithoutWrites = false; // SWITCH OFF chosen: the next request skips the writes
     bool idleInhibited = false; // the screensaver is held off while the transport runs (plan §13.2 Power)
     loop.setFrameHook(
         [&]
@@ -561,13 +569,37 @@ int run(hal::PlatformSettings settings)
             // A standby: saved and checked, then quit for the boot menu; refused, the unit stays on and says why.
             if (standby.takeRequest())
             {
-                if (const auto r = standby.prepare(saveForStandby); r)
+                const bool byKey = std::exchange(standbyByKey, false);
+                const bool force = std::exchange(standbyWithoutWrites, false);
+                if (const auto r = standby.prepare(force ? StandbyHandoff::Persist {} : saveForStandby); r)
+                {
+                    if (force)
+                        DECK_LOG_WARN("app", "standby without saving: chosen after a failed write");
                     loop.quit();
+                }
                 else
                 {
                     DECK_LOG_WARN("app", "standby cancelled: %s (%s)", r.error().message.c_str(),
                                  r.error().detail.c_str());
-                    if (gui)
+                    if (gui && byKey && ! force && standby.offered())
+                    {
+                        gui::MessageRequest m;
+                        m.icon = gui::glyph::Kind::Caution;
+                        m.title = "POWER";
+                        m.lines = {"Could not save before switching off:", r.error().message,
+                                   "Switch off anyway? Unsaved changes will be lost."};
+                        m.buttons = {{"CANCEL", gui::ButtonStyle::Plain}, {"SWITCH OFF", gui::ButtonStyle::Destructive}};
+                        m.defaultButton = 0; // the safe one
+                        m.onResult = [&standby, &standbyWithoutWrites](int button)
+                        {
+                            if (button != 1)
+                                return;
+                            standbyWithoutWrites = true;
+                            standby.request();
+                        };
+                        gui->shell().showMessage(std::move(m));
+                    }
+                    else if (gui)
                         gui->shell().showToast(r.error().message);
                     power.woke(nowMs); // AUTO STANDBY's four hours start again
                 }
