@@ -14,10 +14,10 @@
 #include "app/Settings.h"
 #include "app/StripLive.h"
 #include "app/UtilitySync.h"
+#include "app/units/Unit.h"
 #include "audio/bridge/MasterRateConverter.h"
 #include "deck/base/Log.h"
 #include "deck/base/simd/F32x4.h"
-#include "deck/boards/sp16/Board.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/bootmenu/StandbyHandoff.h"
 #include "deck/hal/TestTone.h"
@@ -175,9 +175,12 @@ int run(hal::PlatformSettings settings)
     request.rate = getNumber(settings, "audio_rate", 44100.0);
     request.periodFrames = static_cast<int>(getNumber(settings, "audio_period", 256));
     request.periods = static_cast<int>(getNumber(settings, "audio_periods", 3));
-    // Inputs: on the unit (a board with LINE IN) all of them (LINE IN, the filter's return); on a desktop (a
-    // microphone) only when asked for.
-    const bool boardInputs = sp16::has(platform.board(), sp16::InputPort::LineIn) && platform.board().analogLoop;
+    // The unit (app/units) the platform runs on.
+    const Unit& unit = unitOf(platform.board());
+    DECK_LOG_INFO("app", "unit: %.*s", static_cast<int>(unit.name().size()), unit.name().data());
+    // Inputs: on a unit all of its codecs' (LINE IN, the SP-16's filter return); on a desktop (a microphone) only when
+    // asked for.
+    const bool boardInputs = unit.boardInputs(platform.board());
     // On a computer the analog filter's return (UTILITY AFS RETURN with AFS SEND, both set) needs them too.
     const bool loopInputs = utility.get("audio.in.afsReturn", 0) > 0.5f && utility.get("audio.out.afsSend", 0) > 0.5f;
     request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs || loopInputs ? -1 : 0));
@@ -208,9 +211,8 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<audio::MasterRateConverter> converter;
     const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
     // Without a device the engine still runs the model (the GUI's state), only not the sound.
-    // The unit's own codecs (a device with the analog filter loop) carry PHONES, FILTER SEND and the return too.
-    const auto channelMap =
-        audio && audio->analogLoop() != nullptr ? EngineHost::ChannelMap::UnitCodecs : EngineHost::ChannelMap::Desktop;
+    // The unit's own codecs map to its ports (the SP-16's PHONES, FILTER SEND and the filter's return).
+    const auto channelMap = audio ? unit.channelMap(*audio) : EngineHost::ChannelMap::Desktop;
     engine =
         std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
                                      convert ? core::kEngineRate : (audio ? format.rate : request.rate), channelMap);

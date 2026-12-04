@@ -40,6 +40,7 @@ namespace app
 {
 class EngineHost;
 class SettingsValues;
+class UnitSection;
 
 class SurfaceHost
 {
@@ -73,6 +74,7 @@ private:
     domain::Recorder recorder_;
     std::unique_ptr<Port> port_;
     surface::InputRouter router_;
+    std::unique_ptr<UnitSection> unitSection_; // the controls only this unit has (app/units; null: none)
     double settingsReadMs_ = -1e12, lampsMs_ = -1e12;
     bool changed_ = true;
 };
