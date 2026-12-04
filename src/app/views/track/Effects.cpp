@@ -23,6 +23,7 @@
 #include "fx/effects/Plugin.h"
 #include "gui/popups/FxSelectView.h"
 #include "gui/screens/effects/FxView.h"
+#include "gui/screens/mixer/MixerView.h"
 #include "gui/widgets/EffectIcon.h"
 #include "model/Project.h"
 #include "params/Params.h"
@@ -244,7 +245,15 @@ void registerEffects(UiRouter& r, Shared& sh)
     part->plugins.registerWith(r);
     sh.fx = &part->keys;
     r.addView("fx.slots", [part] { return static_cast<const void*>(part->fillSlots()); });
-    r.addView("fx.select", [part] { return static_cast<const void*>(part->fillSelect()); });
+    r.addView("fx.select",
+              [part, &r]
+              {
+                  // MIXER's part owns "mixer.busPage" when it is there: its view says which bus MASTER/SEND FX shows,
+                  // so SELECT FX lists and fills that slot (it filled SEND under the MASTER tab).
+                  if (const auto* m = static_cast<const gui::screens::MixerView*>(r.view("mixer")))
+                      part->busPage = m->busPage != 0 ? gui::popups::FxSlot::Master : gui::popups::FxSlot::Send;
+                  return static_cast<const void*>(part->fillSelect());
+              });
     r.addView("fx.presets", [part] { return static_cast<const void*>(part->fillPresets()); });
     r.addView("fx.live", [part] { return static_cast<const void*>(part->fillLive()); });
     r.addCommand("fx.meter", [part](const gui::UiCommand& c) { return part->meter(c); });
