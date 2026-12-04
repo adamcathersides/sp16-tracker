@@ -1,5 +1,7 @@
 # app: start-up wiring, the UI loop and the executable.
 app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp EngineHost.cpp GuiHost.cpp
+                      units/Unit.cpp units/sp16/Sp16Unit.cpp
+                      units/djs1000/Djs1000Unit.cpp units/djs1000/DjsSection.cpp units/djs1000/DeckTempo.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
                       MidiHost.cpp AudioBeatSync.cpp ExtAudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
                       ControllerHost.cpp ControllerProfiles.cpp

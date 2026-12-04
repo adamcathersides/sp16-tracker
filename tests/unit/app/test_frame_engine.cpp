@@ -151,3 +151,27 @@ TEST_CASE("EngineHost: the unit's codec group maps PHONES, FILTER SEND and the f
     CHECK(partial.outputPairs() == 5);
     CHECK(partial.inputChannels() == 2);
 }
+
+TEST_CASE("EngineHost: the DJS-1000's codecs map MAIN then PHONES, and LINE IN", "[app][engine]")
+{
+    app::EngineHost djs {4, 2, 44100.0, app::EngineHost::ChannelMap::MainPhones};
+    CHECK(djs.outputPairs() == 2);
+    CHECK(djs.inputChannels() == 2);
+    // A desktop's filter loop never moves onto a unit's pairs: every device channel is the engine's, written each
+    // period (no stale samples left on PHONES).
+    djs.setLoopPairs(2, 1);
+    constexpr int kFrames = 64;
+    std::array<std::array<float, kFrames>, 4> out {};
+    for (auto& c : out)
+        c.fill(0.5f);
+    std::array<std::array<float, kFrames>, 2> in {};
+    std::array<float*, 4> outs {out[0].data(), out[1].data(), out[2].data(), out[3].data()};
+    std::array<const float*, 2> ins {in[0].data(), in[1].data()};
+    hal::AudioIO io;
+    io.frames = kFrames;
+    io.outputs = outs;
+    io.inputs = ins;
+    djs.process(io);
+    for (const auto& c : out)
+        CHECK(c[0] == 0.0f); // an idle engine: silence on MAIN and PHONES
+}

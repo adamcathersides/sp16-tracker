@@ -1,7 +1,7 @@
 # freesp16
 
-A free, open-source sampler and groovebox app for the Pioneer DJ TORAIZ SP-16. It runs on the instrument from a USB
-stick, without flashing or changing anything on the instrument, and on the Linux desktop.
+A free, open-source sampler and groovebox app for the Pioneer DJ TORAIZ SP-16 and DJS-1000. It runs on the instrument
+from a USB stick, without flashing or changing anything on the instrument, and on the Linux desktop.
 
 ![The home screen](.github/screenshot.png)
 
@@ -48,8 +48,8 @@ How the two fit together (the menu's side:
   is written to the instrument's internal memory. The `key=value` lines of `<id>.conf` on the stick reach the app as
   `<ID>_<KEY>` environment variables (`FREESP16_AUDIO_PERIOD` for `audio_period=` in `freesp16.conf`), which it
   reads as its settings; the command line (`args=` in `freesp16.ini`) wins over them.
-- The menu also runs on the DJS-1000. freesp16 is for the SP-16 only: started on another unit (`BOOTMENU_UNIT`), it
-  quits before touching the panel and the menu comes back.
+- The same freesp16 runs on the SP-16 and the DJS-1000: it takes the unit from the boot menu (`BOOTMENU_UNIT`).
+  `unit=sp16` or `unit=djs1000` in `freesp16.conf` (or `--unit=` in `args=`) overrides it.
 - When freesp16 quits, the boot menu comes back. The menu remembers the last app and starts it on its own after a
   short countdown next time.
 - The menu can also run a copy encrypted with the unit's key (`freesp16.enc`, made with the menu's
@@ -76,6 +76,24 @@ screen says why; press POWER again once it is fixed. This needs a boot menu with
 `BOOTMENU_STANDBY_READY`; freesp16 writes that receipt and exits with status 76): with an older one, POWER only shows
 a message and the instrument stays on. At the next start the project reopens where you left it, unsaved changes
 included (they stay unsaved until you SAVE).
+
+### On the DJS-1000
+
+freesp16 plays on MAIN and PHONES and records from LINE IN (the DJS-1000 has no OUT 3-8 and no analog filter). The
+PHONES LEVEL knob sets the headphones' level. The DJ section:
+
+| Control | What it does |
+| --- | --- |
+| TEMPO | The running tempo, around the project's (the project keeps its BPM) |
+| TEMPO RANGE | ±6, ±10, ±16 or ±50 % |
+| TEMPO RESET | The fader on or off (lit: off, the project's tempo plays) |
+| SYNC | Follow an external tempo for this session: the last SYNC SOURCE, else MIDI CLOCK. Again: INTERNAL |
+| MASTER | MIDI OUT CLOCK on / off |
+| FX | The MASTER FX page |
+| FX ON | MASTER FX on / off (no effect chosen yet: its page) |
+| FX LEVEL | The MASTER effect's MIX, where it has one |
+| LIVE SAMPLING | LIVE SAMPLING |
+| HOT SLICE | Nothing yet |
 
 To update freesp16, copy a new `freesp16` over the old one; `freesp16-data/` stays. To go back to the stock software,
 choose it in the boot menu, or remove the stick and switch the instrument off and on. The
@@ -122,7 +140,7 @@ scripts/emu-smoke.sh ../djs1000-emulator
 The test boots the ARM app directly under QEMU with the emulator's SP-16 hardware shim. It needs no
 stock firmware or boot menu. It exercises panel input, audio and standby, and saves the app log and
 screen capture in `build/emu-smoke/`. Rebuild an older toolchain image to pick up Xvfb.
-For the DJS-1000, set `EMU_UNIT=djs1000` and use a build with DJS-1000 support.
+For the DJS-1000, set `EMU_UNIT=djs1000`.
 For the separate USB boot and pad audio check, run `python3 scripts/usb-smoke.py --help`.
 
 ### Desktop settings
@@ -154,14 +172,16 @@ MODE and **F12** its HOLD.
 | `src/plugin` | the CLAP host |
 | `src/core` | the instrument's dimensions, index types and scopes, the file-name rule, the capture ring |
 | `src/app` | the composition root |
+| `src/app/units/sp16`, `src/app/units/djs1000` | what each unit does differently: the inputs it opens, its codecs' ports, the DJS-1000's DJ section (`src/app/units/Unit.h`) |
 | `tests/` | unit, snapshot, golden audio and benchmark tests |
 | `sdk/sp16-clap` | the plug-in SDK (MIT) |
 | `cmake/`, `scripts/`, `tools/`, `packaging/` | build, packaging and checks |
 
-The hardware interfaces, the SP-16 board and the platforms (`sp16`, `linux`, `headless`), the OS boundary, the
-real-time primitives and the cross toolchain are [deck](https://github.com/freesp16/deck), a CMake package of its own
-(`cmake/Deck.cmake`). The build takes a deck checkout next to this one (`../deck`) or `-DFETCHCONTENT_SOURCE_DIR_DECK`,
-and fetches it otherwise; freesp16's code names it `base::`, `hal::`, `sp16::` (`src/core/DeckNames.h`).
+The hardware interfaces, the SP-16 and DJS-1000 boards and the platforms (`sp16`, `linux`, `headless`), the OS
+boundary, the real-time primitives and the cross toolchain are [deck](https://github.com/freesp16/deck), a CMake
+package of its own (`cmake/Deck.cmake`). The build takes a deck checkout next to this one (`../deck`) or
+`-DFETCHCONTENT_SOURCE_DIR_DECK`, and fetches it otherwise; freesp16's code names it `base::`, `hal::`, `sp16::`,
+`djs1000::` (`src/core/DeckNames.h`).
 
 `src/` is the include root. Modules register themselves, so new screens, effects and controllers don't require
 editing shared files; `tools/lint/check-deps.py` and `tools/lint/rt-lint.py` enforce the dependency rules between modules and the

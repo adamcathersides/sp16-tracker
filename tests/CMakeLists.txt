@@ -18,7 +18,7 @@ endif()
 # ENV: environment entries for the tests (e.g. ASAN_OPTIONS for tests that load GPU drivers, which leak by design).
 function(app_unit_tests module)
     cmake_parse_arguments(T "" "" "DEPS;ENV" ${ARGN})
-    file(GLOB sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/unit/${module}/*.cpp)
+    file(GLOB_RECURSE sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/unit/${module}/*.cpp) # subfolders too (app/units/…)
     if(NOT sources)
         return()
     endif()

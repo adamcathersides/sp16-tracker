@@ -16,13 +16,17 @@ namespace
 constexpr engine::OutPort kPairs[] = {engine::OutPort::Main,  engine::OutPort::Out34,  engine::OutPort::Out56,
                                       engine::OutPort::Out78, engine::OutPort::Phones, engine::OutPort::FilterSend};
 constexpr int kDesktopPairs = 4;
+constexpr engine::OutPort kMainPhones[] = {engine::OutPort::Main, engine::OutPort::Phones};
 } // namespace
 
 EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map)
 {
     const bool unit = map == ChannelMap::UnitCodecs;
-    unit_ = unit;
-    pairs_ = std::clamp(outputChannels / 2, 1, unit ? static_cast<int>(std::size(kPairs)) : kDesktopPairs);
+    unit_ = map != ChannelMap::Desktop; // the unit's codecs: no desktop filter loop on a device pair
+    ports_ = map == ChannelMap::MainPhones ? std::span<const engine::OutPort>(kMainPhones)
+             : unit                        ? std::span<const engine::OutPort>(kPairs)
+                                           : std::span<const engine::OutPort>(kPairs).first(kDesktopPairs);
+    pairs_ = std::clamp(outputChannels / 2, 1, static_cast<int>(ports_.size()));
     // The unit: LINE IN L/R, then the analog filter's return L/R (model/InputCodes.h kInReturnL/R).
     inputs_ = std::clamp(inputChannels, 0, unit ? model::input::kInReturnR + 1 : model::input::kInLineR + 1);
     engine::EngineConfig config;
@@ -33,7 +37,7 @@ EngineHost::EngineHost(int outputChannels, int inputChannels, double rate, Chann
                      rate, core::kEngineRate);
     config.topology.outputs = 0;
     for (int k = 0; k < pairs_; ++k)
-        config.topology.outputs |= engine::bit(kPairs[k]);
+        config.topology.outputs |= engine::bit(ports_[static_cast<std::size_t>(k)]);
     config.topology.inputs = static_cast<std::uint8_t>((1u << inputs_) - 1);
     config.topology.analogLoop = unit && pairs_ == static_cast<int>(std::size(kPairs)) &&
                                  inputs_ == model::input::kInReturnR + 1;
@@ -79,7 +83,8 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
         {
             const int dev = 2 * k + side;
             if (dev < devOut)
-                out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]) + side)] = io.outputs[static_cast<std::size_t>(dev)];
+                out_[static_cast<std::size_t>(2 * static_cast<int>(ports_[static_cast<std::size_t>(k)]) + side)] =
+                    io.outputs[static_cast<std::size_t>(dev)];
         }
     // A mono device: MAIN L only; the right side goes nowhere.
     for (int c = 0; c < std::min(inputs_, static_cast<int>(io.inputs.size())); ++c)
@@ -95,8 +100,8 @@ void EngineHost::process(const hal::AudioIO& io) noexcept
         loopFirst = 2 * (sendPair - 1);
         for (int k = 0; k < pairs_; ++k)
             if (2 * k == loopFirst)
-                out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]))] =
-                    out_[static_cast<std::size_t>(2 * static_cast<int>(kPairs[k]) + 1)] = nullptr;
+                out_[static_cast<std::size_t>(2 * static_cast<int>(ports_[static_cast<std::size_t>(k)]))] =
+                    out_[static_cast<std::size_t>(2 * static_cast<int>(ports_[static_cast<std::size_t>(k)]) + 1)] = nullptr;
         constexpr int fs = 2 * static_cast<int>(engine::OutPort::FilterSend);
         out_[fs] = io.outputs[static_cast<std::size_t>(loopFirst)];
         out_[fs + 1] = io.outputs[static_cast<std::size_t>(loopFirst + 1)];

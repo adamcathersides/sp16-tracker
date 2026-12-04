@@ -9,7 +9,7 @@
 # whose screen is saved as build/emu-smoke[-djs1000]/screen.xwd before the quit.
 #
 #   scripts/emu-smoke.sh <djs1000-emulator checkout> [seconds] [toolchain image]
-#   EMU_UNIT=djs1000 selects the DJS-1000 profile and requires a DJS-capable build.
+#   EMU_UNIT=djs1000 selects the DJS-1000 profile.
 #   EMU_APP_ARGS="--audio_inputs=-1 …" adds arguments to the app's command line.
 #
 # The emulator checkout is mounted read-only; only its shim/djsdev.c is compiled (against the sysroot's glibc 2.13).

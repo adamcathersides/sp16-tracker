@@ -214,6 +214,8 @@ MidiHost::Config MidiHost::wanted() const
     // SYNC SOURCE: INTERNAL | MIDI CLOCK on SYNC PORT p | PRO DJ LINK | AUDIO IN.
     const int source = intOf(settings_, "midi.syncSource");
     const int port = std::clamp(intOf(settings_, "midi.syncPort"), 1, kSlots);
+    if (source == 1 && settings_.inSession("midi.syncSource"))
+        c.in[0] = true; // a session's SYNC (a unit's SYNC key) follows the clock without the MIDI IN CLOCK switch
     c.pdjl = source == 2;
     c.audioSync = source == 3;
     if (source == 1)

@@ -2,6 +2,7 @@
 
 #include "app/EngineHost.h"
 #include "app/SettingsValues.h"
+#include "app/units/Unit.h"
 #include "deck/base/Log.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/hal/Input.h"
@@ -134,6 +135,8 @@ SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* e
       router_(perf_, *port_)
 {
     router_.log = [](const std::string& line) { DECK_LOG_DEBUG("surface", "%s", line.c_str()); };
+    if (platform != nullptr) // the controls only this unit has (app/units)
+        unitSection_ = unitOf(platform->board()).section({shell, *port_, engine, settings});
     // The ANALOG FILTER section: ACTIVE toggles afs.active, DRIVE and HP CUTOFF set their afs.* values (0–1023; LP
     // CUTOFF / RESONANCE act on the analog board only).
     router_.analogFilter = [this](const hal::ControlEvent& e)
@@ -160,7 +163,8 @@ SurfaceHost::~SurfaceHost() = default;
 
 void SurfaceHost::control(const hal::ControlEvent& e, double nowMs)
 {
-    router_.handle(e, nowMs);
+    if (! unitSection_ || ! unitSection_->control(e))
+        router_.handle(e, nowMs);
     changed_ = true;
 }
 
@@ -194,6 +198,8 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
         router_.setDirectPads(direct);
     if (feed != nullptr)
     {
+        if (unitSection_)
+            unitSection_->frame(*feed, perf_.nudging() != 0);
         perf_.observe(feed->playing, feed->scene, feed->pattern, feed->blocks);
         perf_.observeQueued(feed->pendingScene, feed->pendingPattern);
     }
@@ -249,6 +255,8 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
     lf.afsActive = shell_.values().spec("afs.active") != nullptr && shell_.values().get("afs.active", 0) >= 0.5f;
     surface::LampFrame f;
     router_.lamps(f, lf, nowMs);
+    if (unitSection_)
+        unitSection_->lamps(f);
     surface::apply(f, nowMs, router_.options().brightness, *panel);
 }
 } // namespace app
