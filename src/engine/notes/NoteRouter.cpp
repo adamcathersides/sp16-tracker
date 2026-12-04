@@ -3,6 +3,8 @@
 #include "engine/mix/Mixer.h"
 #include "engine/voice/SlicePadLocks.h"
 
+#include <cmath>
+
 namespace engine::notes
 {
 namespace
@@ -323,8 +325,19 @@ void NoteRouter::process() noexcept
         if (hit)
         {
             ++hits_[static_cast<std::size_t>(t)]; // the pad-flash feed (wraps)
+            // A plug-in track's step plays its PITCH lock as semitones on the note (a sample voice reads the lock
+            // itself; a plug-in only gets a key). Fractions round to the nearest semitone.
+            float lockedPitch = 0.0f;
+            if (step && ts.type == TrackType::Plugin && e.locks != nullptr && e.locks->values != nullptr &&
+                e.locks->get(kLockSlotPitch, lockedPitch))
+                e.semitones = clampSemis(e.semitones + static_cast<int>(std::lround(lockedPitch)));
             if (step && ts.transpose != 0)
                 e.semitones = clampSemis(e.semitones + ts.transpose);
+            if (step && e.noteId != kNoNote && e.semitones != 0) // remembered for its Off
+            {
+                stepNotes_[static_cast<std::size_t>(nextStepNote_)] = StepNote {e.noteId, e.semitones};
+                nextStepNote_ = (nextStepNote_ + 1) % kStepNotes;
+            }
             if (isLive(e.source))
             {
                 bool gate = ts.triggerMode != TriggerMode::OneShot;
@@ -334,6 +347,14 @@ void NoteRouter::process() noexcept
                 e.gate = e.gate || gate;
             }
         }
+        else if (e.kind == NoteKind::Off && step && e.noteId != kNoNote) // the step's On semitones, for its key
+            for (auto& n : stepNotes_)
+                if (n.noteId == e.noteId)
+                {
+                    e.semitones = n.semitones;
+                    n = StepNote {};
+                    break;
+                }
         // TRK-020; a muted track never chokes (A p.23). Once choked in this block, a track needs no second stop
         // until a new On of its own.
         if (e.kind == NoteKind::On && ts.chokeGroup > 0 && sinks_ != nullptr && ! muted(t))
