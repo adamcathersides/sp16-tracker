@@ -37,6 +37,23 @@
   (were `"platforms/<p>/…"`), and installed with the rest under `include/deck/`. `deck_module()` lost `PLATFORM`.
 - `platforms/pi5/io` is built only where `<linux/gpio.h>` exists (not with the SP-16 toolchain's kernel headers).
 
+- `deck::audioio`: an app's audio devices as logical channels. `AudioIo` opens a master device and secondaries (USB
+  interfaces), each with a patch between its channels and the app's logical ones; the app's `audioio::Client` gets
+  only logical channels (an unpatched one is null). Rate conversion for a master off the app's rate, drift-locked
+  bridges for the secondaries, and the device manager (`setWanted`, `setPatch`, `repatch`) come with it.
+- `os::volumeId()` (the volume a path is on), `os::InputFile` (positional reads without access-time writes, a
+  sequential hint, pages dropped after the read), `os::KeepDenormalMode`.
+- SP-16 hardening (ideas after livesp16, rewritten): directory syncs fail on EIO/EROFS; USB STOP never unmounts the
+  boot menu's stick (`hal::Volume::system`); temp files on the boot menu's RAM disk; 64-bit file offsets; the
+  backlight and DIN MIDI ioctls checked against their char devices; the strip opens without the reset that slept 2 s;
+  `MCL_CURRENT` only; default-NaN floats; the audio stream and recorder on core 2, the watchdog on core 0, DSP on
+  core 3; a bounded codec stop; NEON TDM packing with TPDF dither (`dither=0` off, never on digital silence); capture
+  fades over gaps; HP CUTOFF glide; soft page flip where the frame buffer has two pages; touch deadband and strip
+  release hold; optional LTO (`DECK_LTO`), an -O2/-O3 guard and a float-ABI check for the unit build.
+
+### Changed
+- The SP-16 codec group returns the analog filter in phase (its return gain is negative): apps no longer invert it.
+
 ### Fixed
 - SP-16 audio start-up: about 1 start in 3 fell into ~100 xruns over ~10 s, sometimes with MAIN silent. The codec
   group now prepares and prefills every stream, lets the audio thread write its first period and start them all
