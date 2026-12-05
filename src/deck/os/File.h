@@ -24,6 +24,8 @@ Result<void> syncDirectory(const std::string& path);
 Result<void> replaceFile(const std::string& from, const std::string& to);
 // Bytes available to us on the file system holding `path`.
 Result<std::uint64_t> freeBytes(const std::string& path);
+// The volume (device) holding `path`: two paths with the same id are on one file system.
+Result<std::uint64_t> volumeId(const std::string& path);
 // Flushes a stdio stream and makes its data durable (the log file).
 bool syncStdioFile(std::FILE* f) noexcept;
 // The file-system type holding `path` ("vfat", "ext4", "tmpfs", …), from the mount table.

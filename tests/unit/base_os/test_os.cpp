@@ -259,7 +259,7 @@ TEST_CASE("DynLib: loads a system library and finds a symbol")
     REQUIRE_FALSE(DynLib::open("libdoesnotexist.so.42").ok());
 }
 
-TEST_CASE("File: synced write, read back, atomic replace, free space, fs type, map")
+TEST_CASE("File: synced write, read back, atomic replace, free space, fs type, volume, map")
 {
     const auto a = scratch("a.bin").string(), b = scratch("b.bin").string();
     REQUIRE(writeFileSynced(a, bytesOf("first")).ok());
@@ -276,6 +276,10 @@ TEST_CASE("File: synced write, read back, atomic replace, free space, fs type, m
     REQUIRE(freeSpace.value() > 0);
     REQUIRE_FALSE(fileSystemType(a).empty());
     REQUIRE(fileSystemType("/proc/self") == "proc");
+    REQUIRE(volumeId(a).ok());
+    CHECK(volumeId(a).value() == volumeId(fs::path(a).parent_path().string()).value());
+    CHECK(volumeId(a).value() != volumeId("/proc/self").value());
+    CHECK_FALSE(volumeId(scratch("missing").string()).ok());
     auto map = MappedFile::open(a);
     REQUIRE(map.ok());
     REQUIRE(std::memcmp(map.value().bytes().data(), "second", 6) == 0);

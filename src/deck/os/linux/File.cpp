@@ -147,6 +147,14 @@ Result<std::uint64_t> freeBytes(const std::string& path)
     return static_cast<std::uint64_t>(s.f_bavail) * s.f_frsize;
 }
 
+Result<std::uint64_t> volumeId(const std::string& path)
+{
+    struct stat st {};
+    if (::stat(path.c_str(), &st) != 0)
+        return ioError("Could not read the volume", path);
+    return static_cast<std::uint64_t>(st.st_dev);
+}
+
 bool syncStdioFile(std::FILE* f) noexcept
 {
     return f != nullptr && std::fflush(f) == 0 && ::fdatasync(::fileno(f)) == 0;
