@@ -3,6 +3,49 @@
 All notable changes to freesp16, newest first. The release notes and the files of each version are on the
 [releases page](https://github.com/freesp16/freesp16/releases). Releases are built from the `v<version>` tags.
 
+## [0.5.0] - 2026-12-05
+
+USB OUT for tracks, five new effects, the DJS-1000's PHONES, LINE IN and DJ section, saves that no longer freeze
+the unit, and a round of SP-16 hardening. Projects saved by 0.5.0 open in 0.4.1, which plays a track set to USB OUT on
+its OUT ASSIGN.
+
+### Added
+- **USB OUT** (MIXER › OUTPUT SETTING › OUTPUT): a track plays either on its internal OUT ASSIGN or on channels of the
+  USB audio interface — a pair (USB 1-2 … 7-8) or one channel (USB 1 … 8). A track on USB OUT leaves the main mix, and
+  its channels on the interface carry it instead of the outputs' copy. Without a running interface with those
+  channels, the track plays on its OUT ASSIGN; the OUTPUT button and the strip's badge show ⚠ in the warning colour.
+- **Five effects** of freesp16's own, on every slot: LIMITER (look-ahead brickwall), STEREO IMAGER (width, space, mono
+  bass, air), TRANSIENT SHAPER, FREQ SHIFTER (with feedback, spread and ring mode) and RESONATOR (tuned strings in
+  eight chords). XY FX gains FREQ SHIFTER and RESONATOR. A .sp16 export writes them as Off.
+- **The DJS-1000** (Jérémi Panneton's port): PHONES and LINE IN play, and its DJ section works — TEMPO, TEMPO RANGE
+  and RESET move the running tempo, SYNC follows an external clock for the session, MASTER switches MIDI OUT CLOCK,
+  FX / FX ON / FX LEVEL run the MASTER FX, LIVE SAMPLING opens it.
+- **SAVE TO USB** saves the project into `freesp16-projects` on a stick, in the background; OPEN lists those projects
+  with the stick's badge. With several sticks, a SAVE TO list asks which.
+- **Plug-in tracks:** a step's PITCH lock transposes the note the plug-in hears.
+- At 80 °C a message says the unit runs warm (once, until it is back below 75 °C).
+
+### Changed
+- **SAVE and SAVE AS run in the background:** the screen, the panel and the POWER key keep working while a project is
+  written to a slow stick.
+- **Plug-in states** live in a session store, and a save writes only the states the project uses: a project edited
+  for long no longer carries thousands of old states (1541 of them froze the SP-16 for 40 s on SAVE).
+- **The SP-16 runs leaner:** a fourth core renders part of the tracks, effects that only process silence sleep, and
+  effects are created as used. Outputs get TPDF dither (never on digital silence; `dither=0` turns it off).
+- The touch screen ignores lone spikes and sub-2-pixel jitter; a light glide on the touch strip no longer flickers off.
+- HP CUTOFF glides to a new value instead of stepping.
+- The touch strip starts without a 2 s pause, and inputs fade over a gap instead of clicking.
+- Long message lines wrap inside the popup.
+
+### Fixed
+- **POWER with a read-only or full stick:** instead of staying on with a toast, a message offers CANCEL or SWITCH OFF.
+- SELECT FX under the MASTER tab filled the SEND FX slot.
+- A plug-in note ended on the wrong key after a PITCH lock or SEQ TRANSPOSE, and kept hanging.
+- A failed folder sync on a dying stick now fails the save (the backup stays) instead of reporting success.
+- USB STOP no longer offers to unmount the boot menu's stick, which holds the app's data.
+- Sample files of 2 GB and more open on the unit.
+- SAVE TO USB always said "No external location is available".
+
 ## [0.4.1] - 2026-12-03
 
 The first published release of the 0.4.0 changes (XFADER, XY FX, mute latch, TRACK LENGTH, track names, peak
