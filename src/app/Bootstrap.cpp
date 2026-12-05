@@ -13,6 +13,7 @@
 #include "app/SampleVolumes.h"
 #include "app/Settings.h"
 #include "app/StripLive.h"
+#include "app/ThermalWatch.h"
 #include "app/UtilitySync.h"
 #include "app/units/Unit.h"
 #include "deck/base/Log.h"
@@ -543,6 +544,7 @@ int run(hal::PlatformSettings settings)
     // it, pulling the plug was the only way out, which damages the stick further.
     bool standbyWithoutWrites = false; // SWITCH OFF chosen: the next request skips the writes
     bool idleInhibited = false; // the screensaver is held off while the transport runs (plan §13.2 Power)
+    ThermalWatch thermal;
     loop.setFrameHook(
         [&]
         {
@@ -556,6 +558,8 @@ int run(hal::PlatformSettings settings)
             if (document)
                 document->frame(static_cast<double>(base::os::monotonicNs()) / 1e6, false);
             const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
+            if (auto hot = thermal.poll(nowMs, [&platform] { return platform.sensors().socTemperatureC(); }); hot && gui)
+                gui->shell().showToast(*hot);
             // A standby: saved and checked, then quit for the boot menu; refused, the unit stays on and says why.
             if (standby.takeRequest())
             {
