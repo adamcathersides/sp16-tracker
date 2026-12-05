@@ -3,7 +3,8 @@
 
   tools/lint/check-deck.py          exit 1 and list every finding
 
-  layers   base (+ the OS boundary) < hal < boards, render < platforms; midi stands alone, bootmenu needs base only,
+  layers   base (+ the OS boundary) < hal < boards, render, audioio < platforms; midi stands alone, bootmenu needs base
+           only,
            runtime sits on the boards: a file includes only its own layer and the ones below.
            platforms/shared stays board-neutral and OS-neutral (no boards, no platforms/shared/linux); a platform
            includes platforms/shared and its own folder, never another platform's (pi5 reuses platforms/linux).
@@ -21,6 +22,7 @@ BASE = ("deck/base/", "deck/os/", "deck/Config.h")
 HAL = BASE + ("deck/hal/",)
 BOARDS = HAL + ("deck/boards/",)
 RENDER = HAL + ("deck/render/",)
+AUDIOIO = HAL + ("deck/audioio/",)
 MIDI = ("deck/midi/",)
 BOOTMENU = BASE + ("deck/bootmenu/",)
 RUNTIME = BOARDS + ("deck/runtime/",)
@@ -38,7 +40,7 @@ def layer(rel: str):
         reuse = ("deck/platforms/linux/",) if p[1] == "pi5" else ()
         return f"platforms/{p[1]}", BOARDS + ("deck/platforms/shared/", f"deck/platforms/{p[1]}/") + reuse
     return {"base": ("base", BASE), "os": ("base", BASE), "hal": ("hal", HAL), "boards": ("boards", BOARDS),
-            "render": ("render", RENDER), "midi": ("midi", MIDI), "bootmenu": ("bootmenu", BOOTMENU),
+            "render": ("render", RENDER), "audioio": ("audioio", AUDIOIO), "midi": ("midi", MIDI), "bootmenu": ("bootmenu", BOOTMENU),
             "runtime": ("runtime", RUNTIME)}.get(p[0], ("deck", BOARDS))
 
 

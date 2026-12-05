@@ -6,6 +6,7 @@ add_subdirectory(deck/base)
 add_subdirectory(deck/hal)
 add_subdirectory(deck/boards)
 add_subdirectory(deck/render)
+add_subdirectory(deck/audioio)
 add_subdirectory(deck/bootmenu)
 add_subdirectory(deck/runtime)
 

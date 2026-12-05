@@ -1,7 +1,7 @@
 // The JACK backend (plan §13.2, §8.6): the JACK server (jackd or PipeWire-JACK) is the master clock domain; JACK's
 // process thread calls the engine. Ports are named by logical output and input:
 //
-//   outputs  main_L main_R out3 out4 out5 out6 out7 out8   (the desktop map of app/EngineHost: pairs MAIN, 3/4 …)
+//   outputs  main_L main_R out3 out4 out5 out6 out7 out8   (an app patches them as it likes; these are names only)
 //   inputs   in_1 in_2 …                                   (LINE IN = the first pair)
 //
 // MAIN (and the first inputs) are connected to the system's physical ports when the device starts, unless
