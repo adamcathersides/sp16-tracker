@@ -57,11 +57,14 @@ FbApi& fbApi()
     return api;
 }
 
-// The soft surface: the GUI's XRGB8888 back buffer, converted into the mapped RGB565 frame buffer on present().
+// The soft surface: the GUI's XRGB8888 back buffer, converted into the mapped RGB565 frame buffer on present(). When
+// the frame buffer already has two pages (yres_virtual ≥ 2 × yres, the mode is never changed), present() converts into
+// the page not shown and pans to it (FBIOPAN_DISPLAY, at the vertical blank): no tearing. That page last got the frame
+// before the previous one, so it takes this frame's damage and the previous frame's.
 class FbSoftSurface final : public hal::RenderSurface
 {
 public:
-    FbSoftSurface(int fd, void* map, std::size_t mapBytes, int strideBytes, hal::Size size)
+    FbSoftSurface(int fd, void* map, std::size_t mapBytes, int strideBytes, hal::Size size, const fb_var_screeninfo* flip)
         : fd_(fd), map_(static_cast<std::uint16_t*>(map)), mapBytes_(mapBytes), stridePixels_(strideBytes / 2), size_(size),
           pixels_(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height))
     {
@@ -69,6 +72,13 @@ public:
         back_.strideBytes = size.width * 4;
         back_.size = size;
         back_.format = hal::PixelFormat::Xrgb8888;
+        if (flip != nullptr)
+        {
+            var_ = *flip;
+            flip_ = true;
+            previous_.reserve(64);
+            current_.reserve(64);
+        }
     }
     ~FbSoftSurface() override { ::munmap(map_, mapBytes_); }
 
@@ -79,21 +89,45 @@ public:
     {
         const hal::Rect whole {0, 0, size_.width, size_.height};
         const std::span<const hal::Rect> rects = damage.empty() ? std::span<const hal::Rect>(&whole, 1) : damage;
-        int arg = 0;
-        (void) ::ioctl(fd_, FBIO_WAITFORVSYNC, &arg); // best effort: copy right after the vertical blank
-        for (const auto& r : rects)
+        if (! flip_)
         {
-            const int x0 = std::clamp(r.x, 0, size_.width), x1 = std::clamp(r.x + r.width, 0, size_.width);
-            const int y0 = std::clamp(r.y, 0, size_.height), y1 = std::clamp(r.y + r.height, 0, size_.height);
-            for (int y = y0; y < y1; ++y)
-                io::toRgb565(pixels_.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(size_.width) +
-                             static_cast<std::size_t>(x0),
-                         map_ + static_cast<std::size_t>(y) * static_cast<std::size_t>(stridePixels_) + x0,
-                         x1 - x0);
+            int arg = 0;
+            (void) ::ioctl(fd_, FBIO_WAITFORVSYNC, &arg); // best effort: copy right after the vertical blank
+            for (const auto& r : rects)
+                convert(r, 0);
+            return;
         }
+        const int page = 1 - shown_;
+        for (const auto& r : rects)
+            convert(r, page);
+        for (const auto& r : previous_) // what this page missed while the other one was shown
+            convert(r, page);
+        var_.xoffset = 0;
+        var_.yoffset = static_cast<unsigned>(page * size_.height);
+        if (::ioctl(fd_, FBIOPAN_DISPLAY, &var_) != 0)
+        {
+            flip_ = false; // the driver refuses: one page from now on, drawn in full once
+            convert(whole, 0);
+            return;
+        }
+        shown_ = page;
+        current_.assign(rects.begin(), rects.end()); // reserved: no allocation for a usual frame
+        previous_.swap(current_);
     }
 
 private:
+    void convert(const hal::Rect& r, int page) noexcept
+    {
+        const int x0 = std::clamp(r.x, 0, size_.width), x1 = std::clamp(r.x + r.width, 0, size_.width);
+        const int y0 = std::clamp(r.y, 0, size_.height), y1 = std::clamp(r.y + r.height, 0, size_.height);
+        std::uint16_t* base = map_ + static_cast<std::size_t>(page) * static_cast<std::size_t>(size_.height) *
+                                         static_cast<std::size_t>(stridePixels_);
+        for (int y = y0; y < y1; ++y)
+            io::toRgb565(pixels_.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(size_.width) +
+                             static_cast<std::size_t>(x0),
+                         base + static_cast<std::size_t>(y) * static_cast<std::size_t>(stridePixels_) + x0, x1 - x0);
+    }
+
     int fd_;
     std::uint16_t* map_; // the frame buffer: RGB565, line_length / 2 pixels per row
     std::size_t mapBytes_;
@@ -101,6 +135,10 @@ private:
     hal::Size size_;
     std::vector<std::uint32_t> pixels_;
     hal::FrameBuffer back_;
+    fb_var_screeninfo var_ {};
+    bool flip_ = false;
+    int shown_ = 0;                             // the page on screen
+    std::vector<hal::Rect> previous_, current_; // the last frame's damage (the page not shown missed it)
 };
 } // namespace
 
@@ -147,6 +185,7 @@ Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
 Imx6Display::~Imx6Display()
 {
     window_.reset();
+    restore(); // whoever runs next (the boot menu, the stock application) finds page 0 shown
     if (fb_ >= 0)
         ::close(fb_);
     if (backlightFd_ >= 0)
@@ -230,9 +269,13 @@ base::Result<std::unique_ptr<hal::RenderSurface>> Imx6Display::createSoft()
     void* map = ::mmap(nullptr, fix.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb_, 0);
     if (map == MAP_FAILED)
         return R::failure("Cannot map the frame buffer", fbDevice_);
-    note_ = "soft RGB565";
+    // Two pages only when the frame buffer already has them (the mode is left as the system set it).
+    const std::size_t page = static_cast<std::size_t>(fix.line_length) * var.yres;
+    const bool twoPages = var.yres == static_cast<unsigned>(size_.height) && var.yres_virtual >= 2 * var.yres &&
+                          fix.smem_len >= 2 * page;
+    note_ = twoPages ? "soft RGB565, 2 pages" : "soft RGB565";
     return std::unique_ptr<hal::RenderSurface>(std::make_unique<FbSoftSurface>(
-        fb_, map, fix.smem_len, static_cast<int>(fix.line_length), size_));
+        fb_, map, fix.smem_len, static_cast<int>(fix.line_length), size_, twoPages ? &var : nullptr));
 }
 
 void Imx6Display::setBacklight(float level01)

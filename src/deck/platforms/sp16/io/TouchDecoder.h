@@ -3,6 +3,8 @@
 // emulator cites it): the controller has no contact bit; contact is a raw point inside the contact rectangle (idle
 // reads (0, 0), always outside). A finger is down after kStableFrames consecutive in-rectangle samples that do not
 // jump by more than jumpMax raw units (the firmware's 4-sample debounce); it is up after releaseFrames samples outside.
+// While down, a sample that jumps by more than jumpMax waits for the next one to confirm it (a lone ADC spike never
+// moves the point), and a move smaller than deadbandPx on both axes is not reported (resistive jitter).
 //
 // Mapping raw → logical 800 × 480: the hal::TouchCalibration affine map (TOUCH PANEL CALIBRATION writes it; the
 // default is the factory calibration: x = (940 − rawX)·720/868 + 40, y = (rawY − 87)·405/779 + 29), clamped.
@@ -21,6 +23,7 @@ struct TouchContact
     int stableFrames = 4;
     int jumpMax = 48;
     int releaseFrames = 2;
+    int deadbandPx = 2; // screen pixels
 };
 
 // The factory calibration as an affine map.

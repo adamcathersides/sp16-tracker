@@ -247,7 +247,44 @@ TEST_CASE("sp16 strip: contact, moves and release from the 4-byte CDC frames")
     CHECK_FALSE(d.decode(frame(10, true).data(), 2, e));
     REQUIRE(d.decode(frame(90, true).data(), 3, e));
     CHECK((e.contact && e.position == 90));
-    REQUIRE(d.decode(frame(0, false).data(), 4, e));
-    CHECK((! e.contact && e.position == 90));
-    CHECK_FALSE(d.decode(frame(0, false).data(), 5, e));
+    // A lift is held kReleaseHoldNs: a contact back in time goes on (same place: no event)...
+    CHECK_FALSE(d.decode(frame(0, false).data(), 4, e));
+    CHECK(d.pendingNs(4) == StripDecoder::kReleaseHoldNs);
+    CHECK_FALSE(d.decode(frame(90, true).data(), 5, e));
+    CHECK(d.pendingNs(5) == -1);
+    // ...else the release comes when it is due, timed at the lift.
+    CHECK_FALSE(d.decode(frame(0, false).data(), 10, e));
+    CHECK_FALSE(d.expire(10 + StripDecoder::kReleaseHoldNs - 1, e));
+    REQUIRE(d.expire(10 + StripDecoder::kReleaseHoldNs, e));
+    CHECK((! e.contact && e.position == 90 && e.timeNs == 10));
+    CHECK_FALSE(d.expire(10 + 2 * StripDecoder::kReleaseHoldNs, e));
+    CHECK_FALSE(d.decode(frame(0, false).data(), 20 + StripDecoder::kReleaseHoldNs, e));
+}
+
+TEST_CASE("sp16 touch: while down, a lone spike never moves the point and jitter under the deadband is quiet")
+{
+    paneltest::RxFrame f;
+    TouchDecoder d;
+    deck::hal::TouchEvent e;
+    std::int64_t k = 0;
+    const auto at = [&](int x, int y)
+    {
+        auto [rx, ry] = paneltest::rawTouch(x, y);
+        f.touch(rx, ry);
+        f.finish();
+        return d.decode(f.b.data(), k++, e);
+    };
+    for (int i = 0; i < 3; ++i)
+        CHECK_FALSE(at(400, 240));
+    REQUIRE(at(400, 240));
+    CHECK(e.kind == deck::hal::TouchEvent::Kind::Down);
+    CHECK_FALSE(at(401, 241)); // 1 px of jitter
+    CHECK_FALSE(at(700, 100)); // a spike far away...
+    CHECK_FALSE(at(400, 240)); // ...and back: it never moved
+    REQUIRE(at(420, 240));      // a real move
+    CHECK(e.kind == deck::hal::TouchEvent::Kind::Move);
+    CHECK(e.x == 420);
+    CHECK_FALSE(at(700, 400)); // a jump the next sample confirms: moved then
+    REQUIRE(at(700, 400));
+    CHECK(e.x == 700);
 }

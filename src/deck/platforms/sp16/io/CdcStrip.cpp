@@ -51,8 +51,15 @@ void CdcStrip::run() noexcept
     while (! quit_.load(std::memory_order_acquire))
     {
         pollfd p {device_.fd(), POLLIN, 0};
-        if (::poll(&p, 1, 100) <= 0)
+        // A held release is due within a few ms: wake for it (frames come only on change).
+        const std::int64_t held = decoder_.pendingNs(base::os::monotonicNs());
+        const int timeoutMs = held < 0 ? 100 : static_cast<int>(held / 1'000'000) + 1;
+        if (::poll(&p, 1, timeoutMs) <= 0)
+        {
+            if (hal::StripEvent e; decoder_.expire(base::os::monotonicNs(), e) && ! queue_.push(e))
+                dropped_.fetch_add(1, std::memory_order_relaxed);
             continue;
+        }
         const int n = device_.read(frame, kStripFrameBytes);
         if (n != kStripFrameBytes)
         {

@@ -98,9 +98,11 @@ bool TouchDecoder::decode(const std::uint8_t* f, std::int64_t t, hal::TouchEvent
         return emit(hal::TouchEvent::Kind::Up);
     }
     outside_ = 0;
+    if (! steady) // a jump: moved only once the next sample confirms it
+        return false;
     int x = 0, y = 0;
     touchToScreen(calibration_, rx, ry, x, y);
-    if (x == x_ && y == y_)
+    if (std::abs(x - x_) < r.deadbandPx && std::abs(y - y_) < r.deadbandPx)
         return false;
     x_ = x;
     y_ = y;
