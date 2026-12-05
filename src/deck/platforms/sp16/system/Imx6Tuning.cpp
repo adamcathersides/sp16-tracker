@@ -54,8 +54,28 @@ hal::TuningReport Imx6Tuning::apply(base::threads::ThreadMap& map)
         map.apply(custom, note);
         r.text += "thread_map: " + (note.empty() ? std::string("applied") : note) + "\n";
     }
-    if (const auto governor = readText("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"); ! governor.empty())
-        r.text += "cpufreq governor: " + governor.substr(0, governor.find('\n')) + "\n";
+    // A fixed clock: frequency steps under load (ondemand) cost the audio thread a late period now and then.
+    if (const auto wanted = shared::setting(settings_, "cpu_governor", "performance"); wanted != "keep")
+    {
+        std::string was;
+        for (int core = 0;; ++core)
+        {
+            const auto cpu = sys_ + "/devices/system/cpu/cpu" + std::to_string(core);
+            if (! std::filesystem::is_directory(cpu))
+                break;
+            const auto path = cpu + "/cpufreq/scaling_governor";
+            auto old = readText(path);
+            old = old.substr(0, old.find('\n'));
+            if (old.empty() || old == wanted)
+                continue;
+            if (writeText(path, wanted + "\n"))
+            {
+                savedGovernors_.push_back({path, old});
+                was = old;
+            }
+        }
+        r.text += "cpufreq governor: " + wanted + (was.empty() ? std::string() : " (was " + was + ")") + "\n";
+    }
 
     if (shared::settingBool(settings_, "irq_pinning", true))
     {
@@ -67,10 +87,12 @@ hal::TuningReport Imx6Tuning::apply(base::threads::ThreadMap& map)
                 continue;
             char mask[16];
             std::snprintf(mask, sizeof mask, "%x\n", 1u << core);
-            if (writeText(proc_ + "/irq/" + std::to_string(line.irq) + "/smp_affinity", mask))
+            const auto path = proc_ + "/irq/" + std::to_string(line.irq) + "/smp_affinity";
+            const auto before = readText(path);
+            if (writeText(path, mask))
             {
                 ++moved;
-                movedIrqs_.push_back(line.irq);
+                movedIrqs_.push_back({path, before.empty() ? std::string("1\n") : before});
             }
             else
                 ++refused;
@@ -120,8 +142,11 @@ int Imx6Tuning::pinInputDriverThreads(std::uint64_t cores) noexcept
 
 void Imx6Tuning::restore() noexcept
 {
-    for (const int irq : movedIrqs_)
-        (void) writeText(proc_ + "/irq/" + std::to_string(irq) + "/smp_affinity", "1\n");
+    for (const auto& [path, mask] : movedIrqs_)
+        (void) writeText(path, mask);
     movedIrqs_.clear();
+    for (auto it = savedGovernors_.rbegin(); it != savedGovernors_.rend(); ++it)
+        (void) writeText(it->first, it->second + "\n");
+    savedGovernors_.clear();
 }
 } // namespace deck::platform::imx6

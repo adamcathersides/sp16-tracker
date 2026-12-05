@@ -17,10 +17,10 @@ unsigned readFpscr() noexcept
     return v;
 }
 void writeFpscr(unsigned v) noexcept { __asm__ volatile("vmsr fpscr, %0" : : "r"(v)); }
-constexpr unsigned kFz = 1u << 24;
+constexpr unsigned kFz = (1u << 24) | (1u << 25); // FZ, and DN: a NaN never carries its payload round a feedback loop
 } // namespace
 void setDenormalsFlushToZero(bool on) noexcept { writeFpscr(on ? (readFpscr() | kFz) : (readFpscr() & ~kFz)); }
-bool denormalsFlushToZero() noexcept { return (readFpscr() & kFz) != 0; }
+bool denormalsFlushToZero() noexcept { return (readFpscr() & kFz) == kFz; }
 #elif defined(__aarch64__)
 namespace
 {
@@ -31,10 +31,10 @@ unsigned long readFpcr() noexcept
     return v;
 }
 void writeFpcr(unsigned long v) noexcept { __asm__ volatile("msr fpcr, %0" : : "r"(v)); }
-constexpr unsigned long kFz = 1ul << 24;
+constexpr unsigned long kFz = (1ul << 24) | (1ul << 25); // FZ, DN
 } // namespace
 void setDenormalsFlushToZero(bool on) noexcept { writeFpcr(on ? (readFpcr() | kFz) : (readFpcr() & ~kFz)); }
-bool denormalsFlushToZero() noexcept { return (readFpcr() & kFz) != 0; }
+bool denormalsFlushToZero() noexcept { return (readFpcr() & kFz) == kFz; }
 #elif defined(__x86_64__)
 namespace
 {

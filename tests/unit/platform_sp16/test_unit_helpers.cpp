@@ -228,6 +228,9 @@ TEST_CASE("sp16 tuning: interrupts are placed by name and number, driver kthread
     CHECK(irqCore(lines[4]) == 2);
     CHECK(lines[5].name == "service");
     CHECK(irqCore(lines[5]) == 0);
+    // Names match in any case; per-core interrupts never move, whatever their name.
+    CHECK(irqCore({72, "EHCI_hcd:usb2"}) == 2);
+    CHECK(irqCore({29, "sdma"}) == 0);
 
     // /proc/<pid>/stat: 52 fields on 3.0; rt_priority is field 40, policy 41.
     std::string stat = "812 (subucom_spi0.1) S 2 0 0 0 -1 2216722496";

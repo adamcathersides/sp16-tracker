@@ -172,6 +172,8 @@ TEST_CASE("sysfs sensors: the CPU's hwmon first, then a CPU thermal zone, cpufre
     CHECK(*sys::SysfsSensors(root.string()).socTemperatureC() == Catch::Approx(51.0f));
     fs::remove_all(root / "class/thermal/thermal_zone1");
     CHECK(*sys::SysfsSensors(root.string()).socTemperatureC() == Catch::Approx(27.8f)); // thermal_zone0 at last
+    write(root / "class/thermal/thermal_zone0/temp", "42"); // a 3.0 kernel's zone: whole degrees
+    CHECK(*sys::SysfsSensors(root.string()).socTemperatureC() == Catch::Approx(42.0f));
     fs::remove_all(root);
     CHECK_FALSE(sys::SysfsSensors(root.string()).socTemperatureC().has_value());
 

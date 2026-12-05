@@ -198,6 +198,14 @@ TEST_CASE("Fpu: flush-to-zero toggles and flushes")
         REQUIRE(r == 0.0f);
     }
     REQUIRE(denormalsFlushToZero() == before);
+    {
+        ScopedDenormalsOff off;
+        {
+            KeepDenormalMode keep;
+            setDenormalsFlushToZero(false); // a plug-in that changes the mode
+        }
+        REQUIRE(denormalsFlushToZero());
+    }
 }
 
 TEST_CASE("Cpu: counts and features")

@@ -48,7 +48,8 @@ inline constexpr TdmMap kTdmMap {{{sp16::OutputPort::Main, 12, 14},
                                   {sp16::OutputPort::Out56, 4, 6},
                                   {sp16::OutputPort::Out78, 0, 2}}};
 // The core map of plan §7.1 for the SP-16 (i.MX6Q, 4 cores): the desktop priorities, pinned, with the UI a little
-// ahead of the workers on core 0.
+// ahead of the workers on core 0. Core 3 is the engine's helper's alone: disk streaming and recording (which block on
+// the stick) run with the control threads on core 2, the watchdog with the UI on core 0.
 inline base::threads::ThreadMap unitThreadMap()
 {
     using base::threads::Role;
@@ -62,8 +63,8 @@ inline base::threads::ThreadMap unitThreadMap()
     pin(Role::Worker, c0 | c2);
     pin(Role::Audio, c1);
     pin(Role::Dsp, c3);
-    pin(Role::Stream, c3);
-    pin(Role::Recorder, c3);
+    pin(Role::Stream, c2);
+    pin(Role::Recorder, c2);
     pin(Role::Clock, c2);
     pin(Role::MidiIn, c2);
     pin(Role::Panel, c2);
@@ -72,7 +73,7 @@ inline base::threads::ThreadMap unitThreadMap()
     pin(Role::Strip, c2);
     pin(Role::DevMgr, c2);
     pin(Role::Hotplug, c2);
-    pin(Role::Watchdog, c0 | c2 | c3);
+    pin(Role::Watchdog, c0);
     m.inheritAppRoles();
     return m;
 }

@@ -79,10 +79,11 @@ SysfsSensors::SysfsSensors(std::string root) : root_(std::move(root))
 
 std::optional<float> SysfsSensors::socTemperatureC()
 {
-    const auto milli = readNumber(temperatureFile_);
-    if (! milli)
+    const auto v = readNumber(temperatureFile_);
+    if (! v)
         return std::nullopt;
-    return static_cast<float>(*milli) / 1000.0f;
+    // Millidegrees, except on old kernels whose zones report whole degrees (the SP-16's 3.0 anatop zone: "42").
+    return *v >= 1000 || *v <= -1000 ? static_cast<float>(*v) / 1000.0f : static_cast<float>(*v);
 }
 
 std::optional<float> SysfsSensors::cpuFrequencyMHz(int core)

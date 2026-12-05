@@ -1,6 +1,8 @@
 // Where the unit's interrupts and driver kthreads run (plan §7.1 "SystemTuning"): the audio DMA (sdma) beside the
 // audio thread on core 1; UART2 (DIN MIDI), the SPI controllers (panel, strip) and the USB host (EHCI) beside the
-// control threads on core 2; every other interrupt on core 0. The panel's and the strip's FIFO-98 transfer kthreads
+// control threads on core 2; every other interrupt on core 0. The GIC's per-core interrupts (SGI/PPI, numbers below
+// 32) cannot move and are never written; neither can the USB-B controller's (S1R72V27, irq 381), chained through a
+// GPIO bank (the kernel refuses its smp_affinity, seen on a unit 2026-12-05). The panel's and the strip's FIFO-98 transfer kthreads
 // (they appear once their timers start) go to core 2 too. Pure parsing of /proc text; the writes are Imx6Tuning's.
 #pragma once
 
@@ -29,7 +31,8 @@ struct IrqRule
 inline constexpr IrqRule kIrqRules[] = {
     {"sdma", -1, 1}, {nullptr, 59, 2}, {"spi_imx", -1, 2}, {"ehci", -1, 2},
 };
-// The core of one line under kIrqRules (0 when no rule matches).
+inline constexpr int kFirstSharedIrq = 32; // GICv1: 0–15 SGI, 16–31 PPI (per core)
+// The core of one line under kIrqRules (0 when no rule matches or the line cannot move); names match in any case.
 int irqCore(const IrqLine& line) noexcept;
 
 // One thread of /proc/<pid>/stat: its name, scheduling policy and real-time priority.

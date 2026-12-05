@@ -1,8 +1,9 @@
 // IRQ and kthread placement (see IrqPlan.h). Pure.
 #include "deck/platforms/sp16/io/IrqPlan.h"
 
-#include <charconv>
+#include <algorithm>
 #include <cctype>
+#include <charconv>
 
 namespace deck::platform::imx6::io
 {
@@ -34,8 +35,16 @@ std::vector<IrqLine> parseInterrupts(std::string_view text)
 
 int irqCore(const IrqLine& line) noexcept
 {
+    if (line.irq < kFirstSharedIrq)
+        return 0;
+    const auto named = [&line](std::string_view match)
+    {
+        return std::search(line.name.begin(), line.name.end(), match.begin(), match.end(), [](char a, char b) {
+                   return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+               }) != line.name.end();
+    };
     for (const auto& r : kIrqRules)
-        if ((r.match != nullptr && line.name.find(r.match) != std::string::npos) || (r.irq >= 0 && r.irq == line.irq))
+        if ((r.match != nullptr && named(r.match)) || (r.irq >= 0 && r.irq == line.irq))
             return r.core;
     return 0;
 }

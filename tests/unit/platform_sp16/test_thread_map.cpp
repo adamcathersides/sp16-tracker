@@ -20,7 +20,13 @@ TEST_CASE("unit thread map follows the plan's core map")
     REQUIRE(m[Role::Dsp].cores == 0b1000);
     REQUIRE(m[Role::Ui].priority == -2);
     REQUIRE(m[Role::Ui].cores == 0b0001);
-    REQUIRE(m[Role::Watchdog].cores == 0b1101);
+    REQUIRE(m[Role::Watchdog].cores == 0b0001);
+    // Core 3 is the engine helper's alone: what blocks on the stick runs on core 2.
+    REQUIRE(m[Role::Stream].cores == 0b0100);
+    REQUIRE(m[Role::Recorder].cores == 0b0100);
+    for (std::size_t i = 0; i < deck::base::threads::roleCount(); ++i)
+        if (static_cast<Role>(i) != Role::Dsp)
+            REQUIRE((m[static_cast<Role>(i)].cores & 0b1000) == 0);
     for (std::size_t i = 0; i < deck::base::threads::roleCount(); ++i)
         REQUIRE(m[static_cast<Role>(i)].priority < 99); // never 99 in user space
     // An app role takes its built-in role's pinning too.
