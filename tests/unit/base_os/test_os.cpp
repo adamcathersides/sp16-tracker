@@ -279,6 +279,19 @@ TEST_CASE("File: synced write, read back, atomic replace, free space, fs type, m
     auto map = MappedFile::open(a);
     REQUIRE(map.ok());
     REQUIRE(std::memcmp(map.value().bytes().data(), "second", 6) == 0);
+    {
+        auto in = InputFile::open(a);
+        REQUIRE(in.ok());
+        CHECK(in.value().size() == 6);
+        char buf[8] {};
+        CHECK(in.value().read(2, buf, 8) == 4); // to the end
+        CHECK(std::memcmp(buf, "cond", 4) == 0);
+        CHECK(in.value().read(6, buf, 1) == 0);
+        auto moved = std::move(in.value());
+        CHECK(moved.read(0, buf, 3) == 3);
+        CHECK(std::memcmp(buf, "sec", 3) == 0);
+        CHECK_FALSE(InputFile::open(fs::path(a).parent_path().string()).ok()); // a folder
+    }
     REQUIRE_FALSE(readFile(a, 3).ok()); // over the size limit
     REQUIRE_FALSE(readFile(scratch("missing").string()).ok());
 }

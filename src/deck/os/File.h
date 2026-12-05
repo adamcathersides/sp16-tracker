@@ -51,6 +51,29 @@ private:
     bool locked_ = false;
 };
 
+// A file read in place (pread), front to back: opened without access-time updates where the OS allows (no metadata
+// write to a stick for a read), marked sequential, and dropped from the page cache when closed — a sample read into
+// the pool, or a large file scanned once, should not push the program's own pages out of a small RAM.
+class InputFile
+{
+public:
+    InputFile() noexcept = default;
+    ~InputFile();
+    InputFile(const InputFile&) = delete;
+    InputFile& operator= (const InputFile&) = delete;
+    InputFile(InputFile&& o) noexcept;
+    InputFile& operator= (InputFile&& o) noexcept;
+
+    static Result<InputFile> open(const std::string& path);
+    std::int64_t size() const noexcept { return size_; }
+    // Up to n bytes at `offset`; fewer at the end, 0 on an error.
+    std::size_t read(std::int64_t offset, void* dst, std::size_t n) const noexcept;
+
+private:
+    int fd_ = -1;
+    std::int64_t size_ = 0;
+};
+
 // A read-only memory map of a whole file (sample loading, large stock projects).
 class MappedFile
 {

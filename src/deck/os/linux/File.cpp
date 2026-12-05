@@ -187,6 +187,77 @@ std::string fileSystemType(const std::string& path)
     return type;
 }
 
+Result<InputFile> InputFile::open(const std::string& path)
+{
+    // O_NOATIME is for the file's owner (or root): anyone else gets EPERM, then a plain open.
+    int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOATIME);
+    if (fd < 0 && errno == EPERM)
+        fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return ioError("Could not read a file", path);
+    struct stat st {};
+    if (::fstat(fd, &st) != 0)
+    {
+        const auto err = ioError("Could not read a file", path);
+        ::close(fd);
+        return err;
+    }
+    if (! S_ISREG(st.st_mode))
+    {
+        ::close(fd);
+        errno = EISDIR;
+        return ioError("Not a file", path);
+    }
+    (void) ::posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL);
+    InputFile f;
+    f.fd_ = fd;
+    f.size_ = static_cast<std::int64_t>(st.st_size);
+    return f;
+}
+
+std::size_t InputFile::read(std::int64_t offset, void* dst, std::size_t n) const noexcept
+{
+    std::size_t done = 0;
+    while (fd_ >= 0 && done < n)
+    {
+        const auto at = static_cast<off_t>(offset) + static_cast<off_t>(done);
+        const auto got = ::pread(fd_, static_cast<char*>(dst) + done, n - done, at);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got <= 0)
+            break;
+        done += static_cast<std::size_t>(got);
+    }
+    return done;
+}
+
+namespace
+{
+void closeInput(int fd) noexcept
+{
+    if (fd < 0)
+        return;
+    (void) ::posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED); // read once: its pages may go
+    ::close(fd);
+}
+} // namespace
+
+InputFile::~InputFile() { closeInput(fd_); }
+
+InputFile::InputFile(InputFile&& o) noexcept : fd_(o.fd_), size_(o.size_) { o.fd_ = -1; }
+
+InputFile& InputFile::operator= (InputFile&& o) noexcept
+{
+    if (this != &o)
+    {
+        closeInput(fd_);
+        fd_ = o.fd_;
+        size_ = o.size_;
+        o.fd_ = -1;
+    }
+    return *this;
+}
+
 Result<MappedFile> MappedFile::open(const std::string& path)
 {
     const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
