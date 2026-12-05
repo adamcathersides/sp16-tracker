@@ -1209,7 +1209,7 @@ void Shell::showGrid(GridRequest r)
 }
 void Shell::showMessage(MessageRequest r)
 {
-    pushPopup(std::make_unique<Message>(std::move(r)));
+    pushPopup(std::make_unique<Message>(std::move(r), measure_));
 }
 void Shell::showDialog(DialogRequest r)
 {
