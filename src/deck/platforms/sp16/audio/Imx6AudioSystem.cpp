@@ -49,6 +49,7 @@ Imx6AudioSystem::Imx6AudioSystem(const base::threads::ThreadMap& map, const hal:
     // the board returns phase-inverted, and the app gets it back in phase.
     codec_.returnGain = -gainSetting(settings, "filter_return_gain",
                                      codec_.sendGain > 0.0f ? 1.0f / codec_.sendGain : 1.0f, 8.0f);
+    codec_.dither = shared::settingBool(settings, "dither", true);
     if (const auto m = shared::setting(settings, "audio_map"); ! m.empty())
         mapNote_ = io::parseTdmMap(m, codec_.map) ? "audio_map " + m : "audio_map " + m + " IGNORED (bad syntax)";
     if (! djs && shared::settingBool(settings, "filter_board", true))

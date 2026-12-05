@@ -2,6 +2,7 @@
 #include "deck/platforms/sp16/audio/AnalogLoop.h"
 
 #include "deck/base/Log.h"
+#include "deck/os/Time.h"
 #include "deck/platforms/sp16/io/CodecMap.h"
 
 #include <fcntl.h>
@@ -63,7 +64,12 @@ void Imx6AnalogLoop::setHighpassCv(std::uint16_t value)
 {
     if (dacFailed_)
         return;
-    const unsigned code = value > 1023 ? std::min<unsigned>(value, io::kDacMax) : io::hpCutoffDacCode(value);
+    const unsigned target = value > 1023 ? std::min<unsigned>(value, io::kDacMax) : io::hpCutoffDacCode(value);
+    if (lastCode_ == static_cast<int>(target) && slew_.settled(target))
+        return;
+    const std::int64_t now = base::os::monotonicNs();
+    const unsigned code = slew_.step(target, static_cast<double>(now - lastStepNs_) / 1e6);
+    lastStepNs_ = now;
     if (lastCode_ == static_cast<int>(code))
         return;
     if (dacFd_ < 0 && (dacFd_ = ::open(dacPath_.c_str(), O_WRONLY | O_CLOEXEC)) < 0)

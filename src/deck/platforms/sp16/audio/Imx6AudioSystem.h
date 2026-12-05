@@ -3,7 +3,7 @@
 // shared ALSA PCM device), and the software devices (null, file, offline). Hot-plug: the kernel's sound uevents.
 //
 // Settings: main_pcm / phones_pcm / line_in_pcm / filter_loop (the send/return PCM; none = off),
-// audio_map=<port>:<L>/<R>,…, main_gain, phones_gain,
+// audio_map=<port>:<L>/<R>,…, main_gain, phones_gain, dither=0 (no TPDF dither on the S16 outputs),
 // filter_board=0 (no GPIO / DAC writes).
 #pragma once
 

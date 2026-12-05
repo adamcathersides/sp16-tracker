@@ -10,6 +10,7 @@
 // block and takes the offer on a later block.
 #pragma once
 
+#include "deck/base/Compiler.h"
 #include "deck/base/rt/RetireQueue.h"
 
 #include <atomic>
@@ -64,7 +65,7 @@ public:
 
 private:
     T* current_ = nullptr;                // audio thread's object
-    std::atomic<T*> pending_ {nullptr};   // offered, not yet taken
+    alignas(kCacheLine) std::atomic<T*> pending_ {nullptr}; // offered, not yet taken (its own cache line)
     RetireQueue<RetireCapacity> retire_;
     std::uint64_t generation_ = 0;
 };

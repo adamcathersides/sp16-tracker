@@ -11,7 +11,9 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <array>
 #include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -56,6 +58,58 @@ TEST_CASE("sp16 codec: the TDM map puts each logical pair on its even slots, the
     packTdm(ptr, frames, deck::platform::imx6::boards::kTdmMap, 0.5f, out.data());
     CHECK(at(0, 12) == deck::platform::shared::toS16(0.005f));
     CHECK(at(0, 8) == 0);
+}
+
+TEST_CASE("sp16 codec: the vector TDM packing is bit for bit toS16; dither leaves silence alone")
+{
+    constexpr int frames = 131; // not a multiple of 4: the scalar tail too
+    std::vector<float> ch[8];
+    for (int c = 0; c < 8; ++c)
+    {
+        ch[c].resize(frames);
+        for (int i = 0; i < frames; ++i) // full scale and beyond, halves, signed zeros
+            ch[c][static_cast<std::size_t>(i)] =
+                c == 7 ? (i % 2 ? -0.0f : 0.0f) : std::sin(0.37f * static_cast<float>(i * (c + 1))) * 1.3f +
+                                                      (i % 17 == 0 ? 0.5f / 32767.0f : 0.0f);
+    }
+    std::array<const float*, 8> ptr {};
+    for (int c = 0; c < 8; ++c)
+        ptr[static_cast<std::size_t>(c)] = ch[c].data();
+    std::vector<std::int16_t> out(static_cast<std::size_t>(frames * 16));
+    const auto& map = deck::platform::imx6::boards::kTdmMap;
+    for (const float gain : {1.0f, 0.5f})
+    {
+        packTdm(ptr, frames, map, gain, out.data());
+        for (int p = 0; p < 4; ++p)
+            for (int side = 0; side < 2; ++side)
+            {
+                const int c = 2 * p + side, slot = side == 0 ? map[static_cast<std::size_t>(p)].left
+                                                             : map[static_cast<std::size_t>(p)].right;
+                for (int i = 0; i < frames; ++i)
+                    REQUIRE(out[static_cast<std::size_t>(i * 16 + slot)] ==
+                            deck::platform::shared::toS16(ch[c][static_cast<std::size_t>(i)] * gain));
+            }
+    }
+    // Dither: within one LSB of the plain value, never on an exact 0 (the silent channel stays all zero).
+    TpdfDither dither;
+    std::vector<std::int16_t> plain(out.size());
+    packTdm(ptr, frames, map, 0.5f, plain.data());
+    packTdm(ptr, frames, map, 0.5f, out.data(), &dither);
+    int changed = 0;
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        REQUIRE(std::abs(out[i] - plain[i]) <= 1);
+        changed += out[i] != plain[i];
+    }
+    CHECK(changed > 0);
+    for (int i = 0; i < frames; ++i)
+        CHECK(out[static_cast<std::size_t>(i * 16 + map[3].right)] == 0); // channel 7: zeros
+    for (int i = 0; i < 10000; ++i)
+    {
+        const float d = dither.next();
+        REQUIRE(d > -1.0f);
+        REQUIRE(d < 1.0f);
+    }
 }
 
 TEST_CASE("sp16 codec: audio_map corrects the slots; bad text leaves the map alone")
@@ -113,6 +167,22 @@ TEST_CASE("sp16 analog loop: the HP CUTOFF DAC law stays in the calibrated span"
     CHECK(dacWriteOk(0));
     CHECK(dacWriteOk(2));
     CHECK_FALSE(dacWriteOk(-1));
+}
+
+TEST_CASE("sp16 analog loop: the HP CUTOFF code glides over about 50 ms")
+{
+    CvSlew slew;
+    CHECK(slew.step(1000, 0.0) == 1000); // the first value: at once
+    CHECK(slew.settled(1000));
+    const unsigned first = slew.step(3000, 16.7); // one 60 Hz frame later: part of the way
+    CHECK(first > 1000);
+    CHECK(first < 1700);
+    unsigned v = first;
+    for (int frame = 0; frame < 30; ++frame) // 0.5 s: there
+        v = slew.step(3000, 16.7);
+    CHECK(v == 3000);
+    CHECK(slew.settled(3000));
+    CHECK(slew.step(100, 1e9) == 100); // a long pause: at most 10 time constants, which is all the way
 }
 
 TEST_CASE("sp16 midi: the unit's cards, slots and the DIN realtime queue")

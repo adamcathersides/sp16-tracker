@@ -1,8 +1,11 @@
 // The unit's internal audio device (plan §13.1 "CodecGroup", replaces v1's juce-alsa AudioOut and the codec half of
-// AlsaOutput): the AK4458 TDM16 PCM is the master and paces the period thread with blocking writes; the AK4452,0
+// AlsaOutput): the AK4458 TDM16 PCM is the master and paces the period thread (its writes wait for room in 50 ms
+// steps, so stop() never waits on a stalled DMA for longer); the AK4452,0
 // PHONES playback (S24_LE, best-effort snd_pcm_link to the master) and LINE IN capture (S24_LE, never linked: a
 // linked capture's overrun stops the whole group, seen on a unit) run beside it non-blocking, one 44.1 kHz domain.
-// The capture is kept one period behind, never more than two (snd_pcm_forward).
+// The capture is kept one period behind, never more than two (snd_pcm_forward); after a gap it fades out to silence
+// and back in over kCaptureFade samples instead of stepping. stop() stops the streams slaves first (return, send,
+// line in, PHONES, then MAIN). The S16 TDM outputs get TPDF dither (dither=0 turns it off; silence stays exact).
 //
 // The analog filter's insert loop is the AK4452,1 pair: FILTER SEND playback and FILTER RETURN capture, both
 // non-blocking and unlinked like PHONES and LINE IN (v1: the loop PCM takes its clocks from the AK4452,0 streams).
@@ -37,6 +40,7 @@ struct CodecOptions
     std::string loopPcm = boards::kLoopPcm;     // "" = no FILTER SEND / RETURN streams
     boards::TdmMap map = boards::kTdmMap;
     float mainGain = 0.5f, phonesGain = 0.5f, sendGain = 0.5f; // the stock −6 dB on every DAC pair (F111)
+    bool dither = true; // TPDF dither on the S16 TDM outputs
     // The FILTER RETURN's makeup: 1 / sendGain keeps the loop at unity, so the return meets the MAIN pad once, as the
     // dry master does (the stock AUDIO TEST pads the send like the outputs and takes the return at 1.0). Negative: the
     // board returns the send phase-inverted (livesp16 RED-01), and the app gets the filter's output in phase.
@@ -71,6 +75,7 @@ public:
     std::string describe() const override;
 
     struct Pcm; // opaque: snd_pcm_t
+    static constexpr int kCaptureFade = 32; // samples of fade out / in around a capture gap
 
 private:
     CodecGroup(hal::AudioDeviceInfo info, const CodecOptions& options, const base::threads::ThreadMap& map);
@@ -100,6 +105,7 @@ private:
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
     std::vector<std::int16_t> tdm_;
+    io::TpdfDither dither_;
     std::vector<std::int32_t> silence_, mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
     shared::PlanarBuffers buffers_;
     hal::AudioCallback* callback_ = nullptr;

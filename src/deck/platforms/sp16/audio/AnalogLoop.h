@@ -8,14 +8,17 @@
 //                  MASTER off the loop, ACTIVE did nothing on the unit (917427f, 0a6f1e8), with 0 and the loop the
 //                  filter worked (160f075); livesp16 ERR-11 holds it at 0 too.
 //   limiter        GPIO5_IO06 "LMT_xOFF/ON" (line 134).
-//   HP CUTOFF      the 12-bit DAC (DAC7811 type) on /dev/dac_spi4.0: two bytes little-endian, code 4…3276.
+//   HP CUTOFF      the 12-bit DAC (DAC7811 type) on /dev/dac_spi4.0: two bytes little-endian, code 4…3276, gliding
+//                  to each new value over about 50 ms (io::CvSlew; the caller calls every UI frame).
 //
 // Message thread; every write only on change. A device that does not open fails once, is logged once and is not
 // retried; a DAC write error is retried at the next change, given up after kDacRetries.
 #pragma once
 
 #include "deck/hal/Audio.h"
+#include "deck/platforms/sp16/io/CodecMap.h"
 
+#include <cstdint>
 #include <string>
 
 namespace deck::platform::imx6
@@ -50,5 +53,7 @@ private:
     bool gpioFailed_ = false, dacFailed_ = false;
     int lastSelect_ = -1; // the select line's level written last (−1 = not yet)
     int lastLimiter_ = -1, lastCode_ = -1, dacErrors_ = 0;
+    io::CvSlew slew_;
+    std::int64_t lastStepNs_ = 0;
 };
 } // namespace deck::platform::imx6

@@ -24,10 +24,30 @@ constexpr int kSendFirst = kPhonesFirst + 2;
 // unknown port or a channel outside 0…15.
 bool parseTdmMap(std::string_view text, boards::TdmMap& map) noexcept;
 
-// The logical pairs → the 16-channel interleaved S16 TDM frame (unused channels 0), × gain. `logical` holds
-// kTdmPairs·2 channel pointers (null = silent).
+// Triangular (TPDF) dither of ±1 LSB for the S16 outputs: the difference of two uniform numbers (xorshift32). Audio
+// thread; deterministic from its seed.
+class TpdfDither
+{
+public:
+    explicit TpdfDither(std::uint32_t seed = 0x9e3779b9u) noexcept : state_(seed != 0 ? seed : 1u) {}
+    float next() noexcept { return uniform() - uniform(); } // −1…1 LSB
+private:
+    float uniform() noexcept
+    {
+        state_ ^= state_ << 13;
+        state_ ^= state_ >> 17;
+        state_ ^= state_ << 5;
+        return static_cast<float>(state_ >> 8) * (1.0f / 16777216.0f);
+    }
+    std::uint32_t state_;
+};
+
+// The logical pairs → the 16-channel interleaved S16 TDM frame (unused channels 0), × gain, four samples at a time
+// (NEON on the unit) and bit for bit shared::toS16. `logical` holds kTdmPairs·2 channel pointers (null = silent); an
+// all-zero channel is skipped. With `dither`, every sample that is not exactly 0 gets TPDF dither, so digital silence
+// stays silence.
 void packTdm(std::span<const float* const> logical, int frames, const boards::TdmMap& map, float gain,
-             std::int16_t* interleaved) noexcept;
+             std::int16_t* interleaved, TpdfDither* dither = nullptr) noexcept;
 // A stereo pair → interleaved S24_LE (low-aligned in 32 bits) × gain; null = silence.
 void packS24(const float* left, const float* right, int frames, float gain, std::int32_t* interleaved) noexcept;
 // Interleaved stereo S24_LE → a planar pair × gain.
@@ -37,6 +57,18 @@ void unpackS24(const std::int32_t* interleaved, int frames, float* left, float* 
 // the board's calibrated span 4…3276: 4 + 3272·(i/1023)³ (v1 AnalogBoard, an exponential-looking sweep in Hz).
 constexpr int kDacMin = 4, kDacMax = 3276;
 unsigned hpCutoffDacCode(int value1023) noexcept;
+// The code glides to a new target over about 50 ms (one pole, stepped at each call with the time since the last), so a
+// fast HP CUTOFF turn sweeps the filter instead of stepping it (zipper noise). The first call jumps.
+class CvSlew
+{
+public:
+    static constexpr double kTauMs = 50.0;
+    unsigned step(unsigned target, double elapsedMs) noexcept;
+    bool settled(unsigned target) const noexcept { return value_ == static_cast<double>(target); }
+
+private:
+    double value_ = -1.0;
+};
 // The vendor DAC driver's synchronous write returns 0 on success, a generic one 2: both are a sent word.
 constexpr bool dacWriteOk(long result) noexcept { return result == 0 || result == 2; }
 } // namespace deck::platform::imx6::io

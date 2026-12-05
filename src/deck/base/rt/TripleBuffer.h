@@ -8,6 +8,8 @@
 // Reader (UI thread):     const T& s = buffer.read();   // valid until the next read() on this thread
 #pragma once
 
+#include "deck/base/Compiler.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -48,8 +50,9 @@ public:
 private:
     static constexpr std::uint8_t kIndex = 3, kFresh = 4;
     std::array<T, 3> buffers_ {};
-    std::uint8_t back_ = 0;                        // writer's buffer
-    mutable std::atomic<std::uint8_t> middle_ {1}; // exchanged buffer index | kFresh
-    mutable std::uint8_t front_ = 2;               // reader's buffer
+    // The writer's index, the exchanged one and the reader's on cache lines of their own (no false sharing).
+    alignas(kCacheLine) std::uint8_t back_ = 0;                        // writer's buffer
+    alignas(kCacheLine) mutable std::atomic<std::uint8_t> middle_ {1}; // exchanged buffer index | kFresh
+    alignas(kCacheLine) mutable std::uint8_t front_ = 2;               // reader's buffer
 };
 } // namespace deck::base::rt
