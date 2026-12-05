@@ -98,15 +98,20 @@ public:
         auto& storage = platform_->storage();
         storage.syncAll();
         int ejected = 0;
+        bool kept = false;
         for (const auto& v : storage.volumes())
-            if (v.removable)
+            if (v.removable && v.system)
+                kept = true; // the boot stick: the menu, its log and our data live there
+            else if (v.removable)
             {
                 if (auto r = storage.eject(v.id); r)
                     ++ejected;
                 else
                     DECK_LOG_WARN("surface", "eject %s: %s", v.id.c_str(), r.error().message.c_str());
             }
-        shell_.showToast(ejected > 0 ? "USB STOP: the media can be removed" : "USB STOP: nothing to remove");
+        shell_.showToast(ejected > 0 ? (kept ? "USB STOP: the media can be removed, the boot stick stays"
+                                             : "USB STOP: the media can be removed")
+                                     : (kept ? "USB STOP: the boot stick stays mounted" : "USB STOP: nothing to remove"));
     }
 
 private:

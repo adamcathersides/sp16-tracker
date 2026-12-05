@@ -168,7 +168,8 @@ Result<void> saveBundle(const model::Project& project, const fs::path& bundle, c
             return Result<void>::failure("Could not create " + parent.string(), ec.message());
         // Each new directory's entry, from the deepest up to the one that existed.
         for (auto p = parent; p != existing && ! p.empty(); p = p.parent_path())
-            (void) base::os::syncDirectory(p.parent_path().string());
+            if (auto synced = base::os::syncDirectory(p.parent_path().string()); ! synced)
+                return Result<void>::failure("Could not create " + parent.string(), synced.error().detail);
     }
 
     AtomicWriter writer(bundle);

@@ -313,6 +313,7 @@ int run(hal::PlatformSettings settings)
     {
         PluginHost::Options o;
         o.scan.probeExe = base::os::executablePath(); // Main.cpp answers the probe flag
+        o.scan.workDir = paths.temp;                  // the probes' result files: the platform's temp, not /tmp
         // <shared>/Plugins first (named after no app: on the unit the stick's root under the boot menu, else
         // /root/data; the desktop's data folder), then the CLAP paths. User presets: <shared>/Presets/Plugins (the
         // same standard, created when the first one is saved).
