@@ -1,7 +1,8 @@
 #!/bin/sh
 # sp16-check-glibc FILE...
-# Fails if an ARM binary needs a glibc symbol version newer than 2.13 (the SP-16's C library),
-# and prints the interpreter and the needed shared libraries.
+# Fails if an ARM binary needs a glibc symbol version newer than 2.13 (the SP-16's C library), or passes float
+# arguments in VFP registers (hard-float: the unit's libraries, Vivante's included, are softfp), and prints the
+# interpreter and the needed shared libraries.
 set -eu
 status=0
 for file in "$@"; do
@@ -20,6 +21,11 @@ for line in sys.stdin:
     echo "TOO NEW for glibc 2.13:"; echo "$too_new"; status=1
   else
     echo "glibc symbol versions: ok (<= 2.13)"
+  fi
+  if arm-linux-gnueabi-readelf -A "$file" | grep -q 'Tag_ABI_VFP_args: VFP registers'; then
+    echo "HARD-FLOAT calling convention (Tag_ABI_VFP_args): the unit is softfp"; status=1
+  else
+    echo "float ABI: ok (softfp)"
   fi
 done
 exit $status

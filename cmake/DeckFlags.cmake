@@ -19,6 +19,13 @@ endif()
 # kernel give the same bits on every architecture.
 set(DECK_FP_FLAGS -ffp-contract=off -fno-math-errno)
 
+# The unit's Release builds are optimised (the engine is budgeted for -O2 or more): a cache that lost the level fails
+# here, not as a slow binary on the unit.
+if(DECK_PLATFORM STREQUAL "sp16" AND CMAKE_BUILD_TYPE STREQUAL "Release" AND
+   NOT CMAKE_CXX_FLAGS_RELEASE MATCHES "-O[23]( |$)")
+    message(FATAL_ERROR "SP-16 Release builds need -O2 or -O3 in CMAKE_CXX_FLAGS_RELEASE (it is '${CMAKE_CXX_FLAGS_RELEASE}')")
+endif()
+
 set(DECK_ARCH_FLAGS "")
 if(DECK_ARCH STREQUAL "x86_64")
     list(APPEND DECK_ARCH_FLAGS -msse2)

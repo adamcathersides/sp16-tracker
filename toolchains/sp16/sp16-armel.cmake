@@ -4,6 +4,9 @@ set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 set(CMAKE_C_COMPILER   arm-linux-gnueabi-gcc)
 set(CMAKE_CXX_COMPILER arm-linux-gnueabi-g++)
+# The archivers with the LTO plug-in: static libraries keep the symbol tables of LTO objects.
+set(CMAKE_AR     arm-linux-gnueabi-gcc-ar CACHE FILEPATH "gcc-ar (LTO plug-in)")
+set(CMAKE_RANLIB arm-linux-gnueabi-gcc-ranlib CACHE FILEPATH "gcc-ranlib (LTO plug-in)")
 set(CMAKE_SYSROOT /opt/sp16/sysroot)
 set(CMAKE_FIND_ROOT_PATH /opt/sp16/sysroot)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
@@ -28,6 +31,13 @@ set(CMAKE_MODULE_LINKER_FLAGS_INIT "-static-libstdc++ -static-libgcc -Wl,--as-ne
 
 # pkg-config for the target sysroot (a wrapper, so native host tools keep the plain native pkg-config).
 set(PKG_CONFIG_EXECUTABLE /usr/local/bin/sp16-pkg-config CACHE FILEPATH "pkg-config for the SP-16 sysroot")
+
+# Link-time optimisation of Release builds (deck's and the app's code inlined across libraries): DECK_LTO=OFF to go
+# without. It applies to every target configured with this toolchain.
+set(DECK_LTO ON CACHE BOOL "Link-time optimisation for Release builds on the SP-16")
+if(DECK_LTO)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+endif()
 
 # deck builds its SP-16 platform with this toolchain unless told otherwise (headless tests under qemu, for instance).
 set(DECK_PLATFORM sp16 CACHE STRING "Target platform: sp16 | linux | headless (planned: pi5 | macos | windows | android)")
