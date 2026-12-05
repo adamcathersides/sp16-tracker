@@ -12,12 +12,12 @@ namespace deck::render
 namespace
 {
 std::array<float, static_cast<std::size_t>(TextStyleId::Count)> textSizes = kTokenTextSizes;
-CanvasSize canvas {};
+CanvasSize currentCanvas {};
 } // namespace
 
-void setCanvasSize(CanvasSize size) noexcept { canvas = size; }
+void setCanvasSize(CanvasSize size) noexcept { currentCanvas = size; }
 
-CanvasSize canvasSize() noexcept { return canvas; }
+CanvasSize canvasSize() noexcept { return currentCanvas; }
 
 void setTextSizes(const std::array<float, static_cast<std::size_t>(TextStyleId::Count)>& sizes) noexcept
 {
