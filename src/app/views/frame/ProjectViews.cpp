@@ -16,6 +16,7 @@
 #include "app/UiRouter.h"
 #include "app/views/frame/FrameParts.h"
 #include "deck/hal/Platform.h"
+#include "deck/os/File.h"
 #include "domain/Packages.h"
 #include "domain/Projects.h"
 #include "gui/core/UiState.h"
@@ -31,8 +32,6 @@
 #include <memory>
 #include <optional>
 #include <system_error>
-
-#include <sys/stat.h>
 
 namespace app::frame
 {
@@ -385,10 +384,8 @@ private:
     };
     static std::optional<std::uint64_t> deviceOf(const fs::path& p)
     {
-        struct stat st {};
-        if (::stat(p.c_str(), &st) != 0)
-            return std::nullopt;
-        return static_cast<std::uint64_t>(st.st_dev);
+        auto id = base::os::volumeId(p.string());
+        return id ? std::optional<std::uint64_t>(id.value()) : std::nullopt;
     }
     std::vector<hal::Volume> removableVolumes() const
     {
