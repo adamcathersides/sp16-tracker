@@ -20,7 +20,7 @@ if(DEFINED APP_DELIVERABLES_DIR)
 endif()
 
 # The deck commit this version is built and tested with (release.yml checks out the same one).
-set(DECK_GIT_TAG "90b9e044142dad77b9bd6ec277d445588143b845" CACHE STRING
+set(DECK_GIT_TAG "062f300b271c3db46d94b905ea5b9540b8eebe8c" CACHE STRING
     "The deck release (git tag or commit) fetched when no local checkout is given")
 if(NOT FETCHCONTENT_SOURCE_DIR_DECK AND EXISTS "${PROJECT_SOURCE_DIR}/../deck/CMakeLists.txt")
     get_filename_component(sibling "${PROJECT_SOURCE_DIR}/../deck" ABSOLUTE)

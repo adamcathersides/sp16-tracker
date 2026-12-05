@@ -1,6 +1,7 @@
 # v2 CI (plan §15): the layer and lint rules, then the Linux desktop build with GCC and Clang and the headless build,
-# each with the unit tests and the boot smoke check. The device (armel) build joins when its toolchain image is
-# published.
+# each with the unit tests and the boot smoke check, and the unit's ABI: the armel build in the toolchain container
+# (deck's toolchains/sp16, cached as in release.yml) against the pinned deck, its glibc and float-ABI checks, and every
+# test and golden under qemu (scripts/armel-check.sh).
 name: ci
 
 on:
@@ -51,6 +52,34 @@ jobs:
         run: ctest --preset ${{ matrix.preset }}
       - name: Boot smoke (2 s, tone into a WAV file)
         run: scripts/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none
+
+  armel:
+    name: unit ABI (armel, qemu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      TOOLCHAIN_IMAGE: sp16-toolchain:v2-gcc13
+    steps:
+      - uses: actions/checkout@v4
+      - name: deck at the pinned commit
+        run: |
+          ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
+          [ -n "$ref" ] || { echo "::error::no DECK_GIT_TAG in cmake/Deck.cmake"; exit 1; }
+          git init -q "$RUNNER_TEMP/deck"
+          git -C "$RUNNER_TEMP/deck" fetch -q --depth 1 https://github.com/freesp16/deck.git "$ref"
+          git -C "$RUNNER_TEMP/deck" checkout -q FETCH_HEAD
+          echo "DECK_DIR=$RUNNER_TEMP/deck" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Toolchain image (GCC 13, armel, glibc 2.13)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.DECK_DIR }}/toolchains/sp16
+          tags: ${{ env.TOOLCHAIN_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=sp16-toolchain
+          cache-to: type=gha,mode=max,scope=sp16-toolchain
+      - name: Build, glibc and float-ABI checks, tests and goldens under qemu
+        run: scripts/armel-check.sh "$TOOLCHAIN_IMAGE"
 
   sdk:
     name: CLAP SDK example
