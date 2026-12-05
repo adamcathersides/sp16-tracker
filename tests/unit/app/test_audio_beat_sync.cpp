@@ -85,7 +85,7 @@ void play(app::EngineHost& host, const std::vector<float>& x, std::size_t& at, s
 
 TEST_CASE("AudioBeatSync: the input's beats reach the MIDI hub as engine frames; BEAT 1 makes it BAR")
 {
-    app::EngineHost host {2, 2, kSr};
+    app::EngineHost host;
     base::threads::ThreadMap map;
     app::AudioBeatSync sync(host.engine(), map);
     const double bpm = 124.0, first = 0.3;
@@ -142,7 +142,7 @@ TEST_CASE("AudioBeatSync: the round trip is the analog filter loop's measured la
 TEST_CASE("MidiHost: SYNC SOURCE = AUDIO IN runs the beat tracker and follows it; AUDIO IN OFFSET reaches it")
 {
     NoMidi system;
-    app::EngineHost engine {2, 2, kSr};
+    app::EngineHost engine;
     base::threads::ThreadMap map;
     app::SettingsValues settings;
     edit::CommandBus bus;

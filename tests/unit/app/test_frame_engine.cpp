@@ -21,7 +21,7 @@ namespace
 {
 struct Rig
 {
-    app::EngineHost host {2, 0, 44100.0};
+    app::EngineHost host;
     edit::CommandBus bus;
     app::AppContext context;
     app::UiRouter router;
@@ -137,41 +137,4 @@ TEST_CASE("Frame area + engine: the saved selection and the arrangement")
     CHECK(a->remaining == 2);
     CHECK(r.settings().currentScene == 1); // the song's switch reached the model
     CHECK(r.settings().currentPattern == 3);
-}
-
-TEST_CASE("EngineHost: the unit's codec group maps PHONES, FILTER SEND and the filter's return", "[app][engine]")
-{
-    const app::EngineHost desktop {12, 4, 44100.0};
-    CHECK(desktop.outputPairs() == 4); // a 12-channel interface: MAIN … OUT 7/8, the rest silent
-    CHECK(desktop.inputChannels() == 2);
-    const app::EngineHost unit {12, 4, 44100.0, app::EngineHost::ChannelMap::UnitCodecs};
-    CHECK(unit.outputPairs() == 6);
-    CHECK(unit.inputChannels() == 4);
-    const app::EngineHost partial {10, 2, 44100.0, app::EngineHost::ChannelMap::UnitCodecs}; // no loop PCM
-    CHECK(partial.outputPairs() == 5);
-    CHECK(partial.inputChannels() == 2);
-}
-
-TEST_CASE("EngineHost: the DJS-1000's codecs map MAIN then PHONES, and LINE IN", "[app][engine]")
-{
-    app::EngineHost djs {4, 2, 44100.0, app::EngineHost::ChannelMap::MainPhones};
-    CHECK(djs.outputPairs() == 2);
-    CHECK(djs.inputChannels() == 2);
-    // A desktop's filter loop never moves onto a unit's pairs: every device channel is the engine's, written each
-    // period (no stale samples left on PHONES).
-    djs.setLoopPairs(2, 1);
-    constexpr int kFrames = 64;
-    std::array<std::array<float, kFrames>, 4> out {};
-    for (auto& c : out)
-        c.fill(0.5f);
-    std::array<std::array<float, kFrames>, 2> in {};
-    std::array<float*, 4> outs {out[0].data(), out[1].data(), out[2].data(), out[3].data()};
-    std::array<const float*, 2> ins {in[0].data(), in[1].data()};
-    hal::AudioIO io;
-    io.frames = kFrames;
-    io.outputs = outs;
-    io.inputs = ins;
-    djs.process(io);
-    for (const auto& c : out)
-        CHECK(c[0] == 0.0f); // an idle engine: silence on MAIN and PHONES
 }

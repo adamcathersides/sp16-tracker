@@ -1067,7 +1067,7 @@ private:
             const auto* inputs = host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView);
             char shortText[24];
             popups::sourceShort(code, shortText, sizeof shortText, popups::SourceUse::Monitor);
-            const bool usb = popups::decodeSource(code).usb;
+            const bool usb = popups::decodeSource(code).ext;
             const bool present = popups::sourcePresent(inputs, code, popups::SourceUse::Monitor);
             const std::string_view device = usb && inputs != nullptr ? std::string_view(inputs->interfaceName) : "";
             return std::snprintf(buf, size, "%s%s%.*s%s", shortText, device.empty() ? "" : " \xC2\xB7 ",

@@ -75,7 +75,7 @@ struct ChainRig
     {
         mixer->setTrimInMaster(false);
         stage->prepare(44100.0);
-        stage->setTopology({0x1F, 0, false}); // Main, OUT 3-4 … 7-8, Phones
+        stage->setTopology({0x1F}); // Main, OUT 3-4 … 7-8, Phones
     }
     // One block; track t gets `value(t, i)` on both channels when its bit is in `active`.
     template <class Fn> void block(std::uint32_t active, Fn value)

@@ -4,7 +4,7 @@
 #include "app/DevConsole.h"
 #include "app/Document.h"
 #include "app/EngineHost.h"
-#include "app/ExtAudioHost.h"
+#include "app/AudioHost.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
 #include "app/PluginHost.h"
@@ -15,12 +15,10 @@
 #include "app/StripLive.h"
 #include "app/UtilitySync.h"
 #include "app/units/Unit.h"
-#include "audio/bridge/MasterRateConverter.h"
 #include "deck/base/Log.h"
 #include "deck/base/simd/F32x4.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/bootmenu/StandbyHandoff.h"
-#include "deck/hal/TestTone.h"
 #include "deck/os/Cpu.h"
 #include "deck/os/Os.h"
 #include "deck/os/Process.h"
@@ -43,6 +41,25 @@ using deck::runtime::LoopOptions;
 
 namespace
 {
+// test_tone=<Hz>: a sine on MAIN L/R at −12 dBFS instead of the engine (a quick output check).
+class ToneClient final : public deck::audioio::Client
+{
+public:
+    explicit ToneClient(double hz) noexcept : hz_(hz) {}
+    void prepare(double rate, int) override { step_ = 2.0 * 3.14159265358979 * hz_ / (rate > 0.0 ? rate : 44100.0); }
+    void process(const deck::audioio::Block& b) noexcept override
+    {
+        for (int l = 0; l < b.numOut; ++l)
+            if (float* o = b.out[l])
+                for (int i = 0; i < b.frames; ++i)
+                    o[i] = l < 2 ? 0.25f * static_cast<float>(std::sin(phase_ + step_ * i)) : 0.0f;
+        phase_ = std::fmod(phase_ + step_ * b.frames, 2.0 * 3.14159265358979);
+    }
+
+private:
+    double hz_, step_ = 0.0, phase_ = 0.0;
+};
+
 base::LogLevel levelFrom(const std::string& name)
 {
     if (name == "debug")
@@ -186,10 +203,12 @@ int run(hal::PlatformSettings settings)
     const bool loopInputs = utility.get("audio.in.afsReturn", 0) > 0.5f && utility.get("audio.out.afsSend", 0) > 0.5f;
     request.inputChannels = static_cast<int>(getNumber(settings, "audio_inputs", boardInputs || loopInputs ? -1 : 0));
     request.outputChannels = static_cast<int>(getNumber(settings, "audio_outputs", -1));
-    // The device callback: the engine, or a sine for a quick output check (test_tone=<Hz>).
+    // The audio client: the engine, or a sine on MAIN for a quick output check (test_tone=<Hz>).
     const double toneHz = getNumber(settings, "test_tone", 0.0);
-    hal::TestTone tone(toneHz);
-    std::unique_ptr<hal::AudioDevice> audio;
+    ToneClient tone(toneHz);
+    // The audio devices (app/AudioHost on deck::audioio): the master the request names, the external interface.
+    auto audioHost = std::make_unique<AudioHost>(platform.audio(), utility);
+    hal::AudioDevice* audio = nullptr; // the master device while it runs
     // The samples (declared before the engine: the pool outlives the engine's references). $Bundle follows the
     // document, which exists only further down.
     std::unique_ptr<Document> document;
@@ -197,32 +216,17 @@ int run(hal::PlatformSettings settings)
                        [&document] { return document ? document->bundle() : std::filesystem::path{}; });
     // The CLAP libraries (app/PluginHost) outlive the engine: its queues may still hold plug-ins to release.
     plugin::clap::DsoRegistry clapLibraries;
-    std::unique_ptr<EngineHost> engine;
-    hal::AudioFormat format;
-    if (auto opened = platform.audio().open(request))
+    // A master off 44.1 kHz (a 48 kHz-only card, a JACK server at 48/96 kHz) gets the fixed-ratio converter in front of
+    // the engine (plan §8.6), which runs at 44.1 kHz as everywhere. Without a device the engine still runs the model
+    // (the GUI's state), only not the sound.
+    bool audioOpen = true;
+    if (auto opened = audioHost->open(request); ! opened)
     {
-        audio = std::move(opened.value());
-        format = audio->format();
-    }
-    else
+        audioOpen = false;
         DECK_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
-    // A master off 44.1 kHz (a 48 kHz-only card, a JACK server at 48/96 kHz) gets the fixed-ratio converter in front of
-    // the engine (plan §8.6), which then runs at 44.1 kHz as everywhere.
-    std::unique_ptr<audio::MasterRateConverter> converter;
-    const bool convert = audio && audio::MasterRateConverter::needed(format.rate);
-    // Without a device the engine still runs the model (the GUI's state), only not the sound.
-    // The unit's own codecs map to its ports (the SP-16's PHONES, FILTER SEND and return; the DJS-1000's PHONES).
-    const auto channelMap = audio ? unit.channelMap(*audio) : EngineHost::ChannelMap::Desktop;
-    engine =
-        std::make_unique<EngineHost>(audio ? format.outputChannels : 2, audio ? format.inputChannels : 0,
-                                     convert ? core::kEngineRate : (audio ? format.rate : request.rate), channelMap);
-    if (convert)
-    {
-        converter = std::make_unique<audio::MasterRateConverter>(*engine);
-        DECK_LOG_INFO("audio", "the device runs at %.0f Hz: fixed-ratio converter to the %.0f Hz engine", format.rate,
-                     core::kEngineRate);
     }
+    auto engine = std::make_unique<EngineHost>();
     samples.attach(*engine);
     // BROWSE's INTERNAL and USB sample folders (the unit's stock disk, sticks), before the resumed project loads its
     // samples; the frame below follows plugged / pulled volumes.
@@ -263,24 +267,21 @@ int run(hal::PlatformSettings settings)
     if (engine->sync().stats().scenes == 0) // start() opened nothing through the bus: install the project as it is
         engine->sync().installProject(bus.project());
 
-    if (audio)
+    if (audioOpen)
     {
-        hal::AudioCallback& callback = toneHz > 0  ? static_cast<hal::AudioCallback&>(tone)
-                                       : converter ? static_cast<hal::AudioCallback&>(*converter)
-                                                   : *engine;
-        if (auto started = audio->start(callback))
+        deck::audioio::Client& client = toneHz > 0 ? static_cast<deck::audioio::Client&>(tone) : *engine;
+        if (auto started = audioHost->start(client))
         {
+            audio = audioHost->masterDevice();
+            const auto& format = audio->format();
             DECK_LOG_INFO("audio", "%s: %.0f Hz, %d frames x %d, in %d out %d", audio->info().name.c_str(), format.rate,
                          format.periodFrames, format.periods, format.inputChannels, format.outputChannels);
             // The frames from a rendered frame to the speaker: the playhead and a pad hit's recorded step use it.
             engine->setOutputLatency(static_cast<int>(audio->stats().outputLatencyFrames));
         }
         else
-        {
             DECK_LOG_ERROR("audio", "%s: %s (%s)", request.id.c_str(), started.error().message.c_str(),
                           started.error().detail.c_str());
-            audio.reset();
-        }
     }
 
     crashContext = "running";
@@ -291,21 +292,9 @@ int run(hal::PlatformSettings settings)
 
     utility.attachProject(&bus);
     UtilitySync utilitySync(engine->bridge(), utility, &bus); // the strip's USER sets, metronome volume, …
-    // The external audio interface as a secondary of the master device (only with a master).
-    std::unique_ptr<ExtAudioHost> extAudio;
-    if (audio)
-    {
-        audio::MasterInfo master;
-        master.rate = format.rate;
-        master.period = format.periodFrames;
-        if (converter) // the bridges run inside the engine's callback: the engine's rate, ~ the period in its frames
-        {
-            master.rate = core::kEngineRate;
-            master.period = static_cast<int>(std::lround(format.periodFrames * core::kEngineRate / format.rate));
-        }
-        extAudio = std::make_unique<ExtAudioHost>(platform.audio(), *engine, utility, &bus, master, audio->info().id);
-        extAudio->describeMaster({audio->info().id, audio->info().name, format, audio->analogLoop() != nullptr});
-    }
+    // The external audio interface follows the project's inputs (only with a master).
+    AudioHost* extAudio = audio != nullptr ? audioHost.get() : nullptr;
+    audioHost->setProject(&bus);
     // MIDI ports and PRO DJ LINK (midi=0: none).
     std::unique_ptr<MidiHost> midi;
     if (get(settings, "midi", "1") != "0")
@@ -378,7 +367,7 @@ int run(hal::PlatformSettings settings)
         context.platform = &platform;
         context.settings = &utility;
         context.midi = midi.get();
-        context.extAudio = extAudio.get();
+        context.audio = extAudio;
         context.controllers = &controllers;
         context.keys = keys;
         context.strip = &strip;
@@ -671,14 +660,13 @@ int run(hal::PlatformSettings settings)
     if (audio)
     {
         const auto s = audio->stats();
-        audio->stop();
+        audioHost->stop();
         DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
                      static_cast<unsigned long long>(s.xruns));
     }
-    audio.reset();    // the device is closed before the engine it called goes
-    extAudio.reset(); // the master is stopped: the bridges can go, then the secondaries close
+    audio = nullptr;
+    audioHost.reset(); // the master is stopped and closed, then the interface, before the engine it called goes
     plugins.reset();  // nothing renders them now
-    converter.reset();
     gui.reset();
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();

@@ -45,7 +45,7 @@ namespace app
 class Document;
 class EngineHost;
 class ControllerHost;
-class ExtAudioHost;
+class AudioHost;
 class MidiHost;
 class PluginHost;
 class PowerHost;
@@ -64,7 +64,7 @@ struct AppContext
     SettingsValues* settings = nullptr;
     hal::Platform* platform = nullptr;
     MidiHost* midi = nullptr;              // the MIDI ports (null: midi=0, tests)
-    ExtAudioHost* extAudio = nullptr;      // the external audio interface (null: no master device, tests)
+    AudioHost* audio = nullptr;            // the audio devices (null: no master device, tests)
     ControllerHost* controllers = nullptr; // the MIDI controllers (null: no MIDI, tests)
     hal::KeyBindings* keys = nullptr;      // KEYBOARD MAP (null: the platform has no keyboard)
     const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)

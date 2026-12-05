@@ -1,12 +1,7 @@
-# audio/: the platform-independent audio I/O layer (plan §8): secondary devices bridged to the master clock domain
-# (bridge/: rings, drift controller, the bridge itself — real-time code), device manager, endpoint policy, routing.
-# Includes base, hal, dsp and the engine's API only; no OS code (devices come from hal::AudioSystem).
+# audio/: the app's side of deck::audioio — its logical channels (the engine's outputs and inputs, named) and the
+# patches that put them on devices: the master by its channels' names (or the desktop's order), the desktop's analog
+# filter pairs, a USB interface's mirror of the outputs and the external inputs. Pure functions, no device code.
 app_module(audio
     SOURCES
-        Endpoint.cpp
-        RoutingMatrix.cpp
-        DeviceManager.cpp
-        bridge/DriftController.cpp
-        bridge/SecondaryBridge.cpp
-        bridge/MasterRateConverter.cpp
-    DEPS deck::hal app::dsp deck::base)
+        Patches.cpp
+    DEPS deck::audioio app::model)

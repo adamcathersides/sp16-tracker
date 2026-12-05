@@ -152,7 +152,7 @@ TEST_CASE("ControllerHost: a CONTROLLER port is tapped and drives the logical co
 {
     FakeMidi system;
     system.add("loop:pads", "Pads");
-    app::EngineHost engine(2, 0, 44100.0);
+    app::EngineHost engine;
     base::threads::ThreadMap map;
     app::SettingsValues settings;
     edit::CommandBus bus;

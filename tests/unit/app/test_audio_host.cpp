@@ -1,11 +1,13 @@
-// app/ExtAudioHost: AUDIO INTERFACE's options (INTERNAL, the other devices, the saved one when absent), the choice
-// running as a secondary in the engine's BridgeSet (EngineHost::process walks it every period), unplug notices, and the
-// USB input mask from the project's THRU tracks (plan §8.2, §8.5). A fake AudioSystem and clock; no hardware.
+// app/AudioHost: the master opened and running the engine, AUDIO INTERFACE's options (INTERNAL, the other devices, the
+// saved one when absent), the choice running as a secondary (the master's callback walks its bridge every period),
+// unplug notices, and the external inputs the project's THRU tracks and the sampler use (plan §8.2, §8.5). A fake
+// AudioSystem and clock; no hardware.
+#include "app/AudioHost.h"
 #include "app/EngineHost.h"
-#include "app/ExtAudioHost.h"
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "audio/Patches.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/InputCodes.h"
@@ -30,13 +32,15 @@ struct FakeDevice final : hal::AudioDevice
     base::Result<void> start(hal::AudioCallback& cb) override
     {
         cb.prepare(format_);
+        callback = &cb;
         return {};
     }
-    void stop() override {}
+    void stop() override { callback = nullptr; }
     hal::AudioStats stats() const noexcept override { return {}; }
     bool lost() const noexcept override;
 
     FakeSystem& sys;
+    hal::AudioCallback* callback = nullptr; // the master: the test runs its periods
     hal::AudioDeviceInfo info_;
     hal::AudioFormat format_;
 };
@@ -62,9 +66,14 @@ struct FakeSystem final : hal::AudioSystem
     std::vector<hal::AudioDeviceInfo> list() override { return devices; }
     base::Result<std::unique_ptr<hal::AudioDevice>> open(const hal::AudioRequest& rq) override
     {
-        ++opens;
-        return std::unique_ptr<hal::AudioDevice>(std::make_unique<FakeDevice>(*this, rq));
+        auto d = std::make_unique<FakeDevice>(*this, rq);
+        if (rq.id == "alsa:default")
+            master = d.get();
+        else
+            ++opens; // interfaces only
+        return std::unique_ptr<hal::AudioDevice>(std::move(d));
     }
+    FakeDevice* master = nullptr;
     std::uint64_t changeCount() noexcept override { return changes; }
     bool present(const std::string& id) const
     {
@@ -104,21 +113,27 @@ bool FakeDevice::lost() const noexcept
 struct Rig
 {
     FakeSystem sys;
-    app::EngineHost engine {2, 0, 44100.0};
+    app::EngineHost engine;
     app::SettingsValues settings;
     edit::CommandBus bus;
     std::int64_t nowNs = 1'000'000'000;
     double nowMs = 0;
     std::vector<std::string> notices;
-    std::unique_ptr<app::ExtAudioHost> host;
+    std::unique_ptr<app::AudioHost> host;
     std::array<std::vector<float>, 2> out {std::vector<float>(256), std::vector<float>(256)};
     std::uint64_t period = 0;
 
-    Rig()
+    Rig() { make(); }
+    void make()
     {
-        host = std::make_unique<app::ExtAudioHost>(sys, engine, settings, &bus, audio::MasterInfo {}, "alsa:default",
-                                                   [this] { return nowNs; });
+        host = std::make_unique<app::AudioHost>(sys, settings, [this] { return nowNs; });
+        host->setProject(&bus);
         host->setNotice([this](const std::string& t) { notices.push_back(t); });
+        hal::AudioRequest rq;
+        rq.id = "alsa:default";
+        rq.inputChannels = rq.outputChannels = 2;
+        REQUIRE(host->open(rq));
+        REQUIRE(host->start(engine));
     }
     // One UI frame 200 ms later, and a few master periods of the engine's device callback.
     void step()
@@ -134,7 +149,7 @@ struct Rig
             io.frames = 256;
             io.periodIndex = period++;
             io.wakeNs = nowNs;
-            engine.process(io);
+            sys.master->callback->process(io);
         }
     }
     // Frames until the chosen interface runs (past the device manager's start-up and plug-in settle; at most 6 s).
@@ -142,7 +157,7 @@ struct Rig
     {
         for (int i = 0; i < 30; ++i)
         {
-            if (const auto st = host->status(); st && st->state == audio::DeviceState::Running)
+            if (const auto st = host->status(); st && st->state == app::AudioHost::DeviceState::Running)
                 return;
             step();
         }
@@ -150,15 +165,14 @@ struct Rig
 };
 } // namespace
 
-TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug")
+TEST_CASE("AudioHost: AUDIO INTERFACE choices, running as a secondary, unplug")
 {
     Rig r;
     r.step();
     CHECK(r.host->choices().empty()); // the master and the file devices are not interfaces
     CHECK(r.host->chosen().empty());
     CHECK_FALSE(r.host->status());
-    const auto idle = r.host->bridges().masterPeriods();
-    CHECK(idle == 4); // the engine walks the set every period
+    CHECK(r.host->masterDevice() != nullptr); // the master runs the engine
 
     r.sys.plug();
     r.step();
@@ -173,7 +187,7 @@ TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug
     CHECK(r.sys.opens == 1);
     auto st = r.host->status();
     REQUIRE(st);
-    CHECK(st->state == audio::DeviceState::Running);
+    CHECK(st->state == app::AudioHost::DeviceState::Running);
     CHECK(st->outputs == 4);
     CHECK(std::find(r.notices.begin(), r.notices.end(), "Running: usb:AudioFuse|1c75:af02") != r.notices.end());
     // USB ROUTING: the default map of a 4-channel interface; extra inputs as ranges.
@@ -199,29 +213,29 @@ TEST_CASE("ExtAudioHost: AUDIO INTERFACE choices, running as a secondary, unplug
     CHECK(r.host->choices().empty());
 }
 
-TEST_CASE("ExtAudioHost: the USB inputs the project's THRU tracks use")
+TEST_CASE("AudioHost: the external inputs the project's THRU tracks use")
 {
     model::Project p;
-    CHECK(app::ExtAudioHost::usbInputsOf(p) == 0);
+    CHECK(app::AudioHost::usedInputsOf(p) == 0);
     p.scenes[0].tracks[3].type = model::TrackType::Thru;
-    p.scenes[0].tracks[3].inputSource = model::input::kCodeUsbFirst + 3; // USB 3/4
+    p.scenes[0].tracks[3].inputSource = model::input::kCodeExtFirst + 3; // USB 3/4
     p.scenes[2].tracks[0].type = model::TrackType::Thru;
-    p.scenes[2].tracks[0].inputSource = model::input::kCodeUsbFirst + 3 * 4 + 2; // USB 10 (mono)
-    p.scenes[1].tracks[0].inputSource = model::input::kCodeUsbFirst; // not a THRU track: ignored
-    CHECK(app::ExtAudioHost::usbInputsOf(p) == ((1u << 2) | (1u << 3) | (1u << 9)));
+    p.scenes[2].tracks[0].inputSource = model::input::kCodeExtFirst + 3 * 4 + 2; // USB 10 (mono)
+    p.scenes[1].tracks[0].inputSource = model::input::kCodeExtFirst; // not a THRU track: ignored
+    CHECK(app::AudioHost::usedInputsOf(p) == ((1u << 2) | (1u << 3) | (1u << 9)));
 }
 
-TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SAMPLING, LIVE SAMPLING, INPUT BPM)")
+TEST_CASE("AudioHost: the sampler's SOURCE is routed without a THRU track (SAMPLING, LIVE SAMPLING, INPUT BPM)")
 {
-    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeLine) == 0);
-    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeSpecial) == 0); // RESAMPLE
-    CHECK(app::ExtAudioHost::usbInputsOf(model::input::kCodeUsbFirst + 3) == 0b1100); // USB 3/4
+    CHECK(audio::externalInputsOf(model::input::kCodeLine) == 0);
+    CHECK(audio::externalInputsOf(model::input::kCodeSpecial) == 0); // RESAMPLE
+    CHECK(audio::externalInputsOf(model::input::kCodeExtFirst + 3) == 0b1100); // USB 3/4
 
     Rig r;
     app::AppContext context;
     context.bus = &r.bus;
     context.engine = &r.engine;
-    context.extAudio = r.host.get();
+    context.audio = r.host.get();
     app::UiRouter router;
     app::registerTrackArea(router, context);
     r.sys.plug();
@@ -229,7 +243,7 @@ TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SA
     REQUIRE(r.host->select(1));
     r.untilRunning();
     REQUIRE(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4"); // no THRU track: no input
-    REQUIRE(router.command({"sampling.set", gui::screens::kSmpSource, model::input::kCodeUsbFirst + 3}));
+    REQUIRE(router.command({"sampling.set", gui::screens::kSmpSource, model::input::kCodeExtFirst + 3}));
     router.frame(r.nowMs);
     r.step();
     CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4 \xC2\xB7 IN 3-4");
@@ -239,14 +253,13 @@ TEST_CASE("ExtAudioHost: the sampler's SOURCE is routed without a THRU track (SA
     CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4");
 }
 
-TEST_CASE("ExtAudioHost: the app always starts on INTERNAL; the interface is chosen again by hand")
+TEST_CASE("AudioHost: the app always starts on INTERNAL; the interface is chosen again by hand")
 {
     Rig r;
     r.sys.plug();
     r.host.reset();
     r.settings.setText("audio.interface", "usb:AudioFuse|1c75:af02"); // chosen in the last session
-    r.host = std::make_unique<app::ExtAudioHost>(r.sys, r.engine, r.settings, &r.bus, audio::MasterInfo {},
-                                                 "alsa:default", [&r] { return r.nowNs; });
+    r.make();
     CHECK(r.host->chosen().empty());
     CHECK(r.settings.text("audio.interface").empty());
     for (int i = 0; i < 30; ++i) // 6 s: nothing opens on its own

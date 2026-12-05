@@ -59,7 +59,7 @@ struct Rig
     fs::path dir = fs::path(base::os::tempDirectory()) / ("plugin-page-" + std::to_string(base::os::processId()));
     fs::path clapDir = dir / "clap", bundle = dir / "Song.sixteen";
     plugin::clap::DsoRegistry libraries;
-    app::EngineHost engine {2, 0, 44100.0};
+    app::EngineHost engine;
     edit::CommandBus ownBus;
     edit::CommandBus* bus = &ownBus;
     std::function<fs::path()> where = [this] { return bundle; };

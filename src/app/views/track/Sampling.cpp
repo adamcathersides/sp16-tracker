@@ -24,7 +24,8 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
-#include "app/ExtAudioHost.h"
+#include "app/AudioHost.h"
+#include "audio/Patches.h"
 #include "app/SampleHost.h"
 #include "core/CaptureHub.h"
 #include "deck/base/audio/WavWriter.h"
@@ -564,8 +565,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     {
         // The SOURCE's channels of the external interface are converted whatever THRU tracks use (the ring, the
         // monitor and the meters read them, PRE-ROLL and LIVE SAMPLING need their past).
-        if (auto* ext = sh.ctx.extAudio)
-            ext->setExtraInputs(ExtAudioHost::usbInputsOf(setting(gui::screens::kSmpSource)));
+        if (auto* host = sh.ctx.audio)
+            host->setExtraInputs(audio::externalInputsOf(setting(gui::screens::kSmpSource)));
         // The live take off its track (another sample there now): no more loop triggers of it.
         if (liveTrack >= 0 && ! liveSample.empty() && ! plays(liveScene, liveTrack, liveSample))
         {

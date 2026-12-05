@@ -70,8 +70,6 @@ public:
     virtual std::string_view name() const noexcept = 0;
     // Open every input of the board's own codecs at start-up (a computer's microphone: only when asked for).
     virtual bool boardInputs(const hal::BoardProfile& board) const noexcept = 0;
-    // How the opened device's channels map to the engine's ports.
-    virtual EngineHost::ChannelMap channelMap(hal::AudioDevice& device) const noexcept = 0;
     // The controls only this unit has (null: none).
     virtual std::unique_ptr<UnitSection> section(const UnitHosts&) const { return nullptr; }
 };

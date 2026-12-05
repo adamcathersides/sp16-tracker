@@ -73,15 +73,15 @@ TEST_CASE("source popup: the GUI's input codes are the model's", "[gui][popup][s
         const auto m = model::input::decode(code);
         const auto g = pp::decodeSource(code);
         INFO("code " << code);
-        CHECK(g.usb == m.usb);
+        CHECK(g.ext == m.ext);
         CHECK(g.mono == m.mono);
-        CHECK(g.usbFirst == m.usbFirst);
-        CHECK(g.usbLast == m.usbLast);
+        CHECK(g.extFirst == m.extFirst);
+        CHECK(g.extLast == m.extLast);
     }
     CHECK(pp::kSourceCodeMax == model::input::kCodeMax);
-    for (int ch = 1; ch <= model::input::kMaxUsbInputs; ++ch)
+    for (int ch = 1; ch <= model::input::kMaxExtInputs; ++ch)
     {
-        CHECK(model::input::decode(pp::usbMonoCode(ch)).usbFirst == ch);
+        CHECK(model::input::decode(pp::usbMonoCode(ch)).extFirst == ch);
         CHECK(model::input::decode(pp::usbMonoCode(ch)).mono);
     }
 }

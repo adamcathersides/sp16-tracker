@@ -113,7 +113,6 @@ private:
 struct EngineConfig
 {
     double sampleRate = core::kEngineRate;
-    AudioTopology topology {};
     // D7: AllTypes pre-allocates every FX type in every slot (tests, goldens, the desktop); OnDemand holds the live,
     // the fading and one prefetched instance per slot (the unit) — the bridge then makes the instances (collect()).
     ::fx::Instances fxInstances = ::fx::Instances::AllTypes;
@@ -356,6 +355,7 @@ private:
     afs::AnalogFilterSlot afs_;
     std::array<afs::AfsConfig, kScenes> afsScenes_ {};
     bool filterSendPort_ = false; // this period's device has the FilterSend output
+    std::uint8_t presentPorts_ = 0; // the OutPorts this period plays (bit p), applied to the router when it changes
     mix::TrackSlots slots_;
     mix::OutputRouterStage outputs_;
     taps::SamplingStage sampling_;

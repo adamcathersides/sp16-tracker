@@ -1,6 +1,6 @@
-// What the engine knows of the device (plan §5.6): which logical outputs and inputs exist and whether there is an
-// analog insert loop. The app builds it from hal::BoardProfile (same port order, checked there); the engine never
-// sees physical channels.
+// The engine's logical outputs (plan §5.6) and which of them are played this period. The engine never sees a device:
+// a port is present when the period hands it a buffer (engine::AudioIO, null = no device plays it), and an absent
+// port folds into MAIN (mix::OutputRouter).
 #pragma once
 
 #include <cstdint>
@@ -23,8 +23,6 @@ constexpr int kPorts = static_cast<int>(OutPort::Count);
 struct AudioTopology
 {
     std::uint8_t outputs = 1u << static_cast<int>(OutPort::Main); // bit per OutPort present
-    std::uint8_t inputs = 0;                                      // bit per sp16::InputPort present
-    bool analogLoop = false; // the unit's filter board on the loop: its return arrives phase-inverted (afs::AnalogFilterSlot)
 
     constexpr bool has(OutPort p) const noexcept { return (outputs >> static_cast<int>(p) & 1u) != 0; }
 };

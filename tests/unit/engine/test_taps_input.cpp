@@ -104,15 +104,15 @@ TEST_CASE("taps.input: every input channel is limited and metered on its own (a 
     }
     auto st = std::make_unique<InputStage>();
     st->setLimiter(true);
-    b->inputs[in::kInUsbFirst] = quiet.data();    // USB 1
-    b->inputs[in::kInUsbFirst + 9] = loud.data(); // USB 10
+    b->inputs[in::kInExtFirst] = quiet.data();    // USB 1
+    b->inputs[in::kInExtFirst + 9] = loud.data(); // USB 10
     st->process(*b);
-    CHECK(b->inputs[in::kInUsbFirst] == quiet.data()); // below the knee: untouched, no copy
-    REQUIRE(b->inputs[in::kInUsbFirst + 9] != loud.data());
-    CHECK(static_cast<double>(st->peak(in::kInUsbFirst)) == Catch::Approx(0.25));
-    CHECK(st->peak(in::kInUsbFirst + 9) <= std::pow(10.0f, -0.3f / 20.0f));
-    CHECK(st->clipped(in::kInUsbFirst + 9));
-    CHECK_FALSE(st->clipped(in::kInUsbFirst));
+    CHECK(b->inputs[in::kInExtFirst] == quiet.data()); // below the knee: untouched, no copy
+    REQUIRE(b->inputs[in::kInExtFirst + 9] != loud.data());
+    CHECK(static_cast<double>(st->peak(in::kInExtFirst)) == Catch::Approx(0.25));
+    CHECK(st->peak(in::kInExtFirst + 9) <= std::pow(10.0f, -0.3f / 20.0f));
+    CHECK(st->clipped(in::kInExtFirst + 9));
+    CHECK_FALSE(st->clipped(in::kInExtFirst));
     CHECK(st->peak(0) == 0.0f); // no LINE IN
     CHECK(st->peak(-1) == 0.0f);
     CHECK_FALSE(st->clipped(InputStage::kInputs));

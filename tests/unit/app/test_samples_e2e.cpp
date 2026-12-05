@@ -47,7 +47,7 @@ void writeTone(const fs::path& file, int frames)
 struct Rig
 {
     explicit Rig(const fs::path& lib)
-        : samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; }), engine(2, 0, 44100)
+        : samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; }), engine()
     {
         samples.attach(engine);
         bus.setApplyHook([this](const edit::ChangeSet& c, const model::Project& p) { engine.sync().apply(c, p); });
@@ -62,13 +62,14 @@ struct Rig
     {
         float peak = 0;
         std::vector<float> l(256), r(256);
-        float* outs[] = {l.data(), r.data()};
-        hal::AudioIO io;
-        io.outputs = std::span<float* const>(outs, 2);
-        io.frames = 256;
+        float* outs[] = {l.data(), r.data()}; // logical MAIN L / R
+        deck::audioio::Block b;
+        b.out = outs;
+        b.numOut = 2;
+        b.frames = 256;
         for (int i = 0; i < periods; ++i)
         {
-            engine.process(io);
+            engine.process(b);
             engine.collect();
             samples.frame();
             for (float v : l)

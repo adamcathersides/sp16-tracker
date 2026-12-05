@@ -200,7 +200,7 @@ private:
     int usbChannels() const noexcept
     {
         const auto c = decodeSource(current_);
-        const int needed = c.usb ? c.usbLast : 0;
+        const int needed = c.ext ? c.extLast : 0;
         if (known_ && view_.state == State::Running)
             return std::max(view_.usbInputs, needed);
         if (known_ && view_.state == State::None && needed == 0)

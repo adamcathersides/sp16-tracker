@@ -120,7 +120,7 @@ TEST_CASE("input bpm: the tap hears AUDIO IN SOURCE, not LINE IN, once it is set
     std::int64_t pos = 0;
     run(*e, &reader, 10.0, 128.0, pos, true, 4); // the clicks on USB 1/2, the tap on LINE IN (silent)
     CHECK_FALSE(reader.reading().valid);
-    e->setInputTapSource(model::input::kCodeUsbFirst); // USB 1/2
+    e->setInputTapSource(model::input::kCodeExtFirst); // USB 1/2
     run(*e, &reader, 10.0, 128.0, pos, true, 4);
     REQUIRE(reader.reading().valid);
     CHECK(reader.reading().bpm == Catch::Approx(128.0).margin(0.3));

@@ -2,17 +2,17 @@
 // in app/views/system/Controllers.cpp.
 //
 //   views     "utility"             version, disk space, the master device, AUDIO INTERFACE's options and the chosen
-//                                   interface's rows (app/ExtAudioHost), the MIDI ports (app/MidiHost), the library
+//                                   interface's rows (app/AudioHost), the MIDI ports (app/MidiHost), the library
 //                                   locations (the data root, the removable volumes, the preference library.locations)
 //             "audio.inputs"        what THRU SOURCE can take: the master's LINE IN channels, the chosen USB
-//                                   interface's name, state and inputs (app/ExtAudioHost; null without it)
+//                                   interface's name, state and inputs (app/AudioHost; null without it)
 //             "utility.touchStrip"  the project's USER sets, SELECT PARAMETER's targets (the strip targets of the
 //                                   catalogue), the place the popups are about
 //   commands  audio.selectInterface, library.selectLocation / removeLocation, midi.resetChannels,
 //             ribbon.selectPlace / assignItem / deleteItem / pitchRange
 //
 // The values of the pages are the settings layer's (app/SettingsValues, domain/SystemSettings), not served here.
-#include "app/ExtAudioHost.h"
+#include "app/AudioHost.h"
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
 #include "app/StripLive.h"
@@ -63,20 +63,20 @@ std::string rateText(double rate)
     return t;
 }
 
-std::string stateText(const audio::DeviceStatus& st)
+std::string stateText(const AudioHost::DeviceStatus& st)
 {
     char t[96];
     switch (st.state)
     {
-    case audio::DeviceState::Absent: return "NOT CONNECTED";
-    case audio::DeviceState::Present:
-    case audio::DeviceState::Opening: return "CONNECTING\xE2\x80\xA6";
-    case audio::DeviceState::Running:
+    case AudioHost::DeviceState::Absent: return "NOT CONNECTED";
+    case AudioHost::DeviceState::Present:
+    case AudioHost::DeviceState::Opening: return "CONNECTING\xE2\x80\xA6";
+    case AudioHost::DeviceState::Running:
         std::snprintf(t, sizeof t, "RUNNING  %s \xC2\xB7 in %d / out %d", rateText(st.rate).c_str(), st.inputs,
                       st.outputs);
         return t;
-    case audio::DeviceState::Lost: return "DISCONNECTED";
-    case audio::DeviceState::Retiring: return "STOPPING";
+    case AudioHost::DeviceState::Lost: return "DISCONNECTED";
+    case AudioHost::DeviceState::Retiring: return "STOPPING";
     }
     return {};
 }
@@ -123,7 +123,7 @@ public:
 
     const gui::popups::InputSourcesView* inputsView()
     {
-        auto* ext = ctx_.extAudio;
+        auto* ext = ctx_.audio;
         if (ext == nullptr)
             return nullptr;
         const auto now = base::os::monotonicNs();
@@ -139,12 +139,12 @@ public:
         if (const auto st = v.interfaceName.empty() ? std::nullopt : ext->status())
             switch (st->state)
             {
-            case audio::DeviceState::Running:
+            case AudioHost::DeviceState::Running:
                 v.state = State::Running;
                 v.usbInputs = st->inputs;
                 break;
-            case audio::DeviceState::Present:
-            case audio::DeviceState::Opening: v.state = State::Connecting; break;
+            case AudioHost::DeviceState::Present:
+            case AudioHost::DeviceState::Opening: v.state = State::Connecting; break;
             default: break;
             }
         return &v;
@@ -176,7 +176,7 @@ public:
     {
         namespace sys = domain::system;
         if (c.id == "audio.selectInterface")
-            return ctx_.extAudio != nullptr && ctx_.extAudio->select(c.a) && refresh();
+            return ctx_.audio != nullptr && ctx_.audio->select(c.a) && refresh();
         if (c.id == "library.selectLocation")
         {
             selectedLocation_ = c.a;
@@ -254,7 +254,7 @@ private:
         v.interfaceDrift.clear();
         v.interfaceDrops.clear();
         v.interfaceRouting.clear();
-        auto* ext = ctx_.extAudio;
+        auto* ext = ctx_.audio;
         if (ext == nullptr)
             return;
         const auto& m = ext->master();
@@ -277,7 +277,7 @@ private:
             return;
         }
         v.interfaceState = stateText(*st);
-        if (st->state != audio::DeviceState::Running)
+        if (st->state != AudioHost::DeviceState::Running)
             return;
         const auto& b = st->bridge;
         std::snprintf(t, sizeof t, "in %.1f ms \xC2\xB7 out %.1f ms", b.inputLatencyMs, b.outputLatencyMs);

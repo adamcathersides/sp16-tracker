@@ -11,7 +11,7 @@
 
 TEST_CASE("UtilitySync: ribbon user sets and the engine-side preferences")
 {
-    app::EngineHost engine(2, 0, 44100.0);
+    app::EngineHost engine;
     app::SettingsValues settings;
     edit::CommandBus bus;
     settings.attachProject(&bus);

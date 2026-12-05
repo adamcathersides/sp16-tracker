@@ -22,11 +22,10 @@ namespace
 constexpr float kReturn = 0.125f; // a constant return: the loop's output
 float inputAt(std::int64_t f) { return 0.25f * std::sin(0.01f * static_cast<float>(f)) + 0.001f; }
 
-std::unique_ptr<Engine> makeEngine(const AfsConfig& afs, bool board = false)
+std::unique_ptr<Engine> makeEngine(const AfsConfig& afs)
 {
     auto e = std::make_unique<Engine>();
     engine::EngineConfig config;
-    config.topology.analogLoop = board;
     e->prepare(config);
     engine::scene::SceneImage im; // scene 1 with the analog filter's settings (the slot follows the current scene)
     im.afs = afs;
@@ -118,18 +117,19 @@ TEST_CASE("afs.engine: without a loop (no send port, no return) ACTIVE passes th
     CHECK(e->analogFilter().active());
 }
 
-TEST_CASE("afs.engine: the unit's MASTER goes round the loop too, its inverted return turned back", "[engine][afs]")
+TEST_CASE("afs.engine: MASTER goes round the loop too; the return plays as the device delivers it", "[engine][afs]")
 {
-    auto e = makeEngine({.active = true, .track = -1}, true);
+    // (A board that inverts its return, the SP-16's, is turned back by its driver: the engine never inverts.)
+    auto e = makeEngine({.active = true, .track = -1});
     thru(*e, 0);
     const auto r = run(*e, 20000, 256, true);
     for (std::int64_t f = 8192; f < 20000; ++f)
     {
-        REQUIRE(r.main[static_cast<std::size_t>(f)] == -kReturn);
+        REQUIRE(r.main[static_cast<std::size_t>(f)] == kReturn);
         REQUIRE(r.send[static_cast<std::size_t>(f)] == inputAt(f - kBlockFrames));
     }
     CHECK(e->uiFeed().afsLooping);
-    auto t = makeEngine({.active = true, .track = 2, .postFx = true}, true); // a track point the same
+    auto t = makeEngine({.active = true, .track = 2, .postFx = true}); // a track point the same
     (void) run(*t, 8192, 256, true);
     CHECK(t->uiFeed().afsLooping);
 }

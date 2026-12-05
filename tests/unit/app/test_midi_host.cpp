@@ -57,7 +57,7 @@ public:
 struct Rig
 {
     FakeMidi system;
-    app::EngineHost engine {2, 0, 44100.0};
+    app::EngineHost engine;
     base::threads::ThreadMap map;
     app::SettingsValues settings;
     edit::CommandBus bus;

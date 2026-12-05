@@ -1,5 +1,5 @@
 // The audio inputs a THRU track's SOURCE (track.input) or the sampler's SOURCE (sampling.source) can name, as the
-// running devices offer them (view "audio.inputs", kept current by the app from app/ExtAudioHost): the unit's LINE IN
+// running devices offer them (view "audio.inputs", kept current by the app from app/AudioHost): the unit's LINE IN
 // (INTERNAL) and the USB interface chosen in UTILITY › AUDIO DEVICE › AUDIO INTERFACE (EXTERNAL), by name. Null view
 // (tests, a host without it): nothing is known, every source counts as present and the USB side is unnamed.
 //
@@ -38,10 +38,10 @@ inline constexpr int kSourceCodeMax = kSourceUsbFirst + 3 * (kSourceUsbChannels 
 
 struct SourceCode
 {
-    bool usb = false, mono = false;
+    bool ext = false, mono = false; // ext: an external input (the USB interface's channel)
     int lineChannels = 0; // LINE IN channels it needs: 1 (L), 2 (R, L/R, L+R)
-    int usbFirst = 0;     // USB channel number 1 … 32 of its first channel (0 = LINE IN)
-    int usbLast = 0;      // the highest USB channel it needs
+    int extFirst = 0;     // USB channel number 1 … 32 of its first channel (0 = LINE IN)
+    int extLast = 0;      // the highest USB channel it needs
 };
 
 constexpr int clampSource(int code) noexcept
@@ -60,10 +60,10 @@ constexpr SourceCode decodeSource(int code) noexcept
         return c;
     }
     const int u = code - kSourceUsbFirst, a = 2 * (u / 3) + 1, which = u % 3; // 0 = the pair, 1 = odd, 2 = even
-    c.usb = true;
+    c.ext = true;
     c.mono = which != 0;
-    c.usbFirst = which == 2 ? a + 1 : a;
-    c.usbLast = which == 1 ? a : a + 1;
+    c.extFirst = which == 2 ? a + 1 : a;
+    c.extLast = which == 1 ? a : a + 1;
     return c;
 }
 
@@ -90,7 +90,7 @@ enum class SourceDevice : std::uint8_t
 
 constexpr SourceDevice sourceDevice(int code) noexcept
 {
-    return decodeSource(code).usb ? SourceDevice::External : SourceDevice::Internal;
+    return decodeSource(code).ext ? SourceDevice::External : SourceDevice::Internal;
 }
 
 // Whether the running devices deliver `code` (null view: unknown, so yes).
@@ -99,9 +99,9 @@ constexpr bool sourcePresent(const InputSourcesView* v, int code, SourceUse use 
     if (v == nullptr || (use == SourceUse::Sampling && clampSource(code) == kSourceLineSum))
         return true;
     const auto c = decodeSource(code);
-    if (! c.usb)
+    if (! c.ext)
         return v->lineInputs >= c.lineChannels;
-    return v->state == InputSourcesView::State::Running && c.usbLast <= v->usbInputs;
+    return v->state == InputSourcesView::State::Running && c.extLast <= v->usbInputs;
 }
 
 // "L/R STEREO", "L MONO", "R MONO", "L+R MONO" (sampling: "MASTER OUT"); "IN 3/4 STEREO", "IN 5 MONO".
@@ -110,9 +110,9 @@ inline std::string_view sourceChannel(int code, char* buf, int size, SourceUse u
     const auto c = decodeSource(code);
     const auto n = static_cast<std::size_t>(size > 0 ? size : 0);
     int len = 0;
-    if (c.usb)
-        len = c.mono ? std::snprintf(buf, n, "IN %d MONO", c.usbFirst)
-                     : std::snprintf(buf, n, "IN %d/%d STEREO", c.usbFirst, c.usbLast);
+    if (c.ext)
+        len = c.mono ? std::snprintf(buf, n, "IN %d MONO", c.extFirst)
+                     : std::snprintf(buf, n, "IN %d/%d STEREO", c.extFirst, c.extLast);
     else
     {
         static constexpr std::string_view kLine[] = {"L/R STEREO", "L MONO", "R MONO", "L+R MONO"};
@@ -128,9 +128,9 @@ inline int sourceShort(int code, char* buf, int size, SourceUse use = SourceUse:
 {
     const auto c = decodeSource(code);
     const auto n = static_cast<std::size_t>(size > 0 ? size : 0);
-    if (c.usb)
-        return c.mono ? std::snprintf(buf, n, "USB %d", c.usbFirst)
-                      : std::snprintf(buf, n, "USB %d/%d", c.usbFirst, c.usbLast);
+    if (c.ext)
+        return c.mono ? std::snprintf(buf, n, "USB %d", c.extFirst)
+                      : std::snprintf(buf, n, "USB %d/%d", c.extFirst, c.extLast);
     static constexpr std::string_view kLine[] = {"LINE IN", "LINE IN L", "LINE IN R", "LINE IN L+R"};
     const auto s = use == SourceUse::Sampling && clampSource(code) == kSourceLineSum ? std::string_view("RESAMPLE")
                                                                                       : kLine[clampSource(code)];
@@ -147,7 +147,7 @@ constexpr int usbMonoCode(int ch) noexcept
     return kSourceUsbFirst + 3 * ((ch - 1) / 2) + ((ch - 1) % 2 == 0 ? 1 : 2);
 }
 
-static_assert(decodeSource(usbPairCode(3)).usbFirst == 3 && decodeSource(usbPairCode(3)).usbLast == 4);
-static_assert(decodeSource(usbMonoCode(4)).usbFirst == 4 && decodeSource(usbMonoCode(4)).mono);
-static_assert(decodeSource(usbMonoCode(5)).usbLast == 5 && decodeSource(kSourceCodeMax).usbFirst == 32);
+static_assert(decodeSource(usbPairCode(3)).extFirst == 3 && decodeSource(usbPairCode(3)).extLast == 4);
+static_assert(decodeSource(usbMonoCode(4)).extFirst == 4 && decodeSource(usbMonoCode(4)).mono);
+static_assert(decodeSource(usbMonoCode(5)).extLast == 5 && decodeSource(kSourceCodeMax).extFirst == 32);
 } // namespace gui::popups

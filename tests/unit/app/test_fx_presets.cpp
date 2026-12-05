@@ -45,7 +45,7 @@ struct Rig
     fs::path dir = fs::path(base::os::tempDirectory()) / ("fx-presets-" + std::to_string(base::os::processId()));
     fs::path clapDir = dir / "clap", bundle = dir / "Song.sixteen", presets = dir / "Presets" / "Plugins";
     plugin::clap::DsoRegistry libraries;
-    app::EngineHost engine{2, 0, 44100.0};
+    app::EngineHost engine;
     edit::CommandBus bus;
     fs::path where = bundle;
     std::unique_ptr<app::PluginHost> host;

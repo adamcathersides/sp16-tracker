@@ -12,7 +12,6 @@ class Djs1000Unit final : public Unit
 public:
     std::string_view name() const noexcept override { return "DJS-1000"; }
     bool boardInputs(const hal::BoardProfile& board) const noexcept override;
-    EngineHost::ChannelMap channelMap(hal::AudioDevice& device) const noexcept override;
     std::unique_ptr<UnitSection> section(const UnitHosts& hosts) const override;
 };
 } // namespace app

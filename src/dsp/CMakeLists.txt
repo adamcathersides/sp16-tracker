@@ -3,7 +3,6 @@
 # real-time safe (tools/lint/rt-lint.py). SIMD only through base/simd.
 app_module(dsp
     SOURCES
-        Asrc.cpp
         DelayLine.cpp
         Filters.cpp
         Oscillator.cpp

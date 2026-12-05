@@ -135,7 +135,7 @@ TEST_CASE("routing.chain: the output trim reaches every output incl. headphones,
 TEST_CASE("routing.chain: absent ports are not rendered; the headphones skip their work without the port", "[routing]")
 {
     ChainRig c;
-    c.stage->setTopology({0x01, 0, false}); // Main only
+    c.stage->setTopology({0x01}); // Main only
     assign(c, 0, 2);
     for (int b = 0; b < 5; ++b)
         c.dc(1);

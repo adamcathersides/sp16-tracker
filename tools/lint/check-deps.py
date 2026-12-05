@@ -30,7 +30,7 @@ RULES = {
     "fx": ["base", "core", "dsp", "params"],
     "engine": ["base", "core", "dsp", "fx", "model", "params"],
     "edit": ["base", "core", "model", "params"],
-    "audio": ["base", "core", "hal", "dsp", "engine"],
+    "audio": ["base", "core", "hal", "engine", "model"],
     "midi": ["base", "core", "hal", "engine"],
     "sync": ["base", "core", "hal", "engine"],
     "plugin": ["base", "core", "hal", "engine", "presets"],
@@ -55,7 +55,7 @@ def deck_layer(target: str) -> str:
     if target.startswith(("deck/base/", "deck/os/")) or target == "deck/Config.h":
         return "base/" + target.split("/", 1)[1]
     for prefix, layer in (("deck/hal/", "hal/"), ("deck/boards/", "boards/"), ("deck/platforms/", "platform/"),
-                          ("deck/render/", "gui/render/"), ("deck/midi/", "midi/"), ("deck/bootmenu/", "app/bootmenu/"),
+                          ("deck/render/", "gui/render/"), ("deck/audioio/", "audio/"), ("deck/midi/", "midi/"), ("deck/bootmenu/", "app/bootmenu/"),
                           ("deck/runtime/", "app/runtime/")):
         if target.startswith(prefix):
             return layer + target[len(prefix):]

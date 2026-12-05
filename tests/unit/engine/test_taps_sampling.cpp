@@ -235,7 +235,7 @@ TEST_CASE("taps.sampling: a missing input records silence; the meters read the p
     CHECK(rig.hub->status.clips.load() == 1);
     CHECK(rig.hub->status.blocks.load() == 1);
 
-    rig.st->setSource(model::input::kCodeUsbFirst); // USB 1/2: absent
+    rig.st->setSource(model::input::kCodeExtFirst); // USB 1/2: absent
     rig.step();
     CHECK(rig.b->inputL == nullptr);
     std::array<float, kBlockFrames> l {};

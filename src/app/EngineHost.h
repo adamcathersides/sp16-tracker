@@ -1,15 +1,13 @@
 // The engine in the application (plan §5.1, §7): the Engine, its bridge and the model → engine forwarder, and the
-// device callback that runs it. The device's physical channels map to the engine's logical ports in pairs —
-// outputs 1–2 MAIN, 3–4 OUT 3/4, 5–6 OUT 5/6, 7–8 OUT 7/8 as far as the device has them; inputs 1–2 the engine's
-// first inputs (LINE IN L/R, model/InputCodes.h order). The unit's codec group adds 9–10 PHONES, 11–12 FILTER SEND
-// and inputs 3–4 the filter's return (ChannelMap::UnitCodecs). The DJS-1000's codecs have MAIN then PHONES only
-// (ChannelMap::MainPhones: outputs 3–4 PHONES).
+// audio client that runs it (deck::audioio::Client). The client gets the engine's logical channels as they are —
+// which device plays or delivers them is the audio layer's (app/AudioHost, audio/Patches.h); a channel no device has
+// is null, and the engine treats it as absent.
 //
-// Threads: construct, prepare, collect and the bridge's message-thread calls on the message (UI) thread; process()
-// on the device's audio thread; postNote from any thread.
+// Threads: construct, collect and the bridge's message-thread calls on the message (UI) thread; process() on the
+// master device's audio thread; postNote from any thread.
 #pragma once
 
-#include "deck/hal/Audio.h"
+#include "deck/audioio/AudioIo.h"
 #include "deck/hal/Input.h"
 #include "domain/EngineSync.h"
 #include "domain/PadTriggers.h"
@@ -20,29 +18,14 @@
 #include <array>
 #include <atomic>
 #include <memory>
-#include <span>
 
-namespace audio::bridge
-{
-class BridgeSet;
-}
 
 namespace app
 {
-class EngineHost final : public hal::AudioCallback
+class EngineHost final : public deck::audioio::Client
 {
 public:
-    // How the device's channels map to the engine's ports: the desktop's fixed pairs (MAIN, OUT 3/4 … 7/8; LINE IN
-    // L/R), or the unit's codec group, which goes on with PHONES and FILTER SEND (outputs 9–12) and the filter's
-    // return (inputs 3/4), or a codec pair MAIN then PHONES (the DJS-1000; LINE IN L/R).
-    enum class ChannelMap
-    {
-        Desktop,
-        UnitCodecs,
-        MainPhones,
-    };
-    // The engine is prepared for `outputChannels` / `inputChannels` device channels (the topology).
-    EngineHost(int outputChannels, int inputChannels, double rate, ChannelMap map = ChannelMap::Desktop);
+    EngineHost();
     ~EngineHost() override;
 
     engine::Engine& engine() noexcept { return *engine_; }
@@ -53,28 +36,14 @@ public:
     domain::PadTriggers& triggers() noexcept { return *triggers_; }
     base::Result<void> attachPanel(hal::Panel& panel);
     bool padsDirect() const noexcept { return padsDirect_; }
-    int outputPairs() const noexcept { return pairs_; } // device channel pairs with an engine port
-    int inputChannels() const noexcept { return inputs_; }
     engine::UiFeed feed() const noexcept { return engine_->uiFeed(); }
     // Message thread, once per UI frame: frees what the engine retired, services the FX instances.
     void collect() { bridge_->collect(); }
-    // The secondary devices' bridges around the engine (app/ExtAudioHost; null = none). The set must outlive the
-    // device callback (take it out only with the device stopped, or keep it alive two periods longer).
-    void setBridges(audio::bridge::BridgeSet* set) noexcept { bridges_.store(set, std::memory_order_release); }
-    // The desktop's analog filter loop (UTILITY AFS SEND / AFS RETURN): the device's output pair that carries FILTER
-    // SEND and the input pair read as the filter's return (1-based pairs, 0 = OFF). A send pair that is also one of the
-    // fixed pairs carries the send instead. The unit's codec group has its own (ignored there). [any]
-    // The device's output latency in frames (hal::AudioStats; 0 = unknown: the engine assumes two periods). [any]
+    // The master's output latency in engine frames (0 = unknown: the engine assumes two periods). [any]
     void setOutputLatency(int frames) noexcept { outputLatency_.store(std::max(frames, 0), std::memory_order_relaxed); }
-    void setLoopPairs(int sendPair, int returnPair) noexcept
-    {
-        sendPair_.store(unit_ ? 0 : std::max(sendPair, 0), std::memory_order_relaxed);
-        returnPair_.store(unit_ ? 0 : std::max(returnPair, 0), std::memory_order_relaxed);
-    }
 
-    // hal::AudioCallback
-    void prepare(const hal::AudioFormat& format) override;
-    void process(const hal::AudioIO& io) noexcept override;
+    // deck::audioio::Client
+    void process(const deck::audioio::Block& block) noexcept override;
 
 private:
     std::unique_ptr<engine::Engine> engine_;
@@ -82,13 +51,6 @@ private:
     std::unique_ptr<domain::EngineSync> sync_;
     std::unique_ptr<domain::PadTriggers> triggers_;
     bool padsDirect_ = false;
-    std::array<float*, engine::Engine::kOutputs> out_ {};
-    std::array<const float*, engine::Engine::kInputs> in_ {};
-    std::span<const engine::OutPort> ports_; // the engine port of each device pair
-    int pairs_ = 1, inputs_ = 0;
-    bool unit_ = false;
-    std::atomic<int> sendPair_ {0}, returnPair_ {0};
     std::atomic<int> outputLatency_ {0};
-    std::atomic<audio::bridge::BridgeSet*> bridges_ {nullptr};
 };
 } // namespace app

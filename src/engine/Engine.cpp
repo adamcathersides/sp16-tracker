@@ -75,8 +75,8 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     xyFx_.setBlock(&ctx_); // LOOPER: the transport's grid
     slots_.attach(&sources_, &fx_, &mixer_);
     outputs_.prepare(fs);
-    outputs_.setTopology(config.topology);
-    afs_.prepare(fs, config.topology.analogLoop);
+    presentPorts_ = 0; // set by the first period
+    afs_.prepare(fs);
     sampling_.prepare(fs);
     midi_.prepare(fs);
     framesOut_ = 0;
@@ -345,9 +345,17 @@ void Engine::process(const AudioIO& io) noexcept
     framesOut_ += io.frames > 0 ? io.frames : 0;
     const int numIn = std::min(io.numIn, kInputs);
     const int numOut = std::min(io.numOut, kOutputs);
-    constexpr int fsPort = 2 * static_cast<int>(OutPort::FilterSend);
-    filterSendPort_ =
-        io.out != nullptr && numOut > fsPort + 1 && io.out[fsPort] != nullptr && io.out[fsPort + 1] != nullptr;
+    // The ports this period plays: both sides handed a buffer (MAIN always counts).
+    std::uint8_t present = bit(OutPort::Main);
+    for (int p = 0; p < kPorts && io.out != nullptr && 2 * p + 1 < numOut; ++p)
+        if (io.out[2 * p] != nullptr && io.out[2 * p + 1] != nullptr)
+            present = static_cast<std::uint8_t>(present | bit(static_cast<OutPort>(p)));
+    if (present != presentPorts_)
+    {
+        presentPorts_ = present;
+        outputs_.setTopology({present});
+    }
+    filterSendPort_ = ((present >> static_cast<int>(OutPort::FilterSend)) & 1u) != 0;
     int done = 0;
     while (done < io.frames)
     {

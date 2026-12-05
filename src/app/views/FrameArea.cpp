@@ -3,6 +3,7 @@
 // pattern / steps / track edits, scene.queue to the engine's switcher with the selection following the switch),
 // BPM/QUANTIZE; PROJECT (app/views/frame/ProjectViews.cpp) and RENDER AUDIO (app/views/frame/RenderViews.cpp). The
 // edits are domain:: operations through the CommandBus; this file only translates UiCommand ↔ domain and fills views.
+#include "app/AudioHost.h"
 #include "app/EngineHost.h"
 #include "app/MidiHost.h"
 #include "app/SettingsValues.h"
@@ -149,9 +150,9 @@ public:
             }
             board->setHighpassCv(static_cast<std::uint16_t>(std::lround(get("afs.hpCutoff", 0))));
         }
-        else if (c_.settings != nullptr)
-            c_.engine->setLoopPairs(static_cast<int>(std::lround(c_.settings->get("audio.out.afsSend", 0))),
-                                    static_cast<int>(std::lround(c_.settings->get("audio.in.afsReturn", 0))));
+        else if (c_.settings != nullptr && c_.audio != nullptr) // the desktop's AFS SEND / AFS RETURN pairs
+            c_.audio->setLoopPairs(static_cast<int>(std::lround(c_.settings->get("audio.out.afsSend", 0))),
+                                   static_cast<int>(std::lround(c_.settings->get("audio.in.afsReturn", 0))));
     }
 
 private:

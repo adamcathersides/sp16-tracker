@@ -63,7 +63,7 @@ struct Rig
     fs::path dir = fs::path(base::os::tempDirectory()) / ("plugin-host-" + std::to_string(base::os::processId()));
     fs::path clapDir = dir / "clap", bundle = dir / "Song.sixteen";
     plugin::clap::DsoRegistry libraries; // outlives the engine (its queues may still hold plug-ins)
-    app::EngineHost engine {2, 0, 44100.0};
+    app::EngineHost engine;
     edit::CommandBus bus;
     Rig()
     {

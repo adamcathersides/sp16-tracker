@@ -6,7 +6,7 @@
 // The keys the project stores (the MIDI switches and channel maps, the touch strip's user ranges: domain/SystemSettings)
 // go to the project through the bus once attachProject() was called. Besides the table's values: a few text
 // preferences ("audio.interface", "library.locations"), kept in the same file ("@key text" lines). The subsystems
-// follow the values by polling revision() (app/MidiHost, app/ExtAudioHost).
+// follow the values by polling revision() (app/MidiHost, app/AudioHost).
 #pragma once
 
 #include "gui/core/ScreenHost.h"

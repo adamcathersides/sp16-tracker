@@ -21,7 +21,7 @@ namespace
 {
 struct Rig
 {
-    app::EngineHost host {2, 0, 44100.0};
+    app::EngineHost host;
     edit::CommandBus bus;
     app::AppContext context;
     app::UiRouter router;

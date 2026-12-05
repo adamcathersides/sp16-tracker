@@ -91,7 +91,7 @@ TEST_CASE("Frame area: RENDER AUDIO TO TRACK")
     fs::remove_all(lib);
     fs::create_directories(lib);
     app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
-    app::EngineHost engine(2, 0, 44100.0);
+    app::EngineHost engine;
     samples.attach(engine);
     edit::CommandBus bus;
     bus.setApplyHook([&](const edit::ChangeSet& c, const model::Project& p) { engine.sync().apply(c, p); });

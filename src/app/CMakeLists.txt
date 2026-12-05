@@ -3,7 +3,7 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp En
                       units/Unit.cpp units/sp16/Sp16Unit.cpp
                       units/djs1000/Djs1000Unit.cpp units/djs1000/DjsSection.cpp units/djs1000/DeckTempo.cpp
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
-                      MidiHost.cpp AudioBeatSync.cpp ExtAudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
+                      MidiHost.cpp AudioBeatSync.cpp AudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
                       ControllerHost.cpp ControllerProfiles.cpp
                       PowerHost.cpp TouchCalibrate.cpp SampleVolumes.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp
