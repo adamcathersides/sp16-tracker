@@ -38,8 +38,9 @@ struct CodecOptions
     boards::TdmMap map = boards::kTdmMap;
     float mainGain = 0.5f, phonesGain = 0.5f, sendGain = 0.5f; // the stock −6 dB on every DAC pair (F111)
     // The FILTER RETURN's makeup: 1 / sendGain keeps the loop at unity, so the return meets the MAIN pad once, as the
-    // dry master does (the stock AUDIO TEST pads the send like the outputs and takes the return at 1.0).
-    float returnGain = 2.0f;
+    // dry master does (the stock AUDIO TEST pads the send like the outputs and takes the return at 1.0). Negative: the
+    // board returns the send phase-inverted (livesp16 RED-01), and the app gets the filter's output in phase.
+    float returnGain = -2.0f;
     Imx6AnalogLoop* loop = nullptr; // the filter board's controls (may be null)
     // The DJS-1000 (Djs1000Board.h): MAIN is a plain stereo S24 stream, PHONES follows it as outputs 2-3, no TDM, no
     // OUT 3-8. Its front knob scales PHONES (phonesLevel), and audioLive tells the panel when a stream runs.
