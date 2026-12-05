@@ -10,11 +10,11 @@
 #pragma once
 
 #include "deck/base/Result.h"
+#include "deck/os/File.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
@@ -56,7 +56,7 @@ public:
 
 private:
     FileSource() = default;
-    std::ifstream in_;
+    base::os::InputFile in_; // no access-time write to the stick, read sequentially, its pages dropped at the end
     std::int64_t size_ = 0;
     std::size_t headLen_ = 0;
     unsigned char head_[kHeadBytes] {};
