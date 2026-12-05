@@ -68,6 +68,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     ribbon_.prepare(fs);
     fx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances);
     fx_.prepare(fs, kBlockFrames);
+    fx_.setSleepWhenSilent(config.fxSleep);
     xfader_.prepare(fs);   // XFADER
     xyFx_.build(::fx::EffectRegistry::builtin()); // XY FX: its own Master processors
     xyFx_.prepare(fs, kBlockFrames);

@@ -117,6 +117,8 @@ struct EngineConfig
     // D7: AllTypes pre-allocates every FX type in every slot (tests, goldens, the desktop); OnDemand holds the live,
     // the fading and one prefetched instance per slot (the unit) — the bridge then makes the instances (collect()).
     ::fx::Instances fxInstances = ::fx::Instances::AllTypes;
+    // The units: Insert and Send effects sleep on silence (fx/FxProcessor.h); off for the tests, goldens and desktop.
+    bool fxSleep = false;
 };
 
 // What the UI shows of the engine (meters, play positions, transport), published once per device period through a

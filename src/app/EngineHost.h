@@ -4,11 +4,14 @@
 // is null, and the engine treats it as absent.
 //
 // Threads: construct, collect and the bridge's message-thread calls on the message (UI) thread; process() on the
-// master device's audio thread; postNote from any thread.
+// master device's audio thread; postNote from any thread. startHelper() adds the engine's fork-join helper (role dsp:
+// the unit's core 3), which renders part of the tracks; it stops with the host.
 #pragma once
 
 #include "deck/audioio/AudioIo.h"
+#include "deck/base/threads/ThreadMap.h"
 #include "deck/hal/Input.h"
+#include "deck/os/Thread.h"
 #include "domain/EngineSync.h"
 #include "domain/PadTriggers.h"
 #include "engine/Engine.h"
@@ -25,10 +28,17 @@ namespace app
 class EngineHost final : public deck::audioio::Client
 {
 public:
+    struct Options
+    {
+        bool lean = false; // the units: effects created on demand, silent effects asleep
+    };
     EngineHost();
+    explicit EngineHost(const Options& options);
     ~EngineHost() override;
 
     engine::Engine& engine() noexcept { return *engine_; }
+    // The fork-join helper thread, before the device starts. False when it cannot start (one thread renders all).
+    bool startHelper(const base::threads::ThreadMap& map);
     engine::bridge::EngineBridge& bridge() noexcept { return *bridge_; }
     domain::EngineSync& sync() noexcept { return *sync_; }
     // The pads' fast path (domain/PadTriggers): the panel's reader thread posts the pad notes itself. attachPanel
@@ -52,5 +62,7 @@ private:
     std::unique_ptr<domain::PadTriggers> triggers_;
     bool padsDirect_ = false;
     std::atomic<int> outputLatency_ {0};
+    engine::parallel::ForkJoin forkJoin_;
+    base::os::Thread helper_;
 };
 } // namespace app

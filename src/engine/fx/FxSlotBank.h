@@ -108,6 +108,22 @@ public:
     {
         return slot(insertSlot(track, 0)).idle() && slot(insertSlot(track, 1)).idle();
     }
+    // An insert of the track still sounds on silence (a tail, a running effect): neither idle nor asleep. The track
+    // renders on silence only for these.
+    bool insertRings(int track) const noexcept
+    {
+        const auto& a = slot(insertSlot(track, 0));
+        const auto& b = slot(insertSlot(track, 1));
+        return ! ((a.idle() || a.asleep()) && (b.idle() || b.asleep()));
+    }
+    // The units: every Insert and Send slot sleeps on silence (FxProcessor::setSleepWhenSilent). Message thread,
+    // before the engine runs.
+    void setSleepWhenSilent(bool on) noexcept
+    {
+        for (auto& s : slots_)
+            if (s)
+                s->setSleepWhenSilent(on);
+    }
     bool sendIdle() const noexcept { return slot(kSendSlot).idle(); }
     bool masterIdle() const noexcept { return slot(kMasterSlot).idle(); }
     void processInsert(int track, float* l, float* r) noexcept

@@ -227,7 +227,15 @@ int run(hal::PlatformSettings settings)
         DECK_LOG_ERROR("audio", "%s: %s (%s) — running without sound", request.id.c_str(),
                       opened.error().message.c_str(), opened.error().detail.c_str());
     }
-    auto engine = std::make_unique<EngineHost>();
+    // The units (the SP-16 platform) hold only the effects in use and let silent effects sleep.
+    EngineHost::Options engineOptions;
+    engineOptions.lean = platform.id() == "sp16";
+    auto engine = std::make_unique<EngineHost>(engineOptions);
+    // The engine's fork-join helper renders part of the tracks on the core the map gives it (the unit's core 3).
+    // dsp_threads=0|1; by default 1 where the map pins the dsp role to a core of its own.
+    if (getNumber(settings, "dsp_threads", map[base::threads::Role::Dsp].cores != 0 ? 1.0 : 0.0) >= 1.0 &&
+        engine->startHelper(map))
+        DECK_LOG_INFO("audio", "dsp helper: on");
     samples.attach(*engine);
     // BROWSE's INTERNAL and USB sample folders (the unit's stock disk, sticks), before the resumed project loads its
     // samples; the frame below follows plugged / pulled volumes.

@@ -95,7 +95,8 @@ TEST_CASE("forkjoin.tracks: a helper thread renders bit-identically to one threa
                              sizeof(engine::StereoBlock)));
     }
     CHECK(one.b->activeTracks != 0);
-    CHECK(fj.forks() == 200);
+    const auto forks = fj.forks(); // every block with two busy tracks or more (the first may have fewer)
+    CHECK(forks >= 190);
 
     fj.stop();
     helper.join();
@@ -104,7 +105,19 @@ TEST_CASE("forkjoin.tracks: a helper thread renders bit-identically to one threa
     one.block(200);
     two.block(200);
     CHECK(same(&one.b->mainBus, &two.b->mainBus, sizeof one.b->mainBus));
-    CHECK(fj.forks() == 200);
+    CHECK(fj.forks() == forks);
+}
+
+TEST_CASE("forkjoin.tracks: busy tracks are dealt out in turn, the caller first; idle tracks never wake the helper",
+          "[engine][forkjoin]")
+{
+    using engine::mix::TrackSlots;
+    constexpr auto all = TrackSlots::kAllTracks;
+    CHECK(TrackSlots::helperPart(0, all) == 0);
+    CHECK(TrackSlots::helperPart(0b1, all) == 0); // one busy track: no fork
+    CHECK(TrackSlots::helperPart(0b11, all) == 0b10);
+    CHECK(TrackSlots::helperPart(0b1011'0001u, all) == 0b1001'0000u); // busy 1, 5, 6, 8: the helper takes 5 and 8
+    CHECK(TrackSlots::helperPart(0b1111u, 0b0011u) == 0b0010u); // only allowed tracks go to the helper
 }
 
 TEST_CASE("forkjoin.run: without a helper both parts run on the caller; an empty part does not fork",
