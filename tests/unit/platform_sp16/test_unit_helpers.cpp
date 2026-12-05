@@ -1,8 +1,11 @@
 // The unit's codec map and conversions, the analog loop's DAC law, the MIDI hardware helpers, the USB-B gadget switch
 // and the IRQ / kthread placement parsers.
 #include "deck/platforms/shared/audio/PcmFormat.h"
+#include "deck/platforms/sp16/io/BootStick.h"
 #include "deck/platforms/sp16/io/CodecMap.h"
+#include "deck/platforms/sp16/io/DeviceId.h"
 #include "deck/platforms/sp16/io/IrqPlan.h"
+#include "deck/platforms/sp16/io/ScreenMath.h"
 #include "deck/platforms/sp16/io/UnitMidi.h"
 #include "deck/platforms/sp16/io/UsbGadget.h"
 
@@ -245,4 +248,31 @@ TEST_CASE("sp16 tuning: interrupts are placed by name and number, driver kthread
     CHECK_FALSE(isInputDriverThread(other));
     CHECK_FALSE(parseStat("garbage").ok);
     CHECK(parseStat("1 (a b) S 0").comm == "a b");
+}
+
+TEST_CASE("sp16 storage: the boot menu's stick is found by its mount point")
+{
+    CHECK(holdsBootStick("/media/usb1", "/media/usb1"));
+    CHECK(holdsBootStick("/media/usb1", "/media/usb1/menu"));
+    CHECK_FALSE(holdsBootStick("/media/usb1", "/media/usb10"));
+    CHECK_FALSE(holdsBootStick("/media/usb2", "/media/usb1"));
+    CHECK_FALSE(holdsBootStick("/media/usb1", ""));
+}
+
+TEST_CASE("sp16 devices: ioctls go only to the expected character device")
+{
+    struct stat st {};
+    st.st_mode = S_IFCHR | 0600;
+    st.st_rdev = makedev(155, 0);
+    CHECK(isCharDevice(st, kDinMidiNumber));
+    CHECK_FALSE(isCharDevice(st, kBacklightNumber));
+    st.st_rdev = makedev(156, 0);
+    CHECK(isCharDevice(st, kBacklightNumber));
+    st.st_mode = S_IFREG | 0600;
+    CHECK_FALSE(isCharDevice(st, kBacklightNumber));
+    CHECK_FALSE(isCharDevice(-1, kDinMidiNumber));
+    CHECK(isUnsafeBacklightPath("/sys/class/backlight/backlight"));
+    CHECK(isUnsafeBacklightPath("/sys/class/backlight/backlight.0"));
+    CHECK_FALSE(isUnsafeBacklightPath("/sys/class/backlight/pwm-backlight.1"));
+    CHECK_FALSE(isUnsafeBacklightPath("/dev/backlight"));
 }

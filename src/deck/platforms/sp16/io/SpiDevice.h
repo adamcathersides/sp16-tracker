@@ -59,8 +59,9 @@ inline constexpr SpiStep kPanelSteps[] = {
 inline constexpr SpiStep kDjsPanelSteps[] = {
     {"set bits", kReqSetBits, 32, 2},     {"set endian", kReqSetEndian, 1, 1},
     {"set bytes", kReqSetBytes, 128, 4},  {"set interval", kReqSetInterval, 2, 4}};
+// No converter reset: the driver answers it with a 2 s sleep inside the ioctl, and the strip runs without it.
 inline constexpr SpiStep kStripSteps[] = {
-    {"strip reset", kReqStripReset, 1, 1}, {"set bytes", kReqSetBytes, 4, 4}, {"set interval", kReqSetInterval, 3, 4}};
+    {"set bits", kReqSetBits, 32, 2}, {"set bytes", kReqSetBytes, 4, 4}, {"set interval", kReqSetInterval, 3, 4}};
 
 class SpiDevice
 {

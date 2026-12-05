@@ -3,6 +3,7 @@
 
 #include "deck/base/Log.h"
 #include "deck/platforms/shared/linux/midi/RawMidi.h"
+#include "deck/platforms/sp16/io/DeviceId.h"
 #include "deck/platforms/sp16/io/UnitMidi.h"
 #include "deck/platforms/sp16/io/UsbGadget.h"
 
@@ -68,8 +69,15 @@ class DinPort final : public hal::MidiPort
 public:
     explicit DinPort(std::unique_ptr<hal::MidiPort> raw) : raw_(std::move(raw))
     {
-        // After the raw output is open (else the queue answers ESRCH).
+        // After the raw output is open (else the queue answers ESRCH). Only the real din_midi device gets the ioctl.
         queue_ = ::open(io::kDinMidiDevice, O_WRONLY | O_CLOEXEC);
+        if (queue_ >= 0 && ! io::isCharDevice(queue_, io::kDinMidiNumber))
+        {
+            DECK_LOG_WARN("midi", "%s is not the DIN MIDI device (155:0): realtime bytes go through the raw port",
+                          io::kDinMidiDevice);
+            ::close(queue_);
+            queue_ = -1;
+        }
     }
     ~DinPort() override
     {

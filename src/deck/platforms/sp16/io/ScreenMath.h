@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 namespace deck::platform::imx6::io
 {
@@ -27,5 +28,13 @@ inline int backlightValue(float level01, int max) noexcept
     if (l <= 0.0f)
         return 0;
     return std::clamp(static_cast<int>(std::lround(l * static_cast<float>(max))), 1, max);
+}
+
+// The 3.0 kernel oopses (do_DataAbort in backlight_store_brightness) on writes to /sys/class/backlight/backlight*:
+// such a backlight setting is never written. /dev/backlight's ioctl is the unit's own way.
+inline bool isUnsafeBacklightPath(std::string_view dir) noexcept
+{
+    constexpr std::string_view kClass = "/sys/class/backlight/";
+    return dir.starts_with(kClass) && dir.substr(kClass.size()).starts_with("backlight");
 }
 } // namespace deck::platform::imx6::io

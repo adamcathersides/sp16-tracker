@@ -156,6 +156,22 @@ TEST_CASE("sp16 links: a refused step names the device, the step and the errno, 
     CHECK_FALSE(gDriver.timerOn);
 }
 
+TEST_CASE("sp16 links: the strip opens at 32 bits a word, without the converter reset (a 2 s sleep in the driver)")
+{
+    gDriver.reset();
+    Pair pair;
+    SpiDevice dev("touch strip", "/dev/null", &fakeIoctl, pair.dev);
+    REQUIRE(dev.open(kStripSteps));
+    std::lock_guard lock(gDriver.mutex);
+    bool bits = false;
+    for (const auto& [req, value] : gDriver.calls)
+    {
+        CHECK(req != kReqStripReset);
+        bits = bits || (req == kReqSetBits && value == 32);
+    }
+    CHECK(bits);
+}
+
 TEST_CASE("sp16 links: the panel link decodes frames, fast-paths pads, sends lamps and the standby flag")
 {
     gDriver.reset();

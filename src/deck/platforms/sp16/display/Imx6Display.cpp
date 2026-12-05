@@ -5,6 +5,7 @@
 #include "deck/os/DynLib.h"
 #include "deck/platforms/shared/Settings.h"
 #include "deck/platforms/shared/linux/display/EglSurface.h"
+#include "deck/platforms/sp16/io/DeviceId.h"
 #include "deck/platforms/sp16/io/ScreenMath.h"
 
 #include <fcntl.h>
@@ -14,6 +15,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -26,6 +28,9 @@ namespace gl = shared::linux_gl;
 
 namespace
 {
+constexpr unsigned long kBacklightIoctl = 0x40047000UL; // _IOW('p', 0, int): the level, 0…255
+constexpr int kBacklightIoctlMax = 255;
+
 constexpr gl::GlDriver kVivanteFb {"vivante-fb", "libGAL-fb.so", "libEGL-fb.so", "libGLESv2-fb.so.2.0.0"};
 
 int readInt(const std::string& path, int fallback)
@@ -101,7 +106,7 @@ private:
 
 Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
     : fbDevice_(shared::setting(settings, "fb_device", "/dev/fb0")),
-      backlightDir_(shared::setting(settings, "backlight", "/sys/class/backlight/pwm-backlight.1"))
+      backlightDir_(shared::setting(settings, "backlight", "/dev/backlight"))
 {
     fb_ = ::open(fbDevice_.c_str(), O_RDWR | O_CLOEXEC);
     const auto which = shared::setting(settings, "display");
@@ -122,7 +127,20 @@ Imx6Display::Imx6Display(const hal::PlatformSettings& settings)
     fb_var_screeninfo var {};
     if (fb_ >= 0 && ::ioctl(fb_, FBIOGET_VSCREENINFO, &var) == 0 && var.xres > 0 && var.yres > 0)
         size_ = {static_cast<int>(var.xres), static_cast<int>(var.yres)};
-    if (backlightDir_ != "none")
+    if (backlightDir_.starts_with("/dev/"))
+    {
+        backlightFd_ = ::open(backlightDir_.c_str(), O_RDWR | O_CLOEXEC);
+        if (backlightFd_ >= 0 && ! io::isCharDevice(backlightFd_, io::kBacklightNumber))
+        {
+            DECK_LOG_WARN("display", "backlight: %s is not the backlight device (156:0)", backlightDir_.c_str());
+            ::close(backlightFd_);
+            backlightFd_ = -1;
+        }
+        backlightMax_ = backlightFd_ >= 0 ? kBacklightIoctlMax : 0;
+    }
+    else if (io::isUnsafeBacklightPath(backlightDir_))
+        DECK_LOG_WARN("display", "backlight: %s is refused (the kernel oopses on it)", backlightDir_.c_str());
+    else if (backlightDir_ != "none")
         backlightMax_ = readInt(backlightDir_ + "/max_brightness", 0);
 }
 
@@ -131,6 +149,8 @@ Imx6Display::~Imx6Display()
     window_.reset();
     if (fb_ >= 0)
         ::close(fb_);
+    if (backlightFd_ >= 0)
+        ::close(backlightFd_);
 }
 
 std::string Imx6Display::describe() const
@@ -220,8 +240,19 @@ void Imx6Display::setBacklight(float level01)
     level_ = std::clamp(level01, 0.0f, 1.0f);
     if (backlightMax_ <= 0 || dimmed_)
         return;
+    writeBacklight(io::backlightValue(level_, backlightMax_));
+}
+
+void Imx6Display::writeBacklight(int value) noexcept
+{
+    if (backlightFd_ >= 0)
+    {
+        if (::ioctl(backlightFd_, kBacklightIoctl, &value) != 0)
+            DECK_LOG_WARN("display", "backlight: level %d: %s", value, std::strerror(errno));
+        return;
+    }
     std::ofstream out(backlightDir_ + "/brightness");
-    out << io::backlightValue(level_, backlightMax_) << '\n';
+    out << value << '\n';
     if (! out)
         DECK_LOG_WARN("display", "backlight: cannot write %s/brightness", backlightDir_.c_str());
 }
@@ -232,8 +263,7 @@ void Imx6Display::setDimmed(bool on)
     if (backlightMax_ <= 0)
         return;
     dimmed_ = on;
-    std::ofstream out(backlightDir_ + "/brightness");
-    out << io::backlightValue(on ? kDimLevel * level_ : level_, backlightMax_) << '\n';
+    writeBacklight(io::backlightValue(on ? kDimLevel * level_ : level_, backlightMax_));
 }
 
 void Imx6Display::restore() noexcept

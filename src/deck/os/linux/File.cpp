@@ -1,8 +1,10 @@
 #include "deck/os/File.h"
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/mman.h>
@@ -120,9 +122,10 @@ Result<void> syncDirectory(const std::string& path)
             return {};
         return ioError("Could not save to the medium", path);
     }
-    // FAT (vfat), FUSE and read-only mounts may refuse fsync on a directory (EINVAL, ENOTSUP, EROFS, EBADF): the
-    // entries are written with the files' own syncs there.
-    const bool ok = ::fsync(fd) == 0 || errno == EINVAL || errno == ENOTSUP || errno == EROFS || errno == EBADF;
+    // FAT (vfat) and FUSE may refuse fsync on a directory (EINVAL, ENOTSUP, EBADF): the entries are written with
+    // the files' own syncs there. EIO and EROFS are failures: a dying stick, or FAT remounted read-only after an
+    // error, has not stored the entry.
+    const bool ok = ::fsync(fd) == 0 || errno == EINVAL || errno == ENOTSUP || errno == EBADF;
     ::close(fd);
     if (! ok)
         return ioError("Could not save to the medium", path);
@@ -195,6 +198,13 @@ Result<MappedFile> MappedFile::open(const std::string& path)
         const auto err = ioError("Could not read a file", path);
         ::close(fd);
         return err;
+    }
+    // A 32-bit address space cannot map a file of 4 GiB or more (st_size is 64-bit with _FILE_OFFSET_BITS=64).
+    if (static_cast<std::uint64_t>(st.st_size) > std::numeric_limits<std::size_t>::max())
+    {
+        ::close(fd);
+        errno = EOVERFLOW;
+        return ioError("The file is too large", path);
     }
     MappedFile m;
     m.size_ = static_cast<std::size_t>(st.st_size);

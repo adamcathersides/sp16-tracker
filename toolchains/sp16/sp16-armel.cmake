@@ -11,8 +11,10 @@ set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 
 set(SP16_ARCH_FLAGS "-march=armv7-a -mtune=cortex-a9 -mfpu=neon -mfloat-abi=softfp")
-set(CMAKE_C_FLAGS_INIT   "${SP16_ARCH_FLAGS}")
-set(CMAKE_CXX_FLAGS_INIT "${SP16_ARCH_FLAGS}")
+# Large files: a 32-bit off_t makes stat() fail with EOVERFLOW on files of 2 GiB or more (a stick's long WAVs).
+set(SP16_LFS_FLAGS "-D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE")
+set(CMAKE_C_FLAGS_INIT   "${SP16_ARCH_FLAGS} ${SP16_LFS_FLAGS}")
+set(CMAKE_CXX_FLAGS_INIT "${SP16_ARCH_FLAGS} ${SP16_LFS_FLAGS}")
 # Dynamic link against the firmware's own glibc (the emulator's hardware shim is an LD_PRELOAD library),
 # but carry our own C++ runtime: the firmware's libstdc++ is from GCC 4.6.
 # -rpath-link: the sysroot is Debian multiarch (lib/arm-linux-gnueabi); ld does not search it for a library's own

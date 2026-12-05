@@ -30,6 +30,7 @@ struct Volume
     std::string fileSystem; // "vfat", "ext4", …
     bool removable = false;
     bool readOnly = false;
+    bool system = false; // holds the running system (the boot menu's stick, the app's data): never ejected
 };
 
 class Storage

@@ -6,8 +6,10 @@
 #include "deck/os/Process.h"
 #include "deck/platforms/shared/Settings.h"
 #include "deck/platforms/shared/system/SharedFolder.h"
+#include "deck/platforms/sp16/io/BootStick.h"
 
 #include <sys/mount.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -31,6 +33,15 @@ std::string appId()
     return *id;
 }
 
+// The boot menu's RAM disk for apps (128 MB tmpfs), a file system of its own when the menu could mount it.
+constexpr const char* kRunStage = "/tmp/bootmenu/run";
+
+bool separateFileSystem(const char* a, const char* b)
+{
+    struct stat sa {}, sb {};
+    return ::stat(a, &sa) == 0 && ::stat(b, &sb) == 0 && S_ISDIR(sa.st_mode) && sa.st_dev != sb.st_dev;
+}
+
 hal::StoragePaths unitPaths(const hal::PlatformSettings& settings)
 {
     hal::StoragePaths p;
@@ -38,7 +49,7 @@ hal::StoragePaths unitPaths(const hal::PlatformSettings& settings)
     p.config = p.data + "/config";
     p.cache = p.data + "/cache";
     p.logs = p.data + "/logs";
-    p.temp = "/tmp/" + hal::appIdentity().id; // tmpfs
+    p.temp = shared::setting(settings, "temp_dir", unitTempFolder(appId(), separateFileSystem(kRunStage, "/tmp")));
     p.shared =
         shared::setting(settings, "shared_dir", shared::unitSharedFolder(base::os::environment("BOOTMENU_STICK")));
     return p;
@@ -53,7 +64,17 @@ std::vector<sys::MountEntry> mounts()
 }
 } // namespace
 
-std::vector<hal::Volume> unitVolumes(const std::vector<sys::MountEntry>& mounts, const std::string& internalDisk)
+std::string unitTempFolder(const std::string& id, bool runStageIsRam)
+{
+    if (runStageIsRam)
+        return std::string(kRunStage) + "/" + id + ".tmp";
+    // The unit's own /tmp: a few MB, shared with the system. Only small files belong there.
+    DECK_LOG_WARN("storage", "no boot menu RAM disk: temp files go to the small /tmp (keep them small)");
+    return "/tmp/" + id;
+}
+
+std::vector<hal::Volume> unitVolumes(const std::vector<sys::MountEntry>& mounts, const std::string& internalDisk,
+                                     const std::string& bootStick)
 {
     std::vector<hal::Volume> out;
     const auto it = std::find_if(mounts.rbegin(), mounts.rend(),
@@ -69,12 +90,17 @@ std::vector<hal::Volume> unitVolumes(const std::vector<sys::MountEntry>& mounts,
         out.push_back(std::move(v));
     }
     for (auto& v : sys::removableVolumes(mounts, {"/media/"}))
+    {
+        v.system = io::holdsBootStick(v.mountPoint, bootStick);
         out.push_back(std::move(v));
+    }
     return out;
 }
 
 Imx6Storage::Imx6Storage(const hal::PlatformSettings& settings)
-    : inner_(unitPaths(settings)), internal_(shared::setting(settings, "internal_disk", "/mnt/emmc"))
+    : inner_(unitPaths(settings)),
+      internal_(shared::setting(settings, "internal_disk", "/mnt/emmc")),
+      bootStick_(base::os::environment("BOOTMENU_STICK").value_or(""))
 {
 }
 
@@ -84,7 +110,7 @@ std::vector<hal::Volume> Imx6Storage::volumes()
     std::vector<hal::Volume> out;
     if (! all.empty())
         out.push_back(std::move(all.front()));
-    for (auto& v : unitVolumes(mounts(), internal_))
+    for (auto& v : unitVolumes(mounts(), internal_, bootStick_))
         out.push_back(std::move(v));
     return out;
 }
@@ -92,10 +118,12 @@ std::vector<hal::Volume> Imx6Storage::volumes()
 base::Result<void> Imx6Storage::eject(const std::string& volumeId)
 {
     using R = base::Result<void>;
-    const auto vols = unitVolumes(mounts(), internal_);
+    const auto vols = unitVolumes(mounts(), internal_, bootStick_);
     const auto it = std::find_if(vols.begin(), vols.end(), [&](const hal::Volume& v) { return v.id == volumeId; });
     if (it == vols.end() || ! it->removable)
         return R::failure("Volume not found", volumeId);
+    if (it->system)
+        return R::failure("The boot stick stays mounted", it->mountPoint);
     syncAll();
     if (::umount2(it->mountPoint.c_str(), 0) != 0)
     {
