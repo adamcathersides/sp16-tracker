@@ -9,9 +9,11 @@
 #include "app/views/Areas.h"
 #include "audio/Patches.h"
 #include "edit/CommandBus.h"
+#include "edit/Commands.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
+#include "params/Params.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -211,6 +213,27 @@ TEST_CASE("AudioHost: AUDIO INTERFACE choices, running as a secondary, unplug")
     CHECK(r.host->chosen().empty());
     r.step();
     CHECK(r.host->choices().empty());
+}
+
+TEST_CASE("AudioHost: the tracks' USB OUT channels on the running interface")
+{
+    model::Project p;
+    CHECK(app::AudioHost::usedDirectOf(p) == 0);
+    p.scenes[3].tracks[5].directOut = model::DirectOut::Pair34;
+    CHECK(app::AudioHost::usedDirectOf(p) == 0b1100);
+
+    Rig r;
+    r.sys.plug();
+    r.step();
+    REQUIRE(r.host->select(1));
+    r.untilRunning();
+    REQUIRE(r.host->routingText() == "MAIN 1/2 \xC2\xB7 OUT 3-4 3/4");
+    // A track to USB 3-4 through the parameter, as OUTPUT SETTING sets it.
+    REQUIRE(r.bus.execute(std::make_unique<edit::SetParam>(
+        params::ParamId::TrackDirectOut, core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {1}),
+        static_cast<double>(model::DirectOut::Pair34))));
+    r.step();
+    CHECK(r.host->routingText() == "MAIN 1/2 \xC2\xB7 TRACKS 3, 4");
 }
 
 TEST_CASE("AudioHost: the external inputs the project's THRU tracks use")

@@ -97,3 +97,21 @@ TEST_CASE("audio.patches: an interface mirrors MAIN … OUT 7-8 on whole pairs a
     CHECK(audio::externalInputsOf(model::input::kCodeExtFirst + 3) == 0b1100); // EXT 3/4
     CHECK(audio::externalInputsOf(model::input::kCodeSpecial) == 0);
 }
+
+TEST_CASE("audio.patches: a channel a track's USB OUT uses plays its direct output instead of the mirror", "[audio]")
+{
+    hal::AudioFormat f;
+    f.outputChannels = 8;
+    const auto p = audio::interfacePatch(f, 0, audio::directOutputsOf(2) | audio::directOutputsOf(5)); // 3-4, 1
+    CHECK(out(p, 0) == engine::kDirectFirst);     // USB 1: direct 1, not MAIN L
+    CHECK(out(p, 1) == 1);                        // USB 2: still MAIN R
+    CHECK(out(p, 2) == engine::kDirectFirst + 2); // USB 3/4: direct 3/4
+    CHECK(out(p, 3) == engine::kDirectFirst + 3);
+    CHECK(out(p, 4) == 4); // OUT 5-6 stays
+    CHECK(audio::directOutputsOf(0) == 0);
+    CHECK(audio::directOutputsOf(4) == 0b1100'0000); // pair 7-8
+    CHECK(audio::directOutputsOf(12) == 0b1000'0000); // channel 8
+    CHECK(audio::outputName(engine::kDirectFirst + 7) == "DIRECT 8");
+    f.outputChannels = 2; // channels the device lacks: nothing
+    CHECK(out(audio::interfacePatch(f, 0, 0b1000'0000), 1) == 1);
+}

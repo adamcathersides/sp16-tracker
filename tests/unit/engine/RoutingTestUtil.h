@@ -85,6 +85,7 @@ struct ChainRig
         for (int t = 0; t < engine::kTracks; ++t)
             for (int i = 0; i < kN; ++i)
                 b->track[static_cast<std::size_t>(t)].l[i] = b->track[static_cast<std::size_t>(t)].r[i] = value(t, i);
+        mixer->setMainExcluded(stage->directTracks()); // as engine::Engine::stepTracks
         mixer->processTracks(*b, hooks);
         mixer->processSend(*b, hooks);
         stage->monitor(*b, *mixer);
@@ -100,6 +101,7 @@ struct ChainRig
     {
         return b->port[static_cast<std::size_t>(2 * static_cast<int>(p) + side)];
     }
+    const float* direct(int channel) const { return b->port[static_cast<std::size_t>(engine::kDirectFirst + channel)]; }
     float peak(engine::OutPort p) const
     {
         float m = 0.0f;

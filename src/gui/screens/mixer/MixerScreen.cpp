@@ -15,6 +15,7 @@
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
+#include "gui/popups/OutputButton.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/mixer/Afs.h"
@@ -101,6 +102,13 @@ public:
         auto out = trackLabel(h, "track.output", t, buf, sizeof buf); // the short form (`3-4`) on the strip
         if (out.substr(0, 3) == "OUT")
             out.remove_prefix(3);
+        // USB OUT instead (one or the other): `USB3-4` in the accent, warn while the interface does not play it.
+        if (const int usb = static_cast<int>(std::lround(trackParam(h, "track.directOut", t))); usb != 0)
+        {
+            out = popups::usbOutputShort(usb, buf, sizeof buf);
+            m.usbOut = true;
+            m.usbAbsent = ! popups::usbOutputPresent(h.viewAs<popups::InputSourcesView>(popups::kInputSourcesView), usb);
+        }
         outText_[static_cast<std::size_t>((t - 1) & (kTracks - 1))].set(out);
         const auto shown = outText_[static_cast<std::size_t>((t - 1) & (kTracks - 1))].view();
         m.outAssign = shown.empty() ? std::string_view("--") : shown;

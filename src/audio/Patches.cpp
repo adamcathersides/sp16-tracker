@@ -6,9 +6,10 @@ namespace audio
 {
 namespace
 {
-constexpr std::string_view kOutputNames[] = {"MAIN L", "MAIN R",   "OUT 3",    "OUT 4",         "OUT 5",
-                                             "OUT 6",  "OUT 7",    "OUT 8",    "PHONES L",      "PHONES R",
-                                             "FILTER SEND L", "FILTER SEND R"};
+constexpr std::string_view kOutputNames[] = {
+    "MAIN L",   "MAIN R",   "OUT 3",    "OUT 4",    "OUT 5",    "OUT 6",    "OUT 7",         "OUT 8",
+    "PHONES L", "PHONES R", "FILTER SEND L", "FILTER SEND R", "DIRECT 1", "DIRECT 2", "DIRECT 3", "DIRECT 4",
+    "DIRECT 5", "DIRECT 6", "DIRECT 7", "DIRECT 8"};
 static_assert(std::size(kOutputNames) == static_cast<std::size_t>(kOutputs));
 constexpr std::string_view kInputNames[] = {"LINE IN L", "LINE IN R", "FILTER RETURN L", "FILTER RETURN R"};
 static_assert(std::size(kInputNames) == static_cast<std::size_t>(model::input::kInExtFirst));
@@ -69,15 +70,27 @@ Patch masterPatch(std::span<const hal::ChannelInfo> inputs, std::span<const hal:
     return p;
 }
 
-Patch interfacePatch(const hal::AudioFormat& f, std::uint64_t usedInputs)
+Patch interfacePatch(const hal::AudioFormat& f, std::uint64_t usedInputs, std::uint8_t usedDirect)
 {
     Patch p;
     for (int c = 0; c < kDesktopOutputs && (c | 1) < f.outputChannels; ++c) // whole pairs: USB 1/2 = MAIN, …
         p.setOutput(c, c);
+    for (int k = 0; k < engine::kDirectChannels && k < f.outputChannels; ++k) // the tracks' USB OUT wins
+        if (((usedDirect >> k) & 1u) != 0)
+            p.setOutput(k, engine::kDirectFirst + k);
     for (int k = 0; k < model::input::kMaxExtInputs && k < f.inputChannels; ++k)
         if (((usedInputs >> k) & 1u) != 0)
             p.addInput(k, model::input::kInExtFirst + k);
     return p;
+}
+
+std::uint8_t directOutputsOf(int u) noexcept
+{
+    if (u >= 1 && u <= 4)
+        return static_cast<std::uint8_t>(3u << (2 * (u - 1))); // a pair
+    if (u >= 5 && u <= 12)
+        return static_cast<std::uint8_t>(1u << (u - 5)); // one channel
+    return 0;
 }
 
 std::uint64_t externalInputsOf(int inputCode) noexcept

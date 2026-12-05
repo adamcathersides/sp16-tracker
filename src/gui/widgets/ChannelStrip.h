@@ -38,6 +38,8 @@ struct ChannelStripModel
     std::uint32_t colour = 0; // pad colour (0xAARRGGBB)
     std::uint32_t colourDim = 0;
     std::string_view outAssign = "--";
+    bool usbOut = false;    // outAssign is the track's USB OUT ("USB3-4"): the accent colour
+    bool usbAbsent = false; // ... which the running interface does not play (the track is on its OUT ASSIGN): warn
     Variant variant = Variant::Mixer;
 
     void setLevel(const EngineFeeds::Level& l) noexcept // the meter and the readout from the feeds

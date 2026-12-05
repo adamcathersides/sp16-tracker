@@ -7,9 +7,10 @@
 //               A device off the engine's rate gets the converter in front (AudioIo).
 //   interface   UTILITY › AUDIO DEVICE › AUDIO INTERFACE (the preference "audio.interface"): one secondary device,
 //               always cleared at start (an interface opened at boot often came up silent; the user chooses it
-//               again). Its patch: the outputs' mirror and the external inputs the project uses — the THRU tracks',
-//               the sampler's SOURCE (setExtraInputs) and AUDIO IN SOURCE ("sync.audioSource"); re-patched when that
-//               changes. choices(): every device the system lists but the master (USB and system cards).
+//               again). Its patch: the outputs' mirror, the direct outputs the tracks' USB OUT uses on their channels,
+//               and the external inputs the project uses — the THRU tracks', the sampler's SOURCE (setExtraInputs)
+//               and AUDIO IN SOURCE ("sync.audioSource"); re-patched when that changes. While it plays a direct
+//               output the engine sees it; else those tracks play on their OUT ASSIGN. choices(): every device the system lists but the master (USB and system cards).
 //   frame()     every UI frame: the choice, the used inputs, the manager's poll at most every 100 ms (and on every
 //               system change); its events (connected, running, disconnected, open failed) go to the notice callback.
 //
@@ -97,6 +98,8 @@ public:
 
     // The external inputs (bit k = external input k + 1) the project's THRU tracks use.
     static std::uint64_t usedInputsOf(const model::Project& p) noexcept;
+    // The direct outputs (bit k = direct output k + 1) the project's tracks use for USB OUT, in any scene.
+    static std::uint8_t usedDirectOf(const model::Project& p) noexcept;
 
     deck::audioio::AudioIo& io() noexcept { return io_; }
 
@@ -111,7 +114,8 @@ private:
     audio::MasterOptions loop_ {};
     Notice notice_;
     std::uint64_t extra_ = 0;
-    std::uint64_t used_ = 0; // the external inputs last routed (the project's | extra_ | the input tap's)
+    std::uint64_t used_ = 0;     // the external inputs last routed (the project's | extra_ | the input tap's)
+    std::uint8_t usedDirect_ = 0; // the direct outputs last routed (the tracks' USB OUT)
     std::string wanted_ = "\x01"; // what the manager was told (never a real id at first)
     double lastPollMs_ = -1e18;
     std::uint64_t lastChange_ = ~std::uint64_t {0};

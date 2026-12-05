@@ -239,6 +239,7 @@ struct Track
     bool thruBypass = false;
     bool motionRec = false;
     OutputAssign output = OutputAssign::Master; // TrackRoutingData.assignableOutCh
+    DirectOut directOut = DirectOut::Off;       // USB OUT: a direct output instead (falls back to `output`)
     Playback playback {};
     AmpEnvelope ampEnv {};
     SequencerSettings seq {};

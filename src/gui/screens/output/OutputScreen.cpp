@@ -8,11 +8,16 @@
 //     (UI-276); a mode change that invalidates the cue sets it to MASTER with a Toast (MIX-040, UID-562).
 //   - Knobs VOLUME · PAN · OUT ASSIGN | HEADPHONES · — · MASTER (UID-558). OUT ASSIGN walks the mode's list (UI-277).
 //     On a THRU track knob 5 binds THRU BYPASS (MIX-051).
+//   - Rail slot 1, OUTPUT (our addition): the selected track's destination, [INT] its OUT ASSIGN or [USB] its USB OUT
+//     (track.directOut: the external interface's channels 1–8, one or the other; ⚠ while the interface does not play
+//     them, when the track plays on its OUT ASSIGN). It opens a list: the internal outputs (OUT ASSIGN, the knob's),
+//     then the interface's pairs and channels (those it lacks disabled). The strips' badge shows USB OUT the same way.
 //   - While a step is held, columns 4–6 are disabled (UID-563).
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
+#include "gui/popups/OutputButton.h"
 #include "gui/screens/Screens.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/mixer/GainDb.h"
@@ -22,7 +27,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <span>
+#include <string>
 
 namespace gui::screens
 {
@@ -34,7 +41,8 @@ using Kind = hal::ControlEvent::Kind;
 constexpr int kTracks = core::kTracks;
 
 constexpr RectF kInfo = L::railItem(1, false, L::railNarrowW); // rail slot 2 on the narrow rail
-constexpr int kRailAssign = 2, kRailCue = 3;
+constexpr int kRailOutput = 0, kRailAssign = 2, kRailCue = 3;
+constexpr RectF kOutputButton = L::railItem(kRailOutput, false, L::railNarrowW);
 // OUT ASSIGN / HP CUE entries per ASSIGN MODE (03-ui/enumerations.md "Routing and outputs"; catalogue order).
 constexpr int kOutM6[] = {0, 2, 3, 4, 7, 8, 9, 10, 11, 12}, kOut8[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 constexpr int kCueM6[] = {0, 2, 3, 4, 7, 8, 9, 10, 11, 12}, kCue8[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
@@ -114,10 +122,26 @@ public:
     {
         if (host_ == nullptr)
             return true;
-        if (index == kRailAssign)
+        if (index == kRailOutput)
+            outputPopup();
+        else if (index == kRailAssign)
             assignModePopup();
         else if (index == kRailCue)
             cuePopup();
+        return true;
+    }
+    bool railDraw(int index, const RailItemSpec&, const RailItemState& st, DrawList& dl,
+                  const UiContext& ctx) const override
+    {
+        if (index != kRailOutput || host_ == nullptr)
+            return false;
+        const int t = host_->state().selectedTrack;
+        popups::OutputButtonModel m;
+        m.internal = internalLabel(t, railText_[2]);
+        m.usb = iv("track.directOut", t);
+        m.present = popups::usbOutputPresent(sources(), m.usb);
+        m.focused = st.focused;
+        popups::drawOutputButton(dl, ctx, kOutputButton, m);
         return true;
     }
     void railState(int index, const RailItemSpec&, RailItemState& st) const override
@@ -172,6 +196,17 @@ private:
     {
         return static_cast<int>(std::lround(trackParam(*host_, key, track)));
     }
+    const popups::InputSourcesView* sources() const noexcept
+    {
+        return host_->viewAs<popups::InputSourcesView>(popups::kInputSourcesView);
+    }
+    // Track t's OUT ASSIGN as the OUTPUT button shows it ("OUT3-4", "5", "--"; "OUT1-2" for "--" in 8CH).
+    std::string_view internalLabel(int t, std::array<char, 24>& buf) const noexcept
+    {
+        if (assignMode() == 1 && iv("track.output", t) == 0)
+            return "OUT1-2";
+        return trackLabel(*host_, "track.output", t, buf.data(), static_cast<int>(buf.size()));
+    }
     std::string_view label(std::string_view key, std::array<char, 24>& buf) const noexcept
     {
         return host_ != nullptr ? trackLabel(*host_, key, host_->state().selectedTrack, buf.data(),
@@ -213,6 +248,12 @@ private:
                                  : trackLabel(h, "track.output", t, buf.data(), static_cast<int>(buf.size()));
         if (l.substr(0, 3) == "OUT")
             l.remove_prefix(3);
+        if (const int usb = iv("track.directOut", t); usb != 0) // USB OUT instead: one or the other
+        {
+            l = popups::usbOutputShort(usb, buf.data(), buf.size());
+            m.usbOut = true;
+            m.usbAbsent = ! popups::usbOutputPresent(sources(), usb);
+        }
         m.outAssign = l.empty() ? std::string_view("--") : l;
         m.setLevel(h.feeds().track(t));
         return m;
@@ -237,6 +278,37 @@ private:
         auto m = Meter::bus("master", &host_->feeds(), &host_->state(), ctx.nowMs);
         m.faderDb = volumeDb(trackParam(*host_, level, 1, 100));
         return m;
+    }
+
+    // OUTPUT: the internal outputs (the track's OUT ASSIGN), or one of the interface's pairs and channels.
+    void outputPopup()
+    {
+        static constexpr std::string_view kUsbLabels[] = {"USB 1-2", "USB 3-4", "USB 5-6", "USB 7-8", "USB 1", "USB 2",
+                                                         "USB 3",   "USB 4",   "USB 5",   "USB 6",   "USB 7", "USB 8"};
+        if (host_->values().spec("track.directOut") == nullptr)
+            return;
+        const int t = host_->state().selectedTrack;
+        const auto* v = sources();
+        const bool running = v != nullptr && v->state == popups::InputSourcesView::State::Running;
+        groupText_ = v != nullptr && ! v->interfaceName.empty() ? "USB · " + v->interfaceName : "USB INTERFACE";
+        std::snprintf(titleText_.data(), titleText_.size(), "OUTPUT · TRACK %d", t);
+        ListRequest req;
+        req.title = titleText_.data();
+        req.grouped = true;
+        const int current = iv("track.directOut", t);
+        internalText_ = "OUT ASSIGN · " + std::string(internalLabel(t, railText_[2]));
+        req.items.push_back({internalText_, "INTERNAL", {}, 0});
+        for (int k = popups::kUsbOutputOff + 1; k <= popups::kUsbOutputMax; ++k)
+        {
+            int first = 0, last = 0;
+            popups::usbOutputChannels(k, first, last);
+            const bool has = ! running || last <= v->usbOutputs; // not running: any (it plays once it runs)
+            req.items.push_back({kUsbLabels[static_cast<std::size_t>(k - 1)], groupText_, {}, k, has});
+        }
+        req.current = current; // item k is value k
+        req.onChoose = [this, t](int, const ListItem& it)
+        { setTrackParam(*host_, "track.directOut", t, static_cast<float>(it.value)); };
+        host_->showList(std::move(req));
     }
 
     void assignModePopup()
@@ -326,7 +398,9 @@ private:
     ScreenHost* host_;
     int dragTrack_ = 0;
     mutable bool thruBound_ = false, bound_ = false;
-    mutable std::array<std::array<char, 24>, 2> railText_ {};
+    mutable std::array<std::array<char, 24>, 3> railText_ {};
+    std::array<char, 24> titleText_ {};
+    std::string groupText_, internalText_; // the OUTPUT list's (the request keeps views of them)
     mutable std::array<std::array<char, 16>, core::kTracks> outText_ {};
 };
 
@@ -335,8 +409,9 @@ std::unique_ptr<Widget> makeOutput(const ScreenSpec&, const BodyArgs& a)
     return std::make_unique<OutputBody>(a);
 }
 
-// Slots 1–2 are holes (the extension slot and the info note the body draws); ASSIGN MODE and HP CUE at the bottom.
-constexpr RailItemSpec kRail[] = {{RailItemSpec::Kind::Button, ""},
+// Slot 1 is OUTPUT (the body draws it), slot 2 a hole (the info note the body draws); ASSIGN MODE and HP CUE at the
+// bottom.
+constexpr RailItemSpec kRail[] = {{RailItemSpec::Kind::Button, "OUTPUT"},
                                   {RailItemSpec::Kind::Button, ""},
                                   {RailItemSpec::Kind::Option, "ASSIGN MODE", {}, "routing.assign"},
                                   {RailItemSpec::Kind::Option, "HP CUE", {}, "routing.headphone"}};

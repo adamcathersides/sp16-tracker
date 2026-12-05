@@ -48,7 +48,7 @@ AudioHost::AudioHost(hal::AudioSystem& system, SettingsValues& settings, deck::a
 {
     // The interface's patch: the outputs' mirror, the external inputs in use.
     io_.devices().setPatch([this](const hal::AudioDeviceInfo&, const hal::AudioFormat& f)
-                           { return audio::interfacePatch(f, used_); });
+                           { return audio::interfacePatch(f, used_, usedDirect_); });
     // The app always starts on INTERNAL: an interface opened at boot often came up silent (and PLAY did not start).
     // The user chooses it again in UTILITY › AUDIO DEVICE › AUDIO INTERFACE once the app runs.
     if (const auto saved = chosen(); ! saved.empty())
@@ -164,18 +164,24 @@ std::string AudioHost::routingText() const
     hal::AudioFormat f;
     f.inputChannels = st->inputs;
     f.outputChannels = st->outputs;
-    const auto patch = audio::interfacePatch(f, used_);
+    const auto patch = audio::interfacePatch(f, used_, usedDirect_);
     static constexpr std::string_view kPortNames[] = {"MAIN", "OUT 3-4", "OUT 5-6", "OUT 7-8", "PHONES", "FILTER"};
     static_assert(std::size(kPortNames) == engine::kPorts);
     std::string out;
     const auto add = [&](std::string part) { out += (out.empty() ? "" : " \xC2\xB7 ") + part; };
-    for (int c = 0; c + 1 < st->outputs && c + 1 < deck::audioio::kMaxLogical; c += 2) // pairs of one port
+    std::string direct;
+    for (int c = 0; c < st->outputs && c < deck::audioio::kMaxLogical; ++c)
     {
         const int l = patch.outputs[static_cast<std::size_t>(c)].logicalOutput;
-        if (l >= 0 && l % 2 == 0 && patch.outputs[static_cast<std::size_t>(c + 1)].logicalOutput == l + 1)
+        if (l >= engine::kDirectFirst) // the tracks' USB OUT channels, listed together
+            direct += (direct.empty() ? "TRACKS " : ", ") + std::to_string(c + 1);
+        else if (l >= 0 && l % 2 == 0 && c + 1 < st->outputs &&
+                 patch.outputs[static_cast<std::size_t>(c + 1)].logicalOutput == l + 1) // a port's pair
             add(std::string(kPortNames[static_cast<std::size_t>(l / 2)]) + " " + std::to_string(c + 1) + "/" +
                 std::to_string(c + 2));
     }
+    if (! direct.empty())
+        add(direct);
     // The external inputs the project uses, as ranges ("IN 1-2, 5").
     std::string in;
     for (int u = 0; u < model::input::kMaxExtInputs; ++u)
@@ -202,6 +208,15 @@ std::uint64_t AudioHost::usedInputsOf(const model::Project& p) noexcept
     return mask;
 }
 
+std::uint8_t AudioHost::usedDirectOf(const model::Project& p) noexcept
+{
+    unsigned mask = 0;
+    for (const auto& scene : p.scenes)
+        for (const auto& t : scene.tracks)
+            mask |= audio::directOutputsOf(static_cast<int>(t.directOut));
+    return static_cast<std::uint8_t>(mask);
+}
+
 void AudioHost::frame(double nowMs)
 {
     const auto change = system_.changeCount();
@@ -219,9 +234,11 @@ void AudioHost::frame(double nowMs)
     // The THRU tracks', the sampler's SOURCE (extra_) and AUDIO IN SOURCE (the input tap: AUDIO INPUT BPM, AUDIO IN).
     const auto tapSource = static_cast<int>(std::lround(settings_.get("sync.audioSource", 0)));
     const auto used = (bus_ != nullptr ? usedInputsOf(bus_->project()) : 0) | extra_ | audio::externalInputsOf(tapSource);
-    if (used != used_)
+    const auto usedDirect = bus_ != nullptr ? usedDirectOf(bus_->project()) : std::uint8_t {0};
+    if (used != used_ || usedDirect != usedDirect_)
     {
         used_ = used;
+        usedDirect_ = usedDirect;
         io_.devices().repatch();
     }
     if (change == lastChange_ && nowMs - lastPollMs_ < kPollMs)

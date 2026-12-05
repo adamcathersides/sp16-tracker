@@ -61,6 +61,25 @@ enum class OutputAssign : std::uint8_t
     Mono7,
     Mono8,
 };
+// USB OUT (our addition): the track plays on a direct output 1–8 instead of its OUT ASSIGN — the external interface's
+// channels by default (app/AudioHost patches them). The OutputAssign layout without Master (1 pair 1-2 … 4 pair 7-8,
+// 5 channel 1 … 12 channel 8, mono = (L + R) / 2).
+enum class DirectOut : std::uint8_t
+{
+    Off,
+    Pair12,
+    Pair34,
+    Pair56,
+    Pair78,
+    Ch1,
+    Ch2,
+    Ch3,
+    Ch4,
+    Ch5,
+    Ch6,
+    Ch7,
+    Ch8,
+};
 enum class AfsRouteMode : std::uint8_t { Off, Pre, Post, Master };
 
 // What a step lock locks (plan §4.1, Appendix B). One space for every track type: the importer maps the stock slot

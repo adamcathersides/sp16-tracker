@@ -56,6 +56,7 @@ struct TrackImage
     std::int8_t keyShift = 0, transpose = 0;
     std::uint8_t midiNote = 60;
     std::uint8_t outAssign = 0;
+    std::uint8_t directOut = 0; // model::DirectOut
     bool thruBypass = false;
     voice::PlaybackParams playback {};
     mod::AmpEnvParams env {};

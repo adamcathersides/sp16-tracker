@@ -76,7 +76,8 @@ namespace engine
 {
 // One device callback's buffers: logical channels only (the app maps the device's physical channels).
 //   in[c]   engine input channel c (model/InputCodes.h order), null = absent; numIn ≤ kMaxInputs
-//   out[c]  logical output channel c = OutPort c / 2, side c % 2 (Topology.h order), null = not present
+//   out[c]  logical output channel c = OutPort c / 2, side c % 2 (Topology.h order), then the direct outputs from
+//           kDirectFirst; null = not present
 struct AudioIO
 {
     const float* const* in = nullptr;
@@ -167,7 +168,7 @@ class Engine
 public:
     static constexpr int kMaxPeriod = 4096;
     static constexpr int kInputs = model::input::kMaxInputs;
-    static constexpr int kOutputs = 2 * kPorts;
+    static constexpr int kOutputs = kOutputChannels;
     using DrainHook = void (*)(void* user, Engine&) noexcept;
 
     Engine();
@@ -355,7 +356,7 @@ private:
     afs::AnalogFilterSlot afs_;
     std::array<afs::AfsConfig, kScenes> afsScenes_ {};
     bool filterSendPort_ = false; // this period's device has the FilterSend output
-    std::uint8_t presentPorts_ = 0; // the OutPorts this period plays (bit p), applied to the router when it changes
+    AudioTopology present_ {0, 0}; // what this period plays (ports, direct outputs), applied when it changes
     mix::TrackSlots slots_;
     mix::OutputRouterStage outputs_;
     taps::SamplingStage sampling_;
