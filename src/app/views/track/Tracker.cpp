@@ -5,6 +5,9 @@
 
 #include "app/EngineHost.h"
 #include "app/SampleHost.h"
+#include "app/SettingsValues.h"
+#include "edit/CommandBus.h"
+#include "engine/seq/TrackerPlayer.h"
 #include "domain/TrackerEdits.h"
 #include "engine/notes/NoteRouter.h"
 #include "gui/screens/tracker/PhraseView.h"
@@ -71,6 +74,40 @@ struct TrackerPart
     Shared& sh;
     gui::screens::TrackerView view;
     gui::screens::PhraseView phraseView;
+    // Fork, tracker-first: the song the engine plays (tracker mode), sent when the project changed.
+    std::uint64_t songGeneration = ~std::uint64_t {0};
+    bool songInstalled = false;
+    int songPattern = -1;
+    void syncSong()
+    {
+        if (sh.ctx.engine == nullptr)
+            return;
+        const bool on = sh.ctx.settings != nullptr && sh.ctx.settings->get("tracker.mode", 0) >= 0.5f;
+        auto& bridge = sh.ctx.engine->bridge();
+        if (! on)
+        {
+            if (songInstalled && bridge.installRaw(engine::bridge::InstallKind::Song, 0, 0, nullptr, nullptr))
+                songInstalled = false;
+            return;
+        }
+        const auto gen = sh.bus().generation();
+        const int edited = sh.ctx.settings != nullptr ? static_cast<int>(sh.ctx.settings->get("tracker.pattern", 0)) : 0;
+        if (songInstalled && gen == songGeneration && edited == songPattern)
+            return;
+        model::TrackerSong song = sh.project().song;
+        if (song.order.empty()) // no order list yet: the pattern being edited loops
+        {
+            if (static_cast<int>(song.patterns.size()) <= edited)
+                song.patterns.resize(static_cast<std::size_t>(edited + 1));
+            song.order = {edited};
+        }
+        if (bridge.install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(song)))
+        {
+            songInstalled = true;
+            songGeneration = gen;
+            songPattern = edited;
+        }
+    }
     int focusInstrument = -1, focusPhrase = -1; // trk.phraseFocus
 
     const gui::screens::PhraseView* fillPhrase()
@@ -222,6 +259,7 @@ void registerTracker(UiRouter& r, Shared& sh)
     auto part = std::make_shared<TrackerPart>(sh);
     r.addView("tracker", [part] { return static_cast<const void*>(part->fill()); });
     r.addView("tracker.phrase", [part] { return static_cast<const void*>(part->fillPhrase()); });
+    r.addFrame([part](double) { part->syncSong(); }); // fork, tracker-first: tracker mode's song to the engine
     // ---- phrases (fork, DESIGN.md §6a) ----
     // trk.phraseFocus: a = instrument, b = phrase (−1 = its playing one): what "tracker.phrase" shows.
     r.addCommand("trk.phraseFocus", [part](const gui::UiCommand& c) {

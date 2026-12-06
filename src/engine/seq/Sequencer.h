@@ -44,6 +44,7 @@
 #include "engine/notes/NoteRouter.h"
 #include "engine/seq/PatternData.h"
 #include "engine/seq/PhrasePlayer.h"
+#include "engine/seq/TrackerPlayer.h"
 #include "engine/seq/Quantize.h"
 
 #include <array>
@@ -91,6 +92,19 @@ public:
         return instrument >= 0 && instrument < kPhraseInstruments ? phrases_[static_cast<std::size_t>(instrument)] : nullptr;
     }
     PhrasePlayer& phrasePlayer() noexcept { return phrasePlayer_; }
+    // Fork, tracker-first: with a song installed the sequencer plays it (TrackerPlayer) instead of the patterns'
+    // steps (tracker mode); null = the step sequencer again.
+    void installSong(const SongImage* song) noexcept
+    {
+        if (song != nullptr && tracker_.image() == nullptr)
+        {
+            phrasePlayer_.stopAll();
+            trackerStart_ = true; // entering tracker mode: the song starts from row 0 at the next playing block
+        }
+        tracker_.install(song);
+    }
+    bool trackerMode() const noexcept { return tracker_.image() != nullptr; }
+    int trackerRow() const noexcept { return trackerRow_; } // the playing song row, −1 = none
 
     void install(int scene, int pattern, const PatternData* p) noexcept
     {
@@ -153,6 +167,9 @@ private:
     bool startPhrase(const notes::NoteEvent& e, double at) noexcept;
     std::array<const PhraseImage*, kPhraseInstruments> phrases_ {};
     PhrasePlayer phrasePlayer_ {};
+    TrackerPlayer tracker_ {};
+    bool trackerStart_ = true;
+    int trackerRow_ = -1;
 
     static constexpr int kSceneMask = kScenes - 1, kPatternMask = core::kPatterns - 1, kTrackMask = kTracks - 1;
 

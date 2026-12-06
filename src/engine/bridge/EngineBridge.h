@@ -135,6 +135,7 @@ private:
     bool hasPendingNote_ = false;
     std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
     std::array<Held, seq::kPhraseInstruments> phrases_ {}; // fork (tracker)
+    Held song_ {}; // fork (tracker-first)
     std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};

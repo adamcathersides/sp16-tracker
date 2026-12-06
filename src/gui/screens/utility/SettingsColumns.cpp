@@ -236,6 +236,8 @@ constexpr Setting kSettings[] = {
     integer("tracker.editStep", "TRACKER EDIT STEP", 0, 16, 1),
     integer("tracker.follow", "TRACKER FOLLOW", 0, 1, 1),
     integer("tracker.currentInstrument", "TRACKER INSTRUMENT", -1, 127, -1),
+    integer("tracker.mode", "TRACKER MODE", 0, 1, 0), // fork, tracker-first: 1 = the engine plays the tracker song
+    integer("tracker.pattern", "TRACKER PATTERN", 0, 255, 0), // the song pattern the PATTERN screen edits
     choice("scene.switchMode", "SWITCH MODE", lSwitchMode, 0),
     choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),
     choice("ribbon.applyTo", "STRIP ACTS ON", lApplyTo, 0),

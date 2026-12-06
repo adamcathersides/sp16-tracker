@@ -73,3 +73,7 @@
   pitch (semitones = note − 60), INSTRUMENT lock on any track, volume → velocity, delay; OFF → AllOff, CUT → Choke;
   phrases started from instruments; loops) + seq/SongBuilder.cpp (model::TrackerSong → SongImage). Tests [trkplay] 4
   cases pass; lints ok. Not yet wired into the engine (mode switch) — next.
+- M1.3 wiring: Sequencer plays the installed SongImage instead of the patterns' steps (tracker mode; null = step
+  sequencer), InstallKind::Song with retire, trackerRow(); app: setting `tracker.mode` (0/1) + `tracker.pattern`,
+  a frame hook sends the song to the engine when the project changed (an empty order list loops the edited pattern).
+  Tests: engine [seq],[trkplay] 34 cases (new tracker-mode case), app 7 pass; lints ok. No screen for it yet (M1.4).

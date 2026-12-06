@@ -349,6 +349,11 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             }
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
+        case InstallKind::Song: // fork (tracker-first)
+            if (! swapHeld(song_, m))
+                return false;
+            e.sequencer().installSong(static_cast<const seq::SongImage*>(m.object));
+            return true;
         case InstallKind::Phrase: // fork (tracker)
         {
             if (i < 0 || i >= seq::kPhraseInstruments)

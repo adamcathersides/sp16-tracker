@@ -245,6 +245,9 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     if (! playing_)
     {
         phrasePlayer_.stopAll(); // fork (tracker): no phrase outlives the transport
+        tracker_.stop();
+        trackerStart_ = true;
+        trackerRow_ = -1;
         flushOffs(router, 0, true); // stop / pause: every note the sequencer started ends now
         if (! ctx.playing && ! preCount_)
             clearSuppress(); // stop ends the pass (the count-in keeps a hit recorded onto step 1)
@@ -263,6 +266,19 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
 
     if (preCount_)
         return; // the transport plays the count-in, no pattern (SEQ-044)
+
+    if (trackerMode()) // fork, tracker-first: the song instead of the patterns' steps
+    {
+        if (trackerStart_ || ctx.startedThisBlock)
+        {
+            tracker_.setPhraseTable(phrases_.data(), kPhraseInstruments);
+            tracker_.start(p0);
+            trackerStart_ = false;
+        }
+        tracker_.collect(p0, p1, ppf_, router);
+        trackerRow_ = tracker_.rowAt(p0);
+        return;
+    }
 
     const auto& b = timing.boundary;
     if (b.has && hadPrev && b.ppq > p0 && b.ppq < p1)
