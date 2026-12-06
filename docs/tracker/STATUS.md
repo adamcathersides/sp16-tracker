@@ -1,0 +1,43 @@
+# freesp16 tracker — status
+
+## B0 — build baseline: DONE (2026-12-06 00:35)
+- Work tree: ~/git/sp16-tracker, local branch `tracker` from upstream dbcbceb (no GitHub fork yet — needs approval).
+- Tools: cmake 4.5.1 + ninja in venv ~/src/.fs16-tools (PATH it in). libasound2-dev installed (apt).
+- Memory: session limit ~3.8 GB → build sanitizer presets with `-j2` (-j8 was OOM-killed).
+- headless: build OK, ctest 1828/1828 passed (18 skipped: need 3rd-party plugins / USB / fx memory budget). Log: build-b0.log
+- linux-gcc (desktop, ASan): build OK, ctest 1830/1830 passed (18 skipped). Log: build-desktop.log
+- smoke-boot: app runs, 440 Hz tone rendered (439.8 Hz, -18 dBFS, 0 xruns). With default ASan it exits 1 on a
+  ~92 KB leak inside the system's pipewire-jack libjack.so (dlopen'd by deck's JACK probe) — environmental, not
+  freesp16 code. Run smoke with `ASAN_OPTIONS=detect_leaks=0` → exit 0. Logs: smoke.log, smoke-noleak.log
+- Not yet done: unit (armel/Docker) build, emu-smoke.
+
+## B1 — tracker screen over existing model: FIRST CUT COMMITTED (2026-12-06, local commit d26e1b15)
+- New: src/domain/TrackerEdits.{h,cpp}, src/app/views/track/Tracker.cpp, src/gui/screens/tracker/{TrackerScreen.cpp,TrackerView.h};
+  wiring in Screens.{h,cpp}, TrackArea.cpp, TrackShared.h, SurfaceHost.cpp (captures pads/steps/bars), CMakeLists.
+- Entry: SEQUENCE screen, SHIFT + SELECT push.
+- Tests: tests/unit/domain/test_tracker_edits.cpp (6 cases, 62 assertions, pass);
+  tests/snapshot/test_tracker.cpp (3 cases, pass; writes artifacts/tracker-<view>.ppm). Lint: all three CI lints ok.
+- Screenshots: shots/tracker-*.png (rendered by the snapshot harness with demo data).
+- Full-suite regression run: build-b1.log (in progress at time of writing).
+- Known gaps in B1: no audition when entering notes from pads (pads are captured); density/octave/step not saved;
+  not yet tried interactively in the desktop window or on the unit; no copy/paste/block ops; no hex/dec row toggle.
+- 01:22 aa233108: TRACKER button on SEQUENCE (user couldn't reach it via SHIFT+Enter on desktop; cause not reproduced).
+- 01:32 8966e1f4: knobs ROW · TRACK · NOTE | VEL · OCT·STEP (SHIFT: edit step) · VIEW; SHIFT+SELECT turn = track
+  (user feedback: desktop arrows changed the note). SP-16 binary rebuilt 01:33: deliverables/unit-armel/freesp16.
+- Toolchain image sp16-toolchain:v2-gcc13 built locally; deck checkout at ~/git/deck (8d3297f).
+- 01:56 422ff72f: pads audition the note they enter (trk.audition → EngineBridge::postNote as a MIDI-style LiveNote,
+  key 60 = no transpose); VIEW/OCTAVE/EDIT STEP persisted as settings tracker.view/.octave/.editStep.
+  Tests: snapshot [tracker] 9 cases/51 assertions; app [tracker] 3 cases/43 assertions; lints ok.
+  Desktop deliverable 01:56; SP-16 deliverable 01:58 (contains the new strings; glibc/ABI check ok).
+  Not verified by ear: audition goes through the same engine path as MIDI-in notes but untested with audio.
+- 08:0x b3beb6ba: Renoise-style EDIT (REC) / FOLLOW (SHIFT+REC, setting tracker.follow); playhead separate from cursor
+  with FOLLOW off; live record at playing row (nearest row); BLOCK mark/copy/cut/paste/clear (SHIFT+BAR1-4, Ctrl+C/V,
+  Delete). Tests: snapshot [tracker] 13/72, domain 7/82, app 4/67; lints ok. Frame: shots/tracker-edit.png.
+  Desktop deliverable 07:48 (includes all src changes); SP-16 deliverable rebuilt after commit.
+  Gaps: live record quantises to nearest row (no micro-offset yet); no "insert/backspace pull-up"; REC lamp not driven.
+- 13:15 555f8c19 (B1.5): live record keeps micro timing (trk.noteAt → cell offset ±23/24); insert/delete row
+  (SHIFT+STEP 15/16, trk.insertRow/deleteRow, locks move); REC lamp = EDIT (ShellPort::screenRecLamp, UiState.screenRec).
+  Tests: snapshot [tracker] 14/81, domain 9/105, app 5/75, surface 32/671; lints ok. Desktop 13:11, SP-16 13:21.
+- Note: the 08:2x build was suspended for ~4.5 h (machine/gateway paused) and resumed by itself at ~13:05.
+- Phrases added to DESIGN.md §6a/§6b (after B2, B3). Next: B2 instrument pool (engine sample bank per track;
+  LockSlot::Instrument appended; SampleInstrument picks the buffer per On event).
