@@ -102,6 +102,17 @@ struct SampleRef // a sample of the pool: tracks refer to it by id
     friend bool operator== (const SampleRef&, const SampleRef&) = default;
 };
 
+// Fork (tracker, DESIGN.md §3.1): an instrument of the project's pool, played by a tracker step's INSTR (00–7F).
+// B2: a sample of the pool, played whole; the instrument's own playback settings and plug-in / MIDI kinds come later.
+struct TrackerInstrument
+{
+    std::string name {};   // shown in the INSTR list ("" = the sample's name)
+    std::string sample {}; // the pool id of its sample (SampleRef::id, "" = empty slot)
+    Unknown unknown {};
+    friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
+};
+inline constexpr int kTrackerInstruments = 128; // INSTR 00–7F
+
 // Where an imported project came from (a later importer can re-import an unedited one).
 struct ProjectOrigin
 {
@@ -125,6 +136,7 @@ struct Project
     MidiSettings midi {};
     std::vector<MidiLearn> midiLearn {};
     std::vector<SampleRef> samples {};
+    std::vector<TrackerInstrument> instruments {}; // fork (tracker): ≤ kTrackerInstruments, index = INSTR
     Unknown unknown {};
     friend bool operator== (const Project&, const Project&) = default;
 

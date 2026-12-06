@@ -311,6 +311,11 @@ APP_FIELD(SampleRef, path, 2, "")
 APP_FIELD(SampleRef, name, 3, "")
 APP_MODEL_END(SampleRef)
 
+APP_MODEL_STRUCT(TrackerInstrument) // fork (tracker)
+APP_FIELD(TrackerInstrument, name,   1, "")
+APP_FIELD(TrackerInstrument, sample, 2, "")
+APP_MODEL_END(TrackerInstrument)
+
 APP_MODEL_STRUCT(ProjectOrigin)
 APP_FIELD(ProjectOrigin, format,             1, "")
 APP_FIELD(ProjectOrigin, file,               2, "")
@@ -329,6 +334,7 @@ APP_FIELD(Project, ribbon,      5, "")
 APP_FIELD(Project, midi,        6, "")
 APP_FIELD(Project, midiLearn,   7, "")
 APP_FIELD(Project, samples,     8, "")
+APP_FIELD(Project, instruments, 100, "") // fork: tags ≥ 100
 APP_MODEL_END(Project)
 
 // clang-format on
