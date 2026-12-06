@@ -101,6 +101,13 @@ bool EngineBridge::installSample(int scene, int track, const dsp::SampleBuffer* 
     return installRaw(InstallKind::Sample, scene, track, buffer, nullptr);
 }
 
+bool EngineBridge::installPoolSample(int index, const dsp::SampleBuffer* buffer) noexcept
+{
+    if (buffer != nullptr)
+        dsp::retain(buffer);
+    return installRaw(InstallKind::PoolSample, 0, index, buffer, nullptr);
+}
+
 bool EngineBridge::installPreview(const dsp::SampleBuffer* buffer) noexcept
 {
     if (buffer != nullptr)
@@ -341,6 +348,15 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
                 return true;
             }
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
+            return true;
+        case InstallKind::PoolSample: // fork (tracker)
+            if (i < 0 || i >= Engine::kPoolInstruments)
+            {
+                if (m.object != nullptr)
+                    dsp::release(static_cast<const dsp::SampleBuffer*>(m.object));
+                return true;
+            }
+            e.setPoolSample(i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
         case InstallKind::Preview:
         {

@@ -372,4 +372,10 @@ APP_PARAM(TrackDirectOut, APP_ON(Track, Track, directOut, directOut),
     .key = "track.directOut", .label = "USB OUT", .shortLabel = "USB OUT", .group = "ROUTING", .type = ParamType::Enum,
     .minValue = 0, .maxValue = 12, .enumLabels = kDirectOutLabels, .scope = ParamScope::Track)
 
+// ---- fork (tracker): the INSTR column (DESIGN.md §3.1): a step's instrument from the project's pool
+APP_PARAM(TrackerInstrument, APP_ON(Track, Track, trackerInstrument, trackerInstrument),
+    .key = "tracker.instrument", .label = "INSTRUMENT", .shortLabel = "INSTR", .group = "TRACKER",
+    .type = ParamType::Integer, .minValue = -1, .maxValue = 127, .defaultValue = -1, .specialValue = -1, .specialLabel = "--",
+    .flags = kLockable, .scope = ParamScope::Track, .lockSlot = model::LockSlot::Instrument)
+
 // clang-format on

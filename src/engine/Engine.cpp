@@ -22,10 +22,18 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
     outBlock_ = std::make_unique<std::array<Block, kOutputs>>(); // rt-ok: constructor
     midi_.attach(this);
+    for (int t = 0; t < kTracks; ++t) // fork (tracker): every SAMPLE track reads the instrument pool
+        sources_.sample(t).setPool(pool_.data(), kPoolInstruments);
 }
 
 Engine::~Engine()
 {
+    for (auto*& b : pool_)
+    {
+        if (b != nullptr)
+            dsp::release(b);
+        b = nullptr;
+    }
     for (auto& sc : samples_)
         for (auto*& b : sc)
         {
@@ -182,6 +190,17 @@ void Engine::setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept
     if (s == currentScene())
         sources_.sample(t).setSample(buffer); // the voice retains its own reference
     if (old != nullptr)
+        dsp::release(old);
+}
+
+void Engine::setPoolSample(int index, const voice::SampleBuffer* buffer) noexcept
+{
+    if (index < 0 || index >= kPoolInstruments)
+        return;
+    auto& slot = pool_[static_cast<std::size_t>(index)];
+    const voice::SampleBuffer* old = slot;
+    slot = buffer;
+    if (old != nullptr) // a note already started on it holds its own reference (its head)
         dsp::release(old);
 }
 

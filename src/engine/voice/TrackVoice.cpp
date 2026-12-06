@@ -34,6 +34,8 @@ TrackVoice::~TrackVoice()
     endHead(cut_);
     if (sample_ != nullptr)
         dsp::release(sample_);
+    if (deferredHold_ != nullptr)
+        dsp::release(deferredHold_);
 }
 
 void TrackVoice::prepare(double sampleRate, int maxBlock)
@@ -64,9 +66,10 @@ void TrackVoice::setSample(const SampleBuffer* buffer) noexcept
     sample_ = buffer;
 }
 
-void TrackVoice::start(const PlaybackParams& params, float modCents, int frame, float tailGain) noexcept
+void TrackVoice::start(const PlaybackParams& params, float modCents, int frame, float tailGain,
+                       const SampleBuffer* sample) noexcept
 {
-    queue({Event::Start, clampFrame(frame), 0, tailGain, modCents, params});
+    queue({Event::Start, clampFrame(frame), 0, tailGain, modCents, params, sample});
 }
 
 void TrackVoice::stop(int frame, float fadeMs) noexcept
@@ -138,7 +141,11 @@ float TrackVoice::totalCents() const noexcept
 
 Fixed TrackVoice::stepFor(float cents) const noexcept
 {
-    const SampleBuffer* b = main_.active ? main_.buf : sample_;
+    return stepFor(cents, main_.active ? main_.buf : sample_);
+}
+
+Fixed TrackVoice::stepFor(float cents, const SampleBuffer* b) const noexcept
+{
     const double ratio = b != nullptr && b->sampleRate > 0.0 ? b->sampleRate / engineRate_ : 1.0;
     const double rate = static_cast<double>(std::exp2(cents * (1.0f / 1200.0f))) * ratio; // once per note per block
     const Fixed s = kernels::toFixed(rate);
@@ -147,7 +154,11 @@ Fixed TrackVoice::stepFor(float cents) const noexcept
 
 Fixed TrackVoice::stepForRate(double rate) const noexcept
 {
-    const SampleBuffer* b = main_.active ? main_.buf : sample_;
+    return stepForRate(rate, main_.active ? main_.buf : sample_);
+}
+
+Fixed TrackVoice::stepForRate(double rate, const SampleBuffer* b) const noexcept
+{
     const double ratio = b != nullptr && b->sampleRate > 0.0 ? b->sampleRate / engineRate_ : 1.0;
     const Fixed s = kernels::toFixed(rate * ratio);
     return s < 1 ? 1 : s;
@@ -230,31 +241,40 @@ void TrackVoice::apply(const Event& e) noexcept
     note_ = e.params;
     mod_[static_cast<std::size_t>(ModSource::Note)] = e.modCents;
     ended_ = false;
-    if (bypass_ || e.params.bypass || sample_ == nullptr)
+    const SampleBuffer* src = e.sample != nullptr ? e.sample : sample_; // fork: a step's pool instrument
+    if (bypass_ || e.params.bypass || src == nullptr)
         return;
     appliedCents_ = totalCents();
-    Fixed step = stepFor(appliedCents_); // main_ is idle here: the step of the track's buffer
+    Fixed step = stepFor(appliedCents_, src); // main_ is idle here: the step of the note's buffer
     playMode_ = note_.stretch;
     deferred_ = false;
     if (playMode_ == StretchMode::MasterTempo)
     {
-        switch (stretch_.begin(stretch_.plan(StretchMode::MasterTempo, appliedCents_, sample_)))
+        switch (stretch_.begin(stretch_.plan(StretchMode::MasterTempo, appliedCents_, src)))
         {
-            case stretch::VoiceStretch::Start::Stretched: step = stepForRate(1.0); break;
+            case stretch::VoiceStretch::Start::Stretched: step = stepForRate(1.0, src); break;
             case stretch::VoiceStretch::Start::Deferred: // the priming budget is spent: frame 0 of the next block
                 deferred_ = true;
                 deferredEvent_ = e;
                 deferredEvent_.frame = 0;
+                if (e.sample != deferredHold_) // fork: the note's own buffer outlives the wait (released later, RT-safe)
+                {
+                    if (e.sample != nullptr)
+                        dsp::retain(e.sample);
+                    if (deferredHold_ != nullptr)
+                        dsp::release(deferredHold_);
+                    deferredHold_ = e.sample;
+                }
                 return;
             case stretch::VoiceStretch::Start::Resample: playMode_ = StretchMode::Resample; break;
         }
     }
     if (playMode_ == StretchMode::Resample)
     {
-        appliedRate_ = stretch_.plan(StretchMode::Resample, appliedCents_, sample_).rate;
-        step = stepForRate(appliedRate_);
+        appliedRate_ = stretch_.plan(StretchMode::Resample, appliedCents_, src).rate;
+        step = stepForRate(appliedRate_, src);
     }
-    beginHead(main_, sample_, note_.region, step, quality_);
+    beginHead(main_, src, note_.region, step, quality_);
 }
 
 void TrackVoice::renderRange(float* const dst[2], float* const tail[2], int from, int to) noexcept

@@ -80,6 +80,8 @@ public:
     bool installRaw(InstallKind kind, int scene, int index, const void* object, void (*destroy)(const void*) noexcept) noexcept;
     // A sample for (scene, track): retained here, adopted by the engine (null = clear the slot).
     bool installSample(int scene, int track, const dsp::SampleBuffer* buffer) noexcept;
+    // Fork (tracker): pool instrument `index`'s buffer (null = none); the engine adopts a reference, as installSample.
+    bool installPoolSample(int index, const dsp::SampleBuffer* buffer) noexcept;
     // The BROWSE preview (LIB-011): plays `buffer` once from its start (retained here; null = fade out and stop).
     bool installPreview(const dsp::SampleBuffer* buffer) noexcept;
     // Frees what the engine retired ≥ 2 blocks ago (and services the FX instances, D7). Returns the number freed.

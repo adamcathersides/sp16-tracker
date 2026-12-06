@@ -191,6 +191,7 @@ APP_FIELD(Track, midi,       25, "")
 APP_FIELD(Track, plugin,     26, "")
 APP_FIELD(Track, motion,     27, "")
 APP_FIELD(Track, directOut,  28, "track.directOut")
+APP_FIELD(Track, trackerInstrument, 100, "tracker.instrument") // fork: tags ≥ 100
 APP_MODEL_END(Track)
 
 APP_MODEL_STRUCT(StepCell)

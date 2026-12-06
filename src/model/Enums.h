@@ -139,6 +139,7 @@ enum class LockSlot : std::uint8_t
     Cc2P4,
     Cc2P5,
     Cc2P6,
+    Instrument, // fork (tracker): the step's instrument from the project's pool, kept last (stock: none)
     Count_
 };
 inline constexpr int kLockSlotCount = static_cast<int>(LockSlot::Count_);

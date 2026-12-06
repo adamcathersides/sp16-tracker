@@ -157,6 +157,7 @@ enum class InstallKind : std::uint8_t
     Instrument,  // sources::InstrumentSource of (scene, index = track): a PLUGIN track's instrument (plan §10.2)
     Preview,     // voice::SampleBuffer for the BROWSE preview voice (LIB-011): a retained reference, null = stop
     FxPlugin,    // fxbank::FxPlugin of (scene, index = FX slot): a PLUGIN slot's hosted effect (plan §10.2)
+    PoolSample,  // fork (tracker): voice::SampleBuffer of (index = pool instrument): a retained reference the engine adopts
 };
 
 struct InstallMsg

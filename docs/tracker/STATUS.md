@@ -41,3 +41,13 @@
 - Note: the 08:2x build was suspended for ~4.5 h (machine/gateway paused) and resumed by itself at ~13:05.
 - Phrases added to DESIGN.md §6a/§6b (after B2, B3). Next: B2 instrument pool (engine sample bank per track;
   LockSlot::Instrument appended; SampleInstrument picks the buffer per On event).
+
+## B2 — instrument pool (in progress)
+- 14:0x engine groundwork (this commit): `LockSlot::Instrument` (appended, last), track default param
+  `tracker.instrument` (Track.trackerInstrument, tag 100, −1 = the track's own sound), engine instrument pool
+  (128 buffers, `EngineBridge::installPoolSample`, `InstallKind::PoolSample`), SampleInstrument plays a step's pool
+  buffer (whole sample, no slice/loop/stretch; track envelope, pitch, FX), TrackVoice::start takes a per-note buffer.
+  Tests: engine 400 cases pass (+2 voice.pool tests), params 14, model 13 (Track field count 28 → 29), edit 15,
+  services 141 (stock import/export unaffected); lints ok.
+- Not yet: Project instrument list + loading pool samples (app/SampleHost), INSTR column in the tracker, instrument
+  screen, the track default param reaching the engine (B2 uses the lock written with each note).

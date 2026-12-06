@@ -1,6 +1,7 @@
 #include "engine/sources/SampleInstrument.h"
 
 #include "dsp/BlockOps.h"
+#include "model/Enums.h"
 
 #include <cstring>
 
@@ -103,8 +104,21 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
         {
             voice::PlaybackParams params = locks_.resolve(base_, mask, values, change);
             basePitch_ = params.pitchCents;
-            const int slice = resolveSlice(e, mask, values, change);
-            if (! applySlice(params, slice))
+            // Fork (tracker): the step's pool instrument plays its whole buffer (no slice, no loop, no stretch).
+            const voice::SampleBuffer* own = nullptr;
+            constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+            if (pool_ != nullptr && values != nullptr && ((mask >> kInstr) & 1u) != 0)
+            {
+                const int i = static_cast<int>(values[kInstr] + 0.5f);
+                own = i >= 0 && i < poolSize_ ? pool_[i] : nullptr;
+            }
+            const int slice = own != nullptr ? -1 : resolveSlice(e, mask, values, change);
+            if (own != nullptr)
+            {
+                params.region = voice::Region {};
+                params.stretch = voice::StretchMode::Off;
+            }
+            else if (! applySlice(params, slice))
                 return; // the slice does not exist on this grid: no note
             bank_->trigger(e, e.gate);
             if (numStarts_ == kMaxStarts)
@@ -114,6 +128,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             s.cents = static_cast<float>(e.semitones) * voice::kPitchCentsPerUnit;
             s.params = params;
             s.slice = static_cast<std::int8_t>(slice);
+            s.sample = own;
             return;
         }
         case NoteKind::Half: // SEQ-011: the envelope restarts on the sounding voice, the sample continues
@@ -200,7 +215,7 @@ bool SampleInstrument::render(float* l, float* r) noexcept
         for (int i = 0; i < numStarts_; ++i)
         {
             const Start& s = starts_[static_cast<std::size_t>(i)];
-            voice_.start(s.params, s.cents, s.frame, s.frame > 0 ? gain_[s.frame - 1] : before);
+            voice_.start(s.params, s.cents, s.frame, s.frame > 0 ? gain_[s.frame - 1] : before, s.sample);
             noteSlice_ = s.slice; // later knob changes keep the sounding slice's region
         }
         numStarts_ = 0;

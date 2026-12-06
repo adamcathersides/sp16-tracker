@@ -64,7 +64,10 @@ public:
     void setSample(const SampleBuffer*) noexcept; // retains the new buffer, releases the old one
     // FULL trigger at `frame` (0–63): the sounding voice moves to the tail with gain `tailGain` and fades out over
     // 2 ms; the main voice restarts at region.start (or the region end when reversed).
-    void start(const PlaybackParams&, float modCents, int frame, float tailGain) noexcept;
+    // `sample`: the note's own buffer (fork: a tracker step's pool instrument), null = the track's (setSample). The
+    // caller keeps it alive until the block ends; the head takes its own reference when the note starts.
+    void start(const PlaybackParams&, float modCents, int frame, float tailGain,
+               const SampleBuffer* sample = nullptr) noexcept;
     void stop(int frame, float fadeMs = kFadeMs) noexcept; // choke, hard stop, mode change
     void stopPlayback(bool loopsOnly) noexcept;            // block start, before new triggers
     void setModCents(int source, float cents) noexcept;   // ModSource index
@@ -112,6 +115,7 @@ private:
         int fadeFrames;
         float tailGain, modCents;
         PlaybackParams params;
+        const SampleBuffer* sample = nullptr; // the note's buffer, null = sample_
     };
 
     void queue(const Event& e) noexcept;
@@ -119,7 +123,9 @@ private:
     void handOffToTail(float gainScale) noexcept;
     void renderRange(float* const dst[2], float* const tail[2], int from, int to) noexcept;
     Fixed stepFor(float noteCents) const noexcept;
+    Fixed stepFor(float noteCents, const SampleBuffer* b) const noexcept;
     Fixed stepForRate(double rate) const noexcept; // rate × bufferRate / engineRate
+    Fixed stepForRate(double rate, const SampleBuffer* b) const noexcept;
     void updateRate() noexcept;                    // block start: the main note's step / stretcher ratios
     float totalCents() const noexcept;
 
@@ -142,6 +148,7 @@ private:
     double appliedRate_ = 0.0;                 // RESAMPLE: the rate of main_.step
     bool deferred_ = false;                    // a MASTER TEMPO start waits for the next block's priming budget
     Event deferredEvent_ {};
+    const SampleBuffer* deferredHold_ = nullptr; // fork: a reference keeping a deferred note's own buffer alive
 
     alignas(16) float scratchA_[2][kBlockFrames] {};
     alignas(16) float scratchB_[2][kBlockFrames] {};

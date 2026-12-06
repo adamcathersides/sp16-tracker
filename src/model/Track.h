@@ -252,6 +252,7 @@ struct Track
     MidiTrack midi {};
     PluginInstrument plugin {};
     std::vector<MotionLane> motion {};
+    int trackerInstrument = -1; // fork (tracker): the pool instrument a step plays without its own INSTR, −1 = the track's own sound
     Unknown unknown {};
     friend bool operator== (const Track&, const Track&) = default;
 };

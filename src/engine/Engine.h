@@ -234,6 +234,13 @@ public:
     // setSample adopts one reference of `buffer` (the poster retained it) and releases the one it held (RT-safe: the
     // pool frees at refs 0, never the audio thread); the engine's destructor releases what is left.
     void setSample(int s, int t, const voice::SampleBuffer* buffer) noexcept;
+    // Fork (tracker): the instrument pool's buffers (EngineBridge::installPoolSample), read by every SAMPLE track.
+    static constexpr int kPoolInstruments = 128;
+    void setPoolSample(int index, const voice::SampleBuffer* buffer) noexcept; // adopts the reference
+    const voice::SampleBuffer* poolSample(int index) const noexcept
+    {
+        return index >= 0 && index < kPoolInstruments ? pool_[static_cast<std::size_t>(index)] : nullptr;
+    }
     void setPlayback(int s, int t, const voice::PlaybackParams& p) noexcept;
     void setPlaybackField(int s, int t, voice::PlaybackField f, float value) noexcept;
     void setEnvelope(int s, int t, const mod::AmpEnvParams& p) noexcept;
@@ -373,6 +380,7 @@ private:
     voice::PlaybackParamBlock playback_;
     std::array<std::array<mod::AmpEnvParams, kTracks>, kScenes> env_ {};
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
+    std::array<const voice::SampleBuffer*, kPoolInstruments> pool_ {}; // fork (tracker): the instrument pool
     std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
     std::array<std::array<sources::InstrumentSource*, kTracks>, kScenes> instruments_ {};
     std::array<std::array<fxbank::FxPlugin*, fxbank::kFxSlots>, kScenes> fxPlugins_{};
