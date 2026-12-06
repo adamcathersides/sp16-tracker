@@ -56,3 +56,11 @@
   column, SHIFT+TRK·INS knob = current instrument, SHIFT+STEP 14 = capture the track's sample). Tests: domain 11,
   app 6, snapshot 15 tracker cases pass; lints ok. Desktop 18:23, SP-16 18:25 (glibc/ABI ok).
 - Not verified: hearing a pool instrument in the running app (no automated audio test of the full path yet).
+
+## Phrases (first playable cut, 2026-12-06 20:05)
+- 0e916d93 model, 35d88225 PhrasePlayer, 3728dc02 engine wiring, 50d788aa domain/app + engine install,
+  164778c3 PHRASE screen (SHIFT+STEP 13 from TRACKER). Tests: engine 409 cases (7 phrase), domain 12, app 7,
+  snapshot 18 (tracker + phrase) pass; lints ok. Desktop 20:02, SP-16 20:05.
+- Known gaps: pad audition in PHRASE plays the selected track's own sample, untransposed by BASE (not the instrument /
+  not the phrase); no Zxx / keymap / offset tracking; no "create phrase from block"; no INSTRUMENT list page;
+  phrase playback not yet heard in the running app (engine path tested, not by ear).
