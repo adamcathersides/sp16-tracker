@@ -1,0 +1,108 @@
+// Fork (freesp16-tracker): the TRACKER's view and commands through app::UiRouter (app/views/track/Tracker.cpp): the
+// "tracker" view follows the model (notes, velocities, locks, track kinds, the pattern's length), trk.note /
+// trk.velocity / trk.clear edit it through the CommandBus (undoable), trk.audition needs an engine.
+#include "app/UiRouter.h"
+#include "app/views/Areas.h"
+#include "edit/CommandBus.h"
+#include "gui/screens/tracker/TrackerView.h"
+#include "model/Project.h"
+
+#include <catch_amalgamated.hpp>
+
+#include <string_view>
+
+namespace
+{
+struct Area
+{
+    edit::CommandBus bus;
+    app::AppContext ctx;
+    app::UiRouter router;
+    Area()
+    {
+        ctx.bus = &bus;
+        app::registerTrackArea(router, ctx);
+    }
+    bool cmd(std::string_view id, int a = 0, int b = 0, int c = 0) { return router.command({id, a, b, c}); }
+    const gui::screens::TrackerView& view() const
+    {
+        const auto* v = static_cast<const gui::screens::TrackerView*>(router.view("tracker"));
+        REQUIRE(v != nullptr);
+        return *v;
+    }
+    model::Project& edit() { return const_cast<model::Project&>(bus.project()); } // test set-up only
+};
+using gui::screens::TrackerCellKind;
+using gui::screens::TrackerTrackKind;
+} // namespace
+
+TEST_CASE("app tracker: the view shows the current pattern's tracks as tracker rows", "[app][tracker]")
+{
+    Area a;
+    auto& scene = a.edit().scenes[0];
+    scene.tracks[0].type = model::TrackType::Sample;
+    scene.tracks[9].type = model::TrackType::Midi;
+    auto& pat = scene.patterns[0];
+    pat.length = 32;
+    pat.trackMutes[4] = true;
+    pat.cells[0][3].trig = model::Trig::Full;
+    pat.cells[0][3].velocity = 99;
+    pat.setLock({3, 0, model::LockSlot::Pitch, 5.0, {}});
+    pat.setLock({3, 0, model::LockSlot::Pan, -10.0, {}});
+    pat.cells[9][0].trig = model::Trig::Half;
+    pat.setLock({0, 9, model::LockSlot::MidiNote, 48.0, {}});
+    pat.cells[2][1].trig = model::Trig::Param;
+
+    const auto& v = a.view();
+    CHECK(v.patternLength == 32);
+    CHECK(v.playStep == 0); // no engine: nothing plays
+    CHECK(v.tracks[0].kind == TrackerTrackKind::Sample);
+    CHECK(v.tracks[9].kind == TrackerTrackKind::Midi);
+    CHECK(v.tracks[4].muted);
+    CHECK(v.tracks[0].noteMin == 36);
+    CHECK(v.tracks[0].noteMax == 84);
+    CHECK(v.tracks[9].noteMax == 119);
+
+    const auto& c = v.cells[0][3];
+    CHECK(c.kind == TrackerCellKind::Full);
+    CHECK(c.note == 65);
+    CHECK(c.velocity == 99);
+    CHECK(c.locks == 1); // PAN; the PITCH lock is the note
+    CHECK(c.fxSlot == static_cast<std::uint8_t>(model::LockSlot::Pan));
+    CHECK(c.fxValue == -10.0f);
+
+    CHECK(v.cells[9][0].kind == TrackerCellKind::Half);
+    CHECK(v.cells[9][0].note == 48);
+    CHECK(v.cells[2][1].kind == TrackerCellKind::Param);
+    CHECK(v.cells[2][1].note == -1);
+    CHECK(v.cells[5][5].kind == TrackerCellKind::Empty);
+}
+
+TEST_CASE("app tracker: trk.note, trk.velocity and trk.clear edit the pattern and undo", "[app][tracker]")
+{
+    Area a;
+    a.edit().scenes[0].tracks[2].type = model::TrackType::Sample;
+    const auto before = a.bus.project().scenes[0].patterns[0];
+
+    REQUIRE(a.cmd("trk.note", 2, 7, 62 | 80 << 8)); // D-4, velocity 80
+    CHECK(a.view().cells[2][7].note == 62);
+    CHECK(a.view().cells[2][7].velocity == 80);
+    REQUIRE(a.cmd("trk.velocity", 2, 7, 33));
+    CHECK(a.view().cells[2][7].velocity == 33);
+    REQUIRE(a.cmd("trk.note", 2, 7, 64)); // velocity 0 in the command: kept
+    CHECK(a.view().cells[2][7].note == 64);
+    CHECK(a.view().cells[2][7].velocity == 33);
+    REQUIRE(a.cmd("trk.clear", 2, 7));
+    CHECK(a.view().cells[2][7].kind == TrackerCellKind::Empty);
+    CHECK_FALSE(a.cmd("trk.clear", 2, 7));
+
+    for (int i = 0; i < 4; ++i)
+        REQUIRE(a.bus.undo());
+    CHECK(a.bus.project().scenes[0].patterns[0] == before);
+}
+
+TEST_CASE("app tracker: trk.audition needs the engine", "[app][tracker]")
+{
+    Area a;
+    CHECK_FALSE(a.cmd("trk.audition", 0, 60, 100)); // no EngineHost in this context
+}

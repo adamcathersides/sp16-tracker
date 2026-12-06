@@ -3,7 +3,9 @@
 // domain/TrackerEdits.
 #include "app/views/track/TrackShared.h"
 
+#include "app/EngineHost.h"
 #include "domain/TrackerEdits.h"
+#include "engine/notes/NoteRouter.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
@@ -50,6 +52,8 @@ TrackerTrackKind kindOf(model::TrackType t) noexcept
     }
     return TrackerTrackKind::Sample;
 }
+
+constexpr std::uint8_t kAuditionPort = 0xEE; // the tracker's own "port" for its audition notes
 
 struct TrackerPart
 {
@@ -122,6 +126,20 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.velocity: a = track, b = row, c = velocity 1–127.
     r.addCommand("trk.velocity", [part](const gui::UiCommand& c) {
         return domain::trackerSetVelocity(part->sh.bus(), part->at(c.a), c.b, c.c);
+    });
+    // trk.audition: a = track, b = MIDI note, c = velocity 1–127 (0 = release): the note heard as a MIDI keyboard
+    // would play it on that track (key 60 = no transpose), so a pad entering a note also sounds it.
+    r.addCommand("trk.audition", [part](const gui::UiCommand& c) {
+        if (part->sh.ctx.engine == nullptr)
+            return false;
+        engine::notes::LiveNote n;
+        n.pad = -1; // not a pad: the router takes the track as given
+        n.track = static_cast<std::uint8_t>(c.a & (core::kTracks - 1));
+        n.key = static_cast<std::uint8_t>(std::clamp(c.b, 0, 127));
+        n.velocity = static_cast<std::uint8_t>(std::clamp(c.c, 0, 127));
+        n.channel = n.track;
+        n.port = kAuditionPort; // apart from the MIDI ports' held notes
+        return part->sh.ctx.engine->bridge().postNote(n);
     });
     // trk.clear: a = track, b = row: the row's trigger and locks.
     r.addCommand("trk.clear", [part](const gui::UiCommand& c) {

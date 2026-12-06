@@ -230,6 +230,10 @@ constexpr Setting kSettings[] = {
     integer("ui.scale", "UI SCALE", 100, 200, 100, &formatPercent, 25, 5),
     choice("ui.envAutoZoom", "AMP ENV AUTO ZOOM", lOffOn, 0),
     choice("ui.showDsp", "DSP USAGE", lOffOn, 0),
+    // fork (freesp16-tracker): the TRACKER screen's VIEW, OCTAVE and EDIT STEP, kept across screens and sessions
+    integer("tracker.view", "TRACKER VIEW", 0, 5, 0),
+    integer("tracker.octave", "TRACKER OCTAVE", 0, 8, 4),
+    integer("tracker.editStep", "TRACKER EDIT STEP", 0, 16, 1),
     choice("scene.switchMode", "SWITCH MODE", lSwitchMode, 0),
     choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),
     choice("ribbon.applyTo", "STRIP ACTS ON", lApplyTo, 0),

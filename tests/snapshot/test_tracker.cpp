@@ -202,3 +202,62 @@ TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SE
     CHECK(has(t, "09 MIDI"));
     CHECK(has(t, "09"));
 }
+
+TEST_CASE("snapshot.tracker: a pad writes the note and sounds it until released", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    hal::ControlEvent e;
+    e.kind = hal::ControlEvent::Kind::Press;
+    e.control = sp16::pad(5); // E of OCTAVE 4: MIDI 64
+    e.value = 100;
+    fx.shell->dispatch(e, fx.now);
+    e.kind = hal::ControlEvent::Kind::Release;
+    e.value = 0;
+    fx.shell->dispatch(e, fx.now);
+    const auto& s = fx.sent;
+    REQUIRE(s.size() >= 3);
+    CHECK(std::find(s.begin(), s.end(), "trk.note 0 0 " + std::to_string(64 | 100 << 8)) != s.end());
+    const auto on = std::find(s.begin(), s.end(), "trk.audition 0 64 100");
+    const auto off = std::find(s.begin(), s.end(), "trk.audition 0 64 0");
+    CHECK(on != s.end());
+    CHECK(off != s.end());
+    CHECK(on < off);
+}
+
+TEST_CASE("snapshot.tracker: VIEW, OCTAVE and EDIT STEP are kept in the settings", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    auto turn = [&](hal::Control c, int v) {
+        hal::ControlEvent e;
+        e.kind = hal::ControlEvent::Kind::Turn;
+        e.control = c;
+        e.value = static_cast<std::int16_t>(v);
+        fx.shell->dispatch(e, fx.now);
+    };
+    turn(sp16::Control::Knob6, 2); // VIEW: WIDE
+    turn(sp16::Control::Knob5, -1); // OCTAVE 3
+    hal::ControlEvent sh;
+    sh.kind = hal::ControlEvent::Kind::Press;
+    sh.control = sp16::Control::Shift;
+    fx.shell->dispatch(sh, fx.now);
+    turn(sp16::Control::Knob5, 3); // EDIT STEP 4
+    sh.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(sh, fx.now);
+    CHECK(fx.values.get("tracker.view", 0) == 2.0f);
+    CHECK(fx.values.get("tracker.octave", 0) == 3.0f);
+    CHECK(fx.values.get("tracker.editStep", 0) == 4.0f);
+
+    // Leave and come back: the screen starts from them.
+    REQUIRE(fx.shell->open("track.sequence"));
+    fx.settle();
+    REQUIRE(fx.shell->open("track.tracker"));
+    const auto t = texts(fx.settle());
+    CHECK(has(t, "WIDE"));
+    CHECK(has(t, "3\xC2\xB7" "4"));
+}

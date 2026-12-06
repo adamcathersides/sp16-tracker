@@ -9,7 +9,8 @@
 // Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
 // clear the cell;
 // STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
-// written at the cursor, which then moves EDIT STEP rows.
+// written at the cursor, which then moves EDIT STEP rows; the note sounds while the pad is held (trk.audition).
+// VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
@@ -55,6 +56,8 @@ constexpr float kColW[kDensities] = {0,
 constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (track16's playhead: 62 %; editing: higher)
 
 constexpr int kColNote = 0, kColVel = 1;
+// The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
+constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep";
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
@@ -90,9 +93,15 @@ class TrackerBody final : public Widget, public StripOwner
 public:
     explicit TrackerBody(const BodyArgs& a) noexcept : host_(a.host)
     {
-        if (host_ != nullptr)
-            track_ = std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1);
+        if (host_ == nullptr)
+            return;
+        track_ = std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1);
+        density_ = static_cast<Density>(std::clamp(setting(kSetView, 0), 0, kDensities - 1));
+        octave_ = std::clamp(setting(kSetOctave, 4), 0, 8);
+        editStep_ = std::clamp(setting(kSetEditStep, 1), 0, 16);
     }
+    // No release in a destructor: at quit the app's command handlers may be gone before the shell. A pad lifted after
+    // the screen closed releases nothing of ours; on a GATE track or a note track its note then rings to the next one.
 
     RectF bounds() const noexcept override { return kArea; }
 
@@ -298,7 +307,17 @@ public:
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Press)
         {
-            enterNote(octave_ * 12 + 12 + sp16::indexOf(e.control) - 1, std::clamp<int>(e.value, 1, 127));
+            const int pad = sp16::indexOf(e.control) - 1;
+            const int velocity = std::clamp<int>(e.value, 1, 127);
+            const int note = enterNote(octave_ * 12 + 12 + pad, velocity);
+            release(pad); // a press without its release (focus lost): end that note first
+            held_[static_cast<std::size_t>(pad)] = {track_, note};
+            host_->command({"trk.audition", track_, note, velocity});
+            return true;
+        }
+        if (sp16::isPad(e.control) && e.kind == Kind::Release)
+        {
+            release(sp16::indexOf(e.control) - 1);
             return true;
         }
         if (sp16::isPad(e.control))
@@ -385,15 +404,22 @@ public:
             return true;
         case kKnobOctave: // SHIFT: EDIT STEP
             if (fine)
+            {
                 editStep_ = std::clamp(editStep_ + detents, 0, 16);
+                store(kSetEditStep, editStep_);
+            }
             else
+            {
                 octave_ = std::clamp(octave_ + detents, 0, 8);
+                store(kSetOctave, octave_);
+            }
             return true;
         case kKnobTrack:
             selectTrack(std::clamp(track_ + detents, 0, core::kTracks - 1));
             return true;
         case kKnobView:
             density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
+            store(kSetView, static_cast<int>(density_));
             return true;
         case kKnobRow: // SHIFT: a beat
             moveRow(detents * (fine ? 4 : 1));
@@ -415,13 +441,33 @@ private:
         if (host_ != nullptr)
             host_->state().selectedTrack = track_ + 1; // the other screens follow (UID-502)
     }
-    void enterNote(int note, int velocity)
+    // Writes the note at the cursor and moves EDIT STEP rows; returns the note written (clamped to the track's range).
+    int enterNote(int note, int velocity)
     {
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
         note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
         lastNote_ = note;
         host_->command({"trk.note", track_, row_, note | velocity << 8});
         moveRow(editStep_);
+        return note;
+    }
+    void release(int pad)
+    {
+        auto& h = held_[static_cast<std::size_t>(pad & (core::kPads - 1))];
+        if (h.note >= 0 && host_ != nullptr)
+            host_->command({"trk.audition", h.track, h.note, 0});
+        h = {};
+    }
+    int setting(std::string_view key, int fallback) const
+    {
+        if (host_ == nullptr || host_->values().spec(key) == nullptr)
+            return fallback;
+        return static_cast<int>(std::lround(host_->values().get(key, 0)));
+    }
+    void store(std::string_view key, int value)
+    {
+        if (host_ != nullptr && host_->values().spec(key) != nullptr)
+            host_->values().set(key, 0, static_cast<float>(value));
     }
     bool touchAt(float x, float y)
     {
@@ -455,6 +501,11 @@ private:
     int track_ = 0, row_ = 0, col_ = kColNote;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;
     Density density_ = Density::Auto;
+    struct Held
+    {
+        int track = 0, note = -1; // the note a pad's press auditions, −1 = none
+    };
+    std::array<Held, core::kPads> held_ {};
     mutable int first_ = 0; // the first track shown (scrolled to keep the cursor's track in view)
     mutable std::array<std::array<char, kTextChars>, kKnobs> text_ {};
 };

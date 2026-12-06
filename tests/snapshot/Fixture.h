@@ -108,6 +108,8 @@ struct ShellFixture
     double now = 10000;
     std::vector<std::string> log;
     std::map<std::string, const void*, std::less<>> views; // demo view structs by name (the screens' fixtures)
+    // Fork: the commands the screens sent ("id a b c"); the handler still answers false (no domain), as before.
+    std::vector<std::string> sent;
 
     ShellFixture()
     {
@@ -120,6 +122,11 @@ struct ShellFixture
         cfg.values = &values;
         cfg.measure = &snapshot::measure;
         cfg.log = [this](const std::string& l) { log.push_back(l); };
+        cfg.commands = [this](const gui::UiCommand& c) {
+            sent.push_back(std::string(c.id) + " " + std::to_string(c.a) + " " + std::to_string(c.b) + " " +
+                           std::to_string(c.c));
+            return false;
+        };
         cfg.views = [this](std::string_view n) -> const void* {
             const auto it = views.find(n);
             return it == views.end() ? nullptr : it->second;
