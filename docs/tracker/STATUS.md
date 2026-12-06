@@ -51,3 +51,8 @@
   services 141 (stock import/export unaffected); lints ok.
 - Not yet: Project instrument list + loading pool samples (app/SampleHost), INSTR column in the tracker, instrument
   screen, the track default param reaching the engine (B2 uses the lock written with each note).
+- 18:0x–18:25 B2 pieces: f03009d0 model (Project.instruments), 634a3fe2 SampleHost loads instruments into the engine
+  pool, ec3e66d4 domain (trackerSetInstrument, INSTR on notes), 77a1fa5d app view/commands, 439f4ea1 screen (INS
+  column, SHIFT+TRK·INS knob = current instrument, SHIFT+STEP 14 = capture the track's sample). Tests: domain 11,
+  app 6, snapshot 15 tracker cases pass; lints ok. Desktop 18:23, SP-16 18:25 (glibc/ABI ok).
+- Not verified: hearing a pool instrument in the running app (no automated audio test of the full path yet).
