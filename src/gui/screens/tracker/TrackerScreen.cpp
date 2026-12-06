@@ -1,0 +1,474 @@
+// TRACKER (fork: freesp16-tracker DESIGN.md §5). A tracker view of the current pattern: rows down (one per step),
+// the 16 tracks across, a fixed cursor band the rows scroll through (the playing row while playing, track16 style).
+// Commands in Commands.md, data from the "tracker" view (TrackerView.h).
+//
+// Densities (track16's VIEW): AUTO picks the widest that fits all 16 tracks; FULL = NOTE VEL FX (the step's first
+// lock and how many more), WIDE = NOTE VEL +n, MEDIUM = NOTE VEL, COMPACT = NOTE, RAIN = one glyph per cell. The
+// cursor's track is always drawn FULL ("focus column") so a narrow view still edits.
+//
+// Panel: SELECT turn = row (SHIFT: a beat), SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push = clear the cell;
+// STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
+// written at the cursor, which then moves EDIT STEP rows.
+// Knobs: NOTE (± semitone at the cursor) · VEL · OCTAVE | EDIT STEP · VIEW · ROW.
+#include "gui/screens/tracker/TrackerView.h"
+
+#include "deck/boards/sp16/Controls.h"
+#include "gui/core/Layout.h"
+#include "gui/core/Owners.h"
+#include "gui/core/Touch.h"
+#include "gui/core/UiState.h"
+#include "gui/screens/Screens.h"
+#include "gui/theme/Draw.h"
+#include "gui/widgets/ParamColumn.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+
+namespace gui::screens
+{
+namespace
+{
+namespace L = layout;
+namespace tk = ::gui::tokens;
+using Kind = hal::ControlEvent::Kind;
+
+enum class Density : int { Auto, Full, Wide, Medium, Compact, Rain };
+constexpr int kDensities = 6;
+constexpr std::string_view kDensityNames[kDensities] = {"AUTO", "FULL", "WIDE", "MEDIUM", "COMPACT", "RAIN"};
+
+// Geometry (canvas lpx).
+constexpr RectF kArea {16, L::contentTop, 1248, L::contentH};
+constexpr float kHeadH = 28, kRowH = 20, kGutterW = 40;
+constexpr float kNoteW = 34, kVelW = 22, kFxW = 56, kMoreW = 24, kFieldGap = 4;
+// Column width per density (index = Density): fields + the gap after the column.
+constexpr float kColW[kDensities] = {0,
+                                     kNoteW + kFieldGap + kVelW + kFieldGap + kFxW + 10,
+                                     kNoteW + kFieldGap + kVelW + kFieldGap + kMoreW + 10,
+                                     kNoteW + kFieldGap + kVelW + 10,
+                                     kNoteW + 8,
+                                     14};
+constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (track16's playhead: 62 %; editing: higher)
+
+constexpr int kColNote = 0, kColVel = 1;
+constexpr int kKnobs = core::kKnobs;
+constexpr std::size_t kTextChars = 24; // a formatted field or caption
+constexpr int kKnobNote = 0, kKnobVel = 1, kKnobOctave = 2, kKnobEditStep = 3, kKnobView = 4, kKnobRow = 5;
+constexpr std::string_view kKnobKeys[kKnobs] = {"trk.note", "trk.velocity", "trk.octave", "trk.editStep", "trk.view", "trk.row"};
+
+constexpr std::string_view kNoteNames[12] = {"C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"};
+constexpr std::string_view kKindShort[5] = {"SMP", "THRU", "MIDI", "AS-1", "PLUG"};
+
+int formatNote(int note, char* buf, int n) noexcept
+{
+    if (note < 0)
+        return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "---");
+    const auto& name = kNoteNames[static_cast<std::size_t>(note % 12)];
+    return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "%.*s%d", static_cast<int>(name.size()),
+                         name.data(), note / 12 - 1); // MIDI 60 = C-4
+}
+
+ColumnSpec makeColumn(std::string_view label, float lo, float hi)
+{
+    ColumnSpec c;
+    c.label = label;
+    c.kind = ColumnSpec::Kind::Integer;
+    c.minValue = lo;
+    c.maxValue = hi;
+    return c;
+}
+const ColumnSpec kSpecs[kKnobs] = {makeColumn("NOTE", 0, 119),     makeColumn("VEL", 1, 127),
+                              makeColumn("OCTAVE", 0, 8),     makeColumn("EDIT STEP", 0, 16),
+                              makeColumn("VIEW", 0, kDensities - 1), makeColumn("ROW", 0, 63)};
+
+class TrackerBody final : public Widget, public StripOwner
+{
+public:
+    explicit TrackerBody(const BodyArgs& a) noexcept : host_(a.host)
+    {
+        if (host_ != nullptr)
+            track_ = std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1);
+    }
+
+    RectF bounds() const noexcept override { return kArea; }
+
+    const TrackerView& view() const
+    {
+        static const TrackerView kEmpty {};
+        const auto* v = host_ != nullptr ? host_->viewAs<TrackerView>("tracker") : nullptr;
+        return v != nullptr ? *v : kEmpty;
+    }
+
+    int rows() const { return std::clamp(view().patternLength, 1, core::kStepsPerPattern); }
+
+    // The row the band shows: the playing row while this pattern plays (follow), else the cursor.
+    int bandRow() const
+    {
+        const auto& v = view();
+        return v.playStep > 0 ? v.playStep - 1 : row_;
+    }
+
+    // Rows the area holds, and the first one shown: the band sits at kCursorBand of the area and the list scrolls
+    // under it, except at the pattern's ends, where the band moves instead (no empty rows above row 0).
+    static int visibleRows() { return static_cast<int>((kArea.h - kHeadH - 4) / kRowH); }
+    int firstRowShown(int centre) const
+    {
+        const int shown = visibleRows();
+        const int lead = static_cast<int>(static_cast<float>(shown) * kCursorBand);
+        return std::clamp(centre - lead, 0, std::max(0, rows() - shown));
+    }
+
+    Density density() const
+    {
+        if (density_ != Density::Auto)
+            return density_;
+        const float avail = kArea.w - kGutterW;
+        for (int d = 1; d < kDensities; ++d)
+            if (kColW[d] * static_cast<float>(core::kTracks - 1) + kColW[1] <= avail) // the focus column is FULL
+                return static_cast<Density>(d);
+        return Density::Rain;
+    }
+
+    void build(DrawList& dl, const UiContext& ctx) const override
+    {
+        const auto& p = ctx.palette;
+        const auto& v = view();
+        const int n = rows();
+        const Density dens = density();
+        dl.fill(kArea, p.surface1, tk::radiusM);
+
+        // Columns: the cursor's track FULL, the others at the density; scrolled so the cursor's track is shown.
+        const float avail = kArea.w - kGutterW - 8;
+        auto widthOf = [&](int t) { return t == track_ ? kColW[1] : kColW[static_cast<int>(dens)]; };
+        int first = std::clamp(first_, 0, track_);
+        for (;;) // move right until the cursor's column fits
+        {
+            float w = 0;
+            for (int t = first; t <= track_; ++t)
+                w += widthOf(t);
+            if (w <= avail || first == track_)
+                break;
+            ++first;
+        }
+        first_ = first;
+        std::array<float, core::kTracks + 1> colX {};
+        int last = first;
+        float x = kArea.x + kGutterW + 4;
+        for (int t = first; t < core::kTracks; ++t)
+        {
+            if (x + widthOf(t) - 10 > kArea.x + kArea.w)
+                break;
+            colX[static_cast<std::size_t>(t)] = x;
+            x += widthOf(t);
+            last = t + 1;
+        }
+
+        // Header: track number, kind; muted dim; the cursor's track in the accent.
+        const float headY = kArea.y + kHeadH / 2;
+        for (int t = first; t < last; ++t)
+        {
+            const auto& tv = v.tracks[static_cast<std::size_t>(t)];
+            const float cx = colX[static_cast<std::size_t>(t)];
+            char head[kTextChars];
+            if (dens == Density::Rain && t != track_)
+                std::snprintf(head, sizeof head, "%d", (t + 1) % 10);
+            else if (dens == Density::Compact && t != track_)
+                std::snprintf(head, sizeof head, "%02d", t + 1);
+            else
+                std::snprintf(head, sizeof head, "%02d %.*s", t + 1,
+                              static_cast<int>(kKindShort[static_cast<int>(tv.kind)].size()),
+                              kKindShort[static_cast<int>(tv.kind)].data());
+            const std::uint32_t c = t == track_ ? p.accent : tv.muted ? p.text3 : p.text2;
+            dl.text(cx, headY, Align::Left, TextStyleId::Caption, c, head);
+        }
+        dl.fill({kArea.x + 4, kArea.y + kHeadH - 1, kArea.w - 8, 1}, p.border);
+
+        // Rows: the band at kCursorBand of the rows area; rows above and below scroll past it.
+        const float top = kArea.y + kHeadH;
+        const int centre = bandRow();
+        const int firstRow = firstRowShown(centre);
+        const bool playing = v.playStep > 0;
+        const float bandY = top + static_cast<float>(centre - firstRow) * kRowH;
+        dl.fill({kArea.x + 4, bandY, kArea.w - 8, kRowH}, playing ? theme::withOpacity(p.playhead, 0.25f) : p.surface2,
+                tk::radiusXs);
+        for (int r = firstRow; r < std::min(n, firstRow + visibleRows()); ++r)
+        {
+            const int k = r - centre;
+            const float y = top + static_cast<float>(r - firstRow) * kRowH, yc = y + kRowH / 2;
+            char num[kTextChars];
+            std::snprintf(num, sizeof num, "%02d", r);
+            const bool beat = r % 4 == 0;
+            dl.text(kArea.x + 10, yc, Align::Left, TextStyleId::Caption, beat ? p.text1 : p.text3, num);
+            if (r % 16 == 0 && k != 0)
+                dl.fill({kArea.x + kGutterW, y, kArea.w - kGutterW - 4, 1}, p.border);
+            for (int t = first; t < last; ++t)
+                drawCell(dl, ctx, v, t, r, colX[static_cast<std::size_t>(t)], yc, t == track_ ? Density::Full : dens,
+                         ! playing && k == 0 && t == track_);
+        }
+    }
+
+    void drawCell(DrawList& dl, const UiContext& ctx, const TrackerView& v, int t, int r, float x, float yc, Density d,
+                  bool cursor) const
+    {
+        const auto& p = ctx.palette;
+        const auto& tv = v.tracks[static_cast<std::size_t>(t)];
+        const auto& c = v.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(r)];
+        const bool past = tv.length > 0 && r >= tv.length; // beyond the track's own length
+        const float dim = tv.muted || past ? 0.45f : 1.0f;
+        if (cursor)
+        {
+            const float cx = col_ == kColNote ? x - 2 : x + kNoteW + kFieldGap - 2;
+            const float cw = col_ == kColNote ? kNoteW + 4 : kVelW + 4;
+            dl.fill({cx, yc - kRowH / 2 + 1, cw, kRowH - 2}, p.accentWeak, tk::radiusXs);
+        }
+        const bool has = c.kind == TrackerCellKind::Full || c.kind == TrackerCellKind::Half;
+        if (d == Density::Rain)
+        {
+            const std::uint32_t col = has ? p.text1 : c.locks > 0 ? p.warn : p.text3;
+            dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(col, dim), has ? "#" : c.locks > 0 ? "+" : "\xC2\xB7");
+            return;
+        }
+        char note[8];
+        formatNote(has ? c.note : -1, note, sizeof note);
+        const std::uint32_t noteCol = has ? (c.kind == TrackerCellKind::Half ? p.text2 : p.text1) : p.text3;
+        dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(noteCol, dim), note);
+        if (d == Density::Compact)
+            return;
+        char vel[8];
+        if (has)
+            std::snprintf(vel, sizeof vel, "%02X", c.velocity);
+        else
+            std::snprintf(vel, sizeof vel, "..");
+        const float vx = x + kNoteW + kFieldGap;
+        dl.text(vx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(has ? p.play : p.text3, dim), vel);
+        if (d == Density::Medium)
+            return;
+        const float fx = vx + kVelW + kFieldGap;
+        char fxText[kTextChars];
+        if (c.locks == 0)
+            std::snprintf(fxText, sizeof fxText, d == Density::Full ? "......" : "..");
+        else if (d == Density::Wide)
+            std::snprintf(fxText, sizeof fxText, "+%d", static_cast<int>(c.locks));
+        else // FULL: L<slot><value>, then +n more
+            std::snprintf(fxText, sizeof fxText, c.locks > 1 ? "L%02d%03d+" : "L%02d%03d", static_cast<int>(c.fxSlot),
+                          std::clamp(static_cast<int>(std::lround(c.fxValue)), -99, 999));
+        dl.text(fx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(c.locks > 0 ? p.warn : p.text3, dim),
+                fxText);
+    }
+
+    bool dirty(double) const override { return host_ != nullptr && host_->state().playing; }
+
+    bool handle(const hal::ControlEvent& e, UiContext&) override
+    {
+        if (host_ == nullptr)
+            return false;
+        const bool shift = host_->state().shift;
+        if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
+        {
+            moveRow(e.value * (shift ? 4 : 1));
+            return true;
+        }
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
+        {
+            if (shift)
+                host_->command({"trk.clear", track_, row_, 0});
+            else
+                col_ = col_ == kColNote ? kColVel : kColNote;
+            return true;
+        }
+        if (sp16::isStep(e.control) && e.kind == Kind::Press)
+        {
+            selectTrack(sp16::indexOf(e.control) - 1);
+            return true;
+        }
+        if (sp16::isStep(e.control) && e.kind == Kind::Release)
+            return true;
+        if (e.kind == Kind::Press && e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4)
+        {
+            const int bar = static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1);
+            row_ = std::min(bar * 16, rows() - 1);
+            return true;
+        }
+        if (sp16::isPad(e.control) && e.kind == Kind::Press)
+        {
+            enterNote(octave_ * 12 + 12 + sp16::indexOf(e.control) - 1, std::clamp<int>(e.value, 1, 127));
+            return true;
+        }
+        if (sp16::isPad(e.control))
+            return true; // releases, pressure: the pads are this screen's keyboard
+        if (touch::isTouch(e) && e.value == touch::kDown)
+            return touchAt(touch::x(e), touch::y(e));
+        return false;
+    }
+
+    // --- knob strip: screen-local columns ---
+    const ColumnSpec* stripSpec(std::string_view key) const override
+    {
+        for (int i = 0; i < kKnobs; ++i)
+            if (key == kKnobKeys[i])
+                return &kSpecs[i];
+        return nullptr;
+    }
+    void stripColumn(int column, ParamColumnModel& c) const override
+    {
+        if (column < 0 || column >= kKnobs)
+            return;
+        const auto& cell = view().cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(row_)];
+        const bool has = cell.kind == TrackerCellKind::Full || cell.kind == TrackerCellKind::Half;
+        auto& text = text_[static_cast<std::size_t>(column)];
+        int len = 0;
+        switch (column)
+        {
+        case kKnobNote:
+            c.value = static_cast<float>(has ? cell.note : 0);
+            len = formatNote(has ? cell.note : -1, text.data(), static_cast<int>(text.size()));
+            break;
+        case kKnobVel:
+            c.value = static_cast<float>(has ? cell.velocity : 0);
+            len = has ? std::snprintf(text.data(), text.size(), "%d", cell.velocity)
+                      : std::snprintf(text.data(), text.size(), "--");
+            break;
+        case kKnobOctave:
+            c.value = static_cast<float>(octave_);
+            len = std::snprintf(text.data(), text.size(), "%d", octave_);
+            break;
+        case kKnobEditStep:
+            c.value = static_cast<float>(editStep_);
+            len = std::snprintf(text.data(), text.size(), "%d", editStep_);
+            break;
+        case kKnobView:
+            c.value = static_cast<float>(density_);
+            len = std::snprintf(text.data(), text.size(), "%.*s",
+                                static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
+                                kDensityNames[static_cast<int>(density_)].data());
+            break;
+        case kKnobRow:
+            c.value = static_cast<float>(row_);
+            len = std::snprintf(text.data(), text.size(), "%02d", row_);
+            break;
+        default:
+            break;
+        }
+        c.disabled = false;
+        c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(kTextChars) - 1)));
+    }
+    long long stripSteps(int, const ColumnSpec&, bool) const override { return 0; } // relative: one per detent
+    bool stripTurn(int column, const ColumnSpec&, int detents, bool fine) override
+    {
+        if (host_ == nullptr)
+            return false;
+        const auto& v = view();
+        const auto& tv = v.tracks[static_cast<std::size_t>(track_)];
+        const auto& cell = v.cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(row_)];
+        const bool has = cell.kind == TrackerCellKind::Full || cell.kind == TrackerCellKind::Half;
+        switch (column)
+        {
+        case kKnobNote:
+        {
+            const int base = has ? cell.note : lastNote_;
+            const int note = std::clamp(base + detents * (fine ? 1 : 1), static_cast<int>(tv.noteMin),
+                                        static_cast<int>(tv.noteMax));
+            lastNote_ = note;
+            host_->command({"trk.note", track_, row_, note});
+            return true;
+        }
+        case kKnobVel:
+            if (has)
+                host_->command({"trk.velocity", track_, row_, std::clamp(cell.velocity + detents * (fine ? 1 : 4), 1, 127)});
+            return true;
+        case kKnobOctave:
+            octave_ = std::clamp(octave_ + detents, 0, 8);
+            return true;
+        case kKnobEditStep:
+            editStep_ = std::clamp(editStep_ + detents, 0, 16);
+            return true;
+        case kKnobView:
+            density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
+            return true;
+        case kKnobRow:
+            moveRow(detents);
+            return true;
+        default:
+            return false;
+        }
+    }
+
+private:
+    void moveRow(int by)
+    {
+        const int n = rows();
+        row_ = ((row_ + by) % n + n) % n;
+    }
+    void selectTrack(int t)
+    {
+        track_ = std::clamp(t, 0, core::kTracks - 1);
+        if (host_ != nullptr)
+            host_->state().selectedTrack = track_ + 1; // the other screens follow (UID-502)
+    }
+    void enterNote(int note, int velocity)
+    {
+        const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
+        note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
+        lastNote_ = note;
+        host_->command({"trk.note", track_, row_, note | velocity << 8});
+        moveRow(editStep_);
+    }
+    bool touchAt(float x, float y)
+    {
+        if (! contains(kArea, x, y))
+            return false;
+        // A tap on a header picks the track; a tap in the rows picks the row relative to the band.
+        const float top = kArea.y + kHeadH;
+        const Density dens = density();
+        float cx = kArea.x + kGutterW + 4;
+        for (int t = first_; t < core::kTracks; ++t)
+        {
+            const float w = t == track_ ? kColW[1] : kColW[static_cast<int>(dens)];
+            if (x >= cx && x < cx + w)
+            {
+                selectTrack(t);
+                col_ = t == track_ && x >= cx + kNoteW + kFieldGap - 2 ? kColVel : kColNote;
+                break;
+            }
+            cx += w;
+        }
+        if (y >= top)
+        {
+            const int r = firstRowShown(bandRow()) + static_cast<int>((y - top) / kRowH);
+            if (r < rows())
+                row_ = r;
+        }
+        return true;
+    }
+
+    ScreenHost* host_;
+    int track_ = 0, row_ = 0, col_ = kColNote;
+    int octave_ = 4, editStep_ = 1, lastNote_ = 60;
+    Density density_ = Density::Auto;
+    mutable int first_ = 0; // the first track shown (scrolled to keep the cursor's track in view)
+    mutable std::array<std::array<char, kTextChars>, kKnobs> text_ {};
+};
+
+std::unique_ptr<Widget> makeTrackerBody(const ScreenSpec&, const BodyArgs& a)
+{
+    return std::make_unique<TrackerBody>(a);
+}
+} // namespace
+
+void registerTracker(ScreenRegistry& screens, BodyRegistry& bodies)
+{
+    bodies.add("Tracker", &makeTrackerBody);
+    screens.add(ScreenSpec {.id = "track.tracker",
+                            .title = "TRACKER",
+                            .parent = "track.sequence",
+                            .body = BodyTemplate::Grid,
+                            .contextBar = ContextBarKind::TrackContext,
+                            .rail = {},
+                            .bodyComponent = "Tracker",
+                            .strip = {"TRACKER",
+                                      {"trk.note", "trk.velocity", "trk.octave", "trk.editStep", "trk.view", "trk.row"},
+                                      1u << 3}});
+}
+} // namespace gui::screens

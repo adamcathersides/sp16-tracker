@@ -1,0 +1,131 @@
+// domain/TrackerEdits (fork: freesp16-tracker): a tracker NOTE is a trigger plus the track's note lock (PITCH around
+// C-4 on sample tracks, NOTE on MIDI / AS-1 / Plugin tracks); VEL is the cell's velocity; CLEAR empties the row (cell
+// and locks). Each edit is one undo step and undoes to the exact pattern.
+#include "domain/TrackerEdits.h"
+
+#include "edit/CommandBus.h"
+#include "model/Project.h"
+
+#include <catch_amalgamated.hpp>
+
+#include <algorithm>
+
+namespace
+{
+model::Project& proj(edit::CommandBus& bus)
+{
+    return const_cast<model::Project&>(bus.project());
+}
+model::Pattern& pat(edit::CommandBus& bus)
+{
+    return proj(bus).scenes[1].patterns[2];
+}
+constexpr domain::TrackPattern kAt {1, 2, 5};
+} // namespace
+
+TEST_CASE("tracker: a note on a sample track is a FULL trigger and a PITCH lock around C-4", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    proj(bus).scenes[1].tracks[5].type = model::TrackType::Sample;
+    const auto before = pat(bus);
+
+    REQUIRE(domain::trackerSetNote(bus, kAt, 3, 64, 90)); // E-4: +4 semitones
+    const auto& p = bus.project().scenes[1].patterns[2];
+    CHECK(p.cells[5][3].trig == model::Trig::Full);
+    CHECK(p.cells[5][3].velocity == 90);
+    REQUIRE(p.lock(3, 5, model::LockSlot::Pitch) != nullptr);
+    CHECK(p.lock(3, 5, model::LockSlot::Pitch)->value == 4.0);
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 3) == 64);
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 4) == -1);
+
+    // Out of the PITCH range: clamped to ±24.
+    REQUIRE(domain::trackerSetNote(bus, kAt, 4, 100));
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 4) == domain::kTrackerRootNote + domain::kTrackerPitchRange);
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][4].velocity == 127); // a new step: full velocity
+
+    // The same note again: nothing to do.
+    CHECK_FALSE(domain::trackerSetNote(bus, kAt, 3, 64, 90));
+
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().scenes[1].patterns[2] == before);
+}
+
+TEST_CASE("tracker: a note on a MIDI or plugin track is a NOTE lock", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    for (auto type : {model::TrackType::Midi, model::TrackType::Plugin, model::TrackType::As1})
+    {
+        proj(bus).scenes[1].tracks[5].type = type;
+        REQUIRE(domain::trackerMidiNotes(bus.project(), kAt));
+        CHECK(domain::trackerNoteMin(bus.project(), kAt) == 0);
+        CHECK(domain::trackerNoteMax(bus.project(), kAt) == domain::kTrackerMaxNote);
+        domain::trackerClearStep(bus, kAt, 0);
+        REQUIRE(domain::trackerSetNote(bus, kAt, 0, 37));
+        const auto& p = bus.project().scenes[1].patterns[2];
+        REQUIRE(p.lock(0, 5, model::LockSlot::MidiNote) != nullptr);
+        CHECK(p.lock(0, 5, model::LockSlot::MidiNote)->value == 37.0);
+        CHECK(p.lock(0, 5, model::LockSlot::Pitch) == nullptr);
+        CHECK(domain::trackerNoteAt(bus.project(), kAt, 0) == 37);
+    }
+}
+
+TEST_CASE("tracker: an unlocked trigger shows the track's own note", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    proj(bus).scenes[1].tracks[5].type = model::TrackType::Sample;
+    proj(bus).scenes[1].tracks[5].playback.pitchCents = -300;
+    pat(bus).cells[5][7].trig = model::Trig::Full;
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 7) == 57); // A-3
+    pat(bus).cells[5][8].trig = model::Trig::Param; // a PARAM step plays no note
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 8) == -1);
+
+    proj(bus).scenes[1].tracks[5].type = model::TrackType::Midi;
+    proj(bus).scenes[1].tracks[5].midi.notes[0] = 48;
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 7) == 48);
+}
+
+TEST_CASE("tracker: VEL edits a trigger's velocity only", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    CHECK_FALSE(domain::trackerSetVelocity(bus, kAt, 2, 50)); // empty step
+    REQUIRE(domain::trackerSetNote(bus, kAt, 2, 60));
+    REQUIRE(domain::trackerSetVelocity(bus, kAt, 2, 50));
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][2].velocity == 50);
+    REQUIRE(domain::trackerSetVelocity(bus, kAt, 2, 500)); // clamped
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][2].velocity == 127);
+    CHECK_FALSE(domain::trackerSetVelocity(bus, kAt, 2, 127));
+}
+
+TEST_CASE("tracker: CLEAR empties the row's cell and every lock, other tracks untouched", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    pat(bus).cells[5][9].trig = model::Trig::Full;
+    pat(bus).cells[6][9].trig = model::Trig::Full;
+    pat(bus).setLock({9, 5, model::LockSlot::Pitch, 2.0, {}});
+    pat(bus).setLock({9, 5, model::LockSlot::Pan, 10.0, {}});
+    pat(bus).setLock({9, 6, model::LockSlot::Pan, 10.0, {}});
+    const auto before = pat(bus);
+
+    REQUIRE(domain::trackerClearStep(bus, kAt, 9));
+    const auto& p = bus.project().scenes[1].patterns[2];
+    CHECK(p.cells[5][9].empty());
+    CHECK(p.lock(9, 5, model::LockSlot::Pitch) == nullptr);
+    CHECK(p.lock(9, 5, model::LockSlot::Pan) == nullptr);
+    CHECK_FALSE(p.cells[6][9].empty());
+    CHECK(p.lock(9, 6, model::LockSlot::Pan) != nullptr);
+    CHECK(std::is_sorted(p.locks.begin(), p.locks.end(), model::StepLock::before));
+    CHECK_FALSE(domain::trackerClearStep(bus, kAt, 9)); // already empty
+
+    REQUIRE(bus.undo());
+    CHECK(bus.project().scenes[1].patterns[2] == before);
+}
+
+TEST_CASE("tracker: rows outside 0–63 are refused", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    CHECK_FALSE(domain::trackerSetNote(bus, kAt, -1, 60));
+    CHECK_FALSE(domain::trackerSetNote(bus, kAt, core::kStepsPerPattern, 60));
+    CHECK_FALSE(domain::trackerClearStep(bus, kAt, 64));
+    CHECK(domain::trackerNoteAt(bus.project(), kAt, 99) == -1);
+}

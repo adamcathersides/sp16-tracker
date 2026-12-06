@@ -28,6 +28,7 @@ constexpr ScreenCapture kCaptures[] = {
     {"sampling.edit", surface::kCapturePads | surface::kCaptureRec}, // pads audition / mark, REC records
     {"sampling.live", surface::kCaptureRec},
     {"track.sequence", surface::kCaptureSteps | surface::kCaptureBars}, // its step editor and BAR selection
+    {"track.tracker", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars}, // fork: note entry, track select, row jumps
     {"sceneManager", surface::kSharePads},                             // the track tab follows the pads
 };
 

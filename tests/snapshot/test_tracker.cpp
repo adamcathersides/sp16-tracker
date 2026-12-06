@@ -1,0 +1,134 @@
+// TRACKER (fork: freesp16-tracker): the screen opens over a demo "tracker" view, shows notes / velocities / locks as
+// tracker rows, and the VIEW knob steps through track16's densities. Each density's frame is written to the
+// artifacts folder (tracker-<view>.ppm) for a visual check; the assertions read the frame's texts.
+#include "snapshot/Screens.h"
+
+#include "deck/boards/sp16/Controls.h"
+#include "gui/screens/tracker/TrackerView.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace
+{
+using gui::screens::TrackerCellKind;
+using gui::screens::TrackerTrackKind;
+
+const gui::screens::TrackerView& demoView()
+{
+    static gui::screens::TrackerView v;
+    v = {};
+    v.patternLength = 32;
+    for (int t = 0; t < core::kTracks; ++t)
+    {
+        auto& tv = v.tracks[static_cast<std::size_t>(t)];
+        tv.kind = t < 8 ? TrackerTrackKind::Sample : t < 12 ? TrackerTrackKind::Midi : TrackerTrackKind::Plugin;
+        tv.noteMin = tv.kind == TrackerTrackKind::Sample ? 36 : 0;
+        tv.noteMax = tv.kind == TrackerTrackKind::Sample ? 84 : 119;
+    }
+    v.tracks[3].muted = true;
+    auto put = [&](int t, int r, int note, int vel) {
+        auto& c = v.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(r)];
+        c.kind = TrackerCellKind::Full;
+        c.note = static_cast<std::int16_t>(note);
+        c.velocity = static_cast<std::uint8_t>(vel);
+    };
+    for (int r = 0; r < 32; r += 4)
+        put(0, r, 60, 127); // kick on the beats
+    for (int r = 4; r < 32; r += 8)
+        put(1, r, 62, 100);
+    for (int r = 0; r < 32; r += 2)
+        put(2, r, 66, r % 4 == 0 ? 90 : 50);
+    const int bass[] = {36, 36, 39, 41, 43, 41, 39, 34};
+    for (int i = 0; i < 8; ++i)
+        put(8, i * 4 + 2, bass[i], 110);
+    put(12, 0, 72, 80);
+    put(12, 8, 76, 80);
+    put(12, 16, 79, 80);
+    auto& locked = v.cells[2][6];
+    locked.locks = 2;
+    locked.fxSlot = 5; // PAN
+    locked.fxValue = -20;
+    return v;
+}
+
+std::vector<std::string> texts(const gui::DrawList& dl)
+{
+    std::vector<std::string> out;
+    for (const auto& c : dl.commands())
+        if (c.op == gui::DrawCmd::Op::Text)
+            out.emplace_back(dl.textOf(c));
+    return out;
+}
+
+bool has(const std::vector<std::string>& t, std::string_view s)
+{
+    return std::find(t.begin(), t.end(), s) != t.end();
+}
+
+void turnView(snapshot::ShellFixture& fx, int detents)
+{
+    hal::ControlEvent e;
+    e.kind = hal::ControlEvent::Kind::Turn;
+    e.control = sp16::Control::Knob5;
+    e.value = static_cast<std::int16_t>(detents);
+    fx.shell->dispatch(e, fx.now);
+}
+} // namespace
+
+TEST_CASE("snapshot.tracker: the TRACKER screen shows the pattern as tracker rows in every VIEW", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+
+    auto t = texts(fx.settle());
+    CHECK(has(t, "TRACKER"));
+    CHECK(has(t, "C-4"));  // the kick's note
+    CHECK(has(t, "7F"));   // its velocity, hex
+    CHECK(has(t, "00"));   // row 0
+    CHECK(has(t, "01 SMP")); // the cursor's track, FULL header
+    CHECK(has(t, "AUTO")); // the VIEW knob
+    snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-auto.ppm");
+
+    // VIEW: FULL, WIDE, MEDIUM, COMPACT, RAIN (the knob clamps at RAIN).
+    const char* names[] = {"full", "wide", "medium", "compact", "rain"};
+    const char* labels[] = {"FULL", "WIDE", "MEDIUM", "COMPACT", "RAIN"};
+    for (int d = 0; d < 5; ++d)
+    {
+        turnView(fx, 1);
+        t = texts(fx.settle());
+        CHECK(has(t, labels[d]));
+        CHECK(has(t, "C-4")); // the cursor's track stays FULL in every view
+        snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-" + names[d] + ".ppm");
+    }
+    turnView(fx, 3);
+    t = texts(fx.settle());
+    CHECK(has(t, "RAIN"));
+}
+
+TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    // Cursor to track 3 (STEP 3): the hat with its locked row 6 is the FULL column.
+    hal::ControlEvent e;
+    e.kind = hal::ControlEvent::Kind::Press;
+    e.control = sp16::step(3);
+    fx.shell->dispatch(e, fx.now);
+    const auto t = texts(fx.settle());
+    CHECK(has(t, "L05-20+"));
+    CHECK(has(t, "03 SMP"));
+}
+
+TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.tracker"));
+    const auto t = texts(fx.settle());
+    CHECK(has(t, "---"));
+    CHECK(has(t, "15")); // the whole 16-row pattern fits
+    CHECK_FALSE(has(t, "16")); // … and ends at row 15
+}

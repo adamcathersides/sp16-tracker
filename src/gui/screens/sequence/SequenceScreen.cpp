@@ -137,6 +137,11 @@ public:
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
+            if (host_->state().shift && ! editing_) // fork: SHIFT + SELECT push opens the TRACKER view
+            {
+                host_->open("track.tracker");
+                return true;
+            }
             activate(focus_, -1);
             return true;
         }

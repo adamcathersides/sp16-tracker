@@ -14,6 +14,7 @@ void registerTrackMenu(ScreenRegistry&, BodyRegistry&);
 void registerPlayback(ScreenRegistry&, BodyRegistry&);
 void registerLfo(ScreenRegistry&, BodyRegistry&);
 void registerSequence(ScreenRegistry&, BodyRegistry&);
+void registerTracker(ScreenRegistry&, BodyRegistry&); // fork: TRACKER (tracker/)
 void registerMotion(ScreenRegistry&, BodyRegistry&);
 void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerEffects(ScreenRegistry&, BodyRegistry&);

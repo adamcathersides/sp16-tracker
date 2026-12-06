@@ -58,6 +58,7 @@ struct Shared
 
 // Area parts (one file each under app/views/track/).
 void registerSequence(UiRouter&, Shared&);
+void registerTracker(UiRouter&, Shared&); // fork: the TRACKER screen (Tracker.cpp)
 void registerEffects(UiRouter&, Shared&);
 void registerPlugins(UiRouter&, Shared&);
 void registerPluginPage(UiRouter&, Shared&); // the PLUGIN page and a PLUGIN track's encoders (PluginPage.cpp)

@@ -9,7 +9,7 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp En
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp
                       views/frame/ProjectViews.cpp views/frame/RenderViews.cpp
                       views/frame/XfaderViews.cpp views/frame/XyFxViews.cpp
-                      views/track/Shared.cpp views/track/Sequence.cpp views/track/Effects.cpp views/track/FxKeys.cpp
+                      views/track/Shared.cpp views/track/Sequence.cpp views/track/Tracker.cpp views/track/Effects.cpp views/track/FxKeys.cpp
                       views/track/Browse.cpp views/track/Motion.cpp views/track/Slices.cpp views/track/Lfo.cpp
                       views/track/TrackMisc.cpp views/track/Sampling.cpp views/track/Plugins.cpp
                       views/track/PluginPage.cpp views/track/PluginFx.cpp
