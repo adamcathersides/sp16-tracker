@@ -72,7 +72,7 @@ void turnView(snapshot::ShellFixture& fx, int detents)
 {
     hal::ControlEvent e;
     e.kind = hal::ControlEvent::Kind::Turn;
-    e.control = sp16::Control::Knob5;
+    e.control = sp16::Control::Knob6;
     e.value = static_cast<std::int16_t>(detents);
     fx.shell->dispatch(e, fx.now);
 }
@@ -172,4 +172,33 @@ TEST_CASE("snapshot.tracker: a tap on SEQUENCE's TRACKER button opens TRACKER", 
     fx.shell->dispatch(e, fx.now);
     fx.settle(1);
     CHECK(fx.shell->current().id == "track.tracker");
+}
+
+TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SELECT the track", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    auto send = [&](hal::ControlEvent::Kind k, hal::Control c, int v = 0) {
+        hal::ControlEvent e;
+        e.kind = k;
+        e.control = c;
+        e.value = static_cast<std::int16_t>(v);
+        fx.shell->dispatch(e, fx.now);
+    };
+    auto texts1 = [&] { return texts(fx.settle()); };
+    send(hal::ControlEvent::Kind::Turn, sp16::Control::Knob1, 5); // ROW 05
+    auto t = texts1();
+    CHECK(has(t, "ROW"));
+    CHECK(has(t, "05"));
+    send(hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 2); // TRACK 03
+    t = texts1();
+    CHECK(has(t, "03 SMP"));
+    send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
+    send(hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 6); // track 09
+    send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
+    t = texts1();
+    CHECK(has(t, "09 MIDI"));
+    CHECK(has(t, "09"));
 }

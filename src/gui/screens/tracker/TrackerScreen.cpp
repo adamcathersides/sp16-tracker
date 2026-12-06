@@ -6,10 +6,12 @@
 // lock and how many more), WIDE = NOTE VEL +n, MEDIUM = NOTE VEL, COMPACT = NOTE, RAIN = one glyph per cell. The
 // cursor's track is always drawn FULL ("focus column") so a narrow view still edits.
 //
-// Panel: SELECT turn = row (SHIFT: a beat), SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push = clear the cell;
+// Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
+// clear the cell;
 // STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
 // written at the cursor, which then moves EDIT STEP rows.
-// Knobs: NOTE (± semitone at the cursor) · VEL · OCTAVE | EDIT STEP · VIEW · ROW.
+// Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
+// ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
 
 #include "deck/boards/sp16/Controls.h"
@@ -55,8 +57,8 @@ constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (
 constexpr int kColNote = 0, kColVel = 1;
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
-constexpr int kKnobNote = 0, kKnobVel = 1, kKnobOctave = 2, kKnobEditStep = 3, kKnobView = 4, kKnobRow = 5;
-constexpr std::string_view kKnobKeys[kKnobs] = {"trk.note", "trk.velocity", "trk.octave", "trk.editStep", "trk.view", "trk.row"};
+constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
+constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
 
 constexpr std::string_view kNoteNames[12] = {"C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"};
 constexpr std::string_view kKindShort[5] = {"SMP", "THRU", "MIDI", "AS-1", "PLUG"};
@@ -79,9 +81,9 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
     c.maxValue = hi;
     return c;
 }
-const ColumnSpec kSpecs[kKnobs] = {makeColumn("NOTE", 0, 119),     makeColumn("VEL", 1, 127),
-                              makeColumn("OCTAVE", 0, 8),     makeColumn("EDIT STEP", 0, 16),
-                              makeColumn("VIEW", 0, kDensities - 1), makeColumn("ROW", 0, 63)};
+const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRACK", 1, 16),
+                                   makeColumn("NOTE", 0, 119),      makeColumn("VEL", 1, 127),
+                                   makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW", 0, kDensities - 1)};
 
 class TrackerBody final : public Widget, public StripOwner
 {
@@ -267,7 +269,10 @@ public:
         const bool shift = host_->state().shift;
         if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
-            moveRow(e.value * (shift ? 4 : 1));
+            if (shift)
+                selectTrack(std::clamp(track_ + e.value, 0, core::kTracks - 1));
+            else
+                moveRow(e.value);
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
@@ -332,11 +337,11 @@ public:
             break;
         case kKnobOctave:
             c.value = static_cast<float>(octave_);
-            len = std::snprintf(text.data(), text.size(), "%d", octave_);
+            len = std::snprintf(text.data(), text.size(), "%d\xC2\xB7%d", octave_, editStep_);
             break;
-        case kKnobEditStep:
-            c.value = static_cast<float>(editStep_);
-            len = std::snprintf(text.data(), text.size(), "%d", editStep_);
+        case kKnobTrack:
+            c.value = static_cast<float>(track_ + 1);
+            len = std::snprintf(text.data(), text.size(), "%02d", track_ + 1);
             break;
         case kKnobView:
             c.value = static_cast<float>(density_);
@@ -378,17 +383,20 @@ public:
             if (has)
                 host_->command({"trk.velocity", track_, row_, std::clamp(cell.velocity + detents * (fine ? 1 : 4), 1, 127)});
             return true;
-        case kKnobOctave:
-            octave_ = std::clamp(octave_ + detents, 0, 8);
+        case kKnobOctave: // SHIFT: EDIT STEP
+            if (fine)
+                editStep_ = std::clamp(editStep_ + detents, 0, 16);
+            else
+                octave_ = std::clamp(octave_ + detents, 0, 8);
             return true;
-        case kKnobEditStep:
-            editStep_ = std::clamp(editStep_ + detents, 0, 16);
+        case kKnobTrack:
+            selectTrack(std::clamp(track_ + detents, 0, core::kTracks - 1));
             return true;
         case kKnobView:
             density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
             return true;
-        case kKnobRow:
-            moveRow(detents);
+        case kKnobRow: // SHIFT: a beat
+            moveRow(detents * (fine ? 4 : 1));
             return true;
         default:
             return false;
@@ -468,7 +476,7 @@ void registerTracker(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "Tracker",
                             .strip = {"TRACKER",
-                                      {"trk.note", "trk.velocity", "trk.octave", "trk.editStep", "trk.view", "trk.row"},
+                                      {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"},
                                       1u << 3}});
 }
 } // namespace gui::screens
