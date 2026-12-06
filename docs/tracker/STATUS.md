@@ -64,3 +64,8 @@
 - Known gaps: pad audition in PHRASE plays the selected track's own sample, untransposed by BASE (not the instrument /
   not the phrase); no Zxx / keymap / offset tracking; no "create phrase from block"; no INSTRUMENT list page;
   phrase playback not yet heard in the running app (engine path tested, not by ear).
+
+## tracker-first (branch `tracker-first`, design docs/tracker/DESIGN-v2.md)
+- M1.1 song model: model/TrackerSong.h (TrackerSong, TrkPattern sparse sorted TrkCell, TrkTrack, order, lpb, speed;
+  limits in model::trk), Project.song (tag 101); domain/TrackerSong (cellAt, setCell, ensurePattern, setPatternRows,
+  undoable). Tests: domain [trk] 2 cases, codec 10 (new song round-trip), model 13 pass; lints ok.

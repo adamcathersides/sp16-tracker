@@ -4,6 +4,7 @@
 // A Project is ≈ 1.2 MB: allocate it on the heap (newProject()).
 #pragma once
 
+#include "model/TrackerSong.h"
 #include "core/Limits.h"
 #include "model/Scene.h"
 
@@ -160,6 +161,7 @@ struct Project
     std::vector<MidiLearn> midiLearn {};
     std::vector<SampleRef> samples {};
     std::vector<TrackerInstrument> instruments {}; // fork (tracker): ≤ kTrackerInstruments, index = INSTR
+    TrackerSong song {}; // fork (tracker-first): the tracker's patterns and order (TrackerSong.h)
     Unknown unknown {};
     friend bool operator== (const Project&, const Project&) = default;
 

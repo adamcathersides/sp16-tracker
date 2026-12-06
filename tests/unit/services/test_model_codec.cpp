@@ -259,3 +259,30 @@ TEST_CASE("model codec: a PLUGIN track's preset reference is plugin field 5; non
     t.plugin.preset.clear();
     CHECK(toCbor(t).find(26)->find(5) == nullptr); // a file of a build before presets reads the same
 }
+
+TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec][trk]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->song.lpb = 8;
+    p->song.order = {0, 1, 1, 0};
+    p->song.tracks.resize(2);
+    p->song.tracks[1].noteColumns = 3;
+    p->song.patterns.resize(2);
+    p->song.patterns[1].rows = 256;
+    model::TrkCell c;
+    c.track = 15;
+    c.column = 2;
+    c.row = 255;
+    c.note = model::trk::kNoteOff;
+    c.instrument = 127;
+    c.volume = 64;
+    c.fx1 = {'A', 0x0F};
+    c.delay = -7;
+    p->song.patterns[1].cells.push_back(c);
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->song == p->song);
+}
