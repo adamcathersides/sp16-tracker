@@ -252,3 +252,35 @@ TEST_CASE("tracker: a note can carry its INSTR; −1 clears it, kNoInstrument le
     REQUIRE(domain::trackerSetNote(bus, kAt, 5, 60, 0, domain::kNoOffset, 999)); // clamped to 7F
     CHECK(domain::trackerInstrumentAt(bus.project(), kAt, 5) == 127);
 }
+
+TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")
+{
+    edit::CommandBus bus;
+    CHECK(domain::trackerAddPhrase(bus, 0) == -1); // no instrument yet
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Bass"));
+    REQUIRE(domain::trackerAddPhrase(bus, 0) == 0);
+    const auto& inst = [&]() -> const model::TrackerInstrument& { return bus.project().instruments[0]; };
+    CHECK(inst().phrase == 0); // a new phrase plays
+    CHECK(inst().phrases[0].rows.size() == 16);
+
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 64, 90));
+    CHECK(inst().phrases[0].rows[2].note == 64);
+    CHECK(inst().phrases[0].rows[2].velocity == 90);
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 3, model::kPhraseNoteOff));
+    CHECK(inst().phrases[0].rows[3].note == model::kPhraseNoteOff);
+    CHECK_FALSE(domain::trackerSetPhraseLine(bus, 0, 0, 16, 60)); // past its 16 lines
+
+    REQUIRE(domain::trackerSetPhraseProps(bus, 0, 0, 8, 8, 0, 48));
+    CHECK(inst().phrases[0].lines == 8);
+    CHECK(inst().phrases[0].rows.size() == 8);
+    CHECK(inst().phrases[0].lpb == 8);
+    CHECK_FALSE(inst().phrases[0].loop);
+    CHECK(inst().phrases[0].baseNote == 48);
+    REQUIRE(domain::trackerSetPhraseProps(bus, 0, 0, 200, -1, -1, -1)); // clamped to 64
+    CHECK(inst().phrases[0].lines == model::kPhraseMaxLines);
+
+    REQUIRE(domain::trackerSelectPhrase(bus, 0, -1));
+    CHECK(inst().phrase == -1);
+    REQUIRE(bus.undo());
+    CHECK(inst().phrase == 0);
+}

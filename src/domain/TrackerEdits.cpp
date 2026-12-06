@@ -335,4 +335,83 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
     bus.execute(edit::makeSetValue("INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
+namespace
+{
+model::Phrase* phraseIn(std::vector<model::TrackerInstrument>& list, int instrument, int phrase) noexcept
+{
+    if (instrument < 0 || instrument >= static_cast<int>(list.size()))
+        return nullptr;
+    auto& phrases = list[static_cast<std::size_t>(instrument)].phrases;
+    return phrase >= 0 && phrase < static_cast<int>(phrases.size()) ? &phrases[static_cast<std::size_t>(phrase)] : nullptr;
+}
+bool commitInstruments(edit::CommandBus& bus, std::vector<model::TrackerInstrument> next, std::string_view label,
+                       edit::Coalesce coalesce = edit::Coalesce::No) // Yes: a knob's turns are one undo step
+{
+    if (next == bus.project().instruments)
+        return false;
+    bus.execute(edit::makeSetValue(label, instrumentsValue(), std::move(next), coalesce));
+    return true;
+}
+} // namespace
+
+int trackerAddPhrase(edit::CommandBus& bus, int instrument)
+{
+    auto next = bus.project().instruments;
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()))
+        return -1;
+    auto& inst = next[static_cast<std::size_t>(instrument)];
+    if (inst.sample.empty() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
+        return -1;
+    model::Phrase p;
+    p.rows.resize(static_cast<std::size_t>(p.lines));
+    inst.phrases.push_back(std::move(p));
+    const int index = static_cast<int>(inst.phrases.size()) - 1;
+    inst.phrase = index;
+    commitInstruments(bus, std::move(next), "NEW PHRASE");
+    return index;
+}
+
+bool trackerSelectPhrase(edit::CommandBus& bus, int instrument, int phrase)
+{
+    auto next = bus.project().instruments;
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()))
+        return false;
+    auto& inst = next[static_cast<std::size_t>(instrument)];
+    inst.phrase = phrase >= 0 && phrase < static_cast<int>(inst.phrases.size()) ? phrase : -1;
+    return commitInstruments(bus, std::move(next), "PHRASE");
+}
+
+bool trackerSetPhraseLine(edit::CommandBus& bus, int instrument, int phrase, int line, int note, int velocity)
+{
+    auto next = bus.project().instruments;
+    auto* p = phraseIn(next, instrument, phrase);
+    if (p == nullptr || line < 0 || line >= p->lines)
+        return false;
+    p->rows.resize(static_cast<std::size_t>(p->lines));
+    auto& row = p->rows[static_cast<std::size_t>(line)];
+    row.note = static_cast<std::int8_t>(note == model::kPhraseNoteOff ? model::kPhraseNoteOff
+                                        : note < 0               ? model::kPhraseNoNote
+                                                                 : std::clamp(note, 0, kTrackerMaxNote));
+    if (velocity > 0)
+        row.velocity = static_cast<std::uint8_t>(std::clamp(velocity, 1, 127));
+    return commitInstruments(bus, std::move(next), "PHRASE LINE");
+}
+
+bool trackerSetPhraseProps(edit::CommandBus& bus, int instrument, int phrase, int lines, int lpb, int loop, int baseNote)
+{
+    auto next = bus.project().instruments;
+    auto* p = phraseIn(next, instrument, phrase);
+    if (p == nullptr)
+        return false;
+    if (lines >= 0)
+        p->lines = std::clamp(lines, 1, model::kPhraseMaxLines);
+    if (lpb >= 0)
+        p->lpb = std::clamp(lpb, 1, 16);
+    if (loop >= 0)
+        p->loop = loop != 0;
+    if (baseNote >= 0)
+        p->baseNote = std::clamp(baseNote, 0, kTrackerMaxNote);
+    p->rows.resize(static_cast<std::size_t>(p->lines)); // lines past a shortened end go
+    return commitInstruments(bus, std::move(next), "PHRASE", edit::Coalesce::Yes);
+}
 } // namespace domain

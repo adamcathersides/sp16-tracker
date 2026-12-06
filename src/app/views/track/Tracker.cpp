@@ -7,6 +7,7 @@
 #include "app/SampleHost.h"
 #include "domain/TrackerEdits.h"
 #include "engine/notes/NoteRouter.h"
+#include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
@@ -69,6 +70,45 @@ struct TrackerPart
     explicit TrackerPart(Shared& s) : sh(s) {}
     Shared& sh;
     gui::screens::TrackerView view;
+    gui::screens::PhraseView phraseView;
+    int focusInstrument = -1, focusPhrase = -1; // trk.phraseFocus
+
+    const gui::screens::PhraseView* fillPhrase()
+    {
+        auto& v = phraseView;
+        v = {};
+        v.note.fill(gui::screens::PhraseView::kNoNote);
+        v.velocity.fill(127);
+        const auto& list = sh.project().instruments;
+        if (focusInstrument < 0 || focusInstrument >= static_cast<int>(list.size()) ||
+            list[static_cast<std::size_t>(focusInstrument)].sample.empty())
+            return &v;
+        const auto& inst = list[static_cast<std::size_t>(focusInstrument)];
+        v.instrument = focusInstrument;
+        v.phraseCount = static_cast<int>(inst.phrases.size());
+        v.playing = inst.phrase;
+        const auto* ref = sh.project().sample(inst.sample);
+        std::snprintf(v.name.data(), v.name.size(), "%s",
+                      ! inst.name.empty() ? inst.name.c_str() : ref != nullptr ? ref->name.c_str() : "");
+        if (focusPhrase >= v.phraseCount)
+            focusPhrase = v.phraseCount - 1;
+        if (focusPhrase < 0 && v.phraseCount > 0)
+            focusPhrase = std::max(0, inst.phrase);
+        v.phrase = focusPhrase;
+        if (focusPhrase < 0)
+            return &v;
+        const auto& ph = inst.phrases[static_cast<std::size_t>(focusPhrase)];
+        v.lines = ph.lines;
+        v.lpb = ph.lpb;
+        v.loop = ph.loop;
+        v.baseNote = ph.baseNote;
+        for (int l = 0; l < ph.lines && l < static_cast<int>(ph.rows.size()); ++l)
+        {
+            v.note[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].note;
+            v.velocity[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].velocity;
+        }
+        return &v;
+    }
     domain::TrackerClip clip; // the BLOCK clipboard (this session; shared by every pattern and scene)
 
     // trk.copy / trk.cut / trk.clearBlock: a = first | last track << 8, b = first | last row << 8.
@@ -177,6 +217,39 @@ void registerTracker(UiRouter& r, Shared& sh)
 {
     auto part = std::make_shared<TrackerPart>(sh);
     r.addView("tracker", [part] { return static_cast<const void*>(part->fill()); });
+    r.addView("tracker.phrase", [part] { return static_cast<const void*>(part->fillPhrase()); });
+    // ---- phrases (fork, DESIGN.md §6a) ----
+    // trk.phraseFocus: a = instrument, b = phrase (−1 = its playing one): what "tracker.phrase" shows.
+    r.addCommand("trk.phraseFocus", [part](const gui::UiCommand& c) {
+        part->focusInstrument = c.a;
+        part->focusPhrase = c.b;
+        return true;
+    });
+    // trk.phraseNew: a = instrument: a new phrase, focused and playing.
+    r.addCommand("trk.phraseNew", [part](const gui::UiCommand& c) {
+        const int i = domain::trackerAddPhrase(part->sh.bus(), c.a);
+        if (i < 0)
+            return false;
+        part->focusInstrument = c.a;
+        part->focusPhrase = i;
+        return true;
+    });
+    // trk.phraseSelect: a = instrument, b = phrase its notes play (−1 = off).
+    r.addCommand("trk.phraseSelect", [part](const gui::UiCommand& c) {
+        return domain::trackerSelectPhrase(part->sh.bus(), c.a, c.b);
+    });
+    // trk.phraseLine: a = instrument, b = phrase | line << 8, c = note + 2 (0 = OFF, 1 = clear) | velocity << 8.
+    r.addCommand("trk.phraseLine", [part](const gui::UiCommand& c) {
+        const int n = (c.c & 0xFF) - 2;
+        return domain::trackerSetPhraseLine(part->sh.bus(), c.a, c.b & 0xFF, (c.b >> 8) & 0xFF,
+                                            n == -2 ? model::kPhraseNoteOff : n, (c.c >> 8) & 0x7F);
+    });
+    // trk.phraseProps: a = instrument, b = phrase, c = property << 8 | value (0 LINES, 1 LPB, 2 LOOP, 3 BASE).
+    r.addCommand("trk.phraseProps", [part](const gui::UiCommand& c) {
+        const int what = (c.c >> 8) & 0xFF, value = c.c & 0xFF;
+        return domain::trackerSetPhraseProps(part->sh.bus(), c.a, c.b, what == 0 ? value : -1, what == 1 ? value : -1,
+                                             what == 2 ? value : -1, what == 3 ? value : -1);
+    });
     // trk.note: a = track 0–15, b = row 0–63, c = MIDI note | velocity << 8 (velocity 0 = keep / a new step's 127).
     // b's bits 8–15 (trk.note, trk.noteAt): the step's INSTR — 0 = leave it, 1 = clear it, n + 2 = instrument n.
     r.addCommand("trk.note", [part](const gui::UiCommand& c) {

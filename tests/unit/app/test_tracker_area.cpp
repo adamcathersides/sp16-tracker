@@ -4,6 +4,7 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "edit/CommandBus.h"
+#include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
@@ -168,4 +169,34 @@ TEST_CASE("app tracker: an instrument takes a track's sample; notes carry INSTR;
 
     REQUIRE(a.cmd("trk.instClear", 4));
     CHECK(a.bus.project().instruments.empty());
+}
+
+TEST_CASE("app tracker: the phrase view and commands", "[app][tracker][phrase]")
+{
+    Area a;
+    a.edit().samples.push_back({"sha256:b1", "$Lib/Samples/Bass.wav", "Bass", {}});
+    a.edit().scenes[0].tracks[0].playback.sample = "sha256:b1";
+    REQUIRE(a.cmd("trk.instFromTrack", 2, 0));
+    const auto view = [&] {
+        const auto* v = static_cast<const gui::screens::PhraseView*>(a.router.view("tracker.phrase"));
+        REQUIRE(v != nullptr);
+        return *v;
+    };
+    CHECK(view().instrument == -1); // nothing focused
+    REQUIRE(a.cmd("trk.phraseFocus", 2, -1));
+    CHECK(view().instrument == 2);
+    CHECK(view().phrase == -1);
+    CHECK(std::string(view().name.data()) == "Bass");
+    REQUIRE(a.cmd("trk.phraseNew", 2));
+    CHECK(view().phrase == 0);
+    CHECK(view().playing == 0);
+    REQUIRE(a.cmd("trk.phraseLine", 2, 0 | 1 << 8, (67 + 2) | 100 << 8));
+    CHECK(view().note[1] == 67);
+    CHECK(view().velocity[1] == 100);
+    REQUIRE(a.cmd("trk.phraseLine", 2, 0 | 2 << 8, 0)); // OFF
+    CHECK(view().note[2] == gui::screens::PhraseView::kNoteOff);
+    REQUIRE(a.cmd("trk.phraseProps", 2, 0, 1 << 8 | 8)); // LPB 8
+    CHECK(view().lpb == 8);
+    REQUIRE(a.cmd("trk.phraseSelect", 2, -1));
+    CHECK(view().playing == -1);
 }

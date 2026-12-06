@@ -79,6 +79,17 @@ int trackerClearBlock(model::Pattern&, TrackerBlock);
 bool trackerPaste(edit::CommandBus&, TrackPattern at, int row, const TrackerClip&);   // at.track: the first track
 int trackerClearBlock(edit::CommandBus&, TrackPattern at, TrackerBlock);              // at.track ignored
 
+// ---- phrases (fork, DESIGN.md §6a): instrument `instrument`'s phrase `phrase`; one undo step each ----
+// A new phrase (16 empty lines, LPB 4, loop, base C-4) at the end of the instrument's list; returns its index (−1 when
+// the instrument is empty or already holds kPhrasesPerInstrument). It becomes the instrument's playing phrase.
+int trackerAddPhrase(edit::CommandBus&, int instrument);
+// The phrase the instrument's notes play (−1 = phrases off: a plain hit).
+bool trackerSelectPhrase(edit::CommandBus&, int instrument, int phrase);
+// A line: note 0–119, model::kPhraseNoNote (clear) or model::kPhraseNoteOff; velocity 1–127 (0 = keep).
+bool trackerSetPhraseLine(edit::CommandBus&, int instrument, int phrase, int line, int note, int velocity = 0);
+// LINES 1–64, LPB 1–16, LOOP, BASE note 0–119 (a value < 0 leaves that property).
+bool trackerSetPhraseProps(edit::CommandBus&, int instrument, int phrase, int lines, int lpb, int loop, int baseNote);
+
 // The same on a pattern in place (tests, and the commands above).
 bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity,
                     int offset = kNoOffset, int instrument = kNoInstrument) noexcept;

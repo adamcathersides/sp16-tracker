@@ -69,6 +69,7 @@ private:
     std::unique_ptr<services::library::TrackSamples> tracks_;
     std::unique_ptr<services::library::TrackSamples> instruments_; // fork (tracker)
     std::vector<std::string> instrumentPaths_; // fork: the path last asked for per instrument (a sync asks once)
+    std::vector<model::Phrase> phrasesSent_; // fork: the phrase last installed per instrument (lines 0 = none)
     std::unique_ptr<services::library::SampleLibrary> browser_;
     std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;
