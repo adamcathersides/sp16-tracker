@@ -220,3 +220,35 @@ TEST_CASE("tracker: INSERT / DELETE a row move the track's rows and locks within
     REQUIRE(bus.undo());
     CHECK(bus.project().scenes[1].patterns[2] == before);
 }
+
+TEST_CASE("tracker: an instrument slot takes a pool sample, grows the list, trims trailing empties, undoes", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 3, "sha256:aa", "Kick"));
+    REQUIRE(bus.project().instruments.size() == 4);
+    CHECK(bus.project().instruments[3].sample == "sha256:aa");
+    CHECK(bus.project().instruments[3].name == "Kick");
+    CHECK(bus.project().instruments[0].sample.empty());
+    CHECK_FALSE(domain::trackerSetInstrument(bus, 3, "sha256:aa", "Kick")); // no change
+    CHECK_FALSE(domain::trackerSetInstrument(bus, 128, "sha256:bb"));     // out of range
+    CHECK_FALSE(domain::trackerSetInstrument(bus, 9, ""));                // clearing past the end
+    REQUIRE(domain::trackerSetInstrument(bus, 3, ""));                    // clear: the list trims to nothing
+    CHECK(bus.project().instruments.empty());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments.size() == 4);
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments.empty());
+}
+
+TEST_CASE("tracker: a note can carry its INSTR; −1 clears it, kNoInstrument leaves it", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetNote(bus, kAt, 4, 60, 100, domain::kNoOffset, 5));
+    CHECK(domain::trackerInstrumentAt(bus.project(), kAt, 4) == 5);
+    REQUIRE(domain::trackerSetNote(bus, kAt, 4, 62)); // another note, INSTR kept
+    CHECK(domain::trackerInstrumentAt(bus.project(), kAt, 4) == 5);
+    REQUIRE(domain::trackerSetNote(bus, kAt, 4, 62, 0, domain::kNoOffset, -1));
+    CHECK(domain::trackerInstrumentAt(bus.project(), kAt, 4) == -1);
+    REQUIRE(domain::trackerSetNote(bus, kAt, 5, 60, 0, domain::kNoOffset, 999)); // clamped to 7F
+    CHECK(domain::trackerInstrumentAt(bus.project(), kAt, 5) == 127);
+}

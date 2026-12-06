@@ -37,6 +37,16 @@ inline edit::ExchangeSlot<model::Pattern> patternValue(int scene, int pattern) n
                              core::PatternIndex {pattern & (core::kPatterns - 1)});
 }
 
+// Fork (tracker): the project's instrument pool. A Sample change of the project scope: every track re-syncs its
+// sample, and the app's sample sync loads the instruments with it (app/SampleHost::syncInstruments).
+inline edit::ExchangeSlot<std::vector<model::TrackerInstrument>> instrumentsValue() noexcept
+{
+    return {[](model::Project& p, const edit::StructuralChange&) noexcept -> std::vector<model::TrackerInstrument>& {
+                return p.instruments;
+            },
+            {edit::Structure::Sample, core::Scope::project(), {}}};
+}
+
 // One effect slot: FX1 / FX2 of a track, or the scene's SEND / MASTER (FxSlot order 0–3).
 inline edit::ExchangeSlot<model::EffectSlot> effectValue(int slot, int scene, int track) noexcept
 {

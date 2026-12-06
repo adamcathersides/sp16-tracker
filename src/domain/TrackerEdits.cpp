@@ -72,7 +72,8 @@ int trackerNoteAt(const model::Project& p, TrackPattern at, int step) noexcept
     return midi ? track.midi.notes[0] : kTrackerRootNote + static_cast<int>(std::lround(track.playback.pitchCents / 100.0));
 }
 
-bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, int note, int velocity, int offset) noexcept
+bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, int note, int velocity, int offset,
+                    int instrument) noexcept
 {
     if (! validStep(step))
         return false;
@@ -103,7 +104,24 @@ bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, in
             l.change = old->change;
         pat.setLock(l);
     }
-    return lockChanged || ! (cell == before);
+    bool instrChanged = false;
+    if (instrument != kNoInstrument) // the INSTR column: set it, or clear it (−1)
+    {
+        const auto* oldInstr = pat.lock(step, t, model::LockSlot::Instrument);
+        if (instrument < 0)
+            instrChanged = pat.clearLock(step, t, model::LockSlot::Instrument);
+        else if (oldInstr == nullptr || oldInstr->value != instrument)
+        {
+            model::StepLock l;
+            l.step = static_cast<std::uint8_t>(step);
+            l.track = static_cast<std::uint8_t>(t);
+            l.slot = model::LockSlot::Instrument;
+            l.value = std::clamp(instrument, 0, model::kTrackerInstruments - 1);
+            pat.setLock(l);
+            instrChanged = true;
+        }
+    }
+    return lockChanged || instrChanged || ! (cell == before);
 }
 
 bool trackerClearStep(model::Pattern& pat, int track, int step)
@@ -203,11 +221,12 @@ int trackerClearBlock(edit::CommandBus& bus, TrackPattern at, TrackerBlock b)
     return 1;
 }
 
-bool trackerSetNote(edit::CommandBus& bus, TrackPattern at, int step, int note, int velocity, int offset)
+bool trackerSetNote(edit::CommandBus& bus, TrackPattern at, int step, int note, int velocity, int offset, int instrument)
 {
     const auto& now = patternAt(bus.project(), at);
     model::Pattern next = now;
-    if (! trackerSetNote(next, trackerMidiNotes(bus.project(), at), at.track, step, note, velocity, offset) || next == now)
+    if (! trackerSetNote(next, trackerMidiNotes(bus.project(), at), at.track, step, note, velocity, offset, instrument)
+        || next == now)
         return false;
     commit(bus, at, std::move(next), "NOTE");
     return true;
@@ -285,6 +304,35 @@ bool trackerShiftRows(edit::CommandBus& bus, TrackPattern at, int row, bool inse
     if (! trackerShiftRows(next, at.track, row, insert) || next == now)
         return false;
     commit(bus, at, std::move(next), insert ? "INSERT ROW" : "DELETE ROW");
+    return true;
+}
+int trackerInstrumentAt(const model::Project& p, TrackPattern at, int step) noexcept
+{
+    if (! validStep(step))
+        return -1;
+    const auto* l = patternAt(p, at).lock(step, at.track & (core::kTracks - 1), model::LockSlot::Instrument);
+    return l != nullptr ? static_cast<int>(std::lround(l->value)) : -1;
+}
+
+bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& sampleId, const std::string& name)
+{
+    if (index < 0 || index >= model::kTrackerInstruments)
+        return false;
+    auto next = bus.project().instruments;
+    if (static_cast<int>(next.size()) <= index)
+    {
+        if (sampleId.empty())
+            return false; // clearing a slot past the end: nothing there
+        next.resize(static_cast<std::size_t>(index + 1));
+    }
+    auto& slot = next[static_cast<std::size_t>(index)];
+    slot.sample = sampleId;
+    slot.name = sampleId.empty() ? std::string {} : name;
+    while (! next.empty() && next.back().sample.empty())
+        next.pop_back();
+    if (next == bus.project().instruments)
+        return false;
+    bus.execute(edit::makeSetValue("INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
 } // namespace domain
