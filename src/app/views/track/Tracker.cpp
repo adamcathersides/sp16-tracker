@@ -4,12 +4,15 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
+#include "app/SampleHost.h"
 #include "domain/TrackerEdits.h"
 #include "engine/notes/NoteRouter.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <memory>
 
 namespace app::track
@@ -53,7 +56,13 @@ TrackerTrackKind kindOf(model::TrackType t) noexcept
     return TrackerTrackKind::Sample;
 }
 
-constexpr std::uint8_t kAuditionPort = 0xEE; // the tracker's own "port" for its audition notes
+constexpr std::uint8_t kAuditionPort = 0xEE;
+
+int instrumentArg(int b) noexcept // trk.note / trk.noteAt: b's bits 8–15
+{
+    const int v = (b >> 8) & 0xFF;
+    return v == 0 ? domain::kNoInstrument : v - 2; // 1 → −1 (clear)
+} // the tracker's own "port" for its audition notes
 
 struct TrackerPart
 {
@@ -70,6 +79,36 @@ struct TrackerPart
     const model::Pattern& pattern() const
     {
         return sh.project().scenes[static_cast<std::size_t>(sh.scene())].patterns[static_cast<std::size_t>(sh.pattern())];
+    }
+
+    // The INS list: each slot's name (its own, else its sample's) and whether its sample is in the engine's pool.
+    void fillInstruments(const model::Project& p)
+    {
+        const int n = std::min(static_cast<int>(p.instruments.size()), gui::screens::TrackerView::kInstruments);
+        view.instrumentCount = n;
+        for (int i = 0; i < gui::screens::TrackerView::kInstruments; ++i)
+        {
+            auto& name = view.instrumentNames[static_cast<std::size_t>(i)];
+            auto& state = view.instrumentState[static_cast<std::size_t>(i)];
+            name[0] = '\0';
+            state = 0;
+            if (i >= n)
+                continue;
+            const auto& inst = p.instruments[static_cast<std::size_t>(i)];
+            if (inst.sample.empty())
+                continue;
+            const auto* ref = p.sample(inst.sample);
+            const std::string& label = ! inst.name.empty() ? inst.name : ref != nullptr ? ref->name : inst.sample;
+            std::snprintf(name.data(), name.size(), "%s", label.c_str());
+            state = ref != nullptr ? 1 : 3; // its sample known (not loaded yet) / missing from the pool
+            if (sh.ctx.samples != nullptr)
+            {
+                auto& slots = sh.ctx.samples->instruments();
+                const core::SceneIndex si(i / core::kTracks);
+                const core::TrackIndex ti(i % core::kTracks);
+                state = slots.loading(si, ti) ? 1 : slots.current(si, ti) != nullptr ? 2 : ref != nullptr ? 1 : 3;
+            }
+        }
     }
 
     domain::TrackPattern at(int track) const noexcept
@@ -111,9 +150,14 @@ struct TrackerPart
             const bool midi = view.tracks[t].kind == TrackerTrackKind::Midi || view.tracks[t].kind == TrackerTrackKind::As1
                            || view.tracks[t].kind == TrackerTrackKind::Plugin;
             const auto noteSlot = midi ? model::LockSlot::MidiNote : model::LockSlot::Pitch;
+            auto& v = view.cells[t][static_cast<std::size_t>(l.step & (core::kStepsPerPattern - 1))];
+            if (l.slot == model::LockSlot::Instrument) // the INS column
+            {
+                v.instrument = static_cast<std::int8_t>(std::clamp(static_cast<int>(std::lround(l.value)), 0, 127));
+                continue;
+            }
             if (l.slot == noteSlot)
                 continue;
-            auto& v = view.cells[t][static_cast<std::size_t>(l.step & (core::kStepsPerPattern - 1))];
             if (v.locks++ == 0)
             {
                 v.fxSlot = static_cast<std::uint8_t>(l.slot);
@@ -123,6 +167,7 @@ struct TrackerPart
         view.playStep = sh.playStep(view.patternLength, &view.playFraction);
         view.clipTracks = clip.tracks;
         view.clipRows = clip.rows;
+        fillInstruments(p);
         return &view;
     }
 };
@@ -133,13 +178,15 @@ void registerTracker(UiRouter& r, Shared& sh)
     auto part = std::make_shared<TrackerPart>(sh);
     r.addView("tracker", [part] { return static_cast<const void*>(part->fill()); });
     // trk.note: a = track 0–15, b = row 0–63, c = MIDI note | velocity << 8 (velocity 0 = keep / a new step's 127).
+    // b's bits 8–15 (trk.note, trk.noteAt): the step's INSTR — 0 = leave it, 1 = clear it, n + 2 = instrument n.
     r.addCommand("trk.note", [part](const gui::UiCommand& c) {
-        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b, c.c & 0xFF, (c.c >> 8) & 0x7F);
+        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F,
+                                      domain::kNoOffset, instrumentArg(c.b));
     });
     // trk.noteAt (live recording): as trk.note, c's bits 16–23 = micro timing + 64 (1/24 step, −23…+23).
     r.addCommand("trk.noteAt", [part](const gui::UiCommand& c) {
-        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b, c.c & 0xFF, (c.c >> 8) & 0x7F,
-                                      ((c.c >> 16) & 0xFF) - 64);
+        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F,
+                                      ((c.c >> 16) & 0xFF) - 64, instrumentArg(c.b));
     });
     // trk.insertRow / trk.deleteRow: a = track, b = row (Renoise's Insert / Backspace on one track).
     r.addCommand("trk.insertRow", [part](const gui::UiCommand& c) {
@@ -183,6 +230,19 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.paste: a = track, b = row: the clipboard's top-left there.
     r.addCommand("trk.paste", [part](const gui::UiCommand& c) {
         return domain::trackerPaste(part->sh.bus(), part->at(c.a), c.b, part->clip);
+    });
+    // trk.instFromTrack: a = instrument 0–127, b = track: the instrument takes the sample that track plays in this
+    // scene (load it there with BROWSE first). trk.instClear: a = instrument: the slot is emptied.
+    r.addCommand("trk.instFromTrack", [part](const gui::UiCommand& c) {
+        const auto& p = part->sh.project();
+        const auto& track = p.scenes[static_cast<std::size_t>(part->sh.scene())].tracks[static_cast<std::size_t>(c.b & (core::kTracks - 1))];
+        const auto* ref = track.playback.sample.empty() ? nullptr : p.sample(track.playback.sample);
+        if (ref == nullptr)
+            return false;
+        return domain::trackerSetInstrument(part->sh.bus(), c.a, ref->id, ref->name);
+    });
+    r.addCommand("trk.instClear", [part](const gui::UiCommand& c) {
+        return domain::trackerSetInstrument(part->sh.bus(), c.a, {});
     });
     // trk.clear: a = track, b = row: the row's trigger and locks.
     r.addCommand("trk.clear", [part](const gui::UiCommand& c) {

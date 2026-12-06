@@ -18,7 +18,8 @@ struct TrackerCellView
     TrackerCellKind kind = TrackerCellKind::Empty;
     std::int16_t note = -1;     // MIDI note the step plays, −1 = none (empty or PARAM step)
     std::uint8_t velocity = 0;  // 1–127 when the step holds a trigger
-    std::uint8_t locks = 0;     // how many locks the step holds besides its note lock
+    std::int8_t instrument = -1; // INSTR 0–127 (its INSTRUMENT lock), −1 = none: the track's own sound
+    std::uint8_t locks = 0;     // how many locks the step holds besides its note and INSTR locks
     std::uint8_t fxSlot = 0xFF; // the first of those locks (model LockSlot index), 0xFF = none
     float fxValue = 0;          // … and its value (the parameter's unit)
 };
@@ -37,6 +38,12 @@ struct TrackerView
     int playStep = 0;                                         // the playing row 1–64, 0 = not playing this pattern
     float playFraction = 0;                                   // position inside the playing row 0–1
     int clipTracks = 0, clipRows = 0;                         // the BLOCK clipboard's size (0 = empty)
+    // The project's instruments (INSTR 00–7F): how many slots, and each one's name ("" = empty slot) and state.
+    static constexpr int kInstruments = 128;
+    static constexpr std::size_t kNameChars = 16;
+    int instrumentCount = 0;
+    std::array<std::array<char, kNameChars>, kInstruments> instrumentNames {};
+    std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
     std::array<TrackerTrackView, core::kTracks> tracks {};
     std::array<std::array<TrackerCellView, core::kStepsPerPattern>, core::kTracks> cells {}; // [track][row]
 };

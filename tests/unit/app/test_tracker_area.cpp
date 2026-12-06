@@ -9,6 +9,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <string>
 #include <string_view>
 
 namespace
@@ -137,4 +138,34 @@ TEST_CASE("app tracker: trk.noteAt keeps the timing; trk.insertRow / trk.deleteR
     CHECK(a.view().cells[3][3].note == 60);
     REQUIRE(a.cmd("trk.deleteRow", 3, 0));
     CHECK(a.view().cells[3][2].note == 60);
+}
+
+TEST_CASE("app tracker: an instrument takes a track's sample; notes carry INSTR; the view lists names", "[app][tracker]")
+{
+    Area a;
+    auto& p = a.edit();
+    p.samples.push_back({"sha256:k1", "$Lib/Samples/Kick.wav", "Kick", {}});
+    p.scenes[0].tracks[2].playback.sample = "sha256:k1";
+
+    CHECK_FALSE(a.cmd("trk.instFromTrack", 0, 5)); // track 6 plays no sample
+    REQUIRE(a.cmd("trk.instFromTrack", 4, 2));
+    REQUIRE(a.bus.project().instruments.size() == 5);
+    CHECK(a.bus.project().instruments[4].sample == "sha256:k1");
+    const auto& v = a.view();
+    CHECK(v.instrumentCount == 5);
+    CHECK(std::string(v.instrumentNames[4].data()) == "Kick");
+    CHECK(v.instrumentState[4] == 1); // no sample host in this test: known, not loaded
+    CHECK(v.instrumentState[0] == 0); // an empty slot
+
+    // A note with INSTR 4 (b's bits 8–15 = 4 + 2); the INS column shows it and it is not counted as an FX lock.
+    REQUIRE(a.cmd("trk.note", 0, 3 | (4 + 2) << 8, 60 | 100 << 8));
+    CHECK(a.view().cells[0][3].instrument == 4);
+    CHECK(a.view().cells[0][3].locks == 0);
+    REQUIRE(a.cmd("trk.note", 0, 3 | 1 << 8, 61)); // 1 = clear INSTR
+    CHECK(a.view().cells[0][3].instrument == -1);
+    REQUIRE(a.cmd("trk.noteAt", 1, 0 | (7 + 2) << 8, 60 | 100 << 8 | 64 << 16));
+    CHECK(a.view().cells[1][0].instrument == 7);
+
+    REQUIRE(a.cmd("trk.instClear", 4));
+    CHECK(a.bus.project().instruments.empty());
 }
