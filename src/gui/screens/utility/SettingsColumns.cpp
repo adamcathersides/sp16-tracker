@@ -234,6 +234,7 @@ constexpr Setting kSettings[] = {
     integer("tracker.view", "TRACKER VIEW", 0, 5, 0),
     integer("tracker.octave", "TRACKER OCTAVE", 0, 8, 4),
     integer("tracker.editStep", "TRACKER EDIT STEP", 0, 16, 1),
+    integer("tracker.follow", "TRACKER FOLLOW", 0, 1, 1),
     choice("scene.switchMode", "SWITCH MODE", lSwitchMode, 0),
     choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),
     choice("ribbon.applyTo", "STRIP ACTS ON", lApplyTo, 0),

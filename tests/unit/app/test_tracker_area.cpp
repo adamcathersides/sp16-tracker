@@ -106,3 +106,24 @@ TEST_CASE("app tracker: trk.audition needs the engine", "[app][tracker]")
     Area a;
     CHECK_FALSE(a.cmd("trk.audition", 0, 60, 100)); // no EngineHost in this context
 }
+
+TEST_CASE("app tracker: trk.copy / trk.paste / trk.cut / trk.clearBlock through the router", "[app][tracker]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.note", 1, 0, 60 | 90 << 8));
+    REQUIRE(a.cmd("trk.note", 1, 1, 62 | 91 << 8));
+    CHECK_FALSE(a.cmd("trk.paste", 4, 8)); // nothing copied yet
+    REQUIRE(a.cmd("trk.copy", 1 | 1 << 8, 0 | 1 << 8));
+    CHECK(a.view().clipRows == 2);
+    CHECK(a.view().clipTracks == 1);
+    REQUIRE(a.cmd("trk.paste", 4, 8));
+    CHECK(a.view().cells[4][8].note == 60);
+    CHECK(a.view().cells[4][9].velocity == 91);
+    REQUIRE(a.cmd("trk.cut", 4 | 4 << 8, 8 | 9 << 8));
+    CHECK(a.view().cells[4][8].kind == TrackerCellKind::Empty);
+    REQUIRE(a.cmd("trk.paste", 6, 0));
+    CHECK(a.view().cells[6][1].note == 62);
+    REQUIRE(a.cmd("trk.clearBlock", 0 | 15 << 8, 0 | 63 << 8));
+    CHECK(a.view().cells[1][0].kind == TrackerCellKind::Empty);
+    CHECK(a.view().cells[6][1].kind == TrackerCellKind::Empty);
+}

@@ -6,6 +6,16 @@
 // lock and how many more), WIDE = NOTE VEL +n, MEDIUM = NOTE VEL, COMPACT = NOTE, RAIN = one glyph per cell. The
 // cursor's track is always drawn FULL ("focus column") so a narrow view still edits.
 //
+// EDIT and FOLLOW work as in Renoise's pattern editor:
+//   REC = EDIT mode on/off (a red border). Off: pads only sound their note. On: a pad writes its note at the cursor and
+//   the cursor moves EDIT STEP rows; NOTE / VEL / clear / cut / paste edit (they do nothing with EDIT off).
+//   SHIFT + REC = FOLLOW on/off (kept as a setting). While the pattern plays, FOLLOW ties the cursor to the playing row
+//   (EDIT + FOLLOW + PLAY = live recording: a pad writes at the row being played, a hit late in a row on the next one);
+//   with FOLLOW off the cursor stays where you put it and the playing row is a separate highlight, so you edit while
+//   it plays.
+// BLOCK: SHIFT + BAR 1 = mark (the block runs from the mark to the cursor; again: unmark), SHIFT + BAR 2 = copy,
+//   SHIFT + BAR 3 = cut, SHIFT + BAR 4 = paste at the cursor. A computer keyboard's Ctrl+C / Ctrl+V / Delete copy,
+//   paste and clear (the block, else the cell).
 // Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
 // clear the cell;
 // STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
@@ -26,6 +36,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -57,7 +68,8 @@ constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (
 
 constexpr int kColNote = 0, kColVel = 1;
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
-constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep";
+constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
+                           kSetFollow = "tracker.follow";
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
@@ -99,6 +111,7 @@ public:
         density_ = static_cast<Density>(std::clamp(setting(kSetView, 0), 0, kDensities - 1));
         octave_ = std::clamp(setting(kSetOctave, 4), 0, 8);
         editStep_ = std::clamp(setting(kSetEditStep, 1), 0, 16);
+        follow_ = setting(kSetFollow, 1) != 0;
     }
     // No release in a destructor: at quit the app's command handlers may be gone before the shell. A pad lifted after
     // the screen closed releases nothing of ours; on a GATE track or a note track its note then rings to the next one.
@@ -114,11 +127,24 @@ public:
 
     int rows() const { return std::clamp(view().patternLength, 1, core::kStepsPerPattern); }
 
-    // The row the band shows: the playing row while this pattern plays (follow), else the cursor.
-    int bandRow() const
+    bool playing() const { return view().playStep > 0; }
+    bool following() const { return follow_ && playing(); }
+    // The row the band shows: the playing row while FOLLOW ties the cursor to it, else the cursor.
+    int bandRow() const { return following() ? view().playStep - 1 : row_; }
+    // The row an edit goes to: the cursor; while following, the row being played (a hit in the second half of a row
+    // goes to the next one, so a slightly early hit still lands on its beat).
+    int targetRow() const
     {
+        if (! following())
+            return row_;
         const auto& v = view();
-        return v.playStep > 0 ? v.playStep - 1 : row_;
+        const int r = v.playStep - 1;
+        return v.playFraction > 0.5f ? (r + 1) % rows() : r;
+    }
+    bool inBlock(int t, int r) const
+    {
+        return marking_ && t >= std::min(markTrack_, track_) && t <= std::max(markTrack_, track_)
+            && r >= std::min(markRow_, row_) && r <= std::max(markRow_, row_);
     }
 
     // Rows the area holds, and the first one shown: the band sits at kCursorBand of the area and the list scrolls
@@ -148,7 +174,14 @@ public:
         const auto& v = view();
         const int n = rows();
         const Density dens = density();
+        if (following())
+            row_ = v.playStep - 1; // FOLLOW: the cursor rides the playing row (and stays there when it stops)
+        row_ = std::clamp(row_, 0, n - 1);
         dl.fill(kArea, p.surface1, tk::radiusM);
+        if (edit_)
+            dl.stroke(kArea, p.rec, 2, tk::radiusM); // EDIT: the red border (Renoise)
+        if (edit_)
+            dl.text(kArea.x + 8, kArea.y + kHeadH / 2, Align::Left, TextStyleId::Caption, p.rec, "EDIT");
 
         // Columns: the cursor's track FULL, the others at the density; scrolled so the cursor's track is shown.
         const float avail = kArea.w - kGutterW - 8;
@@ -200,11 +233,21 @@ public:
         const float top = kArea.y + kHeadH;
         const int centre = bandRow();
         const int firstRow = firstRowShown(centre);
-        const bool playing = v.playStep > 0;
+        const bool isPlaying = playing();
+        const int shownRows = std::min(n, firstRow + visibleRows());
+        // The playing row (when the cursor is not on it) and the cursor's row.
+        if (isPlaying && ! following())
+        {
+            const int pr = v.playStep - 1;
+            if (pr >= firstRow && pr < shownRows)
+                dl.fill({kArea.x + 4, top + static_cast<float>(pr - firstRow) * kRowH, kArea.w - 8, kRowH},
+                        theme::withOpacity(p.playhead, 0.18f), tk::radiusXs);
+        }
         const float bandY = top + static_cast<float>(centre - firstRow) * kRowH;
-        dl.fill({kArea.x + 4, bandY, kArea.w - 8, kRowH}, playing ? theme::withOpacity(p.playhead, 0.25f) : p.surface2,
+        dl.fill({kArea.x + 4, bandY, kArea.w - 8, kRowH},
+                following() ? theme::withOpacity(p.playhead, 0.3f) : edit_ ? theme::withOpacity(p.rec, 0.18f) : p.surface2,
                 tk::radiusXs);
-        for (int r = firstRow; r < std::min(n, firstRow + visibleRows()); ++r)
+        for (int r = firstRow; r < shownRows; ++r)
         {
             const int k = r - centre;
             const float y = top + static_cast<float>(r - firstRow) * kRowH, yc = y + kRowH / 2;
@@ -215,8 +258,12 @@ public:
             if (r % 16 == 0 && k != 0)
                 dl.fill({kArea.x + kGutterW, y, kArea.w - kGutterW - 4, 1}, p.border);
             for (int t = first; t < last; ++t)
-                drawCell(dl, ctx, v, t, r, colX[static_cast<std::size_t>(t)], yc, t == track_ ? Density::Full : dens,
-                         ! playing && k == 0 && t == track_);
+            {
+                const float cx = colX[static_cast<std::size_t>(t)];
+                if (inBlock(t, r)) // the BLOCK being marked
+                    dl.fill({cx - 3, y, widthOf(t) - 6, kRowH}, theme::withOpacity(p.accent, 0.22f), 0);
+                drawCell(dl, ctx, v, t, r, cx, yc, t == track_ ? Density::Full : dens, k == 0 && t == track_);
+            }
         }
     }
 
@@ -287,9 +334,41 @@ public:
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (shift)
-                host_->command({"trk.clear", track_, row_, 0});
+                clearAtCursor();
             else
                 col_ = col_ == kColNote ? kColVel : kColNote;
+            return true;
+        }
+        if (e.control == sp16::Control::Rec)
+        {
+            if (e.kind != Kind::Press)
+                return true;
+            if (shift)
+            {
+                follow_ = ! follow_;
+                store(kSetFollow, follow_ ? 1 : 0);
+                host_->showToast(follow_ ? "FOLLOW ON" : "FOLLOW OFF");
+            }
+            else
+            {
+                edit_ = ! edit_;
+                host_->showToast(edit_ ? "EDIT ON" : "EDIT OFF");
+            }
+            return true;
+        }
+        if (e.kind == Kind::Press && e.control == sp16::Control::ExtCopy)
+        {
+            copyBlock(false);
+            return true;
+        }
+        if (e.kind == Kind::Press && e.control == sp16::Control::ExtPaste)
+        {
+            paste();
+            return true;
+        }
+        if (e.kind == Kind::Press && e.control == sp16::Control::ExtClear)
+        {
+            clearAtCursor();
             return true;
         }
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
@@ -302,14 +381,27 @@ public:
         if (e.kind == Kind::Press && e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4)
         {
             const int bar = static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1);
-            row_ = std::min(bar * 16, rows() - 1);
+            if (! shift)
+                row_ = std::min(bar * 16, rows() - 1);
+            else if (bar == 0) // SHIFT + BAR 1: mark / unmark
+            {
+                marking_ = ! marking_;
+                markTrack_ = track_;
+                markRow_ = row_;
+            }
+            else if (bar == 1)
+                copyBlock(false);
+            else if (bar == 2)
+                copyBlock(true);
+            else
+                paste();
             return true;
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Press)
         {
             const int pad = sp16::indexOf(e.control) - 1;
             const int velocity = std::clamp<int>(e.value, 1, 127);
-            const int note = enterNote(octave_ * 12 + 12 + pad, velocity);
+            const int note = edit_ ? enterNote(octave_ * 12 + 12 + pad, velocity) : clampNote(octave_ * 12 + 12 + pad);
             release(pad); // a press without its release (focus lost): end that note first
             held_[static_cast<std::size_t>(pad)] = {track_, note};
             host_->command({"trk.audition", track_, note, velocity});
@@ -391,6 +483,8 @@ public:
         {
         case kKnobNote:
         {
+            if (! needEdit())
+                return true;
             const int base = has ? cell.note : lastNote_;
             const int note = std::clamp(base + detents * (fine ? 1 : 1), static_cast<int>(tv.noteMin),
                                         static_cast<int>(tv.noteMax));
@@ -399,7 +493,7 @@ public:
             return true;
         }
         case kKnobVel:
-            if (has)
+            if (has && needEdit())
                 host_->command({"trk.velocity", track_, row_, std::clamp(cell.velocity + detents * (fine ? 1 : 4), 1, 127)});
             return true;
         case kKnobOctave: // SHIFT: EDIT STEP
@@ -447,9 +541,64 @@ private:
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
         note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
         lastNote_ = note;
-        host_->command({"trk.note", track_, row_, note | velocity << 8});
-        moveRow(editStep_);
+        host_->command({"trk.note", track_, targetRow(), note | velocity << 8});
+        if (! following()) // live recording: the playhead moves on by itself
+            moveRow(editStep_);
         return note;
+    }
+    int clampNote(int note) const
+    {
+        const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
+        return std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
+    }
+    bool needEdit()
+    {
+        if (! edit_ && host_ != nullptr)
+            host_->showToast("EDIT is off (REC)");
+        return edit_;
+    }
+    // The block (marked: mark → cursor; else the cursor's cell) as the commands' a / b.
+    std::pair<int, int> blockArgs() const
+    {
+        const int t0 = marking_ ? std::min(markTrack_, track_) : track_, t1 = marking_ ? std::max(markTrack_, track_) : track_;
+        const int r0 = marking_ ? std::min(markRow_, row_) : row_, r1 = marking_ ? std::max(markRow_, row_) : row_;
+        return {t0 | t1 << 8, r0 | r1 << 8};
+    }
+    void copyBlock(bool cut)
+    {
+        if (cut && ! needEdit())
+            return;
+        const auto [a, b] = blockArgs();
+        host_->command({cut ? "trk.cut" : "trk.copy", a, b, 0});
+        const int tracks = ((a >> 8) & 0xFF) - (a & 0xFF) + 1, rowsN = ((b >> 8) & 0xFF) - (b & 0xFF) + 1;
+        char text[kTextChars * 2];
+        std::snprintf(text, sizeof text, "%s %d x %d", cut ? "CUT" : "COPIED", rowsN, tracks);
+        host_->showToast(text);
+        marking_ = false;
+    }
+    void paste()
+    {
+        if (! needEdit())
+            return;
+        if (view().clipTracks == 0)
+        {
+            host_->showToast("Nothing to paste");
+            return;
+        }
+        host_->command({"trk.paste", track_, row_, 0});
+    }
+    void clearAtCursor()
+    {
+        if (! needEdit())
+            return;
+        if (marking_)
+        {
+            const auto [a, b] = blockArgs();
+            host_->command({"trk.clearBlock", a, b, 0});
+            marking_ = false;
+        }
+        else
+            host_->command({"trk.clear", track_, targetRow(), 0});
     }
     void release(int pad)
     {
@@ -498,7 +647,11 @@ private:
     }
 
     ScreenHost* host_;
-    int track_ = 0, row_ = 0, col_ = kColNote;
+    int track_ = 0, col_ = kColNote;
+    mutable int row_ = 0; // FOLLOW moves it with the playing row (build)
+    bool edit_ = false, follow_ = true;
+    bool marking_ = false;
+    int markTrack_ = 0, markRow_ = 0;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;
     Density density_ = Density::Auto;
     struct Held

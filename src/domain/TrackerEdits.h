@@ -7,6 +7,9 @@
 #pragma once
 
 #include "domain/StepEdits.h"
+#include "model/Pattern.h"
+
+#include <vector>
 
 namespace edit
 {
@@ -39,6 +42,32 @@ bool trackerSetNote(edit::CommandBus&, TrackPattern at, int step, int note, int 
 bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int velocity);
 // Clears the step: its trigger and every lock it holds. False when it was already empty.
 bool trackerClearStep(edit::CommandBus&, TrackPattern at, int step);
+
+// A block of rows × tracks (BLOCK: copy / cut / paste / clear, Renoise style). Cells and their locks, relative to the
+// block's first track and row; a paste writes the whole block (empty cells too) over what is there, clipped to the
+// pattern's 16 tracks × 64 rows.
+struct TrackerBlock
+{
+    int track0 = 0, track1 = -1, row0 = 0, row1 = -1; // inclusive; empty when track1 < track0
+    bool empty() const noexcept { return track1 < track0 || row1 < row0; }
+    int tracks() const noexcept { return empty() ? 0 : track1 - track0 + 1; }
+    int rows() const noexcept { return empty() ? 0 : row1 - row0 + 1; }
+};
+struct TrackerClip
+{
+    int tracks = 0, rows = 0;
+    std::vector<model::StepCell> cells;  // [track][row], tracks × rows
+    std::vector<model::StepLock> locks;  // step / track relative to the block
+    bool empty() const noexcept { return tracks == 0 || rows == 0; }
+};
+// The block clamped to the pattern's tracks and rows (corners in any order).
+TrackerBlock trackerBlock(int trackA, int rowA, int trackB, int rowB) noexcept;
+TrackerClip trackerCopy(const model::Pattern&, TrackerBlock) ;
+bool trackerPaste(model::Pattern&, int track, int row, const TrackerClip&);
+int trackerClearBlock(model::Pattern&, TrackerBlock);
+// One undo step each. False / 0 when nothing changed.
+bool trackerPaste(edit::CommandBus&, TrackPattern at, int row, const TrackerClip&);   // at.track: the first track
+int trackerClearBlock(edit::CommandBus&, TrackPattern at, TrackerBlock);              // at.track ignored
 
 // The same on a pattern in place (tests, and the commands above).
 bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity) noexcept;

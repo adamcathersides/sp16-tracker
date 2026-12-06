@@ -36,6 +36,7 @@ struct TrackerView
     int patternLength = 16;                                   // 1–64 rows
     int playStep = 0;                                         // the playing row 1–64, 0 = not playing this pattern
     float playFraction = 0;                                   // position inside the playing row 0–1
+    int clipTracks = 0, clipRows = 0;                         // the BLOCK clipboard's size (0 = empty)
     std::array<TrackerTrackView, core::kTracks> tracks {};
     std::array<std::array<TrackerCellView, core::kStepsPerPattern>, core::kTracks> cells {}; // [track][row]
 };

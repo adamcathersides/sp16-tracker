@@ -113,6 +113,94 @@ bool trackerClearStep(model::Pattern& pat, int track, int step)
     return cleared > 0 || pat.locks.size() != locks;
 }
 
+TrackerBlock trackerBlock(int trackA, int rowA, int trackB, int rowB) noexcept
+{
+    TrackerBlock b;
+    b.track0 = std::clamp(std::min(trackA, trackB), 0, core::kTracks - 1);
+    b.track1 = std::clamp(std::max(trackA, trackB), 0, core::kTracks - 1);
+    b.row0 = std::clamp(std::min(rowA, rowB), 0, core::kStepsPerPattern - 1);
+    b.row1 = std::clamp(std::max(rowA, rowB), 0, core::kStepsPerPattern - 1);
+    return b;
+}
+
+TrackerClip trackerCopy(const model::Pattern& pat, TrackerBlock b)
+{
+    TrackerClip clip;
+    if (b.empty())
+        return clip;
+    clip.tracks = b.tracks();
+    clip.rows = b.rows();
+    clip.cells.reserve(static_cast<std::size_t>(clip.tracks * clip.rows));
+    for (int t = b.track0; t <= b.track1; ++t)
+        for (int r = b.row0; r <= b.row1; ++r)
+            clip.cells.push_back(pat.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(r)]);
+    for (const auto& l : pat.locks)
+        if (l.track >= b.track0 && l.track <= b.track1 && l.step >= b.row0 && l.step <= b.row1)
+        {
+            auto rel = l;
+            rel.track = static_cast<std::uint8_t>(l.track - b.track0);
+            rel.step = static_cast<std::uint8_t>(l.step - b.row0);
+            clip.locks.push_back(rel);
+        }
+    return clip;
+}
+
+int trackerClearBlock(model::Pattern& pat, TrackerBlock b)
+{
+    if (b.empty())
+        return 0;
+    int n = 0;
+    std::uint64_t steps = 0;
+    for (int r = b.row0; r <= b.row1; ++r)
+        steps |= std::uint64_t {1} << r;
+    for (int t = b.track0; t <= b.track1; ++t)
+        n += clearSteps(pat, t, steps); // the cells and their locks; n counts the triggers cleared
+    return n;
+}
+
+bool trackerPaste(model::Pattern& pat, int track, int row, const TrackerClip& clip)
+{
+    if (clip.empty() || track < 0 || track >= core::kTracks || row < 0 || row >= core::kStepsPerPattern)
+        return false;
+    const auto target = trackerBlock(track, row, track + clip.tracks - 1, row + clip.rows - 1); // clipped
+    trackerClearBlock(pat, target);
+    for (int t = 0; t < clip.tracks && track + t < core::kTracks; ++t)
+        for (int r = 0; r < clip.rows && row + r < core::kStepsPerPattern; ++r)
+            pat.cells[static_cast<std::size_t>(track + t)][static_cast<std::size_t>(row + r)] =
+                clip.cells[static_cast<std::size_t>(t * clip.rows + r)];
+    for (auto l : clip.locks)
+    {
+        const int t = track + l.track, r = row + l.step;
+        if (t >= core::kTracks || r >= core::kStepsPerPattern)
+            continue;
+        l.track = static_cast<std::uint8_t>(t);
+        l.step = static_cast<std::uint8_t>(r);
+        pat.setLock(l);
+    }
+    return true;
+}
+
+bool trackerPaste(edit::CommandBus& bus, TrackPattern at, int row, const TrackerClip& clip)
+{
+    const auto& now = patternAt(bus.project(), at);
+    model::Pattern next = now;
+    if (! trackerPaste(next, at.track, row, clip) || next == now)
+        return false;
+    commit(bus, at, std::move(next), "PASTE");
+    return true;
+}
+
+int trackerClearBlock(edit::CommandBus& bus, TrackPattern at, TrackerBlock b)
+{
+    const auto& now = patternAt(bus.project(), at);
+    model::Pattern next = now;
+    trackerClearBlock(next, b);
+    if (next == now)
+        return 0;
+    commit(bus, at, std::move(next), "CLEAR BLOCK");
+    return 1;
+}
+
 bool trackerSetNote(edit::CommandBus& bus, TrackPattern at, int step, int note, int velocity)
 {
     const auto& now = patternAt(bus.project(), at);

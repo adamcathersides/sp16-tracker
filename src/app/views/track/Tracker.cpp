@@ -60,6 +60,17 @@ struct TrackerPart
     explicit TrackerPart(Shared& s) : sh(s) {}
     Shared& sh;
     gui::screens::TrackerView view;
+    domain::TrackerClip clip; // the BLOCK clipboard (this session; shared by every pattern and scene)
+
+    // trk.copy / trk.cut / trk.clearBlock: a = first | last track << 8, b = first | last row << 8.
+    static domain::TrackerBlock blockOf(const gui::UiCommand& c) noexcept
+    {
+        return domain::trackerBlock(c.a & 0xFF, c.b & 0xFF, (c.a >> 8) & 0xFF, (c.b >> 8) & 0xFF);
+    }
+    const model::Pattern& pattern() const
+    {
+        return sh.project().scenes[static_cast<std::size_t>(sh.scene())].patterns[static_cast<std::size_t>(sh.pattern())];
+    }
 
     domain::TrackPattern at(int track) const noexcept
     {
@@ -110,6 +121,8 @@ struct TrackerPart
             }
         }
         view.playStep = sh.playStep(view.patternLength, &view.playFraction);
+        view.clipTracks = clip.tracks;
+        view.clipRows = clip.rows;
         return &view;
     }
 };
@@ -140,6 +153,24 @@ void registerTracker(UiRouter& r, Shared& sh)
         n.channel = n.track;
         n.port = kAuditionPort; // apart from the MIDI ports' held notes
         return part->sh.ctx.engine->bridge().postNote(n);
+    });
+    r.addCommand("trk.copy", [part](const gui::UiCommand& c) {
+        part->clip = domain::trackerCopy(part->pattern(), TrackerPart::blockOf(c));
+        return ! part->clip.empty();
+    });
+    r.addCommand("trk.cut", [part](const gui::UiCommand& c) {
+        const auto b = TrackerPart::blockOf(c);
+        part->clip = domain::trackerCopy(part->pattern(), b);
+        domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b);
+        return ! part->clip.empty();
+    });
+    r.addCommand("trk.clearBlock", [part](const gui::UiCommand& c) {
+        const auto b = TrackerPart::blockOf(c);
+        return domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b) > 0;
+    });
+    // trk.paste: a = track, b = row: the clipboard's top-left there.
+    r.addCommand("trk.paste", [part](const gui::UiCommand& c) {
+        return domain::trackerPaste(part->sh.bus(), part->at(c.a), c.b, part->clip);
     });
     // trk.clear: a = track, b = row: the row's trigger and locks.
     r.addCommand("trk.clear", [part](const gui::UiCommand& c) {

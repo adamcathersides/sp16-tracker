@@ -211,6 +211,8 @@ TEST_CASE("snapshot.tracker: a pad writes the note and sounds it until released"
     fx.settle();
     hal::ControlEvent e;
     e.kind = hal::ControlEvent::Kind::Press;
+    e.control = sp16::Control::Rec; // EDIT on
+    fx.shell->dispatch(e, fx.now);
     e.control = sp16::pad(5); // E of OCTAVE 4: MIDI 64
     e.value = 100;
     fx.shell->dispatch(e, fx.now);
@@ -260,4 +262,151 @@ TEST_CASE("snapshot.tracker: VIEW, OCTAVE and EDIT STEP are kept in the settings
     const auto t = texts(fx.settle());
     CHECK(has(t, "WIDE"));
     CHECK(has(t, "3\xC2\xB7" "4"));
+}
+
+namespace
+{
+void press(snapshot::ShellFixture& fx, hal::Control c, int value = 0, bool shift = false)
+{
+    hal::ControlEvent e;
+    if (shift)
+    {
+        e.kind = hal::ControlEvent::Kind::Press;
+        e.control = sp16::Control::Shift;
+        fx.shell->dispatch(e, fx.now);
+    }
+    e.kind = hal::ControlEvent::Kind::Press;
+    e.control = c;
+    e.value = static_cast<std::int16_t>(value);
+    fx.shell->dispatch(e, fx.now);
+    e.kind = hal::ControlEvent::Kind::Release;
+    e.value = 0;
+    fx.shell->dispatch(e, fx.now);
+    if (shift)
+    {
+        e.kind = hal::ControlEvent::Kind::Release;
+        e.control = sp16::Control::Shift;
+        fx.shell->dispatch(e, fx.now);
+    }
+}
+bool sentStartsWith(const snapshot::ShellFixture& fx, std::string_view prefix)
+{
+    return std::any_of(fx.sent.begin(), fx.sent.end(), [&](const std::string& s) { return s.rfind(prefix, 0) == 0; });
+}
+} // namespace
+
+TEST_CASE("snapshot.tracker: EDIT off, pads only sound; REC turns EDIT on (red border, EDIT label)", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::pad(1), 90);
+    CHECK(sentStartsWith(fx, "trk.audition 0 60 90"));
+    CHECK_FALSE(sentStartsWith(fx, "trk.note"));
+    CHECK_FALSE(has(texts(fx.settle()), "EDIT"));
+
+    press(fx, sp16::Control::Rec);
+    CHECK(has(texts(fx.settle()), "EDIT"));
+    press(fx, sp16::pad(1), 90);
+    CHECK(sentStartsWith(fx, "trk.note 0 0 "));
+
+    // SHIFT + SELECT push clears, only in EDIT.
+    fx.sent.clear();
+    press(fx, sp16::Control::Rec); // EDIT off
+    press(fx, sp16::Control::SelectorPush, 0, true);
+    CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
+    press(fx, sp16::Control::Rec); // EDIT on
+    press(fx, sp16::Control::SelectorPush, 0, true);
+    CHECK(sentStartsWith(fx, "trk.clear 0 "));
+}
+
+TEST_CASE("snapshot.tracker: while playing, FOLLOW writes at the playing row; FOLLOW off edits at the cursor", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.playStep = 10; // row 9 plays
+    v.playFraction = 0.2f;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::Control::Rec); // EDIT on (FOLLOW is on by default)
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.note 0 9 "));
+    v.playFraction = 0.8f; // late in row 9: lands on row 10
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.note 0 10 "));
+
+    // FOLLOW off: the cursor leaves the playhead and stays where it is moved.
+    press(fx, sp16::Control::Rec, 0, true);
+    CHECK(fx.values.get("tracker.follow", 0) == 0.0f);
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Selector;
+    turn.value = 20; // row 9 (where FOLLOW left it) + 20 = 29
+    fx.shell->dispatch(turn, fx.now);
+    v.playStep = 3;
+    fx.sent.clear();
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.note 0 29 "));
+}
+
+TEST_CASE("snapshot.tracker: SHIFT + BAR marks, copies, cuts and pastes a block", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.clipTracks = 2; // as if the domain held a clip (the fixture has no domain)
+    v.clipRows = 4;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::Control::Bar1, 0, true); // mark at track 1, row 0
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Selector;
+    turn.value = 3; // row 3
+    fx.shell->dispatch(turn, fx.now);
+    press(fx, sp16::step(2)); // track 2
+    press(fx, sp16::Control::Bar2, 0, true); // copy
+    CHECK(sentStartsWith(fx, "trk.copy " + std::to_string(0 | 1 << 8) + " " + std::to_string(0 | 3 << 8)));
+
+    press(fx, sp16::Control::Bar4, 0, true); // paste without EDIT: refused
+    CHECK_FALSE(sentStartsWith(fx, "trk.paste"));
+    press(fx, sp16::Control::Rec);
+    press(fx, sp16::Control::Bar4, 0, true);
+    CHECK(sentStartsWith(fx, "trk.paste 1 3"));
+
+    press(fx, sp16::Control::Bar3, 0, true); // cut: no mark now, the cursor's cell
+    CHECK(sentStartsWith(fx, "trk.cut " + std::to_string(1 | 1 << 8) + " " + std::to_string(3 | 3 << 8)));
+
+    // Delete on a computer keyboard: clear.
+    press(fx, sp16::Control::ExtClear);
+    CHECK(sentStartsWith(fx, "trk.clear 1 3"));
+}
+
+TEST_CASE("snapshot.tracker: frame of EDIT + FOLLOW off while playing, with a marked block (artifact)", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.playStep = 6;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::Control::Rec);
+    press(fx, sp16::Control::Rec, 0, true); // FOLLOW off
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Selector;
+    turn.value = 8;
+    fx.shell->dispatch(turn, fx.now);
+    press(fx, sp16::Control::Bar1, 0, true); // mark row 13
+    turn.value = 3;
+    fx.shell->dispatch(turn, fx.now);
+    press(fx, sp16::step(3));
+    const auto& dl = fx.settle();
+    CHECK(has(texts(dl), "EDIT"));
+    snapshot::writePpm(snapshot::render(dl), std::string(APP_ARTIFACT_DIR) + "/tracker-edit.ppm");
 }

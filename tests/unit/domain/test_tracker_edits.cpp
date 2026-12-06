@@ -129,3 +129,46 @@ TEST_CASE("tracker: rows outside 0–63 are refused", "[domain][tracker]")
     CHECK_FALSE(domain::trackerClearStep(bus, kAt, 64));
     CHECK(domain::trackerNoteAt(bus.project(), kAt, 99) == -1);
 }
+
+TEST_CASE("tracker: a block copies cells and locks, pastes over the target (clipped) and clears", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    auto& p0 = pat(bus);
+    p0.cells[2][4].trig = model::Trig::Full;
+    p0.cells[2][4].velocity = 50;
+    p0.cells[3][5].trig = model::Trig::Half;
+    p0.setLock({4, 2, model::LockSlot::Pitch, 3.0, {}});
+    p0.setLock({5, 3, model::LockSlot::Pan, -8.0, {}});
+    p0.cells[10][21].trig = model::Trig::Full; // in the paste target: overwritten by the clip's empty cell
+    p0.setLock({21, 10, model::LockSlot::Pan, 1.0, {}});
+    const auto before = pat(bus);
+
+    const auto block = domain::trackerBlock(3, 5, 2, 4); // corners in any order
+    CHECK(block.track0 == 2);
+    CHECK(block.row1 == 5);
+    const auto clip = domain::trackerCopy(bus.project().scenes[1].patterns[2], block);
+    REQUIRE(clip.tracks == 2);
+    REQUIRE(clip.rows == 2);
+    CHECK(clip.locks.size() == 2);
+
+    REQUIRE(domain::trackerPaste(bus, {1, 2, 9}, 20, clip)); // tracks 9–10, rows 20–21
+    const auto& p = bus.project().scenes[1].patterns[2];
+    CHECK(p.cells[9][20].velocity == 50);
+    CHECK(p.cells[10][21].trig == model::Trig::Half);
+    REQUIRE(p.lock(20, 9, model::LockSlot::Pitch) != nullptr);
+    CHECK(p.lock(21, 10, model::LockSlot::Pan)->value == -8.0);
+    CHECK(std::is_sorted(p.locks.begin(), p.locks.end(), model::StepLock::before));
+
+    // Clipped at the pattern's edge: track 15, row 63.
+    REQUIRE(domain::trackerPaste(bus, {1, 2, 15}, 63, clip));
+    CHECK(bus.project().scenes[1].patterns[2].cells[15][63].velocity == 50);
+
+    REQUIRE(domain::trackerClearBlock(bus, {1, 2, 0}, domain::trackerBlock(9, 20, 10, 21)) > 0);
+    CHECK(bus.project().scenes[1].patterns[2].cells[9][20].empty());
+    CHECK(bus.project().scenes[1].patterns[2].lock(21, 10, model::LockSlot::Pan) == nullptr);
+
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().scenes[1].patterns[2] == before);
+}
