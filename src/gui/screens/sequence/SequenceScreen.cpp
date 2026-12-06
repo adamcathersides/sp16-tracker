@@ -46,9 +46,10 @@ namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
 constexpr float kRowY = L::contentBottom - 96; // the button row: 88 tall, 8 above the content bottom (y 536)
-constexpr RectF kTriggerType {16, kRowY, 352, 88}, kLength {384, kRowY, 104, 88}, kBar {504, kRowY, 488, 88},
+constexpr RectF kTriggerType {16, kRowY, 352, 88}, kLength {384, kRowY, 104, 88}, kBar {504, kRowY, 376, 88}, kTracker {888, kRowY, 104, 88}, // fork: BAR narrowed for TRACKER
+   
     kClear {1008, kRowY, 120, 88}, kQuantize {1144, kRowY, 120, 88};
-enum Control { kType, kLen, kBarRow, kClearBtn, kQuantizeBtn, kControls };
+enum Control { kType, kLen, kBarRow, kTrackerBtn, kClearBtn, kQuantizeBtn, kControls };
 constexpr std::string_view kTypes[] = {"FULL", "HALF", "PARAM"};
 constexpr std::string_view kBars[] = {"BAR1", "BAR2", "BAR3", "BAR4"};
 constexpr std::string_view kColumnIds[3] = {"seq.offset", "seq.retriggerCount", "seq.retriggerSpeed"};
@@ -105,6 +106,8 @@ public:
         SegmentedModel shown {kBars, bar() - 1, static_cast<std::uint32_t>(0xF & ~((1u << bars) - 1)), "BAR", 0,
                               focus_ == kBarRow};
         Segmented::draw(dl, ctx, kBar, shown);
+        Button::draw(dl, ctx, kTracker,
+                     {"TRACKER", ButtonStyle::Plain, false, pressed_ == kTrackerBtn, focus_ == kTrackerBtn, "VIEW"});
         Button::draw(dl, ctx, kClear,
                      {"CLEAR", ButtonStyle::Plain, false, pressed_ == kClearBtn, focus_ == kClearBtn, "TRIGGERS"});
         Button::draw(dl, ctx, kQuantize,
@@ -329,6 +332,9 @@ private:
         case kBarRow:
             selectBar(segment >= 0 ? segment + 1 : bar() % barCount() + 1);
             break;
+        case kTrackerBtn: // fork: the TRACKER view of this pattern
+            host_->open("track.tracker");
+            return;
         case kClearBtn:
             askClear();
             break;
@@ -428,6 +434,11 @@ private:
         }
         else if (const int b = segmentAt(kBar, kBarsMax, x, y); b >= 0)
             activate(kBarRow, b);
+        else if (contains(kTracker, x, y))
+        {
+            pressed_ = kTrackerBtn;
+            activate(kTrackerBtn, -1);
+        }
         else if (contains(kClear, x, y))
         {
             pressed_ = kClearBtn;

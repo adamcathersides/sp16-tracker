@@ -4,6 +4,7 @@
 #include "snapshot/Screens.h"
 
 #include "deck/boards/sp16/Controls.h"
+#include "gui/core/Touch.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
@@ -131,4 +132,44 @@ TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[sna
     CHECK(has(t, "---"));
     CHECK(has(t, "15")); // the whole 16-row pattern fits
     CHECK_FALSE(has(t, "16")); // … and ends at row 15
+}
+
+TEST_CASE("snapshot.tracker: SHIFT + SELECT push on SEQUENCE opens TRACKER", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.sequence"));
+    fx.settle();
+    auto send = [&](hal::ControlEvent::Kind k, hal::Control c) {
+        hal::ControlEvent e;
+        e.kind = k;
+        e.control = c;
+        e.source = hal::kSourceKeyboard;
+        fx.shell->dispatch(e, fx.now);
+        fx.settle(1);
+    };
+    send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
+    send(hal::ControlEvent::Kind::Press, sp16::Control::SelectorPush);
+    send(hal::ControlEvent::Kind::Release, sp16::Control::SelectorPush);
+    send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
+    CHECK(fx.shell->current().id == "track.tracker");
+    for (const auto& l : fx.log)
+        UNSCOPED_INFO(l);
+}
+
+TEST_CASE("snapshot.tracker: a tap on SEQUENCE's TRACKER button opens TRACKER", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.sequence"));
+    fx.settle();
+    hal::ControlEvent e;
+    e.kind = hal::ControlEvent::Kind::Touch;
+    e.control = sp16::Control::Screen;
+    e.x = static_cast<std::int16_t>(940 / gui::touch::kToCanvas); // the button's centre (canvas 888–992), in panel pixels
+    e.y = static_cast<std::int16_t>((632 - 96 + 44) / gui::touch::kToCanvas);
+    e.value = gui::touch::kDown;
+    fx.shell->dispatch(e, fx.now);
+    e.value = gui::touch::kUp;
+    fx.shell->dispatch(e, fx.now);
+    fx.settle(1);
+    CHECK(fx.shell->current().id == "track.tracker");
 }

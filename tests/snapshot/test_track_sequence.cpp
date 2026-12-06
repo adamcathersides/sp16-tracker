@@ -8,10 +8,24 @@
 #include <string>
 #include <vector>
 
-TEST_CASE("snapshot.track_sequence: SEQUENCE is v1's frame pixel for pixel", "[snapshot]")
+// Fork (freesp16-tracker): SEQUENCE has a TRACKER button between BAR and CLEAR (BAR is narrower), so the frame no
+// longer matches v1's; the comparison stays, expected to fail, so a further change shows in the artifacts.
+TEST_CASE("snapshot.track_sequence: SEQUENCE is v1's frame pixel for pixel", "[snapshot][!shouldfail]")
 {
     snapshot::ShellFixture fx;
     snapshot::checkScreen(fx, "track.sequence", "track_sequence");
+}
+
+TEST_CASE("snapshot.track_sequence: SEQUENCE shows the TRACKER button (fork)", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.sequence"));
+    const auto& dl = fx.settle();
+    int n = 0;
+    for (const auto& c : dl.commands())
+        if (c.op == gui::DrawCmd::Op::Text && dl.textOf(c) == "TRACKER")
+            ++n;
+    CHECK(n == 1);
 }
 
 // TRACK LENGTH: a 3-step track in a 32-step pattern shows its own length; a track following the pattern "n PTN".
