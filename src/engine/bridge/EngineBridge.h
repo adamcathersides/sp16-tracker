@@ -23,6 +23,7 @@
 #include "engine/bridge/EngineMsg.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/notes/NoteRouter.h"
+#include "engine/seq/PhrasePlayer.h"
 
 #include <array>
 #include <atomic>
@@ -133,6 +134,7 @@ private:
     notes::LiveNote pendingNote_ {};
     bool hasPendingNote_ = false;
     std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
+    std::array<Held, seq::kPhraseInstruments> phrases_ {}; // fork (tracker)
     std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};

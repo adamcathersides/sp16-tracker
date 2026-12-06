@@ -244,6 +244,7 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     boundary_ = false;
     if (! playing_)
     {
+        phrasePlayer_.stopAll(); // fork (tracker): no phrase outlives the transport
         flushOffs(router, 0, true); // stop / pause: every note the sequencer started ends now
         if (! ctx.playing && ! preCount_)
             clearSuppress(); // stop ends the pass (the count-in keeps a hit recorded onto step 1)
@@ -274,6 +275,35 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     }
     else
         emit(cur_, p0, p1, true, router, kBlockFrames);
+    phrasePlayer_.process(p0, p1, ppf_, router); // fork (tracker): the running phrases' lines of this block
+}
+
+bool Sequencer::startPhrase(const notes::NoteEvent& e, double at) noexcept
+{
+    if (e.kind != notes::NoteKind::On)
+        return false;
+    float v = 0.0f;
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    const PhraseImage* img = nullptr;
+    int instrument = -1;
+    if (e.locks != nullptr && e.locks->get(kInstr, v))
+    {
+        instrument = static_cast<int>(v + 0.5f);
+        img = phrase(instrument);
+    }
+    if (img == nullptr)
+    {
+        phrasePlayer_.stop(e.track); // a plain hit on the track ends its phrase
+        return false;
+    }
+    // The triggering note: the step's NOTE lock (note tracks), else its PITCH lock around C-4 (sample tracks).
+    int note = 60;
+    if (e.locks->get(static_cast<int>(model::LockSlot::MidiNote), v))
+        note = static_cast<int>(std::lround(v));
+    else if (e.locks->get(static_cast<int>(model::LockSlot::Pitch), v))
+        note = 60 + static_cast<int>(std::lround(v));
+    phrasePlayer_.start(e.track, img, instrument, note, e.velocity, at);
+    return true;
 }
 
 // The switcher's pass start moves forward by whole passes at every wrap (ScenePatternSwitcher.h, boundary contract):
@@ -375,6 +405,8 @@ void Sequencer::emit(const Where& w, double a, double b, bool current, notes::No
             const float gate = c.kind == notes::NoteKind::LockOnly ? 0.0f : gateOf(gates[static_cast<std::size_t>(t)], e.locks);
             if (gate > 0.0f)
                 e.noteId = router.newNoteId();
+            if (startPhrase(e, at)) // fork (tracker): the instrument's phrase plays instead of this hit
+                continue;
             if (! router.push(e))
             {
                 ++routerDropped_;

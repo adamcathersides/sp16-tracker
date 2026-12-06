@@ -21,6 +21,8 @@
 
 namespace engine::seq
 {
+inline constexpr int kPhraseInstruments = 128; // instruments that can hold a phrase (INSTR 00–7F)
+
 struct PhraseImage
 {
     static constexpr int kMaxLines = 64;

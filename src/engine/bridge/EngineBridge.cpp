@@ -349,6 +349,19 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             }
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
+        case InstallKind::Phrase: // fork (tracker)
+        {
+            if (i < 0 || i >= seq::kPhraseInstruments)
+            {
+                if (m.object != nullptr)
+                    retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+                return true;
+            }
+            if (! swapHeld(phrases_[static_cast<std::size_t>(i)], m))
+                return false;
+            e.sequencer().installPhrase(i, static_cast<const seq::PhraseImage*>(m.object));
+            return true;
+        }
         case InstallKind::PoolSample: // fork (tracker)
             if (i < 0 || i >= Engine::kPoolInstruments)
             {

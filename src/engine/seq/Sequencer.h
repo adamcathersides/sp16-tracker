@@ -43,6 +43,7 @@
 #include "engine/EngineEvent.h"
 #include "engine/notes/NoteRouter.h"
 #include "engine/seq/PatternData.h"
+#include "engine/seq/PhrasePlayer.h"
 #include "engine/seq/Quantize.h"
 
 #include <array>
@@ -74,6 +75,23 @@ public:
 
     // ---- audio thread ----
     // The object installed for (scene, pattern) (the engine's swap protocol retires the old one).
+    // Fork (tracker, phrases): instrument i's phrase (null = its phrases are off). A step whose INSTRUMENT names an
+    // instrument with a phrase starts that phrase (PhrasePlayer) instead of its own hit; a running one follows the swap.
+    static constexpr int kPhraseInstruments = seq::kPhraseInstruments;
+    void installPhrase(int instrument, const PhraseImage* image) noexcept
+    {
+        if (instrument < 0 || instrument >= kPhraseInstruments)
+            return;
+        auto& slot = phrases_[static_cast<std::size_t>(instrument)];
+        phrasePlayer_.retarget(slot, image);
+        slot = image;
+    }
+    const PhraseImage* phrase(int instrument) const noexcept
+    {
+        return instrument >= 0 && instrument < kPhraseInstruments ? phrases_[static_cast<std::size_t>(instrument)] : nullptr;
+    }
+    PhrasePlayer& phrasePlayer() noexcept { return phrasePlayer_; }
+
     void install(int scene, int pattern, const PatternData* p) noexcept
     {
         patterns_[static_cast<std::size_t>(scene & kSceneMask)][static_cast<std::size_t>(pattern & kPatternMask)] = p;
@@ -131,6 +149,11 @@ public:
     long long currentPass() const noexcept { return cur_.pass; }
 
 private:
+    // Fork (tracker): true when the step's On started a phrase (then it is not pushed itself).
+    bool startPhrase(const notes::NoteEvent& e, double at) noexcept;
+    std::array<const PhraseImage*, kPhraseInstruments> phrases_ {};
+    PhrasePlayer phrasePlayer_ {};
+
     static constexpr int kSceneMask = kScenes - 1, kPatternMask = core::kPatterns - 1, kTrackMask = kTracks - 1;
 
     // The pattern a segment plays: `start` = timing.patternStartPpq, `pass` = that pass's number since the run began,
