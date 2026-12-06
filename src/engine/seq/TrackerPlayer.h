@@ -1,0 +1,182 @@
+// Fork, tracker-first (docs/tracker/DESIGN-v2.md §4): plays the tracker song. The song arrives as a SongImage (built
+// on the message thread from model::TrackerSong, installed by pointer like PatternData): the order list's patterns
+// laid end to end, each a list of row events. Row r of the song sits at startPpq + r / lpb (quarter notes), moved by
+// its cell's delay (1/24 row). collect() sends every event whose time is in [p0, p1) to the sink, in row order:
+//   note       On, semitones = note − 60 (C-4 plays the sample as recorded), key = note, velocity from the volume
+//              column (none = 127), INSTRUMENT lock = the cell's instrument (a pool instrument plays on any track);
+//              an instrument with a phrase (PhraseImage) starts the phrase on that track instead
+//   OFF / CUT  AllOff / Choke on the track (and its phrase stops)
+// At the end of the order list the song loops. Real-time: no allocation, lock sets owned by the image.
+#pragma once
+
+#include "core/Limits.h"
+#include "engine/notes/NoteEvent.h"
+#include "engine/seq/PhrasePlayer.h"
+#include "engine/seq/ScenePatternSwitcher.h"
+#include "model/Enums.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace model
+{
+struct TrackerSong;
+}
+
+namespace engine::seq
+{
+struct SongEvent
+{
+    std::int32_t row = 0; // song row (from the start of the order list)
+    std::uint8_t track = 0;
+    std::int8_t note = -1;       // MIDI 0–119, −2 OFF, −3 CUT
+    std::int16_t instrument = -1; // 0–127, −1 = none (the track's own sound)
+    std::uint8_t velocity = 127;
+    std::int8_t delay = 0;        // 1/24 row
+    std::uint32_t locks = 0;      // index into SongImage::lockSets (the INSTRUMENT lock), or kNoLocks
+    static constexpr std::uint32_t kNoLocks = 0xFFFFFFFFu;
+};
+
+struct SongImage
+{
+    int lpb = 4;
+    std::int32_t totalRows = 0;         // the order list's rows (0 = an empty song: silent)
+    std::vector<SongEvent> events;      // sorted by row, then track
+    std::vector<notes::LockSet> lockSets;
+    std::vector<std::array<float, model::kLockSlotCount>> lockValues; // lockSets[i].values → lockValues[i]
+    std::vector<std::int32_t> orderStart; // song row where each order entry starts (for the screen's position)
+
+    // Message thread: one lock set per event with an instrument (pointers fixed once the vectors are final).
+    void finish()
+    {
+        lockSets.clear();
+        lockValues.clear();
+        lockSets.reserve(events.size()); // rt-ok: message thread (buildSong)
+        lockValues.reserve(events.size()); // rt-ok: message thread (buildSong)
+        constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+        for (auto& e : events)
+        {
+            if (e.instrument < 0)
+            {
+                e.locks = SongEvent::kNoLocks;
+                continue;
+            }
+            lockValues.emplace_back(); // rt-ok: message thread (buildSong)
+            lockValues.back().fill(0.0f);
+            lockValues.back()[static_cast<std::size_t>(kInstr)] = static_cast<float>(e.instrument);
+            notes::LockSet s {};
+            s.mask = std::uint64_t {1} << kInstr;
+            lockSets.push_back(s); // rt-ok: message thread (buildSong)
+            e.locks = static_cast<std::uint32_t>(lockSets.size() - 1);
+        }
+        for (std::size_t i = 0; i < lockSets.size(); ++i)
+            lockSets[i].values = lockValues[i].data();
+    }
+};
+
+// Message thread: the song as the player's image (the order list's patterns end to end; null when it has none).
+std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song);
+
+class TrackerPlayer
+{
+public:
+    // The song to play (null = nothing); a new image keeps the position (row) of the old one.
+    void install(const SongImage* image) noexcept { image_ = image; }
+    const SongImage* image() const noexcept { return image_; }
+    // Where song row 0 is (PPQ): the transport's start.
+    void start(double startPpq) noexcept
+    {
+        startPpq_ = startPpq;
+        phrases_.stopAll();
+    }
+    void stop() noexcept { phrases_.stopAll(); }
+    // The phrases of the instruments (the sequencer's table: Sequencer::phrase(i)).
+    void setPhraseTable(const PhraseImage* const* table, int size) noexcept { phraseTable_ = table, phraseSize_ = size; }
+    PhrasePlayer& phrases() noexcept { return phrases_; }
+    // The song row playing at `ppq` (looped), −1 when there is no song.
+    std::int32_t rowAt(double ppq) const noexcept
+    {
+        if (image_ == nullptr || image_->totalRows <= 0)
+            return -1;
+        const auto r = static_cast<std::int64_t>(std::floor((ppq - startPpq_) * image_->lpb + 1e-9));
+        const auto n = static_cast<std::int64_t>(image_->totalRows);
+        return static_cast<std::int32_t>(((r % n) + n) % n);
+    }
+
+    template <class Sink>
+    void collect(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
+    {
+        const SongImage* img = image_;
+        if (img != nullptr && img->totalRows > 0 && img->lpb > 0 && p1 > p0)
+        {
+            const double rowQ = 1.0 / static_cast<double>(img->lpb);
+            const double loopQ = static_cast<double>(img->totalRows) * rowQ;
+            // The song pass(es) the block touches: events at startPpq + pass × loopQ + (row + delay/24) × rowQ.
+            const auto firstPass = static_cast<std::int64_t>(std::floor((p0 - startPpq_ - rowQ) / loopQ));
+            const auto lastPass = static_cast<std::int64_t>(std::floor((p1 - startPpq_ + rowQ) / loopQ));
+            for (auto pass = firstPass < 0 ? 0 : firstPass; pass <= lastPass; ++pass)
+            {
+                const double base = startPpq_ + static_cast<double>(pass) * loopQ;
+                // Rows that can land in [p0, p1) (a delay moves a row by < 1 row either way).
+                const double lo = (p0 - base) / rowQ - 1.0, hi = (p1 - base) / rowQ + 1.0;
+                const auto first = std::lower_bound(img->events.begin(), img->events.end(), lo,
+                                                    [](const SongEvent& e, double r) { return e.row < r; });
+                for (auto it = first; it != img->events.end(); ++it)
+                {
+                    const auto& e = *it;
+                    if (e.row > hi)
+                        break;
+                    const double at = base + (static_cast<double>(e.row) + e.delay / 24.0) * rowQ;
+                    if (at < p0 || at >= p1)
+                        continue;
+                    emit(*img, e, at, frameAt(at, p0, ppqPerFrame), sink);
+                }
+            }
+        }
+        phrases_.process(p0, p1, ppqPerFrame, sink);
+    }
+
+private:
+    template <class Sink>
+    void emit(const SongImage& img, const SongEvent& e, double at, int frame, Sink& sink) noexcept
+    {
+        notes::NoteEvent n {};
+        n.track = e.track;
+        n.frame = static_cast<std::uint8_t>(frame);
+        n.source = notes::NoteSource::Sequencer;
+        if (e.note < 0)
+        {
+            n.kind = e.note == -3 ? notes::NoteKind::Choke : notes::NoteKind::AllOff;
+            phrases_.stop(e.track);
+            sink.push(n);
+            return;
+        }
+        const PhraseImage* phrase = e.instrument >= 0 && e.instrument < phraseSize_ && phraseTable_ != nullptr
+                                        ? phraseTable_[e.instrument]
+                                        : nullptr;
+        if (phrase != nullptr)
+        {
+            phrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, at);
+            return;
+        }
+        phrases_.stop(e.track);
+        n.kind = notes::NoteKind::On;
+        n.semitones = static_cast<std::int8_t>(e.note - 60);
+        n.key = static_cast<std::uint8_t>(e.note);
+        n.velocity = e.velocity;
+        n.ducks = true;
+        n.locks = e.locks != SongEvent::kNoLocks ? &img.lockSets[e.locks] : nullptr;
+        sink.push(n);
+    }
+
+    const SongImage* image_ = nullptr;
+    double startPpq_ = 0.0;
+    const PhraseImage* const* phraseTable_ = nullptr;
+    int phraseSize_ = 0;
+    PhrasePlayer phrases_ {};
+};
+} // namespace engine::seq

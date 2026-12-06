@@ -46,6 +46,7 @@ app_module(engine
         seq/Arranger.cpp
         seq/ChainPlayer.cpp
         seq/PatternBuilder.cpp
+        seq/SongBuilder.cpp
         seq/PerfStage.cpp
         seq/Retrigger.cpp
         seq/ScenePatternSwitcher.cpp

@@ -1,0 +1,43 @@
+// Fork, tracker-first: model::TrackerSong → SongImage (TrackerPlayer.h). Message thread (allocates).
+#include "engine/seq/TrackerPlayer.h"
+
+#include "model/TrackerSong.h"
+
+#include <algorithm>
+
+namespace engine::seq
+{
+std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
+{
+    auto img = std::make_unique<SongImage>(); // rt-ok: message thread
+    img->lpb = std::clamp(song.lpb, 1, 32);
+    std::int32_t row = 0;
+    for (const int index : song.order)
+    {
+        img->orderStart.push_back(row); // rt-ok: message thread (buildSong)
+        if (index < 0 || index >= static_cast<int>(song.patterns.size()))
+            continue; // a missing pattern: no rows
+        const auto& p = song.patterns[static_cast<std::size_t>(index)];
+        const int rows = std::clamp(p.rows, 1, model::trk::kMaxRows);
+        for (const auto& c : p.cells)
+        {
+            if (c.row >= rows || c.note == model::trk::kNoteNone)
+                continue; // only notes, OFF and CUT play (volume / FX alone: B3)
+            SongEvent e;
+            e.row = row + c.row;
+            e.track = static_cast<std::uint8_t>(c.track & (core::kTracks - 1));
+            e.note = c.note;
+            e.instrument = c.instrument;
+            e.velocity = static_cast<std::uint8_t>(c.volume < 0 ? 127 : std::clamp(c.volume * 127 / 128, 1, 127));
+            e.delay = c.delay;
+            img->events.push_back(e); // rt-ok: message thread (buildSong)
+        }
+        row += rows;
+    }
+    img->totalRows = row;
+    std::stable_sort(img->events.begin(), img->events.end(),
+                     [](const SongEvent& a, const SongEvent& b) { return a.row < b.row || (a.row == b.row && a.track < b.track); });
+    img->finish();
+    return img;
+}
+} // namespace engine::seq

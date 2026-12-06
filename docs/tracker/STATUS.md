@@ -69,3 +69,7 @@
 - M1.1 song model: model/TrackerSong.h (TrackerSong, TrkPattern sparse sorted TrkCell, TrkTrack, order, lpb, speed;
   limits in model::trk), Project.song (tag 101); domain/TrackerSong (cellAt, setCell, ensurePattern, setPatternRows,
   undoable). Tests: domain [trk] 2 cases, codec 10 (new song round-trip), model 13 pass; lints ok.
+- M1.2 engine: engine/seq/TrackerPlayer.h (SongImage of the order list end to end; rows at LPB from the start; notes with
+  pitch (semitones = note − 60), INSTRUMENT lock on any track, volume → velocity, delay; OFF → AllOff, CUT → Choke;
+  phrases started from instruments; loops) + seq/SongBuilder.cpp (model::TrackerSong → SongImage). Tests [trkplay] 4
+  cases pass; lints ok. Not yet wired into the engine (mode switch) — next.
