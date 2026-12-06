@@ -1,6 +1,6 @@
 // PHRASE (fork: DESIGN.md §6a; Renoise's Phrase Editor). The phrase of the TRACKER's current instrument as one
-// tracker column: lines down, NOTE and VEL, the phrase's settings on the right. Opened from the TRACKER with
-// SHIFT + STEP 13; BACK returns. Data from the "tracker.phrase" view (PhraseView.h), commands trk.phrase*.
+// tracker column: lines down, NOTE and VEL, the phrase's settings on the right. Opened from INSTRUMENT (EDIT PHRASE,
+// NEW PHRASE, SELECT push); BACK returns there. Data from the "tracker.phrase" view (PhraseView.h), commands trk.phrase*.
 //
 // The phrase you edit is the one the instrument's notes play: knob 2 (PHRASE) moves through them, below 01 = OFF
 // (notes play a plain hit). SELECT push with no phrase creates one. In the pattern, a note on this instrument then
@@ -107,9 +107,9 @@ public:
         {
             dl.text(kInfoX, infoY, Align::Left, TextStyleId::Body, p.text1, "No instrument chosen");
             dl.text(kInfoX, infoY + 32, Align::Left, TextStyleId::Caption, p.text2,
-                    "In the TRACKER: SHIFT + STEP 14 makes the track's sample an instrument,");
+                    "Open INSTRUMENT (TRACKER: SHIFT + STEP 13), choose an instrument");
             dl.text(kInfoX, infoY + 52, Align::Left, TextStyleId::Caption, p.text2,
-                    "SHIFT + knob 2 (TRK-INS) picks one. Then SHIFT + STEP 13 opens its phrases here.");
+                    "and push SELECT: it walks you through sample, new phrase and edit.");
             return;
         }
         std::snprintf(text, sizeof text, "INS %02X  %s", static_cast<unsigned>(v.instrument), v.name.data());
@@ -364,7 +364,7 @@ void registerPhrase(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("Phrase", &makePhraseBody);
     screens.add(ScreenSpec {.id = "track.phrase",
                             .title = "PHRASE",
-                            .parent = "track.tracker",
+                            .parent = "track.instrument",
                             .body = BodyTemplate::Grid,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = {},

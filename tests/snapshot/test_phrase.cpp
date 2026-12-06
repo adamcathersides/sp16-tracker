@@ -4,6 +4,7 @@
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/screens/tracker/PhraseView.h"
+#include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -117,11 +118,79 @@ TEST_CASE("snapshot.phrase: lines, EDIT entry, OFF, the PHRASE knob; frame artif
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/phrase.ppm");
 }
 
-TEST_CASE("snapshot.phrase: SHIFT + STEP 13 in the TRACKER opens PHRASE", "[snapshot][phrase]")
+TEST_CASE("snapshot.phrase: SHIFT + STEP 13 in the TRACKER opens INSTRUMENT", "[snapshot][phrase]")
 {
     snapshot::ShellFixture fx;
     REQUIRE(fx.shell->open("track.tracker"));
     fx.settle();
     press(fx, sp16::step(13), 0, true);
+    CHECK(fx.shell->current().id == "track.instrument");
+}
+
+namespace
+{
+const gui::screens::TrackerView& instrumentsView()
+{
+    static gui::screens::TrackerView v;
+    v = {};
+    v.instrumentCount = 2;
+    std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Bass");
+    v.instrumentState[0] = 2;
+    v.instrumentPhrases[0] = 2;
+    v.instrumentPlaying[0] = 1;
+    std::snprintf(v.instrumentNames[1].data(), v.instrumentNames[1].size(), "Stab");
+    v.instrumentState[1] = 2;
+    v.instrumentPlaying[1] = -1;
+    for (int i = 2; i < gui::screens::TrackerView::kInstruments; ++i)
+        v.instrumentPlaying[static_cast<std::size_t>(i)] = -1;
+    return v;
+}
+} // namespace
+
+TEST_CASE("snapshot.instrument: SELECT push walks empty slot → FROM TRACK, no phrase → NEW PHRASE, else EDIT PHRASE",
+          "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &instrumentsView();
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "INSTRUMENT 00"));
+    CHECK(has(t, "> 02   plays"));
+    CHECK(has(t, "2  > 02")); // the list: 2 phrases, 02 plays
+
+    press(fx, sp16::Control::SelectorPush); // Bass has phrases: EDIT PHRASE (its playing one)
+    CHECK(sent(fx, "trk.phraseFocus 0 1"));
     CHECK(fx.shell->current().id == "track.phrase");
+
+    REQUIRE(fx.shell->open("track.instrument"));
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Selector;
+    turn.value = 1; // Stab: no phrases
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 1.0f);
+    CHECK(has(texts(fx.settle()), "None yet: notes play the sample once."));
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sent(fx, "trk.phraseNew 1"));
+
+    turn.value = 1; // 02: empty
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(has(texts(fx.settle()), "Empty."));
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sent(fx, "trk.instFromTrack 2 0"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument.ppm");
+}
+
+TEST_CASE("snapshot.instrument: the PHRASE knob picks the playing phrase or OFF", "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &instrumentsView();
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob2;
+    turn.value = -5;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseSelect 0 -1"));
 }

@@ -24,7 +24,7 @@
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
 // INS (B2): the step's instrument (hex; .. = the track's own sound). SHIFT + TRK·INS knob picks the instrument new
 // notes get (kept as a setting); SHIFT + STEP 14 makes the cursor's track's sample (load it with BROWSE) that instrument.
-// SHIFT + STEP 13 opens PHRASE: the current instrument's phrases (PhraseScreen.cpp).
+// SHIFT + STEP 13 opens INSTRUMENT (the instruments and their phrases; InstrumentScreen.cpp).
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
@@ -398,9 +398,9 @@ public:
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
             const int n = sp16::indexOf(e.control);
-            if (shift && n == kPhraseKey) // SHIFT + STEP 13: the current instrument's phrases (PHRASE)
+            if (shift && n == kPhraseKey) // SHIFT + STEP 13: INSTRUMENT (the instruments and their phrases)
             {
-                host_->open("track.phrase");
+                host_->open("track.instrument");
                 return true;
             }
             if (shift && n == kCaptureKey) // SHIFT + STEP 14: the track's sample → the current instrument

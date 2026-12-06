@@ -41,9 +41,12 @@ struct TrackerView
     // The project's instruments (INSTR 00–7F): how many slots, and each one's name ("" = empty slot) and state.
     static constexpr int kInstruments = 128;
     static constexpr std::size_t kNameChars = 16;
+    static constexpr int kPhrasesPerInstrument = 16; // model::kPhrasesPerInstrument
     int instrumentCount = 0;
     std::array<std::array<char, kNameChars>, kInstruments> instrumentNames {};
     std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
+    std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
+    std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
     std::array<TrackerTrackView, core::kTracks> tracks {};
     std::array<std::array<TrackerCellView, core::kStepsPerPattern>, core::kTracks> cells {}; // [track][row]
 };

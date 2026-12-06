@@ -132,11 +132,15 @@ struct TrackerPart
             auto& state = view.instrumentState[static_cast<std::size_t>(i)];
             name[0] = '\0';
             state = 0;
+            view.instrumentPhrases[static_cast<std::size_t>(i)] = 0;
+            view.instrumentPlaying[static_cast<std::size_t>(i)] = -1;
             if (i >= n)
                 continue;
             const auto& inst = p.instruments[static_cast<std::size_t>(i)];
             if (inst.sample.empty())
                 continue;
+            view.instrumentPhrases[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrases.size());
+            view.instrumentPlaying[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrase);
             const auto* ref = p.sample(inst.sample);
             const std::string& label = ! inst.name.empty() ? inst.name : ref != nullptr ? ref->name : inst.sample;
             std::snprintf(name.data(), name.size(), "%s", label.c_str());
