@@ -22,6 +22,8 @@
 // STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
 // written at the cursor, which then moves EDIT STEP rows; the note sounds while the pad is held (trk.audition).
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
+// INS (B2): the step's instrument (hex; .. = the track's own sound). SHIFT + TRK·INS knob picks the instrument new
+// notes get (kept as a setting); SHIFT + STEP 14 makes the cursor's track's sample (load it with BROWSE) that instrument.
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
@@ -57,12 +59,13 @@ constexpr std::string_view kDensityNames[kDensities] = {"AUTO", "FULL", "WIDE", 
 // Geometry (canvas lpx).
 constexpr RectF kArea {16, L::contentTop, 1248, L::contentH};
 constexpr float kHeadH = 28, kRowH = 20, kGutterW = 40;
-constexpr float kNoteW = 34, kVelW = 22, kFxW = 56, kMoreW = 24, kFieldGap = 4;
+constexpr float kNoteW = 34, kInsW = 20, kVelW = 22, kFxW = 56, kMoreW = 24, kFieldGap = 4;
+constexpr float kVelX = kNoteW + kFieldGap + kInsW + kFieldGap; // VEL's offset in a column (after NOTE, INS)
 // Column width per density (index = Density): fields + the gap after the column.
 constexpr float kColW[kDensities] = {0,
-                                     kNoteW + kFieldGap + kVelW + kFieldGap + kFxW + 10,
-                                     kNoteW + kFieldGap + kVelW + kFieldGap + kMoreW + 10,
-                                     kNoteW + kFieldGap + kVelW + 10,
+                                     kVelX + kVelW + kFieldGap + kFxW + 10,   // FULL: NOTE INS VEL FX
+                                     kVelX + kVelW + kFieldGap + kMoreW + 10, // WIDE: NOTE INS VEL +n
+                                     kNoteW + kFieldGap + kInsW + 10,         // MEDIUM: NOTE INS
                                      kNoteW + 8,
                                      14};
 constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (track16's playhead: 62 %; editing: higher)
@@ -70,9 +73,10 @@ constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (
 constexpr int kColNote = 0, kColVel = 1;
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
-                           kSetFollow = "tracker.follow";
+                           kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument";
 constexpr int kKnobs = core::kKnobs;
-constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1; // SHIFT + the last two STEP keys
+constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1; // SHIFT + STEP 14–16
+constexpr int kMaxInstrument = TrackerView::kInstruments - 1;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
 constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
@@ -98,7 +102,7 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
     c.maxValue = hi;
     return c;
 }
-const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRACK", 1, 16),
+const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRK\xC2\xB7INS", 1, 16),
                                    makeColumn("NOTE", 0, 119),      makeColumn("VEL", 1, 127),
                                    makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW", 0, kDensities - 1)};
 
@@ -114,6 +118,7 @@ public:
         octave_ = std::clamp(setting(kSetOctave, 4), 0, 8);
         editStep_ = std::clamp(setting(kSetEditStep, 1), 0, 16);
         follow_ = setting(kSetFollow, 1) != 0;
+        instrument_ = std::clamp(setting(kSetInstrument, -1), -1, kMaxInstrument);
         host_->state().screenRec = 0; // EDIT starts off (the REC lamp follows it)
     }
     // No release in a destructor: at quit the app's command handlers may be gone before the shell. A pad lifted after
@@ -287,7 +292,7 @@ public:
         const float dim = tv.muted || past ? 0.45f : 1.0f;
         if (cursor)
         {
-            const float cx = col_ == kColNote ? x - 2 : x + kNoteW + kFieldGap - 2;
+            const float cx = col_ == kColNote ? x - 2 : x + kVelX - 2;
             const float cw = col_ == kColNote ? kNoteW + 4 : kVelW + 4;
             dl.fill({cx, yc - kRowH / 2 + 1, cw, kRowH - 2}, p.accentWeak, tk::radiusXs);
         }
@@ -304,15 +309,22 @@ public:
         dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(noteCol, dim), note);
         if (d == Density::Compact)
             return;
+        char ins[8]; // INS: the step's instrument in hex, ".." = the track's own sound
+        if (has && c.instrument >= 0)
+            std::snprintf(ins, sizeof ins, "%02X", static_cast<unsigned>(c.instrument));
+        else
+            std::snprintf(ins, sizeof ins, "..");
+        dl.text(x + kNoteW + kFieldGap, yc, Align::Left, TextStyleId::Caption,
+                theme::withOpacity(has && c.instrument >= 0 ? p.accent : p.text3, dim), ins);
+        if (d == Density::Medium)
+            return;
         char vel[8];
         if (has)
             std::snprintf(vel, sizeof vel, "%02X", c.velocity);
         else
             std::snprintf(vel, sizeof vel, "..");
-        const float vx = x + kNoteW + kFieldGap;
+        const float vx = x + kVelX;
         dl.text(vx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(has ? p.play : p.text3, dim), vel);
-        if (d == Density::Medium)
-            return;
         const float fx = vx + kVelW + kFieldGap;
         char fxText[kTextChars];
         if (c.locks == 0)
@@ -385,6 +397,11 @@ public:
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
             const int n = sp16::indexOf(e.control);
+            if (shift && n == kCaptureKey) // SHIFT + STEP 14: the track's sample → the current instrument
+            {
+                captureInstrument();
+                return true;
+            }
             if (shift && (n == kInsertKey || n == kDeleteKey)) // SHIFT + STEP 15 / 16: insert / delete a row
             {
                 if (needEdit())
@@ -468,9 +485,11 @@ public:
             c.value = static_cast<float>(octave_);
             len = std::snprintf(text.data(), text.size(), "%d\xC2\xB7%d", octave_, editStep_);
             break;
-        case kKnobTrack:
+        case kKnobTrack: // TRK·INS: the cursor's track · the instrument new notes get (SHIFT turns it)
             c.value = static_cast<float>(track_ + 1);
-            len = std::snprintf(text.data(), text.size(), "%02d", track_ + 1);
+            len = instrument_ >= 0
+                      ? std::snprintf(text.data(), text.size(), "%02d\xC2\xB7%02X", track_ + 1, static_cast<unsigned>(instrument_))
+                      : std::snprintf(text.data(), text.size(), "%02d\xC2\xB7--", track_ + 1);
             break;
         case kKnobView:
             c.value = static_cast<float>(density_);
@@ -527,7 +546,14 @@ public:
             }
             return true;
         case kKnobTrack:
-            selectTrack(std::clamp(track_ + detents, 0, core::kTracks - 1));
+            if (fine) // SHIFT: the current instrument (−1 = none: notes keep the track's own sound)
+            {
+                instrument_ = std::clamp(instrument_ + detents, -1, kMaxInstrument);
+                store(kSetInstrument, instrument_);
+                showInstrument();
+            }
+            else
+                selectTrack(std::clamp(track_ + detents, 0, core::kTracks - 1));
             return true;
         case kKnobView:
             density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
@@ -560,10 +586,10 @@ private:
         note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
         lastNote_ = note;
         if (following()) // live recording: where in the row it was played; the playhead moves on by itself
-            host_->command({"trk.noteAt", track_, targetRow(), note | velocity << 8 | (targetOffset() + 64) << 16});
+            host_->command({"trk.noteAt", track_, targetRow() | instrumentBits(), note | velocity << 8 | (targetOffset() + 64) << 16});
         else
         {
-            host_->command({"trk.note", track_, targetRow(), note | velocity << 8});
+            host_->command({"trk.note", track_, targetRow() | instrumentBits(), note | velocity << 8});
             moveRow(editStep_);
         }
         return note;
@@ -572,6 +598,41 @@ private:
     {
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
         return std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
+    }
+    // A note's INSTR (trk.note's b bits 8–15): the current instrument, or 0 (leave the step's) without one.
+    int instrumentBits() const { return instrument_ >= 0 ? (instrument_ + 2) << 8 : 0; }
+    void showInstrument()
+    {
+        char text[kTextChars * 2];
+        if (instrument_ < 0)
+            std::snprintf(text, sizeof text, "INS -- (the track's own sound)");
+        else
+        {
+            const auto& name = view().instrumentNames[static_cast<std::size_t>(instrument_)];
+            std::snprintf(text, sizeof text, "INS %02X %s", static_cast<unsigned>(instrument_), name[0] != 0 ? name.data() : "(empty)");
+        }
+        host_->showToast(text);
+    }
+    // SHIFT + STEP 14: the sample the cursor's track plays becomes the current instrument (the first empty slot when
+    // none is chosen), and that instrument becomes current.
+    void captureInstrument()
+    {
+        const auto& v = view();
+        int slot = instrument_;
+        if (slot < 0)
+        {
+            slot = 0;
+            while (slot < kMaxInstrument && slot < v.instrumentCount && v.instrumentNames[static_cast<std::size_t>(slot)][0] != 0)
+                ++slot;
+        }
+        if (! host_->command({"trk.instFromTrack", slot, track_, 0}) && view().instrumentNames[static_cast<std::size_t>(slot)][0] == 0)
+        {
+            host_->showToast("This track has no sample (load one with BROWSE)");
+            return;
+        }
+        instrument_ = slot;
+        store(kSetInstrument, instrument_);
+        showInstrument();
     }
     bool needEdit()
     {
@@ -654,7 +715,7 @@ private:
             if (x >= cx && x < cx + w)
             {
                 selectTrack(t);
-                col_ = t == track_ && x >= cx + kNoteW + kFieldGap - 2 ? kColVel : kColNote;
+                col_ = t == track_ && x >= cx + kVelX - 2 ? kColVel : kColNote;
                 break;
             }
             cx += w;
@@ -672,6 +733,7 @@ private:
     int track_ = 0, col_ = kColNote;
     mutable int row_ = 0; // FOLLOW moves it with the playing row (build)
     bool edit_ = false, follow_ = true;
+    int instrument_ = -1; // the instrument new notes get (INSTR), −1 = none
     bool marking_ = false;
     int markTrack_ = 0, markRow_ = 0;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;

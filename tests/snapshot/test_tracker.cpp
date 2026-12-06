@@ -8,6 +8,7 @@
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -439,4 +440,42 @@ TEST_CASE("snapshot.tracker: live recording sends the micro timing; REC lamp sta
     CHECK(fx.shell->state().selectedTrack == 1); // SHIFT + STEP 15 / 16 do not pick a track
     press(fx, sp16::Control::Rec);
     CHECK(fx.shell->state().screenRec == 0);
+}
+
+TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, capturing a track's sample", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.cells[0][0].instrument = 5;
+    v.instrumentCount = 6;
+    std::snprintf(v.instrumentNames[5].data(), v.instrumentNames[5].size(), "Kick");
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "05")); // row 0 track 1: INS 05
+    CHECK(has(t, "01\xC2\xB7--")); // TRK·INS: track 01, no current instrument
+
+    // SHIFT + knob 2: instrument 00 → … 05
+    hal::ControlEvent sh;
+    sh.kind = hal::ControlEvent::Kind::Press;
+    sh.control = sp16::Control::Shift;
+    fx.shell->dispatch(sh, fx.now);
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob2;
+    turn.value = 6; // −1 + 6 = 5
+    fx.shell->dispatch(turn, fx.now);
+    sh.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(sh, fx.now);
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 5.0f);
+    t = texts(fx.settle());
+    CHECK(has(t, "01\xC2\xB7" "05"));
+
+    press(fx, sp16::Control::Rec); // EDIT
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (5 + 2) << 8) + " "));
+
+    press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: capture
+    CHECK(sentStartsWith(fx, "trk.instFromTrack 5 0"));
 }
