@@ -51,6 +51,10 @@ public:
     int shownBar() const override { return shell_.state().shownBar; }
     void showBar(int bar0) override { shell_.state().shownBar = bar0; }
     int stepEntry() const override { return shell_.state().stepEntry; }
+    int screenRecLamp() const override
+    {
+        return shell_.current().id == "track.tracker" ? shell_.state().screenRec : -1;
+    }
     void trackHit(int track0, double nowMs) override
     {
         shell_.state().tracks[static_cast<std::size_t>(track0 & (core::kTracks - 1))].lastHitMs = nowMs;

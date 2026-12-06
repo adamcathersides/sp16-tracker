@@ -333,10 +333,10 @@ TEST_CASE("snapshot.tracker: while playing, FOLLOW writes at the playing row; FO
     fx.settle();
     press(fx, sp16::Control::Rec); // EDIT on (FOLLOW is on by default)
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.note 0 9 "));
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 9 ")); // live recording: with its timing
     v.playFraction = 0.8f; // late in row 9: lands on row 10
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.note 0 10 "));
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 10 "));
 
     // FOLLOW off: the cursor leaves the playhead and stays where it is moved.
     press(fx, sp16::Control::Rec, 0, true);
@@ -409,4 +409,34 @@ TEST_CASE("snapshot.tracker: frame of EDIT + FOLLOW off while playing, with a ma
     const auto& dl = fx.settle();
     CHECK(has(texts(dl), "EDIT"));
     snapshot::writePpm(snapshot::render(dl), std::string(APP_ARTIFACT_DIR) + "/tracker-edit.ppm");
+}
+
+TEST_CASE("snapshot.tracker: live recording sends the micro timing; REC lamp state; SHIFT + STEP 15 / 16", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.playStep = 5; // row 4
+    v.playFraction = 0.25f; // a quarter into the row: +6/24
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    CHECK(fx.shell->state().screenRec == 0);
+    press(fx, sp16::Control::Rec);
+    CHECK(fx.shell->state().screenRec == 1);
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 4 " + std::to_string(60 | 100 << 8 | (6 + 64) << 16)));
+    v.playFraction = 0.75f; // early for row 5: −6/24
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 5 " + std::to_string(60 | 100 << 8 | (-6 + 64) << 16)));
+
+    v.playStep = 0; // stopped: plain entry at the cursor
+    fx.sent.clear();
+    press(fx, sp16::step(15), 0, true);
+    CHECK(sentStartsWith(fx, "trk.insertRow 0 "));
+    press(fx, sp16::step(16), 0, true);
+    CHECK(sentStartsWith(fx, "trk.deleteRow 0 "));
+    CHECK(fx.shell->state().selectedTrack == 1); // SHIFT + STEP 15 / 16 do not pick a track
+    press(fx, sp16::Control::Rec);
+    CHECK(fx.shell->state().screenRec == 0);
 }

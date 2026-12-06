@@ -136,6 +136,18 @@ void registerTracker(UiRouter& r, Shared& sh)
     r.addCommand("trk.note", [part](const gui::UiCommand& c) {
         return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b, c.c & 0xFF, (c.c >> 8) & 0x7F);
     });
+    // trk.noteAt (live recording): as trk.note, c's bits 16–23 = micro timing + 64 (1/24 step, −23…+23).
+    r.addCommand("trk.noteAt", [part](const gui::UiCommand& c) {
+        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b, c.c & 0xFF, (c.c >> 8) & 0x7F,
+                                      ((c.c >> 16) & 0xFF) - 64);
+    });
+    // trk.insertRow / trk.deleteRow: a = track, b = row (Renoise's Insert / Backspace on one track).
+    r.addCommand("trk.insertRow", [part](const gui::UiCommand& c) {
+        return domain::trackerShiftRows(part->sh.bus(), part->at(c.a), c.b, true);
+    });
+    r.addCommand("trk.deleteRow", [part](const gui::UiCommand& c) {
+        return domain::trackerShiftRows(part->sh.bus(), part->at(c.a), c.b, false);
+    });
     // trk.velocity: a = track, b = row, c = velocity 1–127.
     r.addCommand("trk.velocity", [part](const gui::UiCommand& c) {
         return domain::trackerSetVelocity(part->sh.bus(), part->at(c.a), c.b, c.c);

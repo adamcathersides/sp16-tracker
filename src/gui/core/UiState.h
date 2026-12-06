@@ -67,6 +67,7 @@ struct UiState
     int scene = 1, pattern = 1;
     bool playing = false, recArmed = false, dirty = false;
     bool shift = false; // SHIFT held: fine steps + FINE captions (UID-161)
+    int screenRec = -1; // fork: a screen's own REC state for the REC lamp (TRACKER's EDIT), −1 = none
     int stepHeld = 0;   // 1–16 while a step key is held (UID-166), 0 = none
     int shownBar = 0;   // 0–3: the bar the step keys show, toggle and lock on (the BAR keys, SEQUENCE's BAR)
     int stepEntry = 0;  // SEQUENCE's TRIGGER TYPE, what a step key enters: 0 FULL, 1 HALF, 2 PARAM (SEQ-011)

@@ -49,6 +49,8 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     m.afsActive = feed.afsActive;
     m.over = feed.afsOver;
     modeLamps(m, f);
+    if (const int rec = shell_.screenRecLamp(); rec >= 0) // fork: the screen's own REC (TRACKER: EDIT)
+        f[sp16::Control::Rec] = rec != 0 ? LampState {LampMode::On, lampcolour::red, 0} : LampState {};
     if (pads_.latching()) // mute latch: MUTE and TRACK blink fast while the gesture is open
         f[sp16::Control::PadModeMute] = f[sp16::Control::PadModeTrack] =
             LampState {LampMode::BlinkFast, lampcolour::white, pads_.latchSinceMs()};

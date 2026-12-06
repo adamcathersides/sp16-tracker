@@ -127,3 +127,14 @@ TEST_CASE("app tracker: trk.copy / trk.paste / trk.cut / trk.clearBlock through 
     CHECK(a.view().cells[1][0].kind == TrackerCellKind::Empty);
     CHECK(a.view().cells[6][1].kind == TrackerCellKind::Empty);
 }
+
+TEST_CASE("app tracker: trk.noteAt keeps the timing; trk.insertRow / trk.deleteRow", "[app][tracker]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.noteAt", 3, 2, 60 | 100 << 8 | (64 - 5) << 16));
+    CHECK(a.bus.project().scenes[0].patterns[0].cells[3][2].offset == -5);
+    REQUIRE(a.cmd("trk.insertRow", 3, 0));
+    CHECK(a.view().cells[3][3].note == 60);
+    REQUIRE(a.cmd("trk.deleteRow", 3, 0));
+    CHECK(a.view().cells[3][2].note == 60);
+}

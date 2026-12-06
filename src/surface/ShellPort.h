@@ -52,6 +52,8 @@ public:
     virtual void back() = 0;
     // The current screen's Capture bits.
     virtual std::uint32_t captures() const { return kCaptureNone; }
+    // Fork: a screen that takes REC shows its own REC state on the REC lamp (TRACKER: EDIT); −1 = none.
+    virtual int screenRecLamp() const { return -1; }
     // The coarse steps of the column encoder `knob0` turns (its span for the acceleration cap; 0 = never accelerate:
     // enums, ON/OFF, nothing bound).
     virtual long long knobSteps(int /*knob0*/) const { return 0; }

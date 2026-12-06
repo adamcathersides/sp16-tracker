@@ -72,7 +72,7 @@ int trackerNoteAt(const model::Project& p, TrackPattern at, int step) noexcept
     return midi ? track.midi.notes[0] : kTrackerRootNote + static_cast<int>(std::lround(track.playback.pitchCents / 100.0));
 }
 
-bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, int note, int velocity) noexcept
+bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, int note, int velocity, int offset) noexcept
 {
     if (! validStep(step))
         return false;
@@ -85,6 +85,8 @@ bool trackerSetNote(model::Pattern& pat, bool midiNotes, int track, int step, in
         cell.velocity = 127; // lint-ok: a new step's full MIDI velocity
     if (velocity > 0)
         cell.velocity = static_cast<std::uint8_t>(std::clamp(velocity, 1, 127));
+    if (offset != kNoOffset) // live recording: where in the row it was played
+        cell.offset = static_cast<std::int8_t>(std::clamp(offset, -kMaxOffset, kMaxOffset));
     const double value = midiNotes ? std::clamp(note, 0, kTrackerMaxNote)
                                    : std::clamp(note - kTrackerRootNote, -kTrackerPitchRange, kTrackerPitchRange);
     const auto slot = noteSlot(midiNotes);
@@ -201,11 +203,11 @@ int trackerClearBlock(edit::CommandBus& bus, TrackPattern at, TrackerBlock b)
     return 1;
 }
 
-bool trackerSetNote(edit::CommandBus& bus, TrackPattern at, int step, int note, int velocity)
+bool trackerSetNote(edit::CommandBus& bus, TrackPattern at, int step, int note, int velocity, int offset)
 {
     const auto& now = patternAt(bus.project(), at);
     model::Pattern next = now;
-    if (! trackerSetNote(next, trackerMidiNotes(bus.project(), at), at.track, step, note, velocity) || next == now)
+    if (! trackerSetNote(next, trackerMidiNotes(bus.project(), at), at.track, step, note, velocity, offset) || next == now)
         return false;
     commit(bus, at, std::move(next), "NOTE");
     return true;
@@ -236,6 +238,53 @@ bool trackerClearStep(edit::CommandBus& bus, TrackPattern at, int step)
     if (! trackerClearStep(next, at.track, step) || next == now)
         return false;
     commit(bus, at, std::move(next), "CLEAR");
+    return true;
+}
+bool trackerShiftRows(model::Pattern& pat, int track, int row, bool insert)
+{
+    const int t = track & (core::kTracks - 1);
+    const int n = pat.trackSteps(t);
+    if (row < 0 || row >= n)
+        return false;
+    auto& cells = pat.cells[static_cast<std::size_t>(t)];
+    if (insert)
+    {
+        for (int r = n - 1; r > row; --r)
+            cells[static_cast<std::size_t>(r)] = cells[static_cast<std::size_t>(r - 1)];
+        cells[static_cast<std::size_t>(row)] = model::StepCell {};
+    }
+    else
+    {
+        for (int r = row; r < n - 1; ++r)
+            cells[static_cast<std::size_t>(r)] = cells[static_cast<std::size_t>(r + 1)];
+        cells[static_cast<std::size_t>(n - 1)] = model::StepCell {};
+    }
+    // The track's locks move with their rows: one dropped at the edge (or on the deleted row) goes.
+    std::vector<model::StepLock> moved;
+    std::erase_if(pat.locks, [&](const model::StepLock& l) {
+        if (l.track != t || l.step < row || l.step >= n)
+            return false;
+        const int to = insert ? l.step + 1 : l.step - 1;
+        if ((insert && to < n) || (! insert && l.step > row))
+        {
+            auto m = l;
+            m.step = static_cast<std::uint8_t>(to);
+            moved.push_back(m);
+        }
+        return true;
+    });
+    for (const auto& l : moved)
+        pat.setLock(l);
+    return true;
+}
+
+bool trackerShiftRows(edit::CommandBus& bus, TrackPattern at, int row, bool insert)
+{
+    const auto& now = patternAt(bus.project(), at);
+    model::Pattern next = now;
+    if (! trackerShiftRows(next, at.track, row, insert) || next == now)
+        return false;
+    commit(bus, at, std::move(next), insert ? "INSERT ROW" : "DELETE ROW");
     return true;
 }
 } // namespace domain

@@ -26,6 +26,8 @@ namespace domain
 inline constexpr int kTrackerRootNote = 60;           // C-4: a sample track's pitch 0
 inline constexpr int kTrackerPitchRange = 24;         // the PITCH lock's range (semitones each way)
 inline constexpr int kTrackerMaxNote = 119;           // the NOTE lock's top (B-9)
+inline constexpr int kNoOffset = -128;                 // trackerSetNote: keep the cell's micro timing
+inline constexpr int kMaxOffset = 23;                  // a cell's micro timing, 1/24 step (−23…+23)
 
 // True when the track's notes are MIDI notes (NOTE lock), false when they are a sample's pitch (PITCH lock).
 bool trackerMidiNotes(const model::Project&, TrackPattern at) noexcept;
@@ -37,7 +39,7 @@ int trackerNoteMax(const model::Project&, TrackPattern at) noexcept;
 
 // Sets the step's trigger (FULL, keeping a HALF/PARAM's kind as FULL) and its note lock; the note is clamped to the
 // track's range. `velocity` 1–127 sets the cell's velocity too (0 = keep it). False when nothing changed.
-bool trackerSetNote(edit::CommandBus&, TrackPattern at, int step, int note, int velocity = 0);
+bool trackerSetNote(edit::CommandBus&, TrackPattern at, int step, int note, int velocity = 0, int offset = kNoOffset);
 // Sets the velocity of a step that holds a trigger (1–127). False when the step is empty or nothing changed.
 bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int velocity);
 // Clears the step: its trigger and every lock it holds. False when it was already empty.
@@ -70,6 +72,11 @@ bool trackerPaste(edit::CommandBus&, TrackPattern at, int row, const TrackerClip
 int trackerClearBlock(edit::CommandBus&, TrackPattern at, TrackerBlock);              // at.track ignored
 
 // The same on a pattern in place (tests, and the commands above).
-bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity) noexcept;
+bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity,
+                    int offset = kNoOffset) noexcept;
+// INSERT / DELETE a row of one track (Renoise's Insert / Backspace): the track's rows from `row` move down one (the
+// last row of the track's length drops) or up one (an empty row enters at the end), with their locks.
+bool trackerShiftRows(model::Pattern&, int track, int row, bool insert);
+bool trackerShiftRows(edit::CommandBus&, TrackPattern at, int row, bool insert);
 bool trackerClearStep(model::Pattern&, int track, int step);
 } // namespace domain

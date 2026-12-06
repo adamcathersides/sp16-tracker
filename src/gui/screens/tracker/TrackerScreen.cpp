@@ -14,7 +14,8 @@
 //   with FOLLOW off the cursor stays where you put it and the playing row is a separate highlight, so you edit while
 //   it plays.
 // BLOCK: SHIFT + BAR 1 = mark (the block runs from the mark to the cursor; again: unmark), SHIFT + BAR 2 = copy,
-//   SHIFT + BAR 3 = cut, SHIFT + BAR 4 = paste at the cursor. A computer keyboard's Ctrl+C / Ctrl+V / Delete copy,
+//   SHIFT + BAR 3 = cut, SHIFT + BAR 4 = paste at the cursor. SHIFT + STEP 15 = insert a row on the cursor's track
+//   (the rows below move down), SHIFT + STEP 16 = delete it (the rows below move up), in EDIT. A computer keyboard's Ctrl+C / Ctrl+V / Delete copy,
 //   paste and clear (the block, else the cell).
 // Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
 // clear the cell;
@@ -71,6 +72,7 @@ constexpr int kColNote = 0, kColVel = 1;
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
                            kSetFollow = "tracker.follow";
 constexpr int kKnobs = core::kKnobs;
+constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1; // SHIFT + the last two STEP keys
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
 constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
@@ -112,6 +114,7 @@ public:
         octave_ = std::clamp(setting(kSetOctave, 4), 0, 8);
         editStep_ = std::clamp(setting(kSetEditStep, 1), 0, 16);
         follow_ = setting(kSetFollow, 1) != 0;
+        host_->state().screenRec = 0; // EDIT starts off (the REC lamp follows it)
     }
     // No release in a destructor: at quit the app's command handlers may be gone before the shell. A pad lifted after
     // the screen closed releases nothing of ours; on a GATE track or a note track its note then rings to the next one.
@@ -140,6 +143,13 @@ public:
         const auto& v = view();
         const int r = v.playStep - 1;
         return v.playFraction > 0.5f ? (r + 1) % rows() : r;
+    }
+    // Live recording's micro timing (1/24 step) relative to targetRow(): late in its row +, early (next row) −.
+    int targetOffset() const
+    {
+        const float f = view().playFraction;
+        const float rel = f > 0.5f ? f - 1.0f : f;
+        return std::clamp(static_cast<int>(std::lround(rel * 24.0f)), -23, 23);
     }
     bool inBlock(int t, int r) const
     {
@@ -352,6 +362,7 @@ public:
             else
             {
                 edit_ = ! edit_;
+                host_->state().screenRec = edit_ ? 1 : 0; // the REC lamp shows EDIT
                 host_->showToast(edit_ ? "EDIT ON" : "EDIT OFF");
             }
             return true;
@@ -373,7 +384,14 @@ public:
         }
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
-            selectTrack(sp16::indexOf(e.control) - 1);
+            const int n = sp16::indexOf(e.control);
+            if (shift && (n == kInsertKey || n == kDeleteKey)) // SHIFT + STEP 15 / 16: insert / delete a row
+            {
+                if (needEdit())
+                    host_->command({n == kInsertKey ? "trk.insertRow" : "trk.deleteRow", track_, row_, 0});
+            }
+            else
+                selectTrack(n - 1);
             return true;
         }
         if (sp16::isStep(e.control) && e.kind == Kind::Release)
@@ -541,9 +559,13 @@ private:
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
         note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
         lastNote_ = note;
-        host_->command({"trk.note", track_, targetRow(), note | velocity << 8});
-        if (! following()) // live recording: the playhead moves on by itself
+        if (following()) // live recording: where in the row it was played; the playhead moves on by itself
+            host_->command({"trk.noteAt", track_, targetRow(), note | velocity << 8 | (targetOffset() + 64) << 16});
+        else
+        {
+            host_->command({"trk.note", track_, targetRow(), note | velocity << 8});
             moveRow(editStep_);
+        }
         return note;
     }
     int clampNote(int note) const

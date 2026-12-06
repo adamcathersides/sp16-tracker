@@ -172,3 +172,51 @@ TEST_CASE("tracker: a block copies cells and locks, pastes over the target (clip
     REQUIRE(bus.undo());
     CHECK(bus.project().scenes[1].patterns[2] == before);
 }
+
+TEST_CASE("tracker: live recording keeps where in the row the note was played", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetNote(bus, kAt, 6, 60, 100, -7));
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][6].offset == -7);
+    REQUIRE(domain::trackerSetNote(bus, kAt, 6, 62, 100)); // kNoOffset: the timing stays
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][6].offset == -7);
+    REQUIRE(domain::trackerSetNote(bus, kAt, 7, 60, 100, 99)); // clamped
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][7].offset == domain::kMaxOffset);
+}
+
+TEST_CASE("tracker: INSERT / DELETE a row move the track's rows and locks within its length", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    pat(bus).length = 16;
+    for (int r : {2, 5, 15})
+    {
+        pat(bus).cells[5][static_cast<std::size_t>(r)].trig = model::Trig::Full;
+        pat(bus).cells[5][static_cast<std::size_t>(r)].velocity = static_cast<std::uint8_t>(r + 1);
+    }
+    pat(bus).setLock({5, 5, model::LockSlot::Pitch, 2.0, {}});
+    pat(bus).setLock({15, 5, model::LockSlot::Pan, 1.0, {}});
+    pat(bus).cells[6][5].trig = model::Trig::Full; // another track: untouched
+    const auto before = pat(bus);
+
+    REQUIRE(domain::trackerShiftRows(bus, kAt, 3, true)); // insert at row 3
+    const auto& p = bus.project().scenes[1].patterns[2];
+    CHECK(p.cells[5][2].velocity == 3);
+    CHECK(p.cells[5][3].empty());
+    CHECK(p.cells[5][6].velocity == 6); // row 5 → 6
+    CHECK(p.lock(6, 5, model::LockSlot::Pitch) != nullptr);
+    CHECK(p.lock(15, 5, model::LockSlot::Pan) == nullptr); // row 15 fell off the 16-row track
+    CHECK(p.cells[5][15].empty());
+    CHECK_FALSE(p.cells[6][5].empty());
+
+    REQUIRE(domain::trackerShiftRows(bus, kAt, 2, false)); // delete row 2: the rest moves up
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][2].empty()); // the inserted blank came up
+    CHECK(bus.project().scenes[1].patterns[2].cells[5][5].velocity == 6);
+    CHECK(bus.project().scenes[1].patterns[2].lock(5, 5, model::LockSlot::Pitch) != nullptr);
+    CHECK(std::is_sorted(bus.project().scenes[1].patterns[2].locks.begin(),
+                         bus.project().scenes[1].patterns[2].locks.end(), model::StepLock::before));
+    CHECK_FALSE(domain::trackerShiftRows(bus, kAt, 16, true)); // past the track's length
+
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().scenes[1].patterns[2] == before);
+}
