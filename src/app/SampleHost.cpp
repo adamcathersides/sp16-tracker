@@ -24,8 +24,13 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     lib::SampleRoots roots;
     roots.library = library_;
     tracks_ = std::make_unique<lib::TrackSamples>(*pool_, roots);
-    pool_->onReplaced = [t = tracks_.get()](const dsp::SampleBuffer* o, const dsp::SampleBuffer* n)
-    { t->replace(o, n); };
+    instruments_ = std::make_unique<lib::TrackSamples>(*pool_, roots); // fork (tracker)
+    instrumentPaths_.assign(static_cast<std::size_t>(model::kTrackerInstruments), std::string {});
+    pool_->onReplaced = [t = tracks_.get(), i = instruments_.get()](const dsp::SampleBuffer* o, const dsp::SampleBuffer* n)
+    {
+        t->replace(o, n);
+        i->replace(o, n);
+    };
     browser_ = std::make_unique<lib::SampleLibrary>(*workers_);
     if (! library_.empty())
         if (auto r = browser_->setRoot(library_); ! r)
@@ -38,6 +43,7 @@ SampleHost::~SampleHost()
     detach();
     preview_.reset(); // its own buffers, before the pool
     tracks_.reset(); // the slots' references back to the pool, then the pool frees what nobody holds
+    instruments_.reset();
     pool_.reset();
     workers_.reset();
 }
@@ -51,6 +57,12 @@ void SampleHost::attach(EngineHost& engine)
             DECK_LOG_WARN("samples", "scene %d track %d: the engine's queue is full, the sample waits for a re-sync",
                          s.value() + 1, t.value() + 1);
         installSlices(s.value(), t.value()); // the table follows the new frame count
+    };
+    instruments_->onInstalled = [this](core::SceneIndex s, core::TrackIndex t, const dsp::SampleBuffer* buffer)
+    {
+        const int index = s.value() * core::kTracks + t.value();
+        if (engine_ != nullptr && ! engine_->bridge().installPoolSample(index, buffer))
+            DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, the sample waits for a re-sync", index);
     };
     preview_->onPlay = [this](const dsp::SampleBuffer* b) {
         return engine_ != nullptr && engine_->bridge().installPreview(b);
@@ -75,7 +87,40 @@ void SampleHost::attach(EngineHost& engine)
                                      .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
                                      .slices;
             installSlices(scene, track);
+            syncInstruments(p); // fork (tracker): a project open reaches here too
         });
+}
+
+void SampleHost::syncInstruments(const model::Project& project)
+{
+    auto roots = tracks_->roots(); // the same $Lib / $Bundle / $Ext as the tracks
+    instruments_->setRoots(std::move(roots));
+    const int n = std::min(static_cast<int>(project.instruments.size()), model::kTrackerInstruments);
+    for (int i = 0; i < model::kTrackerInstruments; ++i)
+    {
+        const core::SceneIndex s(i / core::kTracks);
+        const core::TrackIndex t(i % core::kTracks);
+        const model::SampleRef* ref =
+            i < n && ! project.instruments[static_cast<std::size_t>(i)].sample.empty()
+                ? project.sample(project.instruments[static_cast<std::size_t>(i)].sample)
+                : nullptr;
+        const std::string want = ref != nullptr ? ref->path : std::string {};
+        auto& asked = instrumentPaths_[static_cast<std::size_t>(i)];
+        if (want == asked)
+            continue; // loaded, on its way, or failed (a new choice asks again)
+        asked = want;
+        if (want.empty())
+        {
+            instruments_->clear(s, t);
+            continue;
+        }
+        instruments_->load(s, t, want, core::kEngineRate,
+                           [i](core::SceneIndex, core::TrackIndex, base::Result<lib::SampleHandle> r, const lib::LoadInfo&)
+                           {
+                               if (! r)
+                                   DECK_LOG_WARN("samples", "instrument %02X: %s", i, r.error().message.c_str());
+                           });
+    }
 }
 
 void SampleHost::installSlices(int scene, int track)
@@ -107,6 +152,8 @@ void SampleHost::detach()
         engine_->sync().setSampleHook({});
     if (tracks_)
         tracks_->onInstalled = {};
+    if (instruments_)
+        instruments_->onInstalled = {};
     if (preview_)
     {
         preview_->stop();

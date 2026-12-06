@@ -47,6 +47,11 @@ public:
     bool setVolumes(std::vector<services::library::Location> volumes, const model::Project* project);
 
     services::library::TrackSamples& tracks() noexcept { return *tracks_; }
+    // Fork (tracker): the project's instrument pool (model::Project::instruments) loaded into the engine's pool
+    // (EngineBridge::installPoolSample). A second TrackSamples whose slot (scene i / 16, track i % 16) is instrument i.
+    // Loads what changed, clears what went; cheap when nothing did. Called on every sample sync and after edits.
+    void syncInstruments(const model::Project& project);
+    services::library::TrackSamples& instruments() noexcept { return *instruments_; }
     services::library::SamplePool& pool() noexcept { return *pool_; }
     services::library::Workers& workers() noexcept { return *workers_; }
     // BROWSE: the library tree ($Lib = the data root) and the preview feed (installed into the attached engine's
@@ -62,6 +67,8 @@ private:
     std::unique_ptr<services::library::Workers> workers_;
     std::unique_ptr<services::library::SamplePool> pool_;
     std::unique_ptr<services::library::TrackSamples> tracks_;
+    std::unique_ptr<services::library::TrackSamples> instruments_; // fork (tracker)
+    std::vector<std::string> instrumentPaths_; // fork: the path last asked for per instrument (a sync asks once)
     std::unique_ptr<services::library::SampleLibrary> browser_;
     std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;
