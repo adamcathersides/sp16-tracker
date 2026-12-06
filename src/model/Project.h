@@ -104,10 +104,33 @@ struct SampleRef // a sample of the pool: tracks refer to it by id
 
 // Fork (tracker, DESIGN.md §3.1): an instrument of the project's pool, played by a tracker step's INSTR (00–7F).
 // B2: a sample of the pool, played whole; the instrument's own playback settings and plug-in / MIDI kinds come later.
+// Fork (tracker, DESIGN.md §6a): a phrase of an instrument (Renoise's Phrase Editor): a one-track mini pattern that a
+// note on the instrument plays instead of a single hit, transposed by the note (key tracking: Transpose).
+inline constexpr int kPhraseNoNote = -1, kPhraseNoteOff = -2;
+struct PhraseRow
+{
+    std::int8_t note = kPhraseNoNote; // MIDI note 0–119, −1 = empty, −2 = OFF
+    std::uint8_t velocity = 127;      // 1–127
+    friend bool operator== (const PhraseRow&, const PhraseRow&) = default;
+};
+inline constexpr int kPhraseMaxLines = 64, kPhrasesPerInstrument = 16;
+struct Phrase
+{
+    int lines = 16;      // 1–64 (rows.size() follows)
+    int lpb = 4;         // lines per beat, 1–16: the phrase's own speed
+    bool loop = true;    // at its end: again from line 0, else it stops
+    int baseNote = 60;   // Transpose: the note that plays the phrase as written (C-4)
+    std::vector<PhraseRow> rows {};
+    Unknown unknown {};
+    friend bool operator== (const Phrase&, const Phrase&) = default;
+};
+
 struct TrackerInstrument
 {
     std::string name {};   // shown in the INSTR list ("" = the sample's name)
     std::string sample {}; // the pool id of its sample (SampleRef::id, "" = empty slot)
+    std::vector<Phrase> phrases {}; // ≤ kPhrasesPerInstrument
+    int phrase = -1;                // Program mode: the phrase its notes play, −1 = phrases off (a plain hit)
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

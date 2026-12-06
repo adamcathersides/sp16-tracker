@@ -130,6 +130,15 @@ Depends on B2 (instrument pool). Phase **P** after B3.
   densities, block ops); "create phrase from block" (Renoise's Create Phrase from selection).
 - Not planned: Renoise's Lua phrase scripting.
 
+### 6a.1 Decisions (2026-12-06 19:30, user)
+- Phrases live on **instruments** (Renoise model), not tracks. Up to 64 rows per phrase. Instrument pool kept as-is.
+- Phrases come **next**, before B3 effect commands.
+- First cut: per instrument up to 16 phrases; mode Off / Program (the instrument's selected phrase plays; `Zxx`
+  later switches it); key tracking Transpose around a base note (default C-4) — the triggering note transposes the
+  phrase, so a line follows a progression; loop on/off; own LPB. Keymap mode and Offset tracking later.
+- A phrase's notes play the instrument's own sample through the triggering track (envelope, FX, mixer), pitched
+  by phrase note − base + the triggering note.
+
 ## 6b. Order of work (2026-12-06)
 1. B1.5: live-record micro timing (cell offset), insert row / delete row (pull up), REC lamp shows EDIT.
 2. B2: instrument pool + INS column.
