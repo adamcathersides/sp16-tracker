@@ -24,6 +24,7 @@
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
 // INS (B2): the step's instrument (hex; .. = the track's own sound). SHIFT + TRK·INS knob picks the instrument new
 // notes get (kept as a setting); SHIFT + STEP 14 makes the cursor's track's sample (load it with BROWSE) that instrument.
+// SHIFT + STEP 13 opens PHRASE: the current instrument's phrases (PhraseScreen.cpp).
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
@@ -75,7 +76,7 @@ constexpr int kColNote = 0, kColVel = 1;
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
                            kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument";
 constexpr int kKnobs = core::kKnobs;
-constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1; // SHIFT + STEP 14–16
+constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1, kPhraseKey = kCaptureKey - 1; // SHIFT + STEP 13–16
 constexpr int kMaxInstrument = TrackerView::kInstruments - 1;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
@@ -397,6 +398,11 @@ public:
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
             const int n = sp16::indexOf(e.control);
+            if (shift && n == kPhraseKey) // SHIFT + STEP 13: the current instrument's phrases (PHRASE)
+            {
+                host_->open("track.phrase");
+                return true;
+            }
             if (shift && n == kCaptureKey) // SHIFT + STEP 14: the track's sample → the current instrument
             {
                 captureInstrument();

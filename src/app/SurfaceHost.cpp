@@ -29,6 +29,7 @@ constexpr ScreenCapture kCaptures[] = {
     {"sampling.live", surface::kCaptureRec},
     {"track.sequence", surface::kCaptureSteps | surface::kCaptureBars}, // its step editor and BAR selection
     {"track.tracker", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec}, // fork: notes, tracks, rows, EDIT
+    {"track.phrase", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec}, // fork: PHRASE
     {"sceneManager", surface::kSharePads},                             // the track tab follows the pads
 };
 
@@ -53,7 +54,8 @@ public:
     int stepEntry() const override { return shell_.state().stepEntry; }
     int screenRecLamp() const override
     {
-        return shell_.current().id == "track.tracker" ? shell_.state().screenRec : -1;
+        const auto id = shell_.current().id;
+        return id == "track.tracker" || id == "track.phrase" ? shell_.state().screenRec : -1;
     }
     void trackHit(int track0, double nowMs) override
     {

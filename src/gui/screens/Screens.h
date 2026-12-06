@@ -15,6 +15,7 @@ void registerPlayback(ScreenRegistry&, BodyRegistry&);
 void registerLfo(ScreenRegistry&, BodyRegistry&);
 void registerSequence(ScreenRegistry&, BodyRegistry&);
 void registerTracker(ScreenRegistry&, BodyRegistry&); // fork: TRACKER (tracker/)
+void registerPhrase(ScreenRegistry&, BodyRegistry&);  // fork: PHRASE (tracker/PhraseScreen.cpp)
 void registerMotion(ScreenRegistry&, BodyRegistry&);
 void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerEffects(ScreenRegistry&, BodyRegistry&);

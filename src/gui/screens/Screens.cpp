@@ -13,6 +13,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerLfo(screens, bodies);
     registerSequence(screens, bodies);
     registerTracker(screens, bodies);
+    registerPhrase(screens, bodies);
     registerMotion(screens, bodies);
     registerMidiTrack(screens, bodies);
     registerEffects(screens, bodies);

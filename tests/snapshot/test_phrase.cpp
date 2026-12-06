@@ -1,0 +1,127 @@
+// Fork (tracker): the PHRASE screen — empty states, the lines of a phrase, EDIT entry (pads → trk.phraseLine, SHIFT +
+// pad = OFF), the PHRASE knob (trk.phraseSelect, below 01 = OFF), opening from the TRACKER (SHIFT + STEP 13).
+#include "snapshot/Screens.h"
+
+#include "deck/boards/sp16/Controls.h"
+#include "gui/screens/tracker/PhraseView.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace
+{
+std::vector<std::string> texts(const gui::DrawList& dl)
+{
+    std::vector<std::string> out;
+    for (const auto& c : dl.commands())
+        if (c.op == gui::DrawCmd::Op::Text)
+            out.emplace_back(dl.textOf(c));
+    return out;
+}
+bool has(const std::vector<std::string>& t, std::string_view s) { return std::find(t.begin(), t.end(), s) != t.end(); }
+bool sent(const snapshot::ShellFixture& fx, std::string_view prefix)
+{
+    return std::any_of(fx.sent.begin(), fx.sent.end(), [&](const std::string& s) { return s.rfind(prefix, 0) == 0; });
+}
+void press(snapshot::ShellFixture& fx, hal::Control c, int value = 0, bool shift = false)
+{
+    hal::ControlEvent e;
+    if (shift)
+    {
+        e.kind = hal::ControlEvent::Kind::Press;
+        e.control = sp16::Control::Shift;
+        fx.shell->dispatch(e, fx.now);
+    }
+    e.kind = hal::ControlEvent::Kind::Press;
+    e.control = c;
+    e.value = static_cast<std::int16_t>(value);
+    fx.shell->dispatch(e, fx.now);
+    e.kind = hal::ControlEvent::Kind::Release;
+    e.value = 0;
+    fx.shell->dispatch(e, fx.now);
+    if (shift)
+    {
+        e.kind = hal::ControlEvent::Kind::Release;
+        e.control = sp16::Control::Shift;
+        fx.shell->dispatch(e, fx.now);
+    }
+}
+const gui::screens::PhraseView& arpView()
+{
+    static gui::screens::PhraseView v;
+    v = {};
+    v.note.fill(gui::screens::PhraseView::kNoNote);
+    v.velocity.fill(127);
+    v.instrument = 2;
+    v.phrase = 0;
+    v.phraseCount = 2;
+    v.playing = 0;
+    std::snprintf(v.name.data(), v.name.size(), "Bass");
+    v.lines = 8;
+    v.lpb = 4;
+    v.note[0] = 60;
+    v.note[2] = 64;
+    v.note[4] = 67;
+    v.note[6] = gui::screens::PhraseView::kNoteOff;
+    return v;
+}
+} // namespace
+
+TEST_CASE("snapshot.phrase: without an instrument or a phrase the screen says how to get one", "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.phrase"));
+    CHECK(has(texts(fx.settle()), "No instrument chosen"));
+    CHECK(sent(fx, "trk.phraseFocus -1 -1"));
+
+    static gui::screens::PhraseView none;
+    none = {};
+    none.instrument = 2;
+    fx.views["tracker.phrase"] = &none;
+    CHECK(has(texts(fx.settle()), "No phrase yet"));
+    press(fx, sp16::Control::SelectorPush); // creates one
+    CHECK(sent(fx, "trk.phraseNew 2"));
+}
+
+TEST_CASE("snapshot.phrase: lines, EDIT entry, OFF, the PHRASE knob; frame artifact", "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &arpView();
+    REQUIRE(fx.shell->open("track.phrase"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "INS 02  Bass"));
+    CHECK(has(t, "C-4"));
+    CHECK(has(t, "E-4"));
+    CHECK(has(t, "OFF"));
+    CHECK(has(t, "LINES 8   LPB 4   LOOP OFF   BASE C-4") == false); // loop is on in the view
+    CHECK(has(t, "LINES 8   LPB 4   LOOP ON   BASE C-4"));
+
+    press(fx, sp16::pad(1), 90); // EDIT off: heard only
+    CHECK(sent(fx, "trk.audition"));
+    CHECK_FALSE(sent(fx, "trk.phraseLine"));
+    press(fx, sp16::Control::Rec);
+    press(fx, sp16::pad(8), 90); // G-4 on line 0
+    CHECK(sent(fx, "trk.phraseLine 2 0 " + std::to_string((67 + 2) | 90 << 8)));
+    press(fx, sp16::pad(1), 0, true); // SHIFT + pad: OFF on line 1
+    CHECK(sent(fx, "trk.phraseLine 2 " + std::to_string(0 | 1 << 8) + " 0"));
+
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob2;
+    turn.value = -1; // PHRASE 01 → OFF
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseSelect 2 -1"));
+
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/phrase.ppm");
+}
+
+TEST_CASE("snapshot.phrase: SHIFT + STEP 13 in the TRACKER opens PHRASE", "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(13), 0, true);
+    CHECK(fx.shell->current().id == "track.phrase");
+}
