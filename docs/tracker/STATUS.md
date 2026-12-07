@@ -157,3 +157,8 @@
   out; no presets on a pool plug-in's page; an undo of another instrument edit restores an older state id (the live
   plug-in keeps going; the next autosave records it again); one OUTPUT TRACK per plug-in (by design).
 
+- eb8a67b4 FIX (Developer: "the pads make a sound while I input but PLAY is silent"): Tracker.cpp syncSong resent the song
+  only when CommandBus::generation() changed — that counts project replacements, not edits — so the engine kept the
+  start-up (empty) song. Now compared by value with the song sent last. New e2e tests in test_samples_e2e.cpp [trk]
+  (the second fails on the old code). Tests: app 155, engine 419, snapshot 145 (2 expected); lints ok.
+  Desktop 23:22, SP-16 23:23 (glibc/ABI ok). Lesson: generation() is not an edit counter.
