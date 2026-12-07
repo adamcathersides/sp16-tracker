@@ -150,7 +150,7 @@ const gui::screens::TrackerView& instrumentsView()
 }
 } // namespace
 
-TEST_CASE("snapshot.instrument: SELECT push walks empty slot → FROM TRACK, no phrase → NEW PHRASE, else EDIT PHRASE",
+TEST_CASE("snapshot.instrument: SELECT push walks empty slot → LOAD INSTRUMENT, no phrase → NEW PHRASE, else EDIT PHRASE",
           "[snapshot][phrase]")
 {
     snapshot::ShellFixture fx;
@@ -179,9 +179,10 @@ TEST_CASE("snapshot.instrument: SELECT push walks empty slot → FROM TRACK, no 
     turn.value = 1; // 02: empty
     fx.shell->dispatch(turn, fx.now);
     CHECK(has(texts(fx.settle()), "Empty."));
-    press(fx, sp16::Control::SelectorPush);
-    CHECK(sent(fx, "trk.instFromTrack 2 0"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument.ppm");
+    press(fx, sp16::Control::SelectorPush); // empty: LOAD INSTRUMENT into slot 03
+    CHECK(fx.shell->current().id == "track.browseInstrument");
+    CHECK(fx.shell->state().browseInstrument == 2);
 }
 
 TEST_CASE("snapshot.instrument: the PHRASE knob picks the playing phrase or OFF", "[snapshot][phrase]")

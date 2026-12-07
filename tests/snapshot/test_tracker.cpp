@@ -550,4 +550,19 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (18 + 2) << 8) + " "));
     // STEP no longer moves the cursor's track.
     CHECK(has(texts(fx.settle()), "01 SMP"));
+
+    // The selected slot's STEP again: holding an instrument → its INSTRUMENT page.
+    press(fx, sp16::step(3));
+    CHECK(fx.shell->current().id == "track.instrument");
+    // An empty one → LOAD INSTRUMENT into it; its list title names the slot.
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(4)); // select 20 (empty)
+    CHECK(fx.shell->current().id == "track.tracker");
+    press(fx, sp16::step(4)); // again: load into it
+    CHECK(fx.shell->current().id == "track.browseInstrument");
+    CHECK(fx.shell->state().browseInstrument == 19);
+    CHECK(has(texts(fx.settle()), "LOAD INTO INSTRUMENT 20"));
+    press(fx, sp16::Control::Back); // BACK (no folders open): TRACKER
+    CHECK(fx.shell->current().id == "track.tracker");
 }

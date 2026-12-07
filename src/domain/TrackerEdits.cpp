@@ -2,11 +2,13 @@
 
 #include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
+#include "edit/Commands.h"
 #include "edit/SetValue.h"
 #include "model/Project.h"
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace domain
 {
@@ -335,6 +337,32 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
     bus.execute(edit::makeSetValue("INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
+bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::SampleRef& ref)
+{
+    if (index < 0 || index >= model::kTrackerInstruments || ref.id.empty())
+        return false;
+    const auto& p = bus.project();
+    auto next = p.instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    model::TrackerInstrument fresh;
+    fresh.sample = ref.id;
+    fresh.name = ref.name;
+    if (next[static_cast<std::size_t>(index)] == fresh)
+        return false;
+    next[static_cast<std::size_t>(index)] = std::move(fresh);
+    auto group = std::make_unique<edit::CommandGroup>("LOAD INSTRUMENT");
+    if (p.sample(ref.id) == nullptr)
+    {
+        auto pool = p.samples;
+        pool.push_back(ref);
+        group->add(edit::makeSetValue("LOAD INSTRUMENT", samplePoolValue(), std::move(pool), edit::Coalesce::No));
+    }
+    group->add(edit::makeSetValue("LOAD INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    bus.execute(std::move(group));
+    return true;
+}
+
 namespace
 {
 model::Phrase* phraseIn(std::vector<model::TrackerInstrument>& list, int instrument, int phrase) noexcept

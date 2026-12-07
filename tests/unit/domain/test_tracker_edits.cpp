@@ -240,6 +240,33 @@ TEST_CASE("tracker: an instrument slot takes a pool sample, grows the list, trim
     CHECK(bus.project().instruments.empty());
 }
 
+TEST_CASE("tracker: LOAD INSTRUMENT adds the file to the pool and makes the slot a fresh instrument, one undo", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:old", "Old"));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, domain::InstrumentField::Transpose, 7, 0));
+    REQUIRE(bus.project().instruments[2].transpose == 7);
+    model::SampleRef ref {"sha256:kick", "$Lib/Kick.wav", "Kick"};
+    REQUIRE(domain::trackerLoadInstrument(bus, 2, ref));
+    const auto& p = bus.project();
+    REQUIRE(p.sample("sha256:kick") != nullptr);
+    CHECK(p.sample("sha256:kick")->path == "$Lib/Kick.wav");
+    CHECK(p.instruments[2].sample == "sha256:kick");
+    CHECK(p.instruments[2].name == "Kick");
+    CHECK(p.instruments[2].transpose == 0); // a fresh instrument
+    CHECK_FALSE(domain::trackerLoadInstrument(bus, 2, ref)); // the same: no change
+    REQUIRE(domain::trackerLoadInstrument(bus, 40, ref));     // the pool keeps one entry
+    CHECK(std::count_if(bus.project().samples.begin(), bus.project().samples.end(),
+                        [](const model::SampleRef& r) { return r.id == "sha256:kick"; }) == 1);
+    CHECK_FALSE(domain::trackerLoadInstrument(bus, 2, model::SampleRef {}));
+    CHECK_FALSE(domain::trackerLoadInstrument(bus, 128, ref));
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo()); // one step: the slot and the pool entry together
+    CHECK(bus.project().instruments[2].sample == "sha256:old");
+    CHECK(bus.project().instruments[2].transpose == 7);
+    CHECK(bus.project().sample("sha256:kick") == nullptr);
+}
+
 TEST_CASE("tracker: a note can carry its INSTR; −1 clears it, kNoInstrument leaves it", "[domain][tracker]")
 {
     edit::CommandBus bus;

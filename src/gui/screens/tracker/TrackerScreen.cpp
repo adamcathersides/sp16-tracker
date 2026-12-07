@@ -21,7 +21,9 @@
 // clear the cell;
 // SAMPLE SLOTS (Developer, 2026-12-07): STEP 1–16 = instrument slot 1–16 of the page (the current instrument: the pads play
 // it, new notes get it), BAR 1–4 = the page (slots 01–10, 11–20, 21–30, 31–3F hex; setting tracker.slotPage). Lamps:
-// the selected slot white, slots holding a sample amber, the page's BAR key lit. The cursor's track: the TRK knob or
+// the selected slot white, slots holding a sample amber, the page's BAR key lit. The selected slot's STEP again opens
+// it: empty → LOAD INSTRUMENT (BROWSE into the slot; also the desktop BROWSE key), else its INSTRUMENT page. The footer
+// names the current instrument. The cursor's track: the TRK knob or
 // SHIFT + SELECT turn. Pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
 // written at the cursor, which then moves EDIT STEP rows; the note sounds while the pad is held (trk.audition).
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
@@ -699,11 +701,29 @@ private:
     }
     // A note's INSTR (trk.note's b bits 8–15): the current instrument, or 0 (leave the step's) without one.
     int instrumentBits() const { return instrument_ >= 0 ? (instrument_ + 2) << 8 : 0; }
+    // STEP: picks the slot; the selected slot's STEP again opens it — an empty slot LOAD INSTRUMENT (BROWSE into it),
+    // one holding an instrument its INSTRUMENT page.
     void selectSlot(int slot)
     {
-        instrument_ = std::clamp(slot, -1, kMaxInstrument);
+        slot = std::clamp(slot, -1, kMaxInstrument);
+        if (slot >= 0 && slot == instrument_)
+        {
+            openSlot(slot);
+            return;
+        }
+        instrument_ = slot;
         store(kSetInstrument, instrument_);
         showInstrument();
+    }
+    void openSlot(int slot)
+    {
+        if (view().instrumentNames[static_cast<std::size_t>(slot)][0] == 0)
+        {
+            host_->state().browseInstrument = slot;
+            host_->open("track.browseInstrument");
+        }
+        else
+            host_->open("track.instrument");
     }
     // The STEP / BAR lamps' state (SurfaceHost reads it while TRACKER shows): page, selected slot, slots holding samples.
     void publishSlots() const

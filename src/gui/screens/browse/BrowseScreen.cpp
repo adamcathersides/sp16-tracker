@@ -121,8 +121,11 @@ constexpr int kRailFilter = 0, kRailPreview = 1, kRailSetting = 2, kRailAssigned
 class BrowseBody final : public Widget, public RailOwner, public StripOwner, public LeaveGuard
 {
 public:
-    explicit BrowseBody(const BodyArgs& a) : host_(a.host)
+    // instrument ≥ 0 (fork, tracker-first): LOAD INSTRUMENT — a file loads into that slot of the instrument pool.
+    explicit BrowseBody(const BodyArgs& a, int instrument = -1) : host_(a.host), instrument_(instrument)
     {
+        if (instrument_ >= 0)
+            std::snprintf(instrumentTitle_.data(), instrumentTitle_.size(), "LOAD INTO INSTRUMENT %02d", instrument_ + 1);
         settings_ = kSettingDefaults;
         if (host_ != nullptr)
             host_->command({"browse.resume", host_->state().selectedTrack - 1, 0, 0}); // as left (LIB-018 at first)
@@ -141,7 +144,9 @@ public:
         const_cast<BrowseBody*>(this)->sync();
         const auto* v = view();
         ListTableModel m;
-        m.title = v != nullptr && ! v->title.empty() ? v->title : std::string_view("FOLDER");
+        m.title = v != nullptr && ! v->title.empty() ? v->title
+                  : instrument_ >= 0                 ? std::string_view(instrumentTitle_.data())
+                                                     : std::string_view("FOLDER");
         m.sort = kSortLabels[setting(kSort) >= 0.5f ? 1 : 0];
         m.freeSpace = v != nullptr ? v->freeSpace : std::string_view {};
         m.rows = v != nullptr ? v->rows : std::span<const TreeRowModel>(&kUnavailable, 1);
@@ -373,7 +378,9 @@ private:
             host_->command({"browse.toggle", i, static_cast<int>(std::lround(setting(kSort))), 0});
             return;
         }
-        if (loadable(i)) // inline progress in the view; a failure is the domain's "Can't load" message
+        if (loadable(i) && instrument_ >= 0) // LOAD INSTRUMENT: into the slot
+            host_->command({"browse.loadInstrument", instrument_, i, 0});
+        else if (loadable(i)) // inline progress in the view; a failure is the domain's "Can't load" message
             host_->command({"browse.load", host_->state().selectedTrack - 1, i,
                             static_cast<int>(std::lround(setting(kLoadTo)))});
     }
@@ -441,14 +448,18 @@ private:
     }
 
     ScreenHost* host_;
+    int instrument_ = -1; // LOAD INSTRUMENT's slot, −1 = BROWSE (the selected track)
+    std::array<char, 32> instrumentTitle_ {};
     int focus_ = 0, first_ = 0, previewRow_ = -1;
     std::uint32_t focusSerial_ = 0;
     std::array<float, kSettings> settings_ {};
     mutable std::array<std::array<char, 32>, kSettings> columnText_ {};
 };
 
-std::unique_ptr<Widget> makeListTable(const ScreenSpec&, const BodyArgs& a)
+std::unique_ptr<Widget> makeListTable(const ScreenSpec& spec, const BodyArgs& a)
 {
+    if (spec.id == "track.browseInstrument" && a.host != nullptr) // fork: LOAD INSTRUMENT (TRACKER sets the slot)
+        return std::make_unique<BrowseBody>(a, std::clamp(a.host->state().browseInstrument, 0, 63));
     return std::make_unique<BrowseBody>(a);
 }
 
@@ -473,5 +484,17 @@ void registerBrowse(ScreenRegistry& screens, BodyRegistry& bodies)
                             .strip = {"BROWSE",
                                       {"browse.filterType", "browse.sort", "browse.preview", "browse.previewVolume",
                                        "browse.loadTo", "browse.info"}}});
+    // Fork, tracker-first: LOAD INSTRUMENT — BROWSE's list loading into the instrument slot TRACKER chose (UiState::
+    // browseInstrument); BACK returns to TRACKER. The rail keeps FILTER TYPE / PREVIEW / SETTING (the track ones go).
+    screens.add(ScreenSpec {.id = "track.browseInstrument",
+                            .title = "LOAD INSTRUMENT",
+                            .parent = "track.tracker",
+                            .body = BodyTemplate::RailContent,
+                            .contextBar = ContextBarKind::TrackContext,
+                            .rail = std::span(kBrowseRail, 3),
+                            .bodyComponent = "ListTable",
+                            .strip = {"BROWSE",
+                                      {"browse.filterType", "browse.sort", "browse.preview", "browse.previewVolume",
+                                       "", "browse.info"}}});
 }
 } // namespace gui::screens

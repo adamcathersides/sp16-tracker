@@ -918,6 +918,12 @@ bool Shell::jumpKey(Control c)
         const bool sample = values_ == nullptr || values_->spec("track.type") == nullptr ||
                             std::lround(values_->get("track.type", state_.trackScope())) == 0;
         target = sample ? std::string_view("track.browse") : std::string_view("track.menu");
+        // Fork, tracker-first: on TRACKER with an instrument slot selected, BROWSE loads into that slot.
+        if (nav_.hasCurrent() && nav_.current().id == "track.tracker" && state_.screenStepSelected >= 0)
+        {
+            state_.browseInstrument = state_.screenStepSelected;
+            target = "track.browseInstrument";
+        }
     }
     if (target.empty())
         return false;

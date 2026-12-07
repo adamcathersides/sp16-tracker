@@ -3,8 +3,8 @@
 // its phrases, which one its notes play. The chosen instrument is the TRACKER's current one (new notes get it).
 //
 // SELECT turn = instrument; SELECT push = the next step for it: an empty slot takes the selected track's sample
-// (FROM TRACK), an instrument without phrases gets one (NEW PHRASE), else its playing phrase opens (EDIT PHRASE).
-// Rail: FROM TRACK · PHRASE (new, else edit) · REVERSE · KNOBS (the knob page: SAMPLE › ENVELOPE › SLICES). SAMPLE:
+// (LOAD: BROWSE into the slot), an instrument without phrases gets one (NEW PHRASE), else its playing phrase opens (EDIT PHRASE).
+// Rail: LOAD (BROWSE into the slot: new or replace) · PHRASE (new, else edit) · REVERSE · KNOBS (the knob page: SAMPLE › ENVELOPE › SLICES). SAMPLE:
 // INSTRUMENT · PHRASE (OFF, 01 …) · START · END · LOOP (OFF, then the loop start) · PITCH (semitones; SHIFT: cents) —
 // tracker-first M2: how the instrument's sample plays (START / END / LOOP: 1/128 of the sample per detent, SHIFT
 // 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (TRACK = the track's envelope,
@@ -53,7 +53,7 @@ constexpr std::string_view kSliceKey = "ins.slices";
 constexpr StripSpec kSliceStrip {"SLICES", {kEnvKeys[0], kSliceKey, "", "", "", ""}, 0};
 constexpr int kPages = 3;
 constexpr std::string_view kPageNames[kPages] = {"SAMPLE", "ENVELOPE", "SLICES"};
-constexpr int kRailFromTrack = 0, kRailPhrase = 1, kRailReverse = 2, kRailKnobs = 3;
+constexpr int kRailLoad = 0, kRailPhrase = 1, kRailReverse = 2, kRailKnobs = 3;
 // trk.insParam fields (domain::InstrumentField).
 constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
               kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11,
@@ -145,7 +145,7 @@ public:
         {
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, "Empty.");
             dl.text(kInfoX, y + 30, Align::Left, TextStyleId::Caption, p.text2,
-                    "Push SELECT (or FROM TRACK): the sample of the selected track");
+                    "Push SELECT (or LOAD): pick a sample to load here");
             std::snprintf(text, sizeof text, "(track %02d) becomes this instrument.", host_ != nullptr ? host_->state().selectedTrack : 1);
             dl.text(kInfoX, y + 50, Align::Left, TextStyleId::Caption, p.text2, text);
             dl.text(kInfoX, y + 80, Align::Left, TextStyleId::Caption, p.text3,
@@ -247,7 +247,7 @@ public:
     {
         switch (index)
         {
-        case kRailFromTrack: fromTrack(); return true;
+        case kRailLoad: load(); return true;
         case kRailPhrase:
             if (phrases(cursor_) == 0)
                 newPhrase();
@@ -270,7 +270,7 @@ public:
         const bool u = used(cursor_);
         switch (index)
         {
-        case kRailFromTrack: s.disabled = false; break;
+        case kRailLoad: s.disabled = false; break;
         case kRailPhrase: s.disabled = ! u; break;
         case kRailKnobs: s.value = kPageNames[page_]; break;
         case kRailReverse:
@@ -407,23 +407,17 @@ private:
     void nextStep()
     {
         if (! used(cursor_))
-            fromTrack();
+            load();
         else if (phrases(cursor_) == 0)
             newPhrase();
         else
             editPhrase();
     }
-    void fromTrack()
+    void load() // LOAD INSTRUMENT for the slot (an instrument there is replaced; UNDO brings it back)
     {
-        const int track = std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1);
-        if (! host_->command({"trk.instFromTrack", cursor_, track, 0}))
-        {
-            char text[kTextChars * 2];
-            std::snprintf(text, sizeof text, "Track %02d has no sample: load one with BROWSE first", track + 1);
-            host_->showToast(text);
-            return;
-        }
         choose(cursor_);
+        host_->state().browseInstrument = cursor_;
+        host_->open("track.browseInstrument");
     }
     void newPhrase()
     {
@@ -496,7 +490,7 @@ std::unique_ptr<Widget> makeInstrumentBody(const ScreenSpec&, const BodyArgs& a)
     return std::make_unique<InstrumentBody>(a);
 }
 
-constexpr RailItemSpec kInstrumentRail[] = {{RailItemSpec::Kind::Button, "FROM TRACK"},
+constexpr RailItemSpec kInstrumentRail[] = {{RailItemSpec::Kind::Button, "LOAD"},
                                             {RailItemSpec::Kind::Button, "PHRASE"},
                                             {RailItemSpec::Kind::Toggle, "REVERSE"},
                                             {RailItemSpec::Kind::Option, "KNOBS"}};

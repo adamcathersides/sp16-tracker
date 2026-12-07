@@ -20,6 +20,7 @@ class CommandBus;
 namespace model
 {
 struct Project;
+struct SampleRef;
 struct Pattern;
 }
 
@@ -49,6 +50,10 @@ int trackerInstrumentAt(const model::Project&, TrackPattern at, int step) noexce
 // The project's instrument `index` (0–127) plays the pool sample `sampleId` ("" = empty slot); the list grows to
 // hold it and trailing empty slots are dropped. One undo step. False when nothing changed or the index is invalid.
 bool trackerSetInstrument(edit::CommandBus&, int index, const std::string& sampleId, const std::string& name = {});
+// Fork, tracker-first: BROWSE loaded a file into instrument `index`: the file joins the project's sample pool (when new)
+// and the slot becomes a fresh sample instrument playing it (the old one's settings and phrases go). One undo step
+// "LOAD INSTRUMENT". False when the ref has no id, the index is invalid, or the slot already is exactly that.
+bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef& ref);
 // Fork, tracker-first M2: one of an instrument's playback settings (INSTRUMENT page knobs; a knob's turns coalesce
 // into one undo step). Positions are frames of its sample; `frames` = the loaded sample's length (0 = unknown: no
 // clamping against it). START keeps the END where it was; END and LOOP START stay inside [START, END).

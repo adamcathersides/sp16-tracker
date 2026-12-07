@@ -13,6 +13,7 @@
 #include "app/EngineHost.h"
 #include "app/SampleHost.h"
 #include "domain/SampleEdits.h"
+#include "domain/TrackerEdits.h"
 #include "gui/core/Popup.h"
 #include "gui/core/ScreenHost.h"
 #include "gui/screens/browse/BrowseView.h"
@@ -519,6 +520,48 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         return true;
     }
 
+    // Fork, tracker-first: the row's file into instrument `instrument` (0–63) of the pool: loaded through the host's
+    // instrument TrackSamples (slot scene i / 16, track i % 16, as SampleHost::syncInstruments), then the file joins
+    // the project and the slot plays it (domain::trackerLoadInstrument, one undo step).
+    bool loadInstrument(int instrument, int row)
+    {
+        if (! validRow(row) || instrument < 0 || instrument >= model::kTrackerInstruments)
+            return false;
+        const auto& n = nodes[static_cast<std::size_t>(row)];
+        if (n.folder || n.message || ! n.readable)
+            return false;
+        host()->preview().stop();
+        loadingRow = row;
+        loadingScene = sh.scene();
+        loadingTrack = -1;
+        auto& inst = host()->instruments();
+        auto roots = library().roots();
+        roots.bundle = host()->tracks().roots().bundle;
+        inst.setRoots(std::move(roots));
+        ++pendingLoads;
+        std::weak_ptr<BrowsePart> self = weak_from_this();
+        inst.loadFile(core::SceneIndex {instrument / core::kTracks}, core::TrackIndex {instrument % core::kTracks}, n.file,
+                      core::kEngineRate,
+                      [self, instrument, name = n.file.filename().string()](core::SceneIndex, core::TrackIndex,
+                                                                             base::Result<lib::SampleHandle> r,
+                                                                             const lib::LoadInfo& loaded) {
+                          auto part = self.lock();
+                          if (! part)
+                              return;
+                          part->pendingLoads = std::max(0, part->pendingLoads - 1);
+                          if (part->pendingLoads == 0)
+                              part->loadingRow = part->loadingScene = part->loadingTrack = -1;
+                          if (! r)
+                          {
+                              part->fail(name, r.error().message);
+                              return;
+                          }
+                          domain::trackerLoadInstrument(part->sh.bus(), instrument,
+                                                        part->host()->instruments().refFor(loaded.file, loaded));
+                      });
+        return true;
+    }
+
     const gui::screens::BrowseView* fill()
     {
         if (host() == nullptr)
@@ -652,6 +695,8 @@ void registerBrowse(UiRouter& r, Shared& sh)
         return true;
     });
     on("browse.load", [](BrowsePart& p, const gui::UiCommand& c) { return p.load(c.a, c.b, c.c); });
+    // Fork, tracker-first: a = instrument 0–63, b = row (BROWSE opened for an instrument slot from TRACKER).
+    on("browse.loadInstrument", [](BrowsePart& p, const gui::UiCommand& c) { return p.loadInstrument(c.a, c.b); });
     on("browse.unload", [](BrowsePart& p, const gui::UiCommand& c) {
         return domain::unloadSample(p.sh.bus(), p.sh.scene(), c.a & (core::kTracks - 1));
     });
