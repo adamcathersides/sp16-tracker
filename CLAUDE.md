@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-07, after `35a21493` (M2.3).
+Last updated: 2026-12-07 20:0x, after `35a21493` (M2.3); SP-16 + desktop deliverables built 19:58 from it.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -57,4 +57,4 @@ Last updated: 2026-12-07, after `35a21493` (M2.3).
 - Waiting on Developer: (a) does pad audition of the current instrument sound/behave as expected (TRACKER, EDIT on/off)? (b) should HOME's pads (`domain/Performer`) also play the current instrument in tracker mode?
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase.
 - Waiting on Developer (new): confirm the slice-mode note mapping (C-4 = slice 1, untransposed; outside = silent) and the INSTRUMENT page layout (KNOBS rail cycles SAMPLE/ENVELOPE/SLICES).
-1. M3 plugin + MIDI instruments (DESIGN-v2 §4, §7): an instrument kind Plugin (CLAP id + state) / MIDI (port, channel, program); notes from any track reach it. Start by reading how PLUGIN tracks host CLAP (`sources::InstrumentSource`, InstallKind::Instrument) and the MIDI track sink.
+1. M3 plugin + MIDI instruments (DESIGN-v2 §4, §7) — check in with Developer before starting (bigger milestone; the questions above first): an instrument kind Plugin (CLAP id + state) / MIDI (port, channel, program); notes from any track reach it. Start by reading how PLUGIN tracks host CLAP (`sources::InstrumentSource`, InstallKind::Instrument) and the MIDI track sink.
