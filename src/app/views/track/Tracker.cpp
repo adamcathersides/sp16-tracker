@@ -77,10 +77,11 @@ struct TrackerPart
     Shared& sh;
     gui::screens::TrackerView view;
     gui::screens::PhraseView phraseView;
-    // Fork, tracker-first: the song the engine plays (tracker mode), sent when the project changed.
-    std::uint64_t songGeneration = ~std::uint64_t {0};
+    // Fork, tracker-first: the song the engine plays (tracker mode), sent whenever it differs from the one sent last
+    // (an edit, undo / redo, OPEN, another edited pattern). Compared by value: CommandBus::generation() counts project
+    // replacements only, not edits (using it left the engine with the song as it was at start: PLAY was silent).
+    model::TrackerSong songSent {};
     bool songInstalled = false;
-    int songPattern = -1;
     void syncSong()
     {
         if (sh.ctx.engine == nullptr)
@@ -93,10 +94,7 @@ struct TrackerPart
                 songInstalled = false;
             return;
         }
-        const auto gen = sh.bus().generation();
         const int edited = editedPattern();
-        if (songInstalled && gen == songGeneration && edited == songPattern)
-            return;
         model::TrackerSong song = sh.project().song;
         if (song.order.empty()) // no order list yet: the pattern being edited loops
         {
@@ -104,11 +102,12 @@ struct TrackerPart
                 song.patterns.resize(static_cast<std::size_t>(edited + 1));
             song.order = {edited};
         }
+        if (songInstalled && song == songSent)
+            return;
         if (bridge.install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(song)))
         {
             songInstalled = true;
-            songGeneration = gen;
-            songPattern = edited;
+            songSent = std::move(song);
         }
     }
     int focusInstrument = -1, focusPhrase = -1; // trk.phraseFocus

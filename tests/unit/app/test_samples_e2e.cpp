@@ -3,9 +3,14 @@
 // pad hit on the engine host's device callback must sound; clearing the model's sample silences the next hit.
 #include "app/EngineHost.h"
 #include "app/SampleHost.h"
+#include "app/UiRouter.h"
+#include "app/views/Areas.h"
+#include "gui/screens/browse/BrowseView.h"
 
 #include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
+#include "engine/bridge/EngineBridge.h"
+#include "engine/seq/TrackerPlayer.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
@@ -117,3 +122,100 @@ TEST_CASE("app: a project's sample loads, reaches the engine and sounds on a pad
     CHECK(rig.run(16) > 0.01f);
     CHECK(rig.engine.sync().stats().failed == 0);
 }
+
+// Fork, tracker-first: the tracker song in the app's wiring — instrument 01 holds the tone (SampleHost's pool), song
+// pattern 00 has one note with INS 01 on a track with no sample of its own; PLAY must sound it (as the pads do).
+TEST_CASE("app: a tracker song's note with an instrument sounds when the transport plays", "[trk]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-trk";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    writeTone(lib / "Samples" / "tone.wav", 44100);
+
+    Rig rig(lib);
+    auto project = std::make_unique<model::Project>(rig.bus.project());
+    model::SampleRef ref {"sha256:tone", "$Lib/Samples/tone.wav", "tone", {}};
+    project->samples.push_back(ref);
+    project->instruments.resize(1);
+    project->instruments[0].sample = ref.id;
+    project->instruments[0].name = "tone";
+    model::TrkCell c;
+    c.track = 2;
+    c.row = 0;
+    c.note = 60;
+    c.instrument = 0;
+    project->song.patterns.resize(1);
+    project->song.patterns[0].cells.push_back(c);
+    project->song.order = {0};
+    rig.engine.sync().installProject(*project);
+    rig.samples.syncInstruments(*project);
+    for (int i = 0; i < 2000 && (rig.samples.instruments().current(core::SceneIndex(0), core::TrackIndex(0)) == nullptr ||
+                                  rig.samples.instruments().loading(core::SceneIndex(0), core::TrackIndex(0)));
+         ++i)
+    {
+        rig.samples.workers().drain();
+        rig.run(1);
+    }
+    REQUIRE(rig.samples.instruments().current(core::SceneIndex(0), core::TrackIndex(0)) != nullptr);
+    REQUIRE(rig.engine.bridge().install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(project->song)));
+    rig.run(8);
+    CHECK(rig.run(4) < 1e-6f); // stopped: silence
+
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    CHECK(rig.run(32) > 0.01f);
+}
+
+// The same through the app's TRACKER commands (the regression of 2026-12-07: PLAY was silent because the frame hook
+// sent the song only when the project was replaced, never after an edit): instrument 01 loaded with LOAD INSTRUMENT,
+// a note entered with trk.note (song mode, INS 01), the frame hook sends the song, PLAY sounds it.
+TEST_CASE("app: a note entered on TRACKER after start-up is in the song the engine plays", "[trk]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-trk2";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    writeTone(lib / "Samples" / "tone.wav", 44100);
+
+    Rig rig(lib);
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.engine = &rig.engine;
+    ctx.samples = &rig.samples;
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    rig.engine.sync().installProject(rig.bus.project());
+    REQUIRE(router.command({"trk.mode", 1, 0, 0})); // tracker mode (the app's setting; no settings here)
+    router.frame(0); // start-up: the (empty) song goes to the engine
+    rig.run(8);
+
+    // LOAD INSTRUMENT: tone.wav into instrument 01.
+    REQUIRE(router.command({"browse.open", 0, 0, 0}));
+    const auto rowOf = [&](std::string_view name) {
+        const auto* b = static_cast<const gui::screens::BrowseView*>(router.view("browse"));
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    REQUIRE(router.command({"browse.toggle", 0, 0, 0}));
+    REQUIRE(router.command({"browse.toggle", rowOf("Samples"), 0, 0}));
+    REQUIRE(router.command({"browse.loadInstrument", 0, rowOf("tone.wav"), 0}));
+    for (int i = 0; i < 2000 && (rig.bus.project().instruments.empty() ||
+                                  rig.samples.instruments().current(core::SceneIndex(0), core::TrackIndex(0)) == nullptr);
+         ++i)
+    {
+        rig.samples.workers().drain();
+        rig.samples.frame();
+        rig.samples.syncInstruments(rig.bus.project());
+        rig.run(1);
+    }
+    REQUIRE_FALSE(rig.bus.project().instruments.empty());
+
+    // EDIT: a pad's note at row 0 of track 3 with INS 01 (b = row | (instrument + 2) << 8, c = note | velocity << 8).
+    REQUIRE(router.command({"trk.note", 2, 0 | (0 + 2) << 8, 60 | 100 << 8}));
+    router.frame(16); // the hook sends the edited song
+    rig.run(8);
+    CHECK(rig.run(4) < 1e-6f);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    CHECK(rig.run(32) > 0.01f);
+}
+
