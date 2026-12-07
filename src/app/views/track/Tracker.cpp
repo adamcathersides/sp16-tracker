@@ -195,6 +195,7 @@ struct TrackerPart
             play.attack = inst.attack;
             play.hold = inst.hold;
             play.release = inst.release;
+            play.slices = inst.slices;
             view.instrumentPhrases[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrases.size());
             view.instrumentPlaying[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrase);
             const auto* ref = p.sample(inst.sample);
@@ -561,7 +562,7 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
     // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
     r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {
-        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::Release))
+        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::Slices))
             return false;
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));

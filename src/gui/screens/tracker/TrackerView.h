@@ -56,6 +56,7 @@ struct TrackerView
         int transpose = 0, fine = 0, volume = 127;
         bool envelope = false; // M2.2: its own envelope (display indices as env.*)
         int attack = 0, hold = 128, release = 0;
+        int slices = 0; // M2.3: 0 = off
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
     std::array<TrackerTrackView, core::kTracks> tracks {};

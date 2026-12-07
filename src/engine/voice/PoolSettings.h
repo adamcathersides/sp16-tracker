@@ -15,6 +15,7 @@ struct PoolSettings
     int volume = 127;          // the envelope's level (env VELOCITY lock) for its notes; 127 = the track's own
     bool envelope = false;     // its own ATTACK / HOLD / RELEASE (locks), else the track's envelope
     int attack = 0, hold = 128, release = 0;
+    int slices = 0;            // M2.3: 0 = off, else equal slices of the region; note semitone n (C-4 = 0) plays slice n
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

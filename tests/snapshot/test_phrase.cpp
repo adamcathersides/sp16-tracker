@@ -305,3 +305,43 @@ TEST_CASE("snapshot.instrument: the ENVELOPE page — VOLUME, ENV, ATTACK / HOLD
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-env.ppm");
     pl = {};
 }
+
+TEST_CASE("snapshot.instrument: KNOBS steps SAMPLE › ENVELOPE › SLICES; SLICES knob (tracker-first M2.3)", "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = const_cast<gui::screens::TrackerView&>(instrumentsView());
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto tapKnobs = [&]() {
+        const auto r = gui::layout::railItem(3);
+        const auto lx = static_cast<std::int16_t>(std::lround((r.x + r.w / 2) / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround((r.y + r.h / 2) / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+        return texts(fx.settle());
+    };
+    auto t = texts(fx.settle());
+    CHECK(has(t, "SAMPLE")); // the KNOBS option's value
+    CHECK(has(t, "SLICES off  (notes play the sample, pitched)"));
+    t = tapKnobs();
+    CHECK(has(t, "ATTACK"));
+    t = tapKnobs();
+    CHECK(has(t, "SLICES"));
+    CHECK_FALSE(has(t, "ATTACK"));
+    hal::ControlEvent turn {hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 1};
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.insParam 0 12 2")); // OFF → 2 slices
+    v.instrumentPlay[0].slices = 16;
+    t = texts(fx.settle());
+    CHECK(has(t, "16"));
+    CHECK(has(t, "SLICES 16  (C-4 plays slice 1, C#4 slice 2 ...)"));
+    turn.value = -20;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.insParam 0 12 0")); // below 2: OFF
+    t = tapKnobs();
+    CHECK(has(t, "START")); // back to SAMPLE
+    v.instrumentPlay[0] = {};
+}

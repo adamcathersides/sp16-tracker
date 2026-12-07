@@ -151,6 +151,20 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             {
                 params.region = ps != nullptr ? ps->region : voice::Region {};
                 params.stretch = voice::StretchMode::Off;
+                if (ps != nullptr && ps->slices >= 2) // M2.3: the note picks a slice, untransposed
+                {
+                    const int n = e.semitones;
+                    if (n < 0 || n >= ps->slices)
+                        return; // no such slice: silent
+                    const auto r = params.region.clamp(own->frames);
+                    const std::int64_t each = r.length / ps->slices;
+                    if (each < 1)
+                        return;
+                    params.region.start = r.start + each * n;
+                    params.region.length = n == ps->slices - 1 ? r.end() - params.region.start : each;
+                    params.region.loopStart = params.region.start;
+                    hit.semitones = 0;
+                }
                 if (ps != nullptr)
                 {
                     params.pitchCents += ps->pitchCents;
@@ -164,7 +178,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
                 --numStarts_; // the last one is replaced (TrackVoice keeps 8 events per block too)
             Start& s = starts_[static_cast<std::size_t>(numStarts_++)];
             s.frame = static_cast<std::uint8_t>(frame);
-            s.cents = static_cast<float>(e.semitones) * voice::kPitchCentsPerUnit;
+            s.cents = static_cast<float>(hit.semitones) * voice::kPitchCentsPerUnit;
             s.params = params;
             s.slice = static_cast<std::int8_t>(slice);
             s.sample = own;

@@ -66,6 +66,7 @@ enum class InstrumentField : int
     Attack,    // 0–127
     Hold,      // 0–128 (128 = INFINITY)
     Release,   // 0–128 (128 = INFINITY)
+    Slices,    // 0 = off, 2–64 (1 → off)
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);

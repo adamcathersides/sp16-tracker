@@ -4,11 +4,12 @@
 //
 // SELECT turn = instrument; SELECT push = the next step for it: an empty slot takes the selected track's sample
 // (FROM TRACK), an instrument without phrases gets one (NEW PHRASE), else its playing phrase opens (EDIT PHRASE).
-// Rail: FROM TRACK · PHRASE (new, else edit) · REVERSE · ENVELOPE (the knobs' second page). Knobs, SAMPLE page:
+// Rail: FROM TRACK · PHRASE (new, else edit) · REVERSE · KNOBS (the knob page: SAMPLE › ENVELOPE › SLICES). SAMPLE:
 // INSTRUMENT · PHRASE (OFF, 01 …) · START · END · LOOP (OFF, then the loop start) · PITCH (semitones; SHIFT: cents) —
 // tracker-first M2: how the instrument's sample plays (START / END / LOOP: 1/128 of the sample per detent, SHIFT
 // 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (TRACK = the track's envelope,
-// ON = its own) · ATTACK · HOLD · RELEASE.
+// ON = its own) · ATTACK · HOLD · RELEASE. SLICES page (M2.3): INSTRUMENT · SLICES (OFF, 2–64 equal slices of START–END;
+// C-4 plays slice 1, C#4 slice 2 …).
 // Data: the "tracker" view (TrackerView.h: names, states, phrase counts, playing phrases); commands trk.*.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -48,10 +49,15 @@ constexpr int kKnobVolume = 1, kKnobEnv = 2, kKnobAttack = 3, kKnobHold = 4, kKn
 constexpr std::string_view kKnobKeys[kKnobs] = {"ins.instrument", "ins.phrase", "ins.start", "ins.end", "ins.loop", "ins.pitch"};
 constexpr std::string_view kEnvKeys[kKnobs] = {"ins.instrument", "ins.volume", "ins.env", "ins.attack", "ins.hold", "ins.release"};
 constexpr StripSpec kEnvStrip {"ENVELOPE", {kEnvKeys[0], kEnvKeys[1], kEnvKeys[2], kEnvKeys[3], kEnvKeys[4], kEnvKeys[5]}, 0};
-constexpr int kRailFromTrack = 0, kRailPhrase = 1, kRailReverse = 2, kRailEnvelope = 3;
+constexpr std::string_view kSliceKey = "ins.slices";
+constexpr StripSpec kSliceStrip {"SLICES", {kEnvKeys[0], kSliceKey, "", "", "", ""}, 0};
+constexpr int kPages = 3;
+constexpr std::string_view kPageNames[kPages] = {"SAMPLE", "ENVELOPE", "SLICES"};
+constexpr int kRailFromTrack = 0, kRailPhrase = 1, kRailReverse = 2, kRailKnobs = 3;
 // trk.insParam fields (domain::InstrumentField).
 constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
-              kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11;
+              kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11,
+              kFieldSlices = 12;
 constexpr std::string_view kStates[4] = {"", "loading", "", "missing"};
 
 ColumnSpec makeColumn(std::string_view label, float lo, float hi)
@@ -69,6 +75,7 @@ const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 127), makeCol
                                      {makeColumn("INSTRUMENT", 0, 127), makeColumn("VOLUME", 0, 127),
                                       makeColumn("ENV", 0, 1), makeColumn("ATTACK", 0, 127), makeColumn("HOLD", 0, 128),
                                       makeColumn("RELEASE", 0, 128)}};
+const ColumnSpec kSliceSpec = makeColumn("SLICES", 0, 64);
 
 class InstrumentBody final : public Widget, public StripOwner, public RailOwner
 {
@@ -176,6 +183,12 @@ public:
             else
                 std::snprintf(text, sizeof text, "ENV  the track's envelope");
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
+            y += 26;
+            if (pl.slices >= 2)
+                std::snprintf(text, sizeof text, "SLICES %d  (C-4 plays slice 1, C#4 slice 2 ...)", pl.slices);
+            else
+                std::snprintf(text, sizeof text, "SLICES off  (notes play the sample, pitched)");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         }
         y += 40;
         dl.text(kInfoX, y, Align::Left, TextStyleId::BodyStrong, p.text1, "PHRASES");
@@ -241,9 +254,9 @@ public:
             else
                 editPhrase();
             return true;
-        case kRailEnvelope: // the knobs' second page: its own strip (null = the screen's)
-            page_ = page_ == 0 ? 1 : 0;
-            host_->bindStrip(page_ == 1 ? &kEnvStrip : nullptr);
+        case kRailKnobs: // the next knob page: its own strip (null = the screen's)
+            page_ = (page_ + 1) % kPages;
+            host_->bindStrip(page_ == 1 ? &kEnvStrip : page_ == 2 ? &kSliceStrip : nullptr);
             return true;
         case kRailReverse:
             if (used(cursor_))
@@ -259,7 +272,7 @@ public:
         {
         case kRailFromTrack: s.disabled = false; break;
         case kRailPhrase: s.disabled = ! u; break;
-        case kRailEnvelope: s.on = page_ == 1; break;
+        case kRailKnobs: s.value = kPageNames[page_]; break;
         case kRailReverse:
             s.disabled = ! u;
             s.on = u && play(cursor_).reverse;
@@ -278,6 +291,8 @@ public:
             if (key == kEnvKeys[k])
                 return &kSpecs[1][k];
         }
+        if (key == kSliceKey)
+            return &kSliceSpec;
         return nullptr;
     }
     void stripColumn(int column, ParamColumnModel& c) const override
@@ -288,6 +303,15 @@ public:
             len = std::snprintf(text.data(), text.size(), "%02X", static_cast<unsigned>(cursor_));
         else if (page_ == 1)
             len = envColumn(column, c, text);
+        else if (page_ == 2)
+        {
+            if (column != 1)
+                return;
+            const int n = play(cursor_).slices;
+            c.disabled = ! used(cursor_);
+            c.value = static_cast<float>(n);
+            len = n >= 2 ? std::snprintf(text.data(), text.size(), "%d", n) : std::snprintf(text.data(), text.size(), "OFF");
+        }
         else if (column == kKnobPhrase)
         {
             c.disabled = ! used(cursor_) || phrases(cursor_) == 0;
@@ -328,6 +352,15 @@ public:
         }
         if (page_ == 1)
             return envTurn(column, detents);
+        if (page_ == 2)
+        {
+            if (column != 1 || ! used(cursor_))
+                return false;
+            const int n = play(cursor_).slices;
+            const int next = n < 2 ? (detents > 0 ? 1 + detents : 0) : (n + detents < 2 ? 0 : std::min(n + detents, 64));
+            host_->command({"trk.insParam", cursor_, kFieldSlices, next});
+            return true;
+        }
         if (column == kKnobPhrase && used(cursor_) && phrases(cursor_) > 0)
         {
             host_->command({"trk.phraseSelect", cursor_, std::clamp(playing(cursor_) + detents, -1, phrases(cursor_) - 1), 0});
@@ -454,7 +487,7 @@ private:
 
     ScreenHost* host_;
     int cursor_ = 0;
-    int page_ = 0; // knobs: 0 SAMPLE, 1 ENVELOPE (the ENVELOPE rail key)
+    int page_ = 0; // knobs: 0 SAMPLE, 1 ENVELOPE, 2 SLICES (the KNOBS rail key)
     mutable std::array<std::array<char, kNumChars>, kKnobs> text_ {};
 };
 
@@ -466,7 +499,7 @@ std::unique_ptr<Widget> makeInstrumentBody(const ScreenSpec&, const BodyArgs& a)
 constexpr RailItemSpec kInstrumentRail[] = {{RailItemSpec::Kind::Button, "FROM TRACK"},
                                             {RailItemSpec::Kind::Button, "PHRASE"},
                                             {RailItemSpec::Kind::Toggle, "REVERSE"},
-                                            {RailItemSpec::Kind::Toggle, "ENVELOPE"}};
+                                            {RailItemSpec::Kind::Option, "KNOBS"}};
 } // namespace
 
 void registerInstrument(ScreenRegistry& screens, BodyRegistry& bodies)

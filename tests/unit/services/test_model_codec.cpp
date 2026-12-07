@@ -305,6 +305,7 @@ TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M
     i.attack = 40;
     i.hold = 128;
     i.release = 77;
+    i.slices = 16;
     const auto bytes = cbor::encode(toCbor(*p));
     auto back = std::make_unique<model::Project>();
     DecodeReport report;

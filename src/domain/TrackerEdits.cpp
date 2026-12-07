@@ -388,6 +388,7 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::Attack: in.attack = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
         case InstrumentField::Hold: in.hold = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
         case InstrumentField::Release: in.release = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
+        case InstrumentField::Slices: in.slices = value < 2 ? 0 : static_cast<int>(std::min<std::int64_t>(value, 64)); break;
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }

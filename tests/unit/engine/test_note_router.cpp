@@ -574,3 +574,29 @@ TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings
     CHECK(slow > 0.0f);
     CHECK(slow < 0.5f * plain); // its own attack, not the track's instant one
 }
+
+TEST_CASE("notes.router + sampler: slice mode — the note picks an equal slice, untransposed (fork, tracker-first M2.3)",
+          "[notes][tracker]")
+{
+    TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 2> pool {buf.get(), nullptr};
+    std::array<engine::voice::PoolSettings, 2> settings {};
+    settings[0].slices = 4; // 0–9999, 10000–19999, 20000–29999, 30000–39999
+    auto r = makeRig();
+    const int keys[4] = {60, 62, 59, 64}; // slice 1, slice 3, below C-4: silent, past the 4th slice: silent
+    for (int t = 0; t < 4; ++t)
+    {
+        r->src(t).setPool(pool.data(), settings.data(), 2);
+        auto n = live(t, 127, keys[t], -1);
+        n.channel = static_cast<std::uint8_t>(t);
+        n.instrument = 0;
+        REQUIRE(r->router.pushLive(n));
+    }
+    r->blocks(5);
+    const int f = 200;
+    const float first = at(*r, 0, 0, f), third = at(*r, 1, 0, f);
+    REQUIRE(first > 0.0f);
+    CHECK(third == Catch::Approx(first * (20000.0f + f) / f).epsilon(0.05)); // from frame 20000, not faster
+    CHECK(at(*r, 2, 0, f) == 0.0f);
+    CHECK(at(*r, 3, 0, f) == 0.0f);
+}

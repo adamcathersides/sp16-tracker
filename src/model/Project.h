@@ -143,6 +143,9 @@ struct TrackerInstrument
     // M2.2: its own amp envelope (display indices as AmpEnvelope / env.*); off = the track's envelope.
     bool envelope = false;
     int attack = 0, hold = 128, release = 0; // 0–127, 0–128, 0–128 (128 = INFINITY)
+    // M2.3: slices as offsets — 0 = off, else 2–64 equal slices of [start, end): note C-4 plays slice 1, C#4 slice 2 …
+    // (untransposed; notes outside the slices are silent).
+    int slices = 0;
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };
