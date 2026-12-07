@@ -210,6 +210,11 @@ void Shell::home()
         ! leaveGuard_->mayLeave(Navigator::kRoot))
         return;
     nav_.rememberFocus(focus_.focused);
+    // Fork, tracker-first: in tracker mode HOME goes to the tracker; HOME on the tracker goes to freesp16's HOME.
+    constexpr std::string_view kTracker = "track.tracker";
+    const bool trackerMode = values_ != nullptr && values_->spec("tracker.mode") != nullptr && values_->get("tracker.mode", 0) >= 0.5f;
+    if (trackerMode && nav_.hasCurrent() && nav_.current().id != kTracker && open(kTracker))
+        return;
     nav_.home();
 }
 

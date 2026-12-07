@@ -796,7 +796,7 @@ void registerTracker(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("Tracker", &makeTrackerBody);
     screens.add(ScreenSpec {.id = "track.tracker",
                             .title = "TRACKER",
-                            .parent = "track.sequence",
+                            .parent = "home", // fork, tracker-first: the tracker is a top screen (BACK → HOME)
                             .body = BodyTemplate::Grid,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = {},

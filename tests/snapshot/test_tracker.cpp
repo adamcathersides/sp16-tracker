@@ -479,3 +479,19 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: capture
     CHECK(sentStartsWith(fx, "trk.instFromTrack 5 0"));
 }
+
+TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and from it to freesp16's HOME", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.values.set("tracker.mode", 0, 1.0f);
+    REQUIRE(fx.shell->open("track.menu"));
+    fx.settle();
+    press(fx, sp16::Control::Home);
+    CHECK(fx.shell->current().id == "track.tracker");
+    press(fx, sp16::Control::Home);
+    CHECK(fx.shell->current().id == "home");
+    press(fx, sp16::Control::Home);
+    CHECK(fx.shell->current().id == "track.tracker");
+    press(fx, sp16::Control::Back); // BACK from the tracker: HOME
+    CHECK(fx.shell->current().id == "home");
+}

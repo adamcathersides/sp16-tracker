@@ -132,6 +132,7 @@ struct ShellFixture
             return it == views.end() ? nullptr : it->second;
         };
         shell = std::make_unique<gui::Shell>(std::move(cfg));
+        values.set("tracker.mode", 0, 0.0f); // fork: freesp16's HOME for its own tests (tracker mode makes HOME the tracker)
         homeTracks(shell->state());
         settle();
     }

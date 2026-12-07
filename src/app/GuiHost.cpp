@@ -1,4 +1,5 @@
 #include "app/GuiHost.h"
+#include "app/SettingsValues.h"
 
 #include "app/EngineHost.h"
 #include "app/PowerHost.h"
@@ -108,6 +109,9 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.host = shell_.get();
     surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, context_.settings, context_.platform);
     registerAreas(router_, context_);
+    // Fork, tracker-first: in tracker mode the app starts on the tracker (HOME toggles it with freesp16's HOME).
+    if (context_.settings != nullptr && context_.settings->get("tracker.mode", 0) >= 0.5f)
+        shell_->open("track.tracker");
 }
 
 GuiHost::~GuiHost() = default;
