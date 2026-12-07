@@ -69,7 +69,9 @@ TEST_CASE("tracker player: rows at LPB, note pitch, instrument on any track, OFF
     CHECK(s.events[1].semitones == 7);
     CHECK(s.events[1].velocity == 63); // volume 64 of 128
     CHECK(s.events[2].kind == NoteKind::AllOff);
-    CHECK(s.events[3].locks == nullptr); // no instrument: the track's own sound
+    REQUIRE(s.events[3].locks != nullptr); // no instrument: the track's last one (classic tracker)
+    REQUIRE(s.events[3].locks->get(kInstr, v));
+    CHECK(v == 3.0f);
     CHECK(s.events[3].semitones == 12);
     CHECK(s.events[4].kind == NoteKind::Choke);
     CHECK(tp.rowAt(1.0) == 4);
@@ -138,4 +140,34 @@ TEST_CASE("tracker player: an empty song is silent", "[engine][trkplay]")
     tp.start(0.0);
     CHECK(run(tp, 2.0).events.empty());
     CHECK(tp.rowAt(1.0) == -1);
+}
+
+TEST_CASE("tracker player: an empty INS repeats the track's last instrument, across patterns and the loop", "[engine][trkplay]")
+{
+    model::TrackerSong song;
+    song.patterns.resize(2);
+    song.patterns[0].rows = 4;
+    song.patterns[1].rows = 4;
+    // Track 0: a note with no INS first (before any instrument), then INS 2, then no INS; pattern 1 switches to 7.
+    // Track 1 never names an instrument: its own sound. Track 2: OFF does not change the instrument.
+    song.patterns[0].cells = {cell(0, 0, 60), cell(0, 1, 60, 2), cell(0, 2, 62), cell(1, 0, 60),
+                              cell(2, 0, 60, 4), cell(2, 1, model::trk::kNoteOff), cell(2, 2, 60)};
+    song.patterns[1].cells = {cell(0, 0, 64), cell(0, 1, 64, 7), cell(0, 2, 65)};
+    song.order = {0, 1};
+    const auto img = engine::seq::buildSong(song);
+    auto instrumentAt = [&](int row, int track) {
+        for (const auto& e : img->events)
+            if (e.row == row && e.track == track)
+                return static_cast<int>(e.instrument);
+        return -99;
+    };
+    CHECK(instrumentAt(0, 0) == 7); // before the first: the one track 0 ends the song with (it loops)
+    CHECK(instrumentAt(1, 0) == 2);
+    CHECK(instrumentAt(2, 0) == 2);
+    CHECK(instrumentAt(4, 0) == 2); // pattern 1 row 0: still 2
+    CHECK(instrumentAt(5, 0) == 7);
+    CHECK(instrumentAt(6, 0) == 7);
+    CHECK(instrumentAt(0, 1) == -1); // never named: the track's own sound
+    CHECK(instrumentAt(1, 2) == -1); // OFF: no instrument of its own
+    CHECK(instrumentAt(2, 2) == 4);
 }

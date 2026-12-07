@@ -34,7 +34,8 @@ struct SongEvent
     std::int32_t row = 0; // song row (from the start of the order list)
     std::uint8_t track = 0;
     std::int8_t note = -1;       // MIDI 0–119, −2 OFF, −3 CUT
-    std::int16_t instrument = -1; // 0–127, −1 = none (the track's own sound)
+    std::int16_t instrument = -1; // 0–127, −1 = none (the track's own sound); buildSong fills a note's empty INS with
+                                  // its track's last instrument (classic tracker)
     std::uint8_t velocity = 127;
     std::int8_t delay = 0;        // 1/24 row
     std::uint32_t locks = 0;      // index into SongImage::lockSets (the INSTRUMENT lock), or kNoLocks

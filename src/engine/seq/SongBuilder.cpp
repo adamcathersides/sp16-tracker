@@ -4,6 +4,7 @@
 #include "model/TrackerSong.h"
 
 #include <algorithm>
+#include <array>
 
 namespace engine::seq
 {
@@ -37,6 +38,23 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
     img->totalRows = row;
     std::stable_sort(img->events.begin(), img->events.end(),
                      [](const SongEvent& a, const SongEvent& b) { return a.row < b.row || (a.row == b.row && a.track < b.track); });
+    // Classic tracker (Developer, 2026-12-07): a note with no instrument plays the last instrument of its track. Before the
+    // track's first instrument, the one it ends the song with (the song loops); a track that never names one plays
+    // its own sound.
+    std::array<std::int16_t, core::kTracks> last {};
+    last.fill(-1);
+    for (const auto& e : img->events)
+        if (e.note >= 0 && e.instrument >= 0)
+            last[e.track] = e.instrument;
+    for (auto& e : img->events)
+    {
+        if (e.note < 0)
+            continue; // OFF / CUT
+        if (e.instrument >= 0)
+            last[e.track] = e.instrument;
+        else
+            e.instrument = last[e.track];
+    }
     img->finish();
     return img;
 }
