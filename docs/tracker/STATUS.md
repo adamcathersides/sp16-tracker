@@ -90,4 +90,12 @@
   skipped), app 150 all pass, snapshot 140 (2 expected); lints ok. Desktop 18:28, SP-16 18:29 (glibc/ABI ok).
   Gaps: PHRASE pads play the instrument's sample, not its phrase; HOME's pads (Performer) still play the track's sound.
   Not verified by ear.
-- Next: block ops on the song; M2 instrument pages (region / loop / envelope / slices as offsets).
+- 547b29c8 BLOCK ops on the song: trk.copy / cut / paste / clearBlock edit the song pattern (domain::trk::block /
+  copy / clearBlock / paste: whole tracks incl. every note column, rows 0–255, clipped at the pattern's edges, one undo
+  step); song mode keeps its own clipboard (TrackerPart::songClip). Tests: domain 99, app 151 all pass, snapshot 140
+  (2 expected); lints ok. Desktop 18:5x.
+- Per-note instruments (Developer asked, 2026-12-07): a song cell's INS plays that pool sample on any track (INSTRUMENT
+  lock per note). Limits now: one voice per track (a new note cuts the last), the whole sample (no region / loop /
+  slice per instrument), the track's envelope / pitch / FX, and a note with an empty INS plays the track's own sample
+  (no "last instrument" carry-over as in classic trackers).
+- Next: M2 instrument pages (region / loop / envelope / slices as offsets).
