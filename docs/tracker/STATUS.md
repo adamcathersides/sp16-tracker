@@ -81,3 +81,7 @@
   song pattern (`tracker.pattern`, SHIFT + VIEW knob), up to 256 rows, note / INS / VOL / delay as cell columns, OFF /
   CUT shown; the playhead from the engine (UiFeed.trackerRow); SHIFT + STEP 12 toggles song ↔ step mode; BAR keys =
   quarters of the pattern. Block ops disabled in song mode (gap). Tests: app 9, snapshot 20, domain 14 pass; lints ok.
+- cc2b0576 tracker is the main screen (start on it, HOME toggles tracker ↔ freesp16 HOME, BACK → HOME). Snapshot 140
+  pass (2 expected). Builds 08:02 desktop / 08:03 SP-16.
+- Next: pads audition the current instrument (LiveNote instrument → INSTRUMENT lock in NoteRouter); block ops on the
+  song; M2 instrument pages (region / loop / envelope / slices as offsets).
