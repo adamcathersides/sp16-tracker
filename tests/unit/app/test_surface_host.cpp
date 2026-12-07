@@ -2,6 +2,7 @@
 // shell and its screens. The chords open the real screens (with their breadcrumb parent), the capture masks hand the
 // screens their keys, and the status row follows REC and the MUTE key.
 #include "app/GuiHost.h"
+#include "app/SettingsValues.h"
 #include "app/SurfaceHost.h"
 
 #include "deck/boards/sp16/Controls.h"
@@ -16,10 +17,20 @@ using Kind = hal::ControlEvent::Kind;
 
 namespace
 {
+// Fork, tracker-first: freesp16's own surface in step mode (tracker mode starts on the tracker, HOME goes to it).
+app::AppContext stepMode(app::SettingsValues& settings)
+{
+    settings.set("tracker.mode", 0, 0.0f);
+    app::AppContext c;
+    c.settings = &settings;
+    return c;
+}
+
 struct Rig
 {
     edit::CommandBus bus;
-    app::GuiHost gui {bus, nullptr, ""};
+    app::SettingsValues settings;
+    app::GuiHost gui {bus, nullptr, "", {}, stepMode(settings)};
     double now = 1000.0;
     void ev(Kind k, Control c, int v = 100)
     {

@@ -484,3 +484,57 @@ TEST_CASE("mixer: MUTE MODE is per track — STOP SOUND and STOP STEPS tracks si
     CHECK(m.stepsMuted(1));
     CHECK_FALSE(m.stepsMuted(2));
 }
+
+TEST_CASE("notes.router: a live note with an instrument carries the INSTRUMENT lock (fork, tracker-first)", "[notes]")
+{
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    auto r = makeRig();
+    auto n = live(2, 100, 64, -1); // the tracker's audition: a MIDI-style note on track 3
+    n.instrument = 7;
+    REQUIRE(r->router.pushLive(n));
+    auto p = live(5, 100, 60, 5); // pad 6 in PLAY mode, instrument 9
+    p.instrument = 9;
+    REQUIRE(r->router.pushLive(p));
+    REQUIRE(r->router.pushLive(live(1, 100, 60, 1))); // no instrument: no locks (the track's own sound)
+    r->block();
+    const auto ev = r->router.blockEvents();
+    REQUIRE(ev.size() == 3);
+    float v = -1.0f;
+    REQUIRE(ev[0].locks != nullptr);
+    CHECK(ev[0].locks->get(kInstr, v));
+    CHECK(v == 7.0f);
+    CHECK(ev[0].semitones == 4);
+    REQUIRE(ev[1].locks != nullptr);
+    CHECK(ev[1].locks->get(kInstr, v));
+    CHECK(v == 9.0f);
+    CHECK(ev[2].locks == nullptr);
+
+    // The release ends the press's note (no lock needed); a block of many instrument notes keeps each its own.
+    auto off = n;
+    off.velocity = 0;
+    REQUIRE(r->router.pushLive(off));
+    for (int i = 0; i < 16; ++i)
+    {
+        auto m = live(i, 100, 60, -1);
+        m.channel = static_cast<std::uint8_t>(i);
+        m.instrument = static_cast<std::int16_t>(i + 20);
+        REQUIRE(r->router.pushLive(m));
+    }
+    r->block();
+    const auto ev2 = r->router.blockEvents();
+    REQUIRE(ev2.size() == 17);
+    int ons = 0;
+    for (const auto& e : ev2)
+    {
+        if (e.kind != NoteKind::On)
+        {
+            CHECK(e.locks == nullptr);
+            continue;
+        }
+        REQUIRE(e.locks != nullptr);
+        CHECK(e.locks->get(kInstr, v));
+        CHECK(v == static_cast<float>(e.track + 20));
+        ++ons;
+    }
+    CHECK(ons == 16);
+}

@@ -448,15 +448,18 @@ void registerTracker(UiRouter& r, Shared& sh)
         }
         return domain::trackerSetVelocity(part->sh.bus(), part->at(c.a), c.b, c.c);
     });
-    // trk.audition: a = track, b = MIDI note, c = velocity 1–127 (0 = release): the note heard as a MIDI keyboard
-    // would play it on that track (key 60 = no transpose), so a pad entering a note also sounds it.
+    // trk.audition: a = track, b = MIDI note (bits 0–7) | instrument (bits 8–15, as trk.note: 0 = the track's own
+    // sound), c = velocity 1–127 (0 = release): the note heard as a MIDI keyboard would play it on that track (key 60
+    // = no transpose) with that instrument, so a pad entering a note also sounds it.
     r.addCommand("trk.audition", [part](const gui::UiCommand& c) {
         if (part->sh.ctx.engine == nullptr)
             return false;
         engine::notes::LiveNote n;
         n.pad = -1; // not a pad: the router takes the track as given
         n.track = static_cast<std::uint8_t>(c.a & (core::kTracks - 1));
-        n.key = static_cast<std::uint8_t>(std::clamp(c.b, 0, 127));
+        n.key = static_cast<std::uint8_t>(std::clamp(c.b & 0xFF, 0, 127));
+        const int instrument = instrumentArg(c.b);
+        n.instrument = static_cast<std::int16_t>(instrument >= 0 ? instrument : -1);
         n.velocity = static_cast<std::uint8_t>(std::clamp(c.c, 0, 127));
         n.channel = n.track;
         n.port = kAuditionPort; // apart from the MIDI ports' held notes

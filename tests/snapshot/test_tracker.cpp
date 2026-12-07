@@ -475,6 +475,9 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     press(fx, sp16::Control::Rec); // EDIT
     press(fx, sp16::pad(1), 100);
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (5 + 2) << 8) + " "));
+    // The pad sounds the current instrument too (trk.audition: b = note | (instrument + 2) << 8).
+    const int note = static_cast<int>(fx.values.get("tracker.octave", 0)) * 12 + 12;
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(note | (5 + 2) << 8) + " 100"));
 
     press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: capture
     CHECK(sentStartsWith(fx, "trk.instFromTrack 5 0"));

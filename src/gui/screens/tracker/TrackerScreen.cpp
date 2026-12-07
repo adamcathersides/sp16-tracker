@@ -464,7 +464,7 @@ public:
             const int note = edit_ ? enterNote(octave_ * 12 + 12 + pad, velocity) : clampNote(octave_ * 12 + 12 + pad);
             release(pad); // a press without its release (focus lost): end that note first
             held_[static_cast<std::size_t>(pad)] = {track_, note};
-            host_->command({"trk.audition", track_, note, velocity});
+            host_->command({"trk.audition", track_, note | instrumentBits(), velocity});
             return true;
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Release)

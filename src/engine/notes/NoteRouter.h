@@ -31,6 +31,7 @@
 #include "engine/Block.h"
 #include "engine/notes/NoteEvent.h"
 #include "engine/notes/TrackSettings.h"
+#include "model/Enums.h"
 
 #include <array>
 #include <cstdint>
@@ -50,11 +51,13 @@ namespace engine::notes
 // A live note from the surface (pad ≥ 0) or the MIDI-in stage (pad < 0, track already mapped). velocity 0 = release.
 // timeNs: when the pad was hit (monotonic; 0 = unknown: when the engine takes it). recordFrames: where a recording
 // places it, in frames from the block's start (≤ 0: the frame that was being heard at the hit, Engine::heardOffset;
-// the engine fills it as it takes the note).
+// the engine fills it as it takes the note). instrument (fork, tracker-first): ≥ 0 = the press plays that pool
+// instrument (an INSTRUMENT lock, as a tracker cell would), −1 = the track's own sound; ignored by releases.
 struct LiveNote
 {
     std::int8_t pad = -1;
     std::uint8_t track = 0, velocity = 0, key = 60, channel = 0, port = 0;
+    std::int16_t instrument = -1;
     std::int32_t recordFrames = 0;
     std::int64_t timeNs = 0;
 };
@@ -167,6 +170,7 @@ private:
     };
 
     bool pushLiveNote(NoteEvent e, int pad) noexcept; // TOGGLE latching, then push
+    const LockSet* instrumentLocks(int instrument) noexcept; // fork: a live note's INSTRUMENT lock (null if < 0)
     void releaseLatch(int track, int frame) noexcept;
     bool muted(int track) const noexcept;
 
@@ -198,6 +202,11 @@ private:
     static constexpr int kStepNotes = 64;
     std::array<StepNote, kStepNotes> stepNotes_ {};
     int nextStepNote_ = 0;
+    // Fork (tracker-first): the INSTRUMENT locks of live notes, a ring as long as a block's events, so a lock set
+    // lives until its event has been applied (process runs every block).
+    std::array<LockSet, kMaxEvents> liveLocks_ {};
+    std::array<std::array<float, model::kLockSlotCount>, kMaxEvents> liveLockValues_ {};
+    int nextLiveLock_ = 0;
     std::array<NoteEvent, kMaxEvents> events_, applied_;
     int numEvents_ = 0, numApplied_ = 0;
     std::uint64_t dropped_ = 0;

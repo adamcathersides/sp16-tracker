@@ -107,6 +107,22 @@ bool NoteRouter::pushLiveNote(NoteEvent e, int pad) noexcept
     return push(e);
 }
 
+const LockSet* NoteRouter::instrumentLocks(int instrument) noexcept
+{
+    if (instrument < 0)
+        return nullptr;
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    const auto i = static_cast<std::size_t>(nextLiveLock_);
+    nextLiveLock_ = (nextLiveLock_ + 1) % kMaxEvents;
+    auto& values = liveLockValues_[i];
+    values[static_cast<std::size_t>(kInstr)] = static_cast<float>(instrument);
+    LockSet& s = liveLocks_[i];
+    s.mask = std::uint64_t {1} << kInstr;
+    s.values = values.data();
+    s.change = nullptr;
+    return &s;
+}
+
 bool NoteRouter::pushLive(const LiveNote& t) noexcept
 {
     if (numEvents_ >= kMaxLiveEvents)
@@ -148,7 +164,10 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
         switch (pads_.mode)
         {
             case PadMode::Play:
-            case PadMode::Track: e.track = static_cast<std::uint8_t>(pad); break; // TRACK plays the track it selects
+            case PadMode::Track: // TRACK plays the track it selects
+                e.track = static_cast<std::uint8_t>(pad);
+                e.locks = instrumentLocks(t.instrument);
+                break;
             case PadMode::Mute: return true; // SHIFT + pad in MUTE mode: mute others, no sound (PAD-006)
             case PadMode::Slice: // the pad's slice as a slice-number lock (SlicePadLocks)
                 e.track = pads_.selected;
@@ -165,6 +184,7 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
             case PadMode::Scale:
                 e.track = pads_.selected;
                 semis += scalePadSemitones(settings_[scene_][pads_.selected], pad);
+                e.locks = instrumentLocks(t.instrument);
                 break;
         }
         e.semitones = clampSemis(semis);
@@ -175,7 +195,10 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
     e.track = static_cast<std::uint8_t>(t.track & (kTracks - 1));
     e.semitones = clampSemis(static_cast<int>(t.key) - 60);
     if (t.velocity > 0)
+    {
+        e.locks = instrumentLocks(t.instrument); // fork: the tracker's audition of its current instrument
         return pushLiveNote(e, -1);
+    }
     for (auto& h : heldMidi_) // note off: the note of the same port / channel / key (a TOGGLE note has none)
         if (h.noteId != kNoNote && h.port == t.port && h.channel == t.channel && h.key == t.key)
         {
