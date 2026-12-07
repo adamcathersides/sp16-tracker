@@ -62,6 +62,10 @@ enum class InstrumentField : int
     Transpose, // semitones −48…+48
     Fine,      // cents −100…+100
     Volume,    // 0–127
+    Envelope,  // 0 / 1: its own envelope (M2.2), else the track's
+    Attack,    // 0–127
+    Hold,      // 0–128 (128 = INFINITY)
+    Release,   // 0–128 (128 = INFINITY)
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);

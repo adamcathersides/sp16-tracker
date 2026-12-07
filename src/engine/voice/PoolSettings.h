@@ -1,7 +1,7 @@
 // Fork, tracker-first M2: how a pool instrument's sample plays (model::TrackerInstrument's playback fields, as the
 // engine reads them): its region and loop (frames, clamped against the buffer by the voice, PLY-001), its pitch
-// offset and its gain. A note with the INSTRUMENT lock plays these instead of the track's playback settings; the
-// track's envelope and FX still apply.
+// offset, its volume and (M2.2) its own amp envelope. A note with the INSTRUMENT lock plays these instead of the
+// track's playback settings (and, with `envelope`, instead of the track's envelope); the track's FX still apply.
 #pragma once
 
 #include "engine/voice/PlaybackParams.h"
@@ -12,7 +12,9 @@ struct PoolSettings
 {
     Region region {};          // start, loopStart, length (kWholeSample = to the end), loop, reverse
     float pitchCents = 0.0f;   // transpose × 100 + fine
-    float gain = 1.0f;         // volume / 127
+    int volume = 127;          // the envelope's level (env VELOCITY lock) for its notes; 127 = the track's own
+    bool envelope = false;     // its own ATTACK / HOLD / RELEASE (locks), else the track's envelope
+    int attack = 0, hold = 128, release = 0;
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

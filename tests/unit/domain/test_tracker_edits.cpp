@@ -321,6 +321,16 @@ TEST_CASE("tracker: an instrument's playback settings (M2) — START keeps END, 
     CHECK(in().fine == 100);
     CHECK(in().volume == 64);
     CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::Volume, 64)); // no change
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Envelope, 1));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Attack, 300));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Hold, 100));
+    CHECK(in().hold == 100);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Hold, 300)); // clamped to INFINITY
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Release, 50));
+    CHECK(in().envelope);
+    CHECK(in().attack == 127);
+    CHECK(in().hold == 128);
+    CHECK(in().release == 50);
     REQUIRE(bus.undo()); // the knob edits coalesce: one step back to the bare instrument
     CHECK(in().start == 0);
     CHECK(in().volume == 127);

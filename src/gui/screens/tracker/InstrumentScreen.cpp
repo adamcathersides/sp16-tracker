@@ -4,9 +4,11 @@
 //
 // SELECT turn = instrument; SELECT push = the next step for it: an empty slot takes the selected track's sample
 // (FROM TRACK), an instrument without phrases gets one (NEW PHRASE), else its playing phrase opens (EDIT PHRASE).
-// Rail: FROM TRACK · NEW PHRASE · EDIT PHRASE · REVERSE. Knobs: INSTRUMENT · PHRASE (OFF, 01 …) · START · END · LOOP
-// (OFF, then the loop start) · PITCH (semitones; SHIFT: cents) — tracker-first M2: how the instrument's sample plays
-// (START / END / LOOP: 1/128 of the sample per detent, SHIFT 1/4096; they need the sample loaded).
+// Rail: FROM TRACK · PHRASE (new, else edit) · REVERSE · ENVELOPE (the knobs' second page). Knobs, SAMPLE page:
+// INSTRUMENT · PHRASE (OFF, 01 …) · START · END · LOOP (OFF, then the loop start) · PITCH (semitones; SHIFT: cents) —
+// tracker-first M2: how the instrument's sample plays (START / END / LOOP: 1/128 of the sample per detent, SHIFT
+// 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (TRACK = the track's envelope,
+// ON = its own) · ATTACK · HOLD · RELEASE.
 // Data: the "tracker" view (TrackerView.h: names, states, phrase counts, playing phrases); commands trk.*.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -42,11 +44,14 @@ constexpr std::size_t kTextChars = 40;
 constexpr std::size_t kNumChars = 16; // a knob's / a percentage's text
 constexpr int kInstruments = TrackerView::kInstruments;
 constexpr int kKnobInstrument = 0, kKnobPhrase = 1, kKnobStart = 2, kKnobEnd = 3, kKnobLoop = 4, kKnobPitch = 5;
+constexpr int kKnobVolume = 1, kKnobEnv = 2, kKnobAttack = 3, kKnobHold = 4, kKnobRelease = 5; // ENVELOPE page
 constexpr std::string_view kKnobKeys[kKnobs] = {"ins.instrument", "ins.phrase", "ins.start", "ins.end", "ins.loop", "ins.pitch"};
-constexpr int kRailFromTrack = 0, kRailNewPhrase = 1, kRailEditPhrase = 2, kRailReverse = 3;
+constexpr std::string_view kEnvKeys[kKnobs] = {"ins.instrument", "ins.volume", "ins.env", "ins.attack", "ins.hold", "ins.release"};
+constexpr StripSpec kEnvStrip {"ENVELOPE", {kEnvKeys[0], kEnvKeys[1], kEnvKeys[2], kEnvKeys[3], kEnvKeys[4], kEnvKeys[5]}, 0};
+constexpr int kRailFromTrack = 0, kRailPhrase = 1, kRailReverse = 2, kRailEnvelope = 3;
 // trk.insParam fields (domain::InstrumentField).
 constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
-              kFieldFine = 6;
+              kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11;
 constexpr std::string_view kStates[4] = {"", "loading", "", "missing"};
 
 ColumnSpec makeColumn(std::string_view label, float lo, float hi)
@@ -58,9 +63,12 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
     c.maxValue = hi;
     return c;
 }
-const ColumnSpec kSpecs[kKnobs] = {makeColumn("INSTRUMENT", 0, 127), makeColumn("PHRASE", -1, 15),
-                                   makeColumn("START", 0, 100),       makeColumn("END", 0, 100),
-                                   makeColumn("LOOP", -1, 100),       makeColumn("PITCH", -48, 48)};
+const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 127), makeColumn("PHRASE", -1, 15),
+                                      makeColumn("START", 0, 100), makeColumn("END", 0, 100), makeColumn("LOOP", -1, 100),
+                                      makeColumn("PITCH", -48, 48)},
+                                     {makeColumn("INSTRUMENT", 0, 127), makeColumn("VOLUME", 0, 127),
+                                      makeColumn("ENV", 0, 1), makeColumn("ATTACK", 0, 127), makeColumn("HOLD", 0, 128),
+                                      makeColumn("RELEASE", 0, 128)}};
 
 class InstrumentBody final : public Widget, public StripOwner, public RailOwner
 {
@@ -154,6 +162,20 @@ public:
             y += 26;
             std::snprintf(text, sizeof text, "PITCH %+d st %+d ct   VOLUME %d", pl.transpose, pl.fine, pl.volume);
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
+            y += 26;
+            auto idx = [](char (&out)[kNumChars], int index) -> const char* {
+                if (index >= 128)
+                    std::snprintf(out, sizeof out, "INF");
+                else
+                    std::snprintf(out, sizeof out, "%d", index);
+                return out;
+            };
+            if (pl.envelope)
+                std::snprintf(text, sizeof text, "ENV  ATTACK %s  HOLD %s  RELEASE %s", idx(a, pl.attack), idx(b, pl.hold),
+                              idx(c, pl.release));
+            else
+                std::snprintf(text, sizeof text, "ENV  the track's envelope");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         }
         y += 40;
         dl.text(kInfoX, y, Align::Left, TextStyleId::BodyStrong, p.text1, "PHRASES");
@@ -213,8 +235,16 @@ public:
         switch (index)
         {
         case kRailFromTrack: fromTrack(); return true;
-        case kRailNewPhrase: newPhrase(); return true;
-        case kRailEditPhrase: editPhrase(); return true;
+        case kRailPhrase:
+            if (phrases(cursor_) == 0)
+                newPhrase();
+            else
+                editPhrase();
+            return true;
+        case kRailEnvelope: // the knobs' second page: its own strip (null = the screen's)
+            page_ = page_ == 0 ? 1 : 0;
+            host_->bindStrip(page_ == 1 ? &kEnvStrip : nullptr);
+            return true;
         case kRailReverse:
             if (used(cursor_))
                 host_->command({"trk.insParam", cursor_, kFieldReverse, play(cursor_).reverse ? 0 : 1});
@@ -228,8 +258,8 @@ public:
         switch (index)
         {
         case kRailFromTrack: s.disabled = false; break;
-        case kRailNewPhrase: s.disabled = ! u || phrases(cursor_) >= TrackerView::kPhrasesPerInstrument; break;
-        case kRailEditPhrase: s.disabled = ! u || phrases(cursor_) == 0; break;
+        case kRailPhrase: s.disabled = ! u; break;
+        case kRailEnvelope: s.on = page_ == 1; break;
         case kRailReverse:
             s.disabled = ! u;
             s.on = u && play(cursor_).reverse;
@@ -242,8 +272,12 @@ public:
     const ColumnSpec* stripSpec(std::string_view key) const override
     {
         for (int k = 0; k < kKnobs; ++k)
+        {
             if (key == kKnobKeys[k])
-                return &kSpecs[k];
+                return &kSpecs[0][k];
+            if (key == kEnvKeys[k])
+                return &kSpecs[1][k];
+        }
         return nullptr;
     }
     void stripColumn(int column, ParamColumnModel& c) const override
@@ -252,6 +286,8 @@ public:
         int len = 0;
         if (column == kKnobInstrument)
             len = std::snprintf(text.data(), text.size(), "%02X", static_cast<unsigned>(cursor_));
+        else if (page_ == 1)
+            len = envColumn(column, c, text);
         else if (column == kKnobPhrase)
         {
             c.disabled = ! used(cursor_) || phrases(cursor_) == 0;
@@ -290,6 +326,8 @@ public:
             choose(cursor_ + detents);
             return true;
         }
+        if (page_ == 1)
+            return envTurn(column, detents);
         if (column == kKnobPhrase && used(cursor_) && phrases(cursor_) > 0)
         {
             host_->command({"trk.phraseSelect", cursor_, std::clamp(playing(cursor_) + detents, -1, phrases(cursor_) - 1), 0});
@@ -369,6 +407,39 @@ private:
         host_->open("track.phrase");
     }
     const TrackerView::InstrumentPlay& play(int i) const { return view().instrumentPlay[static_cast<std::size_t>(i)]; }
+    // ENVELOPE page (M2.2): VOLUME · ENV · ATTACK · HOLD · RELEASE (display indices as env.*; 128 = INFINITY).
+    int envColumn(int column, ParamColumnModel& c, std::array<char, kNumChars>& text) const
+    {
+        const auto& pl = play(cursor_);
+        c.disabled = ! used(cursor_);
+        auto index = [&](int v) {
+            return v >= 128 ? std::snprintf(text.data(), text.size(), "INF") : std::snprintf(text.data(), text.size(), "%d", v);
+        };
+        switch (column)
+        {
+            case kKnobVolume: c.value = static_cast<float>(pl.volume); return std::snprintf(text.data(), text.size(), "%d", pl.volume);
+            case kKnobEnv: c.value = pl.envelope ? 1.0f : 0.0f; return std::snprintf(text.data(), text.size(), "%s", pl.envelope ? "ON" : "TRACK");
+            case kKnobAttack: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.attack); return index(pl.attack);
+            case kKnobHold: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.hold); return index(pl.hold);
+            case kKnobRelease: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.release); return index(pl.release);
+            default: return 0;
+        }
+    }
+    bool envTurn(int column, int detents)
+    {
+        if (! used(cursor_))
+            return false;
+        const auto& pl = play(cursor_);
+        switch (column)
+        {
+            case kKnobVolume: host_->command({"trk.insParam", cursor_, kFieldVolume, std::clamp(pl.volume + detents, 0, 127)}); return true;
+            case kKnobEnv: host_->command({"trk.insParam", cursor_, kFieldEnvelope, detents > 0 ? 1 : 0}); return true;
+            case kKnobAttack: host_->command({"trk.insParam", cursor_, kFieldAttack, std::clamp(pl.attack + detents, 0, 127)}); return true;
+            case kKnobHold: host_->command({"trk.insParam", cursor_, kFieldHold, std::clamp(pl.hold + detents, 0, 128)}); return true;
+            case kKnobRelease: host_->command({"trk.insParam", cursor_, kFieldRelease, std::clamp(pl.release + detents, 0, 128)}); return true;
+            default: return false;
+        }
+    }
     static const char* percent(char (&out)[kNumChars], std::int64_t at, std::int64_t frames)
     {
         std::snprintf(out, sizeof out, "%.1f%%", frames > 0 ? 100.0 * static_cast<double>(at) / static_cast<double>(frames) : 0.0);
@@ -383,6 +454,7 @@ private:
 
     ScreenHost* host_;
     int cursor_ = 0;
+    int page_ = 0; // knobs: 0 SAMPLE, 1 ENVELOPE (the ENVELOPE rail key)
     mutable std::array<std::array<char, kNumChars>, kKnobs> text_ {};
 };
 
@@ -392,9 +464,9 @@ std::unique_ptr<Widget> makeInstrumentBody(const ScreenSpec&, const BodyArgs& a)
 }
 
 constexpr RailItemSpec kInstrumentRail[] = {{RailItemSpec::Kind::Button, "FROM TRACK"},
-                                            {RailItemSpec::Kind::Button, "NEW PHRASE"},
-                                            {RailItemSpec::Kind::Button, "EDIT PHRASE"},
-                                            {RailItemSpec::Kind::Toggle, "REVERSE"}};
+                                            {RailItemSpec::Kind::Button, "PHRASE"},
+                                            {RailItemSpec::Kind::Toggle, "REVERSE"},
+                                            {RailItemSpec::Kind::Toggle, "ENVELOPE"}};
 } // namespace
 
 void registerInstrument(ScreenRegistry& screens, BodyRegistry& bodies)

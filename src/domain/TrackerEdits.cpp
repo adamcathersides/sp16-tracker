@@ -384,6 +384,10 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::Transpose: in.transpose = static_cast<int>(std::clamp<std::int64_t>(value, -48, 48)); break;
         case InstrumentField::Fine: in.fine = static_cast<int>(std::clamp<std::int64_t>(value, -100, 100)); break;
         case InstrumentField::Volume: in.volume = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
+        case InstrumentField::Envelope: in.envelope = value != 0; break;
+        case InstrumentField::Attack: in.attack = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
+        case InstrumentField::Hold: in.hold = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
+        case InstrumentField::Release: in.release = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }

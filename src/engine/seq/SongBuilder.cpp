@@ -69,7 +69,11 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i) noexcept
     s.region.loop = i.loop;
     s.region.reverse = i.reverse;
     s.pitchCents = static_cast<float>(std::clamp(i.transpose, -48, 48) * 100 + std::clamp(i.fine, -100, 100));
-    s.gain = static_cast<float>(std::clamp(i.volume, 0, 127)) / 127.0f;
+    s.volume = std::clamp(i.volume, 0, 127);
+    s.envelope = i.envelope;
+    s.attack = std::clamp(i.attack, 0, 127);
+    s.hold = std::clamp(i.hold, 0, 128);
+    s.release = std::clamp(i.release, 0, 128);
     return s;
 }
 } // namespace engine::seq

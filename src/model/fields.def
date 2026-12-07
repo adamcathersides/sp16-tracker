@@ -374,6 +374,10 @@ APP_FIELD(TrackerInstrument, reverse,   9, "")
 APP_FIELD(TrackerInstrument, transpose, 10, "")
 APP_FIELD(TrackerInstrument, fine,      11, "")
 APP_FIELD(TrackerInstrument, volume,    12, "")
+APP_FIELD(TrackerInstrument, envelope,  13, "") // M2.2
+APP_FIELD(TrackerInstrument, attack,    14, "")
+APP_FIELD(TrackerInstrument, hold,      15, "")
+APP_FIELD(TrackerInstrument, release,   16, "")
 APP_MODEL_END(TrackerInstrument)
 
 APP_MODEL_STRUCT(ProjectOrigin)

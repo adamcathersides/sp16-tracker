@@ -24,6 +24,7 @@
 #include "engine/voice/PoolSettings.h"
 #include "engine/voice/SliceMap.h"
 #include "engine/voice/TrackVoice.h"
+#include "model/Enums.h"
 
 #include <array>
 #include <cstdint>
@@ -97,6 +98,10 @@ private:
 
     const voice::SampleBuffer* const* pool_ = nullptr; // fork: the engine's instrument pool
     const voice::PoolSettings* poolSettings_ = nullptr; // fork (tracker-first M2): parallel to pool_
+    // M2.2: a pool note's envelope locks (its own + the instrument's level / envelope); the bank copies them at trigger.
+    const notes::LockSet* instrumentEnvelope(const voice::PoolSettings&, const notes::LockSet* in) noexcept;
+    notes::LockSet envLocks_ {};
+    std::array<float, model::kLockSlotCount> envValues_ {};
     int poolSize_ = 0;
     mod::AmpEnvelopeBank* bank_ = nullptr;
     int lane_ = 0;

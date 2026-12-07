@@ -541,17 +541,20 @@ TEST_CASE("notes.router: a live note with an instrument carries the INSTRUMENT l
 
 TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings (fork, tracker-first M2)", "[notes][tracker]")
 {
-    // One ramp buffer as instruments 3–6: 3 plain, 4 from frame 10000, 5 an octave up, 6 at half volume.
+    // One ramp buffer as instruments 3–7: 3 plain, 4 from frame 10000, 5 an octave up, 6 at half volume, 7 with its
+    // own slow attack (M2.2).
     TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
     std::array<const engine::voice::SampleBuffer*, 8> pool {};
     std::array<engine::voice::PoolSettings, 8> settings {};
-    for (int i = 3; i <= 6; ++i)
+    for (int i = 3; i <= 7; ++i)
         pool[static_cast<std::size_t>(i)] = buf.get();
     settings[4].region.start = 10000;
     settings[5].pitchCents = 1200.0f;
-    settings[6].gain = 0.5f;
+    settings[6].volume = 64;
+    settings[7].envelope = true;
+    settings[7].attack = 100; // a long attack: still rising at frame 200
     auto r = makeRig();
-    for (int t = 0; t < 4; ++t)
+    for (int t = 0; t < 5; ++t)
     {
         r->src(t).setPool(pool.data(), settings.data(), 8);
         auto n = live(t, 127, 60, -1);
@@ -561,10 +564,13 @@ TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings
     }
     r->blocks(5);
     const int f = 200;
-    const float plain = at(*r, 0, 0, f), late = at(*r, 1, 0, f), up = at(*r, 2, 0, f), soft = at(*r, 3, 0, f);
+    const float plain = at(*r, 0, 0, f), late = at(*r, 1, 0, f), up = at(*r, 2, 0, f), soft = at(*r, 3, 0, f),
+                slow = at(*r, 4, 0, f);
     REQUIRE(plain > 0.0f);
     CHECK(late > 40.0f * plain);                       // ≈ (10000 + 200) / 200
     CHECK(up == Catch::Approx(2.0f * plain).epsilon(0.05)); // twice the speed: twice as far along the ramp
     CHECK(soft > 0.0f);
     CHECK(soft < 0.9f * plain);
+    CHECK(slow > 0.0f);
+    CHECK(slow < 0.5f * plain); // its own attack, not the track's instant one
 }

@@ -139,7 +139,10 @@ struct TrackerInstrument
     bool loop = false, reverse = false;
     int transpose = 0; // semitones, −48…+48
     int fine = 0;      // cents, −100…+100
-    int volume = 127;  // 0–127 (127 = unity)
+    int volume = 127;  // 0–127 (127 = unity): the envelope's level for its notes
+    // M2.2: its own amp envelope (display indices as AmpEnvelope / env.*); off = the track's envelope.
+    bool envelope = false;
+    int attack = 0, hold = 128, release = 0; // 0–127, 0–128, 0–128 (128 = INFINITY)
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

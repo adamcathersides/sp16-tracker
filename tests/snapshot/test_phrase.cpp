@@ -3,10 +3,13 @@
 #include "snapshot/Screens.h"
 
 #include "deck/boards/sp16/Controls.h"
+#include "gui/core/Layout.h"
+#include "gui/core/Touch.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -249,5 +252,56 @@ TEST_CASE("snapshot.instrument: START / END / LOOP / PITCH knobs edit how the sa
     t = texts(fx.settle());
     CHECK(has(t, "PLAY  25.0% - 100.0%   LOOP 50.0%   REVERSE"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-play.ppm");
+    pl = {};
+}
+
+TEST_CASE("snapshot.instrument: the ENVELOPE page — VOLUME, ENV, ATTACK / HOLD / RELEASE (tracker-first M2.2)",
+          "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = const_cast<gui::screens::TrackerView&>(instrumentsView());
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "ENV  the track's envelope"));
+    CHECK(has(t, "START")); // the SAMPLE page's knobs
+    { // tap ENVELOPE (rail 4)
+        const auto r = gui::layout::railItem(3);
+        const auto lx = static_cast<std::int16_t>(std::lround((r.x + r.w / 2) / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround((r.y + r.h / 2) / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+    }
+    t = texts(fx.settle());
+    CHECK(has(t, "VOLUME"));
+    CHECK(has(t, "TRACK"));
+    CHECK(has(t, "ATTACK"));
+    auto turn = [&](hal::Control knob, int detents) {
+        hal::ControlEvent e;
+        e.kind = hal::ControlEvent::Kind::Turn;
+        e.control = knob;
+        e.value = static_cast<std::int16_t>(detents);
+        fx.shell->dispatch(e, fx.now);
+    };
+    turn(sp16::Control::Knob2, -27);
+    CHECK(sent(fx, "trk.insParam 0 7 100")); // VOLUME
+    turn(sp16::Control::Knob3, 1);
+    CHECK(sent(fx, "trk.insParam 0 8 1")); // ENV on
+    turn(sp16::Control::Knob4, 20);
+    CHECK(sent(fx, "trk.insParam 0 9 20")); // ATTACK
+    turn(sp16::Control::Knob6, 30);
+    CHECK(sent(fx, "trk.insParam 0 11 30")); // RELEASE
+
+    auto& pl = v.instrumentPlay[0];
+    pl.envelope = true;
+    pl.attack = 20;
+    pl.release = 30;
+    t = texts(fx.settle());
+    CHECK(has(t, "ENV  ATTACK 20  HOLD INF  RELEASE 30"));
+    CHECK(has(t, "INF"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-env.ppm");
     pl = {};
 }

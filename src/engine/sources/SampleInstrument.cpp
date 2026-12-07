@@ -3,6 +3,7 @@
 #include "dsp/BlockOps.h"
 #include "model/Enums.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace engine::sources
@@ -90,6 +91,35 @@ voice::PlaybackParams SampleInstrument::withNoteSlice(voice::PlaybackParams p) c
     return p;
 }
 
+const notes::LockSet* SampleInstrument::instrumentEnvelope(const voice::PoolSettings& ps, const notes::LockSet* in) noexcept
+{
+    if (ps.volume >= 127 && ! ps.envelope)
+        return in;
+    // The note's own locks first (a step's lock wins), then the instrument's level and envelope where it has none.
+    envLocks_ = in != nullptr ? *in : notes::LockSet {};
+    if (in != nullptr && in->values != nullptr)
+        std::copy(in->values, in->values + model::kLockSlotCount, envValues_.begin());
+    else
+        envValues_.fill(0.0f);
+    auto set = [&](model::LockSlot slot, int value) {
+        const int s = static_cast<int>(slot);
+        if (((envLocks_.mask >> s) & 1u) != 0)
+            return;
+        envLocks_.mask |= std::uint64_t {1} << s;
+        envValues_[static_cast<std::size_t>(s)] = static_cast<float>(value);
+    };
+    if (ps.volume < 127)
+        set(model::LockSlot::Velocity, ps.volume);
+    if (ps.envelope)
+    {
+        set(model::LockSlot::Attack, ps.attack);
+        set(model::LockSlot::Hold, ps.hold);
+        set(model::LockSlot::Release, ps.release);
+    }
+    envLocks_.values = envValues_.data();
+    return &envLocks_;
+}
+
 void SampleInstrument::push(const notes::NoteEvent& e) noexcept
 {
     if (bank_ == nullptr)
@@ -124,8 +154,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
                 if (ps != nullptr)
                 {
                     params.pitchCents += ps->pitchCents;
-                    const float v = static_cast<float>(e.velocity) * ps->gain;
-                    hit.velocity = static_cast<std::uint8_t>(v <= 0.0f ? 0 : (v >= 127.0f ? 127 : v + 0.5f));
+                    hit.locks = instrumentEnvelope(*ps, e.locks); // M2.2: its volume and envelope as envelope locks
                 }
             }
             else if (! applySlice(params, slice))
