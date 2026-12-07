@@ -16,6 +16,7 @@ struct PoolSettings
     bool envelope = false;     // its own ATTACK / HOLD / RELEASE (locks), else the track's envelope
     int attack = 0, hold = 128, release = 0;
     int slices = 0;            // M2.3: 0 = off, else equal slices of the region; note semitone n (C-4 = 0) plays slice n
+    int outputTrack = 0;       // M3: a PLUGIN instrument's OUTPUT TRACK (0–15): its audio plays through that track
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

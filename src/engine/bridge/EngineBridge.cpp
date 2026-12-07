@@ -63,6 +63,11 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
             drop(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
             drop(instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
         }
+    for (int i = 0; i < Engine::kPoolInstruments; ++i) // fork, tracker-first M3
+    {
+        engine_.setPoolPlugin(i, nullptr);
+        drop(poolPlugins_[static_cast<std::size_t>(i)]);
+    }
     engine_.clearFxPlugins();
     for (auto& scene : fxPlugins_)
         for (auto& h : scene)
@@ -75,6 +80,8 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     drop(arrangement_);
     retired_.collect(UINT64_MAX, 0);
 }
+
+static_assert(Engine::kPoolInstruments == 128); // poolPlugins_ (EngineBridge.h)
 
 bool EngineBridge::post(const EngineMsg& m) noexcept
 {
@@ -383,6 +390,19 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             if (m.object != nullptr && i >= 0 && i < Engine::kPoolInstruments)
                 e.setPoolSettings(i, *static_cast<const voice::PoolSettings*>(m.object));
             retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+            return true;
+        }
+        case InstallKind::PoolPlugin: // fork, tracker-first M3: a pool instrument's hosted plug-in
+        {
+            if (i < 0 || i >= Engine::kPoolInstruments)
+            {
+                retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+                return true;
+            }
+            if (! swapHeld(poolPlugins_[static_cast<std::size_t>(i)], m))
+                return false;
+            e.setPoolPlugin(i, const_cast<sources::InstrumentSource*>( // lint-ok: the output track renders it
+                                   static_cast<const sources::InstrumentSource*>(m.object)));
             return true;
         }
         case InstallKind::Preview:

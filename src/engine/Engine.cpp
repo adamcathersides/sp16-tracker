@@ -206,8 +206,18 @@ void Engine::setPoolSample(int index, const voice::SampleBuffer* buffer) noexcep
 
 void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
 {
+    if (index < 0 || index >= kPoolInstruments)
+        return;
+    poolSettings_[static_cast<std::size_t>(index)] = s;
+    sources_.setPoolOutput(index, s.outputTrack);
+}
+
+static_assert(sources::SourceBank::kPoolPlugins == Engine::kPoolInstruments);
+
+void Engine::setPoolPlugin(int index, sources::InstrumentSource* inst) noexcept
+{
     if (index >= 0 && index < kPoolInstruments)
-        poolSettings_[static_cast<std::size_t>(index)] = s;
+        sources_.setPoolPlugin(index, inst);
 }
 
 namespace

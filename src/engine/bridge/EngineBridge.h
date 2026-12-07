@@ -139,6 +139,7 @@ private:
     std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};
+    std::array<Held, 128> poolPlugins_ {}; // fork, tracker-first M3: Engine::kPoolInstruments (asserted in the .cpp)
     std::array<std::array<Held, fxbank::kFxSlots>, core::kScenes> fxPlugins_{};
     Held hub_ {}, chain_ {}, arrangement_ {};
 

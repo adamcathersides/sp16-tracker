@@ -161,6 +161,7 @@ enum class InstallKind : std::uint8_t
     Phrase,      // fork (tracker): seq::PhraseImage of (index = instrument), null = its phrases off
     Song,        // fork (tracker-first): seq::SongImage, null = the step sequencer (tracker mode off)
     PoolSettings, // fork (tracker-first M2): voice::PoolSettings of (index = pool instrument), copied then retired
+    PoolPlugin,   // fork (tracker-first M3): sources::InstrumentSource of (index = pool instrument), null = none
 };
 
 struct InstallMsg

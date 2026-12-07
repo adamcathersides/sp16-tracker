@@ -1,5 +1,7 @@
 #include "engine/sources/SourceBank.h"
 
+#include "model/Enums.h"
+
 namespace engine::sources
 {
 SourceBank::SourceBank() noexcept = default;
@@ -18,9 +20,141 @@ void SourceBank::prepare(double sampleRate, int maxBlock)
     }
 }
 
+void SourceBank::setPoolPlugin(int slot, InstrumentSource* inst) noexcept
+{
+    if (slot < 0 || slot >= kPoolPlugins)
+        return;
+    auto& cur = poolPlugins_[static_cast<std::size_t>(slot)];
+    if (cur == inst)
+        return;
+    cur = inst;
+    for (auto& h : poolHeld_) // its notes are gone with it
+        if (h.slot == slot)
+            h = {};
+    for (auto& live : poolLive_)
+        for (auto& n : live)
+            if (n.slot == slot)
+                n = {};
+}
+
+void SourceBank::setPoolOutput(int slot, int track) noexcept
+{
+    if (slot >= 0 && slot < kPoolPlugins)
+        poolOut_[static_cast<std::size_t>(slot)] = static_cast<std::int8_t>(track >= 0 && track < kTracks ? track : -1);
+}
+
+void SourceBank::endPoolNote(int track, int frame, notes::NoteKind kind) noexcept
+{
+    auto& h = poolHeld_[idx(track)];
+    if (h.slot < 0)
+        return;
+    if (auto* p = poolPlugin(h.slot); p != nullptr)
+    {
+        notes::NoteEvent off;
+        off.track = static_cast<std::uint8_t>(track);
+        off.kind = kind;
+        off.frame = static_cast<std::uint8_t>(frame);
+        off.noteId = h.noteId;
+        off.semitones = h.semitones;
+        off.source = notes::NoteSource::Sequencer;
+        p->push(off);
+    }
+    h = {};
+}
+
+bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
+{
+    using notes::NoteKind;
+    const int t = e.track & (kTracks - 1);
+    const bool sequenced = e.noteId == notes::kNoNote; // the tracker's notes: one channel per track
+    switch (e.kind)
+    {
+    case NoteKind::On:
+    case NoteKind::Half:
+    {
+        int slot = -1;
+        float v = 0.0f;
+        constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+        if (e.locks != nullptr && e.locks->values != nullptr && e.locks->get(kInstr, v))
+            slot = static_cast<int>(v);
+        InstrumentSource* p = poolPlugin(slot);
+        if (sequenced && e.kind == NoteKind::On)
+            endPoolNote(t, e.frame, NoteKind::Off); // the track's last plug-in note ends (a sample note too)
+        if (p == nullptr)
+            return false;
+        notes::NoteEvent n = e;
+        if (sequenced)
+        {
+            if (e.kind == NoteKind::On)
+            {
+                notes::NoteEvent stop; // the track's sample voice ends: the plug-in has the channel now
+                stop.track = static_cast<std::uint8_t>(t);
+                stop.kind = NoteKind::Choke;
+                stop.frame = e.frame;
+                sample_[idx(t)].push(stop);
+            }
+            n.noteId = nextPoolNoteId_++;
+            if (nextPoolNoteId_ <= 0x40000000)
+                nextPoolNoteId_ = 0x40000000;
+            poolHeld_[idx(t)] = {static_cast<std::int16_t>(slot), n.noteId, n.semitones};
+        }
+        else
+        {
+            auto& live = poolLive_[idx(t)];
+            auto* free = &live[0];
+            for (auto& l : live)
+                if (l.slot < 0)
+                {
+                    free = &l;
+                    break;
+                }
+            *free = {static_cast<std::int16_t>(slot), n.noteId, n.semitones};
+        }
+        p->push(n);
+        return true;
+    }
+    case NoteKind::Off:
+        if (! sequenced)
+            for (auto& l : poolLive_[idx(t)])
+                if (l.slot >= 0 && l.noteId == e.noteId)
+                {
+                    if (auto* p = poolPlugin(l.slot); p != nullptr)
+                    {
+                        notes::NoteEvent off = e;
+                        off.semitones = l.semitones;
+                        p->push(off);
+                    }
+                    l = {};
+                    return true;
+                }
+        return false;
+    case NoteKind::Choke:
+    case NoteKind::AllOff:
+        endPoolNote(t, e.frame, e.kind == NoteKind::Choke ? NoteKind::Choke : NoteKind::Off);
+        for (auto& l : poolLive_[idx(t)])
+            if (l.slot >= 0)
+            {
+                if (auto* p = poolPlugin(l.slot); p != nullptr)
+                {
+                    notes::NoteEvent off = e;
+                    off.kind = e.kind == NoteKind::Choke ? NoteKind::Choke : NoteKind::Off;
+                    off.noteId = l.noteId;
+                    off.semitones = l.semitones;
+                    p->push(off);
+                }
+                l = {};
+            }
+        return false; // the track's own source ends its notes too
+    default:
+        return false;
+    }
+}
+
 void SourceBank::push(const notes::NoteEvent& e) noexcept
 {
     const int t = e.track;
+    if (routePool(e))
+        return;
     switch (types_[idx(t)])
     {
         case notes::TrackType::Sample: sample_[idx(t)].push(e); return;
@@ -101,6 +235,10 @@ bool SourceBank::sounding(int track) const noexcept
         return true;
     if (instruments_[t] != nullptr && instruments_[t]->sounding())
         return true;
+    for (int s = 0; s < kPoolPlugins; ++s) // fork: a pool plug-in playing on this track
+        if (poolOut_[static_cast<std::size_t>(s)] == static_cast<int>(t) && poolPlugins_[static_cast<std::size_t>(s)] != nullptr &&
+            poolPlugins_[static_cast<std::size_t>(s)]->sounding())
+            return true;
     return fadingInstruments(track) > 0;
 }
 
@@ -143,6 +281,11 @@ bool SourceBank::render(int track, const float* const* in, int numIn, float* l, 
         if (! f->sounding())
             f = nullptr;
     }
+    // Fork, tracker-first M3: the pool's plug-ins whose OUTPUT TRACK this is (rendered every block, as a PLUGIN
+    // track's instrument: a plug-in may need its blocks to answer edits, and its tails ring).
+    for (int s = 0; s < kPoolPlugins; ++s)
+        if (auto* p = poolPlugins_[static_cast<std::size_t>(s)]; p != nullptr && poolOut_[static_cast<std::size_t>(s)] == static_cast<int>(t))
+            wrote = renderInstrument(*p, ctx, l, r, wrote) || wrote;
     return wrote;
 }
 } // namespace engine::sources

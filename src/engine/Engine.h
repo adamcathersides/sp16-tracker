@@ -240,6 +240,8 @@ public:
     static constexpr int kPoolInstruments = 128;
     void setPoolSample(int index, const voice::SampleBuffer* buffer) noexcept; // adopts the reference
     void setPoolSettings(int index, const voice::PoolSettings& s) noexcept;   // fork, tracker-first M2
+    // Fork, tracker-first M3: a pool instrument's hosted plug-in (null = none), heard on its settings' OUTPUT TRACK.
+    void setPoolPlugin(int index, sources::InstrumentSource* inst) noexcept;
     const voice::PoolSettings& poolSettings(int index) const noexcept
     {
         return poolSettings_[static_cast<std::size_t>(index & (kPoolInstruments - 1))];

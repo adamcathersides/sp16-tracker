@@ -286,3 +286,94 @@ TEST_CASE("instrument: a fade pushed out by newer ones is told it is dropped", "
         rig.block();
     CHECK(inst[0]->renders == renders);
 }
+
+// Fork, tracker-first M3 (DESIGN-v2 §2): the instrument pool's PLUGIN instruments. Installed per pool slot through the
+// bridge; a note on any track whose INSTRUMENT lock names the slot plays it; its audio is heard on its OUTPUT TRACK;
+// each track stays one channel for the tracker's notes (a new one releases the last); live notes keep their own Off.
+TEST_CASE("instrument: a pool PLUGIN instrument takes notes from any track and plays on its OUTPUT TRACK",
+          "[engine][plugin][trk]")
+{
+    using engine::notes::NoteEvent;
+    using engine::notes::NoteKind;
+    Rig rig;
+    int destroyed = 0;
+    auto* inst = new MockInstrument(0.25f, &destroyed);
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, inst, &destroyMock));
+    auto settings = std::make_unique<engine::voice::PoolSettings>();
+    settings->outputTrack = 7;
+    REQUIRE(rig.bridge->install(InstallKind::PoolSettings, 0, 5, std::move(settings)));
+    rig.block();
+    auto& bank = rig.e->sources();
+    REQUIRE(bank.poolPlugin(5) == inst);
+
+    std::array<float, model::kLockSlotCount> values {};
+    values[static_cast<std::size_t>(model::LockSlot::Instrument)] = 5.0f;
+    engine::notes::LockSet locks;
+    locks.mask = std::uint64_t {1} << static_cast<int>(model::LockSlot::Instrument);
+    locks.values = values.data();
+    auto on = [&](int track, int semis, std::int32_t id = engine::notes::kNoNote) {
+        NoteEvent n;
+        n.track = static_cast<std::uint8_t>(track);
+        n.kind = NoteKind::On;
+        n.velocity = 100;
+        n.semitones = static_cast<std::int8_t>(semis);
+        n.noteId = id;
+        n.source = id == engine::notes::kNoNote ? engine::notes::NoteSource::Sequencer : engine::notes::NoteSource::Pad;
+        n.locks = &locks;
+        bank.push(n);
+    };
+
+    // A tracker note on track 3 (a SAMPLE track) plays the plug-in; it is heard on track 8 (index 7), not track 4.
+    on(3, 4);
+    CHECK(inst->ons == 1);
+    CHECK(inst->held);
+    const std::int32_t first = inst->noteId;
+    CHECK(first != engine::notes::kNoNote);
+    std::array<float, engine::kBlockFrames> l {}, r {};
+    CHECK(bank.render(7, nullptr, 0, l.data(), r.data()));
+    CHECK(l[0] == Catch::Approx(0.25f));
+    CHECK(bank.sounding(7));
+    CHECK_FALSE(bank.render(3, nullptr, 0, l.data(), r.data()));
+
+    // The next tracker note on track 3 releases the one before (one channel per track), then plays.
+    on(3, 7);
+    CHECK(inst->offs == 1);
+    CHECK(inst->ons == 2);
+    CHECK(inst->noteId != first);
+    // OFF on the track ends it.
+    NoteEvent off;
+    off.track = 3;
+    off.kind = NoteKind::AllOff;
+    bank.push(off);
+    CHECK(inst->offs == 2);
+    CHECK_FALSE(inst->held);
+
+    // A live pad note (paired by noteId) on another track: its own Off reaches the plug-in.
+    on(10, 0, 42);
+    CHECK(inst->noteId == 42);
+    NoteEvent padOff;
+    padOff.track = 10;
+    padOff.kind = NoteKind::Off;
+    padOff.noteId = 42;
+    bank.push(padOff);
+    CHECK(inst->offs == 3);
+
+    // A note without the lock (or naming a slot with no plug-in) does not reach it.
+    NoteEvent plain;
+    plain.track = 3;
+    plain.kind = NoteKind::On;
+    plain.velocity = 100;
+    bank.push(plain);
+    values[static_cast<std::size_t>(model::LockSlot::Instrument)] = 6.0f;
+    on(3, 0);
+    CHECK(inst->ons == 3);
+
+    // Removed through the bridge: the engine lets go, collect frees it.
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, nullptr, nullptr));
+    rig.block();
+    CHECK(bank.poolPlugin(5) == nullptr);
+    rig.block();
+    rig.block();
+    rig.bridge->collect();
+    CHECK(destroyed == 1);
+}
