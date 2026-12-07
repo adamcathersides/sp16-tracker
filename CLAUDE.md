@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-07 20:0x, after `35a21493` (M2.3); SP-16 + desktop deliverables built 19:58 from it.
+Last updated: 2026-12-07 20:5x, after `2d55b1f6` (STEP / BAR pick the instrument); desktop deliverable 20:50.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-07 20:0x, after `35a21493` (M2.3); SP-16 + desktop deliver
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `35a21493` (M2.3 slices; M2 done). Working tree clean after the docs commit that follows it. 
+- Branch `tracker-first` (active): last code commit `2d55b1f6` (STEP / BAR pick the instrument). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -54,7 +54,17 @@ Last updated: 2026-12-07 20:0x, after `35a21493` (M2.3); SP-16 + desktop deliver
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-- Waiting on Developer: (a) does pad audition of the current instrument sound/behave as expected (TRACKER, EDIT on/off)? (b) should HOME's pads (`domain/Performer`) also play the current instrument in tracker mode?
+Developer 2026-12-07: keep the Renoise pool (any instrument on any track, each track its own FX chain) but make instruments
+much clearer and easier to reach; slots hold samples OR CLAP plugins; plugin audio = OUTPUT TRACK per plugin instrument
+(DESIGN-v2 §2). Done: STEP/BAR slot selection + lamps + decimal 01–64 (`2d55b1f6`). Agreed order:
+1. Always-visible line on TRACKER: `INS 03 · SMP · name` (kind + name of the current instrument; "empty" hint).
+2. BROWSE loads into the selected slot (replaces SHIFT+STEP 14 capture; confirm before replacing a full slot).
+3. Pressing the selected STEP key again opens its page (INSTRUMENT for samples); BACK returns.
+4. M3: CLAP plugin instruments in the pool (instrument kind Plugin: CLAP id + state, OUTPUT TRACK; BROWSE's plugin
+   list loads one; selected-STEP-again opens its parameters; lamps blue for plugins). Read how PLUGIN tracks host CLAP
+   (`sources::InstrumentSource`, InstallKind::Instrument) first. Then MIDI instruments.
+5. Later, after Developer tries 1–3: a 4×4 SAMPLES/INSTRUMENTS overview page.
+- Open (ask Developer): where live pattern queueing goes now the STEP keys pick instruments (M4); what SHIFT + STEP 1–11 do;
+  should HOME's pads (`domain/Performer`) play the current instrument in tracker mode; build + try the SP-16 binary
+  (lamps untested on the unit).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase.
-- Waiting on Developer (new): confirm the slice-mode note mapping (C-4 = slice 1, untransposed; outside = silent) and the INSTRUMENT page layout (KNOBS rail cycles SAMPLE/ENVELOPE/SLICES).
-1. M3 plugin + MIDI instruments (DESIGN-v2 §4, §7) — check in with Developer before starting (bigger milestone; the questions above first): an instrument kind Plugin (CLAP id + state) / MIDI (port, channel, program); notes from any track reach it. Start by reading how PLUGIN tracks host CLAP (`sources::InstrumentSource`, InstallKind::Instrument) and the MIDI track sink.

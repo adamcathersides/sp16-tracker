@@ -129,3 +129,12 @@
   snapshot 143 (2 expected), codec; lints ok. Desktop + SP-16 19:58 (glibc/ABI ok).
   Gaps: equal slices only (no moved points / transient detection / waveform); no slice-by-command (Sxx, M5).
 - M2 done apart from the gaps above. Next: M3 plugin + MIDI instruments (DESIGN-v2 §4, §7).
+- 2026-12-07 evening: the one-sample-per-track experiment (drop INS / INSTRUMENT / PHRASE) was dropped before it
+  built; it is kept in `git stash` ("WIP one-sample-per-track …"). Developer: back to the Renoise pool, made clearer and
+  quicker to reach; slots hold samples or CLAP plugins; plugin audio goes through an OUTPUT TRACK (DESIGN-v2 §2).
+- 2d55b1f6 STEP / BAR pick the instrument: STEP 1–16 = slot of the page, BAR 1–4 = page (64 slots, setting
+  tracker.slotPage); lamps (UiState.screenStep* → ShellPort::screenSlots → LampModel slotLamps): selected white,
+  holding amber dim, page BAR lit. Cursor track now via TRK knob / SHIFT + SELECT. Instruments shown 01–64 decimal
+  (TRACKER, INSTRUMENT, PHRASE; selection capped at 64). Tests: app, engine, domain 100, surface 33 all pass, snapshot
+  144 (2 expected); lints ok. Desktop 20:50. SP-16 not rebuilt. Not tried on hardware (lamps untested on the unit).
+  Gaps: SHIFT + STEP 1–11 now unused; live pattern queueing (old §6) has no keys yet.
