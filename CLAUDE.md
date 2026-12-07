@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-07, after `29e82972` (M2.1).
+Last updated: 2026-12-07, after `ba2f42c0` (M2.2).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,17 +12,18 @@ Last updated: 2026-12-07, after `29e82972` (M2.1).
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `29e82972` (M2.1 instrument playback settings + INSTRUMENT page knobs). Working tree clean after the docs commit that follows it. 
+- Branch `tracker-first` (active): last code commit `ba2f42c0` (M2.2 instrument envelope + volume). Working tree clean after the docs commit that follows it. 
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
   - M1.4 PATTERN screen edits song (256 rows, cell INS/VOL/delay, OFF/CUT, engine playhead via `UiFeed.trackerRow`; SHIFT+VIEW knob = pattern; SHIFT+STEP 12 = song/step toggle).
   - App starts on tracker; HOME toggles tracker ↔ freesp16 HOME; BACK → HOME.
   - M2.1 instrument playback: `TrackerInstrument` start/loopStart/length/loop/reverse/transpose/fine/volume → `engine::seq::poolSettings` → `voice::PoolSettings` (InstallKind::PoolSettings, sent by `app/SampleHost::syncInstruments`) → `SampleInstrument::push`. UI `gui/screens/tracker/InstrumentScreen.cpp` (knobs START/END/LOOP/PITCH, rail REVERSE), command `trk.insParam`.
+  - M2.2 instrument envelope/volume: `SampleInstrument::instrumentEnvelope` adds env VELOCITY/ATTACK/HOLD/RELEASE locks per pool note; INSTRUMENT rail ENVELOPE → `host_->bindStrip(&kEnvStrip)` second knob page.
   - Classic tracker instruments: empty INS → track's last instrument, resolved in `engine/seq/SongBuilder.cpp`.
   - Song BLOCK ops: `domain::trk::{block,copy,clearBlock,paste}` (`domain/TrackerSong.h`), app `songClip`.
   - Pads play the current instrument: `LiveNote.instrument` → INSTRUMENT lock in `NoteRouter::pushLive` (ring `liveLocks_`); `trk.audition` b = note | (instrument+2)<<8 (TRACKER, PHRASE screens).
-- Verified by tests only (not by ear, not on hardware): engine 417 (2 skipped), domain 100, app 152 all pass, snapshot 141 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
+- Verified by tests only (not by ear, not on hardware): engine 417 (2 skipped), domain 100, app 152 all pass, snapshot 142 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
 
 ## Decisions
 - Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; replace the step-sequencer song model. Old sequencer stays behind the mode switch until M5.
@@ -54,5 +55,5 @@ Last updated: 2026-12-07, after `29e82972` (M2.1).
 ## Next step
 - Waiting on Developer: (a) does pad audition of the current instrument sound/behave as expected (TRACKER, EDIT on/off)? (b) should HOME's pads (`domain/Performer`) also play the current instrument in tracker mode?
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase.
-1. M2.2 instrument envelope: attack/hold/release per instrument + VOLUME knob (INSTRUMENT page 2). Check how `mod::AmpEnvelopeBank` takes per-note params (SampleInstrument triggers `bank_->trigger`).
-2. M2.3 slices as offsets: instrument slice table; a note (or command) picks a slice.
+1. M2.3 slices as offsets: instrument slice table; a note (or command) picks a slice. Reuse `voice::SliceMap` / `model::slice` (track slices: `SampleInstrument::applySlice`, `SampleHost::installSlices`).
+2. Then M3 (plugin + MIDI instruments) per DESIGN-v2 §7.

@@ -112,8 +112,14 @@
   rail REVERSE replaces PHRASES (the PHRASE knob already turns phrases off); info line PLAY / LOOP / PITCH / VOLUME.
   trk.insParam a = instrument, b = domain::InstrumentField, c = value; domain::trackerSetInstrumentField (START keeps
   END; knob turns coalesce to one undo). Tests: engine 417, domain 100, app 152 all pass, snapshot 141 (2 expected),
-  codec round-trip; lints ok. Frame: build/linux-gcc/artifacts/instrument-play.png.
-  Gaps: VOLUME has no knob yet (model/engine done); volume works through velocity, so only with a velocity-sensitive
-  track envelope; START / END / LOOP need the sample loaded (disabled until then); no waveform view.
-- Next: M2.2 instrument envelope (attack / hold / release per instrument + VOLUME knob, an INSTRUMENT page 2), then
-  M2.3 slices as offsets (a note picks a slice of the instrument's sample).
+  codec round-trip; lints ok. Frame: build/linux-gcc/artifacts/instrument-play.png. SP-16 deliverable 19:28.
+  Gaps: START / END / LOOP need the sample loaded (disabled until then); no waveform view.
+- ba2f42c0 M2.2 instrument envelope + volume: TrackerInstrument envelope / attack / hold / release (tags 13–16);
+  PoolSettings.volume / envelope / attack / hold / release; SampleInstrument::instrumentEnvelope merges them into the
+  note's locks (env VELOCITY = VOLUME when < 127; ATTACK / HOLD / RELEASE when ENV is on; a note's own lock wins), so
+  the amp envelope bank plays them (replaces M2.1's velocity scaling). INSTRUMENT page: rail FROM TRACK · PHRASE (new,
+  else edit) · REVERSE · ENVELOPE; ENVELOPE binds a second knob strip (Shell::bindStrip): INSTRUMENT · VOLUME · ENV
+  (TRACK / ON) · ATTACK · HOLD · RELEASE; info line ENV. Tests: engine 417 (slow-attack + volume checks), domain 100,
+  app 152, snapshot 142 (2 expected), codec; lints ok. Frame: build/linux-gcc/artifacts/instrument-env.png.
+  Gaps: ENV values are the track envelope's display indices (no ms readout yet); not heard.
+- Next: M2.3 slices as offsets (a note picks a slice of the instrument's sample).
