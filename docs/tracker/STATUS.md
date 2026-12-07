@@ -77,3 +77,7 @@
   sequencer), InstallKind::Song with retire, trackerRow(); app: setting `tracker.mode` (0/1) + `tracker.pattern`,
   a frame hook sends the song to the engine when the project changed (an empty order list loops the edited pattern).
   Tests: engine [seq],[trkplay] 34 cases (new tracker-mode case), app 7 pass; lints ok. No screen for it yet (M1.4).
+- M1.4 PATTERN in song mode (default on this branch: setting tracker.mode = 1): the tracker screen shows and edits the
+  song pattern (`tracker.pattern`, SHIFT + VIEW knob), up to 256 rows, note / INS / VOL / delay as cell columns, OFF /
+  CUT shown; the playhead from the engine (UiFeed.trackerRow); SHIFT + STEP 12 toggles song ↔ step mode; BAR keys =
+  quarters of the pattern. Block ops disabled in song mode (gap). Tests: app 9, snapshot 20, domain 14 pass; lints ok.

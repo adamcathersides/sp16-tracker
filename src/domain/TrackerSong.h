@@ -21,4 +21,7 @@ bool ensurePattern(model::TrackerSong&, int index);
 
 bool setCell(edit::CommandBus&, int pattern, const model::TrkCell& cell);
 bool setPatternRows(edit::CommandBus&, int pattern, int rows); // 1–256; cells past the end go
+// INSERT / DELETE a row of one track (all its columns): the rows below move down (the last drops) / up.
+bool shiftRows(model::TrkPattern&, int track, int row, bool insert);
+bool shiftRows(edit::CommandBus&, int pattern, int track, int row, bool insert);
 } // namespace domain::trk

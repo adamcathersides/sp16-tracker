@@ -95,4 +95,32 @@ bool setPatternRows(edit::CommandBus& bus, int pattern, int rows)
     std::erase_if(p.cells, [&](const model::TrkCell& c) { return c.row >= p.rows; });
     return commit(bus, std::move(next), "PATTERN LENGTH");
 }
+bool shiftRows(model::TrkPattern& p, int track, int row, bool insert)
+{
+    if (track < 0 || track >= T::kTracks || row < 0 || row >= p.rows)
+        return false;
+    std::vector<model::TrkCell> moved;
+    std::erase_if(p.cells, [&](const model::TrkCell& c) {
+        if (c.track != track || c.row < row)
+            return false;
+        if (insert ? c.row + 1 < p.rows : c.row > row)
+        {
+            auto m = c;
+            m.row = static_cast<std::uint16_t>(insert ? c.row + 1 : c.row - 1);
+            moved.push_back(m);
+        }
+        return true;
+    });
+    for (const auto& c : moved)
+        setCell(p, c);
+    return true;
+}
+
+bool shiftRows(edit::CommandBus& bus, int pattern, int track, int row, bool insert)
+{
+    auto next = bus.project().song;
+    if (! ensurePattern(next, pattern) || ! shiftRows(next.patterns[static_cast<std::size_t>(pattern)], track, row, insert))
+        return false;
+    return commit(bus, std::move(next), insert ? "INSERT ROW" : "DELETE ROW");
+}
 } // namespace domain::trk

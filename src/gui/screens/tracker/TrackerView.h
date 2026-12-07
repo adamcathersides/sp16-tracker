@@ -16,7 +16,7 @@ enum class TrackerTrackKind : std::uint8_t { Sample, Thru, Midi, As1, Plugin };
 struct TrackerCellView
 {
     TrackerCellKind kind = TrackerCellKind::Empty;
-    std::int16_t note = -1;     // MIDI note the step plays, −1 = none (empty or PARAM step)
+    std::int16_t note = -1;     // MIDI note the step plays, −1 = none (empty or PARAM step), −2 OFF, −3 CUT (song mode)
     std::uint8_t velocity = 0;  // 1–127 when the step holds a trigger
     std::int8_t instrument = -1; // INSTR 0–127 (its INSTRUMENT lock), −1 = none: the track's own sound
     std::uint8_t locks = 0;     // how many locks the step holds besides its note and INSTR locks
@@ -48,6 +48,9 @@ struct TrackerView
     std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
     std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
     std::array<TrackerTrackView, core::kTracks> tracks {};
-    std::array<std::array<TrackerCellView, core::kStepsPerPattern>, core::kTracks> cells {}; // [track][row]
+    static constexpr int kMaxRows = 256; // fork, tracker-first: a song pattern's rows (model::trk::kMaxRows)
+    std::array<std::array<TrackerCellView, kMaxRows>, core::kTracks> cells {}; // [track][row]
+    bool songMode = false; // tracker mode: the cells are the song pattern's (INS / VOL are cell columns)
+    int songPattern = 0;   // the song pattern shown
 };
 } // namespace gui::screens

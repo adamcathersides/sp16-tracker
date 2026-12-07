@@ -91,7 +91,7 @@ TEST_CASE("snapshot.tracker: the TRACKER screen shows the pattern as tracker row
     CHECK(has(t, "7F"));   // its velocity, hex
     CHECK(has(t, "00"));   // row 0
     CHECK(has(t, "01 SMP")); // the cursor's track, FULL header
-    CHECK(has(t, "AUTO")); // the VIEW knob
+    CHECK(has(t, "AUTO\xC2\xB7STEP")); // the VIEW knob (step mode in the demo view)
     snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-auto.ppm");
 
     // VIEW: FULL, WIDE, MEDIUM, COMPACT, RAIN (the knob clamps at RAIN).
@@ -101,13 +101,13 @@ TEST_CASE("snapshot.tracker: the TRACKER screen shows the pattern as tracker row
     {
         turnView(fx, 1);
         t = texts(fx.settle());
-        CHECK(has(t, labels[d]));
+        CHECK(has(t, std::string(labels[d]) + "\xC2\xB7STEP"));
         CHECK(has(t, "C-4")); // the cursor's track stays FULL in every view
         snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-" + names[d] + ".ppm");
     }
     turnView(fx, 3);
     t = texts(fx.settle());
-    CHECK(has(t, "RAIN"));
+    CHECK(has(t, "RAIN\xC2\xB7STEP"));
 }
 
 TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow", "[snapshot][tracker]")
@@ -261,7 +261,7 @@ TEST_CASE("snapshot.tracker: VIEW, OCTAVE and EDIT STEP are kept in the settings
     fx.settle();
     REQUIRE(fx.shell->open("track.tracker"));
     const auto t = texts(fx.settle());
-    CHECK(has(t, "WIDE"));
+    CHECK(has(t, "WIDE\xC2\xB7STEP"));
     CHECK(has(t, "3\xC2\xB7" "4"));
 }
 

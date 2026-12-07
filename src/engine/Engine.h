@@ -138,6 +138,7 @@ struct UiFeed
     long long patternPass = 0;              // that pass's number in the run (TRACK LENGTH's free-running tracks)
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
+    int trackerRow = -1; // fork, tracker-first: the song row playing (tracker mode), −1 = none
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)
     std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)

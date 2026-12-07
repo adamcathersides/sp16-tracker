@@ -76,7 +76,8 @@ constexpr int kColNote = 0, kColVel = 1;
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
                            kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument";
 constexpr int kKnobs = core::kKnobs;
-constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1, kPhraseKey = kCaptureKey - 1; // SHIFT + STEP 13–16
+constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1, kPhraseKey = kCaptureKey - 1, kModeKey = kPhraseKey - 1; // SHIFT + STEP 12–16
+constexpr int kMaxPattern = 255; // model::trk::kMaxPatterns − 1
 constexpr int kMaxInstrument = TrackerView::kInstruments - 1;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
@@ -87,6 +88,10 @@ constexpr std::string_view kKindShort[5] = {"SMP", "THRU", "MIDI", "AS-1", "PLUG
 
 int formatNote(int note, char* buf, int n) noexcept
 {
+    if (note == -2) // song mode: OFF / CUT
+        return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "OFF");
+    if (note == -3)
+        return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "^^^");
     if (note < 0)
         return std::snprintf(buf, static_cast<std::size_t>(n > 0 ? n : 0), "---");
     const auto& name = kNoteNames[static_cast<std::size_t>(note % 12)];
@@ -105,7 +110,7 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
 }
 const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRK\xC2\xB7INS", 1, 16),
                                    makeColumn("NOTE", 0, 119),      makeColumn("VEL", 1, 127),
-                                   makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW", 0, kDensities - 1)};
+                                   makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW\xC2\xB7PAT", 0, kDensities - 1)};
 
 class TrackerBody final : public Widget, public StripOwner
 {
@@ -134,7 +139,7 @@ public:
         return v != nullptr ? *v : kEmpty;
     }
 
-    int rows() const { return std::clamp(view().patternLength, 1, core::kStepsPerPattern); }
+    int rows() const { return std::clamp(view().patternLength, 1, TrackerView::kMaxRows); }
 
     bool playing() const { return view().playStep > 0; }
     bool following() const { return follow_ && playing(); }
@@ -298,6 +303,13 @@ public:
             dl.fill({cx, yc - kRowH / 2 + 1, cw, kRowH - 2}, p.accentWeak, tk::radiusXs);
         }
         const bool has = c.kind == TrackerCellKind::Full || c.kind == TrackerCellKind::Half;
+        if (! has && c.note <= -2) // song mode OFF / CUT
+        {
+            char off[8];
+            formatNote(c.note, off, sizeof off);
+            dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(p.text2, dim), d == Density::Rain ? "-" : off);
+            return;
+        }
         if (d == Density::Rain)
         {
             const std::uint32_t col = has ? p.text1 : c.locks > 0 ? p.warn : p.text3;
@@ -398,6 +410,13 @@ public:
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
             const int n = sp16::indexOf(e.control);
+            if (shift && n == kModeKey) // SHIFT + STEP 12: song (tracker) mode ↔ the step sequencer
+            {
+                const bool song = ! view().songMode;
+                host_->command({"trk.mode", song ? 1 : 0, 0, 0});
+                host_->showToast(song ? "TRACKER MODE: the song plays" : "STEP MODE: the step sequencer plays");
+                return true;
+            }
             if (shift && n == kPhraseKey) // SHIFT + STEP 13: INSTRUMENT (the instruments and their phrases)
             {
                 host_->open("track.instrument");
@@ -423,7 +442,7 @@ public:
         {
             const int bar = static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1);
             if (! shift)
-                row_ = std::min(bar * 16, rows() - 1);
+                row_ = std::min(bar * std::max(1, rows() / 4), rows() - 1); // a quarter of the pattern per BAR key
             else if (bar == 0) // SHIFT + BAR 1: mark / unmark
             {
                 marking_ = ! marking_;
@@ -497,11 +516,16 @@ public:
                       ? std::snprintf(text.data(), text.size(), "%02d\xC2\xB7%02X", track_ + 1, static_cast<unsigned>(instrument_))
                       : std::snprintf(text.data(), text.size(), "%02d\xC2\xB7--", track_ + 1);
             break;
-        case kKnobView:
+        case kKnobView: // VIEW · the song pattern edited (SHIFT turns it), "STEP" in the step sequencer mode
             c.value = static_cast<float>(density_);
-            len = std::snprintf(text.data(), text.size(), "%.*s",
-                                static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
-                                kDensityNames[static_cast<int>(density_)].data());
+            if (view().songMode)
+                len = std::snprintf(text.data(), text.size(), "%.*s\xC2\xB7%02X",
+                                    static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
+                                    kDensityNames[static_cast<int>(density_)].data(), static_cast<unsigned>(view().songPattern));
+            else
+                len = std::snprintf(text.data(), text.size(), "%.*s\xC2\xB7STEP",
+                                    static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
+                                    kDensityNames[static_cast<int>(density_)].data());
             break;
         case kKnobRow:
             c.value = static_cast<float>(row_);
@@ -562,6 +586,14 @@ public:
                 selectTrack(std::clamp(track_ + detents, 0, core::kTracks - 1));
             return true;
         case kKnobView:
+            if (fine && view().songMode) // SHIFT: the song pattern edited (and looped while there is no order list)
+            {
+                host_->command({"trk.pattern", std::clamp(view().songPattern + detents, 0, kMaxPattern), 0, 0});
+                char text[kTextChars];
+                std::snprintf(text, sizeof text, "PATTERN %02X", static_cast<unsigned>(std::clamp(view().songPattern, 0, kMaxPattern)));
+                host_->showToast(text);
+                return true;
+            }
             density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
             store(kSetView, static_cast<int>(density_));
             return true;

@@ -475,6 +475,7 @@ void Engine::publishFeed() noexcept
     feedAcc_.arrangerRow = row.row;
     feedAcc_.arrangerRemaining = row.remaining;
     feedAcc_.blocks = ctx_.blockIndex;
+    feedAcc_.trackerRow = sequencer_.trackerRow(); // fork, tracker-first
     feedAcc_.afsOver = afs_.overLevel();
     feedAcc_.afsLatency = afs_.measuredLatency();
     feedAcc_.afsPings = afs_.pingCount();

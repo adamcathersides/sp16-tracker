@@ -3,6 +3,7 @@
 // trk.velocity / trk.clear edit it through the CommandBus (undoable), trk.audition needs an engine.
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "domain/TrackerSong.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
@@ -199,4 +200,48 @@ TEST_CASE("app tracker: the phrase view and commands", "[app][tracker][phrase]")
     CHECK(view().lpb == 8);
     REQUIRE(a.cmd("trk.phraseSelect", 2, -1));
     CHECK(view().playing == -1);
+}
+
+TEST_CASE("app tracker: song mode — the view and the edits are the song pattern's", "[app][tracker][trk]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.mode", 1));
+    REQUIRE(a.cmd("trk.pattern", 2));
+    CHECK(a.view().songMode);
+    CHECK(a.view().songPattern == 2);
+    CHECK(a.view().patternLength == 64); // a new pattern
+
+    CHECK_FALSE(a.cmd("trk.note", 9, 100, 72)); // row 100 is past a new pattern's 64 rows
+    REQUIRE(a.cmd("trk.note", 9, 10 | (5 + 2) << 8, 72 | 64 << 8)); // track 10, row 10, C-5, INS 05, vel 64
+    const auto& song = a.bus.project().song;
+    REQUIRE(song.patterns.size() == 3);
+    const auto* c = domain::trk::cellAt(song.patterns[2], 9, 0, 10);
+    REQUIRE(c != nullptr);
+    CHECK(c->note == 72);
+    CHECK(c->instrument == 5);
+    CHECK(c->volume == 64 * 128 / 127);
+    CHECK(a.view().cells[9][10].instrument == 5);
+}
+
+TEST_CASE("app tracker: song mode edits — rows, velocity, clear, insert / delete; the step patterns untouched", "[app][tracker][trk]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.mode", 1));
+    const auto steps = a.bus.project().scenes[0].patterns[0];
+    REQUIRE(a.cmd("trk.note", 0, 3, 60 | 100 << 8));
+    CHECK(a.view().cells[0][3].note == 60);
+    CHECK(a.view().cells[0][3].instrument == -1);
+    REQUIRE(a.cmd("trk.velocity", 0, 3, 64));
+    CHECK(a.view().cells[0][3].velocity == 63);
+    REQUIRE(a.cmd("trk.noteAt", 0, 5 | (1 + 2) << 8, 62 | 127 << 8 | (64 - 4) << 16));
+    CHECK(domain::trk::cellAt(a.bus.project().song.patterns[0], 0, 0, 5)->delay == -4);
+    REQUIRE(a.cmd("trk.insertRow", 0, 0));
+    CHECK(a.view().cells[0][4].note == 60);
+    REQUIRE(a.cmd("trk.deleteRow", 0, 0));
+    CHECK(a.view().cells[0][3].note == 60);
+    REQUIRE(a.cmd("trk.clear", 0, 3));
+    CHECK(a.view().cells[0][3].note == -1);
+    CHECK(a.bus.project().scenes[0].patterns[0] == steps); // the step sequencer's patterns: untouched
+    REQUIRE(a.cmd("trk.mode", 0));
+    CHECK_FALSE(a.view().songMode);
 }
