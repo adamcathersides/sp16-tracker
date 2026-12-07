@@ -160,6 +160,7 @@ enum class InstallKind : std::uint8_t
     PoolSample,  // fork (tracker): voice::SampleBuffer of (index = pool instrument): a retained reference the engine adopts
     Phrase,      // fork (tracker): seq::PhraseImage of (index = instrument), null = its phrases off
     Song,        // fork (tracker-first): seq::SongImage, null = the step sequencer (tracker mode off)
+    PoolSettings, // fork (tracker-first M2): voice::PoolSettings of (index = pool instrument), copied then retired
 };
 
 struct InstallMsg

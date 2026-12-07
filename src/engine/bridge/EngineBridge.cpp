@@ -376,6 +376,15 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             }
             e.setPoolSample(i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
+        case InstallKind::PoolSettings: // fork (tracker-first M2): copied, then the object retires
+        {
+            if (! retired_.canRetire())
+                return false;
+            if (m.object != nullptr && i >= 0 && i < Engine::kPoolInstruments)
+                e.setPoolSettings(i, *static_cast<const voice::PoolSettings*>(m.object));
+            retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+            return true;
+        }
         case InstallKind::Preview:
         {
             const auto* buf = static_cast<const dsp::SampleBuffer*>(m.object);

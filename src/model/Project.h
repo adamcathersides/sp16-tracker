@@ -6,6 +6,7 @@
 
 #include "model/TrackerSong.h"
 #include "core/Limits.h"
+#include "model/PlaybackGrid.h"
 #include "model/Scene.h"
 
 #include <array>
@@ -132,6 +133,13 @@ struct TrackerInstrument
     std::string sample {}; // the pool id of its sample (SampleRef::id, "" = empty slot)
     std::vector<Phrase> phrases {}; // ≤ kPhrasesPerInstrument
     int phrase = -1;                // Program mode: the phrase its notes play, −1 = phrases off (a plain hit)
+    // Fork, tracker-first M2: how its sample plays (frames of the sample, as Playback; length kWholeSample = to the
+    // end; the engine clamps against the loaded sample, PLY-001).
+    std::int64_t start = 0, loopStart = 0, length = playback::kWholeSample;
+    bool loop = false, reverse = false;
+    int transpose = 0; // semitones, −48…+48
+    int fine = 0;      // cents, −100…+100
+    int volume = 127;  // 0–127 (127 = unity)
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

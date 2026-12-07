@@ -60,6 +60,7 @@
 #include "engine/sources/SourceBank.h"
 #include "engine/taps/SamplingStage.h"
 #include "engine/transport/TransportStage.h"
+#include "engine/voice/PoolSettings.h"
 #include "engine/voice/PreviewVoice.h"
 #include "engine/voice/SlicePadLocks.h"
 #include "engine/voice/stretch/StretcherBank.h"
@@ -238,6 +239,11 @@ public:
     // Fork (tracker): the instrument pool's buffers (EngineBridge::installPoolSample), read by every SAMPLE track.
     static constexpr int kPoolInstruments = 128;
     void setPoolSample(int index, const voice::SampleBuffer* buffer) noexcept; // adopts the reference
+    void setPoolSettings(int index, const voice::PoolSettings& s) noexcept;   // fork, tracker-first M2
+    const voice::PoolSettings& poolSettings(int index) const noexcept
+    {
+        return poolSettings_[static_cast<std::size_t>(index & (kPoolInstruments - 1))];
+    }
     const voice::SampleBuffer* poolSample(int index) const noexcept
     {
         return index >= 0 && index < kPoolInstruments ? pool_[static_cast<std::size_t>(index)] : nullptr;
@@ -382,6 +388,7 @@ private:
     std::array<std::array<mod::AmpEnvParams, kTracks>, kScenes> env_ {};
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
     std::array<const voice::SampleBuffer*, kPoolInstruments> pool_ {}; // fork (tracker): the instrument pool
+    std::array<voice::PoolSettings, kPoolInstruments> poolSettings_ {}; // fork (tracker-first M2): how each plays
     std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
     std::array<std::array<sources::InstrumentSource*, kTracks>, kScenes> instruments_ {};
     std::array<std::array<fxbank::FxPlugin*, fxbank::kFxSlots>, kScenes> fxPlugins_{};

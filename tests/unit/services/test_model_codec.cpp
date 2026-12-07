@@ -286,3 +286,26 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     CHECK(report.warnings.empty());
     CHECK(back->song == p->song);
 }
+
+TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M2) round-trip", "[services][codec][trk]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(3);
+    auto& i = p->instruments[2];
+    i.sample = "s1";
+    i.start = 1000;
+    i.loopStart = 5000;
+    i.length = 3'000'000'000LL; // past 32 bits
+    i.loop = true;
+    i.reverse = true;
+    i.transpose = -12;
+    i.fine = 37;
+    i.volume = 90;
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments == p->instruments);
+    CHECK(back->instruments[0].length == model::playback::kWholeSample); // defaults stay defaults
+}

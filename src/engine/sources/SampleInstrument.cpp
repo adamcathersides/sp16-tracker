@@ -104,23 +104,33 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
         {
             voice::PlaybackParams params = locks_.resolve(base_, mask, values, change);
             basePitch_ = params.pitchCents;
-            // Fork (tracker): the step's pool instrument plays its whole buffer (no slice, no loop, no stretch).
+            // Fork (tracker): the step's pool instrument plays its buffer with the instrument's own settings
+            // (tracker-first M2: region, loop, reverse, pitch offset, gain; no slice, no stretch).
             const voice::SampleBuffer* own = nullptr;
+            const voice::PoolSettings* ps = nullptr;
             constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
             if (pool_ != nullptr && values != nullptr && ((mask >> kInstr) & 1u) != 0)
             {
                 const int i = static_cast<int>(values[kInstr] + 0.5f);
                 own = i >= 0 && i < poolSize_ ? pool_[i] : nullptr;
+                ps = own != nullptr && poolSettings_ != nullptr ? &poolSettings_[i] : nullptr;
             }
             const int slice = own != nullptr ? -1 : resolveSlice(e, mask, values, change);
+            notes::NoteEvent hit = e;
             if (own != nullptr)
             {
-                params.region = voice::Region {};
+                params.region = ps != nullptr ? ps->region : voice::Region {};
                 params.stretch = voice::StretchMode::Off;
+                if (ps != nullptr)
+                {
+                    params.pitchCents += ps->pitchCents;
+                    const float v = static_cast<float>(e.velocity) * ps->gain;
+                    hit.velocity = static_cast<std::uint8_t>(v <= 0.0f ? 0 : (v >= 127.0f ? 127 : v + 0.5f));
+                }
             }
             else if (! applySlice(params, slice))
                 return; // the slice does not exist on this grid: no note
-            bank_->trigger(e, e.gate);
+            bank_->trigger(hit, hit.gate);
             if (numStarts_ == kMaxStarts)
                 --numStarts_; // the last one is replaced (TrackVoice keeps 8 events per block too)
             Start& s = starts_[static_cast<std::size_t>(numStarts_++)];
@@ -196,7 +206,15 @@ int SampleInstrument::masterTempoStarts() const noexcept
 bool SampleInstrument::render(float* l, float* r) noexcept
 {
     if (numStarts_ != 0 && voice_.sample() == nullptr && ! voice_.active())
-        numStarts_ = 0; // nothing to play (no sample): the track stays silent (and inactive) this block
+    {
+        // Nothing to play (no sample): the track stays silent (and inactive) this block — unless a start brings its
+        // own buffer (fork: a pool instrument plays on a track without a sample of its own).
+        bool own = false;
+        for (int i = 0; i < numStarts_; ++i)
+            own = own || starts_[static_cast<std::size_t>(i)].sample != nullptr;
+        if (! own)
+            numStarts_ = 0;
+    }
     // A deferred MASTER TEMPO start (the priming budget was spent) plays at frame 0 of this block: the track is voiced.
     const bool voiced = voice_.active() || voice_.deferred() || numStarts_ != 0;
     if (! voiced || bank_ == nullptr)

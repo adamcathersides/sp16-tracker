@@ -21,6 +21,7 @@
 #include "engine/mod/AmpEnvelopeBank.h"
 #include "engine/notes/NoteEvent.h"
 #include "engine/voice/PlaybackParams.h"
+#include "engine/voice/PoolSettings.h"
 #include "engine/voice/SliceMap.h"
 #include "engine/voice/TrackVoice.h"
 
@@ -51,8 +52,12 @@ public:
     // (SLC-004; the loop runs inside the slice); a slice the grid lacks is silent.
     void setSliceMap(const voice::SliceMap* map) noexcept { sliceMap_ = map; }
     // Fork (tracker): the engine's instrument pool. An On whose INSTRUMENT lock names a pool entry with a buffer plays
-    // that buffer, whole and unlooped, with the track's envelope, pitch and FX; without one, the track's own sample.
-    void setPool(const voice::SampleBuffer* const* pool, int size) noexcept { pool_ = pool, poolSize_ = size; }
+    // that buffer with the entry's settings (region, loop, reverse, pitch offset, gain; tracker-first M2) and the
+    // track's envelope and FX; without one, the track's own sample. `settings` may be null (whole, unlooped).
+    void setPool(const voice::SampleBuffer* const* pool, const voice::PoolSettings* settings, int size) noexcept
+    {
+        pool_ = pool, poolSettings_ = settings, poolSize_ = size;
+    }
     int playingSlice() const noexcept { return voice_.mainActive() ? noteSlice_ : -1; } // −1 = whole region / idle
     void push(const notes::NoteEvent&) noexcept override;
     void allNotesOff(int frame) noexcept override;
@@ -91,6 +96,7 @@ private:
     bool applySlice(voice::PlaybackParams& p, int slice) const noexcept;
 
     const voice::SampleBuffer* const* pool_ = nullptr; // fork: the engine's instrument pool
+    const voice::PoolSettings* poolSettings_ = nullptr; // fork (tracker-first M2): parallel to pool_
     int poolSize_ = 0;
     mod::AmpEnvelopeBank* bank_ = nullptr;
     int lane_ = 0;
