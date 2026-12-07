@@ -4,6 +4,8 @@
 
 #include "model/TrackerSong.h"
 
+#include <vector>
+
 namespace edit
 {
 class CommandBus;
@@ -24,4 +26,27 @@ bool setPatternRows(edit::CommandBus&, int pattern, int rows); // 1–256; cells
 // INSERT / DELETE a row of one track (all its columns): the rows below move down (the last drops) / up.
 bool shiftRows(model::TrkPattern&, int track, int row, bool insert);
 bool shiftRows(edit::CommandBus&, int pattern, int track, int row, bool insert);
+
+// ---- BLOCK ops on a song pattern (whole tracks: every note column of the tracks in the block) ----
+struct Block
+{
+    int track0 = 0, track1 = -1, row0 = 0, row1 = -1; // inclusive; empty when track1 < track0
+    bool empty() const noexcept { return track1 < track0 || row1 < row0; }
+};
+struct Clip
+{
+    int tracks = 0, rows = 0;
+    std::vector<model::TrkCell> cells; // track / row relative to the block's top-left, sorted
+    bool empty() const noexcept { return tracks == 0 || rows == 0; }
+};
+// The block between two corners (any order), clamped to the tracks and to `rows` rows (a pattern's length).
+Block block(int trackA, int rowA, int trackB, int rowB, int rows) noexcept;
+Clip copy(const model::TrkPattern&, Block);
+int clearBlock(model::TrkPattern&, Block); // cells removed
+// The clip's top-left at (track, row), replacing what the clip's area held; clipped at the pattern's edges.
+// False when nothing changed.
+bool paste(model::TrkPattern&, int track, int row, const Clip&);
+// One undo step each. False / 0 when nothing changed.
+int clearBlock(edit::CommandBus&, int pattern, Block);
+bool paste(edit::CommandBus&, int pattern, int track, int row, const Clip&);
 } // namespace domain::trk

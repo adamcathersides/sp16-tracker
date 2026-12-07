@@ -123,4 +123,94 @@ bool shiftRows(edit::CommandBus& bus, int pattern, int track, int row, bool inse
         return false;
     return commit(bus, std::move(next), insert ? "INSERT ROW" : "DELETE ROW");
 }
+
+Block block(int trackA, int rowA, int trackB, int rowB, int rows) noexcept
+{
+    const int lastRow = std::clamp(rows, 1, T::kMaxRows) - 1;
+    Block b;
+    b.track0 = std::clamp(std::min(trackA, trackB), 0, T::kTracks - 1);
+    b.track1 = std::clamp(std::max(trackA, trackB), 0, T::kTracks - 1);
+    b.row0 = std::clamp(std::min(rowA, rowB), 0, lastRow);
+    b.row1 = std::clamp(std::max(rowA, rowB), 0, lastRow);
+    return b;
+}
+
+namespace
+{
+bool inBlock(const model::TrkCell& c, const Block& b) noexcept
+{
+    return c.track >= b.track0 && c.track <= b.track1 && c.row >= b.row0 && c.row <= b.row1;
+}
+} // namespace
+
+Clip copy(const model::TrkPattern& p, Block b)
+{
+    Clip clip;
+    if (b.empty())
+        return clip;
+    b.row1 = std::min(b.row1, p.rows - 1);
+    if (b.row1 < b.row0)
+        return clip;
+    clip.tracks = b.track1 - b.track0 + 1;
+    clip.rows = b.row1 - b.row0 + 1;
+    for (const auto& c : p.cells) // sorted by (track, column, row): the relative cells stay sorted
+        if (inBlock(c, b))
+        {
+            auto r = c;
+            r.track = static_cast<std::uint8_t>(c.track - b.track0);
+            r.row = static_cast<std::uint16_t>(c.row - b.row0);
+            clip.cells.push_back(r);
+        }
+    return clip;
+}
+
+int clearBlock(model::TrkPattern& p, Block b)
+{
+    if (b.empty())
+        return 0;
+    return static_cast<int>(std::erase_if(p.cells, [&](const model::TrkCell& c) { return inBlock(c, b); }));
+}
+
+bool paste(model::TrkPattern& p, int track, int row, const Clip& clip)
+{
+    if (clip.empty() || track < 0 || track >= T::kTracks || row < 0 || row >= p.rows)
+        return false;
+    const auto before = p.cells;
+    Block target;
+    target.track0 = track;
+    target.track1 = std::min(track + clip.tracks - 1, T::kTracks - 1);
+    target.row0 = row;
+    target.row1 = std::min(row + clip.rows - 1, p.rows - 1);
+    clearBlock(p, target);
+    for (auto c : clip.cells)
+    {
+        const int t = track + c.track, r = row + c.row;
+        if (t > target.track1 || r > target.row1)
+            continue;
+        c.track = static_cast<std::uint8_t>(t);
+        c.row = static_cast<std::uint16_t>(r);
+        setCell(p, c);
+    }
+    return p.cells != before;
+}
+
+int clearBlock(edit::CommandBus& bus, int pattern, Block b)
+{
+    const auto& song = bus.project().song;
+    if (pattern < 0 || pattern >= static_cast<int>(song.patterns.size()))
+        return 0;
+    auto next = song;
+    const int n = clearBlock(next.patterns[static_cast<std::size_t>(pattern)], b);
+    if (n > 0)
+        commit(bus, std::move(next), "CLEAR BLOCK");
+    return n;
+}
+
+bool paste(edit::CommandBus& bus, int pattern, int track, int row, const Clip& clip)
+{
+    auto next = bus.project().song;
+    if (! ensurePattern(next, pattern) || ! paste(next.patterns[static_cast<std::size_t>(pattern)], track, row, clip))
+        return false;
+    return commit(bus, std::move(next), "PASTE");
+}
 } // namespace domain::trk

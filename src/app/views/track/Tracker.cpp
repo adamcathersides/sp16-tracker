@@ -148,6 +148,7 @@ struct TrackerPart
         return &v;
     }
     domain::TrackerClip clip; // the BLOCK clipboard (this session; shared by every pattern and scene)
+    domain::trk::Clip songClip; // fork, tracker-first: song mode's BLOCK clipboard (every song pattern)
 
     // trk.copy / trk.cut / trk.clearBlock: a = first | last track << 8, b = first | last row << 8.
     static domain::TrackerBlock blockOf(const gui::UiCommand& c) noexcept
@@ -224,6 +225,18 @@ struct TrackerPart
         return c;
     }
     bool writeSongCell(const model::TrkCell& c) { return domain::trk::setCell(sh.bus(), editedPattern(), c); }
+    const model::TrkPattern* editedSong() const
+    {
+        const auto& song = sh.project().song;
+        const int pi = editedPattern();
+        return pi < static_cast<int>(song.patterns.size()) ? &song.patterns[static_cast<std::size_t>(pi)] : nullptr;
+    }
+    // trk.copy / trk.cut / trk.clearBlock's block on the song pattern (rows 0–255 in 8 bits).
+    domain::trk::Block songBlock(const gui::UiCommand& c) const
+    {
+        const auto* p = editedSong();
+        return domain::trk::block(c.a & 0xFF, c.b & 0xFF, (c.a >> 8) & 0xFF, (c.b >> 8) & 0xFF, p != nullptr ? p->rows : 64);
+    }
     // trk.note / trk.noteAt in song mode: note, INSTR (instrumentArg), velocity → VOL, delay.
     bool songNote(int track, int row, int note, int velocity, int instrument, int delay)
     {
@@ -293,8 +306,8 @@ struct TrackerPart
                     }
             }
         }
-        view.clipTracks = clip.tracks;
-        view.clipRows = clip.rows;
+        view.clipTracks = songClip.tracks;
+        view.clipRows = songClip.rows;
         fillInstruments(p);
         return &view;
     }
@@ -467,13 +480,31 @@ void registerTracker(UiRouter& r, Shared& sh)
     });
     r.addCommand("trk.copy", [part](const gui::UiCommand& c) {
         if (part->songMode())
-            return false; // block ops on the song: not yet (tracker-first M1 gap)
+        {
+            const auto* p = part->editedSong();
+            part->songClip = p != nullptr ? domain::trk::copy(*p, part->songBlock(c)) : domain::trk::Clip {};
+            if (p == nullptr) // an empty pattern not yet created: an empty clip of the block's size
+            {
+                const auto b = part->songBlock(c);
+                part->songClip.tracks = b.track1 - b.track0 + 1;
+                part->songClip.rows = b.row1 - b.row0 + 1;
+            }
+            return ! part->songClip.empty();
+        }
         part->clip = domain::trackerCopy(part->pattern(), TrackerPart::blockOf(c));
         return ! part->clip.empty();
     });
     r.addCommand("trk.cut", [part](const gui::UiCommand& c) {
         if (part->songMode())
-            return false; // block ops on the song: not yet (tracker-first M1 gap)
+        {
+            const auto b = part->songBlock(c);
+            const auto* p = part->editedSong();
+            if (p == nullptr)
+                return false;
+            part->songClip = domain::trk::copy(*p, b);
+            domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), b);
+            return ! part->songClip.empty();
+        }
         const auto b = TrackerPart::blockOf(c);
         part->clip = domain::trackerCopy(part->pattern(), b);
         domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b);
@@ -481,14 +512,14 @@ void registerTracker(UiRouter& r, Shared& sh)
     });
     r.addCommand("trk.clearBlock", [part](const gui::UiCommand& c) {
         if (part->songMode())
-            return false; // block ops on the song: not yet (tracker-first M1 gap)
+            return domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), part->songBlock(c)) > 0;
         const auto b = TrackerPart::blockOf(c);
         return domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b) > 0;
     });
     // trk.paste: a = track, b = row: the clipboard's top-left there.
     r.addCommand("trk.paste", [part](const gui::UiCommand& c) {
         if (part->songMode())
-            return false; // block ops on the song: not yet (tracker-first M1 gap)
+            return domain::trk::paste(part->sh.bus(), part->editedPattern(), c.a, c.b, part->songClip);
         return domain::trackerPaste(part->sh.bus(), part->at(c.a), c.b, part->clip);
     });
     // trk.instFromTrack: a = instrument 0–127, b = track: the instrument takes the sample that track plays in this

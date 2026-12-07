@@ -245,3 +245,38 @@ TEST_CASE("app tracker: song mode edits — rows, velocity, clear, insert / dele
     REQUIRE(a.cmd("trk.mode", 0));
     CHECK_FALSE(a.view().songMode);
 }
+
+TEST_CASE("app tracker: song mode BLOCK — trk.copy / trk.cut / trk.paste / trk.clearBlock on the song pattern", "[app][tracker][trk]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.mode", 1));
+    const auto steps = a.bus.project().scenes[0].patterns[0];
+    REQUIRE(a.cmd("trk.note", 1, 2, 60 | 100 << 8));
+    REQUIRE(a.cmd("trk.note", 2, 3, 64 | 100 << 8));
+    REQUIRE(a.cmd("trk.copy", 1 | 2 << 8, 2 | 3 << 8)); // tracks 2–3, rows 2–3
+    CHECK(a.view().clipTracks == 2);
+    CHECK(a.view().clipRows == 2);
+    REQUIRE(a.cmd("trk.paste", 5, 40));
+    CHECK(a.view().cells[5][40].note == 60);
+    CHECK(a.view().cells[6][41].note == 64);
+    REQUIRE(a.cmd("trk.cut", 5 | 6 << 8, 40 | 41 << 8));
+    CHECK(a.view().cells[5][40].note == -1);
+    CHECK(a.view().cells[6][41].note == -1);
+    REQUIRE(a.cmd("trk.paste", 0, 63)); // clipped at row 63: the clip's row 1 (track 2's note) is past the end
+    CHECK(a.view().cells[0][63].note == 60);
+    CHECK(a.bus.project().song.patterns[0].cells.size() == 3); // the two originals + the pasted one
+    REQUIRE(a.cmd("trk.clearBlock", 0 | 15 << 8, 0 | 63 << 8));
+    CHECK(a.bus.project().song.patterns[0].cells.empty());
+    CHECK_FALSE(a.cmd("trk.clearBlock", 0 | 15 << 8, 0 | 63 << 8)); // nothing left
+    CHECK(a.bus.project().scenes[0].patterns[0] == steps); // the step sequencer's patterns: untouched
+
+    // Rows past 64 (a 256-row pattern) and the step clipboard kept apart.
+    REQUIRE(a.cmd("trk.pattern", 1));
+    REQUIRE(a.cmd("trk.note", 0, 0, 60 | 100 << 8)); // creates pattern 2
+    a.edit().song.patterns[1].rows = 256;
+    REQUIRE(a.cmd("trk.copy", 0, 0));
+    REQUIRE(a.cmd("trk.paste", 3, 200));
+    CHECK(domain::trk::cellAt(a.bus.project().song.patterns[1], 3, 0, 200) != nullptr);
+    REQUIRE(a.cmd("trk.mode", 0));
+    CHECK(a.view().clipTracks == 0); // step mode's own clipboard: nothing copied there
+}

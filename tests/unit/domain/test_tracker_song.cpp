@@ -69,3 +69,56 @@ TEST_CASE("trk song: bus edits create patterns, set length, undo", "[domain][trk
     CHECK(bus.project().song.patterns[2].cells.size() == 1);
     CHECK_FALSE(domain::trk::setCell(bus, model::trk::kMaxPatterns, note(0, 0, 60)));
 }
+
+TEST_CASE("trk song: BLOCK copy / clear / paste on a pattern, clipped at its edges; one undo step each", "[domain][trk]")
+{
+    model::TrkPattern p;
+    p.rows = 128;
+    domain::trk::setCell(p, note(2, 100, 60, 1));
+    domain::trk::setCell(p, note(3, 101, 62, 2));
+    domain::trk::setCell(p, note(3, 101, 67, 2, 1)); // a second note column travels with its track
+    domain::trk::setCell(p, note(5, 100, 64));       // outside the block
+
+    const auto b = domain::trk::block(3, 103, 2, 99, p.rows); // corners in any order
+    CHECK(b.track0 == 2);
+    CHECK(b.track1 == 3);
+    CHECK(b.row0 == 99);
+    CHECK(b.row1 == 103);
+    CHECK(domain::trk::block(0, 0, 40, 999, p.rows).track1 == model::trk::kTracks - 1);
+    CHECK(domain::trk::block(0, 0, 0, 999, p.rows).row1 == 127);
+
+    const auto clip = domain::trk::copy(p, b);
+    CHECK(clip.tracks == 2);
+    CHECK(clip.rows == 5);
+    REQUIRE(clip.cells.size() == 3);
+    CHECK(clip.cells[0].track == 0);
+    CHECK(clip.cells[0].row == 1);
+
+    // Paste at (track 14, row 126): tracks 14–15, rows 126–127 only; what was there is replaced.
+    domain::trk::setCell(p, note(15, 127, 50));
+    REQUIRE(domain::trk::paste(p, 14, 126, clip));
+    CHECK(sorted(p));
+    REQUIRE(domain::trk::cellAt(p, 14, 0, 127) != nullptr);
+    CHECK(domain::trk::cellAt(p, 14, 0, 127)->note == 60);
+    CHECK(domain::trk::cellAt(p, 15, 0, 127) == nullptr); // cleared: the clip's row 1 is empty on its track 1
+    CHECK(p.cells.size() == 5);
+    CHECK_FALSE(domain::trk::paste(p, 14, 126, clip)); // the same again: nothing changes
+
+    CHECK(domain::trk::clearBlock(p, b) == 3);
+    CHECK(domain::trk::cellAt(p, 5, 0, 100) != nullptr);
+    CHECK(p.cells.size() == 2);
+
+    edit::CommandBus bus;
+    REQUIRE(domain::trk::setCell(bus, 1, note(0, 0, 60)));
+    REQUIRE(domain::trk::setCell(bus, 1, note(0, 1, 62)));
+    const auto c2 = domain::trk::copy(bus.project().song.patterns[1], domain::trk::block(0, 0, 0, 1, 64));
+    REQUIRE(domain::trk::paste(bus, 1, 4, 32, c2));
+    CHECK(bus.project().song.patterns[1].cells.size() == 4);
+    CHECK(domain::trk::clearBlock(bus, 1, domain::trk::block(0, 0, 15, 63, 64)) == 4);
+    CHECK(bus.project().song.patterns[1].cells.empty());
+    CHECK(domain::trk::clearBlock(bus, 7, domain::trk::block(0, 0, 15, 63, 64)) == 0); // no such pattern
+    REQUIRE(bus.undo());
+    CHECK(bus.project().song.patterns[1].cells.size() == 4);
+    REQUIRE(bus.undo());
+    CHECK(bus.project().song.patterns[1].cells.size() == 2);
+}
