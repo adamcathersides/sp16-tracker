@@ -126,6 +126,6 @@
   SampleInstrument: note semitone n (C-4 = 0) plays slice n+1 untransposed (instrument PITCH still applies), outside
   the slices = silent; the slice loops inside itself when LOOP is on. INSTRUMENT rail 4 = KNOBS (Option: SAMPLE ›
   ENVELOPE › SLICES); SLICES page knobs INSTRUMENT · SLICES; info line SLICES. Tests: engine 418, domain 100, app 152,
-  snapshot 143 (2 expected), codec; lints ok.
+  snapshot 143 (2 expected), codec; lints ok. Desktop + SP-16 19:58 (glibc/ABI ok).
   Gaps: equal slices only (no moved points / transient detection / waveform); no slice-by-command (Sxx, M5).
 - M2 done apart from the gaps above. Next: M3 plugin + MIDI instruments (DESIGN-v2 §4, §7).
