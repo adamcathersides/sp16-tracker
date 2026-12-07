@@ -1,0 +1,54 @@
+# SP-16 tracker (freesp16 fork) — Claude CLI context
+
+Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
+OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
+Detailed design and progress live in the repo docs imported below (single source of truth).
+Last updated: 2026-12-07 18:3x, after `0cc6d77c`.
+
+@docs/tracker/STATUS.md
+@docs/tracker/DESIGN-v2.md
+
+## Project
+- Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
+- Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
+- Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
+- Branch `tracker-first` (active): last code commit `a2b7b1c9` (pads play the current instrument), then docs commit `0cc6d77c`. Working tree clean, pushed.
+  - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
+  - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
+  - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
+  - M1.4 PATTERN screen edits song (256 rows, cell INS/VOL/delay, OFF/CUT, engine playhead via `UiFeed.trackerRow`; SHIFT+VIEW knob = pattern; SHIFT+STEP 12 = song/step toggle).
+  - App starts on tracker; HOME toggles tracker ↔ freesp16 HOME; BACK → HOME.
+  - Pads play the current instrument: `LiveNote.instrument` → INSTRUMENT lock in `NoteRouter::pushLive` (ring `liveLocks_`); `trk.audition` b = note | (instrument+2)<<8 (TRACKER, PHRASE screens).
+- Verified by tests only (not by ear, not on hardware): engine 415 (2 skipped), app 150 all pass, snapshot 140 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
+
+## Decisions
+- Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; replace the step-sequencer song model. Old sequencer stays behind the mode switch until M5.
+- No stock SP-16 project import/export. Keep groovebox features (pads, mutes, strip, AFS, sampling).
+- 16 tracks, ≤256 rows, 1 note column for now — keep it expandable.
+- Plug-in synths are instruments (Renoise style). Phrases live on instruments (≤16 × ≤64 lines, key-tracked transpose).
+- Live arrangement: STEP keys queue patterns, BAR = banks (M4).
+- Fork tags ≥100 in `model/fields.def`; `LockSlot::Instrument` appended last.
+
+## How to work
+- Small tested commits on `tracker-first`, push each to `origin`; check in with Developer often.
+- Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
+- Builds: sanitizer builds `-j2` max (~3.8 GB RAM); prefer foreground chunks (`timeout 115`) over long background jobs. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
+- Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
+- Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases.
+- Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
+
+## Handoff discipline (Developer: "make sure it's always easy to hand off to a new chat")
+- After every commit: update `docs/tracker/STATUS.md` (commit hash, what, tests, builds, gaps) and this file's branch line, "Last updated" and "Next step", then commit both and push. Never leave the next step implicit.
+- Open questions waiting on Developer go under "Next step" so a new chat asks them.
+
+## Do not
+- Recreate the GitHub repo / run `gh repo create`, re-clone deck or the repo, or rebuild the `sp16-toolchain:v2-gcc13` Docker image (it exists).
+- Delete `build/*` (rebuild ≈25 min).
+- Without Developer's explicit approval: make the repo public, push to `upstream`, open PRs, or post anywhere external. Commits use his personal email — switch to a noreply address before any public push.
+- Use sudo except for installs Developer asked for.
+
+## Next step
+- Waiting on Developer: (a) does pad audition of the current instrument sound/behave as expected (TRACKER, EDIT on/off)? (b) should HOME's pads (`domain/Performer`) also play the current instrument in tracker mode?
+- Known gaps: PHRASE pads play the instrument's sample, not its phrase.
+1. Block copy/paste/cut/clear on the song (`trk.copy` etc. in `src/app/views/track/Tracker.cpp` return false in song mode).
+2. M2 instrument pages (region/loop/envelope/slices as offsets).
