@@ -122,4 +122,10 @@
   (TRACK / ON) · ATTACK · HOLD · RELEASE; info line ENV. Tests: engine 417 (slow-attack + volume checks), domain 100,
   app 152, snapshot 142 (2 expected), codec; lints ok. Frame: build/linux-gcc/artifacts/instrument-env.png.
   Gaps: ENV values are the track envelope's display indices (no ms readout yet); not heard.
-- Next: M2.3 slices as offsets (a note picks a slice of the instrument's sample).
+- 35a21493 M2.3 slices as offsets: TrackerInstrument.slices (tag 17; 0 = off, 2–64 equal slices of START–END);
+  SampleInstrument: note semitone n (C-4 = 0) plays slice n+1 untransposed (instrument PITCH still applies), outside
+  the slices = silent; the slice loops inside itself when LOOP is on. INSTRUMENT rail 4 = KNOBS (Option: SAMPLE ›
+  ENVELOPE › SLICES); SLICES page knobs INSTRUMENT · SLICES; info line SLICES. Tests: engine 418, domain 100, app 152,
+  snapshot 143 (2 expected), codec; lints ok.
+  Gaps: equal slices only (no moved points / transient detection / waveform); no slice-by-command (Sxx, M5).
+- M2 done apart from the gaps above. Next: M3 plugin + MIDI instruments (DESIGN-v2 §4, §7).
