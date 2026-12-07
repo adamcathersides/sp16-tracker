@@ -83,5 +83,11 @@
   quarters of the pattern. Block ops disabled in song mode (gap). Tests: app 9, snapshot 20, domain 14 pass; lints ok.
 - cc2b0576 tracker is the main screen (start on it, HOME toggles tracker ↔ freesp16 HOME, BACK → HOME). Snapshot 140
   pass (2 expected). Builds 08:02 desktop / 08:03 SP-16.
-- Next: pads audition the current instrument (LiveNote instrument → INSTRUMENT lock in NoteRouter); block ops on the
-  song; M2 instrument pages (region / loop / envelope / slices as offsets).
+- a2b7b1c9 pads play the current instrument: LiveNote.instrument (−1 = the track's own sound) → an INSTRUMENT lock
+  on the On (NoteRouter, a ring of per-event lock sets; PLAY/TRACK/SCALE pads and MIDI-style notes; SLICE keeps its
+  slice lock); trk.audition b = note | (instrument + 2) << 8 from TRACKER and PHRASE. test_surface_host's rig now runs
+  in step mode (5 cases had failed since cc2b0576: the app started on the tracker). Tests: engine 415 (413 + 2
+  skipped), app 150 all pass, snapshot 140 (2 expected); lints ok. Desktop 18:28, SP-16 18:29 (glibc/ABI ok).
+  Gaps: PHRASE pads play the instrument's sample, not its phrase; HOME's pads (Performer) still play the track's sound.
+  Not verified by ear.
+- Next: block ops on the song; M2 instrument pages (region / loop / envelope / slices as offsets).
