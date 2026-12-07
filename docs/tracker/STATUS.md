@@ -103,4 +103,17 @@
   app 151, snapshot 140 (2 expected); lints ok. Desktop 19:0x.
   Gaps: the PATTERN screen shows an empty INS as blank (no dimmed inherited value); pads with no current instrument
   (INS --) audition the track's own sound, which may differ from what playback inherits.
-- Next: M2 instrument pages (region / loop / envelope / slices as offsets).
+- M2.1 instrument playback (b72b0a4d engine, 29e82972 UI): TrackerInstrument start / loopStart / length / loop /
+  reverse / transpose / fine / volume (tags 5–12); engine voice::PoolSettings per pool instrument
+  (InstallKind::PoolSettings, copied then retired; engine::seq::poolSettings converts), SampleInstrument plays the
+  region / loop / reverse, adds the pitch, scales velocity by volume; SampleHost sends changed settings.
+  Fix: a pool note on a track with no sample of its own was silent (SampleInstrument::render dropped the start).
+  INSTRUMENT page: knobs INSTRUMENT · PHRASE · START · END · LOOP (OFF, then loop start) · PITCH (SHIFT: cents);
+  rail REVERSE replaces PHRASES (the PHRASE knob already turns phrases off); info line PLAY / LOOP / PITCH / VOLUME.
+  trk.insParam a = instrument, b = domain::InstrumentField, c = value; domain::trackerSetInstrumentField (START keeps
+  END; knob turns coalesce to one undo). Tests: engine 417, domain 100, app 152 all pass, snapshot 141 (2 expected),
+  codec round-trip; lints ok. Frame: build/linux-gcc/artifacts/instrument-play.png.
+  Gaps: VOLUME has no knob yet (model/engine done); volume works through velocity, so only with a velocity-sensitive
+  track envelope; START / END / LOOP need the sample loaded (disabled until then); no waveform view.
+- Next: M2.2 instrument envelope (attack / hold / release per instrument + VOLUME knob, an INSTRUMENT page 2), then
+  M2.3 slices as offsets (a note picks a slice of the instrument's sample).
