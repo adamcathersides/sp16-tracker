@@ -57,6 +57,13 @@ public:
         const auto id = shell_.current().id;
         return id == "track.tracker" || id == "track.phrase" ? shell_.state().screenRec : -1;
     }
+    ScreenSlots screenSlots() const override
+    {
+        if (shell_.current().id != "track.tracker")
+            return {};
+        const auto& s = shell_.state();
+        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded};
+    }
     void trackHit(int track0, double nowMs) override
     {
         shell_.state().tracks[static_cast<std::size_t>(track0 & (core::kTracks - 1))].lastHitMs = nowMs;

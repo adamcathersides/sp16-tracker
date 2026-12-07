@@ -19,7 +19,10 @@
 //   paste and clear (the block, else the cell).
 // Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
 // clear the cell;
-// STEP 1–16 = cursor track; BAR 1–4 = rows 0 / 16 / 32 / 48; pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
+// SAMPLE SLOTS (Developer, 2026-12-07): STEP 1–16 = instrument slot 1–16 of the page (the current instrument: the pads play
+// it, new notes get it), BAR 1–4 = the page (slots 01–10, 11–20, 21–30, 31–3F hex; setting tracker.slotPage). Lamps:
+// the selected slot white, slots holding a sample amber, the page's BAR key lit. The cursor's track: the TRK knob or
+// SHIFT + SELECT turn. Pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
 // written at the cursor, which then moves EDIT STEP rows; the note sounds while the pad is held (trk.audition).
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
 // INS (B2): the step's instrument (hex; .. = the track's own sound). SHIFT + TRK·INS knob picks the instrument new
@@ -74,11 +77,14 @@ constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (
 constexpr int kColNote = 0, kColVel = 1;
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
-                           kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument";
+                           kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument",
+                           kSetSlotPage = "tracker.slotPage";
+constexpr int kSlotsPerPage = core::kTracks, kSlotPages = 4; // STEP 1–16 × BAR 1–4
 constexpr int kKnobs = core::kKnobs;
 constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kCaptureKey = kInsertKey - 1, kPhraseKey = kCaptureKey - 1, kModeKey = kPhraseKey - 1; // SHIFT + STEP 12–16
 constexpr int kMaxPattern = 255; // model::trk::kMaxPatterns − 1
-constexpr int kMaxInstrument = TrackerView::kInstruments - 1;
+// Instruments are numbered 01–64 on screen (STEP 1–16 × BAR 1–4); the engine pool holds more, unused for now.
+constexpr int kMaxInstrument = 16 * 4 - 1;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
 constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
@@ -125,6 +131,7 @@ public:
         editStep_ = std::clamp(setting(kSetEditStep, 1), 0, 16);
         follow_ = setting(kSetFollow, 1) != 0;
         instrument_ = std::clamp(setting(kSetInstrument, -1), -1, kMaxInstrument);
+        slotPage_ = std::clamp(setting(kSetSlotPage, instrument_ >= 0 ? instrument_ / kSlotsPerPage : 0), 0, kSlotPages - 1);
         host_->state().screenRec = 0; // EDIT starts off (the REC lamp follows it)
     }
     // No release in a destructor: at quit the app's command handlers may be gone before the shell. A pad lifted after
@@ -191,6 +198,8 @@ public:
 
     void build(DrawList& dl, const UiContext& ctx) const override
     {
+        if (host_ != nullptr)
+            publishSlots();
         const auto& p = ctx.palette;
         const auto& v = view();
         const int n = rows();
@@ -322,9 +331,9 @@ public:
         dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(noteCol, dim), note);
         if (d == Density::Compact)
             return;
-        char ins[8]; // INS: the step's instrument in hex, ".." = the track's own sound
+        char ins[8]; // INS: the step's instrument 01–64, ".." = the track's own sound
         if (has && c.instrument >= 0)
-            std::snprintf(ins, sizeof ins, "%02X", static_cast<unsigned>(c.instrument));
+            std::snprintf(ins, sizeof ins, "%02d", c.instrument + 1);
         else
             std::snprintf(ins, sizeof ins, "..");
         dl.text(x + kNoteW + kFieldGap, yc, Align::Left, TextStyleId::Caption,
@@ -432,8 +441,8 @@ public:
                 if (needEdit())
                     host_->command({n == kInsertKey ? "trk.insertRow" : "trk.deleteRow", track_, row_, 0});
             }
-            else
-                selectTrack(n - 1);
+            else if (! shift) // STEP 1–16: that slot of the page is the current instrument
+                selectSlot(slotPage_ * kSlotsPerPage + n - 1);
             return true;
         }
         if (sp16::isStep(e.control) && e.kind == Kind::Release)
@@ -441,8 +450,14 @@ public:
         if (e.kind == Kind::Press && e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4)
         {
             const int bar = static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1);
-            if (! shift)
-                row_ = std::min(bar * std::max(1, rows() / 4), rows() - 1); // a quarter of the pattern per BAR key
+            if (! shift) // BAR 1–4: the page of slots the STEP keys pick from
+            {
+                slotPage_ = bar;
+                store(kSetSlotPage, slotPage_);
+                char text[kTextChars * 2];
+                std::snprintf(text, sizeof text, "INSTRUMENTS %02d-%02d", bar * kSlotsPerPage + 1, bar * kSlotsPerPage + kSlotsPerPage);
+                host_->showToast(text);
+            }
             else if (bar == 0) // SHIFT + BAR 1: mark / unmark
             {
                 marking_ = ! marking_;
@@ -513,7 +528,7 @@ public:
         case kKnobTrack: // TRK·INS: the cursor's track · the instrument new notes get (SHIFT turns it)
             c.value = static_cast<float>(track_ + 1);
             len = instrument_ >= 0
-                      ? std::snprintf(text.data(), text.size(), "%02d\xC2\xB7%02X", track_ + 1, static_cast<unsigned>(instrument_))
+                      ? std::snprintf(text.data(), text.size(), "%02d\xC2\xB7%02d", track_ + 1, instrument_ + 1)
                       : std::snprintf(text.data(), text.size(), "%02d\xC2\xB7--", track_ + 1);
             break;
         case kKnobView: // VIEW · the song pattern edited (SHIFT turns it), "STEP" in the step sequencer mode
@@ -580,6 +595,11 @@ public:
             {
                 instrument_ = std::clamp(instrument_ + detents, -1, kMaxInstrument);
                 store(kSetInstrument, instrument_);
+                if (instrument_ >= 0 && instrument_ < kSlotsPerPage * kSlotPages) // the BAR page follows
+                {
+                    slotPage_ = instrument_ / kSlotsPerPage;
+                    store(kSetSlotPage, slotPage_);
+                }
                 showInstrument();
             }
             else
@@ -639,6 +659,25 @@ private:
     }
     // A note's INSTR (trk.note's b bits 8–15): the current instrument, or 0 (leave the step's) without one.
     int instrumentBits() const { return instrument_ >= 0 ? (instrument_ + 2) << 8 : 0; }
+    void selectSlot(int slot)
+    {
+        instrument_ = std::clamp(slot, -1, kMaxInstrument);
+        store(kSetInstrument, instrument_);
+        showInstrument();
+    }
+    // The STEP / BAR lamps' state (SurfaceHost reads it while TRACKER shows): page, selected slot, slots holding samples.
+    void publishSlots() const
+    {
+        auto& st = host_->state();
+        const auto& v = view();
+        std::uint64_t loaded = 0;
+        for (int i = 0; i < kSlotsPerPage * kSlotPages && i < TrackerView::kInstruments; ++i)
+            if (v.instrumentNames[static_cast<std::size_t>(i)][0] != 0)
+                loaded |= std::uint64_t {1} << i;
+        st.screenStepPage = slotPage_;
+        st.screenStepSelected = instrument_ < kSlotsPerPage * kSlotPages ? instrument_ : -1;
+        st.screenStepLoaded = loaded;
+    }
     void showInstrument()
     {
         char text[kTextChars * 2];
@@ -647,7 +686,7 @@ private:
         else
         {
             const auto& name = view().instrumentNames[static_cast<std::size_t>(instrument_)];
-            std::snprintf(text, sizeof text, "INS %02X %s", static_cast<unsigned>(instrument_), name[0] != 0 ? name.data() : "(empty)");
+            std::snprintf(text, sizeof text, "INS %02d %s", instrument_ + 1, name[0] != 0 ? name.data() : "(empty)");
         }
         host_->showToast(text);
     }
@@ -772,6 +811,7 @@ private:
     mutable int row_ = 0; // FOLLOW moves it with the playing row (build)
     bool edit_ = false, follow_ = true;
     int instrument_ = -1; // the instrument new notes get (INSTR), −1 = none
+    int slotPage_ = 0;    // BAR 1–4: the page of instrument slots STEP 1–16 pick
     bool marking_ = false;
     int markTrack_ = 0, markRow_ = 0;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;

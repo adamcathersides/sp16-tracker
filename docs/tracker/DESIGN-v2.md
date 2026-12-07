@@ -12,7 +12,8 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - **No stock SP-16 project support** (import and export dropped). Samples from any folder still load.
 - **Keep the groovebox features**: pads play the current instrument (and per-track mute/solo modes), the touch strip,
   the analog filter, live sampling, the mixer/FX pages.
-- **Live arrangement from the STEP keys**: a STEP key queues a pattern (Elektron / M8 live mode) — see §6.
+- ~~**Live arrangement from the STEP keys**~~ — superseded 2026-12-07: the STEP / BAR keys pick instruments (below);
+  where live pattern queueing goes is open (M4) — see §6.
 - **Size**: 16 tracks, up to 256 rows per pattern, 1 note column per track to start — the model and file format must
   allow more of each later (sizes are data, not fixed arrays; see §3).
 - **Plug-in synths are instruments**: a CLAP synth shows up in the instrument list and is picked per note exactly like
@@ -21,6 +22,16 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - **Slices as offsets**: an instrument's sample keeps its slice table; a note or command picks a slice / offset.
 - **Classic tracker instruments** (user, 2026-12-07): the INS column picks the instrument per note; an empty INS repeats
   the track's last instrument (any track can play any instrument). Entering a note writes the current instrument.
+- **Instrument pool, clear and quick to reach** (user, 2026-12-07; the one-sample-per-track experiment was dropped and
+  is kept in `git stash`): 64 instrument slots, numbered **01–64** in decimal everywhere. **STEP 1–16** pick the
+  slot of the page and **BAR 1–4** the page; the lamps show it (selected slot white, slots holding an instrument amber,
+  the page's BAR key lit). The selected slot is what the pads play and what new notes get. A slot holds a **sample or
+  a CLAP plugin** (MIDI later). Each track is a mixer channel with its own FX chain (Renoise). Planned: an always
+  visible `INS 03 · SMP · name` line; BROWSE loads into the selected slot (file → sample, plugin list → plugin);
+  pressing the selected STEP key again opens its page (sample page / plugin parameters); a 4×4 overview page later.
+- **Plugin instrument audio** (user, 2026-12-07): one CLAP instance per plugin instrument, with an **OUTPUT TRACK**
+  setting — its audio always runs through that track's strip and FX, whichever track plays its notes (default: the
+  first track that plays it).
 - **Groovebox kept alongside**: pads are played live (current instrument on the selected track in PATTERN; live
   record into the song with EDIT on); HOME / mixer / FX / strip / sampling stay freesp16's.
 

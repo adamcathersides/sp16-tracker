@@ -54,6 +54,14 @@ public:
     virtual std::uint32_t captures() const { return kCaptureNone; }
     // Fork: a screen that takes REC shows its own REC state on the REC lamp (TRACKER: EDIT); −1 = none.
     virtual int screenRecLamp() const { return -1; }
+    // Fork: a screen that uses the STEP / BAR keys as sample slots (TRACKER: STEP = slot of the page, BAR = page).
+    struct ScreenSlots
+    {
+        int page = -1;        // 0–3, −1 = none (the keys show the sequencer)
+        int selected = -1;    // 0–63, −1 = none
+        std::uint64_t loaded = 0; // bit n = slot n holds a sample
+    };
+    virtual ScreenSlots screenSlots() const { return {}; }
     // The coarse steps of the column encoder `knob0` turns (its span for the acceleration cap; 0 = never accelerate:
     // enums, ON/OFF, nothing bound).
     virtual long long knobSteps(int /*knob0*/) const { return 0; }

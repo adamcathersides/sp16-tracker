@@ -115,10 +115,11 @@ TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow
     snapshot::ShellFixture fx;
     fx.views["tracker"] = &demoView();
     REQUIRE(fx.shell->open("track.tracker"));
-    // Cursor to track 3 (STEP 3): the hat with its locked row 6 is the FULL column.
+    // Cursor to track 3 (TRK knob +2): the hat with its locked row 6 is the FULL column.
     hal::ControlEvent e;
-    e.kind = hal::ControlEvent::Kind::Press;
-    e.control = sp16::step(3);
+    e.kind = hal::ControlEvent::Kind::Turn;
+    e.control = sp16::Control::Knob2;
+    e.value = 2;
     fx.shell->dispatch(e, fx.now);
     const auto t = texts(fx.settle());
     CHECK(has(t, "L05-20+"));
@@ -290,6 +291,15 @@ void press(snapshot::ShellFixture& fx, hal::Control c, int value = 0, bool shift
         fx.shell->dispatch(e, fx.now);
     }
 }
+void turnTrack(snapshot::ShellFixture& fx, int detents) // the TRK knob: the cursor's track
+{
+    hal::ControlEvent e;
+    e.kind = hal::ControlEvent::Kind::Turn;
+    e.control = sp16::Control::Knob2;
+    e.value = static_cast<std::int16_t>(detents);
+    fx.shell->dispatch(e, fx.now);
+}
+
 bool sentStartsWith(const snapshot::ShellFixture& fx, std::string_view prefix)
 {
     return std::any_of(fx.sent.begin(), fx.sent.end(), [&](const std::string& s) { return s.rfind(prefix, 0) == 0; });
@@ -369,7 +379,7 @@ TEST_CASE("snapshot.tracker: SHIFT + BAR marks, copies, cuts and pastes a block"
     turn.control = sp16::Control::Selector;
     turn.value = 3; // row 3
     fx.shell->dispatch(turn, fx.now);
-    press(fx, sp16::step(2)); // track 2
+    turnTrack(fx, 1); // track 2
     press(fx, sp16::Control::Bar2, 0, true); // copy
     CHECK(sentStartsWith(fx, "trk.copy " + std::to_string(0 | 1 << 8) + " " + std::to_string(0 | 3 << 8)));
 
@@ -406,7 +416,7 @@ TEST_CASE("snapshot.tracker: frame of EDIT + FOLLOW off while playing, with a ma
     press(fx, sp16::Control::Bar1, 0, true); // mark row 13
     turn.value = 3;
     fx.shell->dispatch(turn, fx.now);
-    press(fx, sp16::step(3));
+    turnTrack(fx, 2); // track 3
     const auto& dl = fx.settle();
     CHECK(has(texts(dl), "EDIT"));
     snapshot::writePpm(snapshot::render(dl), std::string(APP_ARTIFACT_DIR) + "/tracker-edit.ppm");
@@ -453,7 +463,7 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     fx.views["tracker"] = &v;
     REQUIRE(fx.shell->open("track.tracker"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "05")); // row 0 track 1: INS 05
+    CHECK(has(t, "06")); // row 0 track 1: instrument 5 shows as INS 06 (01–64)
     CHECK(has(t, "01\xC2\xB7--")); // TRK·INS: track 01, no current instrument
 
     // SHIFT + knob 2: instrument 00 → … 05
@@ -470,7 +480,7 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     fx.shell->dispatch(sh, fx.now);
     CHECK(fx.values.get("tracker.currentInstrument", 0) == 5.0f);
     t = texts(fx.settle());
-    CHECK(has(t, "01\xC2\xB7" "05"));
+    CHECK(has(t, "01\xC2\xB7" "06"));
 
     press(fx, sp16::Control::Rec); // EDIT
     press(fx, sp16::pad(1), 100);
@@ -497,4 +507,41 @@ TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and from 
     CHECK(fx.shell->current().id == "track.tracker");
     press(fx, sp16::Control::Back); // BACK from the tracker: HOME
     CHECK(fx.shell->current().id == "home");
+}
+
+TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the lamps' state", "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Kick");
+    std::snprintf(v.instrumentNames[18].data(), v.instrumentNames[18].size(), "Bass");
+    v.instrumentCount = 19;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    auto& st = fx.shell->state();
+    CHECK(st.screenStepPage == 0);
+    CHECK(st.screenStepSelected == -1);
+    CHECK(st.screenStepLoaded == ((std::uint64_t {1} << 0) | (std::uint64_t {1} << 18)));
+
+    press(fx, sp16::step(1)); // instrument 01
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 0.0f);
+    press(fx, sp16::Control::Bar2); // page 2: instruments 17–32
+    CHECK(fx.values.get("tracker.slotPage", 0) == 1.0f);
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 0.0f); // a page alone keeps the instrument
+    press(fx, sp16::step(3)); // instrument 19 (index 18)
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 18.0f);
+    fx.settle();
+    CHECK(st.screenStepPage == 1);
+    CHECK(st.screenStepSelected == 18);
+    auto t = texts(fx.settle());
+    CHECK(has(t, "01\xC2\xB7" "19")); // TRK·INS: track 01, instrument 19
+
+    // The pads play it and EDIT writes it.
+    press(fx, sp16::Control::Rec);
+    press(fx, sp16::pad(1), 100);
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (18 + 2) << 8) + " "));
+    // STEP no longer moves the cursor's track.
+    CHECK(has(texts(fx.settle()), "01 SMP"));
 }

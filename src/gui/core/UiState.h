@@ -68,6 +68,10 @@ struct UiState
     bool playing = false, recArmed = false, dirty = false;
     bool shift = false; // SHIFT held: fine steps + FINE captions (UID-161)
     int screenRec = -1; // fork: a screen's own REC state for the REC lamp (TRACKER's EDIT), −1 = none
+    // fork: TRACKER's sample slots on the STEP / BAR keys: the page (BAR 1–4, 0–3; −1 = the keys are the sequencer's),
+    // the selected slot (0–63, −1 = none) and which of the 64 slots hold a sample (bit n = slot n).
+    int screenStepPage = -1, screenStepSelected = -1;
+    std::uint64_t screenStepLoaded = 0;
     int stepHeld = 0;   // 1–16 while a step key is held (UID-166), 0 = none
     int shownBar = 0;   // 0–3: the bar the step keys show, toggle and lock on (the BAR keys, SEQUENCE's BAR)
     int stepEntry = 0;  // SEQUENCE's TRIGGER TYPE, what a step key enters: 0 FULL, 1 HALF, 2 PARAM (SEQ-011)

@@ -112,7 +112,7 @@ public:
                     "and push SELECT: it walks you through sample, new phrase and edit.");
             return;
         }
-        std::snprintf(text, sizeof text, "INS %02X  %s", static_cast<unsigned>(v.instrument), v.name.data());
+        std::snprintf(text, sizeof text, "INS %02d  %s", v.instrument + 1, v.name.data());
         dl.text(kInfoX, infoY, Align::Left, TextStyleId::BodyStrong, p.text1, text);
         if (v.phrase < 0)
         {

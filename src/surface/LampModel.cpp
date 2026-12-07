@@ -28,6 +28,7 @@ LampPadMode lampMode(domain::PadMode m, bool muteHeld) noexcept
     }
     return LampPadMode::Play;
 }
+void slotLamps(const ShellPort::ScreenSlots& s, LampFrame& f);
 } // namespace
 
 void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
@@ -96,5 +97,32 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
             f[sp16::pad(pad + 1)] = {LampMode::BlinkSlow, p.rgb, pads_.armSinceMs()};
     }
     steps_.lamps(f, feed.playStep, feed.beatPhase, feed.playing, feed.runStep);
+    if (const auto slots = shell_.screenSlots(); slots.page >= 0) // fork: TRACKER's sample slots
+        slotLamps(slots, f);
 }
+
+namespace
+{
+// Fork: STEP 1–16 = the slots of the page (selected white, holding a sample amber dim, empty off); BAR 1–4 = the
+// pages (the shown one lit, a page holding samples dim).
+void slotLamps(const ShellPort::ScreenSlots& s, LampFrame& f)
+{
+    constexpr int kSlotsPerPage = 16;
+    for (int k = 0; k < kSlotsPerPage; ++k)
+    {
+        const int slot = s.page * kSlotsPerPage + k;
+        f[sp16::step(k + 1)] = slot == s.selected                ? LampState {LampMode::On, lampcolour::white, 0}
+                               : (s.loaded >> slot & 1u) != 0 ? LampState {LampMode::Dim, lampcolour::amber, 0}
+                                                                : LampState {};
+    }
+    constexpr hal::Control kBars[4] = {sp16::Control::Bar1, sp16::Control::Bar2, sp16::Control::Bar3, sp16::Control::Bar4};
+    for (int b = 0; b < 4; ++b)
+    {
+        const bool any = (s.loaded >> (b * kSlotsPerPage) & 0xFFFFu) != 0;
+        f[kBars[b]] = b == s.page ? LampState {LampMode::On, lampcolour::white, 0}
+                      : any       ? LampState {LampMode::Dim, lampcolour::white, 0}
+                                  : LampState {};
+    }
+}
+} // namespace
 } // namespace surface

@@ -95,7 +95,7 @@ TEST_CASE("snapshot.phrase: lines, EDIT entry, OFF, the PHRASE knob; frame artif
     fx.views["tracker.phrase"] = &arpView();
     REQUIRE(fx.shell->open("track.phrase"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "INS 02  Bass"));
+    CHECK(has(t, "INS 03  Bass"));
     CHECK(has(t, "C-4"));
     CHECK(has(t, "E-4"));
     CHECK(has(t, "OFF"));
@@ -157,7 +157,7 @@ TEST_CASE("snapshot.instrument: SELECT push walks empty slot → FROM TRACK, no 
     fx.views["tracker"] = &instrumentsView();
     REQUIRE(fx.shell->open("track.instrument"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "INSTRUMENT 00"));
+    CHECK(has(t, "INSTRUMENT 01"));
     CHECK(has(t, "> 02   plays"));
     CHECK(has(t, "2  > 02")); // the list: 2 phrases, 02 plays
 

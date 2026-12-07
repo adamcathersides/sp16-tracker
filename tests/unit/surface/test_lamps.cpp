@@ -33,6 +33,8 @@ struct Shell final : ShellPort
     bool showing(Destination) const override { return false; }
     void open(Destination) override {}
     void back() override {}
+    ScreenSlots slots;
+    ScreenSlots screenSlots() const override { return slots; }
 };
 
 struct Panel final : hal::Panel
@@ -275,6 +277,25 @@ TEST_CASE("lamp frame: PATTERN mode shows the current, pending and recorded patt
     CHECK(f[sp16::Control::Step3].mode == LampMode::BlinkSlow); // pending (SCN-022)
     CHECK(f[sp16::Control::Step6].mode == LampMode::Dim);       // has triggers
     CHECK(f[sp16::Control::Step7].mode == LampMode::Off);
+}
+
+TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork)")
+{
+    Rig r;
+    r.shell.slots.page = 1; // instruments 17–32
+    r.shell.slots.selected = 18; // STEP 3 of page 2
+    r.shell.slots.loaded = (std::uint64_t {1} << 0) | (std::uint64_t {1} << 18) | (std::uint64_t {1} << 20);
+    auto f = r.frame();
+    CHECK(f[sp16::Control::Step3].mode == LampMode::On);  // selected
+    CHECK(f[sp16::Control::Step3].rgb == lampcolour::white);
+    CHECK(f[sp16::Control::Step5].mode == LampMode::Dim); // holds an instrument
+    CHECK(f[sp16::Control::Step1].mode == LampMode::Off); // empty
+    CHECK(f[sp16::Control::Bar2].mode == LampMode::On);   // the page
+    CHECK(f[sp16::Control::Bar1].mode == LampMode::Dim);  // a page holding instruments
+    CHECK(f[sp16::Control::Bar3].mode == LampMode::Off);
+    r.shell.slots = {}; // another screen: the sequencer's lamps
+    f = r.frame();
+    CHECK(f[sp16::Control::Step3].mode != LampMode::On);
 }
 
 TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTERN mode")

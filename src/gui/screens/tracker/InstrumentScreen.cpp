@@ -43,7 +43,7 @@ constexpr float kHeadH = 28, kRowH = 24, kInfoX = 696;
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 40;
 constexpr std::size_t kNumChars = 16; // a knob's / a percentage's text
-constexpr int kInstruments = TrackerView::kInstruments;
+constexpr int kInstruments = 16 * 4; // 01–64 on screen (STEP × BAR), as TRACKER
 constexpr int kKnobInstrument = 0, kKnobPhrase = 1, kKnobStart = 2, kKnobEnd = 3, kKnobLoop = 4, kKnobPitch = 5;
 constexpr int kKnobVolume = 1, kKnobEnv = 2, kKnobAttack = 3, kKnobHold = 4, kKnobRelease = 5; // ENVELOPE page
 constexpr std::string_view kKnobKeys[kKnobs] = {"ins.instrument", "ins.phrase", "ins.start", "ins.end", "ins.loop", "ins.pitch"};
@@ -69,10 +69,10 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
     c.maxValue = hi;
     return c;
 }
-const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 127), makeColumn("PHRASE", -1, 15),
+const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 63), makeColumn("PHRASE", -1, 15),
                                       makeColumn("START", 0, 100), makeColumn("END", 0, 100), makeColumn("LOOP", -1, 100),
                                       makeColumn("PITCH", -48, 48)},
-                                     {makeColumn("INSTRUMENT", 0, 127), makeColumn("VOLUME", 0, 127),
+                                     {makeColumn("INSTRUMENT", 0, 63), makeColumn("VOLUME", 0, 127),
                                       makeColumn("ENV", 0, 1), makeColumn("ATTACK", 0, 127), makeColumn("HOLD", 0, 128),
                                       makeColumn("RELEASE", 0, 128)}};
 const ColumnSpec kSliceSpec = makeColumn("SLICES", 0, 64);
@@ -115,7 +115,7 @@ public:
             const float y = kList.y + kHeadH + static_cast<float>(i - first) * kRowH, yc = y + kRowH / 2;
             if (i == cursor_)
                 dl.fill({kList.x + 4, y, kList.w - 8, kRowH}, p.accentWeak, tk::radiusXs);
-            std::snprintf(text, sizeof text, "%02X", static_cast<unsigned>(i));
+            std::snprintf(text, sizeof text, "%02d", i + 1);
             dl.text(kList.x + 12, yc, Align::Left, TextStyleId::Body, i == cursor_ ? p.accent : p.text2, text);
             if (! used(i))
             {
@@ -138,7 +138,7 @@ public:
 
         // The chosen instrument.
         float y = kArea.y + 26;
-        std::snprintf(text, sizeof text, "INSTRUMENT %02X", static_cast<unsigned>(cursor_));
+        std::snprintf(text, sizeof text, "INSTRUMENT %02d", cursor_ + 1);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Title, p.text1, text);
         y += 40;
         if (! used(cursor_))
@@ -300,7 +300,7 @@ public:
         auto& text = text_[static_cast<std::size_t>(std::clamp(column, 0, kKnobs - 1))];
         int len = 0;
         if (column == kKnobInstrument)
-            len = std::snprintf(text.data(), text.size(), "%02X", static_cast<unsigned>(cursor_));
+            len = std::snprintf(text.data(), text.size(), "%02d", cursor_ + 1);
         else if (page_ == 1)
             len = envColumn(column, c, text);
         else if (page_ == 2)
