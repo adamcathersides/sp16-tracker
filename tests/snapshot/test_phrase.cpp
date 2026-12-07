@@ -194,3 +194,60 @@ TEST_CASE("snapshot.instrument: the PHRASE knob picks the playing phrase or OFF"
     fx.shell->dispatch(turn, fx.now);
     CHECK(sent(fx, "trk.phraseSelect 0 -1"));
 }
+
+TEST_CASE("snapshot.instrument: START / END / LOOP / PITCH knobs edit how the sample plays (tracker-first M2)",
+          "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = const_cast<gui::screens::TrackerView&>(instrumentsView());
+    auto& pl = v.instrumentPlay[0];
+    pl.frames = 12800;
+    pl.start = 0;
+    pl.end = 12800;
+    pl.loopStart = 0;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PLAY  0.0% - 100.0%   LOOP OFF"));
+    CHECK(has(t, "PITCH +0 st +0 ct   VOLUME 127"));
+    auto turn = [&](hal::Control knob, int detents, bool shift = false) {
+        hal::ControlEvent e;
+        if (shift)
+        {
+            e.kind = hal::ControlEvent::Kind::Press;
+            e.control = sp16::Control::Shift;
+            fx.shell->dispatch(e, fx.now);
+        }
+        e.kind = hal::ControlEvent::Kind::Turn;
+        e.control = knob;
+        e.value = static_cast<std::int16_t>(detents);
+        fx.shell->dispatch(e, fx.now);
+        if (shift)
+        {
+            e.kind = hal::ControlEvent::Kind::Release;
+            e.control = sp16::Control::Shift;
+            e.value = 0;
+            fx.shell->dispatch(e, fx.now);
+        }
+    };
+    turn(sp16::Control::Knob3, 2); // START: 2/128 of the sample
+    CHECK(sent(fx, "trk.insParam 0 0 200"));
+    turn(sp16::Control::Knob4, -1); // END
+    CHECK(sent(fx, "trk.insParam 0 1 12700"));
+    turn(sp16::Control::Knob5, 1); // LOOP: OFF → on
+    CHECK(sent(fx, "trk.insParam 0 3 1"));
+    turn(sp16::Control::Knob6, 3); // PITCH: semitones
+    CHECK(sent(fx, "trk.insParam 0 5 3"));
+    turn(sp16::Control::Knob6, -20, true); // SHIFT: cents
+    CHECK(sent(fx, "trk.insParam 0 6 -20"));
+
+    pl.start = 3200;
+    pl.loop = true;
+    pl.loopStart = 6400;
+    pl.reverse = true;
+    pl.transpose = -5;
+    t = texts(fx.settle());
+    CHECK(has(t, "PLAY  25.0% - 100.0%   LOOP 50.0%   REVERSE"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-play.ppm");
+    pl = {};
+}

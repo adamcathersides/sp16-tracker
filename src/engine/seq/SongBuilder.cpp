@@ -1,6 +1,7 @@
 // Fork, tracker-first: model::TrackerSong → SongImage (TrackerPlayer.h). Message thread (allocates).
 #include "engine/seq/TrackerPlayer.h"
 
+#include "model/Project.h"
 #include "model/TrackerSong.h"
 
 #include <algorithm>
@@ -57,5 +58,18 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
     }
     img->finish();
     return img;
+}
+
+voice::PoolSettings poolSettings(const model::TrackerInstrument& i) noexcept
+{
+    voice::PoolSettings s;
+    s.region.start = std::max<std::int64_t>(0, i.start);
+    s.region.loopStart = std::max<std::int64_t>(0, i.loopStart);
+    s.region.length = i.length > 0 ? i.length : model::playback::kWholeSample;
+    s.region.loop = i.loop;
+    s.region.reverse = i.reverse;
+    s.pitchCents = static_cast<float>(std::clamp(i.transpose, -48, 48) * 100 + std::clamp(i.fine, -100, 100));
+    s.gain = static_cast<float>(std::clamp(i.volume, 0, 127)) / 127.0f;
+    return s;
 }
 } // namespace engine::seq

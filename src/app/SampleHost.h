@@ -11,6 +11,7 @@
 // detach() before the engine goes. Message thread only.
 #pragma once
 
+#include "engine/voice/PoolSettings.h"
 #include "model/SliceTable.h"
 #include "model/Track.h"
 #include "services/library/PreviewService.h"
@@ -70,6 +71,7 @@ private:
     std::unique_ptr<services::library::TrackSamples> instruments_; // fork (tracker)
     std::vector<std::string> instrumentPaths_; // fork: the path last asked for per instrument (a sync asks once)
     std::vector<model::Phrase> phrasesSent_; // fork: the phrase last installed per instrument (lines 0 = none)
+    std::vector<engine::voice::PoolSettings> poolSent_; // fork, tracker-first M2: the settings last installed
     std::unique_ptr<services::library::SampleLibrary> browser_;
     std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;

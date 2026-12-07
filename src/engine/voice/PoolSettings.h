@@ -13,5 +13,6 @@ struct PoolSettings
     Region region {};          // start, loopStart, length (kWholeSample = to the end), loop, reverse
     float pitchCents = 0.0f;   // transpose × 100 + fine
     float gain = 1.0f;         // volume / 127
+    friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

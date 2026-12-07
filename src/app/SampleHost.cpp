@@ -6,6 +6,7 @@
 #include "domain/SliceEdits.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/seq/PhrasePlayer.h"
+#include "engine/seq/TrackerPlayer.h"
 
 #include <algorithm>
 
@@ -28,6 +29,7 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     instruments_ = std::make_unique<lib::TrackSamples>(*pool_, roots); // fork (tracker)
     instrumentPaths_.assign(static_cast<std::size_t>(model::kTrackerInstruments), std::string {});
     phrasesSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::Phrase {0, 0, false, 0, {}, {}});
+    poolSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
     pool_->onReplaced = [t = tracks_.get(), i = instruments_.get()](const dsp::SampleBuffer* o, const dsp::SampleBuffer* n)
     {
         t->replace(o, n);
@@ -131,6 +133,22 @@ void SampleHost::syncInstruments(const model::Project& project)
                 sent = ph != nullptr ? *ph : none;
             else
                 DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its phrase waits for a re-sync", i);
+        }
+    // Playback settings (fork, tracker-first M2): each instrument's region / loop / pitch / volume, sent when changed.
+    if (engine_ != nullptr)
+        for (int i = 0; i < model::kTrackerInstruments; ++i)
+        {
+            const auto want = i < static_cast<int>(project.instruments.size())
+                                  ? engine::seq::poolSettings(project.instruments[static_cast<std::size_t>(i)])
+                                  : engine::voice::PoolSettings {};
+            auto& sent = poolSent_[static_cast<std::size_t>(i)];
+            if (want == sent)
+                continue;
+            if (engine_->bridge().install(engine::bridge::InstallKind::PoolSettings, 0, i,
+                                          std::make_unique<engine::voice::PoolSettings>(want)))
+                sent = want;
+            else
+                DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its settings wait for a re-sync", i);
         }
     auto roots = tracks_->roots(); // the same $Lib / $Bundle / $Ext as the tracks
     instruments_->setRoots(std::move(roots));

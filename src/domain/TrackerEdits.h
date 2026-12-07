@@ -9,6 +9,7 @@
 #include "domain/StepEdits.h"
 #include "model/Pattern.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,22 @@ int trackerInstrumentAt(const model::Project&, TrackPattern at, int step) noexce
 // The project's instrument `index` (0–127) plays the pool sample `sampleId` ("" = empty slot); the list grows to
 // hold it and trailing empty slots are dropped. One undo step. False when nothing changed or the index is invalid.
 bool trackerSetInstrument(edit::CommandBus&, int index, const std::string& sampleId, const std::string& name = {});
+// Fork, tracker-first M2: one of an instrument's playback settings (INSTRUMENT page knobs; a knob's turns coalesce
+// into one undo step). Positions are frames of its sample; `frames` = the loaded sample's length (0 = unknown: no
+// clamping against it). START keeps the END where it was; END and LOOP START stay inside [START, END).
+enum class InstrumentField : int
+{
+    Start,
+    End,
+    LoopStart,
+    Loop,      // 0 / 1
+    Reverse,   // 0 / 1
+    Transpose, // semitones −48…+48
+    Fine,      // cents −100…+100
+    Volume,    // 0–127
+};
+bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
+                               std::int64_t frames = 0);
 // Sets the velocity of a step that holds a trigger (1–127). False when the step is empty or nothing changed.
 bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int velocity);
 // Clears the step: its trigger and every lock it holds. False when it was already empty.

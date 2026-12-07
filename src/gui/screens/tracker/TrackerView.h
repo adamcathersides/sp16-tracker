@@ -47,6 +47,15 @@ struct TrackerView
     std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
     std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
     std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
+    // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;
+    // frames 0 = not loaded (positions cannot be shown as a share of it yet).
+    struct InstrumentPlay
+    {
+        std::int64_t frames = 0, start = 0, end = 0, loopStart = 0;
+        bool loop = false, reverse = false;
+        int transpose = 0, fine = 0, volume = 127;
+    };
+    std::array<InstrumentPlay, kInstruments> instrumentPlay {};
     std::array<TrackerTrackView, core::kTracks> tracks {};
     static constexpr int kMaxRows = 256; // fork, tracker-first: a song pattern's rows (model::trk::kMaxRows)
     std::array<std::array<TrackerCellView, kMaxRows>, core::kTracks> cells {}; // [track][row]

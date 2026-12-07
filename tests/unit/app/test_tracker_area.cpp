@@ -3,6 +3,7 @@
 // trk.velocity / trk.clear edit it through the CommandBus (undoable), trk.audition needs an engine.
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
+#include "domain/TrackerEdits.h"
 #include "domain/TrackerSong.h"
 #include "edit/CommandBus.h"
 #include "gui/screens/tracker/PhraseView.h"
@@ -279,4 +280,25 @@ TEST_CASE("app tracker: song mode BLOCK — trk.copy / trk.cut / trk.paste / trk
     CHECK(domain::trk::cellAt(a.bus.project().song.patterns[1], 3, 0, 200) != nullptr);
     REQUIRE(a.cmd("trk.mode", 0));
     CHECK(a.view().clipTracks == 0); // step mode's own clipboard: nothing copied there
+}
+
+TEST_CASE("app tracker: trk.insParam edits an instrument's playback settings; the view shows them (M2)", "[app][tracker]")
+{
+    Area a;
+    a.edit().samples.push_back({"sha256:aa", "$Lib/pad.wav", "Pad", {}});
+    REQUIRE(domain::trackerSetInstrument(a.bus, 4, "sha256:aa"));
+    using F = domain::InstrumentField;
+    REQUIRE(a.cmd("trk.insParam", 4, static_cast<int>(F::Start), 500));
+    REQUIRE(a.cmd("trk.insParam", 4, static_cast<int>(F::End), 2500));
+    REQUIRE(a.cmd("trk.insParam", 4, static_cast<int>(F::Loop), 1));
+    REQUIRE(a.cmd("trk.insParam", 4, static_cast<int>(F::Transpose), 7));
+    CHECK_FALSE(a.cmd("trk.insParam", 4, 99, 1)); // no such field
+    CHECK_FALSE(a.cmd("trk.insParam", 5, static_cast<int>(F::Start), 1)); // an empty slot
+    const auto& play = a.view().instrumentPlay[4];
+    CHECK(play.frames == 0); // no sample host here: not loaded
+    CHECK(play.start == 500);
+    CHECK(play.end == 2500);
+    CHECK(play.loop);
+    CHECK(play.transpose == 7);
+    CHECK(a.view().instrumentPlay[5].volume == 127);
 }

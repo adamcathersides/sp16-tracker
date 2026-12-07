@@ -284,3 +284,45 @@ TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain]
     REQUIRE(bus.undo());
     CHECK(inst().phrase == 0);
 }
+
+TEST_CASE("tracker: an instrument's playback settings (M2) — START keeps END, END / LOOP inside, clamps, undo", "[domain][tracker]")
+{
+    using F = domain::InstrumentField;
+    constexpr std::int64_t kFrames = 10000;
+    edit::CommandBus bus;
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::Start, 100, kFrames)); // an empty slot
+    REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:aa", "Pad"));
+    const auto& in = [&]() -> const model::TrackerInstrument& { return bus.project().instruments[2]; };
+
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Start, 1000, kFrames));
+    CHECK(in().start == 1000);
+    CHECK(in().length == model::playback::kWholeSample); // still to the end
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::End, 8000, kFrames));
+    CHECK(in().length == 7000);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Start, 3000, kFrames)); // END stays at 8000
+    CHECK(in().start == 3000);
+    CHECK(in().length == 5000);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Start, 99999, kFrames)); // past END: the last frame before it
+    CHECK(in().start == 7999);
+    CHECK(in().length == 1);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Start, 0, kFrames));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::End, kFrames, kFrames)); // to the end again
+    CHECK(in().length == model::playback::kWholeSample);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::LoopStart, 20000, kFrames));
+    CHECK(in().loopStart == kFrames - 1);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Loop, 1));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Reverse, 1));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Transpose, -60));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Fine, 250));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Volume, 64));
+    CHECK(in().loop);
+    CHECK(in().reverse);
+    CHECK(in().transpose == -48);
+    CHECK(in().fine == 100);
+    CHECK(in().volume == 64);
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::Volume, 64)); // no change
+    REQUIRE(bus.undo()); // the knob edits coalesce: one step back to the bare instrument
+    CHECK(in().start == 0);
+    CHECK(in().volume == 127);
+    CHECK_FALSE(in().loop);
+}

@@ -29,6 +29,7 @@ struct Region // PLY-001: frame positions within the sample; end = start + lengt
     bool loop = false, reverse = false;
 
     std::int64_t end() const noexcept { return start + length; }
+    friend bool operator== (const Region&, const Region&) = default; // fork (tracker-first M2: PoolSettings)
     // PLY-001 invariants against a sample of `frames` frames (model::playback::clampRegion).
     Region clamp(std::int64_t frames) const noexcept
     {

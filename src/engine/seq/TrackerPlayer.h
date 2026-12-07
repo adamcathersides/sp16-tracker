@@ -13,6 +13,7 @@
 #include "engine/notes/NoteEvent.h"
 #include "engine/seq/PhrasePlayer.h"
 #include "engine/seq/ScenePatternSwitcher.h"
+#include "engine/voice/PoolSettings.h"
 #include "model/Enums.h"
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 namespace model
 {
 struct TrackerSong;
+struct TrackerInstrument;
 }
 
 namespace engine::seq
@@ -81,6 +83,8 @@ struct SongImage
 
 // Message thread: the song as the player's image (the order list's patterns end to end; null when it has none).
 std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song);
+// Fork, tracker-first M2: how an instrument's sample plays, as the engine reads it (InstallKind::PoolSettings).
+voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument) noexcept;
 
 class TrackerPlayer
 {

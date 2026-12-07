@@ -10,6 +10,7 @@
 #include "engine/seq/TrackerPlayer.h"
 #include "domain/TrackerEdits.h"
 #include "domain/TrackerSong.h"
+#include "dsp/SampleBuffer.h"
 #include "engine/notes/NoteRouter.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
@@ -173,11 +174,23 @@ struct TrackerPart
             state = 0;
             view.instrumentPhrases[static_cast<std::size_t>(i)] = 0;
             view.instrumentPlaying[static_cast<std::size_t>(i)] = -1;
+            auto& play = view.instrumentPlay[static_cast<std::size_t>(i)];
+            play = {};
             if (i >= n)
                 continue;
             const auto& inst = p.instruments[static_cast<std::size_t>(i)];
             if (inst.sample.empty())
                 continue;
+            play.frames = instrumentFrames(i);
+            const std::int64_t whole = play.frames > 0 ? play.frames : model::playback::kWholeSample;
+            play.start = inst.start;
+            play.end = inst.length >= model::playback::kWholeSample || inst.start + inst.length > whole ? whole : inst.start + inst.length;
+            play.loopStart = inst.loopStart;
+            play.loop = inst.loop;
+            play.reverse = inst.reverse;
+            play.transpose = inst.transpose;
+            play.fine = inst.fine;
+            play.volume = inst.volume;
             view.instrumentPhrases[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrases.size());
             view.instrumentPlaying[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrase);
             const auto* ref = p.sample(inst.sample);
@@ -192,6 +205,15 @@ struct TrackerPart
                 state = slots.loading(si, ti) ? 1 : slots.current(si, ti) != nullptr ? 2 : ref != nullptr ? 1 : 3;
             }
         }
+    }
+
+    // The loaded sample's length of instrument i (0 = not loaded, or no sample host: tests).
+    std::int64_t instrumentFrames(int i) const
+    {
+        if (sh.ctx.samples == nullptr)
+            return 0;
+        const auto* b = sh.ctx.samples->instruments().current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks));
+        return b != nullptr ? b->frames : 0;
     }
 
     domain::TrackPattern at(int track) const noexcept
@@ -531,6 +553,14 @@ void registerTracker(UiRouter& r, Shared& sh)
         if (ref == nullptr)
             return false;
         return domain::trackerSetInstrument(part->sh.bus(), c.a, ref->id, ref->name);
+    });
+    // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
+    // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
+    r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {
+        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::Volume))
+            return false;
+        return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
+                                                 part->instrumentFrames(c.a));
     });
     r.addCommand("trk.instClear", [part](const gui::UiCommand& c) {
         return domain::trackerSetInstrument(part->sh.bus(), c.a, {});

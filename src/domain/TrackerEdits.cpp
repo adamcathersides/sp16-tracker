@@ -354,6 +354,40 @@ bool commitInstruments(edit::CommandBus& bus, std::vector<model::TrackerInstrume
 }
 } // namespace
 
+bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, InstrumentField field, std::int64_t value,
+                               std::int64_t frames)
+{
+    auto next = bus.project().instruments;
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()) || next[static_cast<std::size_t>(instrument)].sample.empty())
+        return false;
+    auto& in = next[static_cast<std::size_t>(instrument)];
+    constexpr std::int64_t kWhole = model::playback::kWholeSample;
+    const std::int64_t limit = frames > 0 ? frames : kWhole; // the sample's end
+    const std::int64_t end = in.length >= kWhole || in.start + in.length > limit ? limit : in.start + in.length;
+    auto setEnd = [&](std::int64_t e) { // the length that ends at e (the whole sample when e is its end)
+        e = std::clamp<std::int64_t>(e, in.start + 1, limit);
+        in.length = e >= limit && frames > 0 ? kWhole : e - in.start;
+    };
+    switch (field)
+    {
+        case InstrumentField::Start:
+            in.start = std::clamp<std::int64_t>(value, 0, std::max<std::int64_t>(0, end - 1));
+            setEnd(end);
+            in.loopStart = std::clamp<std::int64_t>(in.loopStart, in.start, std::max(in.start, end - 1));
+            break;
+        case InstrumentField::End:
+            setEnd(value);
+            break;
+        case InstrumentField::LoopStart: in.loopStart = std::clamp<std::int64_t>(value, in.start, std::max(in.start, end - 1)); break;
+        case InstrumentField::Loop: in.loop = value != 0; break;
+        case InstrumentField::Reverse: in.reverse = value != 0; break;
+        case InstrumentField::Transpose: in.transpose = static_cast<int>(std::clamp<std::int64_t>(value, -48, 48)); break;
+        case InstrumentField::Fine: in.fine = static_cast<int>(std::clamp<std::int64_t>(value, -100, 100)); break;
+        case InstrumentField::Volume: in.volume = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
+    }
+    return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
 int trackerAddPhrase(edit::CommandBus& bus, int instrument)
 {
     auto next = bus.project().instruments;
