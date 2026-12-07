@@ -168,6 +168,60 @@ TEST_CASE("PluginHost: PLUGIN tracks are mounted from the project; states autosa
     CHECK(host->tracks().lastError().empty());
 }
 
+TEST_CASE("PluginHost: pool PLUGIN instruments (fork M3) are live in every scene, installed as pool plug-ins; their "
+          "states autosave without an undo step; a state id alone does not mount again")
+{
+    Rig rig;
+    auto p = std::make_unique<model::Project>(rig.bus.project());
+    p->instruments.resize(20);
+    p->instruments[18].plugin.id = "test.synth.clap"; // instrument 19: slot (1, 2)
+    p->instruments[18].outputTrack = 4;
+    p->instruments[19].plugin.id = "no.such.plugin";
+    rig.bus.replaceProject(std::move(p));
+
+    auto host = rig.host();
+    std::uint32_t now = 0;
+    host->frame(now, 0, -1);
+    auto& pool = host->pool();
+    REQUIRE(pool.live(1, 2)); // scene 2's slot, although scene 1 plays: the pool is always live
+    CHECK(host->poolState(18) == 2);
+    CHECK(host->poolState(19) == 3); // not installed
+    CHECK(host->poolState(5) == 3);  // nothing there
+    rig.engine.engine().processBlock();
+    CHECK(rig.engine.engine().sources().poolPlugin(18) == pool.node(1, 2));
+    CHECK(rig.engine.engine().instrument(1, 2) == nullptr); // not a track's instrument
+
+    auto* node = pool.node(1, 2);
+    REQUIRE(node != nullptr);
+    REQUIRE(node->instance().setValue(1, 0.5));
+    rig.engine.engine().processBlock();
+    CHECK(host->save() >= 1);
+    const auto saved = rig.bus.project().instruments[18].plugin.state;
+    CHECK(saved.rfind("sha256:", 0) == 0);
+    CHECK_FALSE(rig.bus.canUndo());
+
+    // The state id going back (an undo of another instrument edit restores the list): the live plug-in stays.
+    auto q = std::make_unique<model::Project>(rig.bus.project());
+    q->instruments[18].plugin.state.clear();
+    rig.bus.replaceProject(std::move(q));
+    host->frame(now += 16, 0, -1);
+    CHECK(pool.node(1, 2) == node);
+
+    // The slot emptied: unmounted, the engine lets go.
+    auto r = std::make_unique<model::Project>(rig.bus.project());
+    r->instruments.resize(18);
+    rig.bus.replaceProject(std::move(r));
+    host->frame(now += 16, 0, -1);
+    CHECK_FALSE(pool.mounted(1, 2));
+    for (int k = 0; k < 8 && pool.busy(); ++k)
+    {
+        rig.engine.engine().processBlock();
+        host->frame(now += 3000, 0, -1);
+    }
+    rig.engine.engine().processBlock();
+    CHECK(rig.engine.engine().sources().poolPlugin(18) == nullptr);
+}
+
 TEST_CASE("PluginHost: the scan runs in the background; slots wait for it")
 {
     Rig rig;

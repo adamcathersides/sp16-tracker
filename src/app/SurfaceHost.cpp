@@ -62,7 +62,7 @@ public:
         if (shell_.current().id != "track.tracker")
             return {};
         const auto& s = shell_.state();
-        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded};
+        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins};
     }
     void trackHit(int track0, double nowMs) override
     {

@@ -267,6 +267,36 @@ TEST_CASE("tracker: LOAD INSTRUMENT adds the file to the pool and makes the slot
     CHECK(bus.project().sample("sha256:kick") == nullptr);
 }
 
+TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state recorded without undo, clear", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 9));
+    const auto& in = bus.project().instruments[4];
+    CHECK(in.isPlugin());
+    CHECK(in.used());
+    CHECK(in.sample.empty());
+    CHECK(in.plugin.name == "Synth");
+    CHECK(in.outputTrack == 9);
+    CHECK_FALSE(domain::trackerLoadPluginInstrument(bus, 4, "", "x", 0));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, domain::InstrumentField::OutputTrack, 30));
+    CHECK(bus.project().instruments[4].outputTrack == 15); // clamped to the tracks
+    REQUIRE(domain::trackerRecordInstrumentState(bus, 4, "sha256:s1"));
+    CHECK(bus.project().instruments[4].plugin.state == "sha256:s1");
+    CHECK_FALSE(domain::trackerRecordInstrumentState(bus, 4, "sha256:s1"));
+    CHECK_FALSE(domain::trackerRecordInstrumentState(bus, 0, "sha256:s1")); // no plug-in there
+    REQUIRE(bus.undo()); // the OUTPUT TRACK turn (the state record is no step of its own)
+    CHECK(bus.project().instruments[4].outputTrack == 9);
+    // The undo restores the list as it was, state id included: the host does not mount a pool plug-in again for a
+    // state id alone (only a new plug-in id); its next autosave records the live state again (app/PluginHost).
+    CHECK(bus.project().instruments[4].plugin.state.empty());
+    // A sample loaded into the slot replaces the plug-in; clearing empties the slot entirely.
+    REQUIRE(domain::trackerSetInstrument(bus, 4, "sha256:aa", "Kick"));
+    CHECK_FALSE(bus.project().instruments[4].isPlugin());
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
+    REQUIRE(domain::trackerSetInstrument(bus, 4, ""));
+    CHECK(bus.project().instruments.empty());
+}
+
 TEST_CASE("tracker: a note can carry its INSTR; −1 clears it, kNoInstrument leaves it", "[domain][tracker]")
 {
     edit::CommandBus bus;

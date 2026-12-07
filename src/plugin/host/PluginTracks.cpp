@@ -16,9 +16,20 @@ constexpr std::uint16_t kBusyTries = 300; // frames (5 s at 60 fps)
 }
 
 PluginTracks::PluginTracks(clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
-                           clap::HostInfo info)
-    : registry_(registry), bridge_(bridge), sampleRate_(sampleRate), info_(std::move(info))
+                           clap::HostInfo info, bool pool)
+    : registry_(registry), bridge_(bridge), sampleRate_(sampleRate), info_(std::move(info)), pool_(pool)
 {
+}
+
+bool PluginTracks::install(adapters::PluginInstrument& node, int scene, int track)
+{
+    return pool_ ? node.installIntoPool(bridge_, scene * core::kTracks + track) : node.installInto(bridge_, scene, track);
+}
+
+bool PluginTracks::uninstall(int scene, int track)
+{
+    return pool_ ? bridge_.installRaw(engine::bridge::InstallKind::PoolPlugin, 0, scene * core::kTracks + track, nullptr, nullptr)
+                 : bridge_.installRaw(engine::bridge::InstallKind::Instrument, scene, track, nullptr, nullptr);
 }
 
 PluginTracks::~PluginTracks()
@@ -327,7 +338,7 @@ void PluginTracks::bringUp(int scene, int track)
     inst.clearDirty();
     auto* node = new adapters::PluginInstrument(std::move(made.value()));
     node->setBypass(s.bypass);
-    if (! node->installInto(bridge_, scene, track))
+    if (! install(*node, scene, track))
     {
         // The engine takes it on a later frame; one that never does (its queue stays full) gives up after a while.
         lastError_ = "The engine is busy";
@@ -382,7 +393,7 @@ bool PluginTracks::stepDown(int scene, int track, std::uint32_t nowMs)
     s.detachAsked = true;
     if (! s.node->instance().detach())
         return false; // the audio thread lets go at its next render
-    if (! bridge_.installRaw(engine::bridge::InstallKind::Instrument, scene, track, nullptr, nullptr))
+    if (! uninstall(scene, track))
         return false; // queue full: try again next frame
     s.node->release(); // the engine's reference is released by collect() after the grace period
     s.node = nullptr;

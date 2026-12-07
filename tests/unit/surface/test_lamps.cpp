@@ -290,6 +290,9 @@ TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork
     CHECK(f[sp16::Control::Step3].rgb == lampcolour::white);
     CHECK(f[sp16::Control::Step5].mode == LampMode::Dim); // holds an instrument
     CHECK(f[sp16::Control::Step1].mode == LampMode::Off); // empty
+    r.shell.slots.plugins = std::uint64_t {1} << 20; // a PLUGIN instrument: blue
+    f = r.frame();
+    CHECK(f[sp16::Control::Step5].rgb == lampcolour::blue);
     CHECK(f[sp16::Control::Bar2].mode == LampMode::On);   // the page
     CHECK(f[sp16::Control::Bar1].mode == LampMode::Dim);  // a page holding instruments
     CHECK(f[sp16::Control::Bar3].mode == LampMode::Off);

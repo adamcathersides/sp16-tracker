@@ -62,8 +62,16 @@ struct Page
         auto* host = sh.ctx.plugins;
         if (host == nullptr)
             return nullptr;
+        if (poolTarget >= 0) // fork, tracker-first M3: a pool PLUGIN instrument's page
+        {
+            const int sc = poolTarget / core::kTracks, t = poolTarget % core::kTracks;
+            return host->pool().live(sc, t) ? host->pool().node(sc, t) : nullptr;
+        }
         return host->tracks().live(sh.scene(), sh.track()) ? host->tracks().node(sh.scene(), sh.track()) : nullptr;
     }
+    // Fork, tracker-first M3: which plug-in the page follows — pool instrument 0–63 (INSTRUMENT › PARAMETERS opens
+    // "track.pluginInstrument", whose page sends plugin.target), −1 = the selected PLUGIN track (TRACK MENU's page).
+    int poolTarget = -1;
 
     void drop()
     {
@@ -174,14 +182,20 @@ struct Page
         follow();
         const auto& track =
             sh.project().scenes[static_cast<std::size_t>(sh.scene())].tracks[static_cast<std::size_t>(sh.track())];
-        const bool chosen = track.type == model::TrackType::Plugin && ! track.plugin.id.empty();
+        const auto& list = sh.project().instruments;
+        const model::PluginInstrument* poolPlugin =
+            poolTarget >= 0 && poolTarget < static_cast<int>(list.size()) ? &list[static_cast<std::size_t>(poolTarget)].plugin : nullptr;
+        const bool chosen = poolTarget >= 0 ? poolPlugin != nullptr && ! poolPlugin->id.empty()
+                                            : track.type == model::TrackType::Plugin && ! track.plugin.id.empty();
+        const std::string& chosenId = poolPlugin != nullptr ? poolPlugin->id : track.plugin.id;
         Status status = Status::None;
         if (chosen && node != nullptr)
             status = Status::Live;
         else if (chosen)
             status = ! host->scanned() || host->scanning() ||
-                             (host->tracks().mounted(sh.scene(), sh.track()) &&
-                              ! host->tracks().failed(sh.scene(), sh.track()))
+                             (poolTarget >= 0 ? host->poolState(poolTarget) == 1
+                                              : host->tracks().mounted(sh.scene(), sh.track()) &&
+                                                    ! host->tracks().failed(sh.scene(), sh.track()))
                          ? Status::Loading
                          : Status::Missing;
         if (status != view.status)
@@ -189,7 +203,7 @@ struct Page
         view.status = status;
         view.error = {};
         if (status == Status::Missing)
-            view.error = host->scanner() != nullptr && host->scanner()->plugin(track.plugin.id) != nullptr
+            view.error = host->scanner() != nullptr && host->scanner()->plugin(chosenId) != nullptr
                              ? std::string_view("COULD NOT START")
                              : std::string_view("NOT INSTALLED");
         if (node != nullptr)
@@ -233,6 +247,13 @@ struct Page
 
     bool command(const gui::UiCommand& c)
     {
+        if (c.id == "plugin.target") // fork, tracker-first M3: a = pool instrument, −1 = the selected track
+        {
+            poolTarget = c.a >= 0 && c.a < 64 ? c.a : -1;
+            follow();
+            ++changes;
+            return true;
+        }
         follow();
         if (c.id == "plugin.screen")
         {
@@ -283,6 +304,7 @@ struct Presets
 {
     explicit Presets(Shared& s) : sh(s) {}
     Shared& sh;
+    const int* poolTarget = nullptr; // fork, tracker-first M3: the page's target (≥ 0: a pool instrument, no presets yet)
     std::unique_ptr<PresetSource> source;
     gui::screens::PluginPresetsView view;
 
@@ -294,7 +316,12 @@ struct Presets
         if (source == nullptr)
         {
             source = std::make_unique<PresetSource>(host->presets(),
-                                                    [this, host] { return host->presetSlot(sh.scene(), sh.track()); });
+                                                    [this, host]
+                                                    {
+                                                        return poolTarget != nullptr && *poolTarget >= 0
+                                                                   ? std::unique_ptr<PresetSlot> {}
+                                                                   : host->presetSlot(sh.scene(), sh.track());
+                                                    });
             view.source = source.get();
         }
         return &view;
@@ -307,10 +334,11 @@ void registerPluginPage(UiRouter& r, Shared& sh)
     auto presets = std::make_shared<Presets>(sh);
     r.addView("plugin.presets", [presets] { return static_cast<const void*>(presets->fill()); });
     auto part = std::make_shared<Page>(sh);
+    presets->poolTarget = &part->poolTarget; // both live as long as the router
     r.addView("plugin.page", [part] { return static_cast<const void*>(part->fill()); });
     r.addFrame([part](double nowMs) { part->frame(nowMs); });
     for (const char* id :
-         {"plugin.screen", "plugin.turn", "plugin.page", "plugin.touch", "plugin.selector", "plugin.push"})
+         {"plugin.screen", "plugin.turn", "plugin.page", "plugin.touch", "plugin.selector", "plugin.push", "plugin.target"})
         r.addCommand(id, [part](const gui::UiCommand& c) { return part->command(c); });
 }
 } // namespace app::track

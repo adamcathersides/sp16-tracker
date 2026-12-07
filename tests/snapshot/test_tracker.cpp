@@ -566,3 +566,50 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     press(fx, sp16::Control::Back); // BACK (no folders open): TRACKER
     CHECK(fx.shell->current().id == "track.tracker");
 }
+
+TEST_CASE("snapshot.tracker: a PLUGIN instrument (M3) — PLUG in the footer, OUT TRK on its INSTRUMENT page, SELECT opens its "
+          "parameters; LOAD INSTRUMENT offers PLUGIN",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[6].data(), v.instrumentNames[6].size(), "Synth");
+    v.instrumentKind[6] = gui::screens::TrackerView::InstrumentKind::Plugin;
+    v.instrumentState[6] = 2;
+    v.instrumentPlay[6].outputTrack = 4;
+    v.instrumentCount = 7;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(7)); // instrument 07
+    auto t = texts(fx.settle());
+    CHECK(has(t, "INS 07  \xC2\xB7  PLUG  \xC2\xB7  Synth"));
+    CHECK(fx.shell->state().screenStepPlugins == (std::uint64_t {1} << 6));
+
+    press(fx, sp16::step(7)); // again: its INSTRUMENT page
+    REQUIRE(fx.shell->current().id == "track.instrument");
+    t = texts(fx.settle());
+    CHECK(has(t, "PLUGIN  Synth"));
+    CHECK(has(t, "OUTPUT TRACK 05"));
+    CHECK(has(t, "OUT TRK"));
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob3;
+    turn.value = 2;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sentStartsWith(fx, "trk.insParam 6 13 6")); // OUTPUT TRACK 05 → 07
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-plugin.ppm");
+
+    press(fx, sp16::Control::SelectorPush); // its parameters
+    CHECK(fx.shell->current().id == "track.pluginInstrument");
+    CHECK(sentStartsWith(fx, "plugin.target 6"));
+
+    // LOAD INSTRUMENT's rail has PLUGIN.
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(8)); // 08: empty
+    press(fx, sp16::step(8)); // LOAD INSTRUMENT
+    REQUIRE(fx.shell->current().id == "track.browseInstrument");
+    CHECK(has(texts(fx.settle()), "PLUGIN"));
+}

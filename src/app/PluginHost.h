@@ -145,6 +145,13 @@ public:
     bool scanning() const noexcept { return worker_.joinable(); }
     plugin::host::PluginTracks& tracks() noexcept { return tracks_; }
     plugin::host::PluginFxSlots& fx() noexcept { return fx_; } // PLUGIN FX slots (engine::fxbank slot order)
+    // Fork, tracker-first M3: the instrument pool's PLUGIN instruments (model::TrackerInstrument::plugin), always live,
+    // slot (i / 16, i % 16) = pool instrument i. Reconciled from the project every frame like the tracks, but only a
+    // new plug-in id mounts a slot again (an undo that restores an older state id leaves the live plug-in as it is;
+    // the next autosave records its state again). Their states autosave and save as the tracks' do.
+    plugin::host::PluginTracks& pool() noexcept { return pool_; }
+    // A pool instrument's plug-in: 1 waiting (scan / bring-up), 2 live, 3 failed (not installed, did not start).
+    int poolState(int instrument) const noexcept;
     const std::string& lastError() const noexcept { return lastError_; }
 
     // PRESETS: the library and the slot of (scene, track)'s PLUGIN instrument (null: no live plug-in there). The slot
@@ -176,6 +183,7 @@ private:
     // The session store keeps exactly the states the project names (copied from the bundle when only there).
     void adoptSession();
     void reconcileFx(const plugin::clap::StateStore& store);
+    void reconcilePool(const plugin::clap::StateStore& store); // fork, tracker-first M3
     void keepFxState(int scene, int engineSlot, int slot, int track);
     // The bytes of `stateId` while held (put into `store` first when there is one now: then null).
     const std::vector<std::byte>* heldFor(const std::string& stateId, const plugin::clap::StateStore& store);
@@ -200,6 +208,9 @@ private:
     std::array<std::array<Mounted, core::kTracks>, core::kScenes> mounted_{};
     plugin::host::PluginFxSlots fx_;
     std::array<std::array<Mounted, engine::fxbank::kFxSlots>, core::kScenes> mountedFx_{};
+    plugin::host::PluginTracks pool_; // fork, tracker-first M3
+    static constexpr int kPoolSlots = 64; // the instruments the STEP × BAR keys reach (01–64)
+    std::array<Mounted, kPoolSlots> mountedPool_{};
     std::unique_ptr<plugin::scan::Scanner> scanner_;
     std::uint64_t scanGeneration_ = 0;
     std::thread worker_;

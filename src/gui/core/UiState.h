@@ -71,7 +71,7 @@ struct UiState
     // fork: TRACKER's sample slots on the STEP / BAR keys: the page (BAR 1–4, 0–3; −1 = the keys are the sequencer's),
     // the selected slot (0–63, −1 = none) and which of the 64 slots hold a sample (bit n = slot n).
     int screenStepPage = -1, screenStepSelected = -1;
-    std::uint64_t screenStepLoaded = 0;
+    std::uint64_t screenStepLoaded = 0, screenStepPlugins = 0; // …and which of them are PLUGIN instruments
     int browseInstrument = -1; // fork: the instrument slot LOAD INSTRUMENT (track.browseInstrument) loads into
     int stepHeld = 0;   // 1–16 while a step key is held (UID-166), 0 = none
     int shownBar = 0;   // 0–3: the bar the step keys show, toggle and lock on (the BAR keys, SEQUENCE's BAR)

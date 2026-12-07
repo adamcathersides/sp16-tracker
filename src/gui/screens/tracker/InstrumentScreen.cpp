@@ -57,7 +57,7 @@ constexpr int kRailLoad = 0, kRailPhrase = 1, kRailReverse = 2, kRailKnobs = 3;
 // trk.insParam fields (domain::InstrumentField).
 constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
               kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11,
-              kFieldSlices = 12;
+              kFieldSlices = 12, kFieldOutputTrack = 13;
 constexpr std::string_view kStates[4] = {"", "loading", "", "missing"};
 
 ColumnSpec makeColumn(std::string_view label, float lo, float hi)
@@ -76,6 +76,7 @@ const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 63), makeColu
                                       makeColumn("ENV", 0, 1), makeColumn("ATTACK", 0, 127), makeColumn("HOLD", 0, 128),
                                       makeColumn("RELEASE", 0, 128)}};
 const ColumnSpec kSliceSpec = makeColumn("SLICES", 0, 64);
+const ColumnSpec kOutTrackSpec = makeColumn("OUT TRK", 1, 16); // M3: a PLUGIN instrument's OUTPUT TRACK
 
 class InstrumentBody final : public Widget, public StripOwner, public RailOwner
 {
@@ -95,6 +96,10 @@ public:
         return v != nullptr ? *v : kEmpty;
     }
     bool used(int i) const { return view().instrumentNames[static_cast<std::size_t>(i)][0] != 0; }
+    bool plugin(int i) const // M3: a PLUGIN instrument (OUT TRK on knob 3, SELECT push: its parameters)
+    {
+        return used(i) && view().instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Plugin;
+    }
     int phrases(int i) const { return view().instrumentPhrases[static_cast<std::size_t>(i)]; }
     int playing(int i) const { return view().instrumentPlaying[static_cast<std::size_t>(i)]; }
 
@@ -150,6 +155,26 @@ public:
             dl.text(kInfoX, y + 50, Align::Left, TextStyleId::Caption, p.text2, text);
             dl.text(kInfoX, y + 80, Align::Left, TextStyleId::Caption, p.text3,
                     "Load a sample onto that track first with BROWSE (Ctrl+2 on a computer).");
+            return;
+        }
+        if (plugin(cursor_))
+        {
+            const auto st = v.instrumentState[static_cast<std::size_t>(cursor_)];
+            std::snprintf(text, sizeof text, "PLUGIN  %s%s", v.instrumentNames[static_cast<std::size_t>(cursor_)].data(),
+                          st == 3 ? "   (not installed or did not start)" : st == 1 ? "   (loading)" : "");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, st == 3 ? p.rec : p.text1, text);
+            y += 30;
+            std::snprintf(text, sizeof text, "OUTPUT TRACK %02d", play(cursor_).outputTrack + 1);
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text1, text);
+            y += 26;
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2,
+                    "Its sound goes through that track's mixer strip and FX, whichever track plays it.");
+            y += 22;
+            std::snprintf(text, sizeof text, "Any track plays it: a note with INS %02d (STEP picks it for the pads).", cursor_ + 1);
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2, text);
+            y += 40;
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text3,
+                    "Push SELECT: its parameters.   OUT TRK knob: the output track.   LOAD: replace it.");
             return;
         }
         std::snprintf(text, sizeof text, "SAMPLE  %s", v.instrumentNames[static_cast<std::size_t>(cursor_)].data());
@@ -249,6 +274,8 @@ public:
         {
         case kRailLoad: load(); return true;
         case kRailPhrase:
+            if (plugin(cursor_))
+                return true;
             if (phrases(cursor_) == 0)
                 newPhrase();
             else
@@ -259,7 +286,7 @@ public:
             host_->bindStrip(page_ == 1 ? &kEnvStrip : page_ == 2 ? &kSliceStrip : nullptr);
             return true;
         case kRailReverse:
-            if (used(cursor_))
+            if (used(cursor_) && ! plugin(cursor_))
                 host_->command({"trk.insParam", cursor_, kFieldReverse, play(cursor_).reverse ? 0 : 1});
             return true;
         default: return false;
@@ -267,7 +294,7 @@ public:
     }
     void railState(int index, const RailItemSpec&, RailItemState& s) const override
     {
-        const bool u = used(cursor_);
+        const bool u = used(cursor_) && ! plugin(cursor_); // M3: a plug-in has no phrases / reverse here yet
         switch (index)
         {
         case kRailLoad: s.disabled = false; break;
@@ -301,6 +328,17 @@ public:
         int len = 0;
         if (column == kKnobInstrument)
             len = std::snprintf(text.data(), text.size(), "%02d", cursor_ + 1);
+        else if (plugin(cursor_)) // M3: OUT TRK on knob 3; the sample's knobs do not apply
+        {
+            if (column != kKnobStart || page_ != 0)
+            {
+                c.disabled = true;
+                return;
+            }
+            c.spec = &kOutTrackSpec;
+            c.value = static_cast<float>(play(cursor_).outputTrack + 1);
+            len = std::snprintf(text.data(), text.size(), "%02d", play(cursor_).outputTrack + 1);
+        }
         else if (page_ == 1)
             len = envColumn(column, c, text);
         else if (page_ == 2)
@@ -348,6 +386,14 @@ public:
         if (column == kKnobInstrument)
         {
             choose(cursor_ + detents);
+            return true;
+        }
+        if (plugin(cursor_)) // M3: OUT TRK
+        {
+            if (column != kKnobStart || page_ != 0)
+                return false;
+            host_->command({"trk.insParam", cursor_, kFieldOutputTrack,
+                            std::clamp(play(cursor_).outputTrack + detents, 0, core::kTracks - 1)});
             return true;
         }
         if (page_ == 1)
@@ -406,6 +452,12 @@ private:
     }
     void nextStep()
     {
+        if (plugin(cursor_)) // M3: its parameters (the plug-in's page)
+        {
+            host_->state().browseInstrument = cursor_;
+            host_->open("track.pluginInstrument");
+            return;
+        }
         if (! used(cursor_))
             load();
         else if (phrases(cursor_) == 0)

@@ -79,10 +79,13 @@ public:
     }
 
 public:
-    explicit PluginPage(const BodyArgs& a) : host_(a.host), knobs_(a.host)
+    // poolInstrument ≥ 0 (fork, tracker-first M3): the page of that pool PLUGIN instrument ("track.pluginInstrument").
+    explicit PluginPage(const BodyArgs& a, int poolInstrument = -1) : host_(a.host), knobs_(a.host)
     {
-        if (host_ != nullptr)
-            host_->command({"plugin.screen", 1, 0, 0}); // the canvas opens while the page is shown
+        if (host_ == nullptr)
+            return;
+        host_->command({"plugin.target", poolInstrument, 0, 0}); // which plug-in it shows, before anything reads it
+        host_->command({"plugin.screen", 1, 0, 0}); // the canvas opens while the page is shown
     }
     ~PluginPage() override
     {
@@ -368,8 +371,10 @@ private:
     mutable std::array<FixedText<8>, core::kKnobs> knobText_{};
 };
 
-std::unique_ptr<Widget> makePluginPage(const ScreenSpec&, const BodyArgs& a)
+std::unique_ptr<Widget> makePluginPage(const ScreenSpec& spec, const BodyArgs& a)
 {
+    if (spec.id == "track.pluginInstrument" && a.host != nullptr) // fork: the instrument TRACKER / INSTRUMENT chose
+        return std::make_unique<PluginPage>(a, std::clamp(a.host->state().browseInstrument, 0, 63));
     return std::make_unique<PluginPage>(a);
 }
 } // namespace
@@ -381,6 +386,16 @@ void registerPluginPage(ScreenRegistry& screens, BodyRegistry& bodies)
         .id = "track.plugin",
         .title = "PLUGIN",
         .parent = "track.menu",
+        .body = BodyTemplate::Full,
+        .contextBar = ContextBarKind::TrackContext,
+        .rail = {},
+        .bodyComponent = "PluginPage",
+        .strip = {"PLUGIN", {"plugin.k1", "plugin.k2", "plugin.k3", "plugin.k4", "plugin.k5", "plugin.k6"}}});
+    // Fork, tracker-first M3: a pool PLUGIN instrument's page (the slot in UiState::browseInstrument); BACK: INSTRUMENT.
+    screens.add(ScreenSpec{
+        .id = "track.pluginInstrument",
+        .title = "INSTRUMENT PLUGIN",
+        .parent = "track.instrument",
         .body = BodyTemplate::Full,
         .contextBar = ContextBarKind::TrackContext,
         .rail = {},

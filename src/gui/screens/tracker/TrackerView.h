@@ -59,6 +59,7 @@ struct TrackerView
         bool envelope = false; // M2.2: its own envelope (display indices as env.*)
         int attack = 0, hold = 128, release = 0;
         int slices = 0; // M2.3: 0 = off
+        int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
     std::array<TrackerTrackView, core::kTracks> tracks {};

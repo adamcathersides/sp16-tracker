@@ -42,8 +42,11 @@ class PluginTracks
 public:
     static constexpr std::uint32_t kTailWaitMs = 2000; // how long a leaving slot's voices may ring before it detaches
 
+    // Fork, tracker-first M3: `pool` = the instrument pool's PLUGIN instruments (app/PluginHost::pool()): slot
+    // (scene, track) is pool instrument scene · 16 + track, every mounted slot is live whatever the scenes are, and
+    // it installs as InstallKind::PoolPlugin of that index instead of a track's instrument.
     PluginTracks(clap::DsoRegistry& registry, engine::bridge::EngineBridge& bridge, double sampleRate,
-                 clap::HostInfo info = {});
+                 clap::HostInfo info = {}, bool pool = false);
     ~PluginTracks(); // releases every live slot (the engine must no longer render them)
     PluginTracks(const PluginTracks&) = delete;
     PluginTracks& operator= (const PluginTracks&) = delete;
@@ -121,7 +124,9 @@ private:
     static bool valid(int scene, int track) noexcept;
     base::Result<void> place(int scene, int track, const std::string& path, const std::string& pluginId,
                              std::span<const std::byte> state, bool bypass, const std::string& presetRef);
-    bool wanted(int scene) const noexcept { return scene == current_ || scene == queued_; }
+    bool wanted(int scene) const noexcept { return pool_ || scene == current_ || scene == queued_; }
+    bool install(adapters::PluginInstrument& node, int scene, int track);
+    bool uninstall(int scene, int track);
     void bringUp(int scene, int track);
     void beginDown(int scene, int track, bool ringOut);
     bool stepDown(int scene, int track, std::uint32_t nowMs); // true when finished
@@ -133,6 +138,7 @@ private:
     double sampleRate_;
     clap::HostInfo info_;
     int current_ = 0, queued_ = -1;
+    bool pool_ = false;
     std::array<std::array<Slot, core::kTracks>, core::kScenes> slots_ {};
     std::string lastError_;
 };

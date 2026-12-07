@@ -54,6 +54,14 @@ bool trackerSetInstrument(edit::CommandBus&, int index, const std::string& sampl
 // and the slot becomes a fresh sample instrument playing it (the old one's settings and phrases go). One undo step
 // "LOAD INSTRUMENT". False when the ref has no id, the index is invalid, or the slot already is exactly that.
 bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef& ref);
+// Fork, tracker-first M3: LOAD INSTRUMENT picked a CLAP plug-in: the slot becomes a fresh PLUGIN instrument hosting
+// `pluginId` (its defaults; `name` shown, `pathHint` where its binary was) heard on `outputTrack` (0–15). One undo
+// step "LOAD INSTRUMENT". False when the id is empty, the index invalid, or nothing changed.
+bool trackerLoadPluginInstrument(edit::CommandBus&, int index, const std::string& pluginId, const std::string& name,
+                                 int outputTrack);
+// The autosave's record of a PLUGIN instrument's state (clap::StateStore content id), no undo step (as
+// domain::plugins::recordPluginState). False when nothing changed or the slot holds no plug-in.
+bool trackerRecordInstrumentState(edit::CommandBus&, int index, const std::string& stateId);
 // Fork, tracker-first M2: one of an instrument's playback settings (INSTRUMENT page knobs; a knob's turns coalesce
 // into one undo step). Positions are frames of its sample; `frames` = the loaded sample's length (0 = unknown: no
 // clamping against it). START keeps the END where it was; END and LOOP START stay inside [START, END).
@@ -72,6 +80,7 @@ enum class InstrumentField : int
     Hold,      // 0–128 (128 = INFINITY)
     Release,   // 0–128 (128 = INFINITY)
     Slices,    // 0 = off, 2–64 (1 → off)
+    OutputTrack, // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);

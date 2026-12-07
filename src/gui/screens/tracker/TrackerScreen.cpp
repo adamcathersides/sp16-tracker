@@ -730,13 +730,18 @@ private:
     {
         auto& st = host_->state();
         const auto& v = view();
-        std::uint64_t loaded = 0;
+        std::uint64_t loaded = 0, plugins = 0;
         for (int i = 0; i < kSlotsPerPage * kSlotPages && i < TrackerView::kInstruments; ++i)
             if (v.instrumentNames[static_cast<std::size_t>(i)][0] != 0)
+            {
                 loaded |= std::uint64_t {1} << i;
+                if (v.instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Plugin)
+                    plugins |= std::uint64_t {1} << i;
+            }
         st.screenStepPage = slotPage_;
         st.screenStepSelected = instrument_ < kSlotsPerPage * kSlotPages ? instrument_ : -1;
         st.screenStepLoaded = loaded;
+        st.screenStepPlugins = plugins;
     }
     void showInstrument()
     {

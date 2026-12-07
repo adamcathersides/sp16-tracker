@@ -4,6 +4,7 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
+#include "app/PluginHost.h"
 #include "app/SampleHost.h"
 #include "app/SettingsValues.h"
 #include "edit/CommandBus.h"
@@ -179,6 +180,18 @@ struct TrackerPart
             if (i >= n)
                 continue;
             const auto& inst = p.instruments[static_cast<std::size_t>(i)];
+            view.instrumentKind[static_cast<std::size_t>(i)] = gui::screens::TrackerView::InstrumentKind::Sample;
+            if (inst.isPlugin()) // M3: a PLUGIN instrument (its host: app/PluginHost's pool)
+            {
+                view.instrumentKind[static_cast<std::size_t>(i)] = gui::screens::TrackerView::InstrumentKind::Plugin;
+                const std::string& label = ! inst.name.empty() ? inst.name : inst.plugin.name.empty() ? inst.plugin.id : inst.plugin.name;
+                std::snprintf(name.data(), name.size(), "%s", label.c_str());
+                play.outputTrack = inst.outputTrack;
+                play.transpose = inst.transpose;
+                play.volume = inst.volume;
+                state = sh.ctx.plugins != nullptr ? static_cast<std::uint8_t>(sh.ctx.plugins->poolState(i)) : 2;
+                continue;
+            }
             if (inst.sample.empty())
                 continue;
             play.frames = instrumentFrames(i);
@@ -562,7 +575,7 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
     // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
     r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {
-        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::Slices))
+        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::OutputTrack))
             return false;
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));

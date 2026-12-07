@@ -1,6 +1,8 @@
 #include "domain/TrackerEdits.h"
 
+#include "core/Limits.h"
 #include "domain/ModelSlots.h"
+#include "edit/Command.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "edit/SetValue.h"
@@ -328,9 +330,15 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
         next.resize(static_cast<std::size_t>(index + 1));
     }
     auto& slot = next[static_cast<std::size_t>(index)];
-    slot.sample = sampleId;
-    slot.name = sampleId.empty() ? std::string {} : name;
-    while (! next.empty() && next.back().sample.empty())
+    if (sampleId.empty())
+        slot = {}; // cleared: nothing of the old instrument stays (its plug-in included)
+    else
+    {
+        slot.sample = sampleId;
+        slot.name = name;
+        slot.plugin = {};
+    }
+    while (! next.empty() && ! next.back().used())
         next.pop_back();
     if (next == bus.project().instruments)
         return false;
@@ -363,6 +371,62 @@ bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::Sample
     return true;
 }
 
+bool trackerLoadPluginInstrument(edit::CommandBus& bus, int index, const std::string& pluginId, const std::string& name,
+                                 int outputTrack)
+{
+    if (index < 0 || index >= model::kTrackerInstruments || pluginId.empty())
+        return false;
+    auto next = bus.project().instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    model::TrackerInstrument fresh;
+    fresh.name = name;
+    fresh.plugin.id = pluginId;
+    fresh.plugin.name = name;
+    fresh.outputTrack = std::clamp(outputTrack, 0, core::kTracks - 1);
+    if (next[static_cast<std::size_t>(index)] == fresh)
+        return false;
+    next[static_cast<std::size_t>(index)] = std::move(fresh);
+    bus.execute(edit::makeSetValue("LOAD INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    return true;
+}
+
+namespace
+{
+class RecordInstrumentState final : public edit::Command
+{
+public:
+    RecordInstrumentState(int index, std::string id) : Command(edit::CommandKind::Other), index_(index), id_(std::move(id)) {}
+    std::string_view label() const override { return "PLUG-IN STATE"; }
+    void apply(model::Project& p) override
+    {
+        if (index_ < static_cast<int>(p.instruments.size()))
+            p.instruments[static_cast<std::size_t>(index_)].plugin.state = id_;
+    }
+    std::unique_ptr<edit::Command> inverse(const model::Project&) const override { return nullptr; } // no undo step
+    void collectChanges(edit::ChangeSet& c) const override
+    {
+        c.add(edit::StructuralChange {edit::Structure::Sample, core::Scope::project(), {}});
+    }
+    std::size_t sizeBytes() const override { return sizeof(*this) + id_.capacity(); }
+
+private:
+    int index_;
+    std::string id_;
+};
+} // namespace
+
+bool trackerRecordInstrumentState(edit::CommandBus& bus, int index, const std::string& stateId)
+{
+    const auto& list = bus.project().instruments;
+    if (index < 0 || index >= static_cast<int>(list.size()) || ! list[static_cast<std::size_t>(index)].isPlugin() ||
+        list[static_cast<std::size_t>(index)].plugin.state == stateId)
+        return false;
+    bus.execute(std::make_unique<RecordInstrumentState>(index, stateId));
+    bus.markModified({}); // dirty without an undo step
+    return true;
+}
+
 namespace
 {
 model::Phrase* phraseIn(std::vector<model::TrackerInstrument>& list, int instrument, int phrase) noexcept
@@ -386,7 +450,7 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
                                std::int64_t frames)
 {
     auto next = bus.project().instruments;
-    if (instrument < 0 || instrument >= static_cast<int>(next.size()) || next[static_cast<std::size_t>(instrument)].sample.empty())
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].used())
         return false;
     auto& in = next[static_cast<std::size_t>(instrument)];
     constexpr std::int64_t kWhole = model::playback::kWholeSample;
@@ -417,6 +481,7 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::Hold: in.hold = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
         case InstrumentField::Release: in.release = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
         case InstrumentField::Slices: in.slices = value < 2 ? 0 : static_cast<int>(std::min<std::int64_t>(value, 64)); break;
+        case InstrumentField::OutputTrack: in.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }

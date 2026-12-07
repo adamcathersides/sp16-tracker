@@ -7,6 +7,7 @@
 #include "deck/os/Process.h"
 #include "domain/FxEdits.h"
 #include "domain/PluginState.h"
+#include "domain/TrackerEdits.h"
 #include "edit/CommandBus.h"
 #include "model/PluginStates.h"
 #include "model/Project.h"
@@ -39,7 +40,7 @@ PluginHost::PluginHost(plugin::clap::DsoRegistry& registry, engine::bridge::Engi
                        edit::CommandBus& bus, BundleDir bundle, Options options)
     : bus_(bus), registry_(registry), bundle_(std::move(bundle)), opt_(std::move(options)),
       tracks_(registry, bridge, sampleRate), presets_(opt_.presetsFolder), fx_(registry, bridge, sampleRate),
-      project_(bus.generation())
+      pool_(registry, bridge, sampleRate, {}, true), project_(bus.generation())
 {
     if (opt_.sessionFolder.empty()) // tools and tests without one: a folder of this process in the temp directory
         opt_.sessionFolder = (std::filesystem::path(base::os::tempDirectory()) /
@@ -238,6 +239,59 @@ void PluginHost::reconcile()
                              tracks_.lastError().c_str());
         }
     reconcileFx(store);
+    reconcilePool(store);
+}
+
+void PluginHost::reconcilePool(const plugin::clap::StateStore& store)
+{
+    const auto& list = bus_.project().instruments;
+    for (int i = 0; i < kPoolSlots; ++i)
+    {
+        const int sc = i / core::kTracks, t = i % core::kTracks;
+        const model::TrackerInstrument* in = i < static_cast<int>(list.size()) ? &list[static_cast<std::size_t>(i)] : nullptr;
+        const bool wanted = in != nullptr && in->isPlugin();
+        auto& m = mountedPool_[static_cast<std::size_t>(i)];
+        if (! wanted)
+        {
+            if (! m.id.empty())
+            {
+                pool_.unmount(sc, t);
+                m = {};
+            }
+            continue;
+        }
+        if (m.id == in->plugin.id && (! m.failed || m.scan == scanGeneration_))
+            continue; // the same plug-in (a state id alone does not mount it again)
+        if (scanner_ == nullptr)
+            startScan();
+        if (scanner_ == nullptr)
+            continue;
+        plugin::host::PluginRef ref;
+        ref.pluginId = in->plugin.id;
+        ref.stateFile = in->plugin.state;
+        ref.presetRef = in->plugin.preset;
+        auto r = pool_.mount(sc, t, ref, *scanner_, store, heldFor(in->plugin.state, store));
+        m = {in->plugin.id, in->plugin.state, ! r, scanGeneration_, false, in->plugin.preset};
+        if (! r)
+        {
+            pool_.unmount(sc, t);
+            lastError_ = r.error().message;
+            DECK_LOG_WARN("plugin", "instrument %02d: %s: %s", i + 1, in->plugin.id.c_str(), lastError_.c_str());
+        }
+    }
+}
+
+int PluginHost::poolState(int instrument) const noexcept
+{
+    if (instrument < 0 || instrument >= kPoolSlots)
+        return 0;
+    const auto& m = mountedPool_[static_cast<std::size_t>(instrument)];
+    const int sc = instrument / core::kTracks, t = instrument % core::kTracks;
+    if (m.id.empty())
+        return scanner_ == nullptr ? 1 : 3; // waiting for the scan, else nothing mounted (not installed)
+    if (m.failed || pool_.failed(sc, t))
+        return 3;
+    return pool_.live(sc, t) ? 2 : 1;
 }
 
 void PluginHost::reconcileFx(const plugin::clap::StateStore& store)
@@ -401,6 +455,28 @@ base::Result<int> PluginHost::saveInto(bool settle)
         failed = failed ? failed : writtenFx.error();
     }
     recordFxStates();
+    auto writtenPool = pool_.saveDirty(store, settle); // fork, tracker-first M3
+    if (! writtenPool)
+    {
+        lastError_ = writtenPool.error().message;
+        DECK_LOG_WARN("plugin", "saving instrument states: %s", lastError_.c_str());
+        failed = failed ? failed : writtenPool.error();
+    }
+    for (int i = 0; i < kPoolSlots; ++i)
+    {
+        auto& m = mountedPool_[static_cast<std::size_t>(i)];
+        if (m.id.empty() || m.failed)
+            continue;
+        const auto ref = pool_.ref(i / core::kTracks, i % core::kTracks);
+        if (! ref || ref->stateFile.empty())
+            continue;
+        const auto& list = bus_.project().instruments;
+        if (i >= static_cast<int>(list.size()) || list[static_cast<std::size_t>(i)].plugin.id != m.id ||
+            list[static_cast<std::size_t>(i)].plugin.state == ref->stateFile)
+            continue;
+        m.state = ref->stateFile;
+        domain::trackerRecordInstrumentState(bus_, i, ref->stateFile);
+    }
     for (int s = 0; s < core::kScenes; ++s)
         for (int t = 0; t < core::kTracks; ++t)
         {
@@ -419,7 +495,7 @@ base::Result<int> PluginHost::saveInto(bool settle)
         }
     if (failed) // (the ones written are recorded)
         return *failed;
-    return (written ? written.value() : 0) + (writtenFx ? writtenFx.value() : 0);
+    return (written ? written.value() : 0) + (writtenFx ? writtenFx.value() : 0) + (writtenPool ? writtenPool.value() : 0);
 }
 
 base::Result<void> PluginHost::saveFor(const std::filesystem::path& bundle)
@@ -727,6 +803,12 @@ void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
                     m = {};
                 }
         }
+        for (int i = 0; i < kPoolSlots; ++i) // fork, tracker-first M3: the pool's plug-ins too
+            if (auto& m = mountedPool_[static_cast<std::size_t>(i)]; ! m.id.empty())
+            {
+                pool_.unmount(i / core::kTracks, i % core::kTracks);
+                m = {};
+            }
         project_ = bus_.generation();
         adopted_ = false;
     }
@@ -740,6 +822,7 @@ void PluginHost::frame(std::uint32_t nowMs, int currentScene, int queuedScene)
     fx_.setScenes(currentScene, queuedScene);
     reconcile();
     fx_.idle(nowMs);
+    pool_.idle(nowMs);   // fork, tracker-first M3
     tracks_.idle(nowMs); // and the bridge's collect
     if (nowMs - savedMs_ >= opt_.autosaveMs)
     {

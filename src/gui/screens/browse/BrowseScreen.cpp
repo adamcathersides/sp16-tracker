@@ -236,7 +236,7 @@ public:
             st.on = setting(kPreview) >= 0.5f;
             break;
         case kRailAssigned:
-            st.disabled = empty || filterText();
+            st.disabled = instrument_ < 0 && (empty || filterText()); // LOAD INSTRUMENT: PLUGIN, always there
             break;
         case kRailUnload:
             st.disabled = empty;
@@ -428,6 +428,11 @@ private:
             host_->open("browse.setting");
             break;
         case kRailAssigned: // ASSIGNED SAMPLE: collapse to the roots, then open down to it (LIB-018)
+            if (instrument_ >= 0) // fork, LOAD INSTRUMENT: PLUGIN — a CLAP instrument into the slot instead
+            {
+                host_->open("instrument.plugin");
+                break;
+            }
             if (v != nullptr && ! v->assignedEmpty && ! filterText())
                 host_->command({"browse.open", t0, 0, 0});
             break;
@@ -469,6 +474,11 @@ constexpr RailItemSpec kBrowseRail[] = {{RailItemSpec::Kind::Option, "FILTER TYP
                                         {RailItemSpec::Kind::Button, "ASSIGNED SAMPLE"},
                                         {RailItemSpec::Kind::Button, "UNLOAD"},
                                         {RailItemSpec::Kind::Button, "DELETE"}};
+// Fork, tracker-first: LOAD INSTRUMENT's rail — BROWSE's first three, then PLUGIN (a CLAP instrument into the slot).
+constexpr RailItemSpec kLoadInstrumentRail[] = {{RailItemSpec::Kind::Option, "FILTER TYPE"},
+                                                {RailItemSpec::Kind::Toggle, "PREVIEW"},
+                                                {RailItemSpec::Kind::Button, "SETTING"},
+                                                {RailItemSpec::Kind::Button, "PLUGIN"}};
 } // namespace
 
 void registerBrowse(ScreenRegistry& screens, BodyRegistry& bodies)
@@ -491,7 +501,7 @@ void registerBrowse(ScreenRegistry& screens, BodyRegistry& bodies)
                             .parent = "track.tracker",
                             .body = BodyTemplate::RailContent,
                             .contextBar = ContextBarKind::TrackContext,
-                            .rail = std::span(kBrowseRail, 3),
+                            .rail = kLoadInstrumentRail,
                             .bodyComponent = "ListTable",
                             .strip = {"BROWSE",
                                       {"browse.filterType", "browse.sort", "browse.preview", "browse.previewVolume",

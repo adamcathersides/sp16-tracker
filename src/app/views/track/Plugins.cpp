@@ -6,6 +6,7 @@
 #include "app/views/track/TrackShared.h"
 
 #include "domain/PluginState.h"
+#include "domain/TrackerEdits.h"
 #include "gui/popups/PluginSelectView.h"
 #include "model/Project.h"
 
@@ -106,6 +107,16 @@ struct Part
         const auto& o = owned[static_cast<std::size_t>(c.c)];
         return domain::plugins::setTrackPlugin(sh.bus(), scene, track, o.id, o.name);
     }
+
+    // Fork, tracker-first M3: "trk.insPlugin" a = instrument 0–63, b = index into the list: LOAD INSTRUMENT's PLUGIN
+    // makes the slot a PLUGIN instrument heard on the selected track (its OUTPUT TRACK; the INSTRUMENT page changes it).
+    bool chooseInstrument(const gui::UiCommand& c)
+    {
+        if (c.b < 0 || c.b >= static_cast<int>(owned.size()))
+            return false;
+        const auto& o = owned[static_cast<std::size_t>(c.b)];
+        return domain::trackerLoadPluginInstrument(sh.bus(), c.a, o.id, o.name, sh.track());
+    }
 };
 } // namespace
 
@@ -114,5 +125,6 @@ void registerPlugins(UiRouter& r, Shared& sh)
     auto part = std::make_shared<Part>(sh);
     r.addView("plugin.select", [part] { return static_cast<const void*>(part->fill()); });
     r.addCommand("plugin.select", [part](const gui::UiCommand& c) { return part->choose(c); });
+    r.addCommand("trk.insPlugin", [part](const gui::UiCommand& c) { return part->chooseInstrument(c); });
 }
 } // namespace app::track

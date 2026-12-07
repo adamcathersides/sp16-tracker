@@ -146,6 +146,12 @@ struct TrackerInstrument
     // M2.3: slices as offsets — 0 = off, else 2–64 equal slices of [start, end): note C-4 plays slice 1, C#4 slice 2 …
     // (untransposed; notes outside the slices are silent).
     int slices = 0;
+    // M3 (DESIGN-v2 §2): a PLUGIN instrument — a hosted CLAP synth (plugin.id non-empty; then `sample` is empty) whose
+    // audio plays through its OUTPUT TRACK (0–15), whichever track plays its notes. Its state as a PLUGIN track's.
+    PluginInstrument plugin {};
+    int outputTrack = 0;
+    bool isPlugin() const noexcept { return ! plugin.id.empty(); }
+    bool used() const noexcept { return ! sample.empty() || isPlugin(); }
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

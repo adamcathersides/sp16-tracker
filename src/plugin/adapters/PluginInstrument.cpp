@@ -32,6 +32,13 @@ bool PluginInstrument::installInto(engine::bridge::EngineBridge& bridge, int sce
     return false;
 }
 
+bool PluginInstrument::installIntoPool(engine::bridge::EngineBridge& bridge, int index)
+{
+    retain();
+    return bridge.installRaw(engine::bridge::InstallKind::PoolPlugin, 0, index,
+                             static_cast<const engine::sources::InstrumentSource*>(this), &releaseFn);
+}
+
 void PluginInstrument::push(const engine::notes::NoteEvent& e) noexcept
 {
     if (! bypass_.load(std::memory_order_acquire))

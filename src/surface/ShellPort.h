@@ -59,7 +59,8 @@ public:
     {
         int page = -1;        // 0–3, −1 = none (the keys show the sequencer)
         int selected = -1;    // 0–63, −1 = none
-        std::uint64_t loaded = 0; // bit n = slot n holds a sample
+        std::uint64_t loaded = 0; // bit n = slot n holds an instrument
+        std::uint64_t plugins = 0; // bit n = slot n is a PLUGIN instrument (blue)
     };
     virtual ScreenSlots screenSlots() const { return {}; }
     // The coarse steps of the column encoder `knob0` turns (its span for the acceleration cap; 0 = never accelerate:

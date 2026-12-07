@@ -44,6 +44,8 @@ public:
     // Hands one new reference to the engine for (scene, track). False = the bridge's queue is full (no reference
     // was taken).
     bool installInto(engine::bridge::EngineBridge& bridge, int scene, int track);
+    // Fork, tracker-first M3: the same as pool instrument `index`'s plug-in (InstallKind::PoolPlugin).
+    bool installIntoPool(engine::bridge::EngineBridge& bridge, int index);
 
     clap::Instance& instance() noexcept { return *instance_; }
     const clap::Instance& instance() const noexcept { return *instance_; }

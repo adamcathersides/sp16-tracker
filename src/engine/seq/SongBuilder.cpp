@@ -75,6 +75,7 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i) noexcept
     s.hold = std::clamp(i.hold, 0, 128);
     s.release = std::clamp(i.release, 0, 128);
     s.slices = i.slices >= 2 ? std::min(i.slices, 64) : 0;
+    s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
     return s;
 }
 } // namespace engine::seq

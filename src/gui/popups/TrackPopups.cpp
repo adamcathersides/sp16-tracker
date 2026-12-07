@@ -238,6 +238,38 @@ ListRequest selectPluginList(ScreenHost& h)
     return req;
 }
 
+// Fork, tracker-first M3: LOAD PLUGIN (LOAD INSTRUMENT's PLUGIN): the scanned instruments; a choice loads into the
+// instrument slot LOAD INSTRUMENT is for (UiState::browseInstrument) as "trk.insPlugin", then TRACKER shows again.
+ListRequest instrumentPluginList(ScreenHost& h)
+{
+    auto req = selectPluginList(h);
+    if (! req.items.empty() && req.items.front().value == -1)
+        req.items.erase(req.items.begin()); // no NONE: the slot keeps what it has
+    const int instrument = h.state().browseInstrument;
+    req.title = "LOAD PLUGIN";
+    req.current = 0;
+    auto chosen = req.onChoose; // keeps the labels alive
+    req.onChoose = [&h, chosen, instrument](int, const ListItem& it)
+    {
+        (void) chosen;
+        if (it.value >= 0 && instrument >= 0 && h.command({"trk.insPlugin", instrument, it.value, 0}))
+            h.open("track.tracker");
+    };
+    return req;
+}
+
+std::unique_ptr<PopupWidget> makeInstrumentPlugin(const PopupSpec&, ScreenHost& h)
+{
+    const auto scanning = [&h]
+    {
+        const auto* v = h.viewAs<PluginSelectView>("plugin.select");
+        return v != nullptr && v->scanning;
+    };
+    if (! scanning())
+        return std::make_unique<ListPopup>(instrumentPluginList(h));
+    return std::make_unique<ScanList>([&h] { return instrumentPluginList(h); }, scanning);
+}
+
 std::unique_ptr<PopupWidget> makeSelectPlugin(const PopupSpec&, ScreenHost& h)
 {
     const auto scanning = [&h]
@@ -260,5 +292,6 @@ void registerTrackPopups(PopupRegistry& r)
     r.add({.kind = K::List, .id = "as1.bankSelect", .title = "BANK SELECT", .create = &makeAs1Bank});
     r.add({.kind = K::List, .id = "as1.progChange", .title = "PROG CHANGE", .create = &makeAs1Program});
     r.add({.kind = K::List, .id = "plugin.select", .title = "SELECT PLUGIN", .create = &makeSelectPlugin});
+    r.add({.kind = K::List, .id = "instrument.plugin", .title = "LOAD PLUGIN", .create = &makeInstrumentPlugin});
 }
 } // namespace gui::popups

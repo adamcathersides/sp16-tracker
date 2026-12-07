@@ -306,6 +306,11 @@ TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M
     i.hold = 128;
     i.release = 77;
     i.slices = 16;
+    auto& plug = p->instruments[1]; // M3: a PLUGIN instrument
+    plug.plugin.id = "org.example.synth";
+    plug.plugin.name = "Synth";
+    plug.plugin.state = "sha256:abc";
+    plug.outputTrack = 11;
     const auto bytes = cbor::encode(toCbor(*p));
     auto back = std::make_unique<model::Project>();
     DecodeReport report;
@@ -313,4 +318,6 @@ TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M
     CHECK(report.warnings.empty());
     CHECK(back->instruments == p->instruments);
     CHECK(back->instruments[0].length == model::playback::kWholeSample); // defaults stay defaults
+    CHECK(back->instruments[1].isPlugin());
+    CHECK(back->instruments[1].outputTrack == 11);
 }
