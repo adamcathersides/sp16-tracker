@@ -19,6 +19,10 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
   a sample (Renoise).
 - **Phrases kept** (instrument phrases, key-tracked; the PhrasePlayer / model / screens done on `tracker` carry over).
 - **Slices as offsets**: an instrument's sample keeps its slice table; a note or command picks a slice / offset.
+- **Classic tracker instruments** (user, 2026-12-07): the INS column picks the instrument per note; an empty INS repeats
+  the track's last instrument (any track can play any instrument). Entering a note writes the current instrument.
+- **Groovebox kept alongside**: pads are played live (current instrument on the selected track in PATTERN; live
+  record into the song with EDIT on); HOME / mixer / FX / strip / sampling stay freesp16's.
 
 ## 3. Model (tracker-native, expandable)
 - `Song`: `bpm`, `lpb`, `speed`, `patterns[]`, `order[]` (sequence of pattern indices), `instruments[]`,

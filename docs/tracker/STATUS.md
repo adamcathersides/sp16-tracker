@@ -94,8 +94,13 @@
   copy / clearBlock / paste: whole tracks incl. every note column, rows 0–255, clipped at the pattern's edges, one undo
   step); song mode keeps its own clipboard (TrackerPart::songClip). Tests: domain 99, app 151 all pass, snapshot 140
   (2 expected); lints ok. Desktop 18:5x.
-- Per-note instruments (Developer asked, 2026-12-07): a song cell's INS plays that pool sample on any track (INSTRUMENT
-  lock per note). Limits now: one voice per track (a new note cuts the last), the whole sample (no region / loop /
-  slice per instrument), the track's envelope / pitch / FX, and a note with an empty INS plays the track's own sample
-  (no "last instrument" carry-over as in classic trackers).
+- Per-note instruments: a song cell's INS plays that pool sample on any track (INSTRUMENT lock per note). Limits now:
+  one voice per track (a new note cuts the last), the whole sample (no region / loop / slice per instrument), the
+  track's envelope / pitch / FX.
+- 025fc73f classic tracker (Developer's decision 2026-12-07, DESIGN-v2 §2): buildSong fills an empty INS with the track's
+  last instrument (before the first one: the instrument the track ends the song with, as the song loops; a track that
+  never names one plays its own sound; OFF / CUT do not change it). Tests: engine 416 all pass (new [trkplay] case),
+  app 151, snapshot 140 (2 expected); lints ok. Desktop 19:0x.
+  Gaps: the PATTERN screen shows an empty INS as blank (no dimmed inherited value); pads with no current instrument
+  (INS --) audition the track's own sound, which may differ from what playback inherits.
 - Next: M2 instrument pages (region / loop / envelope / slices as offsets).
