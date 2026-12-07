@@ -26,9 +26,10 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
   is kept in `git stash`): 64 instrument slots, numbered **01–64** in decimal everywhere. **STEP 1–16** pick the
   slot of the page and **BAR 1–4** the page; the lamps show it (selected slot white, slots holding an instrument amber,
   the page's BAR key lit). The selected slot is what the pads play and what new notes get. A slot holds a **sample or
-  a CLAP plugin** (MIDI later). Each track is a mixer channel with its own FX chain (Renoise). Planned: an always
-  visible `INS 03 · SMP · name` line; BROWSE loads into the selected slot (file → sample, plugin list → plugin);
-  pressing the selected STEP key again opens its page (sample page / plugin parameters); a 4×4 overview page later.
+  a CLAP plugin** (MIDI later). Each track is a mixer channel with its own FX chain (Renoise). Done 2026-12-07: the
+  always-visible `INS 03 · SMP · name` line; LOAD INSTRUMENT (BROWSE's list → sample, its PLUGIN rail → plug-in) for
+  the selected slot; the selected STEP key again opens it (empty → LOAD INSTRUMENT, else its INSTRUMENT page; a
+  plug-in's parameters from there). Later: a 4×4 overview page.
 - **Plugin instrument audio** (user, 2026-12-07): one CLAP instance per plugin instrument, with an **OUTPUT TRACK**
   setting — its audio always runs through that track's strip and FX, whichever track plays its notes (default: the
   first track that plays it).

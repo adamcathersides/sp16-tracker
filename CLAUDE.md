@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-07 20:5x, after `2d55b1f6` (STEP / BAR pick the instrument); desktop deliverable 20:50.
+Last updated: 2026-12-07 23:0x, after `56548301` (M3b–d: CLAP plugins in the instrument pool); desktop deliverable 23:04, SP-16 23:07.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-07 20:5x, after `2d55b1f6` (STEP / BAR pick the instrument
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `2d55b1f6` (STEP / BAR pick the instrument). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `56548301` (M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -24,7 +24,7 @@ Last updated: 2026-12-07 20:5x, after `2d55b1f6` (STEP / BAR pick the instrument
   - Classic tracker instruments: empty INS → track's last instrument, resolved in `engine/seq/SongBuilder.cpp`.
   - Song BLOCK ops: `domain::trk::{block,copy,clearBlock,paste}` (`domain/TrackerSong.h`), app `songClip`.
   - Pads play the current instrument: `LiveNote.instrument` → INSTRUMENT lock in `NoteRouter::pushLive` (ring `liveLocks_`); `trk.audition` b = note | (instrument+2)<<8 (TRACKER, PHRASE screens).
-- Verified by tests only (not by ear, not on hardware): engine 418 (2 skipped), domain 100, app 152 all pass, snapshot 143 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
+- Verified by tests only (not by ear, not on hardware): engine 419 (2 skipped), domain 102, app 153 (1 skipped), surface 33, model 13, services 143 all pass, snapshot 145 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
 
 ## Decisions
 - Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; replace the step-sequencer song model. Old sequencer stays behind the mode switch until M5.
@@ -54,17 +54,14 @@ Last updated: 2026-12-07 20:5x, after `2d55b1f6` (STEP / BAR pick the instrument
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-Developer 2026-12-07: keep the Renoise pool (any instrument on any track, each track its own FX chain) but make instruments
-much clearer and easier to reach; slots hold samples OR CLAP plugins; plugin audio = OUTPUT TRACK per plugin instrument
-(DESIGN-v2 §2). Done: STEP/BAR slot selection + lamps + decimal 01–64 (`2d55b1f6`). Agreed order:
-1. Always-visible line on TRACKER: `INS 03 · SMP · name` (kind + name of the current instrument; "empty" hint).
-2. BROWSE loads into the selected slot (replaces SHIFT+STEP 14 capture; confirm before replacing a full slot).
-3. Pressing the selected STEP key again opens its page (INSTRUMENT for samples); BACK returns.
-4. M3: CLAP plugin instruments in the pool (instrument kind Plugin: CLAP id + state, OUTPUT TRACK; BROWSE's plugin
-   list loads one; selected-STEP-again opens its parameters; lamps blue for plugins). Read how PLUGIN tracks host CLAP
-   (`sources::InstrumentSource`, InstallKind::Instrument) first. Then MIDI instruments.
-5. Later, after Developer tries 1–3: a 4×4 SAMPLES/INSTRUMENTS overview page.
+Developer 2026-12-07: Renoise pool (any instrument on any track, each track its own FX), clear and quick to reach; slots hold
+samples OR CLAP plugins; a plugin's audio goes through its OUTPUT TRACK (DESIGN-v2 §2). Done tonight: STEP/BAR slots +
+lamps, decimal 01–64, footer line, STEP-again → LOAD INSTRUMENT / INSTRUMENT page, LOAD INSTRUMENT (samples + PLUGIN),
+M3 plugin instruments end to end (engine, model, host, UI). See STATUS for hashes and gaps.
+1. Ask Developer to try it (desktop deliverable; SP-16 binary): STEP/BAR + lamps on the unit, loading samples and a CLAP
+   synth into slots, OUT TRK, the plug-in page; collect feedback before more features.
+2. Then (pick with Developer): instrument PITCH / VOLUME for plug-ins; MIDI instruments (M3 rest: port, channel, program);
+   4×4 instruments overview page; presets on a pool plug-in's page; RENDER AUDIO with pool plug-ins.
 - Open (ask Developer): where live pattern queueing goes now the STEP keys pick instruments (M4); what SHIFT + STEP 1–11 do;
-  should HOME's pads (`domain/Performer`) play the current instrument in tracker mode; build + try the SP-16 binary
-  (lamps untested on the unit).
-- Known gaps: PHRASE pads play the instrument's sample, not its phrase.
+  should HOME's pads (`domain/Performer`) play the current instrument in tracker mode.
+- Known gaps: PHRASE pads play the instrument's sample, not its phrase; see STATUS M3b–d gaps.

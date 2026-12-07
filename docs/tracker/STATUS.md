@@ -138,3 +138,22 @@
   (TRACKER, INSTRUMENT, PHRASE; selection capped at 64). Tests: app, engine, domain 100, surface 33 all pass, snapshot
   144 (2 expected); lints ok. Desktop 20:50. SP-16 not rebuilt. Not tried on hardware (lamps untested on the unit).
   Gaps: SHIFT + STEP 1–11 now unused; live pattern queueing (old §6) has no keys yet.
+- 768d4110 TRACKER footer: `INS 03 · SMP · name` (loading / MISSING), empty → "BROWSE loads a sample or plugin here".
+- 74af6559 loading without detours: the selected slot's STEP again opens it (empty → LOAD INSTRUMENT, else INSTRUMENT
+  page); LOAD INSTRUMENT = BROWSE's list loading into the slot (browse.loadInstrument, domain::trackerLoadInstrument);
+  desktop BROWSE on TRACKER loads into the slot; INSTRUMENT rail FROM TRACK → LOAD. The SP-16 has no hardware BROWSE
+  key (ext.browse is the keyboard's). SP-16 deliverable 21:09 (steps 1–3).
+- feaa4467 M3a engine: InstallKind::PoolPlugin, PoolSettings.outputTrack; SourceBank routes INSTRUMENT-locked notes from
+  any track to the pool plug-in, renders it on its OUTPUT TRACK; one channel per track for tracker notes.
+- 56548301 M3b–d: model TrackerInstrument.plugin (tag 18) / outputTrack (19); domain trackerLoadPluginInstrument,
+  trackerRecordInstrumentState (no undo), InstrumentField::OutputTrack; host: PluginTracks pool mode (always live,
+  installs as PoolPlugin), app/PluginHost::pool() reconciled from the project (only a new plug-in id remounts),
+  autosaved states recorded in the instrument; UI: LOAD INSTRUMENT rail PLUGIN → LOAD PLUGIN list (trk.insPlugin;
+  OUTPUT TRACK = the selected track), plugin slots blue on STEP, footer PLUG, INSTRUMENT page for a plug-in (OUT TRK
+  knob 3, SELECT push → INSTRUMENT PLUGIN = freesp16's plug-in page on the pool slot, plugin.target; presets off there).
+  Tests: engine, domain, app (PluginHost pool case with the fixture synth), services 143, snapshot (2 expected), surface;
+  lints ok. Desktop 23:04, SP-16 23:07 (glibc/ABI ok). Not heard / not tried on hardware.
+  Gaps: instrument PITCH / VOLUME do not apply to plug-ins; no phrases on plug-ins; RENDER AUDIO leaves pool plug-ins
+  out; no presets on a pool plug-in's page; an undo of another instrument edit restores an older state id (the live
+  plug-in keeps going; the next autosave records it again); one OUTPUT TRACK per plug-in (by design).
+
