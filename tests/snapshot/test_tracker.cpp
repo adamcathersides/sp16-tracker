@@ -523,6 +523,7 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     auto& st = fx.shell->state();
     CHECK(st.screenStepPage == 0);
     CHECK(st.screenStepSelected == -1);
+    CHECK(has(texts(fx.settle()), "INS --  \xC2\xB7  the track's own sound  \xC2\xB7  STEP picks an instrument"));
     CHECK(st.screenStepLoaded == ((std::uint64_t {1} << 0) | (std::uint64_t {1} << 18)));
 
     press(fx, sp16::step(1)); // instrument 01
@@ -537,6 +538,11 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     CHECK(st.screenStepSelected == 18);
     auto t = texts(fx.settle());
     CHECK(has(t, "01\xC2\xB7" "19")); // TRK·INS: track 01, instrument 19
+    // The footer names it: number, kind, name.
+    CHECK(has(t, "INS 19  \xC2\xB7  SMP  \xC2\xB7  Bass"));
+    press(fx, sp16::step(4)); // an empty slot: a hint to load one
+    CHECK(has(texts(fx.settle()), "INS 20  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample or plugin here"));
+    press(fx, sp16::step(3));
 
     // The pads play it and EDIT writes it.
     press(fx, sp16::Control::Rec);

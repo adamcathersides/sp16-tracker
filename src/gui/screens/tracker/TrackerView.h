@@ -45,6 +45,8 @@ struct TrackerView
     int instrumentCount = 0;
     std::array<std::array<char, kNameChars>, kInstruments> instrumentNames {};
     std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
+    enum class InstrumentKind : std::uint8_t { Sample, Plugin };
+    std::array<InstrumentKind, kInstruments> instrumentKind {}; // what a slot holds (tracker-first: samples, plugins)
     std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
     std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
     // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;

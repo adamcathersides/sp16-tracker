@@ -62,7 +62,7 @@ constexpr std::string_view kDensityNames[kDensities] = {"AUTO", "FULL", "WIDE", 
 
 // Geometry (canvas lpx).
 constexpr RectF kArea {16, L::contentTop, 1248, L::contentH};
-constexpr float kHeadH = 28, kRowH = 20, kGutterW = 40;
+constexpr float kHeadH = 28, kRowH = 20, kGutterW = 40, kFootH = 26; // kFootH: the current instrument's line
 constexpr float kNoteW = 34, kInsW = 20, kVelW = 22, kFxW = 56, kMoreW = 24, kFieldGap = 4;
 constexpr float kVelX = kNoteW + kFieldGap + kInsW + kFieldGap; // VEL's offset in a column (after NOTE, INS)
 // Column width per density (index = Density): fields + the gap after the column.
@@ -177,7 +177,7 @@ public:
 
     // Rows the area holds, and the first one shown: the band sits at kCursorBand of the area and the list scrolls
     // under it, except at the pattern's ends, where the band moves instead (no empty rows above row 0).
-    static int visibleRows() { return static_cast<int>((kArea.h - kHeadH - 4) / kRowH); }
+    static int visibleRows() { return static_cast<int>((kArea.h - kHeadH - kFootH - 4) / kRowH); }
     int firstRowShown(int centre) const
     {
         const int shown = visibleRows();
@@ -295,6 +295,46 @@ public:
                 drawCell(dl, ctx, v, t, r, cx, yc, t == track_ ? Density::Full : dens, k == 0 && t == track_);
             }
         }
+        drawInstrumentLine(dl, ctx, v);
+    }
+
+    // The footer: the current instrument (what the pads play and new notes get): "INS 03 · SMP · Kick", its state, and
+    // what to do with an empty slot; on the right the octave and edit step.
+    void drawInstrumentLine(DrawList& dl, const UiContext& ctx, const TrackerView& v) const
+    {
+        const auto& p = ctx.palette;
+        const float y = kArea.y + kArea.h - kFootH;
+        dl.fill({kArea.x + 4, y, kArea.w - 8, 1}, p.border);
+        const float yc = y + kFootH / 2;
+        char text[kTextChars * 4];
+        std::uint32_t colour = p.text1;
+        if (instrument_ < 0)
+        {
+            std::snprintf(text, sizeof text, "INS --  \xC2\xB7  the track's own sound  \xC2\xB7  STEP picks an instrument");
+            colour = p.text3;
+        }
+        else
+        {
+            const auto i = static_cast<std::size_t>(instrument_);
+            const auto& name = v.instrumentNames[i];
+            if (name[0] == 0)
+            {
+                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample or plugin here", instrument_ + 1);
+                colour = p.text3;
+            }
+            else
+            {
+                const bool plugin = v.instrumentKind[i] == TrackerView::InstrumentKind::Plugin;
+                const auto state = v.instrumentState[i];
+                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  %s  \xC2\xB7  %s%s", instrument_ + 1, plugin ? "PLUG" : "SMP",
+                              name.data(), state == 1 ? "  (loading)" : state == 3 ? "  (MISSING)" : "");
+                colour = state == 3 ? p.rec : p.accent;
+            }
+        }
+        dl.text(kArea.x + 10, yc, Align::Left, TextStyleId::Body, colour, text);
+        char right[kTextChars * 2];
+        std::snprintf(right, sizeof right, "OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
+        dl.text(kArea.x + kArea.w - 10, yc, Align::Right, TextStyleId::Caption, p.text2, right);
     }
 
     void drawCell(DrawList& dl, const UiContext& ctx, const TrackerView& v, int t, int r, float x, float yc, Density d,
