@@ -301,3 +301,14 @@
   the MIDI-track pages (NOTE / CC1 / CC2 / SET SCALE MIDI, track-type popups); the surface's step entry / SCENE &
   PATTERN key modes / their chords. Then P4c engine (Sequencer step playback, ScenePatternSwitcher, Arranger,
   ChainPlayer, MotionPlayer, step FX locks), P4d domain / model (StepEdits, SceneOps, Arrangement, patterns).
+- c1b10097 fix: BACK / breadcrumb from a page opened by the INSTRUMENT MENU or CHANNEL menu return there (Navigator
+  opener rule: a deep page opened from outside its parent chain takes its opener as parent). SP-16 14:24.
+- d237255e P4b (screens): HOME, SEQUENCE, SCENE MANAGER, ARRANGER, MOTION, TRACK SETTING, MIDI-track pages and the old
+  TRACK MENU unregistered + deleted; sound / FX / LFO / BROWSE / sampling pages parented to the INSTRUMENT MENU; menu
+  buttons TRACKER · MIXER · XY FX · JAM · UTILITY (SHIFT + ext.mixer = JAM). Tests: engine 430, domain 105, app 150,
+  services 143, snapshot 129 (1 expected: sampling_edit), surface 36; lints ok; 29 goldens re-recorded (chrome only).
+  Desktop 14:53, SP-16 14:54 (glibc/ABI ok).
+  Next (P4b views): remove the app views of the deleted screens (app/views/track/Sequence.cpp, Motion.cpp,
+  FrameArea's registerArranger / registerSceneManager + FrameState rows) and their app tests (test_ui_router,
+  test_frame_area, test_frame_engine cases); RENDER's ARRANGEMENT mode (reads the arranger view) → off; surface SCENE /
+  PATTERN key modes + chords. Then P4c engine, P4d domain / model (PROJECT's EXPORT / IMPORT SCENE too).
