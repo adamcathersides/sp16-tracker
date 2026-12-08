@@ -110,43 +110,6 @@ TEST_CASE("source popup: the texts name the side, the channel and STEREO / MONO"
     CHECK(pp::sourcePresent(nullptr, pp::usbMonoCode(32))); // unknown: nothing is marked
 }
 
-TEST_CASE("source popup: walk to the USB interface's pair and choose it", "[gui][popup][source]")
-{
-    SourceFixture fx;
-    fx.inputs.interfaceName = "Scarlett 8i6 USB";
-    fx.inputs.state = pp::InputSourcesView::State::Running;
-    fx.inputs.usbInputs = 6;
-    REQUIRE(fx.shell->open("track.menu"));
-    fx.settle();
-    CHECK(fx.drewText("SOURCE"));
-    CHECK(fx.drewText("INT"));
-    CHECK(fx.drewText("LINE IN"));
-    CHECK(fx.drewText("L/R STEREO"));
-
-    REQUIRE(fx.shell->open(pp::kSourcePopup));
-    fx.settle();
-    REQUIRE(fx.shell->popupDepth() == 1);
-    CHECK(fx.drewText("THRU SOURCE \xC2\xB7 TRACK 11"));
-    CHECK(fx.drewText("Scarlett 8i6 USB"));
-    CHECK(fx.drewText("CONNECTED \xC2\xB7 6 INPUTS"));
-    CHECK(fx.drewText("LINE IN L+R (SUMMED)"));
-
-    fx.shiftTurn(1); // EXTERNAL: its channels on the right
-    CHECK(fx.drewText("STEREO PAIRS"));
-    CHECK(fx.drewText("IN 5/6"));
-    CHECK_FALSE(fx.drewText("IN 7/8")); // the interface has 6 inputs
-    fx.push();                          // into the channels: IN 1/2
-    fx.turn(1);                         // IN 3/4
-    fx.push();
-    CHECK(fx.shell->popupDepth() == 0);
-    CHECK(fx.source() == pp::usbPairCode(3));
-    CHECK(fx.drewText("USB"));
-    CHECK(fx.drewText("Scarlett 8i6 USB"));
-    CHECK(fx.drewText("IN 3/4 STEREO"));
-    char b[32];
-    CHECK(fx.values.label("track.input", fx.shell->state().trackScope(), b, sizeof b) == "USB 3/4");
-}
-
 TEST_CASE("source popup: the rotary walks INTERNAL's channels, BACK changes nothing", "[gui][popup][source]")
 {
     SourceFixture fx;
@@ -161,24 +124,6 @@ TEST_CASE("source popup: the rotary walks INTERNAL's channels, BACK changes noth
     fx.turn(3); // … L+R
     fx.push();
     CHECK(fx.source() == 3);
-}
-
-TEST_CASE("source popup: an unplugged interface keeps its channels and marks the source", "[gui][popup][source]")
-{
-    SourceFixture fx;
-    fx.inputs.interfaceName = "Scarlett 8i6 USB";
-    fx.inputs.state = pp::InputSourcesView::State::NotConnected;
-    fx.setSource(pp::usbMonoCode(10));
-    REQUIRE(fx.shell->open("track.menu"));
-    fx.settle();
-    CHECK(fx.drewText("IN 10 MONO"));
-    REQUIRE(fx.shell->open(pp::kSourcePopup));
-    fx.settle();
-    CHECK(fx.drewText("NOT CONNECTED"));
-    CHECK(fx.drewText("IN 10")); // opened on the current channel, beyond the 8 offered offline
-    fx.turn(-1);                 // IN 9
-    fx.push();
-    CHECK(fx.source() == pp::usbMonoCode(9));
 }
 
 TEST_CASE("source popup: no interface chosen says where to choose one", "[gui][popup][source]")

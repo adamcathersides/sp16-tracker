@@ -134,7 +134,7 @@ void registerSetScale(ScreenRegistry& screens, BodyRegistry& bodies)
                             .strip = {"SET SCALE", {"scale.window", "playback.stretch", "scale.key", "", "", ""}}});
     screens.add(ScreenSpec {.id = "track.setScaleMidi",
                             .title = "SET SCALE",
-                            .parent = "track.menu",
+                            .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                             .body = BodyTemplate::RailContent,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = kScaleMidiRail,

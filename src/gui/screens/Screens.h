@@ -9,19 +9,14 @@
 
 namespace gui::screens
 {
-void registerHome(ScreenRegistry&, BodyRegistry&);
 void registerTrackMenu(ScreenRegistry&, BodyRegistry&);
 void registerPlayback(ScreenRegistry&, BodyRegistry&);
 void registerLfo(ScreenRegistry&, BodyRegistry&);
-void registerSequence(ScreenRegistry&, BodyRegistry&);
 void registerTracker(ScreenRegistry&, BodyRegistry&); // fork: TRACKER (tracker/)
 void registerPhrase(ScreenRegistry&, BodyRegistry&);  // fork: PHRASE (tracker/PhraseScreen.cpp)
 void registerInstrument(ScreenRegistry&, BodyRegistry&); // fork: INSTRUMENT (tracker/InstrumentScreen.cpp)
 void registerJam(ScreenRegistry&, BodyRegistry&);        // fork, P3: JAM (tracker/JamScreen.cpp)
-void registerMotion(ScreenRegistry&, BodyRegistry&);
-void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerEffects(ScreenRegistry&, BodyRegistry&);
-void registerTrackSetting(ScreenRegistry&, BodyRegistry&);
 void registerBrowse(ScreenRegistry&, BodyRegistry&);
 void registerAmpEnvelope(ScreenRegistry&, BodyRegistry&);
 void registerSetScale(ScreenRegistry&, BodyRegistry&);
@@ -39,10 +34,8 @@ void registerXfader(ScreenRegistry&, BodyRegistry&); // XFADER (xfader/)
 void registerXyFx(ScreenRegistry&, BodyRegistry&); // XY FX (xyfx/)
 void registerOutput(ScreenRegistry&, BodyRegistry&);
 void registerAfs(ScreenRegistry&, BodyRegistry&);
-void registerArranger(ScreenRegistry&, BodyRegistry&);
 void registerProject(ScreenRegistry&, BodyRegistry&);
 void registerRender(ScreenRegistry&, BodyRegistry&);
-void registerSceneManager(ScreenRegistry&, BodyRegistry&);
 void registerPluginPage(ScreenRegistry&, BodyRegistry&); // PLUGIN (a PLUGIN track's OPEN UI, plugin/)
 
 void registerAll(ScreenRegistry&, BodyRegistry&);

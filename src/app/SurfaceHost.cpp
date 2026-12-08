@@ -95,7 +95,7 @@ public:
         // The breadcrumb's parent first, so BACK returns there (UI-403).
         const std::string_view parent = d == Destination::SceneManager ? std::string_view {}
                                         : d == Destination::LiveSampling || (d == Destination::SetScale && noteTrack())
-                                            ? std::string_view("track.menu")
+                                            ? std::string_view("instrument.menu") // fork, P4
                                             : std::string_view("track.playback");
         if (! parent.empty() && shell_.current().id != parent)
             shell_.open(parent);

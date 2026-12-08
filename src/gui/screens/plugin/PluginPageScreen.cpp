@@ -385,7 +385,7 @@ void registerPluginPage(ScreenRegistry& screens, BodyRegistry& bodies)
     screens.add(ScreenSpec{
         .id = "track.plugin",
         .title = "PLUGIN",
-        .parent = "track.menu",
+        .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
         .body = BodyTemplate::Full,
         .contextBar = ContextBarKind::TrackContext,
         .rail = {},

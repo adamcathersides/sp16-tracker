@@ -317,7 +317,7 @@ void registerLiveSampling(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("RingView", &makeLiveSampling);
     screens.add(ScreenSpec {.id = "sampling.live",
                             .title = "LIVE SAMPLING",
-                            .parent = "track.menu",
+                            .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                             .body = BodyTemplate::RailMeterContent,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = kRail,

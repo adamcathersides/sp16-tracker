@@ -295,7 +295,7 @@ void registerPlayback(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("WaveformEditor", &makeWaveformEditor);
     screens.add(ScreenSpec {.id = "track.playback",
                             .title = "PLAYBACK",
-                            .parent = "track.menu",
+                            .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                             .body = BodyTemplate::RailContent,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = kPlaybackRail,

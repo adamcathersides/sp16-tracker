@@ -860,7 +860,7 @@ void registerEffects(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("EffectPanel", &makeEffectPanel);
     screens.add(ScreenSpec{.id = "track.fx1",
                            .title = "FX1",
-                           .parent = "track.menu",
+                           .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                            .body = BodyTemplate::Full,
                            .contextBar = ContextBarKind::TrackContext,
                            .rail = {},
@@ -868,7 +868,7 @@ void registerEffects(ScreenRegistry& screens, BodyRegistry& bodies)
                            .strip = {"FX1", {}}});
     screens.add(ScreenSpec{.id = "track.fx2",
                            .title = "FX2",
-                           .parent = "track.menu",
+                           .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                            .body = BodyTemplate::Full,
                            .contextBar = ContextBarKind::TrackContext,
                            .rail = {},

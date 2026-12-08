@@ -35,8 +35,9 @@ using hal::Control;
 
 // Fixed-area targets (UID-305, UI-206/207): the screen ids the screens register.
 constexpr std::string_view kTrackerScreen = "track.tracker", kJamScreen = "track.jam"; // fork, tracker-first
-constexpr std::string_view kMenuTargets[] = {"trackSetting", "mixer", "xyfx", "arranger", "utility"};
-constexpr int kArrangerMenu = 3; // XY FX sits between MIXER and ARRANGER
+// Fork (P4): TRACKER (the tracker is HOME) · MIXER · XY FX · JAM (in ARRANGER's place) · UTILITY.
+constexpr std::string_view kMenuTargets[] = {kTrackerScreen, "mixer", "xyfx", kJamScreen, "utility"};
+constexpr int kArrangerMenu = 3; // the 4th button (JAM since P4; SHIFT + ext.mixer)
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
 constexpr int kMaxPopupDepth = 2; // UID-914 (a Message may stack above, errors only)
@@ -44,7 +45,7 @@ constexpr double kDspIntervalMs = 1000; // DSP USAGE: one readout per second, th
 constexpr float kDspHigh = 0.8f;        // the readout turns `warn` at or above 80 % (a lasting 100 % cracks)
 
 // UI-102, UI-403: the screen an extension jump key opens; SHIFT gives the neighbouring fixed-area screen that has no
-// key of its own (SHIFT + ext.mixer = ARRANGER, SHIFT + ext.utility = TRACK SETTING). Empty = not a jump key.
+// key of its own (SHIFT + ext.mixer = JAM, SHIFT + ext.utility = TRACKER). Empty = not a jump key.
 std::string_view jumpTarget(Control c, bool shift) noexcept
 {
     switch (c)
@@ -473,9 +474,6 @@ void Shell::updateFrameModels(double nowMs)
     cb.sceneSelected = s.id == kSceneManager;
     cb.sceneDimmed = state_.sceneLocked; // UI-206
     cb.menuSelected = -1;
-    cb.trackerHome = ! nav_.rootAlias().empty(); // fork: TRACKS reads TRACKER (the tracker is HOME)
-    if (cb.trackerHome && s.id == kTrackerScreen)
-        cb.menuSelected = 0;
     for (const auto id : nav_.path())
         for (int i = 0; i < static_cast<int>(std::size(kMenuTargets)); ++i)
             if (id == kMenuTargets[i])
@@ -939,10 +937,8 @@ bool Shell::jumpKey(Control c)
     std::string_view target = jumpTarget(c, state_.shift);
     if (c == sp16::Control::ExtBrowse)
     {
-        // BROWSE of the selected track (UI-403); a track that has no BROWSE (THRU, MIDI) opens its TRACK MENU.
-        const bool sample = values_ == nullptr || values_->spec("track.type") == nullptr ||
-                            std::lround(values_->get("track.type", state_.trackScope())) == 0;
-        target = sample ? std::string_view("track.browse") : std::string_view("track.menu");
+        // BROWSE (UI-403; fork, P4: it loads into the selected pool slot).
+        target = std::string_view("track.browse");
         // Fork, tracker-first: on TRACKER with an instrument slot selected, BROWSE loads into that slot.
         if (nav_.hasCurrent() && nav_.current().id == "track.tracker" && state_.screenStepSelected >= 0)
         {

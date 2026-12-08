@@ -221,30 +221,3 @@ TEST_CASE("track popups: SELECT PLUGIN lists NONE and the scanned instruments, t
     CHECK(hint);
     CHECK(fx.list()->focusedItem() == 0); // NONE: the hint row is not a choice
 }
-
-TEST_CASE("track menu: a PLUGIN track shows its instrument and SELECT PLUGIN", "[popups][trackmenu]")
-{
-    PopupFixture fx;
-    const std::vector<gui::popups::PluginChoice> plugins {{"org.b.pad", "Pad", ""}};
-    gui::popups::PluginSelectView view;
-    view.plugins = plugins;
-    view.current = 0;
-    view.currentName = "Pad";
-    fx.views["plugin.select"] = &view;
-    fx.values.set("track.type", fx.shell->state().trackScope(), 4);
-    REQUIRE(fx.shell->open("track.menu"));
-    fx.settle();
-    std::vector<std::string> texts;
-    for (const auto& c : fx.dl.commands())
-        if (c.op == gui::DrawCmd::Op::Text)
-            texts.emplace_back(fx.dl.textOf(c));
-    const auto has = [&](std::string_view t) { return std::find(texts.begin(), texts.end(), t) != texts.end(); };
-    CHECK(has("PLUGIN : Pad"));
-    CHECK(has("SELECT PLUGIN"));
-    CHECK(has("FX1 : NONE"));
-    CHECK(has("PLUG"));
-    // Opened with the focus on SELECT PLUGIN: a push opens the list.
-    fx.selector(hal::ControlEvent::Kind::Press);
-    REQUIRE(fx.list() != nullptr);
-    CHECK(fx.list()->focusedItem() == 1);
-}

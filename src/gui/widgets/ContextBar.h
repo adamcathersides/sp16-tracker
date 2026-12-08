@@ -43,7 +43,6 @@ struct ContextBarModel
     int poolSlot = 0;
     std::string_view poolName{};
     bool poolPlugin = false, poolOpen = false;
-    bool trackerHome = false; // fork: the first menu button is TRACKER (the tracker is HOME), not TRACKS
 };
 
 class ContextBar final : public Widget

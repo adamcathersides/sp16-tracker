@@ -7,19 +7,14 @@ namespace gui::screens
 {
 void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
 {
-    registerHome(screens, bodies);
     registerTrackMenu(screens, bodies);
     registerPlayback(screens, bodies);
     registerLfo(screens, bodies);
-    registerSequence(screens, bodies);
     registerTracker(screens, bodies);
     registerPhrase(screens, bodies);
     registerInstrument(screens, bodies);
     registerJam(screens, bodies);
-    registerMotion(screens, bodies);
-    registerMidiTrack(screens, bodies);
     registerEffects(screens, bodies);
-    registerTrackSetting(screens, bodies);
     registerBrowse(screens, bodies);
     registerAmpEnvelope(screens, bodies);
     registerSetScale(screens, bodies);
@@ -36,10 +31,8 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerXyFx(screens, bodies);
     registerOutput(screens, bodies);
     registerAfs(screens, bodies);
-    registerArranger(screens, bodies);
     registerProject(screens, bodies);
     registerRender(screens, bodies);
-    registerSceneManager(screens, bodies);
     registerPluginPage(screens, bodies);
 }
 

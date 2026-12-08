@@ -1083,14 +1083,7 @@ std::unique_ptr<Widget> makeTrackPanel(const ScreenSpec& spec, const BodyArgs& a
 void registerTrackMenu(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     bodies.add("ModuleCard", &makeTrackPanel);
-    screens.add(ScreenSpec {.id = "track.menu",
-                            .title = "TRACK MENU",
-                            .parent = "home",
-                            .body = BodyTemplate::Full,
-                            .contextBar = ContextBarKind::TrackTypeBypass,
-                            .rail = {},
-                            .bodyComponent = "ModuleCard",
-                            .strip = {"TRACK MENU", {}}});
+    // Fork, P4: freesp16's TRACK MENU (a track's sound) went — the INSTRUMENT MENU and the CHANNEL menu remain.
     // Fork, tracker-first (DESIGN-v2 §2b): the selected track as a mixer channel (its FX1 / FX2, MIXER).
     screens.add(ScreenSpec {.id = "channel.menu",
                             .title = "CHANNEL",

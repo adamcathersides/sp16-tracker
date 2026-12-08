@@ -139,46 +139,6 @@ TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[sna
     CHECK_FALSE(has(t, "16")); // … and ends at row 15
 }
 
-TEST_CASE("snapshot.tracker: SHIFT + SELECT push on SEQUENCE opens TRACKER", "[snapshot][tracker]")
-{
-    snapshot::ShellFixture fx;
-    REQUIRE(fx.shell->open("track.sequence"));
-    fx.settle();
-    auto send = [&](hal::ControlEvent::Kind k, hal::Control c) {
-        hal::ControlEvent e;
-        e.kind = k;
-        e.control = c;
-        e.source = hal::kSourceKeyboard;
-        fx.shell->dispatch(e, fx.now);
-        fx.settle(1);
-    };
-    send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
-    send(hal::ControlEvent::Kind::Press, sp16::Control::SelectorPush);
-    send(hal::ControlEvent::Kind::Release, sp16::Control::SelectorPush);
-    send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
-    CHECK(fx.shell->current().id == "track.tracker");
-    for (const auto& l : fx.log)
-        UNSCOPED_INFO(l);
-}
-
-TEST_CASE("snapshot.tracker: a tap on SEQUENCE's TRACKER button opens TRACKER", "[snapshot][tracker]")
-{
-    snapshot::ShellFixture fx;
-    REQUIRE(fx.shell->open("track.sequence"));
-    fx.settle();
-    hal::ControlEvent e;
-    e.kind = hal::ControlEvent::Kind::Touch;
-    e.control = sp16::Control::Screen;
-    e.x = static_cast<std::int16_t>(940 / gui::touch::kToCanvas); // the button's centre (canvas 888–992), in panel pixels
-    e.y = static_cast<std::int16_t>((632 - 96 + 44) / gui::touch::kToCanvas);
-    e.value = gui::touch::kDown;
-    fx.shell->dispatch(e, fx.now);
-    e.value = gui::touch::kUp;
-    fx.shell->dispatch(e, fx.now);
-    fx.settle(1);
-    CHECK(fx.shell->current().id == "track.tracker");
-}
-
 TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SELECT the track", "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
@@ -262,7 +222,7 @@ TEST_CASE("snapshot.tracker: VIEW, OCTAVE and EDIT STEP are kept in the settings
     CHECK(fx.values.get("tracker.editStep", 0) == 4.0f);
 
     // Leave and come back: the screen starts from them.
-    REQUIRE(fx.shell->open("track.sequence"));
+    REQUIRE(fx.shell->open("mixer"));
     fx.settle();
     REQUIRE(fx.shell->open("track.tracker"));
     const auto t = texts(fx.settle());
@@ -502,7 +462,7 @@ TEST_CASE("snapshot.tracker: in tracker mode the tracker is HOME — HOME toggle
           "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
-    REQUIRE(fx.shell->open("track.menu"));
+    REQUIRE(fx.shell->open("mixer"));
     fx.settle();
     press(fx, sp16::Control::Home);
     CHECK(fx.shell->current().id == "track.tracker");
@@ -799,7 +759,7 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(texts(fx.settle()), "INSTRUMENT MENU")); // the breadcrumb: the way it came (P4)
     press(fx, sp16::Control::Back); // BACK: the INSTRUMENT MENU that opened it, not the old TRACK MENU
     CHECK(fx.shell->current().id == "instrument.menu");
-    REQUIRE(fx.shell->open("track.menu")); // the TRACK MENU: the track's FX again
+    REQUIRE(fx.shell->open("channel.menu")); // a CHANNEL menu: the track's FX again
     fx.settle();
     CHECK(st.fxInstrument == -1);
     // A plug-in instrument: the PLUGIN card, LOAD into its slot.

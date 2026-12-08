@@ -287,7 +287,7 @@ void registerAmpEnvelope(ScreenRegistry& screens, BodyRegistry& bodies)
     screens.add(ScreenSpec {
         .id = "track.ampEnvelope",
         .title = "AMP ENVELOPE",
-        .parent = "track.menu",
+        .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
         .body = BodyTemplate::RailContent,
         .contextBar = ContextBarKind::TrackContext,
         .rail = kAmpRail,

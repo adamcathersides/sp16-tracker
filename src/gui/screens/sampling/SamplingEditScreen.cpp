@@ -626,7 +626,7 @@ void registerSamplingEdit(ScreenRegistry& screens, BodyRegistry& bodies)
     bodies.add("SamplingEditor", &makeSamplingEdit);
     screens.add(ScreenSpec {.id = "sampling.edit",
                             .title = "SAMPLING/EDIT",
-                            .parent = "track.menu",
+                            .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
                             .body = BodyTemplate::RailMeterContent,
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = kRail,

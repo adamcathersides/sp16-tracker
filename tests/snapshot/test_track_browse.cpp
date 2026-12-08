@@ -91,7 +91,7 @@ struct BrowseFixture
 TEST_CASE("BROWSE: BACK goes up a folder, entry resumes the tree, DELETE asks the app", "[snapshot]")
 {
     BrowseFixture b;
-    REQUIRE(b.fx.shell->open("track.menu"));
+    REQUIRE(b.fx.shell->open("instrument.menu")); // P4: BROWSE's parent (it loads into the instrument's slot)
     REQUIRE(b.fx.shell->open("track.browse"));
     b.fx.settle();
     CHECK(b.sentAny("browse.resume 0")); // as left, not the roots
@@ -109,7 +109,7 @@ TEST_CASE("BROWSE: BACK goes up a folder, entry resumes the tree, DELETE asks th
     CHECK(b.sentAny("browse.toggle 0"));
     REQUIRE(b.rows.size() == 1);
     b.back();
-    CHECK(b.screen() == "track.menu");
+    CHECK(b.screen() == "instrument.menu");
 }
 
 TEST_CASE("BROWSE: DELETE under UNLOAD is enabled on a deletable file only", "[snapshot]")
