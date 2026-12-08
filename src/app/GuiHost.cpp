@@ -273,6 +273,25 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         state.pool = slot;
         state.poolName.set(domain::trackerInstrumentLabel(bus_.project(), slot));
         state.poolPlugin = slot < static_cast<int>(list.size()) && list[static_cast<std::size_t>(slot)].isPlugin();
+        // P4: the STEP / BAR lamps show the pool on every screen; TRACKER and JAM publish their own state.
+        const auto id = shell_->current().id;
+        if (id != "track.tracker" && id != "track.jam")
+        {
+            constexpr int kSlots = 64;
+            std::uint64_t loaded = 0, plugins = 0;
+            for (int i = 0; i < kSlots && i < static_cast<int>(list.size()); ++i)
+                if (const auto& ins = list[static_cast<std::size_t>(i)]; ins.isPlugin() || ! ins.sample().empty())
+                {
+                    loaded |= std::uint64_t {1} << i;
+                    if (ins.isPlugin())
+                        plugins |= std::uint64_t {1} << i;
+                }
+            state.screenStepPage = std::clamp(static_cast<int>(context_.settings->get("tracker.slotPage", 0)), 0, 3);
+            state.screenStepSelected = slot < kSlots ? slot : -1;
+            state.screenStepLoaded = loaded;
+            state.screenStepPlugins = plugins;
+            state.screenStepQueued = -1;
+        }
     }
     else
         state.pool = -1;

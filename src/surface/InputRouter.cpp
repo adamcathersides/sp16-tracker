@@ -15,12 +15,11 @@ using Kind = hal::ControlEvent::Kind;
 
 constexpr std::string_view destinationName(Destination d) noexcept
 {
-    constexpr std::string_view names[] = {"sceneManager", "setScale", "setSlice", "liveSampling"};
+    constexpr std::string_view names[] = {"setScale", "setSlice", "liveSampling"};
     return names[static_cast<int>(d)];
 }
 
 bool isBar(Control c) noexcept { return c >= sp16::Control::Bar1 && c <= sp16::Control::Bar4; }
-int barOf(Control c) noexcept { return static_cast<int>(c) - static_cast<int>(sp16::Control::Bar1) + 1; }
 } // namespace
 
 InputRouter::InputRouter(domain::Performer& perf, ShellPort& shell)
@@ -83,7 +82,6 @@ bool InputRouter::chord(const Chord& ch, const hal::ControlEvent& e, double nowM
     };
     switch (ch.action)
     {
-    case ChordAction::SceneManager: open(Destination::SceneManager, true); return true;
     case ChordAction::SetScale: open(Destination::SetScale, false); return true;
     case ChordAction::SetSlice: open(Destination::SetSlice, false); return true;
     case ChordAction::LiveSampling: open(Destination::LiveSampling, false); return true;
@@ -93,17 +91,6 @@ bool InputRouter::chord(const Chord& ch, const hal::ControlEvent& e, double nowM
         trace("SURFACE chord shift+rec -> undo recording pass %s", ok ? "ok" : "(none)");
         return true;
     }
-    case ChordAction::PatternLength:
-        steps_.patternKey(true, true);
-        trace("SURFACE chord shift+pattern -> length mode %s", steps_.mode() == KeyMode::Length ? "on" : "off");
-        return true;
-    case ChordAction::ClearTriggers:
-        if (padsCaptured)
-            return false;
-        steps_.padWhilePatternHeld();
-        perf_.clearTriggers(perf_.currentScene(), perf_.currentPattern(), pad);
-        trace("SURFACE chord pattern+pad%d -> clear triggers", pad + 1);
-        return true;
     case ChordAction::Solo:
         if (padsCaptured)
             return false;
@@ -194,20 +181,11 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
             shell_.forward(e, nowMs);
         return; // pressure: no consumer yet
     }
-    // A SCENE / PATTERN / length mode owns the step and BAR keys over the screen's capture (StepKeys.h).
-    const bool keyMode = steps_.ownsStepKeys();
-    if (sp16::isStep(c) && (press || release))
+    // Fork, P4: the STEP / BAR keys always go to the shell — the screen's own use (TRACKER, JAM, PHRASE) or the pool
+    // slot / page everywhere else. No step entry, no SCENE / PATTERN / LENGTH key modes.
+    if ((sp16::isStep(c) || isBar(c)) && (press || release))
     {
-        if (((cap & kCaptureSteps) != 0 && ! keyMode) || ! steps_.stepKey(sp16::indexOf(c), press))
-            shell_.forward(e, nowMs);
-        return;
-    }
-    if (isBar(c) && (press || release))
-    {
-        if ((cap & kCaptureBars) != 0 && ! keyMode)
-            shell_.forward(e, nowMs);
-        else if (press)
-            steps_.barKey(barOf(c));
+        shell_.forward(e, nowMs);
         return;
     }
     switch (c)
@@ -231,12 +209,9 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
                 shell_.togglePool();
             return;
         }
-        steps_.sceneKey(press);
         return;
     case sp16::Control::Pattern:
-        if (press || release)
-            steps_.patternKey(press, false);
-        return;
+        return; // fork, P4: the step sequencer's PATTERN mode went (JAM's STEP keys queue patterns)
     case sp16::Control::Play:
         if (press)
             perf_.play();

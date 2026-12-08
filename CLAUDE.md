@@ -67,8 +67,11 @@ Order (agreed with Developer):
 3. DONE: instrument FX1 / FX2 (8b5375db), instrument LFO (d3dedd36). Developer 2026-12-08: DSP load ok so far on the SP-16.
 4. DONE (3ba69152): CHANNEL menu from the MIXER (a track's own FX1 / FX2).
 5. DONE (67a300ca): P3c — JAM's STEP keys queue patterns (pass-end switch), the playing one again = SONG.
-6. P4 (Developer chose it): remove the old step sequencer. P4a DONE (2a500c5b). P4b screens DONE (d237255e), P4b views DONE (035c6045). Next: P4b
-   surface — see STATUS "Next (P4b surface)"; then P4c engine, P4d domain / model. Commit each step
+6. P4 (Developer chose it): remove the old step sequencer. P4a DONE (2a500c5b). P4b screens DONE (d237255e), P4b views DONE (035c6045), P4b surface
+   DONE (STEP / BAR = pool slots everywhere). The rest of P4 is DEFERRED by Developer (2026-12-08): dead-code clean-up
+   listed in docs/tracker/CLEANUP.md — do it only when Developer asks. Ask Developer what next (candidates: plug-in
+   instruments' FX lanes, plug-in FX on instruments, queue quantise setting, PHRASE pads, KEYS note names, what the
+   context bar's SCENE | PATTERN should show now). Commit each step
    only with every suite green.
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; KEYS tiles show +n not note names; see STATUS.
 

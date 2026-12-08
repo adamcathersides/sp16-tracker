@@ -61,7 +61,9 @@ public:
     }
     ScreenSlots screenSlots() const override
     {
-        if (shell_.current().id != "track.tracker" && shell_.current().id != "track.jam")
+        // Fork, P4: every screen shows the pool slots on STEP / BAR (TRACKER / JAM publish their own; GuiHost fills
+        // them for the rest) — PHRASE keeps its own use of the keys.
+        if (shell_.current().id == "track.phrase")
             return {};
         const auto& s = shell_.state();
         return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins,
@@ -93,8 +95,7 @@ public:
     void open(Destination d) override
     {
         // The breadcrumb's parent first, so BACK returns there (UI-403).
-        const std::string_view parent = d == Destination::SceneManager ? std::string_view {}
-                                        : d == Destination::LiveSampling || (d == Destination::SetScale && noteTrack())
+        const std::string_view parent = d == Destination::LiveSampling || (d == Destination::SetScale && noteTrack())
                                             ? std::string_view("instrument.menu") // fork, P4
                                             : std::string_view("track.playback");
         if (! parent.empty() && shell_.current().id != parent)
@@ -149,7 +150,6 @@ private:
     {
         switch (d)
         {
-        case Destination::SceneManager: return "sceneManager";
         case Destination::SetScale: return noteTrack() ? "track.setScaleMidi" : "track.playback.setScale";
         case Destination::SetSlice: return "track.playback.setSlice";
         case Destination::LiveSampling: return "sampling.live";

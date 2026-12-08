@@ -151,7 +151,7 @@ TEST_CASE("key chords: the first matching row in its context")
         const auto* ch = surface::findChord(c, ctx);
         return ch != nullptr ? static_cast<int>(ch->action) : -1;
     };
-    CHECK(find(sp16::Control::Scene, surface::kHeldShift) == int(ChordAction::SceneManager));
+    CHECK(find(sp16::Control::Scene, surface::kHeldShift) == -1); // P4: no SCENE MANAGER
     CHECK(find(sp16::Control::Scene, surface::kHeldNone) == -1);
     CHECK(find(sp16::Control::PadModeScale, surface::kHeldShift) == -1); // SHIFT + an unlit SCALE: the mode key
     CHECK(find(sp16::Control::PadModeScale, surface::kHeldShift, PadMode::Scale) == int(ChordAction::SetScale));
@@ -163,9 +163,9 @@ TEST_CASE("key chords: the first matching row in its context")
     CHECK(find(sp16::Control::Pad3, surface::kHeldShift, PadMode::Mute) == int(ChordAction::MuteOthers));
     CHECK(find(sp16::Control::Pad3, surface::kHeldMute) == int(ChordAction::Solo));
     CHECK(find(sp16::Control::Pad3, surface::kHeldMute | surface::kHeldShift) == int(ChordAction::MuteOthers));
-    CHECK(find(sp16::Control::Pad3, surface::kHeldPattern) == int(ChordAction::ClearTriggers));
+    CHECK(find(sp16::Control::Pad3, surface::kHeldPattern) == -1); // P4: no step triggers to clear
     CHECK(find(sp16::Control::Pad3, surface::kHeldNone) == -1);
-    CHECK(find(sp16::Control::Pattern, surface::kHeldShift) == int(ChordAction::PatternLength));
+    CHECK(find(sp16::Control::Pattern, surface::kHeldShift) == -1); // P4: no pattern-length mode
     CHECK(find(sp16::Control::Home, surface::kHeldShift) == int(ChordAction::Shell));
     CHECK(find(sp16::Control::UsbStop, surface::kHeldNone) == int(ChordAction::SafeEject));
     for (const auto& ch : surface::kChords)
@@ -290,17 +290,15 @@ TEST_CASE("transport keys drive the performer; a screen that takes REC gets it")
     CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Play));
 }
 
-TEST_CASE("SHIFT chords open screens; SHIFT + SCENE again closes SCENE MANAGER")
+TEST_CASE("SHIFT chords open screens")
 {
     Rig r;
     r.press(sp16::Control::Shift);
     CHECK(r.shell.forwardedControl(sp16::Control::Shift)); // the shell's FINE
-    r.tap(sp16::Control::Scene);
-    REQUIRE(r.shell.opened.size() == 1);
-    CHECK(r.shell.opened[0] == Destination::SceneManager);
-    r.tap(sp16::Control::Scene);
-    CHECK(r.shell.backs == 1);
+    r.tap(sp16::Control::Scene); // P4: no SCENE MANAGER
+    CHECK(r.shell.opened.empty());
     r.tap(sp16::Control::PadModeTrack);
+    REQUIRE(r.shell.opened.size() == 1);
     CHECK(r.shell.opened.back() == Destination::LiveSampling);
     CHECK(r.router.pads().mode() == PadMode::Play); // the chord is not a mode key press
     r.tap(sp16::Control::Home);
@@ -325,133 +323,6 @@ TEST_CASE("SHIFT + pad pauses that track: the note goes to the engine with SHIFT
     CHECK(r.shell.selected == 0);
     r.release(sp16::Control::Pad6);
     r.release(sp16::Control::Shift);
-}
-
-TEST_CASE("PATTERN mode selects patterns; PATTERN + pad clears a track and keeps the mode (A p.23)")
-{
-    Rig r;
-    r.tap(sp16::Control::Pattern);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Pattern);
-    r.tap(sp16::Control::Step4);
-    runBlocks(*r.engine, 2);
-    const auto f = r.engine->uiFeed();
-    r.perf.observe(f.playing, f.scene, f.pattern, f.blocks);
-    CHECK(r.perf.currentPattern() == 3);
-    CHECK(r.shell.forwarded.empty()); // the step keys were PATTERN mode's
-    r.tap(sp16::Control::Pattern);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Off);
-
-    r.perf.setStepTrigger(0, 3, 5, 0, true);
-    REQUIRE(r.perf.stepTrig(0, 3, 5, 0) == 1);
-    r.press(sp16::Control::Pattern);
-    r.tap(sp16::Control::Pad6);
-    r.release(sp16::Control::Pattern);
-    CHECK(r.perf.stepTrig(0, 3, 5, 0) == 0);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Off); // a clear gesture, not a mode change
-    CHECK(r.playedTracks().empty());
-}
-
-TEST_CASE("SCENE mode: a scene key shows its patterns, a pattern key commits (SCN-027)")
-{
-    Rig r;
-    r.tap(sp16::Control::Scene);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Scene);
-    r.tap(sp16::Control::Step3);
-    CHECK(r.router.steps().mode() == surface::KeyMode::ScenePatterns);
-    CHECK(r.router.steps().shownScene() == 2);
-    r.tap(sp16::Control::Step2);
-    CHECK(r.perf.pendingScene() == 2);
-    CHECK(r.perf.pendingPattern() == 1);
-    r.tap(sp16::Control::Scene);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Off);
-}
-
-TEST_CASE("SHIFT + PATTERN: pattern-length mode on the step and BAR keys (SCN-011)")
-{
-    Rig r;
-    r.press(sp16::Control::Shift);
-    r.tap(sp16::Control::Pattern);
-    r.release(sp16::Control::Shift);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Length);
-    r.tap(sp16::Control::Bar2);
-    CHECK(r.perf.patternLength(0, 0) == 32);
-    r.tap(sp16::Control::Step4); // the last bar of 2: 16 + 4
-    CHECK(r.perf.patternLength(0, 0) == 20);
-    r.tap(sp16::Control::Pattern);
-    CHECK(r.router.steps().mode() == surface::KeyMode::Off);
-}
-
-TEST_CASE("length mode with a pad held sets that track's length, 1–64 (TRACK LENGTH)")
-{
-    Rig r;
-    r.press(sp16::Control::Shift);
-    r.tap(sp16::Control::Pattern);
-    r.release(sp16::Control::Shift);
-    REQUIRE(r.router.steps().mode() == surface::KeyMode::Length);
-    r.press(sp16::Control::Pad3);
-    r.tap(sp16::Control::Bar4);
-    CHECK(r.perf.trackSteps(0, 0, 2) == 64);
-    CHECK(r.perf.patternLength(0, 0) == 16); // the pattern keeps its length
-    r.tap(sp16::Control::Bar1);
-    r.tap(sp16::Control::Step3); // the last bar of 1: step 3
-    CHECK(r.perf.trackSteps(0, 0, 2) == 3);
-    r.release(sp16::Control::Pad3);
-    r.tap(sp16::Control::Step8); // no pad: the pattern's length again
-    CHECK(r.perf.patternLength(0, 0) == 8);
-    CHECK(r.perf.trackSteps(0, 0, 2) == 3);
-    CHECK(r.perf.trackSteps(0, 0, 0) == 8); // a track without its own follows the pattern
-    r.tap(sp16::Control::Pattern);
-    // Step entry on the 3-step track: only its bar, 3 steps.
-    r.shell.selected = 2;
-    r.tap(sp16::Control::Step2);
-    CHECK(r.perf.stepTrig(0, 0, 2, 1) == 1);
-}
-
-TEST_CASE("step entry: a press sets an empty step, a release clears a set one unless hold + turn locked it")
-{
-    Rig r;
-    r.shell.selected = 2;
-    r.press(sp16::Control::Step5);
-    CHECK(r.perf.stepTrig(0, 0, 2, 4) == 1); // on the press: it plays this pass
-    r.release(sp16::Control::Step5);
-    CHECK(r.perf.stepTrig(0, 0, 2, 4) == 1);
-    CHECK(r.shell.forwardedControl(sp16::Control::Step5)); // the shell sees it too (UID-166)
-    r.press(sp16::Control::Step5);
-    r.ev(Kind::Turn, sp16::Control::Knob1, 1);
-    r.release(sp16::Control::Step5);
-    CHECK(r.perf.stepTrig(0, 0, 2, 4) == 1); // hold + turn: a lock, the trigger stays
-    r.tap(sp16::Control::Step5);
-    CHECK(r.perf.stepTrig(0, 0, 2, 4) == 0);
-    r.shell.entry = 1; // TRIGGER TYPE HALF
-    r.tap(sp16::Control::Step6);
-    CHECK(r.perf.stepTrig(0, 0, 2, 5) == 2);
-    r.shell.capture = surface::kCaptureSteps;
-    r.tap(sp16::Control::Step7);
-    CHECK(r.perf.stepTrig(0, 0, 2, 6) == 0);
-    r.shell.capture = 0;
-    r.tap(sp16::Control::Step16); // beyond the shown bar's length: nothing
-    r.tap(sp16::Control::Bar2);   // the pattern has one bar: the shown bar stays 1
-    CHECK(r.router.steps().shownBar() == 1);
-}
-
-TEST_CASE("step keys: PATTERN mode wins over a screen that takes them; the BAR keys set the shell's bar")
-{
-    Rig r;
-    r.shell.capture = surface::kCaptureSteps | surface::kCaptureBars; // SEQUENCE
-    r.perf.setStepTrigger(0, 4, 0, 0, true);
-    r.tap(sp16::Control::Pattern);
-    r.tap(sp16::Control::Step5);
-    CHECK(r.perf.pendingPattern() == 4);
-    CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Step5));
-    r.tap(sp16::Control::Pattern);
-    r.tap(sp16::Control::Step6); // mode off: the screen's again
-    CHECK(r.shell.forwardedControl(sp16::Control::Step6));
-    r.shell.capture = 0;
-    r.perf.setPatternLength(0, 0, 32);
-    r.tap(sp16::Control::Bar2);
-    CHECK(r.shell.bar == 1);
-    r.tap(sp16::Control::Step3); // bar 2, step 3
-    CHECK(r.perf.stepTrig(0, 0, 0, 18) == 1);
 }
 
 TEST_CASE("encoders: the panel's fast turns accelerate, capped by the column; other sources never")
@@ -528,8 +399,8 @@ TEST_CASE("ext keys: undo / redo, TAP, NUDGE")
     CHECK(r.perf.nudging() == 0);
 }
 
-TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; PATTERN held or a capturing screen "
-          "silence the engine's pads")
+TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; a capturing screen silences the "
+          "engine's pads")
 {
     Rig r;
     domain::PadTriggers triggers(r.bridge);
@@ -549,15 +420,10 @@ TEST_CASE("direct pads: the fast path sounds the pad, the surface only selects; 
     pad(5, false);
     CHECK(r.playedTracks().empty());
 
-    r.press(sp16::Control::Pattern);
-    runBlocks(*r.engine, 1); // the silence reaches the engine before the next pad
-    CHECK(r.perf.padsSilent());
-    CHECK(r.perf.padMode() == PadMode::Play);
-    pad(2, true);
-    CHECK(r.playedTracks().empty());
-    pad(2, false);
-    r.release(sp16::Control::Pattern);
+    r.press(sp16::Control::Pattern); // P4: PATTERN held no longer silences the pads (no PATTERN + pad chord)
+    runBlocks(*r.engine, 1);
     CHECK_FALSE(r.perf.padsSilent());
+    r.release(sp16::Control::Pattern);
 
     r.shell.capture = surface::kCapturePads;
     r.router.frame(r.now);
@@ -728,9 +594,24 @@ TEST_CASE("tracker mode: SCENE opens and closes POOL instead of the scene key mo
     r.tap(sp16::Control::Scene);
     CHECK(r.shell.poolToggles == 2);
     CHECK(r.shell.pool == 0);
-    r.shell.pool = -1; // step mode: SCENE is freesp16's again
+    r.shell.pool = -1; // no pool: SCENE does nothing (P4: no scene key mode)
     r.tap(sp16::Control::Scene);
     CHECK(r.shell.poolToggles == 2);
+}
+
+TEST_CASE("P4: the STEP / BAR keys always reach the shell; PATTERN changes nothing")
+{
+    Rig r;
+    r.perf.setPatternLength(0, 0, 64);
+    r.tap(sp16::Control::Step3);
+    CHECK(r.shell.forwardedControl(sp16::Control::Step3)); // the shell: the screen's use, else the pool slot
+    CHECK(r.perf.stepTrig(0, 0, 0, 2) == 0);               // no step entry
+    r.tap(sp16::Control::Bar2);
+    CHECK(r.shell.forwardedControl(sp16::Control::Bar2));
+    r.tap(sp16::Control::Pattern);
+    r.tap(sp16::Control::Step5);
+    CHECK(r.shell.forwardedControl(sp16::Control::Step5));
+    CHECK(r.perf.pendingPattern() < 0);
 }
 
 TEST_CASE("TRACKER takes the MUTE key (OFF, the note stop); elsewhere it is the pad mode key (Developer 2026-12-08)")

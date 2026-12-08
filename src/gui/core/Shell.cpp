@@ -40,6 +40,9 @@ constexpr std::string_view kMenuTargets[] = {kTrackerScreen, "mixer", "xyfx", kJ
 constexpr int kArrangerMenu = 3; // the 4th button (JAM since P4; SHIFT + ext.mixer)
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
+// Fork, P4: the pool slot the STEP / BAR keys pick on screens that do not use them (64 slots: 4 pages of 16).
+constexpr std::string_view kSlotSetting = "tracker.currentInstrument", kSlotPageSetting = "tracker.slotPage";
+constexpr int kSlotsPerPage = 16, kSlotPages = 4;
 constexpr int kMaxPopupDepth = 2; // UID-914 (a Message may stack above, errors only)
 constexpr double kDspIntervalMs = 1000; // DSP USAGE: one readout per second, the average load over it
 constexpr float kDspHigh = 0.8f;        // the readout turns `warn` at or above 80 % (a lasting 100 % cracks)
@@ -990,15 +993,19 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
         state_.shift = e.kind == Kind::Press;
         return;
     }
+    // Fork, P4: no step entry / parameter locks (stepHeld stays 0). A screen that uses the STEP / BAR keys has them;
+    // on any other screen STEP 1–16 pick the pool slot of the page and BAR 1–4 the page (as on TRACKER).
     if (sp16::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
     {
-        const int n = sp16::indexOf(e.control);
-        if (e.kind == Kind::Press)
-            state_.stepHeld = n;
-        else if (state_.stepHeld == n)
-            state_.stepHeld = 0; // releasing the step returns to normal at once (UID-166)
-        if (body_)
-            body_->handle(e, ctx);
+        if (! (body_ && body_->handle(e, ctx)) && e.kind == Kind::Press)
+            pickSlot(sp16::indexOf(e.control) - 1);
+        return;
+    }
+    if (e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4 &&
+        (e.kind == Kind::Press || e.kind == Kind::Release))
+    {
+        if (! (body_ && body_->handle(e, ctx)) && e.kind == Kind::Press)
+            pickSlotPage(static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1));
         return;
     }
     if (e.control == sp16::Control::Home && e.kind == Kind::Press)
@@ -1090,6 +1097,26 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
             body_->handle(e, ctx);
         return;
     }
+}
+
+void Shell::pickSlot(int key)
+{
+    if (values_ == nullptr || values_->spec(kSlotSetting) == nullptr)
+        return;
+    const int page = values_->spec(kSlotPageSetting) != nullptr
+                         ? std::clamp(static_cast<int>(std::lround(values_->get(kSlotPageSetting, 0))), 0, kSlotPages - 1)
+                         : 0;
+    const int slot = page * kSlotsPerPage + std::clamp(key, 0, kSlotsPerPage - 1);
+    values_->set(kSlotSetting, 0, static_cast<float>(slot));
+    char text[24];
+    std::snprintf(text, sizeof text, "INS %02d", slot + 1);
+    showToast(text);
+}
+
+void Shell::pickSlotPage(int page)
+{
+    if (values_ != nullptr && values_->spec(kSlotPageSetting) != nullptr)
+        values_->set(kSlotPageSetting, 0, static_cast<float>(std::clamp(page, 0, kSlotPages - 1)));
 }
 
 bool Shell::popupHandle(const hal::ControlEvent& e, UiContext& ctx)

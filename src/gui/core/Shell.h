@@ -120,6 +120,8 @@ private:
     bool popupKnown(std::string_view id) const { return popups_ != nullptr && popups_->find(id) != nullptr; }
     bool presentSpec(const PopupSpec&);
     void presentEnum(std::string_view key, std::uint16_t scope); // an Option rail item's enum as a ListPopup
+    void pickSlot(int key);      // fork, P4: STEP on a screen that does not use it — the pool slot of the page
+    void pickSlotPage(int page); // BAR: the page
     bool popupHandle(const hal::ControlEvent&, UiContext&);
     PopupWidget* pushPopup(std::unique_ptr<PopupWidget>);
     void eraseClosedPopups();

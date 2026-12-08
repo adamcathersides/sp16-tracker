@@ -13,7 +13,6 @@ namespace surface
 // SET SCALE (MIDI) on MIDI / AS-1 tracks — with its breadcrumb parent first, so BACK returns there).
 enum class Destination : std::uint8_t
 {
-    SceneManager, // SHIFT + SCENE
     SetScale,     // SHIFT + lit SCALE
     SetSlice,     // SHIFT + lit SLICE
     LiveSampling, // SHIFT + TRACK

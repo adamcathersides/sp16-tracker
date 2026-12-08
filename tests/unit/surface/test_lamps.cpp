@@ -267,20 +267,6 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     CHECK(f[sp16::Control::Bar2].mode == LampMode::Off);
 }
 
-TEST_CASE("lamp frame: PATTERN mode shows the current, pending and recorded patterns")
-{
-    Rig r;
-    r.perf.setStepTrigger(0, 5, 0, 0, true);
-    r.tap(sp16::Control::Pattern);
-    r.tap(sp16::Control::Step3); // request pattern 3
-    auto f = r.frame();
-    CHECK(f[sp16::Control::Pattern].mode == LampMode::On);
-    CHECK(f[sp16::Control::Step1].mode == LampMode::On);       // current
-    CHECK(f[sp16::Control::Step3].mode == LampMode::BlinkSlow); // pending (SCN-022)
-    CHECK(f[sp16::Control::Step6].mode == LampMode::Dim);       // has triggers
-    CHECK(f[sp16::Control::Step7].mode == LampMode::Off);
-}
-
 TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork)")
 {
     Rig r;

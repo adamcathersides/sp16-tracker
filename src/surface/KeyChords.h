@@ -34,13 +34,10 @@ enum class When : std::uint8_t
 
 enum class ChordAction : std::uint8_t
 {
-    SceneManager,      // open SCENE MANAGER (shown: close it)
     SetScale,          // open SET SCALE of the selected track
     SetSlice,          // open SET SLICE of the selected track
     LiveSampling,      // open LIVE SAMPLING
     UndoRecordingPass, // undo the last dynamic-recording pass
-    PatternLength,     // pattern-length mode on the step keys
-    ClearTriggers,     // clear that pad's track's triggers in the current pattern
     Solo,              // toggle that pad's track's solo
     MuteOthers,        // mute every other track; the same again unmutes all
     PauseTrack,        // that pad's track pauses (the engine: SHIFT + pad)
@@ -70,17 +67,14 @@ namespace ctl = sp16::Control;
 inline constexpr Chord kChords[] = {
     {kHeldMute | kHeldShift, Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::MuteOthers,        "A p.89"},
     {kHeldMute,              Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::Solo,              "freesp16"},
-    {kHeldPattern,           Target::AnyPad,  hal::kNoControl,     When::Always,      ChordAction::ClearTriggers,     "A p.23"},
     {kHeldShift,             Target::AnyPad,  hal::kNoControl,     When::MuteMode,    ChordAction::MuteOthers,        "A p.89"},
     {kHeldShift,             Target::AnyPad,  hal::kNoControl,     When::NotMuteMode, ChordAction::PauseTrack,        "A p.89"},
     {kHeldShift,             Target::AnyKnob, hal::kNoControl,     When::Always,      ChordAction::Shell,             "A p.89"}, // fine adjust
     {kHeldShift,             Target::Control, ctl::Selector,       When::Always,      ChordAction::Shell,             "A p.89"}, // folder jump, zoom, 0.1 BPM
     {kHeldShift,             Target::Control, ctl::SelectorPush,   When::Always,      ChordAction::Shell,             "A p.89"}, // ARRANGER start from
     {kHeldShift,             Target::Control, ctl::Rec,            When::RecFree,     ChordAction::UndoRecordingPass, "A p.23, p.89"},
-    {kHeldShift,             Target::Control, ctl::Pattern,        When::Always,      ChordAction::PatternLength,     "A p.89"},
     {kHeldShift,             Target::Control, ctl::Home,           When::Always,      ChordAction::Shell,             "A p.89"}, // UTILITY
     {kHeldShift,             Target::Control, ctl::PadModeTrack,   When::Always,      ChordAction::LiveSampling,      "A p.89"},
-    {kHeldShift,             Target::Control, ctl::Scene,          When::Always,      ChordAction::SceneManager,      "freesp16"},
     {kHeldShift,             Target::Control, ctl::PadModeScale,   When::ScaleLit,    ChordAction::SetScale,          "freesp16"},
     {kHeldShift,             Target::Control, ctl::PadModeSlice,   When::SliceLit,    ChordAction::SetSlice,          "freesp16"},
     {kHeldShift,             Target::Control, ctl::ExtCopy,        When::Always,      ChordAction::Shell,             "freesp16"}, // duplicate

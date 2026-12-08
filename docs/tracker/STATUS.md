@@ -319,3 +319,12 @@
   app 142, services 143, snapshot 129 (1 expected), surface 36; lints ok. Desktop 15:34, SP-16 15:35 (glibc/ABI ok).
   Next (P4b surface): the surface's SCENE / PATTERN key modes and their chords, step entry leftovers (InputRouter,
   StepKeys, LampRules track length, SurfaceHost Destination::SceneManager). Then P4c engine, P4d domain / model.
+- P4b (surface), see the commit below: STEP / BAR always go to the shell — the screen's own use (TRACKER, JAM,
+  PHRASE) or, on any other screen, STEP = pool slot of the page, BAR = page (Shell::pickSlot / pickSlotPage, toast
+  "INS nn"); slot lamps on every screen but PHRASE (GuiHost fills them off TRACKER / JAM). Gone: step entry, SCENE /
+  PATTERN / LENGTH key modes, SHIFT + SCENE (SCENE MANAGER), SHIFT + PATTERN, PATTERN + pad; stepHeld no longer set
+  (no parameter locks). Tests: engine 430, domain 105, app 142, services 143, snapshot 129 (1 expected), surface 30;
+  lints ok.
+- Developer, 2026-12-08 ~16:00: the rest of P4 (dead code: GUI leftovers, StepKeys, engine step playback, domain / model)
+  is DEFERRED — "make a note of everything that needs to be cleaned up. We'll do that later." The list:
+  docs/tracker/CLEANUP.md.
