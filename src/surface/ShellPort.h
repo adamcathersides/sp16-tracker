@@ -63,6 +63,10 @@ public:
         std::uint64_t plugins = 0; // bit n = slot n is a PLUGIN instrument (blue)
     };
     virtual ScreenSlots screenSlots() const { return {}; }
+    // Fork, P2 POOL: the SCENE key opens / closes the POOL panel in tracker mode: −1 = not tracker mode (SCENE is
+    // freesp16's), 0 = closed, 1 = open (its lamp lit).
+    virtual int poolKey() const { return -1; }
+    virtual void togglePool() {}
     // The coarse steps of the column encoder `knob0` turns (its span for the acceleration cap; 0 = never accelerate:
     // enums, ON/OFF, nothing bound).
     virtual long long knobSteps(int /*knob0*/) const { return 0; }

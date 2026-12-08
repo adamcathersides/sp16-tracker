@@ -35,6 +35,8 @@ struct Shell final : ShellPort
     void back() override {}
     ScreenSlots slots;
     ScreenSlots screenSlots() const override { return slots; }
+    int pool = -1; // fork, P2: tracker mode's POOL key (−1 = step mode)
+    int poolKey() const override { return pool; }
 };
 
 struct Panel final : hal::Panel
@@ -367,4 +369,16 @@ TEST_CASE("apply stages every lamp control on the panel and commits once")
     CHECK(panel.lamps[sp16::Control::Play].second == 255);
     CHECK(panel.lamps.count(sp16::Control::Knob1) == 0); // no lamp
     CHECK(panel.lamps.count(sp16::Control::BarPosition2) == 1);
+}
+
+TEST_CASE("lamp frame: in tracker mode SCENE is the POOL key, lit while the panel is open (P2)")
+{
+    Rig r;
+    r.shell.pool = 0;
+    auto f = r.frame();
+    CHECK(f[sp16::Control::Scene].mode == LampMode::Off);
+    r.shell.pool = 1;
+    f = r.frame();
+    CHECK(f[sp16::Control::Scene].mode == LampMode::On);
+    CHECK(f[sp16::Control::Scene].rgb == lampcolour::white);
 }

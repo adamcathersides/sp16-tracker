@@ -220,6 +220,12 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
             pads_.modeKey(c, press, nowMs);
         return;
     case sp16::Control::Scene:
+        if (shell_.poolKey() >= 0) // fork, P2: tracker mode — SCENE opens / closes POOL
+        {
+            if (press)
+                shell_.togglePool();
+            return;
+        }
         steps_.sceneKey(press);
         return;
     case sp16::Control::Pattern:

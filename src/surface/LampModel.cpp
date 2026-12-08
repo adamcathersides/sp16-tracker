@@ -50,6 +50,8 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     m.afsActive = feed.afsActive;
     m.over = feed.afsOver;
     modeLamps(m, f);
+    if (const int pool = shell_.poolKey(); pool >= 0) // fork, P2: SCENE = POOL in tracker mode, lit while open
+        f[sp16::Control::Scene] = pool != 0 ? LampState {LampMode::On, lampcolour::white, 0} : LampState {};
     if (const int rec = shell_.screenRecLamp(); rec >= 0) // fork: the screen's own REC (TRACKER: EDIT)
         f[sp16::Control::Rec] = rec != 0 ? LampState {LampMode::On, lampcolour::red, 0} : LampState {};
     if (pads_.latching()) // mute latch: MUTE and TRACK blink fast while the gesture is open

@@ -4,7 +4,7 @@
 // current row (accent + ✓). SELECT turns the focus; push, or a tap on the focused row, makes it the selected slot and
 // closes. Buttons act on the focused slot: LOAD (BROWSE into it: LOAD INSTRUMENT), EDIT (its INSTRUMENT page; an
 // empty slot: LOAD), DUP (a copy in the next empty slot: trk.instDuplicate), CLEAR (a second tap confirms:
-// trk.instClear). BACK, ✕ or a tap outside closes. Reads the view "tracker" (TrackerView: names, kinds, states).
+// trk.instClear). BACK, ✕, a tap outside or the SCENE key (tracker mode; its lamp is lit while open) closes. Reads the view "tracker" (TrackerView: names, kinds, states).
 #include "core/Limits.h"
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
@@ -56,7 +56,10 @@ public:
         current_ = std::clamp(static_cast<int>(std::lround(h.values().get(kSetInstrument, 0))), 0, kSlots - 1);
         focus_ = current_;
         scrollToFocus();
+        h.state().poolOpen = true;
     }
+    ~PoolPanel() override { host_.state().poolOpen = false; }
+    void cancel() override { close(); }
 
     RectF bounds() const noexcept override { return place(kPanel); }
 
@@ -225,11 +228,16 @@ private:
         current_ = slot;
         host_.values().set(kSetInstrument, 0, static_cast<float>(slot));
     }
+    void close()
+    {
+        closed = true;
+        host_.state().poolOpen = false;
+    }
     // The selected slot: what the pads play and new notes get (as its STEP key).
     void select(int slot)
     {
         store(slot);
-        closed = true;
+        close();
     }
     void act(Action a)
     {
@@ -240,12 +248,12 @@ private:
         case kLoad:
             store(slot);
             host_.state().browseInstrument = slot;
-            closed = true;
+            close();
             host_.open("track.browseInstrument");
             return;
         case kEdit:
             store(slot);
-            closed = true;
+            close();
             if (has)
                 host_.open("track.instrument");
             else

@@ -62,6 +62,13 @@ struct FakeShell final : surface::ShellPort
     std::uint32_t captures() const override { return capture; }
     long long knobSteps(int) const override { return steps; }
     void safeEject() override { ++ejects; }
+    int pool = -1, poolToggles = 0; // fork, P2: tracker mode's POOL key
+    int poolKey() const override { return pool; }
+    void togglePool() override
+    {
+        ++poolToggles;
+        pool = pool == 1 ? 0 : 1;
+    }
     bool forwardedControl(Control c) const
     {
         for (const auto& e : forwarded)
@@ -709,4 +716,19 @@ TEST_CASE("mute latch: MUTE released first ends the gesture with TRACK; playing,
     r.release(sp16::Control::PadModeTrack);
     r.release(sp16::Control::PadModeMute);
     CHECK(r.perf.armedToMute() == (1u << 8));
+}
+
+TEST_CASE("tracker mode: SCENE opens and closes POOL instead of the scene key mode (P2)")
+{
+    Rig r;
+    r.shell.pool = 0;
+    r.tap(sp16::Control::Scene);
+    CHECK(r.shell.poolToggles == 1);
+    CHECK(r.shell.pool == 1);
+    r.tap(sp16::Control::Scene);
+    CHECK(r.shell.poolToggles == 2);
+    CHECK(r.shell.pool == 0);
+    r.shell.pool = -1; // step mode: SCENE is freesp16's again
+    r.tap(sp16::Control::Scene);
+    CHECK(r.shell.poolToggles == 2);
 }

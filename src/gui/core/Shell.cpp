@@ -490,6 +490,7 @@ void Shell::updateFrameModels(double nowMs)
     cb.poolSlot = state_.pool;
     cb.poolName = state_.poolName.view();
     cb.poolPlugin = state_.poolPlugin;
+    cb.poolOpen = state_.poolOpen;
     // A body that shows a slot with presets puts its PRESET card in slot E (gui/core/Presets.h).
     auto* presets = presetOwner_ != nullptr ? presetOwner_->presetSource() : nullptr;
     cb.preset = presets != nullptr && presets->info(presetInfo_);

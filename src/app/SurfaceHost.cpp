@@ -64,6 +64,18 @@ public:
         const auto& s = shell_.state();
         return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins};
     }
+    int poolKey() const override
+    {
+        const auto& s = shell_.state();
+        return s.pool < 0 ? -1 : (s.poolOpen ? 1 : 0);
+    }
+    void togglePool() override
+    {
+        if (shell_.state().poolOpen)
+            shell_.back(); // the POOL panel is the top popup: closed
+        else
+            shell_.open("pool");
+    }
     void trackHit(int track0, double nowMs) override
     {
         shell_.state().tracks[static_cast<std::size_t>(track0 & (core::kTracks - 1))].lastHitMs = nowMs;
