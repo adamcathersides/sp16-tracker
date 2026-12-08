@@ -169,8 +169,8 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
                   m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
     const float readoutW = L::slotD.x + L::slotD.w - L::readoutX;
     dl.text(L::readoutX, L::captionY, Align::Left,
-            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, "BAR:BEAT:STEP", readoutW), p.text2,
-            "BAR:BEAT:STEP");
+            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, m.positionCaption, readoutW), p.text2,
+            m.positionCaption);
     dl.text(L::readoutX, L::valueY, Align::Left,
             fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, m.position, readoutW),
             m.playing ? p.play : p.text1, m.position);
@@ -184,10 +184,10 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
     {
     case ContextBarKind::Menu:
     {
-        // Fork (P4): TRACKER · MIXER · XY FX · JAM · UTILITY (the step sequencer's TRACKS / ARRANGER went).
-        static constexpr std::string_view captions[] = {"TRACKER", "MIXER", "XY FX", "JAM", "UTILITY"};
-        static constexpr glyph::Kind icons[] = {glyph::Kind::Tracks, glyph::Kind::Mixer, glyph::Kind::XyPad,
-                                                glyph::Kind::Arranger, glyph::Kind::Utility};
+        // Fork: TRACKER · ARRANGER (the song's order list, DESIGN-v2 §2c) · MIXER · XY FX · JAM · UTILITY.
+        static constexpr std::string_view captions[] = {"TRACKER", "ARRANGER", "MIXER", "XY FX", "JAM", "UTILITY"};
+        static constexpr glyph::Kind icons[] = {glyph::Kind::Tracks, glyph::Kind::Arranger, glyph::Kind::Mixer,
+                                                glyph::Kind::XyPad,  glyph::Kind::Pads,     glyph::Kind::Utility};
         static_assert(std::size(captions) == L::menuCount);
         for (int i = 0; i < L::menuCount; ++i)
         {

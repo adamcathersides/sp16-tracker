@@ -15,6 +15,7 @@
 #include "dsp/SampleBuffer.h"
 #include "engine/notes/NoteRouter.h"
 #include "gui/screens/tracker/PhraseView.h"
+#include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
@@ -378,6 +379,40 @@ struct TrackerPart
     }
 
     const gui::screens::TrackerView* fill() { return fillSong(); }
+
+    // ---- ARRANGER (DESIGN-v2 §2c): the order list ----
+    gui::screens::ArrangerView arranger;
+    const gui::screens::ArrangerView* fillArranger()
+    {
+        const auto& song = sh.project().song;
+        auto& a = arranger;
+        const int edited = editedPattern();
+        a.implicit = song.order.empty();
+        a.count = a.implicit ? 1 : std::min(static_cast<int>(song.order.size()), gui::screens::ArrangerView::kMaxPositions);
+        for (int i = 0; i < a.count; ++i)
+        {
+            const int p = a.implicit ? edited : song.order[static_cast<std::size_t>(i)];
+            a.pattern[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(p);
+            a.rows[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(domain::trk::patternRows(song, p));
+            a.hasNotes[static_cast<std::size_t>(i)] =
+                p < static_cast<int>(song.patterns.size()) && ! song.patterns[static_cast<std::size_t>(p)].cells.empty() ? 1 : 0;
+        }
+        a.editedPattern = edited;
+        a.lpb = song.lpb;
+        a.playingPos = a.playRow = a.liveLoop = -1;
+        if (sh.ctx.engine != nullptr)
+        {
+            const auto feed = sh.ctx.engine->feed();
+            if (feed.playing && feed.trackerRow >= 0)
+            {
+                const auto place = domain::trk::placeOf(song, feed.trackerRow, feed.trackerLive, edited);
+                a.playingPos = place.pos;
+                a.playRow = place.row;
+                a.liveLoop = feed.trackerLive;
+            }
+        }
+        return &a;
+    }
 };
 } // namespace
 
@@ -386,6 +421,24 @@ void registerTracker(UiRouter& r, Shared& sh)
     auto part = std::make_shared<TrackerPart>(sh);
     r.addView("tracker", [part] { return static_cast<const void*>(part->fill()); });
     r.addView("tracker.phrase", [part] { return static_cast<const void*>(part->fillPhrase()); });
+    r.addView("arranger", [part] { return static_cast<const void*>(part->fillArranger()); });
+    // ---- ARRANGER (DESIGN-v2 §2c) ----
+    // arr.op: a = domain::trk::OrderOp, b = the position (an empty order list starts from the edited pattern).
+    r.addCommand("arr.op", [part](const gui::UiCommand& c) {
+        if (c.a < 0 || c.a > static_cast<int>(domain::trk::OrderOp::MoveDown))
+            return false;
+        return domain::trk::editOrder(part->sh.bus(), static_cast<domain::trk::OrderOp>(c.a), c.b, part->editedPattern()) >= 0;
+    });
+    // arr.pattern: a = the position, b = the pattern it plays (0–255).
+    r.addCommand("arr.pattern", [part](const gui::UiCommand& c) {
+        return domain::trk::setOrderPattern(part->sh.bus(), c.a, std::clamp(c.b, 0, model::trk::kMaxPatterns - 1),
+                                            part->editedPattern());
+    });
+    // arr.rows: a = the pattern, b = its length (1–256). arr.lpb: a = lines per beat (1–32).
+    r.addCommand("arr.rows", [part](const gui::UiCommand& c) {
+        return domain::trk::setPatternRows(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
+    });
+    r.addCommand("arr.lpb", [part](const gui::UiCommand& c) { return domain::trk::setLpb(part->sh.bus(), c.a); });
     r.addFrame([part](double) { part->syncSong(); }); // fork, tracker-first: tracker mode's song to the engine
     // trk.pattern: a = the song pattern edited (0–255). (trk.mode went with P4: the tracker is the only mode.)
     r.addCommand("trk.pattern", [part](const gui::UiCommand& c) {

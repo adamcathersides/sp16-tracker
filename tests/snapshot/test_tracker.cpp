@@ -7,6 +7,7 @@
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/widgets/ChannelStrip.h"
+#include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
@@ -934,4 +935,73 @@ TEST_CASE("snapshot.tracker: track names in the headers; a tap on the selected t
     // The header of the selected track (track 1): its CHANNEL menu.
     tap(16 + 40 + 4 + 10, L::contentTop + 10);
     CHECK(fx.shell->current().id == "channel.menu");
+}
+
+TEST_CASE("snapshot.arranger: the song's order list — positions and their patterns, the playing one; NEW / CLONE / "
+          "REPEAT / DELETE; SELECT push edits on TRACKER; the knobs; reached from the context bar and the menu "
+          "(DESIGN-v2 §2c)",
+          "[snapshot][tracker][arranger]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.count = 3;
+    a.implicit = false;
+    a.pattern[0] = 0, a.pattern[1] = 3, a.pattern[2] = 0;
+    a.rows[0] = 64, a.rows[1] = 32, a.rows[2] = 64;
+    a.hasNotes[0] = 1, a.hasNotes[1] = 1;
+    a.playingPos = 1;
+    a.playRow = 7;
+    a.editedPattern = 3;
+    fx.views["arranger"] = &a;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+        fx.settle();
+    };
+    namespace L = gui::layout;
+    // From TRACKER: a tap on the context bar's readout (POS · PAT · ROW) opens it.
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    tap(L::slotD.x + L::slotD.w / 2, L::slotD.y + L::slotD.h / 2);
+    REQUIRE(fx.shell->current().id == "track.arranger");
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PAT 03"));
+    CHECK(has(t, "07 / 32"));      // the playing position counts its rows
+    CHECK(has(t, "EDIT"));         // the pattern TRACKER edits
+    CHECK(has(t, "ARRANGER"));     // its menu button
+    CHECK(has(t, "POSITION 01  \xC2\xB7  PATTERN 03")); // the cursor starts on the playing position
+
+    // The rail: NEW / CLONE / REPEAT after the cursor, DELETE the cursor's position.
+    fx.sent.clear();
+    tap(L::railItemOf(0, 5).x + 20, L::railItemOf(0, 5).y + 20);
+    CHECK(sentStartsWith(fx, "arr.op 0 1"));
+    fx.sent.clear();
+    tap(L::railItemOf(3, 5).x + 20, L::railItemOf(3, 5).y + 20);
+    CHECK(sentStartsWith(fx, "arr.op 3 "));
+    // The knobs: PATTERN, ROWS (a beat per detent; LPB 4), LPB, MOVE.
+    fx.sent.clear();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, -1}, fx.now); // the cursor to 00
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 2}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.pattern 0 2"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, -1}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.rows 0 60"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob4, 4}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.lpb 8"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob5, 1}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.op 5 0"));
+    // SELECT push: that position's pattern on TRACKER.
+    fx.sent.clear();
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sentStartsWith(fx, "trk.pattern "));
+    CHECK(fx.shell->current().id == "track.tracker");
 }

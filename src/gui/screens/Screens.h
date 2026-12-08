@@ -15,6 +15,7 @@ void registerLfo(ScreenRegistry&, BodyRegistry&);
 void registerTracker(ScreenRegistry&, BodyRegistry&); // fork: TRACKER (tracker/)
 void registerPhrase(ScreenRegistry&, BodyRegistry&);  // fork: PHRASE (tracker/PhraseScreen.cpp)
 void registerInstrument(ScreenRegistry&, BodyRegistry&); // fork: INSTRUMENT (tracker/InstrumentScreen.cpp)
+void registerArranger(ScreenRegistry&, BodyRegistry&);   // fork: ARRANGER (tracker/ArrangerScreen.cpp, DESIGN-v2 §2c)
 void registerJam(ScreenRegistry&, BodyRegistry&);        // fork, P3: JAM (tracker/JamScreen.cpp)
 void registerEffects(ScreenRegistry&, BodyRegistry&);
 void registerBrowse(ScreenRegistry&, BodyRegistry&);

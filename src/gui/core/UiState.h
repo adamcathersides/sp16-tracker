@@ -92,6 +92,9 @@ struct UiState
     // its bypass instead of focusing or opening it. Ends with a second BYPASS tap or when the screen changes.
     bool bypassMode = false;
     FixedText<12> bpm{"120.0"}, quantize{"1/16"}, position{"001:01:01"};
+    // Fork (ARRANGER, DESIGN-v2 §2c): the readout's caption — the app sets "POS · PAT · ROW" (song position, pattern,
+    // row) with `position` in that form; a tap on it opens ARRANGER.
+    std::string_view positionCaption = "BAR:BEAT:STEP";
     std::string_view syncBadge{}; // empty = INTERNAL (hidden); "MIDI" / "LINK"
     bool syncLost = false;
     double midiInAtMs = -1e9, midiOutAtMs = -1e9;

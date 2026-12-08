@@ -49,10 +49,10 @@ inline constexpr RectF slotB{120, ctlY, 256, ctlH}; // BPM 120–248 · QUANTIZE
 inline constexpr RectF slotC{384, ctlY, 192, ctlH}; // SCENE 384–480 · PATTERN 480–576
 inline constexpr RectF slotD{584, ctlY, 160, ctlH}; // BAR:BEAT:STEP readout (text at x 592)
 inline constexpr RectF slotE{752, ctlY, 512, ctlH};
-// Menu: TRACKS, MIXER, XY FX, ARRANGER, UTILITY — five 96-wide buttons on 8 lpx gaps filling slot E:
-// 752, 856, 960, 1064, 1168.
-inline constexpr int menuCount = 5;
-inline constexpr float menuButtonW = 96, menuPitch = menuButtonW + gap;
+// Menu (fork): TRACKER, ARRANGER, MIXER, XY FX, JAM, UTILITY — six 78-wide buttons on 8 lpx gaps, right-aligned in
+// slot E (freesp16 had five 96-wide ones).
+inline constexpr int menuCount = 6;
+inline constexpr float menuButtonW = 78, menuPitch = menuButtonW + gap;
 inline constexpr float menuX0 = slotE.x + slotE.w - menuCount * menuButtonW - (menuCount - 1) * gap;
 inline constexpr RectF menuButton(int i) noexcept
 {

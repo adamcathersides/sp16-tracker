@@ -591,9 +591,9 @@ public:
         case kKnobView: // VIEW · the song pattern edited (SHIFT turns it), "STEP" in the step sequencer mode
             c.value = static_cast<float>(density_);
             if (view().songMode)
-                len = std::snprintf(text.data(), text.size(), "%.*s\xC2\xB7%02X",
+                len = std::snprintf(text.data(), text.size(), "%.*s\xC2\xB7%02d",
                                     static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
-                                    kDensityNames[static_cast<int>(density_)].data(), static_cast<unsigned>(view().songPattern));
+                                    kDensityNames[static_cast<int>(density_)].data(), view().songPattern);
             else
                 len = std::snprintf(text.data(), text.size(), "%.*s\xC2\xB7STEP",
                                     static_cast<int>(kDensityNames[static_cast<int>(density_)].size()),
@@ -682,7 +682,7 @@ public:
             {
                 host_->command({"trk.pattern", std::clamp(view().songPattern + detents, 0, kMaxPattern), 0, 0});
                 char text[kTextChars];
-                std::snprintf(text, sizeof text, "PATTERN %02X", static_cast<unsigned>(std::clamp(view().songPattern, 0, kMaxPattern)));
+                std::snprintf(text, sizeof text, "PATTERN %02d", std::clamp(view().songPattern + detents, 0, kMaxPattern));
                 host_->showToast(text);
                 return true;
             }

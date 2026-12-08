@@ -29,6 +29,35 @@ bool setPatternRows(edit::CommandBus&, int pattern, int rows); // 1–256; cells
 bool shiftRows(model::TrkPattern&, int track, int row, bool insert);
 bool shiftRows(edit::CommandBus&, int pattern, int track, int row, bool insert);
 
+// ---- ARRANGER (Renoise's pattern sequencer, DESIGN-v2 §2c): the order list ----
+// An empty order list plays `fallback` (the pattern TRACKER edits) looped; the first ARRANGER edit makes it the
+// list's first position. Each edit returns the cursor's new position (−1 = refused, nothing changed).
+enum class OrderOp
+{
+    New,      // a new empty pattern (the first free index) after pos
+    Clone,    // a copy of pos's pattern as a new pattern, after pos
+    Repeat,   // pos's pattern again, after pos
+    Delete,   // pos goes (its pattern stays); the last position cannot go
+    MoveUp,   // pos swaps with the one before
+    MoveDown, // pos swaps with the one after
+};
+int editOrder(model::TrackerSong&, OrderOp, int pos, int fallback);
+int editOrder(edit::CommandBus&, OrderOp, int pos, int fallback);
+// Position pos plays `pattern` (0–255; created when new). One undo step "ORDER".
+bool setOrderPattern(edit::CommandBus&, int pos, int pattern, int fallback);
+bool setLpb(edit::CommandBus&, int lpb); // 1–32
+// The first pattern index no position plays and holding no notes (−1 = none free).
+int freePattern(const model::TrackerSong&, int fallback);
+// Where the song is at engine song row `row` (UiFeed::trackerRow, −1 = stopped): the order position (−1 = a JAM live
+// loop), its pattern and the row in it. `live` = the JAM live pattern (−1 = none), `fallback` = the pattern looped
+// while the order list is empty (position 0).
+struct SongPlace
+{
+    int pos = -1, pattern = -1, row = -1;
+};
+SongPlace placeOf(const model::TrackerSong&, int row, int live, int fallback) noexcept;
+int patternRows(const model::TrackerSong&, int pattern) noexcept; // 64 for a pattern not created yet
+
 // ---- BLOCK ops on a song pattern (whole tracks: every note column of the tracks in the block) ----
 struct Block
 {

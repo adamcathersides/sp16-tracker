@@ -1,11 +1,14 @@
 #include "app/UiSync.h"
 
+#include "app/SettingsValues.h"
+#include "domain/TrackerSong.h"
 #include "dsp/GainLaw.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/UiState.h"
 #include "gui/popups/InputSourcesView.h"
 #include "model/Project.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace app
@@ -82,6 +85,26 @@ void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed
         st.position.format("%03lld:%02lld:%02lld", steps / 16 + 1, steps / 4 % 4 + 1, steps % 4 + 1); // lint-ok: 4/4
     }
     st.masterGain = dsp::GainLaw::gain(p.settings.masterVolume);
+}
+
+void syncSongPlace(gui::UiState& st, const model::Project& p, const engine::UiFeed* feed, SettingsValues& settings) noexcept
+{
+    // The live loop JAM queued: the engine's (what plays), else the setting.
+    const int live = feed != nullptr && feed->playing ? feed->trackerLive : static_cast<int>(settings.get("tracker.livePattern", 0));
+    const int edited = std::clamp(static_cast<int>(settings.get("tracker.pattern", 0)), 0, model::trk::kMaxPatterns - 1);
+    const bool playing = feed != nullptr && feed->playing && feed->trackerRow >= 0;
+    const auto place = domain::trk::placeOf(p.song, playing ? feed->trackerRow : -1, live >= 0 ? live : -1, edited);
+    st.positionCaption = "POS \xC2\xB7 PAT \xC2\xB7 ROW";
+    if (place.pattern < 0)
+        st.position.format("--\xC2\xB7%02d\xC2\xB7--", edited);
+    else if (place.pos < 0) // a JAM live loop
+        st.position.format("LV\xC2\xB7%02d\xC2\xB7%02d", place.pattern, place.row);
+    else
+        st.position.format("%02d\xC2\xB7%02d\xC2\xB7%02d", place.pos, place.pattern, place.row);
+    // FOLLOW: TRACKER shows the pattern the song plays (an empty order list plays the edited pattern itself).
+    if (playing && live < 0 && ! p.song.order.empty() && settings.get("tracker.follow", 0) >= 0.5f && place.pattern >= 0 &&
+        place.pattern != edited)
+        settings.set("tracker.pattern", 0, static_cast<float>(place.pattern));
 }
 
 void supplyFeeds(gui::EngineFeeds& feeds, const engine::UiFeed& feed) noexcept

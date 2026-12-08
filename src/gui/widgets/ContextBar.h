@@ -17,7 +17,7 @@ struct ContextBarModel
 {
     ContextBarKind kind = ContextBarKind::Menu;
     bool back = false; // slot A shows BACK (PROJECT pages and track screens, UI-343)
-    std::string_view bpm = "120.0", quantize = "1/16", scene = "01", pattern = "01", position = "001:01:01";
+    std::string_view bpm = "120.0", quantize = "1/16", scene = "01", pattern = "01", position = "001:01:01", positionCaption = "BAR:BEAT:STEP";
     bool playing = false;
     bool sceneSelected = false; // SCENE MANAGER open: accent-weak + top bar
     bool sceneDimmed = false;   // SAMPLING/EDIT: SCENE | PATTERN greyed (UI-206)
@@ -62,6 +62,7 @@ public:
         Menu2,
         Menu3,
         Menu4,
+        Menu5,
         TrackBox,
         TrackType,
         Bypass,

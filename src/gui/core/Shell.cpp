@@ -34,10 +34,10 @@ using Kind = hal::ControlEvent::Kind;
 using hal::Control;
 
 // Fixed-area targets (UID-305, UI-206/207): the screen ids the screens register.
-constexpr std::string_view kTrackerScreen = "track.tracker", kJamScreen = "track.jam"; // fork, tracker-first
-// Fork (P4): TRACKER (the tracker is HOME) · MIXER · XY FX · JAM (in ARRANGER's place) · UTILITY.
-constexpr std::string_view kMenuTargets[] = {kTrackerScreen, "mixer", "xyfx", kJamScreen, "utility"};
-constexpr int kArrangerMenu = 3; // the 4th button (JAM since P4; SHIFT + ext.mixer)
+constexpr std::string_view kTrackerScreen = "track.tracker", kJamScreen = "track.jam", kArrangerScreen = "track.arranger"; // fork, tracker-first
+// Fork: TRACKER (the tracker is HOME) · ARRANGER (DESIGN-v2 §2c) · MIXER · XY FX · JAM · UTILITY.
+constexpr std::string_view kMenuTargets[] = {kTrackerScreen, kArrangerScreen, "mixer", "xyfx", kJamScreen, "utility"};
+constexpr int kMixerMenu = 2, kJamMenu = 4; // SHIFT + ext.mixer = JAM
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
                            kTrackType = "track.type", kUtility = "utility";
 // Fork, P4: the pool slot the STEP / BAR keys pick on screens that do not use them (64 slots: 4 pages of 16).
@@ -54,7 +54,7 @@ std::string_view jumpTarget(Control c, bool shift) noexcept
     switch (c)
     {
     case sp16::Control::ExtMixer:
-        return shift ? kMenuTargets[kArrangerMenu] : kMenuTargets[1];
+        return shift ? kMenuTargets[kJamMenu] : kMenuTargets[kMixerMenu];
     case sp16::Control::ExtUtility:
         return shift ? kMenuTargets[0] : kUtility;
     case sp16::Control::ExtProject:
@@ -474,6 +474,7 @@ void Shell::updateFrameModels(double nowMs)
     cb.scene = sceneText_.view();
     cb.pattern = patternText_.view();
     cb.position = state_.position.view();
+    cb.positionCaption = state_.positionCaption;
     cb.playing = state_.playing;
     cb.sceneSelected = s.id == kSceneManager;
     cb.sceneDimmed = state_.sceneLocked; // UI-206
@@ -764,7 +765,11 @@ void Shell::activateRail(int i, float x, float y)
     const auto* p = key.empty() || values_ == nullptr ? nullptr : values_->spec(key);
     log("INPUT rail %.*s", static_cast<int>(spec.label.size()), spec.label.data());
     if (railOwner_ != nullptr && railOwner_->railActivate(i, spec, x, y))
+    {
+        if (x >= 0 && railOwner_ != nullptr && railOwner_->railTapKeepsBodyFocus())
+            focus_.focused = -1; // fork: a tap; the body keeps the rotary
         return; // the screen's own action (RailOwner)
+    }
     const auto scope = state_.trackScope();
     switch (spec.kind)
     {
@@ -806,6 +811,10 @@ void Shell::contextAction(ContextBar::Item item)
     case ContextBar::Quantize:
         open(kBpmQuantize);
         break;
+    case ContextBar::Position: // fork (DESIGN-v2 §2c): POS · PAT · ROW opens the ARRANGER
+        if (current != kArrangerScreen)
+            open(kArrangerScreen);
+        break;
     case ContextBar::Scene:
     case ContextBar::Pattern:
         if (current == kSceneManager)
@@ -818,6 +827,7 @@ void Shell::contextAction(ContextBar::Item item)
     case ContextBar::Menu2:
     case ContextBar::Menu3:
     case ContextBar::Menu4:
+    case ContextBar::Menu5:
     {
         const auto target = kMenuTargets[item - ContextBar::Menu0];
         if (item == ContextBar::Menu0 && current != Navigator::kRoot) // TRACKS: HOME from everywhere but HOME

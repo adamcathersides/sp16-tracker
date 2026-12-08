@@ -354,3 +354,19 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   on the tracker. Tests: engine 430, app 142 (new STOP + OFF e2e), domain 105, surface 30, model 13, services 143,
   snapshot 131 (1 expected: sampling_edit; 8 popup goldens re-recorded); lints ok. Desktop 16:5x.
   Waiting on Developer: re-check note 3 (INS column) on this build. Next: commit C = ARRANGER (DESIGN-v2 §2c).
+- ARRANGER commit (C, DESIGN-v2 §2c; Developer: reach it from the context bar AND a menu button; FOLLOW follows the song):
+  domain::trk::editOrder (NEW / CLONE / REPEAT / DELETE / MOVE; an empty order starts from the edited pattern),
+  setOrderPattern, setLpb, freePattern, placeOf / patternRows; app view "arranger" + arr.op / arr.pattern / arr.rows /
+  arr.lpb (Tracker.cpp); app::syncSongPlace (UiSync, called by GuiHost): the context bar readout = POS · PAT · ROW
+  (tap → ARRANGER) and FOLLOW sets tracker.pattern to the playing pattern; ARRANGER screen
+  (gui/screens/tracker/ArrangerScreen.cpp: list, rail NEW · CLONE · REPEAT · DELETE · EDIT, knobs POSITION · PATTERN
+  · ROWS · LPB · MOVE; a tapped rail button leaves SELECT on the list — RailOwner::railTapKeepsBodyFocus); menu
+  buttons TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY (6 × 78 px); TRACKER shows patterns in decimal.
+  Tests: engine 430, app 143 (+ arranger / follow e2e), domain 107, surface 30, model 13, services 143, snapshot 132
+  (1 expected; 19 menu-bar goldens re-recorded); lints ok. Not yet on the unit / not tried by Developer.
+  Gaps: loop a range of positions; pattern names; the pattern matrix (per-track mutes per position); ROWS edits all
+  positions playing that pattern (it is the pattern's length).
+- Later (Developer, 2026-12-08: "I'll do that investigation later"): a shell on the unit over the LINK (Ethernet) port —
+  first a read-only probe app from the boot menu (uname, os-release, cpuinfo, /sys/class/net, dmesg → a file on the
+  stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could Renoise's ARM build run on the
+  unit? (needs an armhf userland on the stick, X on the framebuffer, ALSA; the kernel age decides — see the probe.)

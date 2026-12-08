@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 17:xx, after `16a015dc` (Developer's tracker notes, commit A; ARRANGER next).
+Last updated: 2026-12-08 18:xx, after the ARRANGER commit (see git log / STATUS).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -59,8 +59,8 @@ Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
 on the tracker, stale selected slot fixed.
-Next: commit C = the ARRANGER (Renoise pattern sequencer, sequence list first — DESIGN-v2 §2c): domain order ops
-(insert / delete / clone / repeat / move / set pattern, pattern rows + LPB), app view + commands, screen. Ask Developer:
-how to reach it (a menu button? the context bar's SCENE | PATTERN slot showing POS / PAT and opening it?).
+ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
+Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
+Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask him to re-check on the 16a015dc build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

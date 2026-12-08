@@ -99,6 +99,129 @@ bool setCell(edit::CommandBus& bus, int pattern, const model::TrkCell& cell)
     return commit(bus, std::move(next), "CELL");
 }
 
+int freePattern(const model::TrackerSong& s, int fallback)
+{
+    for (int i = 0; i < T::kMaxPatterns; ++i)
+    {
+        if (i == fallback && s.order.empty())
+            continue;
+        if (std::find(s.order.begin(), s.order.end(), i) != s.order.end())
+            continue;
+        if (i < static_cast<int>(s.patterns.size()) && ! s.patterns[static_cast<std::size_t>(i)].cells.empty())
+            continue;
+        return i;
+    }
+    return -1;
+}
+
+int patternRows(const model::TrackerSong& s, int pattern) noexcept
+{
+    return pattern >= 0 && pattern < static_cast<int>(s.patterns.size())
+               ? std::clamp(s.patterns[static_cast<std::size_t>(pattern)].rows, 1, T::kMaxRows)
+               : model::TrkPattern {}.rows;
+}
+
+SongPlace placeOf(const model::TrackerSong& s, int row, int live, int fallback) noexcept
+{
+    if (row < 0)
+        return {};
+    if (live >= 0)
+        return {-1, live, row % patternRows(s, live)};
+    if (s.order.empty())
+        return {0, fallback, row % patternRows(s, fallback)};
+    int total = 0;
+    for (const int p : s.order)
+        total += patternRows(s, p);
+    row %= std::max(1, total);
+    for (int i = 0; i < static_cast<int>(s.order.size()); ++i)
+    {
+        const int n = patternRows(s, s.order[static_cast<std::size_t>(i)]);
+        if (row < n)
+            return {i, s.order[static_cast<std::size_t>(i)], row};
+        row -= n;
+    }
+    return {};
+}
+
+int editOrder(model::TrackerSong& s, OrderOp op, int pos, int fallback)
+{
+    if (s.order.empty()) // the looped pattern becomes the first position
+        s.order.push_back(std::clamp(fallback, 0, T::kMaxPatterns - 1));
+    const int n = static_cast<int>(s.order.size());
+    if (pos < 0 || pos >= n)
+        return -1;
+    const auto at = [&](int i) { return s.order.begin() + i; };
+    switch (op)
+    {
+    case OrderOp::New:
+    case OrderOp::Clone:
+    {
+        if (n >= T::kMaxOrder)
+            return -1;
+        const int src = s.order[static_cast<std::size_t>(pos)];
+        const int fresh = freePattern(s, fallback);
+        if (fresh < 0 || ! ensurePattern(s, std::max(fresh, src)))
+            return -1;
+        auto& dst = s.patterns[static_cast<std::size_t>(fresh)];
+        if (op == OrderOp::Clone)
+            dst = s.patterns[static_cast<std::size_t>(src)];
+        else
+            dst = model::TrkPattern {.rows = s.patterns[static_cast<std::size_t>(src)].rows}; // the same length
+        s.order.insert(at(pos + 1), fresh);
+        return pos + 1;
+    }
+    case OrderOp::Repeat:
+        if (n >= T::kMaxOrder)
+            return -1;
+        s.order.insert(at(pos + 1), s.order[static_cast<std::size_t>(pos)]);
+        return pos + 1;
+    case OrderOp::Delete:
+        if (n <= 1)
+            return -1;
+        s.order.erase(at(pos));
+        return std::min(pos, n - 2);
+    case OrderOp::MoveUp:
+        if (pos == 0)
+            return -1;
+        std::swap(s.order[static_cast<std::size_t>(pos)], s.order[static_cast<std::size_t>(pos - 1)]);
+        return pos - 1;
+    case OrderOp::MoveDown:
+        if (pos + 1 >= n)
+            return -1;
+        std::swap(s.order[static_cast<std::size_t>(pos)], s.order[static_cast<std::size_t>(pos + 1)]);
+        return pos + 1;
+    }
+    return -1;
+}
+
+int editOrder(edit::CommandBus& bus, OrderOp op, int pos, int fallback)
+{
+    auto next = bus.project().song;
+    const int cursor = editOrder(next, op, pos, fallback);
+    if (cursor < 0 || ! commit(bus, std::move(next), "ORDER"))
+        return -1;
+    return cursor;
+}
+
+bool setOrderPattern(edit::CommandBus& bus, int pos, int pattern, int fallback)
+{
+    auto next = bus.project().song;
+    if (next.order.empty())
+        next.order.push_back(std::clamp(fallback, 0, T::kMaxPatterns - 1));
+    if (pos < 0 || pos >= static_cast<int>(next.order.size()) || ! ensurePattern(next, pattern))
+        return false;
+    next.order[static_cast<std::size_t>(pos)] = pattern;
+    ensurePattern(next, *std::max_element(next.order.begin(), next.order.end()));
+    return commit(bus, std::move(next), "ORDER");
+}
+
+bool setLpb(edit::CommandBus& bus, int lpb)
+{
+    auto next = bus.project().song;
+    next.lpb = std::clamp(lpb, 1, 32); // SongBuilder's range
+    return commit(bus, std::move(next), "LPB");
+}
+
 bool setPatternRows(edit::CommandBus& bus, int pattern, int rows)
 {
     auto next = bus.project().song;

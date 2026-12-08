@@ -13,6 +13,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerTracker(screens, bodies);
     registerPhrase(screens, bodies);
     registerInstrument(screens, bodies);
+    registerArranger(screens, bodies);
     registerJam(screens, bodies);
     registerEffects(screens, bodies);
     registerBrowse(screens, bodies);

@@ -53,6 +53,9 @@ public:
         return false;
     }
     virtual bool ownsShiftPush() const { return false; }
+    // Fork (ARRANGER): true = a rail item TAPPED leaves the focus on the body (its list keeps the SELECT rotary);
+    // the rail keeps it when activated with the rotary's push.
+    virtual bool railTapKeepsBodyFocus() const { return false; }
 };
 
 class StripOwner

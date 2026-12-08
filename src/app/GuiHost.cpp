@@ -295,6 +295,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     }
     else
         state.pool = -1;
+    if (context_.settings != nullptr)
+        syncSongPlace(state, bus_.project(), live ? &feed : nullptr, *context_.settings);
     syncPadInstruments(state.pool >= 0, state.pool);
     const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);

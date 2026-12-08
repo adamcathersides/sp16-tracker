@@ -122,3 +122,77 @@ TEST_CASE("trk song: BLOCK copy / clear / paste on a pattern, clipped at its edg
     REQUIRE(bus.undo());
     CHECK(bus.project().song.patterns[1].cells.size() == 2);
 }
+
+TEST_CASE("trk song: ARRANGER order edits — an empty order starts from the looped pattern; new / clone / repeat / "
+          "delete / move; one undo step each",
+          "[domain][trk][arranger]")
+{
+    using domain::trk::OrderOp;
+    edit::CommandBus bus;
+    REQUIRE(domain::trk::setCell(bus, 1, note(0, 4, 60))); // pattern 01 holds a note (pattern 00 is empty)
+    REQUIRE(domain::trk::setPatternRows(bus, 1, 32));
+    auto song = [&]() -> const model::TrackerSong& { return bus.project().song; }; // the bus may swap the project
+    CHECK(song().order.empty());
+
+    // REPEAT on the empty list: the looped pattern (01) becomes position 0, then again at 1.
+    CHECK(domain::trk::editOrder(bus, OrderOp::Repeat, 0, 1) == 1);
+    CHECK(song().order == std::vector<int> {1, 1});
+    // NEW after position 0: the first free pattern (00: no position plays it, no notes), the same length (32).
+    CHECK(domain::trk::editOrder(bus, OrderOp::New, 0, 1) == 1);
+    CHECK(song().order == std::vector<int> {1, 0, 1});
+    CHECK(song().patterns[0].rows == 32);
+    // CLONE of position 2 (pattern 01): a new pattern 02 with its notes.
+    CHECK(domain::trk::editOrder(bus, OrderOp::Clone, 2, 1) == 3);
+    CHECK(song().order == std::vector<int> {1, 0, 1, 2});
+    REQUIRE(song().patterns.size() == 3);
+    CHECK(song().patterns[2].cells == song().patterns[1].cells);
+    CHECK(song().patterns[2].rows == 32);
+    // MOVE.
+    CHECK(domain::trk::editOrder(bus, OrderOp::MoveUp, 3, 1) == 2);
+    CHECK(song().order == std::vector<int> {1, 0, 2, 1});
+    CHECK(domain::trk::editOrder(bus, OrderOp::MoveUp, 0, 1) == -1);
+    CHECK(domain::trk::editOrder(bus, OrderOp::MoveDown, 3, 1) == -1);
+    CHECK(domain::trk::editOrder(bus, OrderOp::MoveDown, 0, 1) == 1);
+    CHECK(song().order == std::vector<int> {0, 1, 2, 1});
+    // DELETE: the position goes, the pattern stays; the last position cannot go.
+    CHECK(domain::trk::editOrder(bus, OrderOp::Delete, 3, 1) == 2);
+    CHECK(song().order == std::vector<int> {0, 1, 2});
+    CHECK(song().patterns.size() == 3);
+    // A position's pattern, LPB.
+    REQUIRE(domain::trk::setOrderPattern(bus, 0, 7, 1));
+    CHECK(song().order == std::vector<int> {7, 1, 2});
+    CHECK(song().patterns.size() == 8);
+    CHECK_FALSE(domain::trk::setOrderPattern(bus, 5, 1, 1));
+    REQUIRE(domain::trk::setLpb(bus, 8));
+    CHECK(song().lpb == 8);
+    // Undo walks back one edit at a time.
+    REQUIRE(bus.undo()); // LPB
+    REQUIRE(bus.undo()); // ORDER 7
+    CHECK(song().order == std::vector<int> {0, 1, 2});
+    REQUIRE(bus.undo()); // DELETE
+    CHECK(song().order == std::vector<int> {0, 1, 2, 1});
+
+    model::TrackerSong one;
+    one.order = {3};
+    CHECK(domain::trk::editOrder(one, OrderOp::Delete, 0, 0) == -1);
+    CHECK(domain::trk::editOrder(one, OrderOp::Repeat, 1, 0) == -1);
+}
+
+TEST_CASE("trk song: placeOf — the order position, pattern and row at a song row", "[domain][trk][arranger]")
+{
+    model::TrackerSong s;
+    s.patterns.resize(3);
+    s.patterns[1].rows = 16;
+    s.order = {1, 0, 1};
+    using P = domain::trk::SongPlace;
+    auto same = [](P a, P b) { return a.pos == b.pos && a.pattern == b.pattern && a.row == b.row; };
+    CHECK(same(domain::trk::placeOf(s, -1, -1, 2), P {}));
+    CHECK(same(domain::trk::placeOf(s, 5, -1, 2), P {0, 1, 5}));
+    CHECK(same(domain::trk::placeOf(s, 16, -1, 2), P {1, 0, 0}));
+    CHECK(same(domain::trk::placeOf(s, 80, -1, 2), P {2, 1, 0}));
+    CHECK(same(domain::trk::placeOf(s, 96, -1, 2), P {0, 1, 0})); // the song loops
+    CHECK(same(domain::trk::placeOf(s, 70, 1, 2), P {-1, 1, 6}));  // a JAM live loop of pattern 01
+    s.order.clear();
+    CHECK(same(domain::trk::placeOf(s, 70, -1, 2), P {0, 2, 6})); // no order: the edited pattern loops
+    CHECK(domain::trk::patternRows(s, 9) == 64);
+}

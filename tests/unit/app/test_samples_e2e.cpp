@@ -5,8 +5,11 @@
 #include "app/SampleHost.h"
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
+#include "app/UiSync.h"
 #include "app/views/Areas.h"
 #include "gui/screens/browse/BrowseView.h"
+#include "gui/core/UiState.h"
+#include "gui/screens/tracker/ArrangerView.h"
 
 #include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
@@ -17,6 +20,7 @@
 #include <catch_amalgamated.hpp>
 
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -284,4 +288,73 @@ TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pas
     REQUIRE(router.command({"trk.queue", -1, 0, 0}));
     rig.run(4);
     CHECK(rig.engine.feed().trackerQueued == -1);
+}
+
+// ARRANGER (DESIGN-v2 §2c): arr.* edit the order list in the app's wiring; the song the engine plays follows; the
+// context bar's readout says POS · PAT · ROW; with FOLLOW on TRACKER's pattern follows the playing position.
+TEST_CASE("app: ARRANGER — arr.* edit the order list; POS · PAT · ROW and FOLLOW track the playing position", "[trk][arranger]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-arranger";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    Rig rig(lib);
+    app::SettingsValues settings;
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.engine = &rig.engine;
+    ctx.samples = &rig.samples;
+    ctx.settings = &settings;
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    rig.engine.sync().installProject(rig.bus.project());
+    settings.set("tracker.pattern", 0, 2.0f); // TRACKER edits pattern 02
+    settings.set("tracker.follow", 0, 1.0f);
+
+    // An empty order list: one position, the edited pattern. REPEAT makes it the song's position 00 (and 01).
+    const auto* a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    REQUIRE(a != nullptr);
+    CHECK(a->implicit);
+    CHECK(a->count == 1);
+    CHECK(a->pattern[0] == 2);
+    REQUIRE(router.command({"arr.rows", 2, 8, 0})); // pattern 02: 8 rows (2 beats)
+    REQUIRE(router.command({"arr.op", 2, 0, 0}));   // REPEAT
+    REQUIRE(router.command({"arr.op", 0, 1, 0}));   // NEW after position 01: pattern 00 (free), 8 rows
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK_FALSE(a->implicit);
+    REQUIRE(a->count == 3);
+    CHECK(a->pattern[2] == 0);
+    CHECK(a->rows[2] == 8);
+    CHECK(rig.bus.project().song.order == std::vector<int> {2, 2, 0});
+    REQUIRE(router.command({"arr.pattern", 1, 5, 0}));
+    CHECK(rig.bus.project().song.order == std::vector<int> {2, 5, 0});
+    CHECK_FALSE(router.command({"arr.op", 9, 0, 0}));
+
+    // Stopped: the readout shows the edited pattern.
+    gui::UiState st;
+    app::syncSongPlace(st, rig.bus.project(), nullptr, settings);
+    CHECK(st.position.view() == "--\xC2\xB7" "02\xC2\xB7--");
+    CHECK(st.positionCaption == "POS \xC2\xB7 PAT \xC2\xB7 ROW");
+
+    // Playing: the song (order 02, 05, 00) plays; past position 00 (8 rows) the readout and TRACKER follow.
+    router.frame(0); // the song to the engine
+    rig.run(4);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    // 120 BPM, LPB 4: a row = 0.125 s = 5512 frames ≈ 21.5 periods; row 10 (position 01, pattern 05) ≈ 216 periods.
+    rig.run(230);
+    const auto feed = rig.engine.feed();
+    REQUIRE(feed.playing);
+    REQUIRE(feed.trackerRow >= 8);
+    REQUIRE(feed.trackerRow < 16);
+    app::syncSongPlace(st, rig.bus.project(), &feed, settings);
+    char want[48];
+    std::snprintf(want, sizeof want, "01\xC2\xB7" "05\xC2\xB7%02d", feed.trackerRow - 8);
+    CHECK(st.position.view() == want);
+    CHECK(settings.get("tracker.pattern", 0) == 5.0f); // FOLLOW: TRACKER shows the playing pattern
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->playingPos == 1);
+    // FOLLOW off: it stays.
+    settings.set("tracker.follow", 0, 0.0f);
+    settings.set("tracker.pattern", 0, 2.0f);
+    app::syncSongPlace(st, rig.bus.project(), &feed, settings);
+    CHECK(settings.get("tracker.pattern", 0) == 2.0f);
 }

@@ -40,7 +40,7 @@ TEST_CASE("snapshot.xyfx: the XY FX menu button opens the pad, its list and MAST
     fx.views[std::string(gui::screens::kXyFxView)] = &view;
     REQUIRE(fx.shell->open("mixer")); // P4: a screen with the menu buttons (HOME is the tracker)
     fx.settle();
-    const auto b = gui::layout::menuButton(2);
+    const auto b = gui::layout::menuButton(3); // TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY
     touch(fx, gui::touch::kDown, b.x + b.w / 2, b.y + b.h / 2);
     touch(fx, gui::touch::kUp, b.x + b.w / 2, b.y + b.h / 2);
     fx.settle();
