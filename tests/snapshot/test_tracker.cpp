@@ -502,7 +502,6 @@ TEST_CASE("snapshot.tracker: in tracker mode the tracker is HOME — HOME toggle
           "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
-    fx.values.set("tracker.mode", 0, 1.0f);
     REQUIRE(fx.shell->open("track.menu"));
     fx.settle();
     press(fx, sp16::Control::Home);
@@ -532,11 +531,6 @@ TEST_CASE("snapshot.tracker: in tracker mode the tracker is HOME — HOME toggle
         fx.shell->dispatch(e, fx.now);
     }
     CHECK(fx.shell->current().id == "track.tracker");
-    // Step mode: freesp16's HOME again.
-    fx.values.set("tracker.mode", 0, 0.0f);
-    fx.settle();
-    press(fx, sp16::Control::Home);
-    CHECK(fx.shell->current().id == "home");
 }
 
 TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the lamps' state", "[snapshot][tracker]")
@@ -859,7 +853,6 @@ TEST_CASE("snapshot.channel: in tracker mode the MIXER opens a track's CHANNEL m
           "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
-    fx.values.set("tracker.mode", 0, 1.0f);
     auto& st = fx.shell->state();
     st.fxInstrument = 4; // left over from an INSTRUMENT MENU visit
     REQUIRE(fx.shell->open("mixer"));

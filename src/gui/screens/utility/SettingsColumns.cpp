@@ -238,7 +238,6 @@ constexpr Setting kSettings[] = {
     integer("tracker.currentInstrument", "TRACKER INSTRUMENT", 0, 127, 0), // P1 one pool: always a slot (01)
     integer("tracker.slotPage", "TRACKER SLOT PAGE", 0, 3, 0),
     integer("tracker.livePattern", "TRACKER LIVE PATTERN", -1, 255, -1), // fork, P3c: JAM's queue (−1 = the song)
-    integer("tracker.mode", "TRACKER MODE", 0, 1, 1), // fork, tracker-first: 1 = the engine plays the tracker song
     integer("tracker.pattern", "TRACKER PATTERN", 0, 255, 0), // the song pattern the PATTERN screen edits
     choice("scene.switchMode", "SWITCH MODE", lSwitchMode, 0),
     choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),

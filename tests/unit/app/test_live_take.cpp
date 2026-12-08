@@ -143,39 +143,6 @@ struct Rig
 };
 } // namespace
 
-TEST_CASE("live take: swaps, pastes and deletes that would replace an unsaved take's track are refused")
-{
-    Rig r(scratch("unsaved"));
-    REQUIRE(r.cmd("sampling.screen", 1));
-    r.sampleTake(0, 1);
-    const auto take = r.track(0, 1).playback.sample;
-    REQUIRE_FALSE(take.empty());
-    REQUIRE((r.view().unsaved >> 1 & 1u) == 1u);
-    REQUIRE(r.load(0, 5, "other"));
-
-    CHECK_FALSE(r.cmd("scene.swap", 0, 2)); // the take's scene
-    CHECK_FALSE(r.cmd("scene.swap", 3, 0));
-    REQUIRE(r.cmd("track.copy", 0, 5, 1));
-    CHECK_FALSE(r.cmd("track.paste", 0, 1, 1)); // onto the take's track
-    CHECK_FALSE(r.cmd("track.delete", 0, 1, 1));
-    CHECK_FALSE(r.cmd("scene.delete", 0));
-    REQUIRE(r.cmd("scene.copy", 4));
-    CHECK_FALSE(r.cmd("scene.paste", 0));
-    CHECK(r.track(0, 1).playback.sample == take); // still the take, on its track
-    CHECK(r.track(0, 5).playback.sample == "other");
-
-    // Other slots are not held: a paste onto another track of the scene, a swap of other scenes.
-    REQUIRE(r.cmd("track.copy", 0, 5, 1));
-    CHECK(r.cmd("track.paste", 0, 6, 1));
-    CHECK(r.track(0, 6).playback.sample == "other");
-    CHECK(r.cmd("scene.swap", 3, 4));
-
-    // Saved (the leave question's SAVE…): the track is an ordinary one again.
-    REQUIRE(r.cmd("sampling.keep", 1, 0));
-    CHECK(r.cmd("scene.swap", 0, 2));
-    CHECK(r.track(2, 1).playback.sample == take);
-}
-
 TEST_CASE("live take: an armed or recording take holds its slot, also against undo and redo")
 {
     Rig r(scratch("pending"));
@@ -207,57 +174,6 @@ TEST_CASE("live take: an armed or recording take holds its slot, also against un
     // The arm sent but not reported by the engine yet holds the slot too.
     REQUIRE(r.cmd("live.arm", 2, 3));
     CHECK_FALSE(r.cmd("scene.swap", 2, 7));
-}
-
-TEST_CASE("live take: UNLOAD puts back the track's sample from before the take; one that replaced the take stays")
-{
-    const auto lib = scratch("unload");
-    {
-        Rig r(lib);
-        REQUIRE(r.load(0, 3, "before"));
-        r.arm(0, 3);
-        r.finishLive();
-        const auto take = r.track(0, 3).playback.sample;
-        REQUIRE(take != "before");
-        REQUIRE(r.view().liveTrack == 3);
-        REQUIRE(r.view().liveUnsaved);
-        REQUIRE(r.cmd("live.unload", 0, 3));
-        CHECK(r.track(0, 3).playback.sample == "before");
-        CHECK(r.track(0, 3).playback.length == 2000);
-        CHECK(fs::exists(lib / "Recordings" / "REC S01 T04 001.wav")); // the take stays in Recordings/
-        CHECK(r.view().liveTrack == -1);
-        CHECK_FALSE(r.cmd("live.unload", 0, 3));
-    }
-    {
-        // Another sample loaded onto the take's track: the live take is off it (no badge, no loop triggers), and
-        // UNLOAD leaves that sample where it is.
-        Rig r(scratch("displaced"));
-        r.arm(0, 3);
-        r.finishLive();
-        REQUIRE(r.view().liveTrack == 3);
-        REQUIRE(r.load(0, 3, "later"));
-        r.router.frame(0);
-        CHECK(r.view().liveTrack == -1);
-        CHECK_FALSE(r.view().liveUnsaved);
-        CHECK(r.view().unsaved == 0);
-        CHECK_FALSE(r.cmd("live.unload", 0, 3));
-        CHECK(r.track(0, 3).playback.sample == "later");
-        CHECK(r.cmd("scene.swap", 0, 1)); // not held any more
-    }
-}
-
-TEST_CASE("live take: a take whose track plays another sample since is not unsaved; DISCARD leaves that sample")
-{
-    Rig r(scratch("discard"));
-    REQUIRE(r.cmd("sampling.screen", 1));
-    r.sampleTake(0, 1);
-    REQUIRE((r.view().unsaved >> 1 & 1u) == 1u);
-    REQUIRE(r.load(0, 1, "later"));
-    r.router.frame(0);
-    CHECK(r.view().unsaved == 0);
-    CHECK_FALSE(r.cmd("sampling.discard", 1, 0));
-    CHECK(r.track(0, 1).playback.sample == "later");
-    CHECK(r.cmd("track.delete", 0, 1, 0)); // not held
 }
 
 TEST_CASE("live take: OPEN and CREATE NEW wait for the live take; a new project forgets the takes")
@@ -297,7 +213,7 @@ TEST_CASE("live take: OPEN and CREATE NEW wait for the live take; a new project 
     REQUIRE(r.cmd("live.save", 0));
     REQUIRE(r.cmd("sampling.screen", 1));
     r.sampleTake(0, 1);
-    REQUIRE((r.view().unsaved >> 1 & 1u) == 1u);
+    REQUIRE((r.view().unsaved & 1u) == 1u); // P4: the take is the selected slot's; its badge on the selected track
     src.create("Second", [&](bool k, std::string e) { ok = k, error = std::move(e); });
     REQUIRE(ok);
     doc.bus().flush();

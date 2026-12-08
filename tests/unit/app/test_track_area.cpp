@@ -262,83 +262,6 @@ TEST_CASE("track area: the delays' MODE is DIGITAL or TAPE, an option of the del
     CHECK(sc.tracks[0].insertFx[0].type1 == 1);
 }
 
-TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and unloads it", "[app][track]")
-{
-    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-browse";
-    fs::remove_all(lib);
-    fs::create_directories(lib / "Samples" / "Drums");
-    writeWav(lib / "Samples" / "Drums" / "kick.wav", 4410);
-    writeWav(lib / "Samples" / "Drums" / "snare.wav", 2205);
-    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
-    Area a(&samples);
-
-    REQUIRE(a.cmd("browse.open", 0));
-    const auto* v = a.view<gui::screens::BrowseView>("browse");
-    REQUIRE(v != nullptr);
-    REQUIRE(v->rows.size() == 1); // the library location
-    CHECK(v->assignedEmpty);
-    auto rowOf = [&](std::string_view name) {
-        const auto* b = a.view<gui::screens::BrowseView>("browse");
-        for (std::size_t i = 0; i < b->rows.size(); ++i)
-            if (b->rows[i].name == name)
-                return static_cast<int>(i);
-        return -1;
-    };
-    REQUIRE(a.cmd("browse.toggle", 0, 0));
-    REQUIRE(rowOf("Samples") > 0);
-    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
-    REQUIRE(a.cmd("browse.toggle", rowOf("Drums"), 0));
-    const int kick = rowOf("kick.wav");
-    REQUIRE(kick > 0);
-    v = a.view<gui::screens::BrowseView>("browse");
-    CHECK(v->info[static_cast<std::size_t>(kick)].loadable);
-    CHECK(v->info[static_cast<std::size_t>(kick)].seconds == Catch::Approx(0.1f).margin(1e-3));
-
-    REQUIRE(a.cmd("browse.load", 2, kick, 0));
-    samples.workers().drain();
-    samples.frame();
-    const auto& tr = a.bus.project().scenes[0].tracks[2];
-    REQUIRE_FALSE(tr.playback.sample.empty());
-    CHECK(tr.playback.length == 4410);
-    REQUIRE(a.bus.project().sample(tr.playback.sample) != nullptr);
-    CHECK(a.bus.project().sample(tr.playback.sample)->path == "$Lib/Samples/Drums/kick.wav");
-
-    // Fork, tracker-first: LOAD INSTRUMENT — the snare into instrument slot 06 (index 5); no track changes.
-    const auto tracksBefore = a.bus.project().scenes[0].tracks;
-    REQUIRE(a.cmd("browse.loadInstrument", 5, rowOf("snare.wav")));
-    samples.workers().drain();
-    samples.frame();
-    REQUIRE(a.bus.project().instruments.size() == 6);
-    const auto& ins = a.bus.project().instruments[5];
-    REQUIRE_FALSE(ins.sample().empty());
-    CHECK(ins.name == "snare");
-    REQUIRE(a.bus.project().sample(ins.sample()) != nullptr);
-    CHECK(a.bus.project().sample(ins.sample())->path == "$Lib/Samples/Drums/snare.wav");
-    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
-    CHECK_FALSE(a.cmd("browse.loadInstrument", 64 * 2, rowOf("snare.wav"))); // past the pool
-    CHECK_FALSE(a.cmd("browse.loadInstrument", 5, rowOf("Drums")));          // a folder
-
-    // FOLDER → TRACKS from the snare row: both files of Drums onto tracks 5 and 6.
-    REQUIRE(a.cmd("browse.load", 4, rowOf("snare.wav"), 2));
-    samples.workers().drain();
-    samples.frame();
-    CHECK_FALSE(a.bus.project().scenes[0].tracks[4].playback.sample.empty());
-    CHECK_FALSE(a.bus.project().scenes[0].tracks[5].playback.sample.empty());
-
-    // Re-opening on track 3 opens the tree down to its file and asks the screen to focus it (LIB-018).
-    const auto serial = a.view<gui::screens::BrowseView>("browse")->focusSerial;
-    REQUIRE(a.cmd("browse.open", 2));
-    v = a.view<gui::screens::BrowseView>("browse");
-    CHECK(v->focusSerial == serial + 1);
-    REQUIRE(v->focusRow >= 0);
-    CHECK(v->rows[static_cast<std::size_t>(v->focusRow)].name == "kick.wav");
-
-    REQUIRE(a.cmd("browse.unload", 2));
-    CHECK(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
-    REQUIRE(a.bus.undo());
-    CHECK_FALSE(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
-}
-
 TEST_CASE("track area: in tracker mode BROWSE loads into the selected pool slot, never a track (P1 one pool)",
           "[app][track][tracker]")
 {
@@ -349,7 +272,6 @@ TEST_CASE("track area: in tracker mode BROWSE loads into the selected pool slot,
     writeWav(lib / "Samples" / "Drums" / "snare.wav", 2205);
     app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
     app::SettingsValues settings;
-    settings.set("tracker.mode", 0, 1.0f);
     settings.set("tracker.currentInstrument", 0, 7.0f); // slot 08
     Area a(&samples);
     a.ctx.settings = &settings;
@@ -470,7 +392,8 @@ TEST_CASE("track area: BROWSE resumes its tree, keeps it over a search and delet
     CHECK(rowOf("kick.wav") > 0);
     CHECK(focused() == "kick.wav");
 
-    // DELETE asks first (CANCEL keeps the file); kick is track 1's sample, so the question says so.
+    // DELETE asks first (CANCEL keeps the file); kick is instrument 01's sample (P4: BROWSE loads into the slot), so
+    // the question says so.
     const int kick = rowOf("kick.wav");
     REQUIRE(view()->info[static_cast<std::size_t>(kick)].deletable);
     CHECK_FALSE(view()->info[static_cast<std::size_t>(rowOf("Drums"))].deletable);
@@ -482,7 +405,7 @@ TEST_CASE("track area: BROWSE resumes its tree, keeps it over a search and delet
     CHECK(host.message->title == "DELETE SAMPLE");
     REQUIRE(host.message->lines.size() == 3);
     CHECK(host.message->lines[0] == "Delete kick.wav?");
-    CHECK(host.message->lines[1] == "1 track of this project uses it.");
+    CHECK(host.message->lines[1] == "1 instrument of this project uses it.");
     CHECK(host.message->defaultButton == 0);
     host.message->onResult(0);
     CHECK(fs::exists(lib / "Samples" / "Drums" / "kick.wav"));
@@ -551,78 +474,6 @@ TEST_CASE("track area: MOTION offers NOTE2–4 on MIDI tracks, not on the mono A
     CHECK_FALSE(has(model::LockSlot::Note4));
 }
 
-TEST_CASE("track area: SET SLICE over the loaded sample, the samples view and SELECT CH", "[app][track]")
-{
-    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-slices";
-    fs::remove_all(lib);
-    fs::create_directories(lib / "Samples");
-    writeWav(lib / "Samples" / "loop.wav", 16000);
-    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
-    Area a(&samples);
-    auto rowOf = [&](std::string_view name) {
-        const auto* b = a.view<gui::screens::BrowseView>("browse");
-        for (std::size_t i = 0; i < b->rows.size(); ++i)
-            if (b->rows[i].name == name)
-                return static_cast<int>(i);
-        return -1;
-    };
-    REQUIRE(a.cmd("browse.open", 0));
-    REQUIRE(a.cmd("browse.toggle", 0, 0));
-    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
-    REQUIRE(a.cmd("browse.load", 0, rowOf("loop.wav"), 0));
-    samples.workers().drain();
-    samples.frame();
-    samples.workers().drain(); // the overview
-    samples.frame();
-
-    const auto* sv = a.view<gui::screens::SampleViews>("samples");
-    REQUIRE(sv != nullptr);
-    const auto& s0 = sv->tracks[0];
-    REQUIRE_FALSE(s0.empty());
-    CHECK(s0.frames == 16000 * core::kEngineRate / 44100);
-    CHECK(s0.name == "loop");
-    CHECK(sv->tracks[1].empty());
-
-    const auto frames = s0.frames;
-    const auto* v = a.view<gui::screens::SliceView>("slices");
-    REQUIRE(v != nullptr);
-    CHECK(v->gridCount == 16);
-    REQUIRE(v->starts.size() == 16);
-    CHECK_FALSE(v->customPoints);
-    CHECK(v->canAdd);
-
-    CHECK(a.cmd("slice.add", 0, 0, -1)); // the mid-point of slice 1
-    v = a.view<gui::screens::SliceView>("slices");
-    REQUIRE(v->starts.size() == 17);
-    CHECK(v->starts[1] == (frames / 16) / 2);
-    CHECK(v->customPoints);
-    CHECK((v->deletable >> 1 & 1u) == 1u);
-    CHECK(a.cmd("slice.moveFine", 0, 1, static_cast<int>(v->starts[1] + 3)));
-    CHECK(a.view<gui::screens::SliceView>("slices")->starts[1] == (frames / 16) / 2 + 3);
-    CHECK(a.cmd("slice.move", 0, 2, static_cast<int>(frames / 16 + 100))); // a grid point, snapped near its target
-    CHECK((a.view<gui::screens::SliceView>("slices")->edited >> 2 & 1u) == 1u);
-    CHECK(a.cmd("slice.delete", 0, 1));
-    CHECK(a.view<gui::screens::SliceView>("slices")->starts.size() == 16);
-    CHECK_FALSE(a.cmd("slice.delete", 0, 3)); // a grid point
-    CHECK(a.cmd("slice.setCount", 0, 32));
-    CHECK(a.view<gui::screens::SliceView>("slices")->starts.size() == 32);
-    CHECK(a.cmd("slice.area", 0, 1));
-    CHECK(a.view<gui::screens::SliceView>("slices")->area == 1);
-    REQUIRE(a.bus.undo());
-    REQUIRE(a.bus.undo());
-    CHECK(a.view<gui::screens::SliceView>("slices")->gridCount == 16);
-
-    const auto* ch = a.view<gui::popups::MidiChannelsView>("midi.outChannels");
-    REQUIRE(ch != nullptr);
-    CHECK(ch->out[3] == 4);
-    CHECK(a.cmd("midi.outChannel", 3, 10));
-    CHECK(a.bus.project().midi.output.channels[3] == 10);
-    CHECK(a.view<gui::popups::MidiChannelsView>("midi.outChannels")->out[3] == 10);
-    CHECK_FALSE(a.cmd("midi.outChannel", 3, 17));
-    REQUIRE(a.bus.undo());
-    CHECK(a.bus.project().midi.output.channels[3] == 4);
-}
-
 TEST_CASE("track area: LFO destinations follow the catalogue and the inserts' effects", "[app][track]")
 {
     Area a;
@@ -668,84 +519,6 @@ TEST_CASE("track area: LFO destinations follow the catalogue and the inserts' ef
     CHECK(a.bus.history().undoDepth() == 1); // the column-4 walk coalesces into one step
 }
 
-TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; DISCARD puts the old one back",
-          "[app][track]")
-{
-    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-sampling";
-    fs::remove_all(lib);
-    fs::create_directories(lib);
-    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
-    Area a(&samples);
-    CHECK(a.cmd("sampling.screen", 1));
-    CHECK(a.cmd("sampling.set", gui::screens::kSmpLength, 2));
-    const auto* v = a.view<gui::screens::SamplingView>("sampling");
-    REQUIRE(v != nullptr);
-    CHECK(v->hub == nullptr); // allocated on the first REC
-    CHECK(v->settings[gui::screens::kSmpLength] == 2.0f);
-
-    REQUIRE(a.cmd("sampling.record", 1, 0));
-    v = a.view<gui::screens::SamplingView>("sampling");
-    REQUIRE(v->hub != nullptr);
-    // What the engine's SamplingStage would do (no engine here): fill the ring, publish a finished take on track 2.
-    auto* hub = const_cast<core::capture::CaptureHub*>(v->hub); // test only: the stage's side
-    std::vector<float> block(4096);
-    for (int b = 0; b < 3; ++b)
-    {
-        for (std::size_t i = 0; i < block.size(); ++i)
-            block[i] = 0.25f * static_cast<float>(std::sin(0.01 * static_cast<double>(b * 4096 + static_cast<int>(i))));
-        hub->ring.write(block.data(), nullptr, 4096);
-    }
-    auto& st = hub->status;
-    st.takeStart = 100;
-    st.takeEnd = 10100;
-    st.takeTrack = 1;
-    st.takeScene = 0;
-    st.takeChannels = 1;
-    st.takeSeq = 1;
-    st.state = static_cast<std::int32_t>(core::capture::RecState::Done);
-    a.router.frame(0);
-    const auto file = lib / "Recordings" / "REC S01 T02 001.wav";
-    REQUIRE(fs::exists(file));
-    samples.workers().drain();
-    samples.frame();
-    const auto& tr = a.bus.project().scenes[0].tracks[1];
-    REQUIRE_FALSE(tr.playback.sample.empty());
-    CHECK(tr.playback.length == 10000);
-    CHECK((a.view<gui::screens::SamplingView>("sampling")->unsaved >> 1 & 1u) == 1u);
-    a.router.frame(0); // the same take is built once
-    CHECK_FALSE(fs::exists(lib / "Recordings" / "REC S01 T02 002.wav"));
-
-    CHECK(a.cmd("sampling.discard", 1, 0));
-    CHECK(a.bus.project().scenes[0].tracks[1].playback.sample.empty());
-    CHECK_FALSE(fs::exists(file));
-    CHECK(a.view<gui::screens::SamplingView>("sampling")->unsaved == 0);
-    CHECK_FALSE(a.cmd("sampling.discard", 1, 0));
-
-    // LIVE SAMPLING: a complete window (with its one-beat margins) becomes the live take of track 4.
-    CHECK(a.cmd("live.screen", 1));
-    REQUIRE(a.cmd("live.arm", 0, 3));
-    st.liveStart = 2000;
-    st.liveLength = 4000;
-    st.liveMargin = 500;
-    st.liveTrack = 3;
-    st.liveScene = 0;
-    st.ringChannels = 1;
-    st.liveSeq = 1;
-    st.liveState = static_cast<std::int32_t>(core::capture::LiveState::Done);
-    a.router.frame(0);
-    samples.workers().drain();
-    samples.frame();
-    CHECK(a.bus.project().scenes[0].tracks[3].playback.length == 5000);
-    v = a.view<gui::screens::SamplingView>("sampling");
-    CHECK(v->liveTrack == 3);
-    CHECK(v->liveUnsaved);
-    CHECK(a.cmd("live.save", 0));
-    CHECK_FALSE(a.view<gui::screens::SamplingView>("sampling")->liveUnsaved);
-    CHECK(a.cmd("live.unload", 0, 3));
-    CHECK(a.bus.project().scenes[0].tracks[3].playback.sample.empty());
-    CHECK(a.cmd("live.screen", 0));
-}
-
 TEST_CASE("track area: in tracker mode a SAMPLING take lands in the selected pool slot; DISCARD restores it; EDIT "
           "works on the instrument (P1d one pool)",
           "[app][track][tracker]")
@@ -755,7 +528,6 @@ TEST_CASE("track area: in tracker mode a SAMPLING take lands in the selected poo
     fs::create_directories(lib);
     app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
     app::SettingsValues settings;
-    settings.set("tracker.mode", 0, 1.0f);
     settings.set("tracker.currentInstrument", 0, 4.0f); // slot 05
     Area a(&samples);
     a.ctx.settings = &settings;
@@ -893,73 +665,10 @@ TEST_CASE("track area: PLAYBACK's GRID SNAP is a per-track session value", "[app
     CHECK(values.get("playback.gridSnap", 0x02) == 0.0f);
 }
 
-TEST_CASE("track area: SAMPLING's EDIT normalizes / fades the selection and saves it as a new sample",
-          "[app][track]")
-{
-    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-sampling-edit";
-    fs::remove_all(lib);
-    fs::create_directories(lib / "Samples");
-    writeWav(lib / "Samples" / "tone.wav", 8000);
-    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
-    Area a(&samples);
-    auto rowOf = [&](std::string_view name) {
-        const auto* b = a.view<gui::screens::BrowseView>("browse");
-        for (std::size_t i = 0; i < b->rows.size(); ++i)
-            if (b->rows[i].name == name)
-                return static_cast<int>(i);
-        return -1;
-    };
-    REQUIRE(a.cmd("browse.open", 0));
-    REQUIRE(a.cmd("browse.toggle", 0, 0));
-    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
-    REQUIRE(a.cmd("browse.load", 1, rowOf("tone.wav"), 0));
-    samples.workers().drain();
-    samples.frame();
-    const auto frames = a.bus.project().scenes[0].tracks[1].playback.length;
-    REQUIRE(frames > 4000);
-    auto& pb = a.edit().scenes[0].tracks[1].playback; // the selection (SELECTION START / END write these)
-    pb.start = 1000;
-    pb.length = 2000;
-    const auto before = pb.sample;
-
-    REQUIRE(a.cmd("sampling.normalize", 1, 0));
-    samples.workers().drain();
-    samples.frame();
-    CHECK(fs::exists(lib / "Recordings" / "tone NORM.wav"));
-    const auto& tr = a.bus.project().scenes[0].tracks[1];
-    CHECK(tr.playback.sample != before);
-    CHECK(tr.playback.start == 1000);
-    CHECK(tr.playback.length == 2000);
-    const auto* buf = samples.tracks().current(core::SceneIndex {0}, core::TrackIndex {1});
-    REQUIRE(buf != nullptr);
-    float peak = 0;
-    for (std::int64_t i = 1000; i < 3000; ++i)
-        peak = std::max(peak, std::abs(buf->ch[0][i]));
-    CHECK(peak == Catch::Approx(1.0f).margin(1e-3));
-    CHECK(std::abs(buf->ch[0][3100]) < 0.3f); // outside the selection: untouched (the tone peaks at 8000 / 32768)
-
-    REQUIRE(a.cmd("sampling.fadeIn", 1, 0));
-    samples.workers().drain();
-    samples.frame();
-    buf = samples.tracks().current(core::SceneIndex {0}, core::TrackIndex {1});
-    REQUIRE(buf != nullptr);
-    CHECK(std::abs(buf->ch[0][1000]) < 1e-3f);
-
-    REQUIRE(a.cmd("sampling.saveSelection.my take", 1, 0, 1)); // SAVE & REPLACE
-    samples.workers().drain();
-    samples.frame();
-    CHECK(fs::exists(lib / "Recordings" / "my take.wav"));
-    CHECK(a.bus.project().scenes[0].tracks[1].playback.length == 2000);
-    CHECK(a.bus.project().scenes[0].tracks[1].playback.start == 0);
-    CHECK_FALSE(a.cmd("sampling.saveSelection.", 1, 0, 0)); // no name
-    CHECK_FALSE(a.cmd("sampling.normalize", 5, 0));         // no sample there
-}
-
 TEST_CASE("track area: from the INSTRUMENT MENU the FX pages edit the instrument's own FX1 / FX2 (DESIGN-v2 §2b)",
           "[app][track][tracker]")
 {
     app::SettingsValues settings;
-    settings.set("tracker.mode", 0, 1.0f);
     settings.set("tracker.currentInstrument", 0, 3.0f);
     Area a;
     a.ctx.settings = &settings;
@@ -1006,7 +715,6 @@ TEST_CASE("track area: from the INSTRUMENT MENU the LFO page edits the instrumen
           "[app][track][tracker][lfo]")
 {
     app::SettingsValues settings;
-    settings.set("tracker.mode", 0, 1.0f);
     Area a;
     a.ctx.settings = &settings;
     MessageHost host;

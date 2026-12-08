@@ -184,7 +184,6 @@ TEST_CASE("app: a note entered on TRACKER after start-up is in the song the engi
     app::UiRouter router;
     app::registerTrackArea(router, ctx);
     rig.engine.sync().installProject(rig.bus.project());
-    REQUIRE(router.command({"trk.mode", 1, 0, 0})); // tracker mode (the app's setting; no settings here)
     router.frame(0); // start-up: the (empty) song goes to the engine
     rig.run(8);
 
@@ -229,7 +228,6 @@ TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pas
     fs::create_directories(lib / "Samples");
     Rig rig(lib);
     app::SettingsValues settings;
-    settings.set("tracker.mode", 0, 1.0f);
     app::AppContext ctx;
     ctx.bus = &rig.bus;
     ctx.engine = &rig.engine;

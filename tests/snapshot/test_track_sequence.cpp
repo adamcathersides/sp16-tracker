@@ -16,18 +16,6 @@ TEST_CASE("snapshot.track_sequence: SEQUENCE is v1's frame pixel for pixel", "[s
     snapshot::checkScreen(fx, "track.sequence", "track_sequence");
 }
 
-TEST_CASE("snapshot.track_sequence: SEQUENCE shows the TRACKER button (fork)", "[snapshot][tracker]")
-{
-    snapshot::ShellFixture fx;
-    REQUIRE(fx.shell->open("track.sequence"));
-    const auto& dl = fx.settle();
-    int n = 0;
-    for (const auto& c : dl.commands())
-        if (c.op == gui::DrawCmd::Op::Text && dl.textOf(c) == "TRACKER")
-            ++n;
-    CHECK(n == 1);
-}
-
 // TRACK LENGTH: a 3-step track in a 32-step pattern shows its own length; a track following the pattern "n PTN".
 TEST_CASE("snapshot.track_sequence: LENGTH shows the track's own length", "[snapshot]")
 {

@@ -30,21 +30,6 @@ namespace
 using gui::screens::TrackerCellKind;
 using gui::screens::TrackerTrackKind;
 
-TrackerCellKind kindOf(model::Trig t) noexcept
-{
-    switch (t)
-    {
-    case model::Trig::Full:
-        return TrackerCellKind::Full;
-    case model::Trig::Half:
-        return TrackerCellKind::Half;
-    case model::Trig::Param:
-        return TrackerCellKind::Param;
-    case model::Trig::Off:
-        break;
-    }
-    return TrackerCellKind::Empty;
-}
 
 TrackerTrackKind kindOf(model::TrackType t) noexcept
 {
@@ -88,14 +73,7 @@ struct TrackerPart
     {
         if (sh.ctx.engine == nullptr)
             return;
-        const bool on = songMode();
         auto& bridge = sh.ctx.engine->bridge();
-        if (! on)
-        {
-            if (songInstalled && bridge.installRaw(engine::bridge::InstallKind::Song, 0, 0, nullptr, nullptr))
-                songInstalled = false;
-            return;
-        }
         const int live = livePattern();
         model::TrackerSong song = songToPlay(live);
         if (songInstalled && song == songSent && live == liveSent)
@@ -130,7 +108,7 @@ struct TrackerPart
     // trk.queue: `pattern` (−1 = back to the song) starts where the playing pass ends (stopped: at once).
     bool queue(int pattern)
     {
-        if (sh.ctx.engine == nullptr || ! songMode() || pattern >= model::trk::kMaxPatterns)
+        if (sh.ctx.engine == nullptr || pattern >= model::trk::kMaxPatterns)
             return false;
         const int live = std::max(-1, pattern);
         auto song = songToPlay(live);
@@ -283,14 +261,9 @@ struct TrackerPart
         return {sh.scene(), sh.pattern(), track & (core::kTracks - 1)};
     }
 
-    // ---- fork, tracker-first: song mode (tracker.mode = 1): the view and the edits are the song pattern's ----
-    // Without the settings (tests): the mode and pattern trk.mode / trk.pattern last set (default: step mode).
-    bool localSongMode = false;
+    // ---- the song: the view and the edits are the song pattern's (P4: the only mode) ----
+    // Without the settings (tests): the pattern trk.pattern last set.
     int localPattern = 0;
-    bool songMode() const
-    {
-        return sh.ctx.settings != nullptr ? sh.ctx.settings->get("tracker.mode", 0) >= 0.5f : localSongMode;
-    }
     int editedPattern() const
     {
         const int p = sh.ctx.settings != nullptr ? static_cast<int>(sh.ctx.settings->get("tracker.pattern", 0)) : localPattern;
@@ -404,63 +377,7 @@ struct TrackerPart
         return &view;
     }
 
-    const gui::screens::TrackerView* fill()
-    {
-        if (songMode())
-            return fillSong();
-        view.songMode = false;
-        const auto& p = sh.project();
-        const auto& scene = p.scenes[static_cast<std::size_t>(sh.scene())];
-        const auto& pat = scene.patterns[static_cast<std::size_t>(sh.pattern())];
-        view.patternLength = std::clamp(pat.length, 1, core::kStepsPerPattern);
-        for (int t = 0; t < core::kTracks; ++t)
-        {
-            const auto where = at(t);
-            auto& tv = view.tracks[static_cast<std::size_t>(t)];
-            tv.kind = kindOf(scene.tracks[static_cast<std::size_t>(t)].type);
-            tv.muted = pat.trackMutes[static_cast<std::size_t>(t)];
-            tv.length = static_cast<std::uint8_t>(pat.trackLength[static_cast<std::size_t>(t)]);
-            tv.noteMin = static_cast<std::int16_t>(domain::trackerNoteMin(p, where));
-            tv.noteMax = static_cast<std::int16_t>(domain::trackerNoteMax(p, where));
-            const auto& cells = pat.cells[static_cast<std::size_t>(t)];
-            auto& out = view.cells[static_cast<std::size_t>(t)];
-            for (int s = 0; s < core::kStepsPerPattern; ++s)
-            {
-                const auto& c = cells[static_cast<std::size_t>(s)];
-                auto& v = out[static_cast<std::size_t>(s)];
-                v = {};
-                v.kind = kindOf(c.trig);
-                v.velocity = c.empty() ? 0 : c.velocity;
-                v.note = static_cast<std::int16_t>(domain::trackerNoteAt(p, where, s));
-            }
-        }
-        // The locks besides the note lock: counted per cell, the first shown in the FX column.
-        for (const auto& l : pat.locks) // sorted by (step, track, slot)
-        {
-            const auto t = static_cast<std::size_t>(l.track & (core::kTracks - 1));
-            const bool midi = view.tracks[t].kind == TrackerTrackKind::Midi || view.tracks[t].kind == TrackerTrackKind::As1
-                           || view.tracks[t].kind == TrackerTrackKind::Plugin;
-            const auto noteSlot = midi ? model::LockSlot::MidiNote : model::LockSlot::Pitch;
-            auto& v = view.cells[t][static_cast<std::size_t>(l.step & (core::kStepsPerPattern - 1))];
-            if (l.slot == model::LockSlot::Instrument) // the INS column
-            {
-                v.instrument = static_cast<std::int8_t>(std::clamp(static_cast<int>(std::lround(l.value)), 0, 127));
-                continue;
-            }
-            if (l.slot == noteSlot)
-                continue;
-            if (v.locks++ == 0)
-            {
-                v.fxSlot = static_cast<std::uint8_t>(l.slot);
-                v.fxValue = static_cast<float>(l.value);
-            }
-        }
-        view.playStep = sh.playStep(view.patternLength, &view.playFraction);
-        view.clipTracks = clip.tracks;
-        view.clipRows = clip.rows;
-        fillInstruments(p);
-        return &view;
-    }
+    const gui::screens::TrackerView* fill() { return fillSong(); }
 };
 } // namespace
 
@@ -470,13 +387,7 @@ void registerTracker(UiRouter& r, Shared& sh)
     r.addView("tracker", [part] { return static_cast<const void*>(part->fill()); });
     r.addView("tracker.phrase", [part] { return static_cast<const void*>(part->fillPhrase()); });
     r.addFrame([part](double) { part->syncSong(); }); // fork, tracker-first: tracker mode's song to the engine
-    // trk.mode: a = 1 song (tracker) mode, 0 the step sequencer. trk.pattern: a = the song pattern edited (0–255).
-    r.addCommand("trk.mode", [part](const gui::UiCommand& c) {
-        part->localSongMode = c.a != 0;
-        if (part->sh.ctx.settings != nullptr)
-            part->sh.ctx.settings->set("tracker.mode", 0, c.a != 0 ? 1.0f : 0.0f);
-        return true;
-    });
+    // trk.pattern: a = the song pattern edited (0–255). (trk.mode went with P4: the tracker is the only mode.)
     r.addCommand("trk.pattern", [part](const gui::UiCommand& c) {
         part->localPattern = std::clamp(c.a, 0, model::trk::kMaxPatterns - 1);
         if (part->sh.ctx.settings != nullptr)
@@ -518,23 +429,15 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.note: a = track 0–15, b = row 0–63, c = MIDI note | velocity << 8 (velocity 0 = keep / a new step's 127).
     // b's bits 8–15 (trk.note, trk.noteAt): the step's INSTR — 0 = leave it, 1 = clear it, n + 2 = instrument n.
     r.addCommand("trk.note", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), domain::kNoOffset);
-        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F,
-                                      domain::kNoOffset, instrumentArg(c.b));
+        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), domain::kNoOffset);
     });
     // trk.noteAt (live recording): as trk.note, c's bits 16–23 = micro timing + 64 (1/24 step, −23…+23).
     r.addCommand("trk.noteAt", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), ((c.c >> 16) & 0xFF) - 64);
-        return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F,
-                                      ((c.c >> 16) & 0xFF) - 64, instrumentArg(c.b));
+        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), ((c.c >> 16) & 0xFF) - 64);
     });
-    // trk.off (song mode): a = track, b = row, c = 0 OFF (the note is released: its envelope's release plays) / 1 CUT
+    // trk.off: a = track, b = row, c = 0 OFF (the note is released: its envelope's release plays) / 1 CUT
     // (stopped at once). The cell holds only that (no instrument, volume or delay).
     r.addCommand("trk.off", [part](const gui::UiCommand& c) {
-        if (! part->songMode())
-            return false;
         auto cell = part->songCell(c.a, c.b & 0xFF);
         cell.note = static_cast<std::int8_t>(c.c == 1 ? model::trk::kNoteCut : model::trk::kNoteOff);
         cell.instrument = model::trk::kNone;
@@ -544,26 +447,18 @@ void registerTracker(UiRouter& r, Shared& sh)
     });
     // trk.insertRow / trk.deleteRow: a = track, b = row (Renoise's Insert / Backspace on one track).
     r.addCommand("trk.insertRow", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return domain::trk::shiftRows(part->sh.bus(), part->editedPattern(), c.a, c.b, true);
-        return domain::trackerShiftRows(part->sh.bus(), part->at(c.a), c.b, true);
+        return domain::trk::shiftRows(part->sh.bus(), part->editedPattern(), c.a, c.b, true);
     });
     r.addCommand("trk.deleteRow", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return domain::trk::shiftRows(part->sh.bus(), part->editedPattern(), c.a, c.b, false);
-        return domain::trackerShiftRows(part->sh.bus(), part->at(c.a), c.b, false);
+        return domain::trk::shiftRows(part->sh.bus(), part->editedPattern(), c.a, c.b, false);
     });
     // trk.velocity: a = track, b = row, c = velocity 1–127.
     r.addCommand("trk.velocity", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-        {
-            auto cell = part->songCell(c.a, c.b);
-            if (cell.note < 0)
-                return false;
-            cell.volume = static_cast<std::int16_t>(c.c >= 127 ? model::trk::kNone : std::clamp(c.c, 1, 127) * 128 / 127);
-            return part->writeSongCell(cell);
-        }
-        return domain::trackerSetVelocity(part->sh.bus(), part->at(c.a), c.b, c.c);
+        auto cell = part->songCell(c.a, c.b);
+        if (cell.note < 0)
+            return false;
+        cell.volume = static_cast<std::int16_t>(c.c >= 127 ? model::trk::kNone : std::clamp(c.c, 1, 127) * 128 / 127);
+        return part->writeSongCell(cell);
     });
     // trk.audition: a = track, b = MIDI note (bits 0–7) | instrument (bits 8–15, as trk.note: 0 = the track's own
     // sound), c = velocity 1–127 (0 = release): the note heard as a MIDI keyboard would play it on that track (key 60
@@ -583,48 +478,31 @@ void registerTracker(UiRouter& r, Shared& sh)
         return part->sh.ctx.engine->bridge().postNote(n);
     });
     r.addCommand("trk.copy", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-        {
-            const auto* p = part->editedSong();
-            part->songClip = p != nullptr ? domain::trk::copy(*p, part->songBlock(c)) : domain::trk::Clip {};
-            if (p == nullptr) // an empty pattern not yet created: an empty clip of the block's size
-            {
-                const auto b = part->songBlock(c);
-                part->songClip.tracks = b.track1 - b.track0 + 1;
-                part->songClip.rows = b.row1 - b.row0 + 1;
-            }
-            return ! part->songClip.empty();
-        }
-        part->clip = domain::trackerCopy(part->pattern(), TrackerPart::blockOf(c));
-        return ! part->clip.empty();
-    });
-    r.addCommand("trk.cut", [part](const gui::UiCommand& c) {
-        if (part->songMode())
+        const auto* p = part->editedSong();
+        part->songClip = p != nullptr ? domain::trk::copy(*p, part->songBlock(c)) : domain::trk::Clip {};
+        if (p == nullptr) // an empty pattern not yet created: an empty clip of the block's size
         {
             const auto b = part->songBlock(c);
-            const auto* p = part->editedSong();
-            if (p == nullptr)
-                return false;
-            part->songClip = domain::trk::copy(*p, b);
-            domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), b);
-            return ! part->songClip.empty();
+            part->songClip.tracks = b.track1 - b.track0 + 1;
+            part->songClip.rows = b.row1 - b.row0 + 1;
         }
-        const auto b = TrackerPart::blockOf(c);
-        part->clip = domain::trackerCopy(part->pattern(), b);
-        domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b);
-        return ! part->clip.empty();
+        return ! part->songClip.empty();
+    });
+    r.addCommand("trk.cut", [part](const gui::UiCommand& c) {
+        const auto b = part->songBlock(c);
+        const auto* p = part->editedSong();
+        if (p == nullptr)
+            return false;
+        part->songClip = domain::trk::copy(*p, b);
+        domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), b);
+        return ! part->songClip.empty();
     });
     r.addCommand("trk.clearBlock", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), part->songBlock(c)) > 0;
-        const auto b = TrackerPart::blockOf(c);
-        return domain::trackerClearBlock(part->sh.bus(), part->at(b.track0), b) > 0;
+        return domain::trk::clearBlock(part->sh.bus(), part->editedPattern(), part->songBlock(c)) > 0;
     });
     // trk.paste: a = track, b = row: the clipboard's top-left there.
     r.addCommand("trk.paste", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-            return domain::trk::paste(part->sh.bus(), part->editedPattern(), c.a, c.b, part->songClip);
-        return domain::trackerPaste(part->sh.bus(), part->at(c.a), c.b, part->clip);
+        return domain::trk::paste(part->sh.bus(), part->editedPattern(), c.a, c.b, part->songClip);
     });
     // trk.instClear: a = instrument: the slot is emptied. (trk.instFromTrack went with P1 one pool: no track sounds.)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
@@ -650,14 +528,10 @@ void registerTracker(UiRouter& r, Shared& sh)
     });
     // trk.clear: a = track, b = row: the row's trigger and locks.
     r.addCommand("trk.clear", [part](const gui::UiCommand& c) {
-        if (part->songMode())
-        {
-            model::TrkCell empty;
-            empty.track = static_cast<std::uint8_t>(c.a & (core::kTracks - 1));
-            empty.row = static_cast<std::uint16_t>(std::clamp(c.b, 0, model::trk::kMaxRows - 1));
-            return part->writeSongCell(empty);
-        }
-        return domain::trackerClearStep(part->sh.bus(), part->at(c.a), c.b);
+        model::TrkCell empty;
+        empty.track = static_cast<std::uint8_t>(c.a & (core::kTracks - 1));
+        empty.row = static_cast<std::uint16_t>(std::clamp(c.b, 0, model::trk::kMaxRows - 1));
+        return part->writeSongCell(empty);
     });
 }
 } // namespace app::track

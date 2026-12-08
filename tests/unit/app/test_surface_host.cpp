@@ -17,10 +17,10 @@ using Kind = hal::ControlEvent::Kind;
 
 namespace
 {
-// Fork, tracker-first: freesp16's own surface in step mode (tracker mode starts on the tracker, HOME goes to it).
-app::AppContext stepMode(app::SettingsValues& settings)
+// Fork, tracker-first (P4): the groovebox surface lives on JAM — its pads play through the surface (the TRACKER takes
+// pads, STEP keys and REC itself).
+app::AppContext withSettings(app::SettingsValues& settings)
 {
-    settings.set("tracker.mode", 0, 0.0f);
     app::AppContext c;
     c.settings = &settings;
     return c;
@@ -30,8 +30,9 @@ struct Rig
 {
     edit::CommandBus bus;
     app::SettingsValues settings;
-    app::GuiHost gui {bus, nullptr, "", {}, stepMode(settings)};
+    app::GuiHost gui {bus, nullptr, "", {}, withSettings(settings)};
     double now = 1000.0;
+    Rig() { gui.shell().open("track.jam"); }
     void ev(Kind k, Control c, int v = 100)
     {
         hal::ControlEvent e;
@@ -57,27 +58,6 @@ struct Rig
     bool frame() { return gui.surface().frame(now, nullptr); }
 };
 } // namespace
-
-TEST_CASE("surface in the app: chords open the screens, BACK returns to their parent")
-{
-    Rig r;
-    r.frame();
-    CHECK(r.screen() == "home");
-    r.shiftTap(sp16::Control::Scene);
-    CHECK(r.screen() == "sceneManager");
-    r.shiftTap(sp16::Control::Scene);
-    CHECK(r.screen() == "home");
-    r.shiftTap(sp16::Control::PadModeTrack);
-    CHECK(r.screen() == "sampling.live");
-    r.tap(sp16::Control::Back);
-    CHECK(r.screen() == "track.menu");
-    r.tap(sp16::Control::Home);
-    r.tap(sp16::Control::PadModeScale);
-    r.shiftTap(sp16::Control::PadModeScale);
-    CHECK(r.screen() == "track.playback.setScale");
-    r.tap(sp16::Control::Back);
-    CHECK(r.screen() == "track.playback");
-}
 
 TEST_CASE("surface in the app: pads select and mute, REC and the MUTE key reach the status row")
 {
@@ -120,17 +100,6 @@ TEST_CASE("surface in the app: UTILITY's MUTE LED BRIGHTNESS lights a muted pad 
     r.now += 1000;
     r.frame();
     CHECK(pad2().mode == surface::LampMode::Off);
-}
-
-TEST_CASE("surface in the app: SEQUENCE takes the step keys; HOME's step keys enter triggers")
-{
-    Rig r;
-    r.tap(sp16::Control::Step3); // HOME: step entry on the selected track 1
-    CHECK(r.bus.project().scenes[0].patterns[0].cells[0][2].trig == model::Trig::Full);
-    r.gui.shell().open("track.sequence");
-    CHECK(r.screen() == "track.sequence");
-    r.tap(sp16::Control::Step3); // the screen's step editor, not the surface's
-    CHECK(r.bus.project().scenes[0].patterns[0].cells[0][2].trig == model::Trig::Full);
 }
 
 TEST_CASE("surface in the app: the mute latch's MUTE + TRACK gesture shows MUTE LATCH in the status row")

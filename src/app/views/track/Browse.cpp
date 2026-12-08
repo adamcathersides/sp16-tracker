@@ -417,16 +417,15 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
                         });
     }
 
-    // The tracks of the project whose sample is the library file `alias`.
-    int tracksUsing(const std::string& alias) const
+    // The instruments of the pool whose sample is the library file `alias` (P4: tracks hold no samples).
+    int instrumentsUsing(const std::string& alias) const
     {
         const auto& p = sh.project();
         int n = 0;
-        for (const auto& scene : p.scenes)
-            for (const auto& t : scene.tracks)
-                if (! t.playback.sample.empty())
-                    if (const auto* ref = p.sample(t.playback.sample); ref != nullptr && ref->path == alias)
-                        ++n;
+        for (const auto& in : p.instruments)
+            if (! in.sample().empty())
+                if (const auto* ref = p.sample(in.sample()); ref != nullptr && ref->path == alias)
+                    ++n;
         return n;
     }
 
@@ -440,9 +439,9 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         m.icon = gui::glyph::Kind::Caution;
         m.title = "DELETE SAMPLE";
         m.lines = {"Delete " + n.name + "?", "This cannot be undone."};
-        if (const int used = tracksUsing(n.alias); used > 0)
-            m.lines.insert(m.lines.begin() + 1, used == 1 ? std::string("1 track of this project uses it.")
-                                                          : std::to_string(used) + " tracks of this project use it.");
+        if (const int used = instrumentsUsing(n.alias); used > 0)
+            m.lines.insert(m.lines.begin() + 1, used == 1 ? std::string("1 instrument of this project uses it.")
+                                                          : std::to_string(used) + " instruments of this project use it.");
         m.buttons = {{"CANCEL", gui::ButtonStyle::Plain}, {"DELETE", gui::ButtonStyle::Destructive}};
         m.defaultButton = 0;
         std::weak_ptr<BrowsePart> self = weak_from_this();

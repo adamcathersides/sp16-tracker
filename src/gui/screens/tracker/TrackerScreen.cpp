@@ -464,13 +464,6 @@ public:
         if (sp16::isStep(e.control) && e.kind == Kind::Press)
         {
             const int n = sp16::indexOf(e.control);
-            if (shift && n == kModeKey) // SHIFT + STEP 12: song (tracker) mode ↔ the step sequencer
-            {
-                const bool song = ! view().songMode;
-                host_->command({"trk.mode", song ? 1 : 0, 0, 0});
-                host_->showToast(song ? "TRACKER MODE: the song plays" : "STEP MODE: the step sequencer plays");
-                return true;
-            }
             if (shift && n == kPhraseKey) // SHIFT + STEP 13: INSTRUMENT (the instruments and their phrases)
             {
                 host_->open("track.instrument");

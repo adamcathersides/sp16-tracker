@@ -87,18 +87,10 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.settings->attachProject(&bus);
     values_.setFallback(&router_.values()); // the areas' keys (UiRouter::addValues), then the UTILITY settings
     router_.setValuesFallback(context_.settings);
-    // P1 one pool: in tracker mode, PLAYBACK / AMP ENVELOPE edit the selected pool instrument (tracker.currentInstrument).
-    values_.setInstrument([s = context_.settings]() {
-        if (s->get("tracker.mode", 0) < 0.5f)
-            return app::ModelParamSource::kTrackSound;
-        return static_cast<int>(s->get("tracker.currentInstrument", 0));
-    });
+    // P1 one pool: PLAYBACK / AMP ENVELOPE edit the selected pool instrument (tracker.currentInstrument).
+    values_.setInstrument([s = context_.settings]() { return static_cast<int>(s->get("tracker.currentInstrument", 0)); });
     // DESIGN-v2 §2b: the LFO page from the INSTRUMENT MENU edits that instrument's LFO.
-    values_.setMenuInstrument([this, s = context_.settings]() {
-        if (s->get("tracker.mode", 0) < 0.5f || ! shell_)
-            return -1;
-        return shell_->state().fxInstrument;
-    });
+    values_.setMenuInstrument([this]() { return shell_ ? shell_->state().fxInstrument : -1; });
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;
@@ -124,9 +116,7 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.host = shell_.get();
     surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, context_.settings, context_.platform);
     registerAreas(router_, context_);
-    // Fork, tracker-first: in tracker mode the app starts on the tracker (HOME toggles it with freesp16's HOME).
-    if (context_.settings != nullptr && context_.settings->get("tracker.mode", 0) >= 0.5f)
-        shell_->open("track.tracker");
+    shell_->open("track.tracker"); // fork, tracker-first: the tracker is home (P4: the only mode)
 }
 
 GuiHost::~GuiHost() = default;
@@ -275,8 +265,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     fillUiState(state, bus_.project(), live ? &feed : nullptr,
                 static_cast<const gui::popups::InputSourcesView*>(router_.view(gui::popups::kInputSourcesView)));
     pattern_ = state.pattern - 1;
-    // P2 POOL: the context bar's INSTRUMENT chip in tracker mode (the selected slot, its label).
-    if (context_.settings != nullptr && context_.settings->get("tracker.mode", 0) >= 0.5f)
+    // P2 POOL: the context bar's INSTRUMENT chip (the selected slot, its label).
+    if (context_.settings != nullptr)
     {
         const int slot = std::max(0, static_cast<int>(context_.settings->get("tracker.currentInstrument", 0)));
         const auto& list = bus_.project().instruments;

@@ -205,7 +205,7 @@ void Shell::back()
 
 bool Shell::trackerMode() const
 {
-    return values_ != nullptr && values_->spec("tracker.mode") != nullptr && values_->get("tracker.mode", 0) >= 0.5f;
+    return nav_.resolve(kTrackerScreen) != nullptr; // P4: the tracker is the only mode (when it is registered)
 }
 
 void Shell::home()

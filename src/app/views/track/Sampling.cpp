@@ -307,7 +307,8 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     // Why the project may not change now ("" = it may).
     std::string projectChangeBlocked() const
     {
-        const bool live = liveTrack >= 0 && liveUnsaved && unsavedAt(liveScene, liveTrack);
+        const bool live = liveTrack >= 0 && liveUnsaved &&
+                          (livePool >= 0 ? liveSample.empty() || liveInPlace() : unsavedAt(liveScene, liveTrack)); // P1: in a slot
         return live || pendingAny() ? std::string("Save or unload the live take before changing projects")
                                     : std::string();
     }

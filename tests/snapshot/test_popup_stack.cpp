@@ -21,8 +21,10 @@ namespace
 using hal::Control;
 using Kind = hal::ControlEvent::Kind;
 
+// P4: the tracker is home; the MIXER is the screen these use (VOLUME on knob 1, pads select tracks).
 struct Harness : snapshot::ShellFixture
 {
+    Harness() { shell->open("mixer"); }
     void frame(double ms = 16)
     {
         now += ms;
@@ -202,7 +204,7 @@ TEST_CASE("popup stack: a Message defaults to the affirmative button, BACK is CA
     h.frame();
     CHECK(result == 0);
     CHECK(h.shell->popupDepth() == 0);
-    CHECK(h.shell->current().id == "home");
+    CHECK(h.shell->current().id == "track.tracker"); // P4: HOME is the tracker
 }
 
 TEST_CASE("popup stack: the name Dialog types from the keyboard, validates and covers the strip (UID-905, UI-122)",
@@ -363,5 +365,5 @@ TEST_CASE("popup stack: a registered list popup writes its bound parameter; a cl
     CHECK(h.hasScrim());
     h.frame(500);
     CHECK(h.shell->closingPopups() == 0);
-    CHECK(h.shell->current().id == "home");
+    CHECK(h.shell->current().id == "mixer"); // the screen behind the popups stays
 }

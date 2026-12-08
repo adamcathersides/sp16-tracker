@@ -26,9 +26,8 @@ bool Shared::screenBlank() const noexcept
 
 int Shared::soundInstrument() const noexcept
 {
-    if (ctx.settings == nullptr || ctx.settings->get("tracker.mode", 0) < 0.5f)
-        return kTrackSound;
-    return std::max(-1, static_cast<int>(ctx.settings->get("tracker.currentInstrument", 0)));
+    // P4: the tracker is the only mode — the selected slot (01 without settings: tests).
+    return ctx.settings == nullptr ? 0 : std::max(-1, static_cast<int>(ctx.settings->get("tracker.currentInstrument", 0)));
 }
 
 const dsp::SampleBuffer* Shared::buffer(int track) const noexcept

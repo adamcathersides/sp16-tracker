@@ -480,7 +480,7 @@ private:
     // Fork (DESIGN-v2 §2b): tracker mode — the tracks are mixer channels; their FX on the CHANNEL menu.
     bool trackerMode() const
     {
-        return host_ != nullptr && host_->values().spec("tracker.mode") != nullptr && host_->values().get("tracker.mode", 0) >= 0.5f;
+        return host_ != nullptr; // P4: the tracker is the only mode
     }
 
     void setFaderFromY(int t, float y)
