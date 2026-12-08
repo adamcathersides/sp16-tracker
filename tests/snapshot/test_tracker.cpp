@@ -578,9 +578,9 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     // STEP no longer moves the cursor's track.
     CHECK(has(texts(fx.settle()), "01 SMP"));
 
-    // The selected slot's STEP again: holding an instrument → its INSTRUMENT page.
+    // The selected slot's STEP again: holding an instrument → its INSTRUMENT MENU (DESIGN-v2 §2b).
     press(fx, sp16::step(3));
-    CHECK(fx.shell->current().id == "track.instrument");
+    CHECK(fx.shell->current().id == "instrument.menu");
     // An empty one → LOAD INSTRUMENT into it; its list title names the slot.
     REQUIRE(fx.shell->open("track.tracker"));
     fx.settle();
@@ -614,8 +614,9 @@ TEST_CASE("snapshot.tracker: a PLUGIN instrument (M3) — PLUG in the footer, OU
     CHECK(has(t, "INS 07  \xC2\xB7  PLUG  \xC2\xB7  Synth"));
     CHECK(fx.shell->state().screenStepPlugins == (std::uint64_t {1} << 6));
 
-    press(fx, sp16::step(7)); // again: its INSTRUMENT page
-    REQUIRE(fx.shell->current().id == "track.instrument");
+    press(fx, sp16::step(7)); // again: its INSTRUMENT MENU; the PLUGIN card opens its INSTRUMENT page
+    REQUIRE(fx.shell->current().id == "instrument.menu");
+    REQUIRE(fx.shell->open("track.instrument"));
     t = texts(fx.settle());
     CHECK(has(t, "PLUGIN  Synth"));
     CHECK(has(t, "OUTPUT TRACK 05"));
@@ -754,4 +755,80 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     v.instrumentPlay[20].area = 1;
     t = texts(fx.settle());
     CHECK(has(t, "SLICE 17"));
+}
+
+TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrument (DESIGN-v2 §2b)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    auto& st = fx.shell->state();
+    st.pool = 2;
+    st.poolName.set("Amen Break");
+    REQUIRE(fx.shell->open("instrument.menu"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "Amen Break"));
+    CHECK(has(t, "03"));
+    CHECK(has(t, "SMP"));
+    CHECK(has(t, "PLAYBACK"));
+    CHECK(has(t, "AMP ENVELOPE"));
+    CHECK(has(t, "FX1 \xC2\xB7 COMING"));
+    CHECK(has(t, "LFO \xC2\xB7 COMING"));
+    CHECK(has(t, "BROWSE"));
+    CHECK(has(t, "SAMPLING/EDIT"));
+    CHECK(has(t, "PHRASES"));
+    CHECK_FALSE(has(t, "MIXER")); // the track is the mixer channel
+    CHECK_FALSE(has(t, "MOTION RECORD"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-menu.ppm");
+    // The cards open the instrument's pages: PLAYBACK (a second push opens the focused card).
+    hal::ControlEvent turn {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 2};
+    fx.shell->dispatch(turn, fx.now); // BROWSE → SAMPLING/EDIT → PLAYBACK
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(fx.shell->current().id == "track.playback");
+    // A plug-in instrument: the PLUGIN card, LOAD into its slot.
+    REQUIRE(fx.shell->open("instrument.menu"));
+    st.poolPlugin = true;
+    st.poolName.set("Synth");
+    t = texts(fx.settle());
+    CHECK(has(t, "PLUG"));
+    CHECK(has(t, "PLUGIN"));
+    CHECK(has(t, "LOAD"));
+}
+
+TEST_CASE("snapshot.tracker: OFF — the MUTE key writes the note stop in EDIT; the NOTE knob goes below the lowest "
+          "note to OFF, then CUT (Developer 2026-12-08)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "MUTE = OFF  \xC2\xB7  OCT 4  \xC2\xB7  STEP 1"));
+    press(fx, sp16::Control::PadModeMute); // EDIT off: a hint, nothing written
+    CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    press(fx, sp16::Control::Rec); // EDIT
+    fx.sent.clear();
+    press(fx, sp16::Control::PadModeMute);
+    CHECK(sentStartsWith(fx, "trk.off 0 0 0")); // OFF at the cursor (row 0); the cursor moves EDIT STEP on
+    fx.sent.clear();
+    press(fx, sp16::Control::PadModeMute);
+    CHECK(sentStartsWith(fx, "trk.off 0 1 0"));
+    // The NOTE knob below the track's lowest note: OFF, then CUT.
+    v.cells[0][1] = {};
+    v.cells[0][1].kind = gui::screens::TrackerCellKind::Full;
+    v.cells[0][1].note = v.tracks[0].noteMin;
+    v.cells[0][1].velocity = 100;
+    hal::ControlEvent up {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, -1};
+    fx.shell->dispatch(up, fx.now); // back to row 1
+    fx.sent.clear();
+    hal::ControlEvent knob {hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, -1};
+    fx.shell->dispatch(knob, fx.now);
+    CHECK(sentStartsWith(fx, "trk.off 0 1 0"));
+    v.cells[0][1] = {};
+    v.cells[0][1].note = -2; // the OFF it wrote
+    fx.sent.clear();
+    fx.shell->dispatch(knob, fx.now);
+    CHECK(sentStartsWith(fx, "trk.off 0 1 1")); // CUT
 }

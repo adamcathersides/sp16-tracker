@@ -245,6 +245,28 @@ TEST_CASE("app tracker: song mode edits — rows, velocity, clear, insert / dele
     CHECK_FALSE(a.view().songMode);
 }
 
+TEST_CASE("app tracker: song mode OFF / CUT — trk.off writes the note stop; the view shows it (Developer 2026-12-08)",
+          "[app][tracker][trk]")
+{
+    Area a;
+    CHECK_FALSE(a.cmd("trk.off", 0, 4, 0)); // step mode: no OFF
+    REQUIRE(a.cmd("trk.mode", 1));
+    REQUIRE(a.cmd("trk.note", 0, 0 | (3 + 2) << 8, 60 | 100 << 8));
+    REQUIRE(a.cmd("trk.off", 0, 4, 0));
+    REQUIRE(a.cmd("trk.off", 1, 6, 1));
+    const auto& pat = a.bus.project().song.patterns[0];
+    REQUIRE(domain::trk::cellAt(pat, 0, 0, 4) != nullptr);
+    CHECK(domain::trk::cellAt(pat, 0, 0, 4)->note == model::trk::kNoteOff);
+    CHECK(domain::trk::cellAt(pat, 0, 0, 4)->instrument == model::trk::kNone);
+    CHECK(domain::trk::cellAt(pat, 1, 0, 6)->note == model::trk::kNoteCut);
+    CHECK(a.view().cells[0][4].note == -2);
+    CHECK(a.view().cells[1][6].note == -3);
+    REQUIRE(a.cmd("trk.off", 0, 0, 0)); // over a note: the note goes, the stop stays
+    CHECK(domain::trk::cellAt(pat, 0, 0, 0)->note == model::trk::kNoteOff);
+    REQUIRE(a.bus.undo());
+    CHECK(domain::trk::cellAt(a.bus.project().song.patterns[0], 0, 0, 0)->note == 60);
+}
+
 TEST_CASE("app tracker: song mode BLOCK — trk.copy / trk.cut / trk.paste / trk.clearBlock on the song pattern", "[app][tracker][trk]")
 {
     Area a;

@@ -199,6 +199,35 @@ constexpr Chain kChains[kModes] = {
      2},
 };
 constexpr std::string_view kTypeBadges[kModes] = {"SMPL", "MIDI", "THRU", "AS-1", "PLUG"};
+
+// Fork, tracker-first (DESIGN-v2 §2b): the INSTRUMENT MENU ("instrument.menu") — this panel on the selected pool
+// instrument (UiState::pool): its sound pages (PLAYBACK / AMP ENV edit the instrument through ModelParamSource;
+// BROWSE / SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 /
+// LFO of instruments come with the instrument FX engine (step 3): shown, not yet editable.
+constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
+constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
+constexpr Card kInsLfo {"insLfo", "LFO \xC2\xB7 COMING", Thumb::Lfo, {}, nullptr, true};
+constexpr Card kInsPlugin {"insPlugin", "PLUGIN", Thumb::Keys, "track.instrument", nullptr};
+constexpr Chain kInstrumentChains[2] = {
+    // A sample instrument.
+    {{kPlayback, kAmp, kInsFx1, kInsFx2, kNoCard, kInsLfo},
+     0b0111,
+     false,
+     {Action {AK::Button, "PHRASES", "track.instrument", {}, nullptr},
+      Action {},
+      Action {AK::Button, "BROWSE", "track.browse", {}, &kBrowseStrip},
+      Action {AK::Button, "SAMPLING/EDIT", "sampling.edit", {}, &kEditStrip}},
+     2},
+    // A plug-in instrument: its page (OUT TRK, the plug-in's parameters) from the PLUGIN card.
+    {{kInsPlugin, kInsFx1, kInsFx2, kNoCard, kNoCard, kInsLfo},
+     0b0011,
+     false,
+     {Action {AK::Button, "PHRASES", "track.instrument", {}, nullptr},
+      Action {},
+      Action {AK::Button, "LOAD", "track.browseInstrument", {}, nullptr},
+      Action {}},
+     4},
+};
 constexpr int modeIndex(int mode) noexcept
 {
     return mode >= 0 && mode < kModes ? mode : 0;
@@ -217,11 +246,13 @@ constexpr int kFocusOrder[] = {kMuteItem, kNameItem, 0, 1, 2, 3, 4, 5, 6, 7, 8, 
 class TrackPanel final : public Widget, public StripOwner
 {
 public:
-    explicit TrackPanel(const BodyArgs& a) noexcept : host_(a.host), knobs_(a.host)
+    explicit TrackPanel(const BodyArgs& a, bool instrument = false) noexcept
+        : host_(a.host), knobs_(a.host), instrument_(instrument)
     {
         if (host_ != nullptr)
         {
             mode_ = trackMode(*host_, host_->state().selectedTrack);
+            lastPlugin_ = host_->state().poolPlugin;
             focus_ = s_returnFocus >= 0 && focusable(s_returnFocus) ? s_returnFocus : chain().openFocus;
             s_returnFocus = -1;
             boundFocus_ = -2;
@@ -237,19 +268,23 @@ public:
         const auto& p = ctx.palette;
         const int t = h.state().selectedTrack;
         const int mode = trackMode(h, t);
-        if (mode != mode_)
+        if (mode != mode_ || (instrument_ && h.state().poolPlugin != lastPlugin_))
         {
             mode_ = mode;
+            lastPlugin_ = h.state().poolPlugin;
             focus_ = chain().openFocus;
         }
         if (const auto* v = mode_ == kPluginMode ? h.viewAs<PluginPageView>("plugin.page") : nullptr)
             pluginChanges_ = v->changes; // drawn with these values (the strip too, whatever holds the focus)
         bindFocused();
-        const auto colour = theme::trackColour(padColour(h, t));
+        const auto colour = instrument_ ? p.accent : theme::trackColour(padColour(h, t));
         dl.fill({16, L::contentTop, 1248, L::contentH}, p.surface1, tk::radiusM);
         dl.stroke({16, L::contentTop, 1248, L::contentH}, colour, tk::borderTrackFrame, tk::radiusM);
         draw::hline(dl, 32, 1248, 256, p.border);
-        identity(dl, ctx, t, colour);
+        if (instrument_)
+            instrumentIdentity(dl, ctx, colour);
+        else
+            identity(dl, ctx, t, colour);
         const auto& c = chain();
         for (int s = 0; s < 4; ++s)
             action(dl, ctx, s, c.actions[static_cast<std::size_t>(s)], focus_ == s);
@@ -259,8 +294,11 @@ public:
         for (int s = 0; s < kCards - 1; ++s)
             if (c.links & (1u << s))
                 ModuleCard::connector(dl, ctx, s);
-        sequence(dl, ctx, c.sequence);
-        motionBar(dl, ctx, c.sequence, colour);
+        if (! instrument_) // an instrument has no SEQUENCE / MOTION (the song plays it)
+        {
+            sequence(dl, ctx, c.sequence);
+            motionBar(dl, ctx, c.sequence, colour);
+        }
     }
 
     bool dirty(double) const override
@@ -327,7 +365,12 @@ private:
                    : std::string_view {};
     }
 
-    const Chain& chain() const noexcept { return kChains[modeIndex(mode_)]; }
+    const Chain& chain() const noexcept
+    {
+        if (instrument_)
+            return kInstrumentChains[host_ != nullptr && host_->state().poolPlugin ? 1 : 0];
+        return kChains[modeIndex(mode_)];
+    }
     UiState& state() const noexcept { return host_->state(); }
     static RectF itemRect(int i) noexcept
     {
@@ -344,7 +387,7 @@ private:
         if (i < 0 || i > kLastItem)
             return false;
         if (i == kMuteItem || i == kNameItem)
-            return true;
+            return ! instrument_; // an instrument has no mute mode; its name comes from its sample / plug-in
         if (i < kCard0)
             return c.actions[static_cast<std::size_t>(i)].kind != AK::None;
         if (i == kSeqItem || i == kMotionItem)
@@ -515,6 +558,11 @@ private:
                 setTrackParam(*host_, a.binds, t, trackFlag(*host_, a.binds, t) ? 0.0f : 1.0f);
             else if (a.opens == "track.plugin" && ! holdsPlugin())
                 host_->open("plugin.select"); // OPEN UI without a plug-in: the list
+            else if (a.opens == "track.browseInstrument") // LOAD INSTRUMENT into the instrument's slot
+            {
+                state().browseInstrument = std::max(0, state().pool);
+                host_->open(a.opens);
+            }
             else if (! a.opens.empty())
                 host_->open(a.opens);
             return;
@@ -670,6 +718,25 @@ private:
         m.bypassed = bypassedCard(kCard0 + s);
         m.bypassable = st.bypassMode && bypassable(kCard0 + s);
         return m;
+    }
+
+    // The INSTRUMENT MENU's identity block: the slot (01–64), SMP / PLUG, the name.
+    void instrumentIdentity(DrawList& dl, const UiContext& ctx, std::uint32_t colour) const
+    {
+        const auto& p = ctx.palette;
+        const auto& st = state();
+        char number[8];
+        std::snprintf(number, sizeof number, "%02d", (std::max(0, st.pool) + 1) % 100);
+        dl.fill({32, 172, 40, 24}, colour, tk::radiusXs);
+        dl.text(52, 185, Align::Centre, TextStyleId::Label, p.onAccent, number);
+        const std::string_view kind = st.poolPlugin ? "PLUG" : "SMP";
+        dl.fill({80, 173, 48, 22}, p.surface3, tk::radiusXs);
+        dl.text(104, 185, Align::Centre, TextStyleId::Caption, p.text2, kind);
+        const auto name = st.poolName.view();
+        char buf[96];
+        dl.text(32, 224, Align::Left, TextStyleId::Title, name.empty() ? p.text3 : p.text1,
+                name.empty() ? std::string_view("EMPTY \xC2\xB7 BROWSE loads a sample here")
+                             : TrackTile::middleTruncate(name, 520, TextStyleId::Title, ctx.measure, buf, sizeof buf));
     }
 
     void identity(DrawList& dl, const UiContext& ctx, int t, std::uint32_t colour) const
@@ -994,11 +1061,13 @@ private:
     mutable SampleView view_ {};
     mutable std::array<FixedText<16>, 4> values_ {}; // lint-ok: text size. BANK SELECT / PROG CHANGE texts
     mutable FixedText<40> motionText_ {};
+    bool instrument_ = false; // fork: the INSTRUMENT MENU (the selected pool instrument, not the selected track)
+    mutable bool lastPlugin_ = false; // the instrument kind the chain was focused for
 };
 
-std::unique_ptr<Widget> makeTrackPanel(const ScreenSpec&, const BodyArgs& a)
+std::unique_ptr<Widget> makeTrackPanel(const ScreenSpec& spec, const BodyArgs& a)
 {
-    return std::make_unique<TrackPanel>(a);
+    return std::make_unique<TrackPanel>(a, spec.id == "instrument.menu");
 }
 } // namespace
 
@@ -1013,5 +1082,14 @@ void registerTrackMenu(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "ModuleCard",
                             .strip = {"TRACK MENU", {}}});
+    // Fork, tracker-first (DESIGN-v2 §2b): the same panel on the selected pool instrument.
+    screens.add(ScreenSpec {.id = "instrument.menu",
+                            .title = "INSTRUMENT MENU",
+                            .parent = "home",
+                            .body = BodyTemplate::Full,
+                            .contextBar = ContextBarKind::TrackContext,
+                            .rail = {},
+                            .bodyComponent = "ModuleCard",
+                            .strip = {"INSTRUMENT", {}}});
 }
 } // namespace gui::screens

@@ -216,6 +216,11 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
     case sp16::Control::PadModeMute:
     case sp16::Control::PadModeSlice:
     case sp16::Control::PadModeScale:
+        if (c == sp16::Control::PadModeMute && (cap & kCaptureMuteKey) != 0)
+        {
+            shell_.forward(e, nowMs); // fork: TRACKER's OFF (the note stop)
+            return;
+        }
         if (press || release)
             pads_.modeKey(c, press, nowMs);
         return;

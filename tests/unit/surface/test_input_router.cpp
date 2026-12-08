@@ -732,3 +732,15 @@ TEST_CASE("tracker mode: SCENE opens and closes POOL instead of the scene key mo
     r.tap(sp16::Control::Scene);
     CHECK(r.shell.poolToggles == 2);
 }
+
+TEST_CASE("TRACKER takes the MUTE key (OFF, the note stop); elsewhere it is the pad mode key (Developer 2026-12-08)")
+{
+    Rig r;
+    r.shell.capture = surface::kCaptureMuteKey;
+    r.tap(sp16::Control::PadModeMute);
+    CHECK(r.shell.forwardedControl(sp16::Control::PadModeMute));
+    CHECK(r.router.pads().mode() == PadMode::Play);
+    r.shell.capture = 0;
+    r.tap(sp16::Control::PadModeMute);
+    CHECK(r.router.pads().mode() == PadMode::Mute);
+}

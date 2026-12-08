@@ -30,7 +30,8 @@
 // INS (B2): the step's instrument (01–64; .. = the track's last instrument, classic tracker). SHIFT + TRK·INS knob picks the instrument new
 // notes get (kept as a setting); SHIFT + STEP 14 is free (FROM TRACK went with P1 one pool).
 // SHIFT + STEP 13 opens INSTRUMENT (the instruments and their phrases; InstrumentScreen.cpp).
-// Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor) | VEL · OCT·STEP (SHIFT: EDIT STEP) · VIEW.
+// Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor; below the lowest note OFF, then CUT) | VEL ·
+// OCT·STEP (SHIFT: EDIT STEP) · VIEW. The MUTE key writes OFF (the note stop) in EDIT (song mode).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -329,7 +330,7 @@ public:
         }
         dl.text(kArea.x + 10, yc, Align::Left, TextStyleId::Body, colour, text);
         char right[kTextChars * 2];
-        std::snprintf(right, sizeof right, "OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
+        std::snprintf(right, sizeof right, "MUTE = OFF  \xC2\xB7  OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
         dl.text(kArea.x + kArea.w - 10, yc, Align::Right, TextStyleId::Caption, p.text2, right);
     }
 
@@ -435,6 +436,14 @@ public:
                 host_->state().screenRec = edit_ ? 1 : 0; // the REC lamp shows EDIT
                 host_->showToast(edit_ ? "EDIT ON" : "EDIT OFF");
             }
+            return true;
+        }
+        // OFF (the note stop, Developer 2026-12-08): the MUTE pad-mode key writes OFF in EDIT — the track's note is released
+        // there (its envelope's release plays); song mode only. Live recording: at the playing row.
+        if (e.control == sp16::Control::PadModeMute)
+        {
+            if (e.kind == Kind::Press && needEdit())
+                enterOff(false);
             return true;
         }
         if (e.kind == Kind::Press && e.control == sp16::Control::ExtCopy)
@@ -598,11 +607,19 @@ public:
         {
             if (! needEdit())
                 return true;
-            const int base = has ? cell.note : lastNote_;
-            const int note = std::clamp(base + detents * (fine ? 1 : 1), static_cast<int>(tv.noteMin),
-                                        static_cast<int>(tv.noteMax));
-            lastNote_ = note;
-            host_->command({"trk.note", track_, row_, note});
+            // Below the lowest note: OFF, then CUT (song mode) — the note stop as a value of the NOTE knob. Positions:
+            // noteMin − 1 = OFF, noteMin − 2 = CUT, else the note.
+            const int lo = tv.noteMin, offPos = lo - 1, cutPos = lo - 2;
+            const bool song = view().songMode;
+            const int at = has ? cell.note : cell.note == -2 ? offPos : cell.note == -3 ? cutPos : lastNote_;
+            const int pos = std::clamp(at + detents, song ? cutPos : lo, static_cast<int>(tv.noteMax));
+            if (pos < lo)
+            {
+                host_->command({"trk.off", track_, row_, pos == cutPos ? 1 : 0});
+                return true;
+            }
+            lastNote_ = pos;
+            host_->command({"trk.note", track_, row_, pos});
             return true;
         }
         case kKnobVel:
@@ -683,6 +700,18 @@ private:
         }
         return note;
     }
+    // OFF / CUT at the cursor (or the playing row while live recording), then EDIT STEP rows on as after a note.
+    void enterOff(bool cut)
+    {
+        if (! view().songMode)
+        {
+            host_->showToast("OFF needs tracker mode (SHIFT + STEP 12)");
+            return;
+        }
+        host_->command({"trk.off", track_, following() ? targetRow() : row_, cut ? 1 : 0});
+        if (! following())
+            moveRow(editStep_);
+    }
     int clampNote(int note) const
     {
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
@@ -712,7 +741,7 @@ private:
             host_->open("track.browseInstrument");
         }
         else
-            host_->open("track.instrument");
+            host_->open("instrument.menu"); // DESIGN-v2 §2b: the TRACK MENU of the instrument
     }
     // The STEP / BAR lamps' state (SurfaceHost reads it while TRACKER shows): page, selected slot, slots holding samples.
     void publishSlots() const

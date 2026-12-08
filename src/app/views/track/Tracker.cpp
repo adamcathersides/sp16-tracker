@@ -484,6 +484,18 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trackerSetNote(part->sh.bus(), part->at(c.a), c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F,
                                       ((c.c >> 16) & 0xFF) - 64, instrumentArg(c.b));
     });
+    // trk.off (song mode): a = track, b = row, c = 0 OFF (the note is released: its envelope's release plays) / 1 CUT
+    // (stopped at once). The cell holds only that (no instrument, volume or delay).
+    r.addCommand("trk.off", [part](const gui::UiCommand& c) {
+        if (! part->songMode())
+            return false;
+        auto cell = part->songCell(c.a, c.b & 0xFF);
+        cell.note = static_cast<std::int8_t>(c.c == 1 ? model::trk::kNoteCut : model::trk::kNoteOff);
+        cell.instrument = model::trk::kNone;
+        cell.volume = model::trk::kNone;
+        cell.delay = 0;
+        return part->writeSongCell(cell);
+    });
     // trk.insertRow / trk.deleteRow: a = track, b = row (Renoise's Insert / Backspace on one track).
     r.addCommand("trk.insertRow", [part](const gui::UiCommand& c) {
         if (part->songMode())

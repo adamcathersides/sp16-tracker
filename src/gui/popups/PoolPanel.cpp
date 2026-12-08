@@ -2,7 +2,7 @@
 // any screen — opened by the context bar's INSTRUMENT chip (tracker mode) or open("pool"). The 64 slots 01–64 (the
 // STEP × BAR keys' slots) with a SMP / PLUG badge and the name; the selected slot (tracker.currentInstrument) is the
 // current row (accent + ✓). SELECT turns the focus; push, or a tap on the focused row, makes it the selected slot and
-// closes. Buttons act on the focused slot: LOAD (BROWSE into it: LOAD INSTRUMENT), EDIT (its INSTRUMENT page; an
+// closes. Buttons act on the focused slot: LOAD (BROWSE into it: LOAD INSTRUMENT), EDIT (its INSTRUMENT MENU; an
 // empty slot: LOAD), DUP (a copy in the next empty slot: trk.instDuplicate), CLEAR (a second tap confirms:
 // trk.instClear). BACK, ✕, a tap outside or the SCENE key (tracker mode; its lamp is lit while open) closes. Reads the view "tracker" (TrackerView: names, kinds, states).
 #include "core/Limits.h"
@@ -255,7 +255,7 @@ private:
             store(slot);
             close();
             if (has)
-                host_.open("track.instrument");
+                host_.open("instrument.menu"); // DESIGN-v2 §2b: the TRACK MENU of the instrument
             else
             {
                 host_.state().browseInstrument = slot;

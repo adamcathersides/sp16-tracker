@@ -28,6 +28,7 @@ enum Capture : std::uint32_t
     kCaptureBars = 1u << 2,  // BAR keys (SEQUENCE)
     kCaptureRec = 1u << 3,   // REC: the sampler's (SAMPLING/EDIT, LIVE SAMPLING)
     kSharePads = 1u << 4,    // the screen sees the pads too; the surface still plays them (SCENE MANAGER's track tab)
+    kCaptureMuteKey = 1u << 5, // fork: the MUTE pad-mode key (TRACKER: OFF, the note stop)
 };
 
 class ShellPort
