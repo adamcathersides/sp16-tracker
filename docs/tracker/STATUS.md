@@ -275,3 +275,9 @@
   Gaps: plug-in FX on instruments refused; plug-in instruments have no lane (their FX cards say COMING); the FX meter
   panel on an instrument's FX page shows the track slot's meter; the instrument LFO (next); CPU / memory on the unit
   unmeasured (Developer).
+- d3dedd36 the instrument LFO: TrackerInstrument::lfo (tag 25); the track's LFO lane runs the playing instrument's
+  (LfoStage::setLaneOverride) into a second ModMatrix applied to the instrument FX bank (FX1 / FX2 destinations = its
+  own FX); lfo.* / DESTINATION from the INSTRUMENT MENU edit it. Tests: engine 429, app 162. Desktop 12:05, SP-16 12:07.
+- 3ba69152 CHANNEL menu: MIXER (tracker mode) → SELECT push or a second tap on the channel's chip → "channel.menu" (FX1 ·
+  FX2 · MIXER of the track). Tests: snapshot 150 (2 expected), app 162; lints ok. Frame shots/channel-menu.png.
+  The §2b list is done apart from pattern queueing on JAM (P3c, next).
