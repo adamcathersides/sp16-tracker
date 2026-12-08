@@ -202,7 +202,7 @@ constexpr std::string_view kTypeBadges[kModes] = {"SMPL", "MIDI", "THRU", "AS-1"
 
 // Fork, tracker-first (DESIGN-v2 §2b): the INSTRUMENT MENU ("instrument.menu") — this panel on the selected pool
 // instrument (UiState::pool): its sound pages (PLAYBACK / AMP ENV edit the instrument through ModelParamSource;
-// BROWSE / SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 /
+// BROWSE / SAMPLING / LIVE SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 /
 // LFO of instruments come with the instrument FX engine (step 3): shown, not yet editable.
 constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
@@ -214,7 +214,7 @@ constexpr Chain kInstrumentChains[2] = {
      0b0111,
      false,
      {Action {AK::Button, "PHRASES", "track.instrument", {}, nullptr},
-      Action {},
+      Action {AK::Button, "LIVE SAMPLING", "sampling.live", {}, &kLiveStrip}, // the take into the slot
       Action {AK::Button, "BROWSE", "track.browse", {}, &kBrowseStrip},
       Action {AK::Button, "SAMPLING/EDIT", "sampling.edit", {}, &kEditStrip}},
      2},

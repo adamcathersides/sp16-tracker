@@ -818,6 +818,32 @@ TEST_CASE("track area: in tracker mode a SAMPLING take lands in the selected poo
     CHECK(a.bus.project().instruments[4] == edited);
     CHECK(a.view<gui::screens::SamplingView>("sampling")->unsaved == 0);
     (void) before;
+
+    // LIVE SAMPLING in tracker mode: the window becomes slot 05's sample (not track 4's); UNLOAD puts the slot back.
+    CHECK(a.cmd("live.screen", 1));
+    REQUIRE(a.cmd("live.arm", 0, 3));
+    st.liveStart = 2000;
+    st.liveLength = 4000;
+    st.liveMargin = 500;
+    st.liveTrack = 3;
+    st.liveScene = 0;
+    st.ringChannels = 1;
+    st.liveSeq = 1;
+    st.liveState = static_cast<std::int32_t>(core::capture::LiveState::Done);
+    a.router.frame(0);
+    samples.workers().drain();
+    samples.frame();
+    CHECK(a.bus.project().instruments[4].playback.length == 5000);
+    CHECK(a.bus.project().instruments[4].playback.pitchCents == 500); // its settings stay
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
+    v = a.view<gui::screens::SamplingView>("sampling");
+    CHECK(v->liveTrack == 3);
+    CHECK(v->liveUnsaved);
+    a.router.frame(0); // the take is still in its slot: it stays live
+    CHECK(a.view<gui::screens::SamplingView>("sampling")->liveTrack == 3);
+    CHECK(a.cmd("live.unload", 0, 3));
+    CHECK(a.bus.project().instruments[4] == edited);
+    CHECK(a.cmd("live.screen", 0));
 }
 
 TEST_CASE("track area: BROWSE preferences are a parameter layer; TEXT search lists the hits", "[app][track]")

@@ -594,7 +594,9 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::LiveLength: smp.live().setLengthIndex(v); break;
         case ControlId::LiveLoopAfterRec: smp.live().setLoopAfterRec(m.flag); break;
         case ControlId::LiveNudge: smp.live().setNudge(v); break;
-        case ControlId::LiveTakeReady: smp.live().takeReady(m.a, static_cast<std::uint32_t>(m.value)); break;
+        case ControlId::LiveTakeReady: // fork: b = pool instrument + 1 (0 = the track's sample)
+            smp.live().takeReady(m.a, static_cast<std::uint32_t>(m.value), m.b - 1);
+            break;
         case ControlId::LiveUnload: smp.live().unload(m.a); break;
         case ControlId::MuteArm: e.switcher().armMute(m.a, v); break;
         case ControlId::Xfade:

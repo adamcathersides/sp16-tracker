@@ -169,10 +169,11 @@ void LiveSampler::setNudge(std::int32_t frames) noexcept
     statusDirty_ = true;
 }
 
-void LiveSampler::takeReady(int track, std::uint32_t seq) noexcept
+void LiveSampler::takeReady(int track, std::uint32_t seq, int instrument) noexcept
 {
     if ((seq & kSeqMask) != (seq_ & kSeqMask) || (track & (kTracks - 1)) != take_.track)
         return;
+    take_.instrument = static_cast<std::int16_t>(instrument < 0 ? -1 : instrument);
     if (state_ == LiveState::Done && take_.loopAfterRec)
     {
         state_ = LiveState::LoopPending;
@@ -229,6 +230,12 @@ void LiveSampler::schedule(const BlockContext& ctx, int frame, std::int64_t head
         locks_.mask = 0;
         for (const int s : ls::kPlaybackSlots)
             locks_.mask |= std::uint64_t {1} << s;
+        if (take_.instrument >= 0) // fork: the take is a pool instrument (tracker mode)
+        {
+            constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+            lockValues_[static_cast<std::size_t>(kInstr)] = static_cast<float>(take_.instrument);
+            locks_.mask |= std::uint64_t {1} << kInstr;
+        }
         locks_.values = lockValues_.data();
         locks_.change = lockChange_.data(); // Revert: the values belong to the loop note only
         notes::NoteEvent e;

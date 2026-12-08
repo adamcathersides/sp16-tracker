@@ -127,7 +127,8 @@ enum class ControlId : std::uint8_t
     LiveLength,           // value = LiveSampler length index (kLiveBeats, kLiveManual)
     LiveLoopAfterRec,     // flag
     LiveNudge,            // value = frames
-    LiveTakeReady,        // a = track, value = the take's liveSeq: its buffer is installed in the track's slot
+    LiveTakeReady,        // a = track, value = the take's liveSeq: its buffer is installed in the track's slot (fork:
+                          // b = pool instrument + 1 when it went into the pool instead, tracker mode)
     LiveUnload,           // a = track: the take left the track (no more loop triggers)
     MuteArm,              // mute latch: a = track, value = seq::kMuteArm* (kMuteArmCancelAll: every track)
     Xfade,                // XFADER: a = mix::XfField, value

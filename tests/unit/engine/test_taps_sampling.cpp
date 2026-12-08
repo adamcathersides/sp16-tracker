@@ -354,6 +354,36 @@ TEST_CASE("taps.live: a 1-beat take starts at the pattern boundary, loops after 
     CHECK(live.state() == LiveState::Done);
 }
 
+TEST_CASE("taps.live: a take in a pool slot loops that instrument on its track (fork, P1 one pool)", "[engine][taps]")
+{
+    Rig rig;
+    auto& live = rig.st->live();
+    live.setMode(true);
+    live.setLengthIndex(2); // 1 beat
+    live.setLoopAfterRec(true);
+    live.arm(0, 6);
+    rig.playing = true;
+    rig.step();
+    while (live.state() == LiveState::Recording)
+        rig.step();
+    live.takeReady(6, live.seq(), 12); // the take is pool instrument 13
+    REQUIRE(live.state() == LiveState::LoopPending);
+    while (live.state() == LiveState::LoopPending)
+    {
+        rig.notes->router.process();
+        rig.step();
+    }
+    const auto pending = rig.notes->router.pendingEvents();
+    REQUIRE(pending.size() == 1);
+    REQUIRE(pending[0].locks != nullptr);
+    float v = -1.0f;
+    CHECK(pending[0].track == 6);
+    CHECK(pending[0].locks->get(static_cast<int>(model::LockSlot::Instrument), v));
+    CHECK(v == 12.0f);
+    namespace ls = engine::voice::lockslot;
+    CHECK(pending[0].locks->get(ls::Loop, v)); // its window, looped, as on a track
+}
+
 TEST_CASE("taps.live: RETRO takes the window that ends at the boundary; MANUAL runs until disarm", "[engine][taps]")
 {
     Rig rig;

@@ -25,7 +25,9 @@
 // P1d one pool (DESIGN-v2 §2a): in tracker mode a SAMPLING take lands in the selected pool slot instead (Take::pool;
 // domain::trackerAssignSample, the instrument keeps its other settings); DISCARD puts the slot's instrument from
 // before the take back (Take::before); EDIT (SAVE SELECTION / NORMALIZE / FADE) works on that instrument's sample and
-// region. A pool take is not guarded by the bus guard (slots are not scene × track). LIVE SAMPLING stays per track.
+// region. A pool take is not guarded by the bus guard (slots are not scene × track). LIVE SAMPLING too: the live take
+// goes into the slot, its LOOP AFTER REC note plays that instrument on the recording's track (LiveTakeReady b =
+// slot + 1), UNLOAD puts the slot's instrument from before it back.
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
@@ -106,6 +108,10 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     std::string liveSample;       // the live take's sample id once on its track ("" = not yet)
     model::Playback livePlayback; // its track before the take (UNLOAD)
     model::SliceSettings liveSlices;
+    // P1 one pool: in tracker mode the live take goes into this pool slot (−1 = onto the track), and UNLOAD puts the
+    // slot's instrument from before it back.
+    int livePool = -1;
+    model::TrackerInstrument livePoolBefore;
     bool armRequested = false; // LIVE ARM sent, the engine not armed on it yet
     int armScene = 0, armTrack = 0;
     bool samplingOpen = false, liveOpen = false;
@@ -324,6 +330,17 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         liveTrack = -1;
         liveUnsaved = false;
         liveSample.clear();
+        livePool = -1;
+    }
+    // The live take is still where it went (its track's sample, or its pool slot's).
+    bool liveInPlace() const
+    {
+        if (livePool >= 0)
+        {
+            const auto* in = instrument(livePool);
+            return in != nullptr && in->sample() == liveSample;
+        }
+        return plays(liveScene, liveTrack, liveSample);
     }
 
     fs::path recordings() const
@@ -407,20 +424,26 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     {
         if (sh.ctx.samples == nullptr)
             return;
-        if (const int slot = poolSlot(); ! live && slot >= 0) // P1d: into the selected pool slot
+        if (const int slot = poolSlot(); slot >= 0) // P1d: into the selected pool slot (a live take too)
         {
             Take t;
             t.scene = scene;
             t.track = track;
             t.file = file;
             t.pool = slot;
+            t.live = live;
             if (const auto* old = poolTake(slot)) // a take over an unsaved take: DISCARD goes back to before both
                 t.before = old->before;
             else if (const auto* in = instrument(slot))
                 t.before = *in;
             std::erase_if(takes, [&](const Take& o) { return o.pool == slot; });
             takes.push_back(t);
-            assignPoolFile(slot, file, true, false);
+            if (live)
+            {
+                livePool = slot;
+                livePoolBefore = t.before;
+            }
+            assignPoolFile(slot, file, true, false, live, seq, track);
             return;
         }
         Take t;
@@ -494,24 +517,30 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     }
 
     // P1d: a file into pool slot `slot` (decode on the workers, then domain::trackerAssignSample, one undo step).
-    void assignPoolFile(int slot, const fs::path& file, bool resetSlices, bool keepRegion)
+    // live: the live take `seq` recorded on `track` — the LiveSampler hears it is in the slot (its loop note plays it).
+    void assignPoolFile(int slot, const fs::path& file, bool resetSlices, bool keepRegion, bool live = false,
+                        std::uint32_t seq = 0, int track = 0)
     {
         std::weak_ptr<SamplingPart> self = weak_from_this();
         sh.ctx.samples->instruments().loadFile(
             core::SceneIndex {slot / core::kTracks}, core::TrackIndex {slot % core::kTracks}, file, core::kEngineRate,
-            [self, slot, resetSlices, keepRegion, file](core::SceneIndex, core::TrackIndex, base::Result<lib::SampleHandle> r,
-                                                        const lib::LoadInfo& info) {
+            [self, slot, resetSlices, keepRegion, file, live, seq, track](core::SceneIndex, core::TrackIndex,
+                                                                          base::Result<lib::SampleHandle> r,
+                                                                          const lib::LoadInfo& info) {
                 auto part = self.lock();
                 if (! part)
                     return;
                 auto* take = part->poolTake(slot);
                 if (take != nullptr && take->file != file)
                     take = nullptr; // a later take of the slot
+                const bool ours = live && part->livePool == slot;
                 if (! r)
                 {
                     part->sh.toast("Recording could not be loaded");
                     if (take != nullptr)
                         std::erase_if(part->takes, [&](const Take& o) { return o.pool == slot && o.file == file; });
+                    if (ours)
+                        part->forgetLive();
                     return;
                 }
                 domain::SampleLoad load;
@@ -523,6 +552,10 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
                 domain::trackerAssignSample(part->sh.bus(), slot, load);
                 if (take != nullptr)
                     take->sample = load.ref.id;
+                if (ours)
+                    part->liveSample = load.ref.id;
+                if (live)
+                    part->control(ControlId::LiveTakeReady, static_cast<float>(seq), false, track, slot + 1);
             });
     }
 
@@ -672,7 +705,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         if (auto* host = sh.ctx.audio)
             host->setExtraInputs(audio::externalInputsOf(setting(gui::screens::kSmpSource)));
         // The live take off its track (another sample there now): no more loop triggers of it.
-        if (liveTrack >= 0 && ! liveSample.empty() && ! plays(liveScene, liveTrack, liveSample))
+        if (liveTrack >= 0 && ! liveSample.empty() && ! liveInPlace())
         {
             control(ControlId::LiveUnload, 0, false, liveTrack);
             forgetLive();
@@ -782,6 +815,11 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
                 domain::trackerRestoreInstrument(sh.bus(), slot, take.before, "DISCARD RECORDING");
                 std::error_code ec;
                 fs::remove(take.file, ec);
+                if (take.live && livePool == slot)
+                {
+                    control(ControlId::LiveUnload, 0, false, take.track);
+                    forgetLive();
+                }
                 return true;
             }
         auto* t = takeOf(scene & (core::kScenes - 1), track & (core::kTracks - 1));
@@ -906,12 +944,15 @@ void registerSampling(UiRouter& r, Shared& sh)
     r.addCommand("live.unload", [part](const gui::UiCommand&) {
         if (part->liveTrack < 0)
             return false;
-        const int scene = part->liveScene, track = part->liveTrack;
+        const int scene = part->liveScene, track = part->liveTrack, pool = part->livePool;
         part->control(ControlId::LiveUnload, 0, false, track);
-        const bool onTrack = ! part->liveSample.empty() && part->plays(scene, track, part->liveSample);
+        const bool inPlace = ! part->liveSample.empty() && part->liveInPlace();
+        const auto before = part->livePoolBefore;
         std::erase_if(part->takes, [&](const Take& t) { return t.live && t.scene == scene && t.track == track; });
         part->forgetLive();
-        if (onTrack)
+        if (inPlace && pool >= 0) // P1 one pool: the slot's instrument from before the take
+            domain::trackerRestoreInstrument(part->sh.bus(), pool, before, "UNLOAD TAKE");
+        else if (inPlace)
             domain::restoreSample(part->sh.bus(), scene, track, part->livePlayback, part->liveSlices,
                                   "UNLOAD TAKE");
         return true;

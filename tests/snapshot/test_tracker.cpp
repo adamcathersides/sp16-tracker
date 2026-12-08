@@ -776,12 +776,13 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(t, "BROWSE"));
     CHECK(has(t, "SAMPLING/EDIT"));
     CHECK(has(t, "PHRASES"));
+    CHECK(has(t, "LIVE SAMPLING"));
     CHECK_FALSE(has(t, "MIXER")); // the track is the mixer channel
     CHECK_FALSE(has(t, "MOTION RECORD"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-menu.ppm");
     // The cards open the instrument's pages: PLAYBACK (a second push opens the focused card).
     hal::ControlEvent turn {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 2};
-    fx.shell->dispatch(turn, fx.now); // BROWSE → SAMPLING/EDIT → PLAYBACK
+    fx.shell->dispatch(turn, fx.now); // BROWSE → SAMPLING/EDIT → PLAYBACK (the rotary visits the header first)
     press(fx, sp16::Control::SelectorPush);
     CHECK(fx.shell->current().id == "track.playback");
     // A plug-in instrument: the PLUGIN card, LOAD into its slot.

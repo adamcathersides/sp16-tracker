@@ -14,7 +14,8 @@
 //                              (the take buffer starts one beat — `margin` — before the window) → Looping.
 //   afterWrite(head)           after the ring write: Recording and head ≥ end → Done (the window is complete; the
 //                              services build the take buffer on a worker).
-//   takeReady(track, seq)      the take buffer of take `seq` is installed in the track's sample slot (posted before
+//   takeReady(track, seq, ins) the take buffer of take `seq` is installed in the track's sample slot (fork: or in pool
+//                              instrument `ins`, tracker mode: the loop note plays that instrument) (posted before
 //                              this call, FIFO order) → LoopPending when LOOP AFTER REC is on (SMP-023). A buffer that
 //                              is late simply waits for the next boundary — never mid-step.
 //   setNudge(frames)           SMP-024: ±1 frame … ±1 beat (clamped to the margin), moves the window only (no copy);
@@ -68,6 +69,7 @@ struct LiveTake
     std::int32_t nudge = 0;
     bool loopAfterRec = false;
     std::uint8_t track = 0;
+    std::int16_t instrument = -1; // fork, P1 one pool: the pool slot the take loaded into (−1 = the track's sample)
 };
 
 class LiveSampler
@@ -87,7 +89,9 @@ public:
     void disarm() noexcept;       // Armed → Idle; Recording → stops at once (a shorter take; MANUAL's end)
     void stopPlayback() noexcept; // restart a playing take on the next boundary
     void setNudge(std::int32_t frames) noexcept;
-    void takeReady(int track, std::uint32_t seq) noexcept;
+    // Fork, P1 one pool: `instrument` ≥ 0 = the take is pool instrument `instrument` (tracker mode): its loop note
+    // carries that INSTRUMENT lock.
+    void takeReady(int track, std::uint32_t seq, int instrument = -1) noexcept;
     void unload(int track) noexcept; // the take's track was unloaded / replaced: no more loop triggers
 
     // ---- before the PerfStage and the router ----
