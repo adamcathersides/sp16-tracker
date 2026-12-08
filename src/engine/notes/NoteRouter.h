@@ -118,11 +118,15 @@ public:
     void setShift(bool held) noexcept { pads_.shift = held; }
     // Fork, P3 JAM: the pool instrument a pad note without its own plays — index 0–15 = that pad in PLAY / TRACK mode
     // (KIT), kKeysInstrument = every pad in SCALE mode (KEYS); −1 = none (the track's own sound).
-    static constexpr int kKeysInstrument = core::kPads;
+    // SLICE pad mode with a KEYS instrument: pad n plays its slice 16 · area + n (kSliceArea = the instrument's
+    // AREA, SET SLICE's windowOffset) on the selected track.
+    static constexpr int kKeysInstrument = core::kPads, kSliceArea = kKeysInstrument + 1;
     void setPadInstrument(int index, int instrument) noexcept
     {
         if (index >= 0 && index <= kKeysInstrument)
             padInstrument_[static_cast<std::size_t>(index)] = static_cast<std::int16_t>(instrument < 0 ? -1 : instrument);
+        else if (index == kSliceArea)
+            sliceArea_ = instrument < 0 ? 0 : instrument;
     }
     void setScene(int scene) noexcept;
     void trackSilent(int track) noexcept; // the track's sound ended (sample end, choke): its TOGGLE latch clears
@@ -178,7 +182,7 @@ private:
     };
 
     bool pushLiveNote(NoteEvent e, int pad) noexcept; // TOGGLE latching, then push
-    const LockSet* instrumentLocks(int instrument) noexcept; // fork: a live note's INSTRUMENT lock (null if < 0)
+    const LockSet* instrumentLocks(int instrument, int slice = -1) noexcept; // fork: INSTRUMENT (+ SLICE ≥ 0) lock, null if < 0
     void releaseLatch(int track, int frame) noexcept;
     bool muted(int track) const noexcept;
 
@@ -192,6 +196,7 @@ private:
     std::array<std::array<std::uint16_t, kChokeGroups>, kScenes> groups_ {}; // bit t = track t is in group g+1
     PadState pads_ {};
     std::array<std::int16_t, core::kPads + 1> padInstrument_ = filledPadInstruments(); // fork, P3 JAM
+    int sliceArea_ = 0;
     static constexpr std::array<std::int16_t, core::kPads + 1> filledPadInstruments() noexcept
     {
         std::array<std::int16_t, core::kPads + 1> a {};

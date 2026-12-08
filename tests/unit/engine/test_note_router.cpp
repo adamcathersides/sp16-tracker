@@ -733,3 +733,47 @@ TEST_CASE("notes.router: JAM — KIT pads play their kit instrument on their tra
     CHECK(v == 3.0f);
     r->router.setPadInstrument(NoteRouter::kKeysInstrument, -1); // step mode: none again
 }
+
+TEST_CASE("notes.router: JAM — SLICE pads play the selected instrument's slices from its AREA (P3)", "[notes][tracker]")
+{
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    using engine::notes::NoteRouter;
+    auto r = makeRig();
+    r->router.setPadInstrument(NoteRouter::kKeysInstrument, 5);
+    r->router.setPadInstrument(NoteRouter::kSliceArea, 1); // the second 16 slices
+    r->router.setPadMode(engine::notes::PadMode::Slice);
+    r->router.setSelected(2);
+    REQUIRE(r->router.pushLive(live(3, 100, 60, 3))); // pad 4
+    r->block();
+    const auto ev = r->router.blockEvents();
+    REQUIRE(ev.size() == 1);
+    CHECK(ev[0].track == 2);
+    REQUIRE(ev[0].locks != nullptr);
+    float v = -1;
+    CHECK(ev[0].locks->get(kInstr, v));
+    CHECK(v == 5.0f);
+    CHECK(ev[0].locks->get(engine::voice::kLockSlotSlice, v));
+    CHECK(v == 16.0f + 3.0f);
+}
+
+TEST_CASE("notes.router + sampler: a SLICE pad on a pool instrument plays that slice of its table (P3)", "[notes][tracker]")
+{
+    TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 1> pool {buf.get()};
+    std::array<engine::voice::PoolSettings, 1> settings {};
+    settings[0].slices = sliceTable(40000, {0, 1000, 25000}); // a moved point: slice 2 from 1000
+    auto r = makeRig();
+    r->src(0).setPool(pool.data(), settings.data(), 1);
+    r->src(1).setPool(pool.data(), settings.data(), 1);
+    r->router.setPadInstrument(engine::notes::NoteRouter::kKeysInstrument, 0);
+    r->router.setPadMode(engine::notes::PadMode::Slice);
+    r->router.setSelected(0);
+    REQUIRE(r->router.pushLive(live(0, 127, 60, 0))); // pad 1: slice 1
+    r->router.setSelected(1);
+    REQUIRE(r->router.pushLive(live(1, 127, 60, 1))); // pad 2 on track 2: slice 2
+    r->blocks(5);
+    const int f = 200;
+    const float first = at(*r, 0, 0, f), second = at(*r, 1, 0, f);
+    REQUIRE(first > 0.0f);
+    CHECK(second == Catch::Approx(first * (1000.0f + f) / f).epsilon(0.05));
+}

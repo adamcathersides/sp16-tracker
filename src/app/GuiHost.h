@@ -59,12 +59,13 @@ private:
     bool ensureRenderer(hal::RenderSurface& surface, std::string& error);
     // False when the event only ends the screen saver (it, and the rest of its press or touch, go nowhere).
     bool admit(const hal::ControlEvent& e, double nowMs);
-    // Fork, P3 JAM: the pads' instruments for the engine's router (KIT pads 0–15, KEYS 16), sent when they change.
+    // Fork, P3 JAM: the pads' instruments for the engine's router (KIT pads 0–15, KEYS 16, the KEYS instrument's slice
+    // AREA 17), sent when they change.
     void syncPadInstruments(bool trackerMode, int current);
-    std::array<int, 17> padSent_ = filled(-2);
-    static constexpr std::array<int, 17> filled(int v) noexcept
+    std::array<int, 18> padSent_ = filled(-2);
+    static constexpr std::array<int, 18> filled(int v) noexcept
     {
-        std::array<int, 17> a {};
+        std::array<int, 18> a {};
         for (auto& x : a)
             x = v;
         return a;

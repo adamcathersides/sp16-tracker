@@ -229,13 +229,19 @@ void GuiHost::syncPadInstruments(bool trackerMode, int current)
 {
     if (engine_ == nullptr)
         return;
-    const auto& kit = bus_.project().song.kit;
+    const auto& p = bus_.project();
+    const auto& kit = p.song.kit;
+    using engine::notes::NoteRouter;
     for (int i = 0; i < static_cast<int>(padSent_.size()); ++i)
     {
         int want = -1; // step mode: the tracks' own sounds
-        if (trackerMode)
+        if (i == NoteRouter::kSliceArea) // SLICE pads: the selected instrument's AREA (SET SLICE)
+            want = trackerMode && current >= 0 && current < static_cast<int>(p.instruments.size())
+                       ? std::max(0, p.instruments[static_cast<std::size_t>(current)].slices.windowOffset)
+                       : 0;
+        else if (trackerMode)
         {
-            if (i == engine::notes::NoteRouter::kKeysInstrument)
+            if (i == NoteRouter::kKeysInstrument)
                 want = current; // KEYS: the selected instrument
             else
                 want = i < static_cast<int>(kit.size()) && kit[static_cast<std::size_t>(i)] >= 0

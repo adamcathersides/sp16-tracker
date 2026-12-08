@@ -107,7 +107,7 @@ bool NoteRouter::pushLiveNote(NoteEvent e, int pad) noexcept
     return push(e);
 }
 
-const LockSet* NoteRouter::instrumentLocks(int instrument) noexcept
+const LockSet* NoteRouter::instrumentLocks(int instrument, int slice) noexcept
 {
     if (instrument < 0)
         return nullptr;
@@ -118,6 +118,11 @@ const LockSet* NoteRouter::instrumentLocks(int instrument) noexcept
     values[static_cast<std::size_t>(kInstr)] = static_cast<float>(instrument);
     LockSet& s = liveLocks_[i];
     s.mask = std::uint64_t {1} << kInstr;
+    if (slice >= 0) // P3 JAM: SLICE pad mode on the KEYS instrument
+    {
+        values[static_cast<std::size_t>(voice::kLockSlotSlice)] = static_cast<float>(slice);
+        s.mask |= std::uint64_t {1} << voice::kLockSlotSlice;
+    }
     s.values = values.data();
     s.change = nullptr;
     return &s;
@@ -172,6 +177,13 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
             case PadMode::Mute: return true; // SHIFT + pad in MUTE mode: mute others, no sound (PAD-006)
             case PadMode::Slice: // the pad's slice as a slice-number lock (SlicePadLocks)
                 e.track = pads_.selected;
+                if (const int keys = t.instrument >= 0 ? t.instrument : padInstrument_[kKeysInstrument]; keys >= 0)
+                {
+                    // Fork, P3 JAM: the selected pool instrument's slices (its own table: SampleInstrument applies
+                    // the slice lock to the instrument's slice map); a slice it lacks is silent there.
+                    e.locks = instrumentLocks(keys, sliceArea_ * core::kPads + pad);
+                    break;
+                }
                 if (isNoteTrack(settings_[scene_][pads_.selected].type))
                     return true; // SLICE mode cannot be used on MIDI / AS-1 tracks (the manual): silent
                 if (slicePads_ != nullptr)
