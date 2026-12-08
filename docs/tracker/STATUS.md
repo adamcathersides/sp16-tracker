@@ -232,3 +232,18 @@
   ok. Frame shots/jam.png. Desktop 08:13, SP-16 08:1x (glibc/ABI ok).
   Gaps: KEYS tiles show "+n" (semitones from the pad), not note names of the scale; no knobs on JAM yet; pattern
   queueing on STEP is P3c.
+- 2026-12-08 late morning, Developer: JAM plays well; JAM's STEP keys should queue patterns; freesp16's HOME must go
+  (the tracker is home); instruments get the TRACK MENU (sound, PLAYBACK, SET SLICE, AMP ENV, FX1, FX2, LFO,
+  SAMPLING, LIVE SAMPLING); tracks = mixer channels with up to 2 FX ("a channel on a mixing desk"); instrument FX
+  are self-contained (process only that instrument's sound, before the channel); HOME toggles TRACKER <-> JAM; one
+  LFO per instrument. DESIGN-v2 §2b.
+- d0737bb1 the tracker is HOME (tracker mode): Navigator::setRootAlias — HOME / open("home") / BACK chains /
+  breadcrumb end on the tracker (no parent); HOME on it → JAM; the first menu button reads TRACKER. Step mode keeps
+  freesp16's HOME. Tests: snapshot 147 (2 expected), engine 425, domain 105, app 158, services 143, surface 35;
+  lints ok. Desktop 10:06, SP-16 10:07.
+- Plan for instrument FX (step 3): each track gets 4 insert units — 2, 3 = the INSTRUMENT FX lane (first), 0, 1 =
+  the channel's FX1 / FX2; a note's start loads its instrument's FX settings into its track's units 2, 3 (as the
+  envelope); the track's LFO lane takes the sounding instrument's LFO (FX destinations → its units). Same
+  instrument repeating keeps its tails; another instrument cuts / fades them. kInsertUnits 2 → 4 moves the slot
+  numbering (send / master, scene snapshots, FX pages) — do it as its own careful commit; OnDemand instances keep
+  memory down on the unit.
