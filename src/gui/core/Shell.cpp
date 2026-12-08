@@ -551,8 +551,9 @@ void Shell::frame(DrawList& dl, double nowMs)
     eraseClosedPopups();
     // Fork, tracker-first (DESIGN-v2 §2b): in tracker mode the tracker stands in for freesp16's HOME (which goes).
     nav_.setRootAlias(trackerMode() && nav_.resolve(kTrackerScreen) != nullptr ? kTrackerScreen : std::string_view {});
-    if (! nav_.rootAlias().empty() && nav_.hasCurrent() && nav_.current().id == Navigator::kRoot)
-        nav_.home(); // on freesp16's HOME when tracker mode came on: the tracker
+    if (! nav_.rootAlias().empty() &&
+        (! nav_.hasCurrent() || nav_.current().id == Navigator::kRoot)) // P4: no freesp16 HOME — start on the tracker
+        nav_.home();
     if (nav_.changes() != seenChanges_)
         enterScreen(nowMs);
     if (! nav_.hasCurrent())

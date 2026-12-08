@@ -55,6 +55,16 @@ private:
     const ScreenSpec* navResolve(std::string_view id) const noexcept; // resolve() with the root alias
     const ScreenSpec* parentOf(const ScreenSpec& s) const noexcept;    // null at the root (alias)
     std::string_view rootAlias_ {};
+    // Fork (P4): a deep page opened from outside its parent chain (PLAYBACK from the INSTRUMENT MENU, FX1 from the
+    // CHANNEL menu) has that screen as its parent while it shows — BACK and the breadcrumb follow the way it came.
+    struct Opener
+    {
+        std::string_view id, opener;
+    };
+    std::array<Opener, 32> openers_ {};
+    std::size_t openerCount_ = 0;
+    void setOpener(std::string_view id, std::string_view opener) noexcept;
+    std::string_view openerOf(std::string_view id) const noexcept;
 
     const ScreenRegistry& screens_;
     PopupPresenter* presenter_ = nullptr;

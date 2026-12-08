@@ -28,8 +28,31 @@ const ScreenSpec* Navigator::parentOf(const ScreenSpec& s) const noexcept
 {
     if (s.parent.empty() || (! rootAlias_.empty() && s.id == rootAlias_))
         return nullptr;
+    if (const auto o = openerOf(s.id); ! o.empty()) // fork: the screen that opened it
+        if (const auto* p = navResolve(o); p != nullptr && p != &s)
+            return p;
     const auto* p = navResolve(s.parent);
     return p == &s ? nullptr : p;
+}
+
+void Navigator::setOpener(std::string_view id, std::string_view opener) noexcept
+{
+    for (std::size_t i = 0; i < openerCount_; ++i)
+        if (openers_[i].id == id)
+        {
+            openers_[i].opener = opener;
+            return;
+        }
+    if (openerCount_ < openers_.size())
+        openers_[openerCount_++] = {id, opener};
+}
+
+std::string_view Navigator::openerOf(std::string_view id) const noexcept
+{
+    for (std::size_t i = 0; i < openerCount_; ++i)
+        if (openers_[i].id == id)
+            return openers_[i].opener;
+    return {};
 }
 
 void Navigator::setCurrent(const ScreenSpec* s, int direction)
@@ -64,6 +87,10 @@ bool Navigator::open(std::string_view id)
                 dir = 1;
                 break;
             }
+        // Fork (P4): a deep page (its parent is not home) opened from outside its chain remembers who opened it.
+        const bool top = s->parent.empty() || s->parent == kRoot || (! rootAlias_.empty() && s->parent == rootAlias_);
+        if (dir == 0 && current_ != nullptr && ! top)
+            setOpener(s->id, current_->id);
         if (presenter_ != nullptr)
             presenter_->dismissAll();
         setCurrent(s, dir);

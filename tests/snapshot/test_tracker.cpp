@@ -796,6 +796,9 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     fx.shell->dispatch(turn, fx.now); // BROWSE → SAMPLING/EDIT → PLAYBACK (the rotary visits the header first)
     press(fx, sp16::Control::SelectorPush);
     CHECK(fx.shell->current().id == "track.playback");
+    CHECK(has(texts(fx.settle()), "INSTRUMENT MENU")); // the breadcrumb: the way it came (P4)
+    press(fx, sp16::Control::Back); // BACK: the INSTRUMENT MENU that opened it, not the old TRACK MENU
+    CHECK(fx.shell->current().id == "instrument.menu");
     REQUIRE(fx.shell->open("track.menu")); // the TRACK MENU: the track's FX again
     fx.settle();
     CHECK(st.fxInstrument == -1);
