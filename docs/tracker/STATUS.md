@@ -162,3 +162,11 @@
   start-up (empty) song. Now compared by value with the song sent last. New e2e tests in test_samples_e2e.cpp [trk]
   (the second fails on the old code). Tests: app 155, engine 419, snapshot 145 (2 expected); lints ok.
   Desktop 23:22, SP-16 23:23 (glibc/ABI ok). Lesson: generation() is not an edit counter.
+
+## One pool re-plan (2026-12-08, DESIGN-v2 §2a / §7 P1–P6)
+- Developer confirmed PLAY sounds after eb8a67b4 (heard on desktop).
+- Decisions: the pool is the only source of sounds (tracks = mixer channels, no own sound, old projects not migrated);
+  POOL side panel; JAM page with KIT + KEYS pads, STEP keys queue patterns there; remove the old groovebox sequencer;
+  instrument FX chains (≤ 2 per instrument, DSP cap) automatable from pattern fx columns (Renoise device commands);
+  keep freesp16's sample manipulation + slicing (retargeted to instruments) and the XY FX pad.
+- Next: P1 one pool.

@@ -36,6 +36,44 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - **Groovebox kept alongside**: pads are played live (current instrument on the selected track in PATTERN; live
   record into the song with EDIT on); HOME / mixer / FX / strip / sampling stay freesp16's.
 
+## 2a. One pool (user, 2026-12-08) — supersedes the "groovebox kept alongside" points above
+- **The pool is the single source of truth for sounds.** A track no longer has a sound of its own (no "INS --", no
+  FROM TRACK, no per-track plug-in instrument): a track is a mixer channel — volume, pan, sends, 2 insert FX, LFO,
+  mute / solo, output. Every note, pad and recording plays a pool instrument. Old projects are not migrated (user:
+  "I don't care about old projects").
+- **One way in, many doors**: everything that loads a sound fills the **selected slot** — STEP keys (select; again →
+  LOAD INSTRUMENT / INSTRUMENT page), BROWSE from any screen, SAMPLING (a take becomes the slot's sample), the POOL panel.
+- **POOL panel**: a right-hand side panel, opened from a visible on-screen tab and a rail button (no hidden SHIFT
+  combo), on any screen: 01–64 with SMP / PLUG badge and name, selected slot highlighted; LOAD / REPLACE /
+  DUPLICATE / CLEAR / RENAME, open the INSTRUMENT page. Same 64 slots as STEP / BAR; lamps always agree.
+- **freesp16's sample manipulation and slicing are kept** (user: "very important"): a sample instrument holds
+  freesp16's own `Playback` (region, loop, reverse, pitch, stretch), `AmpEnvelope` and `SliceSettings` (moved points,
+  grid, zero-crossing snap, areas) instead of the parallel M2 fields; PLAYBACK, SET SLICE, AMP ENVELOPE and SAMPLING
+  EDIT are retargeted from (scene, track) to the selected instrument and become the INSTRUMENT pages. Pads in KEYS mode
+  on a sliced instrument play its slices (as freesp16's SLICE pads).
+- **Instrument FX chains (Renoise)**: each instrument has up to **2 FX** (freesp16 `EffectSlot`s: built-in effects or
+  CLAP FX), capped for the DSP budget. An instrument with FX (or a plug-in) is one chain per instrument: its voices →
+  its FX → its **OUTPUT TRACK** strip (track FX → mixer). Instruments without FX play straight on the note's track.
+  A global cap on live instrument FX instances (like freesp16's FX memory budget) refuses more with a message.
+- **FX automation from the pattern** (Renoise device commands), in the cell's fx1 / fx2 columns: command picks the
+  device, digit the knob (1–6), value 00–FF scaled to the knob's range:
+  `1k vv` / `2k vv` = the track's FX1 / FX2 knob k; `3k vv` / `4k vv` = the playing instrument's FX1 / FX2 knob k;
+  `Xx vv` / `Yy vv` = the XY FX pad. Values hold until changed (no per-row reset). Part of M5's command set.
+- **XY FX pad kept** (freesp16's XY FX screen), automatable as above.
+- **JAM page** (replaces HOME as the groovebox page; HOME key toggles TRACKER ↔ JAM):
+  - **KIT**: 16 pads, each = an instrument + note (or slice); assign by holding a pad and pressing a STEP key (the
+    current instrument at C-4 / slice 1); kit saved in the project.
+  - **KEYS**: pads play the selected instrument chromatically / by slice (as TRACKER's pads).
+  - A pad plays on its instrument's OUTPUT TRACK (else the selected track), so mutes / solo / touch strip / analog
+    filter work for jamming; EDIT on records into the song.
+  - **STEP keys on JAM queue patterns** (old §6: pattern / bar / beat quantise, BAR = bank, lamps playing / queued);
+    on TRACKER they keep picking instruments. Answers the M4 open question.
+- **Removed** (the old groovebox sequencer, clashing with the tracker): step sequencer and step mode, SEQUENCE,
+  SCENE MANAGER, ARRANGER, MOTION lanes (replaced by pattern automation), parameter locks as an editing concept,
+  per-track sound (sample / slices / envelope / plug-in / MIDI) and its screens' track targeting.
+  Kept: mixer, track FX, send / master FX, LFO, XY FX, touch strip, analog filter, sampling, browse / library, CLAP
+  host, MIDI / sync, render, settings.
+
 ## 3. Model (tracker-native, expandable)
 - `Song`: `bpm`, `lpb`, `speed`, `patterns[]`, `order[]` (sequence of pattern indices), `instruments[]`,
   `tracks[16]` (mixer strip: name, colour, volume, pan, sends, inserts, output, mute/solo).
@@ -76,3 +114,14 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - **M3** Plugin and MIDI instruments.
 - **M4** Live arrangement (STEP keys), song order, pads / mutes / strip wired to the tracker.
 - **M5** Effect commands; then remove the old sequencer and its screens.
+
+Re-planned 2026-12-08 (§2a), in this order, each step tested + pushed:
+- **P1 one pool**: TrackerInstrument holds freesp16 `Playback` / `AmpEnvelope` / `SliceSettings` (replacing the M2
+  fields); PLAYBACK / SET SLICE / AMP ENV / SAMPLING target the selected instrument; BROWSE and SAMPLING load into the
+  selected slot everywhere; no "track's own sound" (empty INS before any instrument → slot 01); FROM TRACK removed.
+- **P2 POOL panel** (right side, any screen).
+- **P3 JAM page** (KIT / KEYS pads, then STEP-key pattern queueing = M4).
+- **P4 remove the old sequencer** (UI first, then model and engine).
+- **P5 instrument FX chains** (2 per instrument, OUTPUT TRACK routing, DSP cap).
+- **P6 effect commands** incl. track / instrument / XY FX automation (M5).
+- Then: MIDI instruments, plug-in PITCH / VOLUME, 4×4 overview.

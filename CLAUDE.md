@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-07 23:2x, after `eb8a67b4` (fix: PLAY silent — song now resent on every edit); desktop 23:22, SP-16 23:23.
+Last updated: 2026-12-08, one-pool re-plan (DESIGN-v2 §2a, P1–P6) after `eb8a67b4` (PLAY fix, confirmed by Developer).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -54,14 +54,14 @@ Last updated: 2026-12-07 23:2x, after `eb8a67b4` (fix: PLAY silent — song now 
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-Developer 2026-12-07: Renoise pool (any instrument on any track, each track its own FX), clear and quick to reach; slots hold
-samples OR CLAP plugins; a plugin's audio goes through its OUTPUT TRACK (DESIGN-v2 §2). Done tonight: STEP/BAR slots +
-lamps, decimal 01–64, footer line, STEP-again → LOAD INSTRUMENT / INSTRUMENT page, LOAD INSTRUMENT (samples + PLUGIN),
-M3 plugin instruments end to end (engine, model, host, UI). See STATUS for hashes and gaps.
-1. First check with Developer that PLAY now sounds after the eb8a67b4 fix. Then ask him to try it (desktop deliverable; SP-16 binary): STEP/BAR + lamps on the unit, loading samples and a CLAP
-   synth into slots, OUT TRK, the plug-in page; collect feedback before more features.
-2. Then (pick with Developer): instrument PITCH / VOLUME for plug-ins; MIDI instruments (M3 rest: port, channel, program);
-   4×4 instruments overview page; presets on a pool plug-in's page; RENDER AUDIO with pool plug-ins.
-- Open (ask Developer): where live pattern queueing goes now the STEP keys pick instruments (M4); what SHIFT + STEP 1–11 do;
-  should HOME's pads (`domain/Performer`) play the current instrument in tracker mode.
+Developer 2026-12-08 (DESIGN-v2 §2a): ONE POOL. The pool is the single source of truth for sounds; tracks are mixer
+channels; the old groovebox sequencer goes; JAM page (KIT + KEYS pads; STEP keys queue patterns there); instrument FX
+chains (≤ 2) automatable from fx columns; keep freesp16 sample manipulation / slicing and the XY FX pad. PLAY confirmed
+working. Plan in DESIGN-v2 §7 "Re-planned": P1 one pool → P2 POOL panel → P3 JAM → P4 remove old sequencer →
+P5 instrument FX → P6 effect commands.
+1. P1: TrackerInstrument holds freesp16 Playback / AmpEnvelope / SliceSettings (replace the M2 fields; no migration);
+   retarget PLAYBACK / SET SLICE / AMP ENV / SAMPLING from (scene, track) to the selected instrument; BROWSE / SAMPLING
+   load into the selected slot; drop "the track's own sound" (empty INS before any instrument → slot 01) and FROM TRACK.
+   Small commits; show Developer the retargeted pages early.
+- Open (ask Developer when reached): JAM replaces HOME on the HOME key (assumed yes); LFO stays a track modulator (assumed).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; see STATUS M3b–d gaps.
