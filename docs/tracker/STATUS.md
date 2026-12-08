@@ -195,4 +195,15 @@
   P1 DONE apart from these gaps: LIVE SAMPLING still loops on its track (its own design, with JAM); a pool take is
   not protected by the bus guard (an undo during recording could change the slot); the selected slot when the take
   FINISHES is where it lands; HOME's pads (Performer) play the track's sound (P3 JAM); step mode keeps track sounds
-  until P4; PLAYBACK / SET SLICE headers show the track box. None heard yet.
+  until P4; PLAYBACK / SET SLICE headers show the track box. None heard yet. SP-16 01:35.
+- 198fd75a (+ lint fix after it) P2 POOL panel: in tracker mode the context bar's slot C is the INSTRUMENT chip
+  ("INS 03  Amen Break", PLUG badge) instead of SCENE | PATTERN; a tap opens POOL (gui/popups/PoolPanel.cpp, popup
+  "pool"), docked right over any screen: 01–64 with SMP / PLUG / MISS badges, "n / 64 USED", current slot ✓; SELECT
+  turn / push (or tap twice) selects + closes; LOAD (BROWSE into it), EDIT (INSTRUMENT page), DUP (next empty slot,
+  domain::trackerDuplicateInstrument), CLEAR (tap twice). Tests: domain 104, snapshot 146 (2 expected), app 158,
+  engine 422, services 143; lints ok. Frame: shots/pool-panel.png. Desktop 02:1x.
+  Gaps: no RENAME yet; the panel shows 8 rows (scrolls); no hardware key opens it (touch / open("pool") only — the
+  SP-16 screen is touch, but a key would help: ask Developer); a duplicated plug-in mounts a second instance.
+- Found while planning P3: in tracker mode HOME's pads play the track's own sound, which tracks no longer get — so
+  HOME's pads are silent. P3a (next) fixes it: KIT (pad n = track n playing kit instrument n; default slot n) and
+  KEYS (SCALE mode plays the selected instrument).
