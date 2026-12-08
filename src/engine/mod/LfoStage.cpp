@@ -128,8 +128,17 @@ void LfoStage::applyLocks(int track, const notes::LockSet* locks) noexcept
     lk.hold = hold;
 }
 
+void LfoStage::setLaneOverride(int track, const LfoParams* p) noexcept
+{
+    const auto i = ti(track);
+    if (override_[i] == p)
+        return;
+    override_[i] = p;
+    markDirty(track);
+}
+
 void LfoStage::process(const BlockContext& ctx, int scene, std::span<const notes::NoteEvent> events,
-                       ModMatrix& matrix) noexcept
+                       ModMatrix& matrix, ModMatrix* instMatrix) noexcept
 {
     scene &= kScenes - 1;
     if (scene != scene_)
@@ -152,7 +161,7 @@ void LfoStage::process(const BlockContext& ctx, int scene, std::span<const notes
         if (e.source == notes::NoteSource::Sequencer &&
             (e.kind == notes::NoteKind::On || e.kind == notes::NoteKind::Half || e.kind == notes::NoteKind::LockOnly))
             applyLocks(e.track, e.locks);
-        const auto& p = sp[t];
+        const auto& p = override_[t] != nullptr ? *override_[t] : sp[t];
         if (p.mode == model::LfoTriggerMode::Free)
             continue;
         const bool pad = p.triggerOn != model::LfoTriggerOn::Step && padTrigger(e);
@@ -168,7 +177,7 @@ void LfoStage::process(const BlockContext& ctx, int scene, std::span<const notes
     {
         const auto i = static_cast<std::size_t>(t);
         auto& l = lfo_[i];
-        const LfoParams& p = sp[i];
+        const LfoParams& p = override_[i] != nullptr ? *override_[i] : sp[i];
         if (((dirty_ >> t) & 1u) != 0)
             configure(t, p);
         if (start) // every mode restarts with the transport (FREE "runs from transport start"; renders repeat)
@@ -179,14 +188,20 @@ void LfoStage::process(const BlockContext& ctx, int scene, std::span<const notes
 
         const bool active = ! p.bypass && p.destination < kNoDest && l.depth() > 0.0f; // LFO-009
         const params::ParamId dest = active ? p.destination : kNoDest;
-        if (applied_[i] < kNoDest && applied_[i] != dest)
-            matrix.clear(t, applied_[i], ModSource::Lfo);
+        // Fork: an instrument's LFO writes the instrument matrix (its FX lane); a switch clears the old one's value.
+        const bool inst = override_[i] != nullptr && instMatrix != nullptr;
+        ModMatrix& target = inst ? *instMatrix : matrix;
+        ModMatrix& before = appliedInst_[i] && instMatrix != nullptr ? *instMatrix : matrix;
+        if (applied_[i] < kNoDest && (applied_[i] != dest || &before != &target))
+            before.clear(t, applied_[i], ModSource::Lfo);
         applied_[i] = kNoDest;
+        appliedInst_[i] = false;
         amount_[i] = 0.0f;
-        if (active && matrix.set(t, dest, ModSource::Lfo, ModKind::Offset, v * l.depth())) // FX-084: lfoOut · depth
+        if (active && target.set(t, dest, ModSource::Lfo, ModKind::Offset, v * l.depth())) // FX-084: lfoOut · depth
         {
             applied_[i] = dest;
             amount_[i] = v * l.depth();
+            appliedInst_[i] = inst;
         }
     }
     dirty_ = 0;

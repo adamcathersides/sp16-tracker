@@ -107,6 +107,18 @@ inline edit::ExchangeSlot<model::EffectSlot> effectValue(int slot, int scene, in
 
 inline edit::ExchangeSlot<model::Lfo> lfoValue(int scene, int track) noexcept
 {
+    if (isInstrumentFxScene(scene)) // fork (DESIGN-v2 §2b): a pool instrument's LFO
+        return {[](model::Project& p, const edit::StructuralChange& w) noexcept -> model::Lfo& {
+                    static model::Lfo none; // rt-ok: message thread; an instrument past the list
+                    const int i = w.pattern.value();
+                    if (i < 0 || i >= static_cast<int>(p.instruments.size()))
+                    {
+                        none = {};
+                        return none;
+                    }
+                    return p.instruments[static_cast<std::size_t>(i)].lfo;
+                },
+                {edit::Structure::Sample, core::Scope::project(), core::PatternIndex {scene - kInstrumentFxScene}}};
     return {[](model::Project& p, const edit::StructuralChange& w) noexcept -> model::Lfo& {
                 return slots::trackOf(p, w).lfo;
             },

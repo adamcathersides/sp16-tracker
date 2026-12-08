@@ -625,21 +625,31 @@ bool isSoundParam(params::ParamId id) noexcept
     return key.starts_with("playback.") || key.starts_with("env.");
 }
 
+bool isLfoParam(params::ParamId id) noexcept
+{
+    return params::spec(id).key.starts_with("lfo.");
+}
+
 namespace
 {
-// The instrument's sound as a track (the catalogue's accessors address Track fields).
+// The instrument's sound and LFO as a track (the catalogue's accessors address Track fields).
 model::Track soundTrack(const model::TrackerInstrument& in)
 {
     model::Track t;
     t.playback = in.playback;
     t.ampEnv = in.ampEnv;
+    t.lfo = in.lfo;
     return t;
+}
+bool instrumentParamOk(params::ParamId id) noexcept
+{
+    return isSoundParam(id) || isLfoParam(id);
 }
 } // namespace
 
 std::optional<double> instrumentParam(const model::Project& p, int instrument, params::ParamId id) noexcept
 {
-    if (! isSoundParam(id) || instrument < 0 || instrument >= static_cast<int>(p.instruments.size()))
+    if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(p.instruments.size()))
         return std::nullopt;
     const auto& in = p.instruments[static_cast<std::size_t>(instrument)];
     if (in.sample().empty())
@@ -650,7 +660,7 @@ std::optional<double> instrumentParam(const model::Project& p, int instrument, p
 bool setInstrumentParam(edit::CommandBus& bus, int instrument, params::ParamId id, double value)
 {
     auto next = bus.project().instruments;
-    if (! isSoundParam(id) || instrument < 0 || instrument >= static_cast<int>(next.size()))
+    if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(next.size()))
         return false;
     auto& in = next[static_cast<std::size_t>(instrument)];
     if (in.sample().empty())
@@ -662,6 +672,7 @@ bool setInstrumentParam(edit::CommandBus& bus, int instrument, params::ParamId i
     in.playback = t.playback;
     in.playback.sample = sample;
     in.ampEnv = t.ampEnv;
+    in.lfo = t.lfo;
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 

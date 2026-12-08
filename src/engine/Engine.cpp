@@ -71,6 +71,7 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     router_.setLiveHitSink(&sequencer_);
     sequencer_.setEventSink(&events_);
     matrix_.prepare();
+    instMatrix_.prepare();
     lfos_.prepare(fs);
     modSink_.attach(&sources_, &mixer_);
     ribbon_.prepare(fs);
@@ -217,6 +218,10 @@ void Engine::loadInstrumentFx(int track, int instrument) noexcept
 {
     track &= kTracks - 1;
     laneOwner_[static_cast<std::size_t>(track)] = static_cast<std::int16_t>(instrument);
+    // Its LFO runs on the track (from the next block's modulation step); none = the track's own (the scene's).
+    lfos_.setLaneOverride(track, instrument >= 0 && instrument < kPoolInstruments
+                                     ? &poolSettings_[static_cast<std::size_t>(instrument)].lfo
+                                     : nullptr);
     for (int u = 0; u < fxbank::kInsertUnits; ++u)
         instFx_.applySlot(fxbank::insertSlot(track, u),
                           instrument >= 0 && instrument < kPoolInstruments
@@ -229,11 +234,16 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
     if (index < 0 || index >= kPoolInstruments)
         return;
     const bool fxChanged = poolSettings_[static_cast<std::size_t>(index)].fx != s.fx;
+    const bool lfoChanged = poolSettings_[static_cast<std::size_t>(index)].lfo != s.lfo;
     poolSettings_[static_cast<std::size_t>(index)] = s;
-    if (fxChanged) // an edit of its FX reaches the lanes that hold it now
-        for (int t = 0; t < kTracks; ++t)
-            if (laneOwner_[static_cast<std::size_t>(t)] == index)
+    for (int t = 0; t < kTracks; ++t) // an edit of its FX / LFO reaches the lanes that hold it now
+        if (laneOwner_[static_cast<std::size_t>(t)] == index)
+        {
+            if (fxChanged)
                 loadInstrumentFx(t, index);
+            if (lfoChanged)
+                lfos_.markDirty(t);
+        }
     sources_.setPoolOutput(index, s.outputTrack);
     for (int t = 0; t < kTracks; ++t) // a sounding note of it follows the new settings
         sources_.sample(t).poolChanged(index);
@@ -646,11 +656,12 @@ void Engine::stepProducers() noexcept
 void Engine::stepModulation() noexcept
 {
     auto& b = *b_;
-    lfos_.process(ctx_, b.timing.scene, router_.blockEvents(), matrix_);
+    lfos_.process(ctx_, b.timing.scene, router_.blockEvents(), matrix_, &instMatrix_);
     motion_.process(ctx_, b.timing, matrix_);
     ribbon_.publish(matrix_);
     seq::applyFxLocks(router_, fx_);
     matrix_.applyBlock(fx_, modSink_);
+    instMatrix_.applyBlock(instFx_, modSink_); // fork: instrument LFOs → their FX lanes / the playing voice
 }
 
 ::fx::ProcessContext Engine::fxContext() const noexcept

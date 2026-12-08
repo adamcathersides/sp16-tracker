@@ -204,14 +204,14 @@ constexpr std::string_view kTypeBadges[kModes] = {"SMPL", "MIDI", "THRU", "AS-1"
 // instrument (UiState::pool): its sound pages (PLAYBACK / AMP ENV edit the instrument through ModelParamSource;
 // BROWSE / SAMPLING / LIVE SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 are
 // the instrument's own (UiState::fxInstrument: the FX pages edit them; the engine runs them in the lane of the track
-// that plays it, before the track's FX). Its LFO comes later.
+// that plays it, before the track's FX); its LFO too (the LFO page and knobs edit it; FX1 / FX2 targets are its own).
 constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsLfo {"insLfo", "LFO \xC2\xB7 COMING", Thumb::Lfo, {}, nullptr, true};
 constexpr Card kInsPlugin {"insPlugin", "PLUGIN", Thumb::Keys, "track.instrument", nullptr};
 constexpr Chain kInstrumentChains[2] = {
     // A sample instrument.
-    {{kPlayback, kAmp, kFx1, kFx2, kNoCard, kInsLfo},
+    {{kPlayback, kAmp, kFx1, kFx2, kNoCard, kLfo},
      0b0111,
      false,
      {Action {AK::Button, "PHRASES", "track.instrument", {}, nullptr},

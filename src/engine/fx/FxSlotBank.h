@@ -164,6 +164,7 @@ public:
     float stored(int s, int type, int k) const noexcept;
     float effective(int s, int k) const noexcept { return state_[static_cast<std::size_t>(s)].effective[k]; }
     std::uint8_t lockMask(int s) const noexcept { return state_[static_cast<std::size_t>(s)].lockMask; }
+    float modulation(int s, int k) const noexcept { return state_[static_cast<std::size_t>(s)].amount[k]; } // LFO
     ::fx::FxMode fxMode() const noexcept { return mode_; }
     static ::fx::SlotKind kindOf(int s) noexcept
     {

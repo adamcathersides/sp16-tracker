@@ -5,6 +5,7 @@
 #include "engine/scene/SceneImage.h"
 
 #include "model/Project.h"
+#include "params/Params.h"
 #include "model/TrackerSong.h"
 
 #include <algorithm>
@@ -73,6 +74,8 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice:
         s.slices = *slices;
     s.sliceNotes = i.sliceNotes;
     s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
+    const params::ParamSpec* dest = i.lfo.destination.empty() ? nullptr : params::find(i.lfo.destination);
+    s.lfo = mod::LfoParams::fromModel(i.lfo, dest != nullptr ? dest->id : mod::kNoDest);
     if (! insertTypes.empty())
         for (int u = 0; u < fxbank::kInsertUnits; ++u)
             s.fx[static_cast<std::size_t>(u)] =

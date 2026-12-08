@@ -174,3 +174,21 @@ TEST_CASE("fillUiState: a track's own name replaces its sample's on the tiles")
     CHECK(st.tracks[0].name.empty()); // nothing named, no sample
     CHECK(st.tracks[0].ownName.empty());
 }
+
+TEST_CASE("ModelParamSource: lfo.* edit the INSTRUMENT MENU's instrument's LFO (DESIGN-v2 §2b)")
+{
+    edit::CommandBus bus;
+    int pattern = 0;
+    app::ModelParamSource src(bus, &pattern);
+    REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:aa", "Pad"));
+    int menu = 2;
+    src.setMenuInstrument([&] { return menu; });
+    src.set("lfo.depth", 0, 99.0f);
+    CHECK(bus.project().instruments[2].lfo.depth == 99);
+    CHECK(src.get("lfo.depth", 5) == 99.0f); // any track scope: the instrument's
+    CHECK(bus.project().scenes[0].tracks[0].lfo.depth != 99);
+    menu = -1; // the TRACK MENU: the track's LFO
+    src.set("lfo.depth", 0, 40.0f);
+    CHECK(bus.project().scenes[0].tracks[0].lfo.depth == 40);
+    CHECK(bus.project().instruments[2].lfo.depth == 99);
+}

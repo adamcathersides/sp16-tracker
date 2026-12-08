@@ -93,6 +93,12 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
             return app::ModelParamSource::kTrackSound;
         return static_cast<int>(s->get("tracker.currentInstrument", 0));
     });
+    // DESIGN-v2 §2b: the LFO page from the INSTRUMENT MENU edits that instrument's LFO.
+    values_.setMenuInstrument([this, s = context_.settings]() {
+        if (s->get("tracker.mode", 0) < 0.5f || ! shell_)
+            return -1;
+        return shell_->state().fxInstrument;
+    });
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;

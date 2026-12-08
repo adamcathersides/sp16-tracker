@@ -10,6 +10,7 @@
 
 #include "deck/base/threads/ThreadMap.h"
 #include "domain/FxEdits.h"
+#include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/Popup.h"
@@ -999,4 +1000,37 @@ TEST_CASE("track area: from the INSTRUMENT MENU the FX pages edit the instrument
     REQUIRE(a.cmd("fx.select", 1, host.ui.trackScope(), dist)); // FX2 of track 1
     CHECK(a.bus.project().scenes[0].tracks[0].insertFx[1].type == model::EffectType::Distortion);
     CHECK(a.bus.project().instruments[3].insertFx[1].type == model::EffectType::Off);
+}
+
+TEST_CASE("track area: from the INSTRUMENT MENU the LFO page edits the instrument's LFO (DESIGN-v2 §2b)",
+          "[app][track][tracker][lfo]")
+{
+    app::SettingsValues settings;
+    settings.set("tracker.mode", 0, 1.0f);
+    Area a;
+    a.ctx.settings = &settings;
+    MessageHost host;
+    host.source = &a.router.values();
+    a.ctx.host = &host;
+    REQUIRE(domain::trackerSetInstrument(a.bus, 6, "sha256:aa", "Lead"));
+    const auto tracksBefore = a.bus.project().scenes[0].tracks;
+    host.ui.fxInstrument = 6;
+    // The destination: PITCH (from the targets list), written into the instrument's LFO.
+    const auto* v = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+    REQUIRE(v != nullptr);
+    int pitch = -1;
+    for (const auto& t : v->targets)
+        if (t.id == static_cast<int>(params::ParamId::PlaybackPitch))
+            pitch = t.id;
+    REQUIRE(pitch >= 0);
+    REQUIRE(a.cmd("lfo.setDestination", 0, pitch));
+    CHECK(a.bus.project().instruments[6].lfo.destination == "playback.pitch");
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
+    // An instrument's own FX knob is a target once its FX1 holds an effect.
+    REQUIRE(domain::selectFxType(a.bus, 0, domain::instrumentFxScene(6), 0, model::EffectType::Distortion));
+    v = a.view<gui::screens::LfoTargetsView>("lfo.targets");
+    bool fx1 = false;
+    for (const auto& t : v->targets)
+        fx1 = fx1 || t.id == static_cast<int>(params::ParamId::Fx1P1);
+    CHECK(fx1);
 }

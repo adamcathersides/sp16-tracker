@@ -69,7 +69,14 @@ public:
     void setParams(int scene, int track, const LfoParams& p) noexcept; // takes effect at this block's process()
     void setSyncTable(model::lfo::SyncTable t) noexcept;              // STEPS (default) or MUSICAL divisions
     // Restarts, locks, one value per LFO → the matrix (see the file comment).
-    void process(const BlockContext& ctx, int scene, std::span<const notes::NoteEvent> events, ModMatrix& matrix) noexcept;
+    // Fork (DESIGN-v2 §2b): `instMatrix` = the instrument LFOs' matrix — a track with a lane override (the instrument
+    // it plays has its own LFO) writes there (FX destinations then reach that instrument's FX lane), else `matrix`.
+    void process(const BlockContext& ctx, int scene, std::span<const notes::NoteEvent> events, ModMatrix& matrix,
+                 ModMatrix* instMatrix = nullptr) noexcept;
+    // Fork: the LFO track `track` runs instead of its scene's (the playing instrument's; null = the scene's again).
+    // The pointee must stay valid (the engine's pool settings); markDirty after an in-place change of it.
+    void setLaneOverride(int track, const LfoParams* p) noexcept;
+    void markDirty(int track) noexcept { dirty_ = static_cast<std::uint16_t>(dirty_ | (1u << (track & (kTracks - 1)))); }
 
     // ---- inspection (audio thread / tests) ----
     const Lfo& lfo(int track) const noexcept { return lfo_[ti(track)]; }
@@ -79,6 +86,7 @@ public:
     }
     params::ParamId appliedDestination(int track) const noexcept { return applied_[ti(track)]; }
     float amount(int track) const noexcept { return amount_[ti(track)]; } // 0 = not applied
+    bool appliedToInstrument(int track) const noexcept { return appliedInst_[ti(track)]; } // fork
     model::lfo::SyncTable syncTable() const noexcept { return table_; }
 
 private:
@@ -95,6 +103,8 @@ private:
     std::array<Lfo, kTracks> lfo_ {};
     std::array<Locks, kTracks> locks_ {};
     std::array<params::ParamId, kTracks> applied_ {}; // the destination the matrix holds for each LFO
+    std::array<const LfoParams*, kTracks> override_ {}; // fork: the instrument's LFO (null = the scene's)
+    std::array<bool, kTracks> appliedInst_ {};          // fork: applied_ is in the instrument matrix
     std::array<float, kTracks> amount_ {};
     std::array<float, kTracks> speedSet_ {};          // the speed knob value last converted (exp2 only on change)
     std::uint16_t dirty_ = 0xFFFF;                     // bit t = reconfigure LFO t at the next process()

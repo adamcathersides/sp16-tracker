@@ -113,7 +113,9 @@ bool trackerRestoreInstrument(edit::CommandBus&, int index, const model::Tracker
 // read and written on a pool instrument instead of a track — the same catalogue keys, ranges and units. A sound
 // parameter is one whose model field lives in Playback or AmpEnvelope.
 bool isSoundParam(params::ParamId) noexcept;
-// Null when the slot holds no sample instrument or the parameter is not a sound parameter.
+// DESIGN-v2 §2b: an LFO parameter (lfo.*): the instrument's own LFO when the INSTRUMENT MENU targets it.
+bool isLfoParam(params::ParamId) noexcept;
+// Null when the slot holds no sample instrument or the parameter is not a sound / LFO parameter.
 std::optional<double> instrumentParam(const model::Project&, int instrument, params::ParamId) noexcept;
 // A knob's turns coalesce into one undo step. False when nothing changed / not a sample instrument.
 bool setInstrumentParam(edit::CommandBus&, int instrument, params::ParamId, double value);

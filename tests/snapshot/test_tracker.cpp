@@ -773,7 +773,8 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(t, "AMP ENVELOPE"));
     CHECK(has(t, "FX1 : NONE")); // the instrument's own FX (DESIGN-v2 §2b)
     CHECK(has(t, "FX2 : NONE"));
-    CHECK(has(t, "LFO \xC2\xB7 COMING"));
+    CHECK(has(t, "LFO"));
+    CHECK_FALSE(has(t, "LFO \xC2\xB7 COMING"));
     CHECK(st.fxInstrument == 2); // the FX pages opened from here edit instrument 03's FX
     CHECK(has(t, "BROWSE"));
     CHECK(has(t, "SAMPLING/EDIT"));

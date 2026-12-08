@@ -6,6 +6,7 @@
 
 #include "engine/fx/FxSlotState.h"
 #include "engine/mod/AmpEnvelopeParams.h"
+#include "engine/mod/LfoStage.h"
 #include "engine/voice/PlaybackParams.h"
 #include "engine/voice/SliceMap.h"
 
@@ -23,6 +24,7 @@ struct PoolSettings
     // DESIGN-v2 §2b: its FX1 / FX2 as the instrument FX bank's settings (loaded into the lane of the track that plays
     // it, Engine::loadInstrumentFx).
     std::array<fxbank::FxSlotSettings, fxbank::kInsertUnits> fx {};
+    mod::LfoParams lfo {}; // its LFO (destination resolved): the lane's LFO while the track plays it
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

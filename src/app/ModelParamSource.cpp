@@ -46,6 +46,11 @@ float ModelParamSource::get(std::string_view key, std::uint16_t scope) const
         const auto v = domain::instrumentParam(bus_.project(), instrument(), p->id);
         return static_cast<float>(v ? *v : p->defaultValue);
     }
+    if (p->scope == params::ParamScope::Track && domain::isLfoParam(p->id) && menuInstrument() >= 0)
+    {
+        const auto v = domain::instrumentParam(bus_.project(), menuInstrument(), p->id);
+        return static_cast<float>(v ? *v : p->defaultValue);
+    }
     const auto v = params::get(bus_.project(), p->id, scopeOf(*p, scope));
     return static_cast<float>(v ? *v : p->defaultValue);
 }
@@ -62,6 +67,11 @@ void ModelParamSource::set(std::string_view key, std::uint16_t scope, float valu
     if (p->scope == params::ParamScope::Track && domain::isSoundParam(p->id) && instrument() != kTrackSound)
     {
         domain::setInstrumentParam(bus_, instrument(), p->id, p->clamp(static_cast<double>(value)));
+        return;
+    }
+    if (p->scope == params::ParamScope::Track && domain::isLfoParam(p->id) && menuInstrument() >= 0)
+    {
+        domain::setInstrumentParam(bus_, menuInstrument(), p->id, p->clamp(static_cast<double>(value)));
         return;
     }
     const auto s = scopeOf(*p, scope);

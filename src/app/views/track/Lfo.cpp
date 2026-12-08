@@ -63,6 +63,7 @@ struct LfoPart
     std::uint64_t keyOf(const model::Track& t) const noexcept
     {
         std::uint64_t k = static_cast<std::uint64_t>(sh.scene()) << 4 | static_cast<std::uint64_t>(sh.track());
+        k = k << 8 | static_cast<std::uint64_t>(sh.fxInstrument() + 1); // fork: the instrument's
         k = k << 8 | static_cast<std::uint64_t>(t.type);
         for (const auto& fx : t.insertFx)
             k = k << 8 | static_cast<std::uint64_t>(fx.type);
@@ -120,9 +121,24 @@ struct LfoPart
         addGroup([&](const params::ParamSpec& p) { return ! first(p) && p.group != "MIXER"; });
     }
 
+    // DESIGN-v2 §2b: from the INSTRUMENT MENU the LFO is the instrument's (its own FX1 / FX2 as FX targets).
+    model::Track instrumentTrack;
+    const model::Track& source()
+    {
+        const int i = sh.fxInstrument();
+        const auto& list = sh.project().instruments;
+        if (i < 0 || i >= static_cast<int>(list.size()))
+            return sh.project().scenes[static_cast<std::size_t>(sh.scene())].tracks[static_cast<std::size_t>(sh.track())];
+        const auto& in = list[static_cast<std::size_t>(i)];
+        instrumentTrack.type = model::TrackType::Sample;
+        instrumentTrack.insertFx = in.insertFx;
+        instrumentTrack.lfo = in.lfo;
+        return instrumentTrack;
+    }
+
     const gui::screens::LfoTargetsView* fill()
     {
-        const auto& t = sh.project().scenes[static_cast<std::size_t>(sh.scene())].tracks[static_cast<std::size_t>(sh.track())];
+        const auto& t = source();
         if (const auto k = keyOf(t); k != builtFor)
         {
             build(t);
@@ -161,10 +177,15 @@ void registerLfo(UiRouter& r, Shared& sh)
     auto part = std::make_shared<LfoPart>(sh);
     r.addView("lfo.targets", [part] { return static_cast<const void*>(part->fill()); });
     r.addCommand("lfo.setDestination", [part](const gui::UiCommand& c) {
-        const int scene = part->sh.scene(), track = c.a & (core::kTracks - 1);
+        const int track = c.a & (core::kTracks - 1);
+        const int scene = part->sh.fxInstrument() >= 0 ? part->sh.fxScene(0) : part->sh.scene(); // fork: an instrument's
         if (c.b >= params::kParamCount)
             return false;
-        const auto& now = part->sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].lfo;
+        if (part->sh.fxInstrument() >= static_cast<int>(part->sh.project().instruments.size()))
+            return false;
+        const auto& now = part->sh.fxInstrument() >= 0
+                              ? part->sh.project().instruments[static_cast<std::size_t>(part->sh.fxInstrument())].lfo
+                              : part->sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].lfo;
         auto next = now;
         next.destination = c.b < 0 ? std::string {} : std::string(params::spec(static_cast<params::ParamId>(c.b)).key);
         if (next == now)

@@ -10,6 +10,8 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -119,4 +121,41 @@ TEST_CASE("engine: on demand (the SP-16), an instrument lane gets its effect's i
     run(*e, 2);
     CHECK(e->instrumentFx().slot(lane).hasInstance(dist));
     CHECK(e->instrumentFx().slot(lane).missing() == -1);
+}
+
+TEST_CASE("engine: an instrument's LFO runs on the track that plays it; FX1 destinations reach its FX lane",
+          "[engine][fx][tracker][lfo]")
+{
+    voicetest::TestBuffer buf(voicetest::sine(44100, 220.0, voicetest::kRate, 0.5f));
+    auto e = std::make_unique<engine::Engine>();
+    e->prepare(engine::EngineConfig {});
+    engine::bridge::EngineBridge b(*e);
+    const int lane = engine::fxbank::insertSlot(4, 0);
+    const int dist = typeOf(e->instrumentFx().slot(lane), "distortion");
+    REQUIRE(dist >= 0);
+    engine::voice::PoolSettings ps;
+    ps.fx[0].type = static_cast<std::int8_t>(dist);
+    ps.lfo.destination = params::ParamId::Fx1P1; // FX1's first knob: the instrument's FX1
+    ps.lfo.depth = 127;
+    ps.lfo.mode = model::LfoTriggerMode::Free;
+    REQUIRE(b.installPoolSample(2, buf.get()));
+    REQUIRE(b.install(engine::bridge::InstallKind::PoolSettings, 0, 2, std::make_unique<engine::voice::PoolSettings>(ps)));
+    run(*e, 1);
+    REQUIRE(b.postNote(note(4, 2)));
+    run(*e, 64); // ~93 ms: the LFO has moved
+    CHECK(e->lfos().appliedDestination(4) == params::ParamId::Fx1P1);
+    CHECK(e->lfos().appliedToInstrument(4));
+    float moved = 0.0f;
+    for (int k = 0; k < core::kKnobs; ++k)
+        moved = std::max(moved, std::fabs(e->instrumentFx().modulation(lane, k)));
+    CHECK(moved > 0.0f);                                          // the instrument's FX1 moves
+    CHECK(e->fx().modulation(engine::fxbank::insertSlot(4, 0), 0) == 0.0f); // the track's own FX1 does not
+
+    // The track's own sound: its (scene's) LFO again, none here — the instrument's goes.
+    REQUIRE(b.postNote(note(4, 2, 0)));
+    REQUIRE(b.installSample(0, 4, buf.get()));
+    REQUIRE(b.postNote(note(4, -1)));
+    run(*e, 4);
+    CHECK_FALSE(e->lfos().appliedToInstrument(4));
+    CHECK(e->lfos().appliedDestination(4) == engine::mod::kNoDest);
 }

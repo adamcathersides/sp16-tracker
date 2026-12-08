@@ -149,6 +149,8 @@ struct TrackerInstrument
     // DESIGN-v2 §2b: the instrument's own FX1 / FX2 (freesp16's insert slots), self-contained — they process its sound
     // on the track that plays it, before that track's (the channel's) FX1 / FX2.
     std::array<EffectSlot, core::kInsertsPerTrack> insertFx {};
+    // Its LFO (freesp16's): runs on the track that plays it; FX1 / FX2 destinations are its own FX.
+    Lfo lfo {};
     const std::string& sample() const noexcept { return playback.sample; }
     bool isPlugin() const noexcept { return ! plugin.id.empty(); }
     bool used() const noexcept { return ! playback.sample.empty() || isPlugin(); }

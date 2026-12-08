@@ -367,6 +367,7 @@ private:
     mix::Mixer mixer_;
     notes::NoteRouter router_;
     mod::ModMatrix matrix_;
+    mod::ModMatrix instMatrix_; // fork (DESIGN-v2 §2b): the instrument LFOs' — FX destinations reach the FX lanes
     mod::LfoStage lfos_;
     mod::TrackModSink modSink_;
     mod::MotionPlayer motion_;

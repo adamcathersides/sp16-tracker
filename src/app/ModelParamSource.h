@@ -33,6 +33,8 @@ public:
     // The selected pool instrument (−1 = none; kTrackSound = the track's own, step mode); unset = always the track's.
     static constexpr int kTrackSound = -2;
     void setInstrument(std::function<int()> f) { instrument_ = std::move(f); }
+    // DESIGN-v2 §2b: the instrument the INSTRUMENT MENU targets (UiState::fxInstrument; −1 = none): its LFO's lfo.*.
+    void setMenuInstrument(std::function<int()> f) { menuInstrument_ = std::move(f); }
 
     const gui::ColumnSpec* spec(std::string_view key) const override;
     float get(std::string_view key, std::uint16_t scope) const override;
@@ -46,5 +48,7 @@ private:
     const int* pattern_;
     gui::ParamSource* fallback_ = nullptr;
     std::function<int()> instrument_;
+    std::function<int()> menuInstrument_;
+    int menuInstrument() const { return menuInstrument_ ? menuInstrument_() : -1; }
 };
 } // namespace app
