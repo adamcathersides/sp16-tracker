@@ -152,7 +152,7 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
         dl.fill(r, itemFill(p, m.poolOpen, m.pressed == Pool), tk::radiusM);
         if (m.poolOpen)
             selectedBar(dl, p, r);
-        char number[16];
+        char number[12];
         std::snprintf(number, sizeof number, "%02d", (m.poolSlot + 1) % 100);
         dl.text(r.x + 12, L::captionY, Align::Left, TextStyleId::Label, p.text2, m.poolPlugin ? "INS \xC2\xB7 PLUG" : "INS");
         dl.text(r.x + r.w - 12, L::captionY, Align::Right, TextStyleId::Label, p.text2, "POOL \xE2\x80\xBA");

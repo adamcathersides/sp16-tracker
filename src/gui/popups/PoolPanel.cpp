@@ -81,7 +81,7 @@ public:
             m.current = slot == current_;
             m.labelX = 120;
             ListRow::draw(dl, ctx, rr, m);
-            char number[16];
+            char number[12];
             std::snprintf(number, sizeof number, "%02d", (slot + 1) % 100);
             const float cy = rr.y + kRowH / 2;
             dl.text(rr.x + 24, cy, Align::Left, TextStyleId::BodyStrong, has ? p.text1 : p.text3, number);
