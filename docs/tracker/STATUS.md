@@ -180,5 +180,12 @@
   (tracker.currentInstrument); INSTRUMENT rail LOAD · PHRASE · PLAYBACK · AMP ENV · KNOBS. The M2 knob pages still
   work (they write the freesp16 fields). Tests: engine 422 (new: moved slice points, live edit, envelope swap),
   domain 103, app 156, services 143, snapshot 145 (2 expected); lints ok. Desktop 01:01.
-  Gaps: SAMPLING / HOME BROWSE still load onto tracks (P1c / P1d); the PLAYBACK / SET SLICE header still shows the
-  track box, not the instrument; GRID SNAP is per track; not heard.
+  Gaps: the PLAYBACK / SET SLICE header still shows the track box, not the instrument; GRID SNAP is per track; not
+  heard. SP-16 01:04.
+- acfeaee2 P1c: BROWSE in tracker mode loads into the selected slot only (FOLDER → TRACKS = consecutive slots from
+  it; LOAD TO SLICES = SLICED notes on; freesp16's load defaults: whole-file region, the file's loop point). A slot
+  is always current (01 by default; no "INS --"); a song track that never names an instrument plays 01. SHIFT +
+  STEP 14 / trk.instFromTrack (FROM TRACK) removed. Tests: app 157, engine 422, domain 103, services 143, snapshot
+  145 (2 expected); lints ok. Desktop 01:19.
+  Gaps: SAMPLING still records onto tracks (P1d next); LIVE SAMPLING loops on its track (needs its own design);
+  HOME's pads (Performer) still play the track's sound (P3 JAM); step mode keeps track sounds until P4.
