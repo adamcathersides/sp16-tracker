@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 02:1x, after `198fd75a` (P2 POOL panel) + its lint fix; desktop 02:1x.
+Last updated: 2026-12-08 02:4x, after `0a61160f` (P3a JAM pads: KIT / KEYS); desktop 02:39.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08 02:1x, after `198fd75a` (P2 POOL panel) + its lint fix;
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit: P2 POOL panel `198fd75a` + lint fix (before it 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `0a61160f` (P3a JAM pads; before it 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -67,7 +67,11 @@ P5 instrument FX → P6 effect commands.
 4. P2 DONE (198fd75a): POOL panel from the context bar's INSTRUMENT chip (shots/pool-panel.png).
 5. Ask Developer to try P1 + P2 (desktop; SP-16): INSTRUMENT › PLAYBACK / AMP ENV / SET SLICE, SLICED notes, BROWSE /
    SAMPLING into the slot, the POOL chip + panel. Ask: should a hardware key open POOL?
-6. P3a (next): HOME pads in tracker mode are silent (no track sounds) — KIT pads (pad n → track n, kit instrument n,
-   default slot n; hold pad + STEP assigns) and KEYS (SCALE mode plays the selected instrument). Then P3b queueing.
+6. P3a DONE (0a61160f): HOME's pads in tracker mode — KIT (pad n → kit[n], default slot n, on track n) and KEYS
+   (SCALE mode: the selected instrument).
+7. P3b (next): a JAM page (replaces HOME on the HOME key in tracker mode): 4×4 pads showing their kit instruments,
+   KIT / KEYS switch, hold a pad + STEP (or turn) assigns its instrument (domain edit of TrackerSong::kit); SLICE pad
+   mode on the selected instrument. Ask Developer about the JAM page layout before building much of it.
+8. P3c: pattern queueing on the STEP keys on JAM (old §6, M4).
 - Open (ask Developer when reached): JAM replaces HOME on the HOME key (assumed yes); LFO stays a track modulator (assumed).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; see STATUS M3b–d gaps.

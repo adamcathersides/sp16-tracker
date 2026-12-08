@@ -204,6 +204,12 @@
   engine 422, services 143; lints ok. Frame: shots/pool-panel.png. Desktop 02:1x.
   Gaps: no RENAME yet; the panel shows 8 rows (scrolls); no hardware key opens it (touch / open("pool") only — the
   SP-16 screen is touch, but a key would help: ask Developer); a duplicated plug-in mounts a second instance.
-- Found while planning P3: in tracker mode HOME's pads play the track's own sound, which tracks no longer get — so
-  HOME's pads are silent. P3a (next) fixes it: KIT (pad n = track n playing kit instrument n; default slot n) and
-  KEYS (SCALE mode plays the selected instrument).
+  SP-16 02:09.
+- 0a61160f P3a JAM pads: in tracker mode HOME's pads were silent (no track sounds). KIT (PLAY / TRACK pad modes):
+  pad n plays TrackerSong::kit[n] (tag 6; −1 / missing = slot n) on track n; KEYS (SCALE pad mode): the selected
+  instrument on the selected track. Engine ControlId::PadInstrument → NoteRouter::setPadInstrument (a pad note
+  without its own instrument takes it); app GuiHost::syncPadInstruments (step mode: none). Tests: engine 423 (KIT /
+  KEYS), codec kit round-trip, domain 104, app 158, snapshot 146 (2 expected); lints ok. Desktop 02:39.
+  Gaps: no way to change the kit yet (P3b: JAM page, hold pad + STEP); SLICE pad mode still plays the selected
+  track's own slices (should be the selected instrument's); HOME still looks like freesp16's (track tiles show
+  track sounds, mostly empty in tracker mode); syncPadInstruments has no app-level test (GuiHost needs a renderer).
