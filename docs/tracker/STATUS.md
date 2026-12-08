@@ -370,3 +370,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   first a read-only probe app from the boot menu (uname, os-release, cpuinfo, /sys/class/net, dmesg → a file on the
   stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could Renoise's ARM build run on the
   unit? (needs an armhf userland on the stick, X on the framebuffer, ALSA; the kernel age decides — see the probe.)
+- Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
+  note start at slice xx of its instrument's slice table (SET SLICE points; works without SLICED notes, the note keeps
+  its pitch). Engine: SongEvent.slice → a SLICE lock beside the INSTRUMENT lock (SongImage::finish); SongBuilder reads
+  fx1 / fx2 'S'. UI: TRACKER SHIFT + VEL knob = SLICE (below 01 = none), cell FX field shows S01… (WIDE / FULL
+  densities only — VIEW knob). Command trk.slice. Not heard; no dedicated test yet.

@@ -396,7 +396,9 @@ public:
         dl.text(vx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(has ? p.play : p.text3, dim), vel);
         const float fx = vx + kVelW + kFieldGap;
         char fxText[kTextChars];
-        if (c.locks == 0)
+        if (c.slice >= 0) // slices shown 01-based, as everywhere
+            std::snprintf(fxText, sizeof fxText, "S%02d", c.slice + 1);
+        else if (c.locks == 0)
             std::snprintf(fxText, sizeof fxText, d == Density::Full ? "......" : "..");
         else if (d == Density::Wide)
             std::snprintf(fxText, sizeof fxText, "+%d", static_cast<int>(c.locks));
@@ -646,9 +648,14 @@ public:
             host_->command({"trk.note", track_, row_, pos});
             return true;
         }
-        case kKnobVel:
+        case kKnobVel: // SHIFT: SLICE (Sxx, play from that slice; below 01 = none)
             if (has && needEdit())
-                host_->command({"trk.velocity", track_, row_, std::clamp(cell.velocity + detents * (fine ? 1 : 4), 1, 127)});
+            {
+                if (fine)
+                    host_->command({"trk.slice", track_, row_, std::clamp(cell.slice + detents, -1, 255)});
+                else
+                    host_->command({"trk.velocity", track_, row_, std::clamp(cell.velocity + detents * 4, 1, 127)});
+            }
             return true;
         case kKnobOctave: // SHIFT: EDIT STEP
             if (fine)

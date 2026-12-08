@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 18:xx, after the ARRANGER commit (see git log / STATUS).
+Last updated: 2026-12-08, after the Sxx play-from-slice commit (see STATUS, last entry).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -60,7 +60,7 @@ song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SH
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
 on the tracker, stale selected slot fixed.
 ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
-Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
+Sxx play-from-slice done (SHIFT + VEL on TRACKER; ask Developer to try it by ear). Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
 Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask him to re-check on the 16a015dc build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

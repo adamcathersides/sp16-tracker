@@ -36,6 +36,9 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
             e.instrument = c.instrument;
             e.velocity = static_cast<std::uint8_t>(c.volume < 0 ? 127 : std::clamp(c.volume * 127 / 128, 1, 127));
             e.delay = c.delay;
+            for (const auto& f : {c.fx1, c.fx2})
+                if (f.command == 'S') // Sxx: play from slice xx (tracker sample offset)
+                    e.slice = f.param;
             img->events.push_back(e); // rt-ok: message thread (buildSong)
         }
         row += rows;

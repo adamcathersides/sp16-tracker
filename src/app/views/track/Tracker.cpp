@@ -342,6 +342,7 @@ struct TrackerPart
                 v.note = c.note;
                 v.instrument = static_cast<std::int8_t>(c.instrument < 0 ? -1 : std::min<int>(c.instrument, 127));
                 v.velocity = static_cast<std::uint8_t>(c.volume < 0 ? 127 : std::clamp(c.volume * 127 / 128, 1, 127));
+                v.slice = static_cast<std::int16_t>(c.fx1.command == 'S' ? c.fx1.param : -1);
             }
         // The playhead: the engine's song row in this pattern (an empty order list loops the edited pattern).
         view.playStep = 0;
@@ -511,6 +512,14 @@ void registerTracker(UiRouter& r, Shared& sh)
         if (cell.note < 0)
             return false;
         cell.volume = static_cast<std::int16_t>(c.c >= 127 ? model::trk::kNone : std::clamp(c.c, 1, 127) * 128 / 127);
+        return part->writeSongCell(cell);
+    });
+    // trk.slice: a = track, b = row, c = slice 0–255 (−1 = none): fx1 = Sxx, the note plays from that slice.
+    r.addCommand("trk.slice", [part](const gui::UiCommand& c) {
+        auto cell = part->songCell(c.a, c.b);
+        if (cell.note < 0)
+            return false;
+        cell.fx1 = c.c < 0 ? model::TrkFx {} : model::TrkFx {'S', static_cast<std::uint8_t>(std::min(c.c, 255))};
         return part->writeSongCell(cell);
     });
     // trk.audition: a = track, b = MIDI note (bits 0–7) | instrument (bits 8–15, as trk.note: 0 = the track's own

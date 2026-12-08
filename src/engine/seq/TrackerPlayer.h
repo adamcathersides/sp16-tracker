@@ -14,6 +14,7 @@
 #include "engine/seq/PhrasePlayer.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/voice/PoolSettings.h"
+#include "engine/voice/SliceMap.h"
 #include "fx/EffectDescriptor.h"
 #include "model/Enums.h"
 
@@ -42,6 +43,7 @@ struct SongEvent
                                   // its track's last instrument (classic tracker)
     std::uint8_t velocity = 127;
     std::int8_t delay = 0;        // 1/24 row
+    std::int16_t slice = -1;      // Sxx: play from slice xx (0-based) of the instrument's table, −1 = none
     std::uint32_t locks = 0;      // index into SongImage::lockSets (the INSTRUMENT lock), or kNoLocks
     static constexpr std::uint32_t kNoLocks = 0xFFFFFFFFu;
 };
@@ -76,6 +78,11 @@ struct SongImage
             lockValues.back()[static_cast<std::size_t>(kInstr)] = static_cast<float>(e.instrument);
             notes::LockSet s {};
             s.mask = std::uint64_t {1} << kInstr;
+            if (e.slice >= 0) // Sxx: the sample starts at that slice (a SLICE lock, as SLICE pads)
+            {
+                lockValues.back()[static_cast<std::size_t>(voice::kLockSlotSlice)] = static_cast<float>(e.slice);
+                s.mask |= std::uint64_t {1} << voice::kLockSlotSlice;
+            }
             lockSets.push_back(s); // rt-ok: message thread (buildSong)
             e.locks = static_cast<std::uint32_t>(lockSets.size() - 1);
         }

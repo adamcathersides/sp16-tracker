@@ -22,6 +22,7 @@ struct TrackerCellView
     std::uint8_t locks = 0;     // how many locks the step holds besides its note and INSTR locks
     std::uint8_t fxSlot = 0xFF; // the first of those locks (model LockSlot index), 0xFF = none
     float fxValue = 0;          // … and its value (the parameter's unit)
+    std::int16_t slice = -1;    // Sxx (song cell fx1): the note plays from slice xx (0-based), −1 = none
 };
 
 struct TrackerTrackView
