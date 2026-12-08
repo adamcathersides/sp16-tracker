@@ -140,6 +140,9 @@ struct UiFeed
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
     int trackerRow = -1; // fork, tracker-first: the song row playing (tracker mode), −1 = none
+    // fork, P3c: the pattern the playing image loops (JAM's queue; −1 = the song / none) and the queued one (−2 =
+    // nothing queued, −1 = the song).
+    int trackerLive = -1, trackerQueued = -2;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)
     std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)

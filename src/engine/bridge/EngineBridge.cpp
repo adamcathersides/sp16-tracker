@@ -223,9 +223,31 @@ void EngineBridge::freeMsg(const EngineMsg& m) noexcept
 
 // ---- audio thread ----
 
+// Fork, P3c: a queued song image started (the sequencer's swap count moved): the one before is retired, the queued one
+// is the held song now.
+void EngineBridge::rotateSongs(Engine& e) noexcept
+{
+    const auto swaps = e.sequencer().songSwaps();
+    if (swaps == songSwaps_ || songNext_.object == nullptr)
+    {
+        songSwaps_ = swaps;
+        return;
+    }
+    if (song_.object != nullptr)
+    {
+        if (! retired_.canRetire())
+            return; // the next drain tries again
+        retired_.retire(song_.object, song_.destroy, block_.load(std::memory_order_relaxed));
+    }
+    song_ = songNext_;
+    songNext_ = {};
+    songSwaps_ = swaps;
+}
+
 void EngineBridge::drain(Engine& e) noexcept
 {
     block_.store(e.blocks(), std::memory_order_release);
+    rotateSongs(e); // fork, P3c
 
     // D7: the FX instances the slots released last block, to be freed by collect().
     while (retired_.canRetire())
@@ -378,10 +400,26 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             e.setSample(s, i, static_cast<const dsp::SampleBuffer*>(m.object)); // adopts the poster's reference
             return true;
         case InstallKind::Song: // fork (tracker-first)
+            rotateSongs(e); // a queued image that started is the held song before it is replaced
             if (! swapHeld(song_, m))
                 return false;
             e.sequencer().installSong(static_cast<const seq::SongImage*>(m.object));
+            if (m.object == nullptr && songNext_.object != nullptr) // tracker mode off: nothing stays queued
+            {
+                e.sequencer().queueSong(nullptr);
+                songNext_ = {};
+                songSwaps_ = e.sequencer().songSwaps();
+            }
             return true;
+        case InstallKind::SongNext: // fork, P3c
+        {
+            rotateSongs(e);
+            if (! swapHeld(songNext_, m)) // a queued image that never started is retired
+                return false;
+            e.sequencer().queueSong(static_cast<const seq::SongImage*>(m.object));
+            rotateSongs(e); // stopped: it is the song at once
+            return true;
+        }
         case InstallKind::Phrase: // fork (tracker)
         {
             if (i < 0 || i >= seq::kPhraseInstruments)

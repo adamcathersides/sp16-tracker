@@ -6,8 +6,10 @@
 //   SLICES  (SLICE)  the selected instrument's slices from its AREA
 // The pads play through the surface as everywhere (the screen only watches them: kSharePads); a hit flashes its tile.
 // Hold a pad + STEP n: that pad plays slot n of the BAR page from now on (trk.kitAssign, one undo step). STEP alone
-// selects the instrument (as on TRACKER; P3c turns it into pattern queueing); BAR 1–4 = the page of slots. The STEP /
-// BAR lamps show the slots as on TRACKER (UiState::screenStep*). Reads the view "tracker" (names, kinds, kit).
+// QUEUES pattern n of the BAR bank (P3c, Developer 2026-12-08): it starts where the playing pass ends (trk.queue); the
+// playing pattern's STEP again goes back to the SONG (the order list). BAR 1–4 = the bank (slots / patterns 16 each).
+// The STEP lamps: the playing pattern white, the queued one blinking, patterns with notes amber dim. Reads the view
+// "tracker" (names, kinds, kit, the live / queued patterns).
 #include "gui/screens/tracker/TrackerView.h"
 
 #include "deck/boards/sp16/Controls.h"
@@ -58,6 +60,11 @@ public:
     {
         const auto& p = ctx.palette;
         const auto& v = view();
+        if (host_ != nullptr)
+        {
+            current_ = std::clamp(setting(kSetInstrument, current_), 0, kMaxSlot); // chosen on TRACKER / POOL
+            publishSlots(); // the playing / queued pattern move with the transport
+        }
         const auto* st = host_ != nullptr ? &host_->state() : nullptr;
         const int mode = st != nullptr ? st->padMode : kModePlay;
         const bool keys = mode == kModeScale, slices = mode == kModeSlice, mute = mode == kModeMute;
@@ -117,13 +124,27 @@ public:
             dl.text(r.x + 20, r.y + r.h * 0.74f, Align::Left, TextStyleId::Caption, p.text2, line2);
         }
 
-        char foot[96];
+        char foot[192];
         if (held_ >= 0)
             std::snprintf(foot, sizeof foot, "PAD %d held  \xC2\xB7  press a STEP key: that slot of BAR %d plays on it",
                           held_ + 1, page_ + 1);
         else
-            std::snprintf(foot, sizeof foot, "Hold a pad + STEP = assign  \xC2\xB7  STEP = select  \xC2\xB7  BAR = slots %02d-%02d",
-                          page_ * kSlotsPerPage + 1, page_ * kSlotsPerPage + kSlotsPerPage);
+        {
+            char playing[24], queued[32];
+            if (v.livePlaying >= 0)
+                std::snprintf(playing, sizeof playing, "PATTERN %02d", v.livePlaying + 1);
+            else
+                std::snprintf(playing, sizeof playing, "SONG");
+            if (v.liveQueued >= 0)
+                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  %02d next", v.liveQueued + 1);
+            else if (v.liveQueued == -1)
+                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  SONG next");
+            else
+                queued[0] = 0;
+            std::snprintf(foot, sizeof foot,
+                          "%s%s  \xC2\xB7  STEP = queue pattern %02d-%02d (again: SONG)  \xC2\xB7  hold a pad + STEP = its sound",
+                          playing, queued, page_ * kSlotsPerPage + 1, page_ * kSlotsPerPage + kSlotsPerPage);
+        }
         dl.text(kArea.x + 8, kArea.y + kArea.h - kFootH / 2, Align::Left, TextStyleId::Caption,
                 held_ >= 0 ? p.accent : p.text2, foot);
     }
@@ -152,12 +173,14 @@ public:
                 std::snprintf(text, sizeof text, "PAD %d \xE2\x86\x92 INS %02d %s", held_ + 1, slot + 1,
                               name[0] != 0 ? name.data() : "(empty)");
             }
-            else // STEP alone: the selected instrument (KEYS / SLICES play it; new notes get it)
+            else // STEP alone: queue that pattern (the playing one again: back to the song)
             {
-                current_ = slot;
-                store(kSetInstrument, slot);
-                const auto& name = view().instrumentNames[static_cast<std::size_t>(slot)];
-                std::snprintf(text, sizeof text, "INS %02d %s", slot + 1, name[0] != 0 ? name.data() : "(empty)");
+                const bool back = slot == view().livePlaying;
+                host_->command({"trk.queue", back ? -1 : slot, 0, 0});
+                if (back)
+                    std::snprintf(text, sizeof text, "SONG next");
+                else
+                    std::snprintf(text, sizeof text, "PATTERN %02d next", slot + 1);
             }
             host_->showToast(text);
             publishSlots();
@@ -203,27 +226,22 @@ private:
         if (host_ != nullptr && host_->values().spec(key) != nullptr)
             host_->values().set(key, 0, static_cast<float>(value));
     }
-    // The STEP / BAR lamps (SurfaceHost reads them on JAM as on TRACKER).
+    // The STEP / BAR lamps (SurfaceHost reads them on JAM): the patterns of the bank — playing white, queued
+    // blinking, with notes amber dim.
     void publishSlots() const
     {
         auto& st = host_->state();
         const auto& v = view();
-        std::uint64_t loaded = 0, plugins = 0;
-        for (int i = 0; i <= kMaxSlot; ++i)
-            if (v.instrumentNames[static_cast<std::size_t>(i)][0] != 0)
-            {
-                loaded |= std::uint64_t {1} << i;
-                if (v.instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Plugin)
-                    plugins |= std::uint64_t {1} << i;
-            }
         st.screenStepPage = page_;
-        st.screenStepSelected = current_;
-        st.screenStepLoaded = loaded;
-        st.screenStepPlugins = plugins;
+        st.screenStepSelected = v.livePlaying;
+        st.screenStepLoaded = v.patternUsed;
+        st.screenStepPlugins = 0;
+        st.screenStepQueued = v.liveQueued;
     }
 
     ScreenHost* host_ = nullptr;
-    int current_ = 0, page_ = 0;
+    mutable int current_ = 0; // the selected instrument (KEYS / SLICES)
+    int page_ = 0;
     int held_ = -1; // the pad held (hold + STEP assigns), −1 = none
 };
 

@@ -72,6 +72,7 @@ struct UiState
     // the selected slot (0–63, −1 = none) and which of the 64 slots hold a sample (bit n = slot n).
     int screenStepPage = -1, screenStepSelected = -1;
     std::uint64_t screenStepLoaded = 0, screenStepPlugins = 0; // …and which of them are PLUGIN instruments
+    int screenStepQueued = -1; // fork, P3c: JAM's queued pattern (its STEP blinks), −1 = none
     int browseInstrument = -1; // fork: the instrument slot LOAD INSTRUMENT (track.browseInstrument) loads into
     // fork, P2 POOL: the context bar's INSTRUMENT chip (tracker mode; −1 = step mode: SCENE | PATTERN as before) — the
     // selected pool slot 0–63, its label ("" = empty), whether it is a plug-in. Filled by the app every frame.

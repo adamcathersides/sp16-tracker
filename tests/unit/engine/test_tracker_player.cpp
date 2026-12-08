@@ -6,6 +6,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <cmath>
 #include <vector>
 
 namespace
@@ -170,4 +171,45 @@ TEST_CASE("tracker player: an empty INS repeats the track's last instrument, acr
     CHECK(instrumentAt(0, 1) == 0); // never named: instrument 01 (P1 one pool)
     CHECK(instrumentAt(1, 2) == -1); // OFF: no instrument of its own
     CHECK(instrumentAt(2, 2) == 4);
+}
+
+TEST_CASE("tracker player: a queued image starts where the playing one's pass ends, mid-block (P3c)", "[engine][trkplay]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(2);
+    song.patterns[0].rows = 6; // 1.5 quarters
+    song.patterns[0].cells = {cell(0, 0, 60)};
+    song.patterns[1].rows = 4;
+    song.patterns[1].cells = {cell(1, 0, 62)};
+    song.order = {0};
+    const auto a = engine::seq::buildSong(song);
+    song.order = {1};
+    auto b = engine::seq::buildSong(song);
+    b->livePattern = 1;
+    engine::seq::TrackerPlayer tp;
+    tp.install(a.get());
+    tp.start(0.0);
+    Sink s;
+    const double q = 0.1; // blocks of 0.1 quarter
+    tp.collect(0.0, 0.3, q / 64.0, s); // pattern A's row 0
+    tp.queue(b.get());
+    CHECK(tp.queued() == b.get());
+    for (double p0 = 0.3; p0 < 1.35; p0 += 0.1) // up to 1.3–1.4: still A (its pass ends at 1.5)
+        tp.collect(p0, p0 + q, q / 64.0, s);
+    CHECK(tp.image() == a.get());
+    tp.collect(1.47, 1.57, q / 64.0, s); // the block holding 1.5: A until 1.5, B from 1.5 (row 0 there)
+    CHECK(tp.image() == b.get());
+    CHECK(tp.queued() == nullptr);
+    CHECK(tp.swaps() == 1);
+    REQUIRE(s.events.size() == 2);
+    CHECK(s.events[0].track == 0);
+    CHECK(s.events[1].track == 1);
+    CHECK(s.events[1].frame == static_cast<std::uint8_t>(std::lround((1.5 - 1.47) / (q / 64.0)))); // at 1.5
+    CHECK(tp.rowAt(1.5) == 0);
+    // Stopped: swapNow makes the queued one the song at once.
+    tp.queue(a.get());
+    tp.swapNow();
+    CHECK(tp.image() == a.get());
+    CHECK(tp.swaps() == 2);
 }

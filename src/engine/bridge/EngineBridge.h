@@ -121,6 +121,7 @@ private:
     void applySwitch(Engine& e, const SwitchMsg& m) noexcept;
     void applyFx(Engine& e, const FxMsg& m) noexcept;
     bool swapHeld(Held& slot, const InstallMsg& m) noexcept; // retires the old object; false = retire queue full
+    void rotateSongs(Engine& e) noexcept;                    // fork, P3c
     static void freeMsg(const EngineMsg& m) noexcept;        // an install that never reached the engine
 
     Engine& engine_;
@@ -136,6 +137,8 @@ private:
     std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
     std::array<Held, seq::kPhraseInstruments> phrases_ {}; // fork (tracker)
     Held song_ {}; // fork (tracker-first)
+    Held songNext_ {};            // fork, P3c: the queued image (until it starts: then it is song_)
+    std::uint32_t songSwaps_ = 0; // the sequencer's songSwaps() last seen
     std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};

@@ -74,6 +74,10 @@ struct TrackerView
     static constexpr int kMaxRows = 256; // fork, tracker-first: a song pattern's rows (model::trk::kMaxRows)
     std::array<std::array<TrackerCellView, kMaxRows>, core::kTracks> cells {}; // [track][row]
     bool songMode = false; // tracker mode: the cells are the song pattern's (INS / VOL are cell columns)
+    // P3c (JAM): the pattern playing as a live loop (−1 = the song), the queued one (−2 = none, −1 = the song), and
+    // which of patterns 0–63 hold notes.
+    int livePlaying = -1, liveQueued = -2;
+    std::uint64_t patternUsed = 0;
     int songPattern = 0;   // the song pattern shown
 };
 } // namespace gui::screens

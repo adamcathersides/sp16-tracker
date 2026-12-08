@@ -3,6 +3,7 @@
 // pad hit on the engine host's device callback must sound; clearing the model's sample silences the next hit.
 #include "app/EngineHost.h"
 #include "app/SampleHost.h"
+#include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "gui/screens/browse/BrowseView.h"
@@ -219,3 +220,48 @@ TEST_CASE("app: a note entered on TRACKER after start-up is in the song the engi
     CHECK(rig.run(32) > 0.01f);
 }
 
+
+TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pass ends; the engine reports it (P3c)",
+          "[trk]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-queue";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    Rig rig(lib);
+    app::SettingsValues settings;
+    settings.set("tracker.mode", 0, 1.0f);
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.engine = &rig.engine;
+    ctx.samples = &rig.samples;
+    ctx.settings = &settings;
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    rig.engine.sync().installProject(rig.bus.project());
+    router.frame(0); // the song (the edited pattern 01 looping) goes to the engine
+    rig.run(4);
+    CHECK(rig.engine.feed().trackerLive == -1);
+    CHECK(rig.engine.feed().trackerQueued == -2);
+
+    // Stopped: a queued pattern is the song at once.
+    REQUIRE(router.command({"trk.queue", 4, 0, 0}));
+    rig.run(4);
+    CHECK(rig.engine.feed().trackerLive == 4);
+    CHECK(settings.get("tracker.livePattern", 0) == 4.0f);
+    CHECK(settings.get("tracker.pattern", 0) == 4.0f); // the TRACKER shows it
+
+    // Playing: the next one waits for the pass end (pattern 05: 64 rows at LPB 4 = 16 beats).
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    rig.run(8);
+    REQUIRE(router.command({"trk.queue", 7, 0, 0}));
+    rig.run(8);
+    CHECK(rig.engine.feed().trackerLive == 4);
+    CHECK(rig.engine.feed().trackerQueued == 7);
+    router.frame(32); // an ordinary sync does not re-send (or jump to) what is queued
+    rig.run(8);
+    CHECK(rig.engine.feed().trackerQueued == 7);
+    // Back to the song: queued too.
+    REQUIRE(router.command({"trk.queue", -1, 0, 0}));
+    rig.run(4);
+    CHECK(rig.engine.feed().trackerQueued == -1);
+}

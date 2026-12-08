@@ -83,6 +83,7 @@ struct TrackerPart
     // replacements only, not edits (using it left the engine with the song as it was at start: PLAY was silent).
     model::TrackerSong songSent {};
     bool songInstalled = false;
+    int liveSent = -1; // P3c: the live pattern of the song sent last
     void syncSong()
     {
         if (sh.ctx.engine == nullptr)
@@ -95,21 +96,58 @@ struct TrackerPart
                 songInstalled = false;
             return;
         }
-        const int edited = editedPattern();
-        model::TrackerSong song = sh.project().song;
-        if (song.order.empty()) // no order list yet: the pattern being edited loops
-        {
-            if (static_cast<int>(song.patterns.size()) <= edited)
-                song.patterns.resize(static_cast<std::size_t>(edited + 1));
-            song.order = {edited};
-        }
-        if (songInstalled && song == songSent)
+        const int live = livePattern();
+        model::TrackerSong song = songToPlay(live);
+        if (songInstalled && song == songSent && live == liveSent)
             return;
-        if (bridge.install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(song)))
+        auto img = engine::seq::buildSong(song);
+        img->livePattern = static_cast<std::int16_t>(live);
+        if (bridge.install(engine::bridge::InstallKind::Song, 0, 0, std::move(img)))
         {
             songInstalled = true;
             songSent = std::move(song);
+            liveSent = live;
         }
+    }
+    // P3c (JAM): the pattern looping live (−1 = the song: the order list, or the edited pattern without one).
+    int livePattern() const
+    {
+        const int v = sh.ctx.settings != nullptr ? static_cast<int>(sh.ctx.settings->get("tracker.livePattern", 0)) : -1;
+        return v >= 0 && v < model::trk::kMaxPatterns ? v : -1;
+    }
+    model::TrackerSong songToPlay(int live) const
+    {
+        model::TrackerSong song = sh.project().song;
+        const int loop = live >= 0 ? live : song.order.empty() ? editedPattern() : -1;
+        if (loop >= 0) // a live pattern, or no order list yet: that pattern loops
+        {
+            if (static_cast<int>(song.patterns.size()) <= loop)
+                song.patterns.resize(static_cast<std::size_t>(loop + 1));
+            song.order = {loop};
+        }
+        return song;
+    }
+    // trk.queue: `pattern` (−1 = back to the song) starts where the playing pass ends (stopped: at once).
+    bool queue(int pattern)
+    {
+        if (sh.ctx.engine == nullptr || ! songMode() || pattern >= model::trk::kMaxPatterns)
+            return false;
+        const int live = std::max(-1, pattern);
+        auto song = songToPlay(live);
+        auto img = engine::seq::buildSong(song);
+        img->livePattern = static_cast<std::int16_t>(live);
+        if (! sh.ctx.engine->bridge().install(engine::bridge::InstallKind::SongNext, 0, 0, std::move(img)))
+            return false;
+        songInstalled = true;
+        songSent = std::move(song); // what plays from the boundary: no immediate re-send of it
+        liveSent = live;
+        if (sh.ctx.settings != nullptr)
+        {
+            sh.ctx.settings->set("tracker.livePattern", 0, static_cast<float>(live));
+            if (live >= 0) // the TRACKER shows the pattern that plays
+                sh.ctx.settings->set("tracker.pattern", 0, static_cast<float>(live));
+        }
+        return true;
     }
     int focusInstrument = -1, focusPhrase = -1; // trk.phraseFocus
 
@@ -304,6 +342,10 @@ struct TrackerPart
         const model::TrkPattern* pat = pi < static_cast<int>(p.song.patterns.size()) ? &p.song.patterns[static_cast<std::size_t>(pi)] : nullptr;
         view.songMode = true;
         view.songPattern = pi;
+        view.patternUsed = 0; // P3c (JAM): the patterns that hold notes (the STEP lamps)
+        for (std::size_t k = 0; k < p.song.patterns.size() && k < 64; ++k)
+            if (! p.song.patterns[k].cells.empty())
+                view.patternUsed |= std::uint64_t {1} << k;
         view.patternLength = pat != nullptr ? std::clamp(pat->rows, 1, gui::screens::TrackerView::kMaxRows) : 64;
         for (int t = 0; t < core::kTracks; ++t)
         {
@@ -333,10 +375,14 @@ struct TrackerPart
         if (sh.ctx.engine != nullptr)
         {
             const auto feed = sh.ctx.engine->feed();
+            view.livePlaying = feed.trackerLive; // P3c (JAM)
+            view.liveQueued = feed.trackerQueued;
             if (feed.playing && feed.trackerRow >= 0)
             {
                 int start = 0, row = feed.trackerRow;
-                if (p.song.order.empty())
+                if (feed.trackerLive >= 0) // a live loop: the playhead on the pattern that loops
+                    view.playStep = pi == feed.trackerLive ? row % view.patternLength + 1 : 0;
+                else if (p.song.order.empty())
                     view.playStep = row % view.patternLength + 1;
                 else
                     for (const int idx : p.song.order)
@@ -589,6 +635,8 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));
     });
+    // trk.queue (P3c JAM): a = pattern (−1 = back to the song) — starts where the playing pass ends.
+    r.addCommand("trk.queue", [part](const gui::UiCommand& c) { return part->queue(c.a); });
     // trk.kitAssign (P3 JAM): a = pad 0–15, b = instrument 0–127 (−1 = the default, slot n).
     r.addCommand("trk.kitAssign", [part](const gui::UiCommand& c) {
         return domain::trackerSetKit(part->sh.bus(), c.a, c.b);

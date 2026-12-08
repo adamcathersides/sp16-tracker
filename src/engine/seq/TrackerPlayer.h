@@ -54,6 +54,7 @@ struct SongImage
     std::vector<notes::LockSet> lockSets;
     std::vector<std::array<float, model::kLockSlotCount>> lockValues; // lockSets[i].values → lockValues[i]
     std::vector<std::int32_t> orderStart; // song row where each order entry starts (for the screen's position)
+    std::int16_t livePattern = -1; // fork, P3c: the pattern this image loops (JAM's queue), −1 = the song (order list)
 
     // Message thread: one lock set per event with an instrument (pointers fixed once the vectors are final).
     void finish()
@@ -98,6 +99,19 @@ public:
     // The song to play (null = nothing); a new image keeps the position (row) of the old one.
     void install(const SongImage* image) noexcept { image_ = image; }
     const SongImage* image() const noexcept { return image_; }
+    // Fork, P3c (JAM): `next` starts where the current image's pass ends (row 0 there); swaps() counts the starts so
+    // the owner can retire the old image. Null = nothing queued.
+    void queue(const SongImage* next) noexcept { next_ = next; }
+    const SongImage* queued() const noexcept { return next_; }
+    void swapNow() noexcept // stopped: the queued image is the song from now (row 0 at the next start)
+    {
+        if (next_ == nullptr)
+            return;
+        image_ = next_;
+        next_ = nullptr;
+        ++swaps_;
+    }
+    std::uint32_t swaps() const noexcept { return swaps_; }
     // Where song row 0 is (PPQ): the transport's start.
     void start(double startPpq) noexcept
     {
@@ -120,6 +134,38 @@ public:
 
     template <class Sink>
     void collect(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
+    {
+        // Fork, P3c: a queued image takes over where the current pass ends (inside this block: split there).
+        if (next_ != nullptr)
+        {
+            const SongImage* img = image_;
+            if (img == nullptr || img->totalRows <= 0 || img->lpb <= 0)
+            {
+                image_ = next_, next_ = nullptr, startPpq_ = p0, ++swaps_;
+            }
+            else
+            {
+                const double loopQ = static_cast<double>(img->totalRows) / static_cast<double>(img->lpb);
+                const double passes = std::ceil((p0 - startPpq_) / loopQ - 1e-9);
+                const double boundary = startPpq_ + std::max(0.0, passes) * loopQ;
+                if (boundary < p1)
+                {
+                    collectRange(p0, boundary, p0, ppqPerFrame, sink);
+                    image_ = next_, next_ = nullptr, startPpq_ = boundary, ++swaps_;
+                    collectRange(boundary, p1, p0, ppqPerFrame, sink);
+                    phrases_.process(p0, p1, ppqPerFrame, sink);
+                    return;
+                }
+            }
+        }
+        collectRange(p0, p1, p0, ppqPerFrame, sink);
+        phrases_.process(p0, p1, ppqPerFrame, sink);
+    }
+
+private:
+    // The events of [p0, p1) of the current image (frames counted from the block start b0).
+    template <class Sink>
+    void collectRange(double p0, double p1, double b0, double ppqPerFrame, Sink& sink) noexcept
     {
         const SongImage* img = image_;
         if (img != nullptr && img->totalRows > 0 && img->lpb > 0 && p1 > p0)
@@ -144,12 +190,12 @@ public:
                     const double at = base + (static_cast<double>(e.row) + e.delay / 24.0) * rowQ;
                     if (at < p0 || at >= p1)
                         continue;
-                    emit(*img, e, at, frameAt(at, p0, ppqPerFrame), sink);
+                    emit(*img, e, at, frameAt(at, b0, ppqPerFrame), sink);
                 }
             }
         }
-        phrases_.process(p0, p1, ppqPerFrame, sink);
     }
+
 
 private:
     template <class Sink>
@@ -185,6 +231,8 @@ private:
     }
 
     const SongImage* image_ = nullptr;
+    const SongImage* next_ = nullptr; // fork, P3c: queued
+    std::uint32_t swaps_ = 0;
     double startPpq_ = 0.0;
     const PhraseImage* const* phraseTable_ = nullptr;
     int phraseSize_ = 0;

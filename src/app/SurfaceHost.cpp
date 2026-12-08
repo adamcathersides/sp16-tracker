@@ -64,7 +64,8 @@ public:
         if (shell_.current().id != "track.tracker" && shell_.current().id != "track.jam")
             return {};
         const auto& s = shell_.state();
-        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins};
+        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins,
+                shell_.current().id == "track.jam" ? s.screenStepQueued : -1};
     }
     int poolKey() const override
     {

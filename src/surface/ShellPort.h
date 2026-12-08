@@ -62,6 +62,7 @@ public:
         int selected = -1;    // 0–63, −1 = none
         std::uint64_t loaded = 0; // bit n = slot n holds an instrument
         std::uint64_t plugins = 0; // bit n = slot n is a PLUGIN instrument (blue)
+        int queued = -1;           // fork, P3c: JAM's queued pattern (blinks), −1 = none
     };
     virtual ScreenSlots screenSlots() const { return {}; }
     // Fork, P2 POOL: the SCENE key opens / closes the POOL panel in tracker mode: −1 = not tracker mode (SCENE is

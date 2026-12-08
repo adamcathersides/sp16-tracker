@@ -104,6 +104,17 @@ public:
         tracker_.install(song);
     }
     bool trackerMode() const noexcept { return tracker_.image() != nullptr; }
+    // Fork, P3c: a song image that starts where the playing one's pass ends (stopped: at once). songSwaps() counts the
+    // queued images that started (the bridge retires the one before).
+    void queueSong(const SongImage* next) noexcept
+    {
+        tracker_.queue(next);
+        if (! playing_ || tracker_.image() == nullptr)
+            tracker_.swapNow();
+    }
+    std::uint32_t songSwaps() const noexcept { return tracker_.swaps(); }
+    const SongImage* song() const noexcept { return tracker_.image(); }
+    const SongImage* queuedSong() const noexcept { return tracker_.queued(); }
     int trackerRow() const noexcept { return trackerRow_; } // the playing song row, −1 = none
 
     void install(int scene, int pattern, const PatternData* p) noexcept

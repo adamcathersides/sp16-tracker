@@ -712,7 +712,8 @@ TEST_CASE("snapshot.tracker: the POOL panel (P2) — the INSTRUMENT chip opens i
     CHECK(fx.shell->state().browseInstrument == 6);
 }
 
-TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pad + STEP assigns; KEYS / SLICES (P3)",
+TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pad + STEP assigns; STEP queues patterns; "
+          "KEYS / SLICES (P3)",
           "[snapshot][tracker][jam]")
 {
     snapshot::ShellFixture fx;
@@ -731,7 +732,7 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     CHECK(has(t, "02  Snare"));
     CHECK(has(t, "21  Amen Break"));
     CHECK(has(t, "04  EMPTY"));
-    CHECK(fx.shell->state().screenStepSelected == 0); // the STEP lamps show the slots
+    CHECK(fx.shell->state().screenStepSelected == -1); // the STEP lamps show patterns: none loops live (the SONG)
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/jam.ppm");
 
     // Hold pad 5 + STEP 2: pad 5 plays slot 02; the footer says what holding does.
@@ -742,12 +743,24 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     CHECK(sentStartsWith(fx, "trk.kitAssign 4 1"));
     pad.kind = hal::ControlEvent::Kind::Release;
     fx.shell->dispatch(pad, fx.now);
-    // STEP alone selects the instrument; BAR 2 = slots 17–32.
+    // STEP alone queues a pattern of the BAR bank (P3c); the playing one's STEP again: back to the song.
     fx.sent.clear();
     press(fx, sp16::Control::Bar2);
-    press(fx, sp16::step(5)); // slot 21
+    press(fx, sp16::step(5)); // pattern 21
+    CHECK(sentStartsWith(fx, "trk.queue 20 "));
     CHECK_FALSE(sentStartsWith(fx, "trk.kitAssign"));
-    CHECK(fx.values.get("tracker.currentInstrument", 0) == 20.0f);
+    v.livePlaying = 20; // as the engine reports once it plays
+    v.liveQueued = -2;
+    fx.settle();
+    CHECK(fx.shell->state().screenStepSelected == 20); // its STEP lamp lit
+    v.liveQueued = 22;
+    t = texts(fx.settle());
+    CHECK(fx.shell->state().screenStepQueued == 22); // the queued one blinks
+    CHECK(has(t, "PATTERN 21  \xE2\x86\x92  23 next  \xC2\xB7  STEP = queue pattern 17-32 (again: SONG)  \xC2\xB7  hold a pad + STEP = its sound"));
+    fx.sent.clear();
+    press(fx, sp16::step(5)); // the playing one again
+    CHECK(sentStartsWith(fx, "trk.queue -1 "));
+    fx.values.set("tracker.currentInstrument", 0, 20.0f); // chosen on TRACKER / POOL
     // KEYS / SLICES (the SCALE / SLICE pad modes): the selected instrument.
     fx.shell->state().padMode = 4;
     t = texts(fx.settle());
