@@ -170,3 +170,15 @@
   instrument FX chains (≤ 2 per instrument, DSP cap) automatable from pattern fx columns (Renoise device commands);
   keep freesp16's sample manipulation + slicing (retargeted to instruments) and the XY FX pad.
 - Next: P1 one pool.
+- 6ff94a71 P1a/P1b: TrackerInstrument = freesp16's Playback / AmpEnvelope / SliceSettings + sliceNotes (tags 20–23;
+  the M2 fields 5–17 and sample 2 retired; no migration). Engine: a pool note's track takes the instrument's whole
+  sound — playback with step locks on top (stretch included), its slice table (moved / added points; SLICED notes:
+  C-4 + n = slice n + 1), its amp envelope on the track's lane (curves, sync, retrigger, bypass; the track's own back
+  for an own-sound note); edits reach a sounding note (SampleInstrument::poolChanged). SampleHost sends the slice table
+  built for the loaded sample. Tracker mode: PLAYBACK / AMP ENVELOPE knobs (ModelParamSource → domain::instrumentParam)
+  and SET SLICE + waveform (Shared::soundInstrument, slice::Target::ofInstrument) edit the SELECTED INSTRUMENT
+  (tracker.currentInstrument); INSTRUMENT rail LOAD · PHRASE · PLAYBACK · AMP ENV · KNOBS. The M2 knob pages still
+  work (they write the freesp16 fields). Tests: engine 422 (new: moved slice points, live edit, envelope swap),
+  domain 103, app 156, services 143, snapshot 145 (2 expected); lints ok. Desktop 01:01.
+  Gaps: SAMPLING / HOME BROWSE still load onto tracks (P1c / P1d); the PLAYBACK / SET SLICE header still shows the
+  track box, not the instrument; GRID SNAP is per track; not heard.

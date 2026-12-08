@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08, one-pool re-plan (DESIGN-v2 §2a, P1–P6) after `eb8a67b4` (PLAY fix, confirmed by Developer).
+Last updated: 2026-12-08 01:0x, after `6ff94a71` (P1a/P1b one pool: instruments are freesp16 sounds); desktop 01:01.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08, one-pool re-plan (DESIGN-v2 §2a, P1–P6) after `eb8a
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `6ff94a71` (P1a/P1b one pool; before it `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -38,7 +38,8 @@ Last updated: 2026-12-08, one-pool re-plan (DESIGN-v2 §2a, P1–P6) after `eb8a
 ## How to work
 - Small tested commits on `tracker-first`, push each to `origin`; check in with Developer often.
 - Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
-- Builds: sanitizer builds `-j2` max (~3.8 GB RAM); run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
+- Builds: sanitizer builds `-j2` max (~3.8 GB RAM); build + test helper used tonight: write a script that builds the
+  app + test targets then runs each suite to its own log; run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
 - Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
 - Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases.
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
@@ -59,9 +60,12 @@ channels; the old groovebox sequencer goes; JAM page (KIT + KEYS pads; STEP keys
 chains (≤ 2) automatable from fx columns; keep freesp16 sample manipulation / slicing and the XY FX pad. PLAY confirmed
 working. Plan in DESIGN-v2 §7 "Re-planned": P1 one pool → P2 POOL panel → P3 JAM → P4 remove old sequencer →
 P5 instrument FX → P6 effect commands.
-1. P1: TrackerInstrument holds freesp16 Playback / AmpEnvelope / SliceSettings (replace the M2 fields; no migration);
-   retarget PLAYBACK / SET SLICE / AMP ENV / SAMPLING from (scene, track) to the selected instrument; BROWSE / SAMPLING
-   load into the selected slot; drop "the track's own sound" (empty INS before any instrument → slot 01) and FROM TRACK.
-   Small commits; show Developer the retargeted pages early.
+1. P1a/P1b DONE (6ff94a71): instruments hold freesp16's sound; PLAYBACK / AMP ENV / SET SLICE edit the selected
+   instrument in tracker mode. Ask Developer to try them (desktop 01:01; SP-16 build after it).
+2. P1c (next): BROWSE everywhere loads into the selected slot (FOLDER → slots from the selected one, LOAD TO SLICES →
+   SLICED notes on, the file's loop point kept); drop "the track's own sound" (empty INS before any instrument → slot
+   01, pads always an instrument, no "INS --") and FROM TRACK (SHIFT + STEP 14 capture).
+3. P1d: SAMPLING takes into the selected slot (the take-protection logic in app/views/track/Sampling.cpp is keyed by
+   scene × track — needs care). Then P2 POOL panel.
 - Open (ask Developer when reached): JAM replaces HOME on the HOME key (assumed yes); LFO stays a track modulator (assumed).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; see STATUS M3b–d gaps.
