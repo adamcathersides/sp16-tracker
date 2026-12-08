@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 08:1x, after `19eef546` (P3b JAM page); desktop 08:13.
+Last updated: 2026-12-08 08:1x, after `19eef546` (P3b JAM page); desktop 08:13, SP-16 08:1x.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md

@@ -229,6 +229,6 @@
   MUTED; header KIT / KEYS / SLICES / MUTE from the pad mode (UiState::padMode); hold a pad + STEP = kit assign
   (trk.kitAssign → trk::setKit, one undo step); STEP alone selects the instrument; BAR = slot page; STEP / BAR lamps
   as on TRACKER. Tests: domain 105, snapshot 147 (2 expected), surface 35, app 158, engine 425, services 143; lints
-  ok. Frame shots/jam.png. Desktop 08:13.
+  ok. Frame shots/jam.png. Desktop 08:13, SP-16 08:1x (glibc/ABI ok).
   Gaps: KEYS tiles show "+n" (semitones from the pad), not note names of the scale; no knobs on JAM yet; pattern
   queueing on STEP is P3c.
