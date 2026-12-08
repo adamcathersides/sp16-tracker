@@ -64,11 +64,11 @@ Order (agreed with Developer):
 1. DONE d0737bb1: the tracker is HOME.
 2. INSTRUMENT MENU DONE (2084eea2, 4303d359 live sampling into the slot). Also done: OFF / CUT entry (MUTE key, NOTE
    knob), Developer's request.
-3. DONE: instrument FX1 / FX2 (8b5375db), instrument LFO (d3dedd36). Developer to check CPU / memory on the SP-16.
+3. DONE: instrument FX1 / FX2 (8b5375db), instrument LFO (d3dedd36). Developer 2026-12-08: DSP load ok so far on the SP-16.
 4. DONE (3ba69152): CHANNEL menu from the MIXER (a track's own FX1 / FX2).
 5. DONE (67a300ca): P3c — JAM's STEP keys queue patterns (pass-end switch), the playing one again = SONG.
 6. P4 (Developer chose it): remove the old step sequencer. P4a DONE (2a500c5b). P4b screens DONE (d237255e). Next: P4b views —
    see STATUS "Next (P4b views)"; then P4c engine, P4d domain / model. Commit each step
-   only with every suite green. Still ask Developer how the unit handles the instrument FX (CPU / memory).
+   only with every suite green.
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; KEYS tiles show +n not note names; see STATUS.
 

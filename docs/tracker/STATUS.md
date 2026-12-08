@@ -312,3 +312,4 @@
   FrameArea's registerArranger / registerSceneManager + FrameState rows) and their app tests (test_ui_router,
   test_frame_area, test_frame_engine cases); RENDER's ARRANGEMENT mode (reads the arranger view) → off; surface SCENE /
   PATTERN key modes + chords. Then P4c engine, P4d domain / model (PROJECT's EXPORT / IMPORT SCENE too).
+- 2026-12-08 ~15:00, Developer: DSP load on the SP-16 "seems ok so far" with instrument FX (first look, not a stress test).
