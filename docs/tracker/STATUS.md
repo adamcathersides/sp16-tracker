@@ -290,3 +290,14 @@
   loop into the order list is not there yet.
   ALL of Developer's §2b list is done. Next candidates (ask Developer): P4 remove the old step sequencer (clean-up); plug-in
   instruments' FX lanes; plug-in FX on instruments; queue quantise setting; PHRASE pads; KEYS note names.
+- Developer chose P4 (remove the old step sequencer), 2026-12-08 afternoon.
+- 2a500c5b P4a: the tracker is the only mode (tracker.mode / trk.mode / SHIFT + STEP 12 gone; checks unconditional;
+  the TRACKER's view and edits song-only). BROWSE DELETE counts instruments; a pool live take blocks OPEN / NEW.
+  Step-mode tests removed; surface-host rig on JAM, popup-stack harness on the MIXER; 46 v1 goldens re-recorded
+  (chrome-only differences). Tests: engine 430, domain 105, app 150, services 143, snapshot 147 (2 expected),
+  surface 36; lints ok. Desktop 14:17.
+  Next (P4b): remove the step-sequencer screens + their app views / tests: HOME, SEQUENCE, SCENE MANAGER, ARRANGER
+  (the context bar's 4th button → JAM), MOTION, the old TRACK MENU registration, TRACK SETTING (unreachable now),
+  the MIDI-track pages (NOTE / CC1 / CC2 / SET SCALE MIDI, track-type popups); the surface's step entry / SCENE &
+  PATTERN key modes / their chords. Then P4c engine (Sequencer step playback, ScenePatternSwitcher, Arranger,
+  ChainPlayer, MotionPlayer, step FX locks), P4d domain / model (StepEdits, SceneOps, Arrangement, patterns).
