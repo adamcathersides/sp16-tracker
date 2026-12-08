@@ -187,5 +187,12 @@
   is always current (01 by default; no "INS --"); a song track that never names an instrument plays 01. SHIFT +
   STEP 14 / trk.instFromTrack (FROM TRACK) removed. Tests: app 157, engine 422, domain 103, services 143, snapshot
   145 (2 expected); lints ok. Desktop 01:19.
-  Gaps: SAMPLING still records onto tracks (P1d next); LIVE SAMPLING loops on its track (needs its own design);
-  HOME's pads (Performer) still play the track's sound (P3 JAM); step mode keeps track sounds until P4.
+  SP-16 01:20.
+- 4ab2541a P1d: in tracker mode a SAMPLING take lands in the selected slot (domain::trackerAssignSample, freesp16's
+  load rules, the instrument's other settings kept); DISCARD restores the slot (Take::before,
+  trackerRestoreInstrument); EDIT (SAVE SELECTION / NORMALIZE / FADE) works on the instrument's sample. Tests: app 158
+  (new take-into-slot case), engine 422, domain 103, services 143, snapshot 145 (2 expected); lints ok. Desktop 01:34.
+  P1 DONE apart from these gaps: LIVE SAMPLING still loops on its track (its own design, with JAM); a pool take is
+  not protected by the bus guard (an undo during recording could change the slot); the selected slot when the take
+  FINISHES is where it lands; HOME's pads (Performer) play the track's sound (P3 JAM); step mode keeps track sounds
+  until P4; PLAYBACK / SET SLICE headers show the track box. None heard yet.
