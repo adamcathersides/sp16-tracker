@@ -153,7 +153,7 @@ TEST_CASE("app tracker: an instrument takes a track's sample; notes carry INSTR;
     CHECK_FALSE(a.cmd("trk.instFromTrack", 0, 5)); // track 6 plays no sample
     REQUIRE(a.cmd("trk.instFromTrack", 4, 2));
     REQUIRE(a.bus.project().instruments.size() == 5);
-    CHECK(a.bus.project().instruments[4].sample == "sha256:k1");
+    CHECK(a.bus.project().instruments[4].sample() == "sha256:k1");
     const auto& v = a.view();
     CHECK(v.instrumentCount == 5);
     CHECK(std::string(v.instrumentNames[4].data()) == "Kick");

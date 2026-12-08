@@ -53,12 +53,16 @@ public:
     // (SLC-004; the loop runs inside the slice); a slice the grid lacks is silent.
     void setSliceMap(const voice::SliceMap* map) noexcept { sliceMap_ = map; }
     // Fork (tracker): the engine's instrument pool. An On whose INSTRUMENT lock names a pool entry with a buffer plays
-    // that buffer with the entry's settings (region, loop, reverse, pitch offset, gain; tracker-first M2) and the
-    // track's envelope and FX; without one, the track's own sample. `settings` may be null (whole, unlooped).
+    // that buffer with the entry's whole sound (P1 one pool: its playback settings with the note's locks on top, its
+    // slice table, its amp envelope on this track's lane) and the track's FX; without one, the track's own sample.
+    // `settings` is parallel to `pool` (non-null with it).
     void setPool(const voice::SampleBuffer* const* pool, const voice::PoolSettings* settings, int size) noexcept
     {
         pool_ = pool, poolSettings_ = settings, poolSize_ = size;
     }
+    // The settings of pool entry `index` changed: a note of it that sounds follows them (region, pitch, envelope).
+    void poolChanged(int index) noexcept;
+    int poolNote() const noexcept { return voice_.mainActive() ? poolNote_ : -1; } // the sounding note's instrument
     int playingSlice() const noexcept { return voice_.mainActive() ? noteSlice_ : -1; } // −1 = whole region / idle
     void push(const notes::NoteEvent&) noexcept override;
     void allNotesOff(int frame) noexcept override;
@@ -89,20 +93,27 @@ private:
         voice::PlaybackParams params;
         std::int8_t slice; // −1 = the track's region
         const voice::SampleBuffer* sample; // fork: the step's pool instrument, null = the track's sample
+        std::int16_t pool;                 // fork: its index, −1 = the track's sample
     };
 
     int resolveSlice(const notes::NoteEvent& e, std::uint64_t mask, const float* values,
                      const std::uint8_t* change) noexcept;
     voice::PlaybackParams withNoteSlice(voice::PlaybackParams p) const noexcept; // the sounding slice's region
-    bool applySlice(voice::PlaybackParams& p, int slice) const noexcept;
+    bool applySlice(voice::PlaybackParams& p, int slice, const voice::SliceMap* map, std::int64_t frames) const noexcept;
+    // The base settings / slice table / sample length the sounding note plays from (its instrument's, else the track's).
+    const voice::PlaybackParams& noteBase() const noexcept;
+    const voice::SliceMap* noteMap() const noexcept;
+    std::int64_t noteFrames() const noexcept;
+    void usePoolEnvelope(const voice::PoolSettings* ps) noexcept; // null = back to the track's envelope
 
     const voice::SampleBuffer* const* pool_ = nullptr; // fork: the engine's instrument pool
-    const voice::PoolSettings* poolSettings_ = nullptr; // fork (tracker-first M2): parallel to pool_
-    // M2.2: a pool note's envelope locks (its own + the instrument's level / envelope); the bank copies them at trigger.
-    const notes::LockSet* instrumentEnvelope(const voice::PoolSettings&, const notes::LockSet* in) noexcept;
-    notes::LockSet envLocks_ {};
-    std::array<float, model::kLockSlotCount> envValues_ {};
+    const voice::PoolSettings* poolSettings_ = nullptr; // fork: parallel to pool_
     int poolSize_ = 0;
+    int poolNote_ = -1; // the pool instrument of the note the voice plays (from its start), −1 = the track's sample
+    // The lane plays an instrument's envelope; trackEnv_ = the track's, put back for a note of the track's own sound.
+    // (The track's own sound goes in P4; until then a track envelope edit made meanwhile is overwritten by this copy.)
+    bool laneHasPoolEnv_ = false;
+    mod::AmpEnvParams trackEnv_ {};
     mod::AmpEnvelopeBank* bank_ = nullptr;
     int lane_ = 0;
     voice::TrackVoice voice_;

@@ -1,6 +1,7 @@
 // domain/TrackerEdits (fork: freesp16-tracker): a tracker NOTE is a trigger plus the track's note lock (PITCH around
 // C-4 on sample tracks, NOTE on MIDI / AS-1 / Plugin tracks); VEL is the cell's velocity; CLEAR empties the row (cell
 // and locks). Each edit is one undo step and undoes to the exact pattern.
+#include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
 
 #include "edit/CommandBus.h"
@@ -226,9 +227,9 @@ TEST_CASE("tracker: an instrument slot takes a pool sample, grows the list, trim
     edit::CommandBus bus;
     REQUIRE(domain::trackerSetInstrument(bus, 3, "sha256:aa", "Kick"));
     REQUIRE(bus.project().instruments.size() == 4);
-    CHECK(bus.project().instruments[3].sample == "sha256:aa");
+    CHECK(bus.project().instruments[3].sample() == "sha256:aa");
     CHECK(bus.project().instruments[3].name == "Kick");
-    CHECK(bus.project().instruments[0].sample.empty());
+    CHECK(bus.project().instruments[0].sample().empty());
     CHECK_FALSE(domain::trackerSetInstrument(bus, 3, "sha256:aa", "Kick")); // no change
     CHECK_FALSE(domain::trackerSetInstrument(bus, 128, "sha256:bb"));     // out of range
     CHECK_FALSE(domain::trackerSetInstrument(bus, 9, ""));                // clearing past the end
@@ -245,15 +246,15 @@ TEST_CASE("tracker: LOAD INSTRUMENT adds the file to the pool and makes the slot
     edit::CommandBus bus;
     REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:old", "Old"));
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, domain::InstrumentField::Transpose, 7, 0));
-    REQUIRE(bus.project().instruments[2].transpose == 7);
+    REQUIRE(bus.project().instruments[2].playback.pitchCents == 700);
     model::SampleRef ref {"sha256:kick", "$Lib/Kick.wav", "Kick"};
     REQUIRE(domain::trackerLoadInstrument(bus, 2, ref));
     const auto& p = bus.project();
     REQUIRE(p.sample("sha256:kick") != nullptr);
     CHECK(p.sample("sha256:kick")->path == "$Lib/Kick.wav");
-    CHECK(p.instruments[2].sample == "sha256:kick");
+    CHECK(p.instruments[2].sample() == "sha256:kick");
     CHECK(p.instruments[2].name == "Kick");
-    CHECK(p.instruments[2].transpose == 0); // a fresh instrument
+    CHECK(p.instruments[2].playback.pitchCents == 0); // a fresh instrument
     CHECK_FALSE(domain::trackerLoadInstrument(bus, 2, ref)); // the same: no change
     REQUIRE(domain::trackerLoadInstrument(bus, 40, ref));     // the pool keeps one entry
     CHECK(std::count_if(bus.project().samples.begin(), bus.project().samples.end(),
@@ -262,8 +263,8 @@ TEST_CASE("tracker: LOAD INSTRUMENT adds the file to the pool and makes the slot
     CHECK_FALSE(domain::trackerLoadInstrument(bus, 128, ref));
     REQUIRE(bus.undo());
     REQUIRE(bus.undo()); // one step: the slot and the pool entry together
-    CHECK(bus.project().instruments[2].sample == "sha256:old");
-    CHECK(bus.project().instruments[2].transpose == 7);
+    CHECK(bus.project().instruments[2].sample() == "sha256:old");
+    CHECK(bus.project().instruments[2].playback.pitchCents == 700);
     CHECK(bus.project().sample("sha256:kick") == nullptr);
 }
 
@@ -274,7 +275,7 @@ TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state r
     const auto& in = bus.project().instruments[4];
     CHECK(in.isPlugin());
     CHECK(in.used());
-    CHECK(in.sample.empty());
+    CHECK(in.sample().empty());
     CHECK(in.plugin.name == "Synth");
     CHECK(in.outputTrack == 9);
     CHECK_FALSE(domain::trackerLoadPluginInstrument(bus, 4, "", "x", 0));
@@ -342,14 +343,17 @@ TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain]
     CHECK(inst().phrase == 0);
 }
 
-TEST_CASE("tracker: an instrument's playback settings (M2) — START keeps END, END / LOOP inside, clamps, undo", "[domain][tracker]")
+TEST_CASE("tracker: an instrument's playback settings — the knobs write freesp16's Playback / AmpEnvelope / slices (P1)",
+          "[domain][tracker]")
 {
     using F = domain::InstrumentField;
     constexpr std::int64_t kFrames = 10000;
     edit::CommandBus bus;
     CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::Start, 100, kFrames)); // an empty slot
     REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:aa", "Pad"));
-    const auto& in = [&]() -> const model::TrackerInstrument& { return bus.project().instruments[2]; };
+    const auto& in = [&]() -> const model::Playback& { return bus.project().instruments[2].playback; };
+    const auto& env = [&]() -> const model::AmpEnvelope& { return bus.project().instruments[2].ampEnv; };
+    const auto& inst = [&]() -> const model::TrackerInstrument& { return bus.project().instruments[2]; };
 
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Start, 1000, kFrames));
     CHECK(in().start == 1000);
@@ -369,31 +373,35 @@ TEST_CASE("tracker: an instrument's playback settings (M2) — START keeps END, 
     CHECK(in().loopStart == kFrames - 1);
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Loop, 1));
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Reverse, 1));
-    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Transpose, -60));
-    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Fine, 250));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Transpose, -60)); // clamped to −24 st (PLY-020)
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Fine, 250));      // −99 … +99 cents
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Volume, 64));
     CHECK(in().loop);
     CHECK(in().reverse);
-    CHECK(in().transpose == -48);
-    CHECK(in().fine == 100);
-    CHECK(in().volume == 64);
+    CHECK(in().pitchCents == -2400 + 99);
+    CHECK(env().volume == 64);
     CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::Volume, 64)); // no change
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Envelope, 0));    // envelope off = bypass
+    CHECK(env().bypass);
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Envelope, 1));
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Attack, 300));
-    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Hold, 100));
-    CHECK(in().hold == 100);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Hold, 64));
+    CHECK(env().hold == 0.5);
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Hold, 300)); // clamped to INFINITY
-    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Release, 50));
-    CHECK(in().envelope);
-    CHECK(in().attack == 127);
-    CHECK(in().hold == 128);
-    CHECK(in().release == 50);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Release, 32));
+    CHECK_FALSE(env().bypass);
+    CHECK(env().attack == 1.0);
+    CHECK(env().hold == 1.0);
+    CHECK(env().release == 0.25);
     REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Slices, 99));
-    CHECK(in().slices == 64);
-    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Slices, 1)); // below 2: off
-    CHECK(in().slices == 0);
+    CHECK(inst().sliceNotes);
+    CHECK(inst().slices.gridCount == 64);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Slices, 5)); // a grid count of the list
+    CHECK(inst().slices.gridCount == domain::slice::validCount(5));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::Slices, 1)); // below 2: SLICED notes off, the grid kept
+    CHECK_FALSE(inst().sliceNotes);
     REQUIRE(bus.undo()); // the knob edits coalesce: one step back to the bare instrument
     CHECK(in().start == 0);
-    CHECK(in().volume == 127);
+    CHECK(env().volume == 127);
     CHECK_FALSE(in().loop);
 }

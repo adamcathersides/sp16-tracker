@@ -1,6 +1,7 @@
 // domain/SliceEdits: the slice points of a grid with moved and added points (v1's encoding), the engine's table,
 // AREA clamping, the zero-crossing snap (SLC-006), and the SET SLICE edits as undoable SetValue<SliceSettings> steps.
 #include "domain/SliceEdits.h"
+#include "domain/TrackerEdits.h"
 
 #include "dsp/SampleBuffer.h"
 #include "edit/CommandBus.h"
@@ -109,4 +110,31 @@ TEST_CASE("domain: a coarse slice move lands on the nearest zero crossing within
     slices(bus, 0, 0).gridCount = 2; // points 0 and 1000
     CHECK(sl::movePoint(bus, 0, 0, 1, 990, kFrames, buf.get()));
     CHECK(sl::slicePoints(slices(bus, 0, 0), kFrames).start(1) == 1010);
+}
+
+TEST_CASE("domain: SET SLICE edits a pool instrument's slices (P1 one pool), the tracks untouched", "[domain][slice]")
+{
+    edit::CommandBus bus;
+    constexpr std::int64_t kFrames = 16000;
+    const auto at = sl::Target::ofInstrument(3);
+    CHECK_FALSE(sl::setCount(bus, at, 4)); // an empty slot: nothing to edit
+    REQUIRE(domain::trackerSetInstrument(bus, 3, "sha256:aa", "Loop"));
+    REQUIRE(sl::setCount(bus, at, 4));
+    const auto& in = [&]() -> const model::TrackerInstrument& { return bus.project().instruments[3]; };
+    CHECK(in().slices.gridCount == 4);
+    REQUIRE(sl::movePoint(bus, at, 1, 3000, kFrames)); // grid point 1 (4000) → 3000
+    REQUIRE(sl::addPoint(bus, at, 9000, kFrames));
+    const auto pts = sl::slicePoints(in().slices, kFrames);
+    REQUIRE(pts.count == 5);
+    CHECK(pts.start(1) == 3000);
+    CHECK(pts.start(3) == 9000);
+    CHECK(&sl::settingsOf(bus.project(), at) == &in().slices);
+    CHECK(bus.project().scenes[0].tracks[0].slices == model::SliceSettings {}); // no track changed
+    REQUIRE(sl::deletePoint(bus, at, 3, kFrames));
+    CHECK(sl::slicePoints(in().slices, kFrames).count == 4);
+    REQUIRE(bus.undo()); // the delete
+    REQUIRE(bus.undo()); // the add
+    REQUIRE(bus.undo()); // the move
+    CHECK(sl::slicePoints(in().slices, kFrames).start(1) == 4000);
+    CHECK(in().sample() == "sha256:aa");
 }

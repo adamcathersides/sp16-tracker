@@ -307,10 +307,10 @@ TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and u
     samples.frame();
     REQUIRE(a.bus.project().instruments.size() == 6);
     const auto& ins = a.bus.project().instruments[5];
-    REQUIRE_FALSE(ins.sample.empty());
+    REQUIRE_FALSE(ins.sample().empty());
     CHECK(ins.name == "snare");
-    REQUIRE(a.bus.project().sample(ins.sample) != nullptr);
-    CHECK(a.bus.project().sample(ins.sample)->path == "$Lib/Samples/Drums/snare.wav");
+    REQUIRE(a.bus.project().sample(ins.sample()) != nullptr);
+    CHECK(a.bus.project().sample(ins.sample())->path == "$Lib/Samples/Drums/snare.wav");
     CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
     CHECK_FALSE(a.cmd("browse.loadInstrument", 64 * 2, rowOf("snare.wav"))); // past the pool
     CHECK_FALSE(a.cmd("browse.loadInstrument", 5, rowOf("Drums")));          // a folder

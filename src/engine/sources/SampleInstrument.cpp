@@ -45,7 +45,54 @@ void SampleInstrument::stop() noexcept
 void SampleInstrument::setPlayback(const voice::PlaybackParams& p) noexcept
 {
     base_ = p;
+    if (poolNote() >= 0)
+        return; // the sounding note plays its instrument's settings, not the track's
     const auto resolved = locks_.resolve(base_, 0, nullptr, nullptr); // held locks stay on the sounding note
+    basePitch_ = resolved.pitchCents;
+    voice_.update(withNoteSlice(resolved));
+}
+
+const voice::PlaybackParams& SampleInstrument::noteBase() const noexcept
+{
+    const int i = poolNote();
+    return i >= 0 ? poolSettings_[i].playback : base_;
+}
+
+const voice::SliceMap* SampleInstrument::noteMap() const noexcept
+{
+    const int i = poolNote();
+    return i >= 0 ? &poolSettings_[i].slices : sliceMap_;
+}
+
+std::int64_t SampleInstrument::noteFrames() const noexcept
+{
+    const int i = poolNote();
+    const voice::SampleBuffer* b = i >= 0 ? pool_[i] : voice_.sample();
+    return b != nullptr ? b->frames : 0;
+}
+
+void SampleInstrument::usePoolEnvelope(const voice::PoolSettings* ps) noexcept
+{
+    if (ps != nullptr)
+    {
+        if (! laneHasPoolEnv_)
+            trackEnv_ = bank_->params(lane_);
+        laneHasPoolEnv_ = true;
+        bank_->setLaneParams(lane_, ps->env);
+    }
+    else if (laneHasPoolEnv_)
+    {
+        laneHasPoolEnv_ = false;
+        bank_->setLaneParams(lane_, trackEnv_);
+    }
+}
+
+void SampleInstrument::poolChanged(int index) noexcept
+{
+    if (index < 0 || index != poolNote() || bank_ == nullptr)
+        return;
+    usePoolEnvelope(&poolSettings_[index]); // from its next segment (AmpEnvelopeBank)
+    const auto resolved = locks_.resolve(noteBase(), 0, nullptr, nullptr);
     basePitch_ = resolved.pitchCents;
     voice_.update(withNoteSlice(resolved));
 }
@@ -71,12 +118,13 @@ int SampleInstrument::resolveSlice(const notes::NoteEvent& e, std::uint64_t mask
     return slice;
 }
 
-bool SampleInstrument::applySlice(voice::PlaybackParams& p, int slice) const noexcept
+bool SampleInstrument::applySlice(voice::PlaybackParams& p, int slice, const voice::SliceMap* map,
+                                  std::int64_t frames) const noexcept
 {
     if (slice < 0)
         return true;
     voice::SliceRegion r;
-    if (! voice::sliceRegion(sliceMap_, voice_.sample() != nullptr ? voice_.sample()->frames : 0, slice, r))
+    if (! voice::sliceRegion(map, frames, slice, r))
         return false;
     p.region.start = r.start;
     p.region.loopStart = r.start; // the loop runs inside the slice (SLC-004), from the slice start (our choice)
@@ -87,37 +135,8 @@ bool SampleInstrument::applySlice(voice::PlaybackParams& p, int slice) const noe
 voice::PlaybackParams SampleInstrument::withNoteSlice(voice::PlaybackParams p) const noexcept
 {
     if (noteSlice_ >= 0 && voice_.mainActive())
-        applySlice(p, noteSlice_);
+        applySlice(p, noteSlice_, noteMap(), noteFrames());
     return p;
-}
-
-const notes::LockSet* SampleInstrument::instrumentEnvelope(const voice::PoolSettings& ps, const notes::LockSet* in) noexcept
-{
-    if (ps.volume >= 127 && ! ps.envelope)
-        return in;
-    // The note's own locks first (a step's lock wins), then the instrument's level and envelope where it has none.
-    envLocks_ = in != nullptr ? *in : notes::LockSet {};
-    if (in != nullptr && in->values != nullptr)
-        std::copy(in->values, in->values + model::kLockSlotCount, envValues_.begin());
-    else
-        envValues_.fill(0.0f);
-    auto set = [&](model::LockSlot slot, int value) {
-        const int s = static_cast<int>(slot);
-        if (((envLocks_.mask >> s) & 1u) != 0)
-            return;
-        envLocks_.mask |= std::uint64_t {1} << s;
-        envValues_[static_cast<std::size_t>(s)] = static_cast<float>(value);
-    };
-    if (ps.volume < 127)
-        set(model::LockSlot::Velocity, ps.volume);
-    if (ps.envelope)
-    {
-        set(model::LockSlot::Attack, ps.attack);
-        set(model::LockSlot::Hold, ps.hold);
-        set(model::LockSlot::Release, ps.release);
-    }
-    envLocks_.values = envValues_.data();
-    return &envLocks_;
 }
 
 void SampleInstrument::push(const notes::NoteEvent& e) noexcept
@@ -132,47 +151,34 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
     {
         case NoteKind::On:
         {
-            voice::PlaybackParams params = locks_.resolve(base_, mask, values, change);
-            basePitch_ = params.pitchCents;
-            // Fork (tracker): the step's pool instrument plays its buffer with the instrument's own settings
-            // (tracker-first M2: region, loop, reverse, pitch offset, gain; no slice, no stretch).
+            // Fork (tracker): the step's pool instrument plays its buffer with the instrument's whole sound (P1 one
+            // pool): its playback settings with the note's locks on top, its slice table, its envelope on this lane.
             const voice::SampleBuffer* own = nullptr;
             const voice::PoolSettings* ps = nullptr;
+            int pool = -1;
             constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
             if (pool_ != nullptr && values != nullptr && ((mask >> kInstr) & 1u) != 0)
             {
                 const int i = static_cast<int>(values[kInstr] + 0.5f);
                 own = i >= 0 && i < poolSize_ ? pool_[i] : nullptr;
-                ps = own != nullptr && poolSettings_ != nullptr ? &poolSettings_[i] : nullptr;
+                if (own != nullptr)
+                    ps = &poolSettings_[i], pool = i;
             }
-            const int slice = own != nullptr ? -1 : resolveSlice(e, mask, values, change);
+            voice::PlaybackParams params = locks_.resolve(ps != nullptr ? ps->playback : base_, mask, values, change);
+            basePitch_ = params.pitchCents;
+            int slice = resolveSlice(e, mask, values, change);
             notes::NoteEvent hit = e;
-            if (own != nullptr)
+            if (ps != nullptr && slice < 0 && ps->sliceNotes) // SLICED: the note picks the slice, untransposed
             {
-                params.region = ps != nullptr ? ps->region : voice::Region {};
-                params.stretch = voice::StretchMode::Off;
-                if (ps != nullptr && ps->slices >= 2) // M2.3: the note picks a slice, untransposed
-                {
-                    const int n = e.semitones;
-                    if (n < 0 || n >= ps->slices)
-                        return; // no such slice: silent
-                    const auto r = params.region.clamp(own->frames);
-                    const std::int64_t each = r.length / ps->slices;
-                    if (each < 1)
-                        return;
-                    params.region.start = r.start + each * n;
-                    params.region.length = n == ps->slices - 1 ? r.end() - params.region.start : each;
-                    params.region.loopStart = params.region.start;
-                    hit.semitones = 0;
-                }
-                if (ps != nullptr)
-                {
-                    params.pitchCents += ps->pitchCents;
-                    hit.locks = instrumentEnvelope(*ps, e.locks); // M2.2: its volume and envelope as envelope locks
-                }
+                slice = e.semitones;
+                if (slice < 0)
+                    return; // below C-4: no slice
+                hit.semitones = 0;
             }
-            else if (! applySlice(params, slice))
+            if (! applySlice(params, slice, ps != nullptr ? &ps->slices : sliceMap_,
+                             ps != nullptr ? own->frames : (voice_.sample() != nullptr ? voice_.sample()->frames : 0)))
                 return; // the slice does not exist on this grid: no note
+            usePoolEnvelope(ps);
             bank_->trigger(hit, hit.gate);
             if (numStarts_ == kMaxStarts)
                 --numStarts_; // the last one is replaced (TrackVoice keeps 8 events per block too)
@@ -182,6 +188,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             s.params = params;
             s.slice = static_cast<std::int8_t>(slice);
             s.sample = own;
+            s.pool = static_cast<std::int16_t>(pool);
             return;
         }
         case NoteKind::Half: // SEQ-011: the envelope restarts on the sounding voice, the sample continues
@@ -190,7 +197,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             bank_->trigger(e, e.gate);
             if (mask != 0)
             {
-                const auto resolved = locks_.resolve(base_, mask, values, change);
+                const auto resolved = locks_.resolve(noteBase(), mask, values, change);
                 basePitch_ = resolved.pitchCents;
                 voice_.update(withNoteSlice(resolved));
             }
@@ -199,7 +206,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             bank_->trigger(e, false);
             if (mask != 0)
             {
-                const auto resolved = locks_.resolve(base_, mask, values, change);
+                const auto resolved = locks_.resolve(noteBase(), mask, values, change);
                 basePitch_ = resolved.pitchCents;
                 voice_.update(withNoteSlice(resolved));
             }
@@ -278,6 +285,7 @@ bool SampleInstrument::render(float* l, float* r) noexcept
             const Start& s = starts_[static_cast<std::size_t>(i)];
             voice_.start(s.params, s.cents, s.frame, s.frame > 0 ? gain_[s.frame - 1] : before, s.sample);
             noteSlice_ = s.slice; // later knob changes keep the sounding slice's region
+            poolNote_ = s.pool;
         }
         numStarts_ = 0;
         voice_.render(l, r, tailL_, tailR_);

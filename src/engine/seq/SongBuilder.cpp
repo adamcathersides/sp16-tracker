@@ -1,6 +1,8 @@
 // Fork, tracker-first: model::TrackerSong → SongImage (TrackerPlayer.h). Message thread (allocates).
 #include "engine/seq/TrackerPlayer.h"
 
+#include "engine/scene/SceneImage.h"
+
 #include "model/Project.h"
 #include "model/TrackerSong.h"
 
@@ -60,21 +62,14 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
     return img;
 }
 
-voice::PoolSettings poolSettings(const model::TrackerInstrument& i) noexcept
+voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice::SliceMap* slices) noexcept
 {
     voice::PoolSettings s;
-    s.region.start = std::max<std::int64_t>(0, i.start);
-    s.region.loopStart = std::max<std::int64_t>(0, i.loopStart);
-    s.region.length = i.length > 0 ? i.length : model::playback::kWholeSample;
-    s.region.loop = i.loop;
-    s.region.reverse = i.reverse;
-    s.pitchCents = static_cast<float>(std::clamp(i.transpose, -48, 48) * 100 + std::clamp(i.fine, -100, 100));
-    s.volume = std::clamp(i.volume, 0, 127);
-    s.envelope = i.envelope;
-    s.attack = std::clamp(i.attack, 0, 127);
-    s.hold = std::clamp(i.hold, 0, 128);
-    s.release = std::clamp(i.release, 0, 128);
-    s.slices = i.slices >= 2 ? std::min(i.slices, 64) : 0;
+    s.playback = scene::playbackParamsOf(i.playback);
+    s.env = scene::ampEnvParamsOf(i.ampEnv);
+    if (slices != nullptr)
+        s.slices = *slices;
+    s.sliceNotes = i.sliceNotes;
     s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
     return s;
 }

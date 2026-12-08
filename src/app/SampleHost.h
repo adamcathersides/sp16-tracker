@@ -62,6 +62,7 @@ public:
 
 private:
     void installSlices(int scene, int track);
+    void sendPoolSettings(int instrument); // fork: poolWant_ with its slice table for the loaded sample, if changed
 
     std::filesystem::path library_;
     std::function<std::filesystem::path()> bundle_;
@@ -72,6 +73,10 @@ private:
     std::vector<std::string> instrumentPaths_; // fork: the path last asked for per instrument (a sync asks once)
     std::vector<model::Phrase> phrasesSent_; // fork: the phrase last installed per instrument (lines 0 = none)
     std::vector<engine::voice::PoolSettings> poolSent_; // fork, tracker-first M2: the settings last installed
+    // P1 one pool: per instrument, its settings (as the last sync saw them, no slice table) and its slice settings,
+    // so a sample that finishes loading gets the table for its length.
+    std::vector<engine::voice::PoolSettings> poolWant_;
+    std::vector<model::SliceSettings> instrumentSlices_;
     std::unique_ptr<services::library::SampleLibrary> browser_;
     std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;

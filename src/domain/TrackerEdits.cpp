@@ -2,6 +2,7 @@
 
 #include "core/Limits.h"
 #include "domain/ModelSlots.h"
+#include "domain/SliceEdits.h"
 #include "edit/Command.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
@@ -334,7 +335,7 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
         slot = {}; // cleared: nothing of the old instrument stays (its plug-in included)
     else
     {
-        slot.sample = sampleId;
+        slot.playback.sample = sampleId;
         slot.name = name;
         slot.plugin = {};
     }
@@ -354,7 +355,7 @@ bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::Sample
     if (static_cast<int>(next.size()) <= index)
         next.resize(static_cast<std::size_t>(index + 1));
     model::TrackerInstrument fresh;
-    fresh.sample = ref.id;
+    fresh.playback.sample = ref.id;
     fresh.name = ref.name;
     if (next[static_cast<std::size_t>(index)] == fresh)
         return false;
@@ -452,14 +453,20 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     auto next = bus.project().instruments;
     if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].used())
         return false;
-    auto& in = next[static_cast<std::size_t>(instrument)];
+    auto& inst = next[static_cast<std::size_t>(instrument)];
+    auto& in = inst.playback; // freesp16's settings (P1 one pool); the M2 knobs edit them until PLAYBACK takes over
+    auto& env = inst.ampEnv;
     constexpr std::int64_t kWhole = model::playback::kWholeSample;
     const std::int64_t limit = frames > 0 ? frames : kWhole; // the sample's end
-    const std::int64_t end = in.length >= kWhole || in.start + in.length > limit ? limit : in.start + in.length;
+    const std::int64_t end = in.length <= 0 || in.length >= kWhole || in.start + in.length > limit ? limit
+                                                                                                 : in.start + in.length;
     auto setEnd = [&](std::int64_t e) { // the length that ends at e (the whole sample when e is its end)
         e = std::clamp<std::int64_t>(e, in.start + 1, limit);
         in.length = e >= limit && frames > 0 ? kWhole : e - in.start;
     };
+    constexpr int kMaxCents = 2400; // PLY-020: ±24 semitones
+    const int semis = in.pitchCents / 100, cents = in.pitchCents - semis * 100;
+    auto setPitch = [&](std::int64_t c) { in.pitchCents = static_cast<int>(std::clamp<std::int64_t>(c, -kMaxCents, kMaxCents)); };
     switch (field)
     {
         case InstrumentField::Start:
@@ -473,16 +480,66 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::LoopStart: in.loopStart = std::clamp<std::int64_t>(value, in.start, std::max(in.start, end - 1)); break;
         case InstrumentField::Loop: in.loop = value != 0; break;
         case InstrumentField::Reverse: in.reverse = value != 0; break;
-        case InstrumentField::Transpose: in.transpose = static_cast<int>(std::clamp<std::int64_t>(value, -48, 48)); break;
-        case InstrumentField::Fine: in.fine = static_cast<int>(std::clamp<std::int64_t>(value, -100, 100)); break;
-        case InstrumentField::Volume: in.volume = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
-        case InstrumentField::Envelope: in.envelope = value != 0; break;
-        case InstrumentField::Attack: in.attack = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
-        case InstrumentField::Hold: in.hold = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
-        case InstrumentField::Release: in.release = static_cast<int>(std::clamp<std::int64_t>(value, 0, 128)); break;
-        case InstrumentField::Slices: in.slices = value < 2 ? 0 : static_cast<int>(std::min<std::int64_t>(value, 64)); break;
-        case InstrumentField::OutputTrack: in.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
+        case InstrumentField::Transpose: setPitch(std::clamp<std::int64_t>(value, -24, 24) * 100 + cents); break;
+        case InstrumentField::Fine: setPitch(semis * 100 + std::clamp<std::int64_t>(value, -99, 99)); break;
+        case InstrumentField::Volume: env.volume = static_cast<int>(std::clamp<std::int64_t>(value, 0, 127)); break;
+        case InstrumentField::Envelope: env.bypass = value == 0; break;
+        case InstrumentField::Attack: env.attack = static_cast<double>(std::clamp<std::int64_t>(value, 0, 127)) / 127.0; break;
+        case InstrumentField::Hold: env.hold = static_cast<double>(std::clamp<std::int64_t>(value, 0, 128)) / 128.0; break;
+        case InstrumentField::Release: env.release = static_cast<double>(std::clamp<std::int64_t>(value, 0, 128)) / 128.0; break;
+        case InstrumentField::Slices:
+            inst.sliceNotes = value >= 2;
+            if (value >= 2)
+                inst.slices.gridCount = slice::validCount(static_cast<int>(std::min<std::int64_t>(value, 64)));
+            break;
+        case InstrumentField::OutputTrack: inst.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
     }
+    return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
+bool isSoundParam(params::ParamId id) noexcept
+{
+    const auto key = params::spec(id).key;
+    return key.starts_with("playback.") || key.starts_with("env.");
+}
+
+namespace
+{
+// The instrument's sound as a track (the catalogue's accessors address Track fields).
+model::Track soundTrack(const model::TrackerInstrument& in)
+{
+    model::Track t;
+    t.playback = in.playback;
+    t.ampEnv = in.ampEnv;
+    return t;
+}
+} // namespace
+
+std::optional<double> instrumentParam(const model::Project& p, int instrument, params::ParamId id) noexcept
+{
+    if (! isSoundParam(id) || instrument < 0 || instrument >= static_cast<int>(p.instruments.size()))
+        return std::nullopt;
+    const auto& in = p.instruments[static_cast<std::size_t>(instrument)];
+    if (in.sample().empty())
+        return std::nullopt;
+    return params::get(soundTrack(in), id);
+}
+
+bool setInstrumentParam(edit::CommandBus& bus, int instrument, params::ParamId id, double value)
+{
+    auto next = bus.project().instruments;
+    if (! isSoundParam(id) || instrument < 0 || instrument >= static_cast<int>(next.size()))
+        return false;
+    auto& in = next[static_cast<std::size_t>(instrument)];
+    if (in.sample().empty())
+        return false;
+    auto t = soundTrack(in);
+    if (! params::set(t, id, value))
+        return false;
+    const std::string sample = in.playback.sample; // the sample stays the instrument's
+    in.playback = t.playback;
+    in.playback.sample = sample;
+    in.ampEnv = t.ampEnv;
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 
@@ -492,7 +549,7 @@ int trackerAddPhrase(edit::CommandBus& bus, int instrument)
     if (instrument < 0 || instrument >= static_cast<int>(next.size()))
         return -1;
     auto& inst = next[static_cast<std::size_t>(instrument)];
-    if (inst.sample.empty() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
+    if (inst.sample().empty() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
         return -1;
     model::Phrase p;
     p.rows.resize(static_cast<std::size_t>(p.lines));

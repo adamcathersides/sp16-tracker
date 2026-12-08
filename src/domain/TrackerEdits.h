@@ -6,6 +6,8 @@
 // VEL is the cell's velocity (1–127). Every edit is one undo step (the pattern exchanged as a whole, as StepEdits).
 #pragma once
 
+#include <optional>
+#include "params/Params.h"
 #include "domain/StepEdits.h"
 #include "model/Pattern.h"
 
@@ -63,7 +65,7 @@ bool trackerLoadPluginInstrument(edit::CommandBus&, int index, const std::string
 // domain::plugins::recordPluginState). False when nothing changed or the slot holds no plug-in.
 bool trackerRecordInstrumentState(edit::CommandBus&, int index, const std::string& stateId);
 // Fork, tracker-first M2: one of an instrument's playback settings (INSTRUMENT page knobs; a knob's turns coalesce
-// into one undo step). Positions are frames of its sample; `frames` = the loaded sample's length (0 = unknown: no
+// into one undo step), written into its freesp16 Playback / AmpEnvelope / SliceSettings (P1 one pool). Positions are frames of its sample; `frames` = the loaded sample's length (0 = unknown: no
 // clamping against it). START keeps the END where it was; END and LOOP START stay inside [START, END).
 enum class InstrumentField : int
 {
@@ -72,18 +74,26 @@ enum class InstrumentField : int
     LoopStart,
     Loop,      // 0 / 1
     Reverse,   // 0 / 1
-    Transpose, // semitones −48…+48
-    Fine,      // cents −100…+100
+    Transpose, // semitones −24…+24 (Playback.pitchCents, PLY-020)
+    Fine,      // cents −99…+99
     Volume,    // 0–127
-    Envelope,  // 0 / 1: its own envelope (M2.2), else the track's
+    Envelope,  // 0 / 1: the envelope on (0 = AmpEnvelope.bypass)
     Attack,    // 0–127
     Hold,      // 0–128 (128 = INFINITY)
     Release,   // 0–128 (128 = INFINITY)
-    Slices,    // 0 = off, 2–64 (1 → off)
+    Slices,    // 0 = SLICED notes off, else on with that grid count (snapped to 2 / 4 / 8 / 16 / 32 / 64)
     OutputTrack, // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
+// P1 one pool (DESIGN-v2 §2a): freesp16's sound parameters (playback.*, env.*: the PLAYBACK and AMP ENVELOPE pages)
+// read and written on a pool instrument instead of a track — the same catalogue keys, ranges and units. A sound
+// parameter is one whose model field lives in Playback or AmpEnvelope.
+bool isSoundParam(params::ParamId) noexcept;
+// Null when the slot holds no sample instrument or the parameter is not a sound parameter.
+std::optional<double> instrumentParam(const model::Project&, int instrument, params::ParamId) noexcept;
+// A knob's turns coalesce into one undo step. False when nothing changed / not a sample instrument.
+bool setInstrumentParam(edit::CommandBus&, int instrument, params::ParamId, double value);
 // Sets the velocity of a step that holds a trigger (1–127). False when the step is empty or nothing changed.
 bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int velocity);
 // Clears the step: its trigger and every lock it holds. False when it was already empty.

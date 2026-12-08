@@ -83,8 +83,10 @@ struct SongImage
 
 // Message thread: the song as the player's image (the order list's patterns end to end; null when it has none).
 std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song);
-// Fork, tracker-first M2: how an instrument's sample plays, as the engine reads it (InstallKind::PoolSettings).
-voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument) noexcept;
+// Fork: how an instrument's sample plays, as the engine reads it (InstallKind::PoolSettings); `slices` = its slice
+// table built for its loaded sample (domain::slice::buildTable; null = none yet, the default grid plays).
+voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument,
+                                 const voice::SliceMap* slices = nullptr) noexcept;
 
 class TrackerPlayer
 {

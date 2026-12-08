@@ -81,7 +81,6 @@ struct MiscPart
 
     const gui::screens::SampleViews* fillSamples()
     {
-        const auto& scene = sh.project().scenes[static_cast<std::size_t>(sh.scene())];
         for (int t = 0; t < core::kTracks; ++t)
         {
             const auto i = static_cast<std::size_t>(t);
@@ -105,7 +104,7 @@ struct MiscPart
             v.frames = b->frames;
             v.sampleRate = b->sampleRate;
             names[i].clear();
-            if (const auto* ref = sh.project().sample(scene.tracks[i].playback.sample))
+            if (const auto* ref = sh.project().sample(sh.soundSample(t)))
                 names[i] = ! ref->name.empty() ? ref->name : std::filesystem::path(ref->path).filename().string();
             v.name = names[i];
         }

@@ -75,6 +75,8 @@ public:
     void prepare(double sampleRate) noexcept; // message thread: tables + every lane idle with ENV-011 defaults
     void setTempo(double bpm) noexcept;       // sync lengths; recomputes only when bpm changed (≤ once per block)
     void setParams(int lane, const AmpEnvParams&, double bpm) noexcept;
+    // Fork (P1 one pool): a lane's settings without touching the tempo (a pool note's instrument envelope).
+    void setLaneParams(int lane, const AmpEnvParams&) noexcept;
     const AmpEnvParams& params(int lane) const noexcept { return base_[static_cast<std::size_t>(lane)]; }
     // The matrix's modulation of VELOCITY / ATTACK / HOLD / RELEASE (other fields: ignored); null = unmodulated.
     void setModulation(int lane, AmpEnvField field, const ModValue* v) noexcept;

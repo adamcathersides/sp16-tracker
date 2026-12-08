@@ -30,6 +30,8 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     instrumentPaths_.assign(static_cast<std::size_t>(model::kTrackerInstruments), std::string {});
     phrasesSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::Phrase {0, 0, false, 0, {}, {}});
     poolSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
+    poolWant_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
+    instrumentSlices_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::SliceSettings {});
     pool_->onReplaced = [t = tracks_.get(), i = instruments_.get()](const dsp::SampleBuffer* o, const dsp::SampleBuffer* n)
     {
         t->replace(o, n);
@@ -67,6 +69,7 @@ void SampleHost::attach(EngineHost& engine)
         const int index = s.value() * core::kTracks + t.value();
         if (engine_ != nullptr && ! engine_->bridge().installPoolSample(index, buffer))
             DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, the sample waits for a re-sync", index);
+        sendPoolSettings(index); // its slice table follows the new frame count
     };
     preview_->onPlay = [this](const dsp::SampleBuffer* b) {
         return engine_ != nullptr && engine_->bridge().installPreview(b);
@@ -105,7 +108,7 @@ void SampleHost::syncInstruments(const model::Project& project)
             if (i < static_cast<int>(project.instruments.size()))
             {
                 const auto& inst = project.instruments[static_cast<std::size_t>(i)];
-                if (inst.phrase >= 0 && inst.phrase < static_cast<int>(inst.phrases.size()) && ! inst.sample.empty())
+                if (inst.phrase >= 0 && inst.phrase < static_cast<int>(inst.phrases.size()) && ! inst.sample().empty())
                     ph = &inst.phrases[static_cast<std::size_t>(inst.phrase)];
             }
             auto& sent = phrasesSent_[static_cast<std::size_t>(i)];
@@ -134,22 +137,15 @@ void SampleHost::syncInstruments(const model::Project& project)
             else
                 DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its phrase waits for a re-sync", i);
         }
-    // Playback settings (fork, tracker-first M2): each instrument's region / loop / pitch / volume, sent when changed.
-    if (engine_ != nullptr)
-        for (int i = 0; i < model::kTrackerInstruments; ++i)
-        {
-            const auto want = i < static_cast<int>(project.instruments.size())
-                                  ? engine::seq::poolSettings(project.instruments[static_cast<std::size_t>(i)])
-                                  : engine::voice::PoolSettings {};
-            auto& sent = poolSent_[static_cast<std::size_t>(i)];
-            if (want == sent)
-                continue;
-            if (engine_->bridge().install(engine::bridge::InstallKind::PoolSettings, 0, i,
-                                          std::make_unique<engine::voice::PoolSettings>(want)))
-                sent = want;
-            else
-                DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its settings wait for a re-sync", i);
-        }
+    // Playback settings (fork; P1 one pool: freesp16's playback / envelope / slices), sent when changed.
+    for (int i = 0; i < model::kTrackerInstruments; ++i)
+    {
+        const bool has = i < static_cast<int>(project.instruments.size());
+        const auto& inst = has ? project.instruments[static_cast<std::size_t>(i)] : model::TrackerInstrument {};
+        poolWant_[static_cast<std::size_t>(i)] = engine::seq::poolSettings(inst);
+        instrumentSlices_[static_cast<std::size_t>(i)] = inst.slices;
+        sendPoolSettings(i);
+    }
     auto roots = tracks_->roots(); // the same $Lib / $Bundle / $Ext as the tracks
     instruments_->setRoots(std::move(roots));
     const int n = std::min(static_cast<int>(project.instruments.size()), model::kTrackerInstruments);
@@ -158,8 +154,8 @@ void SampleHost::syncInstruments(const model::Project& project)
         const core::SceneIndex s(i / core::kTracks);
         const core::TrackIndex t(i % core::kTracks);
         const model::SampleRef* ref =
-            i < n && ! project.instruments[static_cast<std::size_t>(i)].sample.empty()
-                ? project.sample(project.instruments[static_cast<std::size_t>(i)].sample)
+            i < n && ! project.instruments[static_cast<std::size_t>(i)].sample().empty()
+                ? project.sample(project.instruments[static_cast<std::size_t>(i)].sample())
                 : nullptr;
         const std::string want = ref != nullptr ? ref->path : std::string {};
         auto& asked = instrumentPaths_[static_cast<std::size_t>(i)];
@@ -178,6 +174,25 @@ void SampleHost::syncInstruments(const model::Project& project)
                                    DECK_LOG_WARN("samples", "instrument %02X: %s", i, r.error().message.c_str());
                            });
     }
+}
+
+void SampleHost::sendPoolSettings(int i)
+{
+    if (engine_ == nullptr || i < 0 || i >= model::kTrackerInstruments)
+        return;
+    const auto at = static_cast<std::size_t>(i);
+    const auto* buffer = instruments_->current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks));
+    auto want = poolWant_[at];
+    if (buffer != nullptr)
+        want.slices = domain::slice::buildTable(instrumentSlices_[at], buffer->frames);
+    auto& sent = poolSent_[at];
+    if (want == sent)
+        return;
+    if (engine_->bridge().install(engine::bridge::InstallKind::PoolSettings, 0, i,
+                                  std::make_unique<engine::voice::PoolSettings>(want)))
+        sent = want;
+    else
+        DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its settings wait for a re-sync", i);
 }
 
 void SampleHost::installSlices(int scene, int track)

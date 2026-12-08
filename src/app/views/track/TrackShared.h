@@ -45,8 +45,15 @@ struct Shared
     int playStep(int length, float* fraction = nullptr) const noexcept;
     // TRACK LENGTH: the step 1–ownSteps a free-running track plays (the run step mod its length), 0 = not playing.
     int trackPlayStep(int patternLength, int ownSteps, float* fraction = nullptr) const noexcept;
-    // The buffer track `track` (0-based) of the current scene plays now (null: no library, nothing loaded yet).
+    // P1 one pool: the pool instrument the sound pages (PLAYBACK, AMP ENVELOPE, SET SLICE) show and edit — in tracker
+    // mode the selected slot (tracker.currentInstrument, −1 = none), else kTrackSound (step mode: the track's own).
+    static constexpr int kTrackSound = -2;
+    int soundInstrument() const noexcept;
+    // The buffer the sound pages show for track `track` (0-based): the sound instrument's sample (any track), else
+    // the track's in the current scene (null: no library, nothing loaded yet, an empty slot).
     const dsp::SampleBuffer* buffer(int track) const noexcept;
+    // The pool id of that sample ("" = none).
+    const std::string& soundSample(int track) const noexcept;
     // A toast on the shell (none in tests without one).
     void toast(std::string_view text) const;
     // The screen saver has blanked the screen (nothing drawn is seen: a plug-in's canvas need not render).

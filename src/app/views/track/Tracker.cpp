@@ -9,6 +9,7 @@
 #include "app/SettingsValues.h"
 #include "edit/CommandBus.h"
 #include "engine/seq/TrackerPlayer.h"
+#include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
 #include "domain/TrackerSong.h"
 #include "dsp/SampleBuffer.h"
@@ -120,13 +121,13 @@ struct TrackerPart
         v.velocity.fill(127);
         const auto& list = sh.project().instruments;
         if (focusInstrument < 0 || focusInstrument >= static_cast<int>(list.size()) ||
-            list[static_cast<std::size_t>(focusInstrument)].sample.empty())
+            list[static_cast<std::size_t>(focusInstrument)].sample().empty())
             return &v;
         const auto& inst = list[static_cast<std::size_t>(focusInstrument)];
         v.instrument = focusInstrument;
         v.phraseCount = static_cast<int>(inst.phrases.size());
         v.playing = inst.phrase;
-        const auto* ref = sh.project().sample(inst.sample);
+        const auto* ref = sh.project().sample(inst.sample());
         std::snprintf(v.name.data(), v.name.size(), "%s",
                       ! inst.name.empty() ? inst.name.c_str() : ref != nullptr ? ref->name.c_str() : "");
         if (focusPhrase >= v.phraseCount)
@@ -186,32 +187,35 @@ struct TrackerPart
                 const std::string& label = ! inst.name.empty() ? inst.name : inst.plugin.name.empty() ? inst.plugin.id : inst.plugin.name;
                 std::snprintf(name.data(), name.size(), "%s", label.c_str());
                 play.outputTrack = inst.outputTrack;
-                play.transpose = inst.transpose;
-                play.volume = inst.volume;
                 state = sh.ctx.plugins != nullptr ? static_cast<std::uint8_t>(sh.ctx.plugins->poolState(i)) : 2;
                 continue;
             }
-            if (inst.sample.empty())
+            if (inst.sample().empty())
                 continue;
+            // P1 one pool: freesp16's Playback / AmpEnvelope / SliceSettings, as the INSTRUMENT page's knobs show them.
+            const auto& pb = inst.playback;
+            const auto& env = inst.ampEnv;
             play.frames = instrumentFrames(i);
             const std::int64_t whole = play.frames > 0 ? play.frames : model::playback::kWholeSample;
-            play.start = inst.start;
-            play.end = inst.length >= model::playback::kWholeSample || inst.start + inst.length > whole ? whole : inst.start + inst.length;
-            play.loopStart = inst.loopStart;
-            play.loop = inst.loop;
-            play.reverse = inst.reverse;
-            play.transpose = inst.transpose;
-            play.fine = inst.fine;
-            play.volume = inst.volume;
-            play.envelope = inst.envelope;
-            play.attack = inst.attack;
-            play.hold = inst.hold;
-            play.release = inst.release;
-            play.slices = inst.slices;
+            play.start = pb.start;
+            play.end = pb.length <= 0 || pb.length >= model::playback::kWholeSample || pb.start + pb.length > whole
+                           ? whole
+                           : pb.start + pb.length;
+            play.loopStart = pb.loopStart;
+            play.loop = pb.loop;
+            play.reverse = pb.reverse;
+            play.transpose = pb.pitchCents / 100;
+            play.fine = pb.pitchCents - play.transpose * 100;
+            play.volume = env.volume;
+            play.envelope = ! env.bypass;
+            play.attack = static_cast<int>(std::lround(env.attack * 127.0));
+            play.hold = static_cast<int>(std::lround(env.hold * 128.0));
+            play.release = static_cast<int>(std::lround(env.release * 128.0));
+            play.slices = inst.sliceNotes ? domain::slice::validCount(inst.slices.gridCount) : 0;
             view.instrumentPhrases[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrases.size());
             view.instrumentPlaying[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrase);
-            const auto* ref = p.sample(inst.sample);
-            const std::string& label = ! inst.name.empty() ? inst.name : ref != nullptr ? ref->name : inst.sample;
+            const auto* ref = p.sample(inst.sample());
+            const std::string& label = ! inst.name.empty() ? inst.name : ref != nullptr ? ref->name : inst.sample();
             std::snprintf(name.data(), name.size(), "%s", label.c_str());
             state = ref != nullptr ? 1 : 3; // its sample known (not loaded yet) / missing from the pool
             if (sh.ctx.samples != nullptr)

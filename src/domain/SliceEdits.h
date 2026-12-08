@@ -33,6 +33,7 @@ class CommandBus;
 namespace model
 {
 struct SliceSettings;
+struct Project;
 }
 
 namespace domain::slice
@@ -90,13 +91,48 @@ std::int64_t addFrame(const model::SliceSettings&, int slice, std::int64_t playh
 std::int64_t nearestZeroCrossing(const dsp::SampleBuffer&, std::int64_t frame, int windowFrames) noexcept;
 int windowFrames(const dsp::SampleBuffer&, double ms = kZeroCrossingWindowMs) noexcept;
 
-// The edits (scene, track 0-based; `frames` = the track's sample length). False / 0 = nothing changed (no command).
-bool setCount(edit::CommandBus&, int scene, int track, int count);
+// What the edits change: a track's slices (scene, track 0-based) or, P1 one pool, a pool instrument's (instrument ≥ 0).
+struct Target
+{
+    int scene = 0, track = 0;
+    int instrument = -1;
+    static Target ofTrack(int scene, int track) noexcept { return {scene, track, -1}; }
+    static Target ofInstrument(int instrument) noexcept { return {0, 0, instrument}; }
+};
+// Its slice settings (an instrument past the list: a default one).
+const model::SliceSettings& settingsOf(const model::Project&, const Target&) noexcept;
+
+// The edits (`frames` = the sample's length). False / 0 = nothing changed (no command); an instrument edit needs the
+// slot to hold a sample instrument.
+bool setCount(edit::CommandBus&, const Target&, int count);
 // Moves point `slice` to `frame`, clamped between its neighbours; `buffer` (optional, of `frames` frames): snap to a
-// zero crossing within ±5 ms first (a coarse move, SLC-006). Consecutive moves of a track coalesce.
-bool movePoint(edit::CommandBus&, int scene, int track, int slice, std::int64_t frame, std::int64_t frames,
+// zero crossing within ±5 ms first (a coarse move, SLC-006). Consecutive moves of a target coalesce.
+bool movePoint(edit::CommandBus&, const Target&, int slice, std::int64_t frame, std::int64_t frames,
                const dsp::SampleBuffer* buffer = nullptr);
-bool addPoint(edit::CommandBus&, int scene, int track, std::int64_t frame, std::int64_t frames);
-bool deletePoint(edit::CommandBus&, int scene, int track, int slice, std::int64_t frames);
-bool setArea(edit::CommandBus&, int scene, int track, int area, std::int64_t frames);
+bool addPoint(edit::CommandBus&, const Target&, std::int64_t frame, std::int64_t frames);
+bool deletePoint(edit::CommandBus&, const Target&, int slice, std::int64_t frames);
+bool setArea(edit::CommandBus&, const Target&, int area, std::int64_t frames);
+
+// The same on a track (scene, track 0-based).
+inline bool setCount(edit::CommandBus& b, int scene, int track, int count)
+{
+    return setCount(b, Target::ofTrack(scene, track), count);
+}
+inline bool movePoint(edit::CommandBus& b, int scene, int track, int slice, std::int64_t frame, std::int64_t frames,
+                      const dsp::SampleBuffer* buffer = nullptr)
+{
+    return movePoint(b, Target::ofTrack(scene, track), slice, frame, frames, buffer);
+}
+inline bool addPoint(edit::CommandBus& b, int scene, int track, std::int64_t frame, std::int64_t frames)
+{
+    return addPoint(b, Target::ofTrack(scene, track), frame, frames);
+}
+inline bool deletePoint(edit::CommandBus& b, int scene, int track, int slice, std::int64_t frames)
+{
+    return deletePoint(b, Target::ofTrack(scene, track), slice, frames);
+}
+inline bool setArea(edit::CommandBus& b, int scene, int track, int area, std::int64_t frames)
+{
+    return setArea(b, Target::ofTrack(scene, track), area, frames);
+}
 } // namespace domain::slice

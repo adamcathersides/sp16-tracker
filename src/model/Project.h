@@ -130,28 +130,25 @@ struct Phrase
 struct TrackerInstrument
 {
     std::string name {};   // shown in the INSTR list ("" = the sample's name)
-    std::string sample {}; // the pool id of its sample (SampleRef::id, "" = empty slot)
     std::vector<Phrase> phrases {}; // ≤ kPhrasesPerInstrument
     int phrase = -1;                // Program mode: the phrase its notes play, −1 = phrases off (a plain hit)
-    // Fork, tracker-first M2: how its sample plays (frames of the sample, as Playback; length kWholeSample = to the
-    // end; the engine clamps against the loaded sample, PLY-001).
-    std::int64_t start = 0, loopStart = 0, length = playback::kWholeSample;
-    bool loop = false, reverse = false;
-    int transpose = 0; // semitones, −48…+48
-    int fine = 0;      // cents, −100…+100
-    int volume = 127;  // 0–127 (127 = unity): the envelope's level for its notes
-    // M2.2: its own amp envelope (display indices as AmpEnvelope / env.*); off = the track's envelope.
-    bool envelope = false;
-    int attack = 0, hold = 128, release = 0; // 0–127, 0–128, 0–128 (128 = INFINITY)
-    // M2.3: slices as offsets — 0 = off, else 2–64 equal slices of [start, end): note C-4 plays slice 1, C#4 slice 2 …
-    // (untransposed; notes outside the slices are silent).
-    int slices = 0;
-    // M3 (DESIGN-v2 §2): a PLUGIN instrument — a hosted CLAP synth (plugin.id non-empty; then `sample` is empty) whose
+    // P1 one pool (DESIGN-v2 §2a): a SAMPLE instrument is freesp16's sound — its Playback (playback.sample = the pool
+    // id of its sample, "" = empty slot; region, loop, reverse, pitch, stretch), AmpEnvelope and SliceSettings (moved
+    // points, grid, area) — edited by freesp16's PLAYBACK / AMP ENVELOPE / SET SLICE pages. A note plays it on the
+    // note's track (its strip and FX).
+    Playback playback {};
+    AmpEnvelope ampEnv {};
+    SliceSettings slices {};
+    // SLICED notes: note C-4 + n plays slice n + 1 of the slice table, untransposed (pitch still applies); notes
+    // outside the slices are silent. Off = notes play the region transposed.
+    bool sliceNotes = false;
+    // M3 (DESIGN-v2 §2): a PLUGIN instrument — a hosted CLAP synth (plugin.id non-empty; then it has no sample) whose
     // audio plays through its OUTPUT TRACK (0–15), whichever track plays its notes. Its state as a PLUGIN track's.
     PluginInstrument plugin {};
     int outputTrack = 0;
+    const std::string& sample() const noexcept { return playback.sample; }
     bool isPlugin() const noexcept { return ! plugin.id.empty(); }
-    bool used() const noexcept { return ! sample.empty() || isPlugin(); }
+    bool used() const noexcept { return ! playback.sample.empty() || isPlugin(); }
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

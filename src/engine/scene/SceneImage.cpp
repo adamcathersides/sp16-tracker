@@ -24,6 +24,36 @@ constexpr int kEnvAttackMax = 127, kEnvTimeMax = 128; // hold / release 128 = IN
 constexpr int kKnobMax = 127;
 } // namespace
 
+voice::PlaybackParams playbackParamsOf(const model::Playback& pb) noexcept
+{
+    voice::PlaybackParams p;
+    p.region.start = std::max<std::int64_t>(0, pb.start);
+    p.region.loopStart = std::max<std::int64_t>(0, pb.loopStart);
+    p.region.length = pb.length > 0 ? pb.length : model::playback::kWholeSample;
+    p.region.loop = pb.loop;
+    p.region.reverse = pb.reverse;
+    p.pitchCents = static_cast<float>(pb.pitchCents);
+    p.bypass = pb.bypass;
+    p.stretch = pb.stretch;
+    return p;
+}
+
+mod::AmpEnvParams ampEnvParamsOf(const model::AmpEnvelope& a) noexcept
+{
+    mod::AmpEnvParams e;
+    e.attack = clampTo<std::uint8_t>(a.attack * kEnvAttackMax, 0, kEnvAttackMax);
+    e.hold = clampTo<std::uint8_t>(a.hold * kEnvTimeMax, 0, kEnvTimeMax);
+    e.release = clampTo<std::uint8_t>(a.release * kEnvTimeMax, 0, kEnvTimeMax);
+    e.velocity = clampTo<std::uint8_t>(a.volume, 0, kKnobMax);
+    e.velocitySensitive = a.velocitySensitive;
+    e.retrigger = a.retrigger;
+    e.sync = a.sync;
+    e.bypass = a.bypass;
+    e.attackCurve = a.attackCurve;
+    e.releaseCurve = a.releaseCurve;
+    return e;
+}
+
 TrackImage trackImageOf(const model::Track& t) noexcept
 {
     TrackImage im;
@@ -43,27 +73,8 @@ TrackImage trackImageOf(const model::Track& t) noexcept
     im.directOut = static_cast<std::uint8_t>(t.directOut);
     im.thruBypass = t.thruBypass;
 
-    auto& p = im.playback;
-    p.region.start = std::max<std::int64_t>(0, t.playback.start);
-    p.region.loopStart = std::max<std::int64_t>(0, t.playback.loopStart);
-    p.region.length = t.playback.length > 0 ? t.playback.length : model::playback::kWholeSample;
-    p.region.loop = t.playback.loop;
-    p.region.reverse = t.playback.reverse;
-    p.pitchCents = static_cast<float>(t.playback.pitchCents);
-    p.bypass = t.playback.bypass;
-    p.stretch = t.playback.stretch;
-
-    auto& e = im.env;
-    e.attack = clampTo<std::uint8_t>(t.ampEnv.attack * kEnvAttackMax, 0, kEnvAttackMax);
-    e.hold = clampTo<std::uint8_t>(t.ampEnv.hold * kEnvTimeMax, 0, kEnvTimeMax);
-    e.release = clampTo<std::uint8_t>(t.ampEnv.release * kEnvTimeMax, 0, kEnvTimeMax);
-    e.velocity = clampTo<std::uint8_t>(t.ampEnv.volume, 0, kKnobMax);
-    e.velocitySensitive = t.ampEnv.velocitySensitive;
-    e.retrigger = t.ampEnv.retrigger;
-    e.sync = t.ampEnv.sync;
-    e.bypass = t.ampEnv.bypass;
-    e.attackCurve = t.ampEnv.attackCurve;
-    e.releaseCurve = t.ampEnv.releaseCurve;
+    im.playback = playbackParamsOf(t.playback);
+    im.env = ampEnvParamsOf(t.ampEnv);
 
     auto& s = im.strip;
     s.volume = clampTo<std::uint8_t>(t.volume, 0, kKnobMax);

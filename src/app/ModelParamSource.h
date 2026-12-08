@@ -3,11 +3,17 @@
 // locks through SetStepLock on the current pattern. Keys outside the catalogue (machine settings, effect knobs) go to
 // the fallback source when one is set (null: unknown here).
 //
+// P1 one pool (DESIGN-v2 §2a): with an instrument provider set, the sound parameters (playback.*, env.*: PLAYBACK,
+// AMP ENVELOPE) of any track scope read and write the selected pool instrument (domain::instrumentParam) — tracks have
+// no sound of their own. An empty slot reads the defaults and ignores writes.
+//
 // GUI scope (UiState::trackScope): scene in bits 4–7, track in bits 0–3; a Scene or Project parameter ignores the
 // bits it does not use. Message thread only.
 #pragma once
 
 #include "gui/core/ScreenHost.h"
+
+#include <functional>
 
 namespace edit
 {
@@ -24,6 +30,9 @@ public:
     {
     }
     void setFallback(gui::ParamSource* f) noexcept { fallback_ = f; }
+    // The selected pool instrument (−1 = none; kTrackSound = the track's own, step mode); unset = always the track's.
+    static constexpr int kTrackSound = -2;
+    void setInstrument(std::function<int()> f) { instrument_ = std::move(f); }
 
     const gui::ColumnSpec* spec(std::string_view key) const override;
     float get(std::string_view key, std::uint16_t scope) const override;
@@ -32,8 +41,10 @@ public:
     void setLock(std::string_view key, std::uint16_t scope, int step, float value) override;
 
 private:
+    int instrument() const { return instrument_ ? instrument_() : kTrackSound; }
     edit::CommandBus& bus_;
     const int* pattern_;
     gui::ParamSource* fallback_ = nullptr;
+    std::function<int()> instrument_;
 };
 } // namespace app

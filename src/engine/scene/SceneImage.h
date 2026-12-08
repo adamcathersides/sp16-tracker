@@ -36,6 +36,8 @@ namespace model
 struct AfsSettings;
 struct Project;
 struct Track;
+struct Playback;
+struct AmpEnvelope;
 } // namespace model
 
 namespace engine::fxbank
@@ -90,6 +92,9 @@ std::unique_ptr<SceneImage> buildSceneImage(const model::Project& project, int s
 // The analog filter slot's settings of a scene's AfsSettings (stock DaveSmith*): INSERT TRACK is sendTrack (−1 or a
 // MASTER route = MASTER); INSERT ORDER is the route mode PRE / POST, else the send mode (0 PRE FX, 1 POST FX).
 afs::AfsConfig afsConfigOf(const model::AfsSettings& a) noexcept;
+// The engine's view of freesp16's playback / amp envelope settings (a track's, or a pool instrument's: P1 one pool).
+voice::PlaybackParams playbackParamsOf(const model::Playback&) noexcept;
+mod::AmpEnvParams ampEnvParamsOf(const model::AmpEnvelope&) noexcept;
 // One track's part (tests, the track copy / swap operations).
 TrackImage trackImageOf(const model::Track& track) noexcept;
 } // namespace engine::scene

@@ -1,6 +1,7 @@
 // The application's GUI glue: the UTILITY settings store (defaults, persistence, unknown keys), the ParamSource over the
 // command bus (catalogue reads, undoable writes, the settings fallback) and the HOME summaries from the model.
 #include "app/ModelParamSource.h"
+#include "domain/TrackerEdits.h"
 #include "app/SettingsValues.h"
 #include "app/UiSync.h"
 
@@ -77,6 +78,39 @@ TEST_CASE("ModelParamSource: catalogue values through the bus, settings through 
     src.set("audio.bufferSize", 0, 0.0f);
     CHECK(settings.get("audio.bufferSize", 0) == 0.0f);
     CHECK(src.get("audio.bufferSize", 0) == 0.0f);
+}
+
+TEST_CASE("ModelParamSource: in tracker mode PLAYBACK / AMP ENVELOPE edit the selected pool instrument (P1 one pool)")
+{
+    edit::CommandBus bus;
+    int pattern = 0;
+    app::ModelParamSource src(bus, &pattern);
+    REQUIRE(domain::trackerSetInstrument(bus, 5, "sha256:aa", "Kick"));
+    int selected = 5;
+    src.setInstrument([&] { return selected; });
+    const std::uint16_t track3 = 2;
+    src.set("playback.start", track3, 1234.0f);
+    src.set("playback.pitch", track3, -7.0f);
+    src.set("env.attack", track3, 64.0f);
+    const auto& in = bus.project().instruments[5];
+    CHECK(in.playback.start == 1234);
+    CHECK(in.playback.pitchCents == -700);
+    CHECK(in.ampEnv.attack > 0.0);
+    CHECK(in.sample() == "sha256:aa"); // the sample stays
+    CHECK(bus.project().scenes[0].tracks[2].playback.start == 0); // the track is untouched
+    CHECK(src.get("playback.start", 7) == 1234.0f);               // any track scope: the instrument
+    CHECK(src.get("track.volume", track3) == 100.0f);             // mixer parameters stay the track's
+    REQUIRE(bus.undo()); // the knob turns coalesce into one step: back to the bare instrument
+    REQUIRE(bus.project().instruments.size() > 5);
+    CHECK(bus.project().instruments[5].playback.start == 0);
+    CHECK(bus.project().instruments[5].sample() == "sha256:aa");
+
+    selected = 9; // an empty slot: defaults, writes ignored
+    src.set("playback.start", track3, 50.0f);
+    CHECK(src.get("playback.start", track3) == 0.0f);
+    selected = app::ModelParamSource::kTrackSound; // step mode: the track's own sound
+    src.set("playback.start", track3, 50.0f);
+    CHECK(bus.project().scenes[0].tracks[2].playback.start == 50);
 }
 
 TEST_CASE("fillUiState: HOME summaries from the model")

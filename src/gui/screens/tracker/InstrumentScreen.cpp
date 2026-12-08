@@ -4,11 +4,11 @@
 //
 // SELECT turn = instrument; SELECT push = the next step for it: an empty slot takes the selected track's sample
 // (LOAD: BROWSE into the slot), an instrument without phrases gets one (NEW PHRASE), else its playing phrase opens (EDIT PHRASE).
-// Rail: LOAD (BROWSE into the slot: new or replace) · PHRASE (new, else edit) · REVERSE · KNOBS (the knob page: SAMPLE › ENVELOPE › SLICES). SAMPLE:
+// Rail: LOAD (BROWSE into the slot: new or replace) · PHRASE (new, else edit) · PLAYBACK · AMP ENV (freesp16's pages on this instrument, P1) · KNOBS (the knob page: SAMPLE › ENVELOPE › SLICES). SAMPLE:
 // INSTRUMENT · PHRASE (OFF, 01 …) · START · END · LOOP (OFF, then the loop start) · PITCH (semitones; SHIFT: cents) —
 // tracker-first M2: how the instrument's sample plays (START / END / LOOP: 1/128 of the sample per detent, SHIFT
-// 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (TRACK = the track's envelope,
-// ON = its own) · ATTACK · HOLD · RELEASE. SLICES page (M2.3): INSTRUMENT · SLICES (OFF, 2–64 equal slices of START–END;
+// 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (OFF = bypassed, P1;
+// ON = its own) · ATTACK · HOLD · RELEASE. SLICES page (M2.3): INSTRUMENT · SLICES (OFF, else SLICED notes on freesp16's slice grid of the sample (SET SLICE moves points);
 // C-4 plays slice 1, C#4 slice 2 …).
 // Data: the "tracker" view (TrackerView.h: names, states, phrase counts, playing phrases); commands trk.*.
 #include "gui/screens/tracker/TrackerView.h"
@@ -53,7 +53,9 @@ constexpr std::string_view kSliceKey = "ins.slices";
 constexpr StripSpec kSliceStrip {"SLICES", {kEnvKeys[0], kSliceKey, "", "", "", ""}, 0};
 constexpr int kPages = 3;
 constexpr std::string_view kPageNames[kPages] = {"SAMPLE", "ENVELOPE", "SLICES"};
-constexpr int kRailLoad = 0, kRailPhrase = 1, kRailReverse = 2, kRailKnobs = 3;
+// P1 one pool: PLAYBACK (waveform, region, loop, reverse, pitch, stretch → SET SLICE) and AMP ENV are freesp16's own
+// pages, editing this instrument (app ModelParamSource / Shared::soundInstrument).
+constexpr int kRailLoad = 0, kRailPhrase = 1, kRailPlayback = 2, kRailAmpEnv = 3, kRailKnobs = 4;
 // trk.insParam fields (domain::InstrumentField).
 constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
               kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11,
@@ -206,7 +208,7 @@ public:
                 std::snprintf(text, sizeof text, "ENV  ATTACK %s  HOLD %s  RELEASE %s", idx(a, pl.attack), idx(b, pl.hold),
                               idx(c, pl.release));
             else
-                std::snprintf(text, sizeof text, "ENV  the track's envelope");
+                std::snprintf(text, sizeof text, "ENV  OFF (bypassed: the sample plays at full level)");
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
             y += 26;
             if (pl.slices >= 2)
@@ -285,9 +287,13 @@ public:
             page_ = (page_ + 1) % kPages;
             host_->bindStrip(page_ == 1 ? &kEnvStrip : page_ == 2 ? &kSliceStrip : nullptr);
             return true;
-        case kRailReverse:
+        case kRailPlayback:
             if (used(cursor_) && ! plugin(cursor_))
-                host_->command({"trk.insParam", cursor_, kFieldReverse, play(cursor_).reverse ? 0 : 1});
+                host_->open("track.playback");
+            return true;
+        case kRailAmpEnv:
+            if (used(cursor_) && ! plugin(cursor_))
+                host_->open("track.ampEnvelope");
             return true;
         default: return false;
         }
@@ -300,10 +306,8 @@ public:
         case kRailLoad: s.disabled = false; break;
         case kRailPhrase: s.disabled = ! u; break;
         case kRailKnobs: s.value = kPageNames[page_]; break;
-        case kRailReverse:
-            s.disabled = ! u;
-            s.on = u && play(cursor_).reverse;
-            break;
+        case kRailPlayback:
+        case kRailAmpEnv: s.disabled = ! u; break;
         default: break;
         }
     }
@@ -497,7 +501,7 @@ private:
         switch (column)
         {
             case kKnobVolume: c.value = static_cast<float>(pl.volume); return std::snprintf(text.data(), text.size(), "%d", pl.volume);
-            case kKnobEnv: c.value = pl.envelope ? 1.0f : 0.0f; return std::snprintf(text.data(), text.size(), "%s", pl.envelope ? "ON" : "TRACK");
+            case kKnobEnv: c.value = pl.envelope ? 1.0f : 0.0f; return std::snprintf(text.data(), text.size(), "%s", pl.envelope ? "ON" : "OFF");
             case kKnobAttack: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.attack); return index(pl.attack);
             case kKnobHold: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.hold); return index(pl.hold);
             case kKnobRelease: c.inactive = ! pl.envelope; c.value = static_cast<float>(pl.release); return index(pl.release);
@@ -544,7 +548,8 @@ std::unique_ptr<Widget> makeInstrumentBody(const ScreenSpec&, const BodyArgs& a)
 
 constexpr RailItemSpec kInstrumentRail[] = {{RailItemSpec::Kind::Button, "LOAD"},
                                             {RailItemSpec::Kind::Button, "PHRASE"},
-                                            {RailItemSpec::Kind::Toggle, "REVERSE"},
+                                            {RailItemSpec::Kind::Button, "PLAYBACK"},
+                                            {RailItemSpec::Kind::Button, "AMP ENV"},
                                             {RailItemSpec::Kind::Option, "KNOBS"}};
 } // namespace
 

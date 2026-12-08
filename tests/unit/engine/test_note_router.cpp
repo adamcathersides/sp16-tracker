@@ -539,7 +539,7 @@ TEST_CASE("notes.router: a live note with an instrument carries the INSTRUMENT l
     CHECK(ons == 16);
 }
 
-TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings (fork, tracker-first M2)", "[notes][tracker]")
+TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings (fork, P1 one pool)", "[notes][tracker]")
 {
     // One ramp buffer as instruments 3–7: 3 plain, 4 from frame 10000, 5 an octave up, 6 at half volume, 7 with its
     // own slow attack (M2.2).
@@ -548,11 +548,10 @@ TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings
     std::array<engine::voice::PoolSettings, 8> settings {};
     for (int i = 3; i <= 7; ++i)
         pool[static_cast<std::size_t>(i)] = buf.get();
-    settings[4].region.start = 10000;
-    settings[5].pitchCents = 1200.0f;
-    settings[6].volume = 64;
-    settings[7].envelope = true;
-    settings[7].attack = 100; // a long attack: still rising at frame 200
+    settings[4].playback.region.start = 10000;
+    settings[5].playback.pitchCents = 1200.0f;
+    settings[6].env.velocity = 64;
+    settings[7].env.attack = 100; // a long attack: still rising at frame 200
     auto r = makeRig();
     for (int t = 0; t < 5; ++t)
     {
@@ -575,13 +574,28 @@ TEST_CASE("notes.router + sampler: a pool instrument plays with its own settings
     CHECK(slow < 0.5f * plain); // its own attack, not the track's instant one
 }
 
-TEST_CASE("notes.router + sampler: slice mode — the note picks an equal slice, untransposed (fork, tracker-first M2.3)",
+namespace
+{
+// A slice table of `frames` frames with the given slice starts (P1 one pool: freesp16's table, moved points included).
+engine::voice::SliceMap sliceTable(std::int64_t frames, std::initializer_list<std::int64_t> starts)
+{
+    engine::voice::SliceMap m;
+    m.frames = frames;
+    for (const auto p : starts)
+        m.points[static_cast<std::size_t>(m.slices++)] = p;
+    m.points[static_cast<std::size_t>(m.slices)] = frames;
+    return m;
+}
+} // namespace
+
+TEST_CASE("notes.router + sampler: SLICED notes — the note picks a slice of the table, untransposed (fork, P1 one pool)",
           "[notes][tracker]")
 {
     TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
     std::array<const engine::voice::SampleBuffer*, 2> pool {buf.get(), nullptr};
     std::array<engine::voice::PoolSettings, 2> settings {};
-    settings[0].slices = 4; // 0–9999, 10000–19999, 20000–29999, 30000–39999
+    settings[0].sliceNotes = true;
+    settings[0].slices = sliceTable(40000, {0, 10000, 20000, 30000}); // 4 slices
     auto r = makeRig();
     const int keys[4] = {60, 62, 59, 64}; // slice 1, slice 3, below C-4: silent, past the 4th slice: silent
     for (int t = 0; t < 4; ++t)
@@ -599,4 +613,75 @@ TEST_CASE("notes.router + sampler: slice mode — the note picks an equal slice,
     CHECK(third == Catch::Approx(first * (20000.0f + f) / f).epsilon(0.05)); // from frame 20000, not faster
     CHECK(at(*r, 2, 0, f) == 0.0f);
     CHECK(at(*r, 3, 0, f) == 0.0f);
+}
+
+TEST_CASE("notes.router + sampler: SLICED notes follow moved slice points (fork, P1 one pool)", "[notes][tracker]")
+{
+    TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 1> pool {buf.get()};
+    std::array<engine::voice::PoolSettings, 1> settings {};
+    settings[0].sliceNotes = true;
+    settings[0].slices = sliceTable(40000, {0, 1000, 25000}); // a moved 2nd point: slice 2 starts at 1000
+    auto r = makeRig();
+    const int keys[2] = {60, 61};
+    for (int t = 0; t < 2; ++t)
+    {
+        r->src(t).setPool(pool.data(), settings.data(), 1);
+        auto n = live(t, 127, keys[t], -1);
+        n.channel = static_cast<std::uint8_t>(t);
+        n.instrument = 0;
+        REQUIRE(r->router.pushLive(n));
+    }
+    r->blocks(5);
+    const int f = 200;
+    const float first = at(*r, 0, 0, f), second = at(*r, 1, 0, f);
+    REQUIRE(first > 0.0f);
+    CHECK(second == Catch::Approx(first * (1000.0f + f) / f).epsilon(0.05));
+}
+
+TEST_CASE("notes.router + sampler: a sounding pool note follows its instrument's new settings (fork, P1 one pool)",
+          "[notes][tracker]")
+{
+    TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 1> pool {buf.get()};
+    std::array<engine::voice::PoolSettings, 1> settings {};
+    settings[0].playback.region.loop = true;
+    auto r = makeRig();
+    r->src(0).setPool(pool.data(), settings.data(), 1);
+    auto n = live(0, 127, 60, -1);
+    n.instrument = 0;
+    REQUIRE(r->router.pushLive(n));
+    r->blocks(2);
+    REQUIRE(r->src(0).poolNote() == 0);
+    const float before = std::abs(r->src(0).basePitchCents());
+    CHECK(before == 0.0f);
+    settings[0].playback.pitchCents = 700.0f;
+    r->src(0).poolChanged(0);
+    CHECK(r->src(0).basePitchCents() == 700.0f);
+    r->src(0).poolChanged(1); // another instrument: nothing
+    CHECK(r->src(0).basePitchCents() == 700.0f);
+}
+
+TEST_CASE("notes.router + sampler: a pool note's envelope is the instrument's; the track's comes back (fork, P1 one pool)",
+          "[notes][tracker]")
+{
+    TestBuffer buf(voicetest::ramp(40000, 0.0f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 1> pool {buf.get()};
+    std::array<engine::voice::PoolSettings, 1> settings {};
+    settings[0].env.attack = 90;
+    settings[0].env.attackCurve = engine::mod::EnvCurve::Curve;
+    auto r = makeRig();
+    auto& bank = r->bank();
+    const auto track = bank.params(0);
+    r->src(0).setPool(pool.data(), settings.data(), 1);
+    auto n = live(0, 127, 60, -1);
+    n.instrument = 0;
+    REQUIRE(r->router.pushLive(n));
+    r->blocks(1);
+    CHECK(bank.params(0).attack == 90);
+    CHECK(bank.params(0).attackCurve == engine::mod::EnvCurve::Curve);
+    auto own = live(0, 127, 60, -1); // the track's own sound: its envelope again
+    REQUIRE(r->router.pushLive(own));
+    r->blocks(1);
+    CHECK(bank.params(0) == track);
 }

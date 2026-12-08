@@ -44,6 +44,7 @@ struct PlaybackParams // [scene][track] block, ParamChange target
     float pitchCents = 0.0f;
     bool bypass = false;                       // PLY-044: silent, settings kept
     StretchMode stretch = StretchMode::Off;    // TIME STRETCH: OFF / RESAMPLE / MASTER TEMPO (stretch/StretchMode.h)
+    friend bool operator== (const PlaybackParams&, const PlaybackParams&) = default; // fork (PoolSettings)
 };
 
 // The parameters the voice implements, as one enum for the engine's parameter switch.

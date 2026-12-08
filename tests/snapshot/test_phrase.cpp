@@ -264,10 +264,10 @@ TEST_CASE("snapshot.instrument: the ENVELOPE page — VOLUME, ENV, ATTACK / HOLD
     fx.views["tracker"] = &v;
     REQUIRE(fx.shell->open("track.instrument"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "ENV  the track's envelope"));
+    CHECK(has(t, "ENV  OFF (bypassed: the sample plays at full level)"));
     CHECK(has(t, "START")); // the SAMPLE page's knobs
-    { // tap ENVELOPE (rail 4)
-        const auto r = gui::layout::railItem(3);
+    { // tap KNOBS (rail 5) → ENVELOPE
+        const auto r = gui::layout::railItemOf(4, 5); // 5 items: the compact rail
         const auto lx = static_cast<std::int16_t>(std::lround((r.x + r.w / 2) / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround((r.y + r.h / 2) / gui::touch::kToCanvas));
         for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
@@ -278,7 +278,7 @@ TEST_CASE("snapshot.instrument: the ENVELOPE page — VOLUME, ENV, ATTACK / HOLD
     }
     t = texts(fx.settle());
     CHECK(has(t, "VOLUME"));
-    CHECK(has(t, "TRACK"));
+    CHECK(has(t, "OFF"));
     CHECK(has(t, "ATTACK"));
     auto turn = [&](hal::Control knob, int detents) {
         hal::ControlEvent e;
@@ -314,7 +314,7 @@ TEST_CASE("snapshot.instrument: KNOBS steps SAMPLE › ENVELOPE › SLICES; SLIC
     fx.views["tracker"] = &v;
     REQUIRE(fx.shell->open("track.instrument"));
     auto tapKnobs = [&]() {
-        const auto r = gui::layout::railItem(3);
+        const auto r = gui::layout::railItemOf(4, 5); // 5 items: the compact rail
         const auto lx = static_cast<std::int16_t>(std::lround((r.x + r.w / 2) / gui::touch::kToCanvas));
         const auto ly = static_cast<std::int16_t>(std::lround((r.y + r.h / 2) / gui::touch::kToCanvas));
         for (const auto phase : {gui::touch::kDown, gui::touch::kUp})

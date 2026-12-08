@@ -32,6 +32,7 @@ struct SliceTable
     std::int64_t frames = 0;  // the sample's frame count the table was built for (points[slices] = frames)
     std::array<std::int64_t, kTableSlices + 1> points {};
 
+    friend constexpr bool operator== (const SliceTable&, const SliceTable&) = default;
     constexpr int count() const noexcept { return slices; }
     constexpr int windowOffset() const noexcept { return window; }
     // Region of slice `s` (0-based); an empty region for a slice that does not exist.

@@ -3,6 +3,7 @@
 #include "app/EngineHost.h"
 #include "app/PowerHost.h"
 #include "app/SampleHost.h"
+#include "app/SettingsValues.h"
 #include "edit/CommandBus.h"
 #include "gui/core/ScreenHost.h"
 #include "model/Project.h"
@@ -22,11 +23,32 @@ bool Shared::screenBlank() const noexcept
     return ctx.power != nullptr && ctx.power->dimmed();
 }
 
+int Shared::soundInstrument() const noexcept
+{
+    if (ctx.settings == nullptr || ctx.settings->get("tracker.mode", 0) < 0.5f)
+        return kTrackSound;
+    return std::max(-1, static_cast<int>(ctx.settings->get("tracker.currentInstrument", 0)));
+}
+
 const dsp::SampleBuffer* Shared::buffer(int track) const noexcept
 {
     if (ctx.samples == nullptr)
         return nullptr;
+    if (const int i = soundInstrument(); i != kTrackSound)
+        return i >= 0 && ! soundSample(track).empty()
+                   ? ctx.samples->instruments().current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks))
+                   : nullptr;
     return ctx.samples->tracks().current(core::SceneIndex(scene()), core::TrackIndex(track & (core::kTracks - 1)));
+}
+
+const std::string& Shared::soundSample(int track) const noexcept
+{
+    static const std::string none;
+    const auto& p = project();
+    if (const int i = soundInstrument(); i != kTrackSound)
+        return i >= 0 && i < static_cast<int>(p.instruments.size()) ? p.instruments[static_cast<std::size_t>(i)].sample()
+                                                                     : none;
+    return p.scenes[static_cast<std::size_t>(scene())].tracks[static_cast<std::size_t>(track & (core::kTracks - 1))].playback.sample;
 }
 
 int Shared::scene() const noexcept

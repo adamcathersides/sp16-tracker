@@ -1,4 +1,5 @@
-// SET SLICE (setslice/Commands.md): view "slices" — the selected track's slice grid in the current scene resolved
+// SET SLICE (setslice/Commands.md; P1 one pool: in tracker mode the selected pool instrument's slices, Shared::
+// soundInstrument): view "slices" — the selected track's slice grid in the current scene resolved
 // against the buffer it plays (domain/SliceEdits slicePoints) — and the commands slice.add, slice.delete,
 // slice.move (coarse: snapped to a zero crossing within ±5 ms, SLC-006), slice.moveFine, slice.area, and
 // slice.setCount (GRID SLICE's choice: a = track, b = 2 … 64; the popup asks before discarding edited points).
@@ -24,12 +25,16 @@ struct SlicesPart
     gui::screens::SliceView view;
     std::array<std::int64_t, domain::slice::kMaxSlices> starts {};
 
+    // P1 one pool: the sound instrument's slices in tracker mode, else the track's.
+    domain::slice::Target target(int track) const noexcept
+    {
+        const int i = sh.soundInstrument();
+        return i != Shared::kTrackSound ? domain::slice::Target::ofInstrument(i)
+                                        : domain::slice::Target::ofTrack(sh.scene(), track & (core::kTracks - 1));
+    }
     const model::SliceSettings& settings(int track) const noexcept
     {
-        return sh.project()
-            .scenes[static_cast<std::size_t>(sh.scene())]
-            .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
-            .slices;
+        return domain::slice::settingsOf(sh.project(), target(track));
     }
     std::int64_t frames(int track) const noexcept
     {
@@ -67,7 +72,7 @@ struct SlicesPart
     bool move(const gui::UiCommand& c, bool fine)
     {
         const int t = c.a & (core::kTracks - 1);
-        return domain::slice::movePoint(sh.bus(), sh.scene(), t, c.b, c.c, frames(t), fine ? nullptr : sh.buffer(t));
+        return domain::slice::movePoint(sh.bus(), target(t), c.b, c.c, frames(t), fine ? nullptr : sh.buffer(t));
     }
 };
 } // namespace
@@ -80,20 +85,20 @@ void registerSlices(UiRouter& r, Shared& sh)
         const int t = c.a & (core::kTracks - 1);
         const auto n = part->frames(t);
         const auto at = domain::slice::addFrame(part->settings(t), c.b, c.c, n);
-        return domain::slice::addPoint(part->sh.bus(), part->sh.scene(), t, at, n);
+        return domain::slice::addPoint(part->sh.bus(), part->target(t), at, n);
     });
     r.addCommand("slice.delete", [part](const gui::UiCommand& c) {
         const int t = c.a & (core::kTracks - 1);
-        return domain::slice::deletePoint(part->sh.bus(), part->sh.scene(), t, c.b, part->frames(t));
+        return domain::slice::deletePoint(part->sh.bus(), part->target(t), c.b, part->frames(t));
     });
     r.addCommand("slice.move", [part](const gui::UiCommand& c) { return part->move(c, false); });
     r.addCommand("slice.moveFine", [part](const gui::UiCommand& c) { return part->move(c, true); });
     r.addCommand("slice.area", [part](const gui::UiCommand& c) {
         const int t = c.a & (core::kTracks - 1);
-        return domain::slice::setArea(part->sh.bus(), part->sh.scene(), t, c.b, part->frames(t));
+        return domain::slice::setArea(part->sh.bus(), part->target(t), c.b, part->frames(t));
     });
     r.addCommand("slice.setCount", [part](const gui::UiCommand& c) {
-        return domain::slice::setCount(part->sh.bus(), part->sh.scene(), c.a & (core::kTracks - 1), c.b);
+        return domain::slice::setCount(part->sh.bus(), part->target(c.a), c.b);
     });
 }
 } // namespace app::track

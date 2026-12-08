@@ -55,6 +55,17 @@ template <int N> void AmpEnvelopeLanes<N>::setParams(int lane, const AmpEnvParam
         bypassChanged(lane);
 }
 
+template <int N> void AmpEnvelopeLanes<N>::setLaneParams(int lane, const AmpEnvParams& p) noexcept
+{
+    if (lane < 0 || lane >= N)
+        return;
+    auto& base = base_[static_cast<std::size_t>(lane)];
+    const bool bypassFlip = base.bypass != p.bypass;
+    base = p;
+    if (bypassFlip)
+        bypassChanged(lane);
+}
+
 template <int N> void AmpEnvelopeLanes<N>::setModulation(int lane, AmpEnvField field, const ModValue* v) noexcept
 {
     const int f = static_cast<int>(field);

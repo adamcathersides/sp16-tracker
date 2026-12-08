@@ -137,7 +137,7 @@ TEST_CASE("app: a tracker song's note with an instrument sounds when the transpo
     model::SampleRef ref {"sha256:tone", "$Lib/Samples/tone.wav", "tone", {}};
     project->samples.push_back(ref);
     project->instruments.resize(1);
-    project->instruments[0].sample = ref.id;
+    project->instruments[0].playback.sample = ref.id;
     project->instruments[0].name = "tone";
     model::TrkCell c;
     c.track = 2;

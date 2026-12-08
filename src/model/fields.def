@@ -363,24 +363,15 @@ APP_MODEL_END(Phrase)
 
 APP_MODEL_STRUCT(TrackerInstrument) // fork (tracker)
 APP_FIELD(TrackerInstrument, name,    1, "")
-APP_FIELD(TrackerInstrument, sample,  2, "")
 APP_FIELD(TrackerInstrument, phrases, 3, "")
 APP_FIELD(TrackerInstrument, phrase,  4, "")
-APP_FIELD(TrackerInstrument, start,     5, "") // fork, tracker-first M2
-APP_FIELD(TrackerInstrument, loopStart, 6, "")
-APP_FIELD(TrackerInstrument, length,    7, "")
-APP_FIELD(TrackerInstrument, loop,      8, "")
-APP_FIELD(TrackerInstrument, reverse,   9, "")
-APP_FIELD(TrackerInstrument, transpose, 10, "")
-APP_FIELD(TrackerInstrument, fine,      11, "")
-APP_FIELD(TrackerInstrument, volume,    12, "")
-APP_FIELD(TrackerInstrument, envelope,  13, "") // M2.2
-APP_FIELD(TrackerInstrument, attack,    14, "")
-APP_FIELD(TrackerInstrument, hold,      15, "")
-APP_FIELD(TrackerInstrument, release,   16, "")
-APP_FIELD(TrackerInstrument, slices,    17, "") // M2.3
+// tags 2 (sample) and 5–17 (the M2 playback fields) retired by P1 one pool: never reuse them
 APP_FIELD(TrackerInstrument, plugin,      18, "") // M3: a PLUGIN instrument
 APP_FIELD(TrackerInstrument, outputTrack, 19, "")
+APP_FIELD(TrackerInstrument, playback,    20, "") // P1 one pool: freesp16's sound
+APP_FIELD(TrackerInstrument, ampEnv,      21, "")
+APP_FIELD(TrackerInstrument, slices,      22, "")
+APP_FIELD(TrackerInstrument, sliceNotes,  23, "")
 APP_MODEL_END(TrackerInstrument)
 
 APP_MODEL_STRUCT(ProjectOrigin)

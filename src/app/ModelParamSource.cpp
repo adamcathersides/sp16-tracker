@@ -1,5 +1,6 @@
 #include "app/ModelParamSource.h"
 
+#include "domain/TrackerEdits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "gui/core/Columns.h"
@@ -40,6 +41,11 @@ float ModelParamSource::get(std::string_view key, std::uint16_t scope) const
     const auto* p = params::find(key);
     if (p == nullptr)
         return fallback_ != nullptr ? fallback_->get(key, scope) : 0.0f;
+    if (p->scope == params::ParamScope::Track && domain::isSoundParam(p->id) && instrument() != kTrackSound)
+    {
+        const auto v = domain::instrumentParam(bus_.project(), instrument(), p->id);
+        return static_cast<float>(v ? *v : p->defaultValue);
+    }
     const auto v = params::get(bus_.project(), p->id, scopeOf(*p, scope));
     return static_cast<float>(v ? *v : p->defaultValue);
 }
@@ -51,6 +57,11 @@ void ModelParamSource::set(std::string_view key, std::uint16_t scope, float valu
     {
         if (fallback_ != nullptr)
             fallback_->set(key, scope, value);
+        return;
+    }
+    if (p->scope == params::ParamScope::Track && domain::isSoundParam(p->id) && instrument() != kTrackSound)
+    {
+        domain::setInstrumentParam(bus_, instrument(), p->id, p->clamp(static_cast<double>(value)));
         return;
     }
     const auto s = scopeOf(*p, scope);

@@ -84,6 +84,12 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.settings->attachProject(&bus);
     values_.setFallback(&router_.values()); // the areas' keys (UiRouter::addValues), then the UTILITY settings
     router_.setValuesFallback(context_.settings);
+    // P1 one pool: in tracker mode, PLAYBACK / AMP ENVELOPE edit the selected pool instrument (tracker.currentInstrument).
+    values_.setInstrument([s = context_.settings]() {
+        if (s->get("tracker.mode", 0) < 0.5f)
+            return app::ModelParamSource::kTrackSound;
+        return static_cast<int>(s->get("tracker.currentInstrument", 0));
+    });
     gui::screens::registerAll(screens_, bodies_);
     gui::screens::registerPopups(popups_);
     gui::ShellConfig cfg;

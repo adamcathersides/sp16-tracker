@@ -38,7 +38,7 @@ Last updated: 2026-12-08, one-pool re-plan (DESIGN-v2 §2a, P1–P6) after `eb8a
 ## How to work
 - Small tested commits on `tracker-first`, push each to `origin`; check in with Developer often.
 - Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
-- Builds: sanitizer builds `-j2` max (~3.8 GB RAM); prefer foreground chunks (`timeout 115`) over long background jobs. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
+- Builds: sanitizer builds `-j2` max (~3.8 GB RAM); run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
 - Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
 - Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases.
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.

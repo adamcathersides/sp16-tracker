@@ -210,6 +210,8 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
         return;
     poolSettings_[static_cast<std::size_t>(index)] = s;
     sources_.setPoolOutput(index, s.outputTrack);
+    for (int t = 0; t < kTracks; ++t) // a sounding note of it follows the new settings
+        sources_.sample(t).poolChanged(index);
 }
 
 static_assert(sources::SourceBank::kPoolPlugins == Engine::kPoolInstruments);

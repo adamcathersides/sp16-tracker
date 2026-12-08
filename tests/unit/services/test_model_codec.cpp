@@ -287,25 +287,26 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     CHECK(back->song == p->song);
 }
 
-TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M2) round-trip", "[services][codec][trk]")
+TEST_CASE("model codec: an instrument's freesp16 sound (fork, P1 one pool) round-trips", "[services][codec][trk]")
 {
     auto p = std::make_unique<model::Project>();
     p->instruments.resize(3);
     auto& i = p->instruments[2];
-    i.sample = "s1";
-    i.start = 1000;
-    i.loopStart = 5000;
-    i.length = 3'000'000'000LL; // past 32 bits
-    i.loop = true;
-    i.reverse = true;
-    i.transpose = -12;
-    i.fine = 37;
-    i.volume = 90;
-    i.envelope = true;
-    i.attack = 40;
-    i.hold = 128;
-    i.release = 77;
-    i.slices = 16;
+    i.playback.sample = "s1";
+    i.playback.start = 1000;
+    i.playback.loopStart = 5000;
+    i.playback.length = 3'000'000'000LL; // past 32 bits
+    i.playback.loop = true;
+    i.playback.reverse = true;
+    i.playback.pitchCents = -1163;
+    i.playback.stretch = model::StretchMode::MasterTempo;
+    i.ampEnv.volume = 90;
+    i.ampEnv.attack = 0.25;
+    i.ampEnv.release = 0.5;
+    i.ampEnv.releaseCurve = model::EnvelopeCurve::Curve;
+    i.slices.gridCount = 32;
+    i.slices.grids = {3, 12345, 64, 777}; // a moved point (tag 3) and an added one (kAddedTag 64)
+    i.sliceNotes = true;
     auto& plug = p->instruments[1]; // M3: a PLUGIN instrument
     plug.plugin.id = "org.example.synth";
     plug.plugin.name = "Synth";
@@ -317,7 +318,7 @@ TEST_CASE("model codec: an instrument's playback settings (fork, tracker-first M
     fromCbor(cbor::decode(bytes).value(), *back, report, "project");
     CHECK(report.warnings.empty());
     CHECK(back->instruments == p->instruments);
-    CHECK(back->instruments[0].length == model::playback::kWholeSample); // defaults stay defaults
+    CHECK(back->instruments[0].playback.length == 0); // defaults stay defaults (freesp16: 0 = the whole sample)
     CHECK(back->instruments[1].isPlugin());
     CHECK(back->instruments[1].outputTrack == 11);
 }

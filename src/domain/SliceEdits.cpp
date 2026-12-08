@@ -14,18 +14,28 @@ namespace domain::slice
 {
 namespace
 {
-const model::SliceSettings& settingsOf(const model::Project& p, int scene, int track) noexcept
-{
-    return p.scenes[static_cast<std::size_t>(scene & (core::kScenes - 1))]
-        .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
-        .slices;
-}
-
-void commit(edit::CommandBus& bus, int scene, int track, model::SliceSettings next, std::string_view label,
+void commit(edit::CommandBus& bus, const Target& at, model::SliceSettings next, std::string_view label,
             edit::Coalesce c)
 {
-    bus.execute(edit::makeSetValue(label, sliceValue(scene & (core::kScenes - 1), track & (core::kTracks - 1)),
+    if (at.instrument >= 0) // P1 one pool: the instrument's slices
+    {
+        auto list = bus.project().instruments;
+        if (at.instrument >= static_cast<int>(list.size()))
+            return;
+        list[static_cast<std::size_t>(at.instrument)].slices = std::move(next);
+        bus.execute(edit::makeSetValue(label, instrumentsValue(), std::move(list), c));
+        return;
+    }
+    bus.execute(edit::makeSetValue(label, sliceValue(at.scene & (core::kScenes - 1), at.track & (core::kTracks - 1)),
                                    std::move(next), c));
+}
+
+// An instrument edit needs a sample instrument there.
+bool editable(const model::Project& p, const Target& at) noexcept
+{
+    return at.instrument < 0 ||
+           (at.instrument < static_cast<int>(p.instruments.size()) &&
+            ! p.instruments[static_cast<std::size_t>(at.instrument)].sample().empty());
 }
 
 // The stored (tag, frame) pair of a point (its index in pairs), −1 for an unmoved grid point.
@@ -181,23 +191,41 @@ std::int64_t nearestZeroCrossing(const dsp::SampleBuffer& b, std::int64_t frame,
     return best;
 }
 
-bool setCount(edit::CommandBus& bus, int scene, int track, int count)
+const model::SliceSettings& settingsOf(const model::Project& p, const Target& at) noexcept
 {
-    const auto& now = settingsOf(bus.project(), scene, track);
+    if (at.instrument >= 0)
+    {
+        static const model::SliceSettings none {};
+        return at.instrument < static_cast<int>(p.instruments.size())
+                   ? p.instruments[static_cast<std::size_t>(at.instrument)].slices
+                   : none;
+    }
+    return p.scenes[static_cast<std::size_t>(at.scene & (core::kScenes - 1))]
+        .tracks[static_cast<std::size_t>(at.track & (core::kTracks - 1))]
+        .slices;
+}
+
+bool setCount(edit::CommandBus& bus, const Target& at, int count)
+{
+    if (! editable(bus.project(), at))
+        return false;
+    const auto& now = settingsOf(bus.project(), at);
     model::SliceSettings s = now;
     s.gridCount = validCount(count);
     s.grids.clear();
     s.windowOffset = clampArea(s.windowOffset, s.gridCount);
     if (s == now)
         return false;
-    commit(bus, scene, track, std::move(s), "GRID SLICE", edit::Coalesce::No);
+    commit(bus, at, std::move(s), "GRID SLICE", edit::Coalesce::No);
     return true;
 }
 
-bool movePoint(edit::CommandBus& bus, int scene, int track, int slice, std::int64_t frame, std::int64_t frames,
+bool movePoint(edit::CommandBus& bus, const Target& at, int slice, std::int64_t frame, std::int64_t frames,
                const dsp::SampleBuffer* buffer)
 {
-    const auto& cur = settingsOf(bus.project(), scene, track);
+    if (! editable(bus.project(), at))
+        return false;
+    const auto& cur = settingsOf(bus.project(), at);
     const SlicePoints pts = slicePoints(cur, frames);
     if (slice < 0 || slice >= pts.count)
         return false;
@@ -222,13 +250,15 @@ bool movePoint(edit::CommandBus& bus, int scene, int track, int slice, std::int6
     }
     else
         s.grids.insert(s.grids.end(), {kAddedTag, frame});
-    commit(bus, scene, track, std::move(s), "POSITION", edit::Coalesce::Yes);
+    commit(bus, at, std::move(s), "POSITION", edit::Coalesce::Yes);
     return true;
 }
 
-bool addPoint(edit::CommandBus& bus, int scene, int track, std::int64_t frame, std::int64_t frames)
+bool addPoint(edit::CommandBus& bus, const Target& at, std::int64_t frame, std::int64_t frames)
 {
-    const auto& cur = settingsOf(bus.project(), scene, track);
+    if (! editable(bus.project(), at))
+        return false;
+    const auto& cur = settingsOf(bus.project(), at);
     if (! canAdd(cur, frames) || frame <= 0 || frame >= frames)
         return false;
     const SlicePoints pts = slicePoints(cur, frames);
@@ -237,13 +267,15 @@ bool addPoint(edit::CommandBus& bus, int scene, int track, std::int64_t frame, s
             return false; // already a point: a slice is never empty
     model::SliceSettings s = cur;
     s.grids.insert(s.grids.end(), {kAddedTag, frame});
-    commit(bus, scene, track, std::move(s), "ADD SLICE", edit::Coalesce::No);
+    commit(bus, at, std::move(s), "ADD SLICE", edit::Coalesce::No);
     return true;
 }
 
-bool deletePoint(edit::CommandBus& bus, int scene, int track, int slice, std::int64_t frames)
+bool deletePoint(edit::CommandBus& bus, const Target& at, int slice, std::int64_t frames)
 {
-    const auto& cur = settingsOf(bus.project(), scene, track);
+    if (! editable(bus.project(), at))
+        return false;
+    const auto& cur = settingsOf(bus.project(), at);
     if (! canDelete(cur, slice, frames))
         return false;
     const SlicePoints pts = slicePoints(cur, frames);
@@ -253,19 +285,21 @@ bool deletePoint(edit::CommandBus& bus, int scene, int track, int slice, std::in
         return false;
     erasePair(s, pair);
     s.windowOffset = clampArea(s.windowOffset, pts.count - 1);
-    commit(bus, scene, track, std::move(s), "DELETE SLICE", edit::Coalesce::No);
+    commit(bus, at, std::move(s), "DELETE SLICE", edit::Coalesce::No);
     return true;
 }
 
-bool setArea(edit::CommandBus& bus, int scene, int track, int area, std::int64_t frames)
+bool setArea(edit::CommandBus& bus, const Target& at, int area, std::int64_t frames)
 {
-    const auto& cur = settingsOf(bus.project(), scene, track);
+    if (! editable(bus.project(), at))
+        return false;
+    const auto& cur = settingsOf(bus.project(), at);
     model::SliceSettings s = cur;
     const int count = frames > 0 ? slicePoints(s, frames).count : gridCountOf(s);
     s.windowOffset = clampArea(area, count);
     if (s == cur)
         return false;
-    commit(bus, scene, track, std::move(s), "AREA", edit::Coalesce::Yes);
+    commit(bus, at, std::move(s), "AREA", edit::Coalesce::Yes);
     return true;
 }
 } // namespace domain::slice
