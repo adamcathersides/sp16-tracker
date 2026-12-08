@@ -247,3 +247,11 @@
   instrument repeating keeps its tails; another instrument cuts / fades them. kInsertUnits 2 → 4 moves the slot
   numbering (send / master, scene snapshots, FX pages) — do it as its own careful commit; OnDemand instances keep
   memory down on the unit.
+- 2084eea2 INSTRUMENT MENU + OFF. "instrument.menu" = freesp16's TRACK MENU panel on the selected pool slot:
+  identity (slot, SMP / PLUG, name), PLAYBACK · AMP ENVELOPE (the instrument's) · FX1 · FX2 · LFO ("COMING", step 3),
+  header PHRASES · BROWSE · SAMPLING/EDIT; plug-in: PLUGIN card + LOAD; no MIXER / SEQUENCE / MOTION. STEP-again and
+  POOL EDIT open it. OFF (Developer: "the tracker needs a note stop"): TRACKER in EDIT — the MUTE key writes OFF (cursor or
+  the playing row), the NOTE knob goes below the lowest note to OFF then CUT; trk.off; kCaptureMuteKey. Tests:
+  app 159, snapshot 149 (2 expected), surface 36, engine 425, domain 105, services 143; lints ok. Frame
+  shots/instrument-menu.png. Desktop 10:28, SP-16 10:29.
+  Gaps: LIVE SAMPLING not in the INSTRUMENT MENU yet (into the slot: next); FX1 / FX2 / LFO are placeholders.
