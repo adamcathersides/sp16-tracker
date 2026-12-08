@@ -43,7 +43,7 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
                      [](const SongEvent& a, const SongEvent& b) { return a.row < b.row || (a.row == b.row && a.track < b.track); });
     // Classic tracker (Developer, 2026-12-07): a note with no instrument plays the last instrument of its track. Before the
     // track's first instrument, the one it ends the song with (the song loops); a track that never names one plays
-    // its own sound.
+    // instrument 01 (P1 one pool: tracks have no sound of their own).
     std::array<std::int16_t, core::kTracks> last {};
     last.fill(-1);
     for (const auto& e : img->events)
@@ -56,7 +56,7 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
         if (e.instrument >= 0)
             last[e.track] = e.instrument;
         else
-            e.instrument = last[e.track];
+            e.instrument = last[e.track] >= 0 ? last[e.track] : std::int16_t {0};
     }
     img->finish();
     return img;

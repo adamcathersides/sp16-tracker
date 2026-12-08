@@ -494,6 +494,27 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         const auto& n = nodes[static_cast<std::size_t>(row)];
         if (n.folder || n.message || ! n.readable)
             return false;
+        // P1 one pool (DESIGN-v2 §2a): in tracker mode every load fills the selected pool slot — FOLDER → TRACKS the
+        // slots from it on, LOAD TO SLICES with SLICED notes on. Tracks have no sound of their own.
+        if (const int slot = sh.soundInstrument(); slot != Shared::kTrackSound)
+        {
+            const int first = std::max(0, slot);
+            if (to != kFolderToTracks)
+                return loadInstrument(first, row, to == kToSlices);
+            int f = row;
+            while (f > 0 && nodes[static_cast<std::size_t>(f - 1)].level >= n.level)
+                --f;
+            int i = first;
+            for (int k = f; k < static_cast<int>(nodes.size()) && i < kPoolSlots; ++k)
+            {
+                const auto& m = nodes[static_cast<std::size_t>(k)];
+                if (m.level < n.level)
+                    break;
+                if (m.level == n.level && ! m.folder && ! m.message && m.readable)
+                    loadInstrument(i++, k, false);
+            }
+            return true;
+        }
         const int scene = sh.scene(), t0 = track & (core::kTracks - 1);
         host()->preview().stop(); // loading silences the preview (PreviewService)
         loadingRow = row;
@@ -523,7 +544,8 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
     // Fork, tracker-first: the row's file into instrument `instrument` (0–63) of the pool: loaded through the host's
     // instrument TrackSamples (slot scene i / 16, track i % 16, as SampleHost::syncInstruments), then the file joins
     // the project and the slot plays it (domain::trackerLoadInstrument, one undo step).
-    bool loadInstrument(int instrument, int row)
+    static constexpr int kPoolSlots = 64; // 01–64 on the STEP keys (STEP × BAR)
+    bool loadInstrument(int instrument, int row, bool sliced = false)
     {
         if (! validRow(row) || instrument < 0 || instrument >= model::kTrackerInstruments)
             return false;
@@ -542,7 +564,7 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
         std::weak_ptr<BrowsePart> self = weak_from_this();
         inst.loadFile(core::SceneIndex {instrument / core::kTracks}, core::TrackIndex {instrument % core::kTracks}, n.file,
                       core::kEngineRate,
-                      [self, instrument, name = n.file.filename().string()](core::SceneIndex, core::TrackIndex,
+                      [self, instrument, sliced, name = n.file.filename().string()](core::SceneIndex, core::TrackIndex,
                                                                              base::Result<lib::SampleHandle> r,
                                                                              const lib::LoadInfo& loaded) {
                           auto part = self.lock();
@@ -557,7 +579,8 @@ struct BrowsePart : std::enable_shared_from_this<BrowsePart>
                               return;
                           }
                           domain::trackerLoadInstrument(part->sh.bus(), instrument,
-                                                        part->host()->instruments().refFor(loaded.file, loaded));
+                                                        part->host()->instruments().refFor(loaded.file, loaded),
+                                                        r.value() ? r.value()->frames : 0, loaded.loopStart, sliced);
                       });
         return true;
     }

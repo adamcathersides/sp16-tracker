@@ -143,15 +143,14 @@ TEST_CASE("app tracker: trk.noteAt keeps the timing; trk.insertRow / trk.deleteR
     CHECK(a.view().cells[3][2].note == 60);
 }
 
-TEST_CASE("app tracker: an instrument takes a track's sample; notes carry INSTR; the view lists names", "[app][tracker]")
+TEST_CASE("app tracker: an instrument's sample; notes carry INSTR; the view lists names", "[app][tracker]")
 {
     Area a;
     auto& p = a.edit();
     p.samples.push_back({"sha256:k1", "$Lib/Samples/Kick.wav", "Kick", {}});
-    p.scenes[0].tracks[2].playback.sample = "sha256:k1";
 
-    CHECK_FALSE(a.cmd("trk.instFromTrack", 0, 5)); // track 6 plays no sample
-    REQUIRE(a.cmd("trk.instFromTrack", 4, 2));
+    CHECK_FALSE(a.cmd("trk.instFromTrack", 4, 2)); // gone with P1 one pool
+    REQUIRE(domain::trackerSetInstrument(a.bus, 4, "sha256:k1", "Kick"));
     REQUIRE(a.bus.project().instruments.size() == 5);
     CHECK(a.bus.project().instruments[4].sample() == "sha256:k1");
     const auto& v = a.view();
@@ -177,8 +176,7 @@ TEST_CASE("app tracker: the phrase view and commands", "[app][tracker][phrase]")
 {
     Area a;
     a.edit().samples.push_back({"sha256:b1", "$Lib/Samples/Bass.wav", "Bass", {}});
-    a.edit().scenes[0].tracks[0].playback.sample = "sha256:b1";
-    REQUIRE(a.cmd("trk.instFromTrack", 2, 0));
+    REQUIRE(domain::trackerSetInstrument(a.bus, 2, "sha256:b1", "Bass"));
     const auto view = [&] {
         const auto* v = static_cast<const gui::screens::PhraseView*>(a.router.view("tracker.phrase"));
         REQUIRE(v != nullptr);

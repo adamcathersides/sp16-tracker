@@ -565,16 +565,7 @@ void registerTracker(UiRouter& r, Shared& sh)
             return domain::trk::paste(part->sh.bus(), part->editedPattern(), c.a, c.b, part->songClip);
         return domain::trackerPaste(part->sh.bus(), part->at(c.a), c.b, part->clip);
     });
-    // trk.instFromTrack: a = instrument 0–127, b = track: the instrument takes the sample that track plays in this
-    // scene (load it there with BROWSE first). trk.instClear: a = instrument: the slot is emptied.
-    r.addCommand("trk.instFromTrack", [part](const gui::UiCommand& c) {
-        const auto& p = part->sh.project();
-        const auto& track = p.scenes[static_cast<std::size_t>(part->sh.scene())].tracks[static_cast<std::size_t>(c.b & (core::kTracks - 1))];
-        const auto* ref = track.playback.sample.empty() ? nullptr : p.sample(track.playback.sample);
-        if (ref == nullptr)
-            return false;
-        return domain::trackerSetInstrument(part->sh.bus(), c.a, ref->id, ref->name);
-    });
+    // trk.instClear: a = instrument: the slot is emptied. (trk.instFromTrack went with P1 one pool: no track sounds.)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
     // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
     r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {

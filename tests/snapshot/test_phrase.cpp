@@ -78,7 +78,7 @@ TEST_CASE("snapshot.phrase: without an instrument or a phrase the screen says ho
     snapshot::ShellFixture fx;
     REQUIRE(fx.shell->open("track.phrase"));
     CHECK(has(texts(fx.settle()), "No instrument chosen"));
-    CHECK(sent(fx, "trk.phraseFocus -1 -1"));
+    CHECK(sent(fx, "trk.phraseFocus 0 -1")); // P1 one pool: instrument 01 is current from the start
 
     static gui::screens::PhraseView none;
     none = {};

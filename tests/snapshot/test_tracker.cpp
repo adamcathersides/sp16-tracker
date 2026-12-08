@@ -223,9 +223,10 @@ TEST_CASE("snapshot.tracker: a pad writes the note and sounds it until released"
     fx.shell->dispatch(e, fx.now);
     const auto& s = fx.sent;
     REQUIRE(s.size() >= 3);
-    CHECK(std::find(s.begin(), s.end(), "trk.note 0 0 " + std::to_string(64 | 100 << 8)) != s.end());
-    const auto on = std::find(s.begin(), s.end(), "trk.audition 0 64 100");
-    const auto off = std::find(s.begin(), s.end(), "trk.audition 0 64 0");
+    constexpr int ins = (0 + 2) << 8; // P1 one pool: instrument 01 is current from the start, INSTR = (0 + 2) << 8 in b
+    CHECK(std::find(s.begin(), s.end(), "trk.note 0 " + std::to_string(ins) + " " + std::to_string(64 | 100 << 8)) != s.end());
+    const auto on = std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " 100");
+    const auto off = std::find(s.begin(), s.end(), "trk.audition 0 64 0"); // a release names the note only
     CHECK(on != s.end());
     CHECK(off != s.end());
     CHECK(on < off);
@@ -313,14 +314,14 @@ TEST_CASE("snapshot.tracker: EDIT off, pads only sound; REC turns EDIT on (red b
     REQUIRE(fx.shell->open("track.tracker"));
     fx.settle();
     press(fx, sp16::pad(1), 90);
-    CHECK(sentStartsWith(fx, "trk.audition 0 60 90"));
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | 2 << 8) + " 90")); // P1 one pool: instrument 01 is current from the start, INSTR = (0 + 2) << 8 in b
     CHECK_FALSE(sentStartsWith(fx, "trk.note"));
     CHECK_FALSE(has(texts(fx.settle()), "EDIT"));
 
     press(fx, sp16::Control::Rec);
     CHECK(has(texts(fx.settle()), "EDIT"));
     press(fx, sp16::pad(1), 90);
-    CHECK(sentStartsWith(fx, "trk.note 0 0 "));
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | 2 << 8) + " "));
 
     // SHIFT + SELECT push clears, only in EDIT.
     fx.sent.clear();
@@ -344,10 +345,10 @@ TEST_CASE("snapshot.tracker: while playing, FOLLOW writes at the playing row; FO
     fx.settle();
     press(fx, sp16::Control::Rec); // EDIT on (FOLLOW is on by default)
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.noteAt 0 9 ")); // live recording: with its timing
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 " + std::to_string(9 | 2 << 8) + " ")); // live recording: with its timing (INSTR 01)
     v.playFraction = 0.8f; // late in row 9: lands on row 10
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.noteAt 0 10 "));
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 " + std::to_string(10 | 2 << 8) + " "));
 
     // FOLLOW off: the cursor leaves the playhead and stays where it is moved.
     press(fx, sp16::Control::Rec, 0, true);
@@ -360,7 +361,7 @@ TEST_CASE("snapshot.tracker: while playing, FOLLOW writes at the playing row; FO
     v.playStep = 3;
     fx.sent.clear();
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.note 0 29 "));
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(29 | 2 << 8) + " "));
 }
 
 TEST_CASE("snapshot.tracker: SHIFT + BAR marks, copies, cuts and pastes a block", "[snapshot][tracker]")
@@ -436,10 +437,10 @@ TEST_CASE("snapshot.tracker: live recording sends the micro timing; REC lamp sta
     press(fx, sp16::Control::Rec);
     CHECK(fx.shell->state().screenRec == 1);
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.noteAt 0 4 " + std::to_string(60 | 100 << 8 | (6 + 64) << 16)));
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 " + std::to_string(4 | 2 << 8) + " " + std::to_string(60 | 100 << 8 | (6 + 64) << 16)));
     v.playFraction = 0.75f; // early for row 5: −6/24
     press(fx, sp16::pad(1), 100);
-    CHECK(sentStartsWith(fx, "trk.noteAt 0 5 " + std::to_string(60 | 100 << 8 | (-6 + 64) << 16)));
+    CHECK(sentStartsWith(fx, "trk.noteAt 0 " + std::to_string(5 | 2 << 8) + " " + std::to_string(60 | 100 << 8 | (-6 + 64) << 16)));
 
     v.playStep = 0; // stopped: plain entry at the cursor
     fx.sent.clear();
@@ -452,7 +453,7 @@ TEST_CASE("snapshot.tracker: live recording sends the micro timing; REC lamp sta
     CHECK(fx.shell->state().screenRec == 0);
 }
 
-TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, capturing a track's sample", "[snapshot][tracker]")
+TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes; SHIFT + STEP 14 is free", "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     static gui::screens::TrackerView v;
@@ -464,9 +465,9 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     REQUIRE(fx.shell->open("track.tracker"));
     auto t = texts(fx.settle());
     CHECK(has(t, "06")); // row 0 track 1: instrument 5 shows as INS 06 (01–64)
-    CHECK(has(t, "01\xC2\xB7--")); // TRK·INS: track 01, no current instrument
+    CHECK(has(t, "01\xC2\xB7" "01")); // TRK·INS: track 01, instrument 01 (P1 one pool: always one)
 
-    // SHIFT + knob 2: instrument 00 → … 05
+    // SHIFT + knob 2: instrument 01 → … 06
     hal::ControlEvent sh;
     sh.kind = hal::ControlEvent::Kind::Press;
     sh.control = sp16::Control::Shift;
@@ -474,7 +475,7 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     hal::ControlEvent turn;
     turn.kind = hal::ControlEvent::Kind::Turn;
     turn.control = sp16::Control::Knob2;
-    turn.value = 6; // −1 + 6 = 5
+    turn.value = 5; // 0 + 5 = 5
     fx.shell->dispatch(turn, fx.now);
     sh.kind = hal::ControlEvent::Kind::Release;
     fx.shell->dispatch(sh, fx.now);
@@ -489,8 +490,8 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes, ca
     const int note = static_cast<int>(fx.values.get("tracker.octave", 0)) * 12 + 12;
     CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(note | (5 + 2) << 8) + " 100"));
 
-    press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: capture
-    CHECK(sentStartsWith(fx, "trk.instFromTrack 5 0"));
+    press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: free since P1 one pool (FROM TRACK is gone)
+    CHECK_FALSE(sentStartsWith(fx, "trk.instFromTrack"));
 }
 
 TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and from it to freesp16's HOME", "[snapshot][tracker]")
@@ -522,11 +523,9 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     fx.settle();
     auto& st = fx.shell->state();
     CHECK(st.screenStepPage == 0);
-    CHECK(st.screenStepSelected == -1);
-    CHECK(has(texts(fx.settle()), "INS --  \xC2\xB7  the track's own sound  \xC2\xB7  STEP picks an instrument"));
+    CHECK(st.screenStepSelected == 0); // P1 one pool: always a slot, 01 to start
+    CHECK(has(texts(fx.settle()), "INS 01  \xC2\xB7  SMP  \xC2\xB7  Kick"));
     CHECK(st.screenStepLoaded == ((std::uint64_t {1} << 0) | (std::uint64_t {1} << 18)));
-
-    press(fx, sp16::step(1)); // instrument 01
     CHECK(fx.values.get("tracker.currentInstrument", 0) == 0.0f);
     press(fx, sp16::Control::Bar2); // page 2: instruments 17–32
     CHECK(fx.values.get("tracker.slotPage", 0) == 1.0f);

@@ -149,7 +149,7 @@ TEST_CASE("tracker player: an empty INS repeats the track's last instrument, acr
     song.patterns[0].rows = 4;
     song.patterns[1].rows = 4;
     // Track 0: a note with no INS first (before any instrument), then INS 2, then no INS; pattern 1 switches to 7.
-    // Track 1 never names an instrument: its own sound. Track 2: OFF does not change the instrument.
+    // Track 1 never names an instrument: instrument 01 (P1 one pool). Track 2: OFF does not change the instrument.
     song.patterns[0].cells = {cell(0, 0, 60), cell(0, 1, 60, 2), cell(0, 2, 62), cell(1, 0, 60),
                               cell(2, 0, 60, 4), cell(2, 1, model::trk::kNoteOff), cell(2, 2, 60)};
     song.patterns[1].cells = {cell(0, 0, 64), cell(0, 1, 64, 7), cell(0, 2, 65)};
@@ -167,7 +167,7 @@ TEST_CASE("tracker player: an empty INS repeats the track's last instrument, acr
     CHECK(instrumentAt(4, 0) == 2); // pattern 1 row 0: still 2
     CHECK(instrumentAt(5, 0) == 7);
     CHECK(instrumentAt(6, 0) == 7);
-    CHECK(instrumentAt(0, 1) == -1); // never named: the track's own sound
+    CHECK(instrumentAt(0, 1) == 0); // never named: instrument 01 (P1 one pool)
     CHECK(instrumentAt(1, 2) == -1); // OFF: no instrument of its own
     CHECK(instrumentAt(2, 2) == 4);
 }

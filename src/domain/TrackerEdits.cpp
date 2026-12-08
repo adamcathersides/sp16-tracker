@@ -346,7 +346,8 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
     bus.execute(edit::makeSetValue("INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
-bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::SampleRef& ref)
+bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::SampleRef& ref, std::int64_t frames,
+                           std::optional<std::int64_t> loopStart, bool sliced)
 {
     if (index < 0 || index >= model::kTrackerInstruments || ref.id.empty())
         return false;
@@ -357,6 +358,11 @@ bool trackerLoadInstrument(edit::CommandBus& bus, int index, const model::Sample
     model::TrackerInstrument fresh;
     fresh.playback.sample = ref.id;
     fresh.name = ref.name;
+    frames = std::max<std::int64_t>(0, frames);
+    fresh.playback.length = frames; // 0 = the whole sample
+    if (loopStart)
+        fresh.playback.loopStart = std::clamp<std::int64_t>(*loopStart, 0, frames > 0 ? frames : *loopStart);
+    fresh.sliceNotes = sliced;
     if (next[static_cast<std::size_t>(index)] == fresh)
         return false;
     next[static_cast<std::size_t>(index)] = std::move(fresh);

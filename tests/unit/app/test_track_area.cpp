@@ -2,6 +2,7 @@
 // CommandBus (undoable) and the views follow the model — SEQUENCE, the FX slots / SELECT FX / effect knob keys,
 // BROWSE (library tree, load to track, unload), MOTION, SET SLICE, LFO destinations, SELECT CH and the samples view.
 // No shell (AppContext::host null): questions are answered with their affirmative button.
+#include "app/SettingsValues.h"
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
@@ -334,6 +335,54 @@ TEST_CASE("track area: BROWSE lists the library, loads a file onto a track and u
     CHECK(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
     REQUIRE(a.bus.undo());
     CHECK_FALSE(a.bus.project().scenes[0].tracks[2].playback.sample.empty());
+}
+
+TEST_CASE("track area: in tracker mode BROWSE loads into the selected pool slot, never a track (P1 one pool)",
+          "[app][track][tracker]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-browse-pool";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples" / "Drums");
+    writeWav(lib / "Samples" / "Drums" / "kick.wav", 4410);
+    writeWav(lib / "Samples" / "Drums" / "snare.wav", 2205);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    app::SettingsValues settings;
+    settings.set("tracker.mode", 0, 1.0f);
+    settings.set("tracker.currentInstrument", 0, 7.0f); // slot 08
+    Area a(&samples);
+    a.ctx.settings = &settings;
+    REQUIRE(a.cmd("browse.open", 0));
+    auto rowOf = [&](std::string_view name) {
+        const auto* b = a.view<gui::screens::BrowseView>("browse");
+        for (std::size_t i = 0; i < b->rows.size(); ++i)
+            if (b->rows[i].name == name)
+                return static_cast<int>(i);
+        return -1;
+    };
+    REQUIRE(a.cmd("browse.toggle", 0, 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Samples"), 0));
+    REQUIRE(a.cmd("browse.toggle", rowOf("Drums"), 0));
+    const auto tracksBefore = a.bus.project().scenes[0].tracks;
+
+    REQUIRE(a.cmd("browse.load", 2, rowOf("kick.wav"), 1)); // LOAD TO SLICES, asked from track 3
+    samples.workers().drain();
+    samples.frame();
+    REQUIRE(a.bus.project().instruments.size() == 8);
+    const auto& kick = a.bus.project().instruments[7];
+    CHECK(kick.name == "kick");
+    CHECK(kick.playback.length == 4410); // freesp16's load: the whole file
+    CHECK(kick.sliceNotes);              // LOAD TO SLICES → SLICED notes
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
+
+    // FOLDER → TRACKS: the folder's files into slots 08, 09 …
+    REQUIRE(a.cmd("browse.load", 0, rowOf("kick.wav"), 2));
+    samples.workers().drain();
+    samples.frame();
+    REQUIRE(a.bus.project().instruments.size() == 9);
+    CHECK(a.bus.project().instruments[7].name == "kick");
+    CHECK_FALSE(a.bus.project().instruments[7].sliceNotes);
+    CHECK(a.bus.project().instruments[8].name == "snare");
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
 }
 
 namespace

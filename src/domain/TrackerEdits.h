@@ -55,7 +55,11 @@ bool trackerSetInstrument(edit::CommandBus&, int index, const std::string& sampl
 // Fork, tracker-first: BROWSE loaded a file into instrument `index`: the file joins the project's sample pool (when new)
 // and the slot becomes a fresh sample instrument playing it (the old one's settings and phrases go). One undo step
 // "LOAD INSTRUMENT". False when the ref has no id, the index is invalid, or the slot already is exactly that.
-bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef& ref);
+// P1c: as freesp16's track load (domain::assignSample) — the region is the whole file (`frames`, 0 = unknown: to the
+// end) and LOOP START the file's own loop point when it has one; `sliced` (LOAD TO SLICES) turns SLICED notes on with
+// the default grid.
+bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef& ref, std::int64_t frames = 0,
+                           std::optional<std::int64_t> loopStart = {}, bool sliced = false);
 // Fork, tracker-first M3: LOAD INSTRUMENT picked a CLAP plug-in: the slot becomes a fresh PLUGIN instrument hosting
 // `pluginId` (its defaults; `name` shown, `pathHint` where its binary was) heard on `outputTrack` (0–15). One undo
 // step "LOAD INSTRUMENT". False when the id is empty, the index invalid, or nothing changed.
