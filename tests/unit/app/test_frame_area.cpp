@@ -7,10 +7,8 @@
 #include "deck/base/rt/RealtimeContract.h"
 #include "edit/CommandBus.h"
 #include "gui/core/TouchStripView.h"
-#include "gui/screens/arranger/ArrangerView.h"
 #include "gui/screens/bpmquantize/BpmQuantizeView.h"
 #include "gui/screens/mixer/MixerView.h"
-#include "gui/screens/scenemanager/SceneManagerView.h"
 #include "model/InputCodes.h"
 #include "model/Project.h"
 
@@ -43,89 +41,6 @@ struct Rig
     const model::Project& p() const { return bus.project(); }
 };
 } // namespace
-
-TEST_CASE("Frame area: ARRANGER commands and view")
-{
-    Rig r;
-    CHECK(r.view<gui::screens::ArrangerView>("arranger").rows.empty());
-    REQUIRE(r.cmd("scene.queue", 2, 5)); // no engine: the selection changes at once
-    CHECK(r.p().settings.currentScene == 2);
-    REQUIRE(r.cmd("arranger.insertCurrent", 0));
-    REQUIRE(r.cmd("arranger.append", 2, 4)); // END OF ARRANGEMENT, REPEAT turned to 4
-    CHECK_FALSE(r.cmd("arranger.insertCurrent", 5)); // past the end
-    REQUIRE(r.cmd("arranger.edit", 0, 3, 1255)); // BPM 125.5
-    const auto& v = r.view<gui::screens::ArrangerView>("arranger");
-    REQUIRE(v.rows.size() == 2);
-    CHECK(v.rows[0].scene == 2);
-    CHECK(v.rows[0].pattern == 5);
-    CHECK(v.rows[0].bpm == 125.5f);
-    CHECK(v.rows[1].repeats == 4);
-    CHECK(v.rows[1].length16 == 4 * 16);
-    CHECK(v.playing == -1);
-
-    REQUIRE(r.cmd("arranger.copy", 1));
-    CHECK(r.view<gui::screens::ArrangerView>("arranger").clipboardHasRow);
-    REQUIRE(r.cmd("arranger.paste", 0));
-    REQUIRE(r.cmd("arranger.move", 0, 2));
-    REQUIRE(r.cmd("arranger.duplicate", 0));
-    REQUIRE(r.cmd("arranger.delete", 0));
-    CHECK(r.p().arrangement.sections.size() == 3);
-    REQUIRE(r.cmd("arranger.clear"));
-    CHECK(r.p().arrangement.sections.empty());
-    REQUIRE(r.cmd("edit.undo"));
-    CHECK(r.p().arrangement.sections.size() == 3);
-    REQUIRE(r.cmd("edit.redo"));
-    CHECK(r.p().arrangement.sections.empty());
-    CHECK_FALSE(r.cmd("arranger.start", 0)); // no rows, no engine
-}
-
-TEST_CASE("Frame area: SCENE MANAGER commands and view")
-{
-    Rig r;
-    auto p = model::newProject();
-    p->scenes[0].patterns[0].cells[3][0].trig = model::Trig::Full;
-    p->scenes[0].patterns[0].cells[3][9].trig = model::Trig::Full;
-    r.bus.replaceProject(std::move(p));
-
-    const auto& v = r.view<gui::screens::SceneManagerView>("sceneManager");
-    const auto revision = v.revision;
-    REQUIRE(v.scenes.size() == 16);
-    CHECK(v.scenes[0].patterns[0].hasContent);
-    CHECK(v.scenes[0].patterns[0].triggers[3] == ((1ull << 0) | (1ull << 9)));
-    CHECK_FALSE(v.scenes[1].hasContent);
-
-    REQUIRE(r.cmd("scene.copy", 0));
-    REQUIRE(r.cmd("scene.paste", 4));
-    CHECK(r.p().scenes[4].patterns[0].cells[3][9].trig == model::Trig::Full);
-    CHECK_FALSE(r.cmd("pattern.paste", 1, 1)); // the clipboard holds a scene
-    REQUIRE(r.cmd("pattern.copy", 0, 0));
-    REQUIRE(r.cmd("pattern.paste", 1, 2));
-    REQUIRE(r.cmd("pattern.swap", 1 * 16 + 2, 1 * 16 + 3));
-    CHECK(r.p().scenes[1].patterns[3].cells[3][0].trig == model::Trig::Full);
-    REQUIRE(r.cmd("steps.copy", 0, 3, (9 << 8) | 1));
-    REQUIRE(r.cmd("steps.paste", 2 * 16, 7, 0));
-    CHECK(r.p().scenes[2].patterns[0].cells[7][0].trig == model::Trig::Full);
-    REQUIRE(r.cmd("steps.delete", 0, -1, (0 << 8) | 16));
-    CHECK(r.p().scenes[0].patterns[0].cells[3][0].empty());
-    REQUIRE(r.cmd("track.copy", 4, 3, 1));
-    REQUIRE(r.cmd("track.paste", 5, 8, 1));
-    CHECK(r.p().scenes[5].patterns[0].cells[8][9].trig == model::Trig::Full);
-    REQUIRE(r.cmd("track.exchange", 5, 8, 1)); // TRACK SETTING swap: track 9 ↔ track 2 of scene 6
-    CHECK(r.p().scenes[5].patterns[0].cells[1][9].trig == model::Trig::Full);
-    CHECK(r.p().scenes[5].patterns[0].cells[8][9].empty());
-    REQUIRE(r.cmd("track.delete", 5, 1, 1));
-    REQUIRE(r.cmd("scene.swap", 4, 6));
-    REQUIRE(r.cmd("scene.delete", 6));
-    CHECK_FALSE(r.cmd("scene.delete", 6)); // already the default
-
-    v.setName(3, "CHORUS");
-    CHECK(r.p().scenes[3].name == "CHORUS");
-    const auto& after = r.view<gui::screens::SceneManagerView>("sceneManager");
-    CHECK(after.revision != revision);
-    CHECK(after.scenes[3].name == "CHORUS");
-    REQUIRE(r.cmd("edit.undo"));
-    CHECK(r.p().scenes[3].name.empty());
-}
 
 TEST_CASE("Frame area: MIXER, ANALOG FILTER and BPM/QUANTIZE")
 {

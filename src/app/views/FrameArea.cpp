@@ -1,6 +1,5 @@
 // The Frame area's views and commands (app/views/Areas.h): MIXER (bus FX names, the bus page), ANALOG FILTER (afs.*),
-// ARRANGER (rows, every arranger.* command, edit.undo / redo), SCENE MANAGER (the sceneManager view and its scene /
-// pattern / steps / track edits, scene.queue to the engine's switcher with the selection following the switch),
+// edit.undo / redo and the scene follow-up (fork, P4: ARRANGER / SCENE MANAGER went),
 // BPM/QUANTIZE; PROJECT (app/views/frame/ProjectViews.cpp) and RENDER AUDIO (app/views/frame/RenderViews.cpp). The
 // edits are domain:: operations through the CommandBus; this file only translates UiCommand ↔ domain and fills views.
 #include "app/AudioHost.h"
@@ -10,7 +9,6 @@
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
 #include "app/views/frame/FrameParts.h"
-#include "domain/Arrangement.h"
 #include "domain/FrameOps.h"
 #include "domain/InputBpm.h"
 #include "domain/SceneOps.h"
@@ -19,11 +17,9 @@
 #include "engine/scene/SceneImage.h"
 #include "gui/core/TouchStripView.h"
 #include "gui/core/UiState.h"
-#include "gui/screens/arranger/ArrangerView.h"
 #include "gui/screens/bpmquantize/BpmQuantizeView.h"
 #include "gui/screens/mixer/Afs.h"
 #include "gui/screens/mixer/MixerView.h"
-#include "gui/screens/scenemanager/SceneManagerView.h"
 #include "model/Project.h"
 
 #include <algorithm>
@@ -38,7 +34,6 @@ namespace app
 {
 namespace
 {
-namespace arr = domain::arrangement;
 namespace sc = domain::scenes;
 using gui::UiCommand;
 using SwitchMsg = engine::bridge::SwitchMsg;
@@ -171,15 +166,6 @@ struct FrameState
     explicit FrameState(AppContext& c) : ctx(c), afs(c) {}
     AppContext& ctx;
 
-    arr::RowClipboard rows;
-    std::vector<gui::screens::ArrangerRow> arrangerRows;
-    gui::screens::ArrangerView arranger;
-
-    sc::Clipboard clip;
-    std::array<gui::screens::SceneSlot, core::kScenes> slots {};
-    gui::screens::SceneManagerView sceneManager;
-    std::uint64_t cachedState = ~0ull;
-    const model::Project* cachedProject = nullptr;
     std::uint64_t seenBlocks = 0;
     int requestedScene = -1, requestedPattern = -1; // a switch posted to the engine, not yet seen in its feed
     edit::Subscription opened;
@@ -203,27 +189,6 @@ struct FrameState
     }
     bool playing() const { return ctx.engine != nullptr && ctx.engine->feed().playing; }
 
-    // ---- scene / pattern switch
-    bool queue(int scene, int pattern)
-    {
-        scene &= core::kScenes - 1;
-        pattern &= core::kPatterns - 1;
-        if (ctx.engine != nullptr)
-        {
-            SwitchMsg m;
-            m.op = SwitchOp::Request;
-            m.scene = static_cast<std::uint8_t>(scene);
-            m.pattern = static_cast<std::uint8_t>(pattern);
-            if (! ctx.engine->bridge().post(m))
-                return false;
-            requestedScene = scene;
-            requestedPattern = pattern;
-            if (playing())
-                return true; // the engine switches at the boundary; follow() takes it into the model
-        }
-        run(sc::setCurrent(project(), scene, pattern)); // stopped: at once (SCN-021)
-        return true;
-    }
     // Once per frame: the model's selection follows the switches the engine made (queued ones, the arranger's).
     void follow()
     {
@@ -267,82 +232,6 @@ struct FrameState
     }
 
     // ---- views
-    const gui::screens::ArrangerView* arrangerView()
-    {
-        const auto& p = project();
-        const int n = arr::rowCount(p);
-        arrangerRows.resize(at(n));
-        for (int r = 0; r < n; ++r)
-        {
-            const auto& s = p.arrangement.sections[at(r)];
-            auto& row = arrangerRows[at(r)];
-            row.scene = s.scene & (core::kScenes - 1);
-            row.pattern = s.pattern & (core::kPatterns - 1);
-            row.repeats = s.repeats;
-            row.bpm = s.bpm ? static_cast<float>(*s.bpm) : 0.0f;
-            row.length16 = arr::length16(p, s);
-        }
-        arranger.rows = arrangerRows;
-        arranger.playing = -1;
-        arranger.remaining = 0;
-        if (ctx.engine != nullptr && p.settings.playArrangement)
-        {
-            const auto feed = ctx.engine->feed();
-            if (feed.arrangerRow >= 0 && feed.arrangerRow < n)
-            {
-                arranger.playing = feed.arrangerRow;
-                arranger.remaining = feed.arrangerRemaining;
-            }
-        }
-        arranger.clipboardHasRow = rows.hasRow();
-        return &arranger;
-    }
-
-    const gui::screens::SceneManagerView* sceneManagerView()
-    {
-        const auto& p = project();
-        const auto state = ctx.bus->history().state();
-        if (state != cachedState || &p != cachedProject)
-        {
-            cachedState = state;
-            cachedProject = &p;
-            ++sceneManager.revision;
-            for (int s = 0; s < core::kScenes; ++s)
-            {
-                const auto& scene = p.scenes[at(s)];
-                auto& slot = slots[at(s)];
-                slot.name = scene.name;
-                slot.hasContent = sc::hasContent(p, s);
-                for (int pat = 0; pat < core::kPatterns; ++pat)
-                {
-                    const auto& src = scene.patterns[at(pat)];
-                    auto& dst = slot.patterns[at(pat)];
-                    dst.length = src.length;
-                    dst.hasContent = false;
-                    for (int t = 0; t < core::kTracks; ++t)
-                    {
-                        std::uint64_t bits = 0;
-                        const auto& cells = src.cells[at(t)];
-                        for (int st = 0; st < core::kStepsPerPattern; ++st)
-                            if (cells[at(st)].trig == model::Trig::Full || cells[at(st)].trig == model::Trig::Half)
-                                bits |= std::uint64_t {1} << st;
-                        dst.triggers[at(t)] = bits;
-                        dst.hasContent = dst.hasContent || bits != 0;
-                    }
-                }
-            }
-        }
-        sceneManager.scenes = slots;
-        sceneManager.pendingScene = sceneManager.pendingPattern = -1;
-        sceneManager.queueHandled = ctx.engine != nullptr;
-        if (ctx.engine != nullptr)
-        {
-            const auto feed = ctx.engine->feed();
-            sceneManager.pendingScene = feed.pendingScene;
-            sceneManager.pendingPattern = feed.pendingPattern;
-        }
-        return &sceneManager;
-    }
 
     const gui::screens::MixerView* mixerView()
     {
@@ -374,51 +263,10 @@ struct FrameState
     }
 };
 
-void registerArranger(UiRouter& r, const std::shared_ptr<FrameState>& s)
+// The scene follow-up (the model's selection follows the engine) and undo / redo. Fork, P4: the ARRANGER and SCENE
+// MANAGER views and their arranger.* / scene.* / pattern.* / steps.* / track.* edits went with the screens.
+void registerFrameCore(UiRouter& r, const std::shared_ptr<FrameState>& s)
 {
-    r.addView("arranger", [s] { return static_cast<const void*>(s->arrangerView()); });
-    r.addCommand("arranger.insertCurrent", [s](const UiCommand& c) {
-        const auto [scene, pattern] = s->current();
-        return s->run(arr::insertRow(s->project(), c.a, arr::rowOf(scene, pattern)));
-    });
-    r.addCommand("arranger.move", [s](const UiCommand& c) { return s->run(arr::moveRow(s->project(), c.a, c.b)); });
-    r.addCommand("arranger.duplicate", [s](const UiCommand& c) { return s->run(arr::duplicateRow(s->project(), c.a)); });
-    r.addCommand("arranger.copy", [s](const UiCommand& c) { return s->rows.copy(s->project(), c.a); });
-    r.addCommand("arranger.paste", [s](const UiCommand& c) { return s->run(s->rows.pasteBefore(s->project(), c.a)); });
-    r.addCommand("arranger.delete", [s](const UiCommand& c) { return s->run(arr::deleteRow(s->project(), c.a)); });
-    r.addCommand("arranger.clear", [s](const UiCommand&) { return s->run(arr::clear(s->project())); });
-    const auto value = [](int field, int v) { return field == static_cast<int>(arr::RowField::Bpm) ? v / 10.0 : v; };
-    r.addCommand("arranger.edit", [s, value](const UiCommand& c) {
-        if (c.b < 0 || c.b > static_cast<int>(arr::RowField::Bpm))
-            return false;
-        return s->run(arr::editField(s->project(), c.a, static_cast<arr::RowField>(c.b), value(c.b, c.c)));
-    });
-    r.addCommand("arranger.append", [s, value](const UiCommand& c) {
-        if (c.a < 0 || c.a > static_cast<int>(arr::RowField::Bpm))
-            return false;
-        const auto [scene, pattern] = s->current();
-        const auto row = arr::withField(arr::rowOf(scene, pattern), static_cast<arr::RowField>(c.a), value(c.a, c.b));
-        return s->run(arr::appendRow(s->project(), row));
-    });
-    r.addCommand("arranger.start", [s](const UiCommand& c) {
-        if (s->ctx.engine == nullptr || c.a < 0 || c.a >= arr::rowCount(s->project()))
-            return false;
-        SwitchMsg m;
-        m.op = SwitchOp::ArrangerStart;
-        m.value = static_cast<float>(c.a);
-        return s->ctx.engine->bridge().post(m); // UI-305: the engine cues the row (PLAY starts there)
-    });
-    r.addCommand("edit.undo", [s](const UiCommand&) { return s->ctx.bus->undo(); });
-    r.addCommand("edit.redo", [s](const UiCommand&) { return s->ctx.bus->redo(); });
-}
-
-void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
-{
-    s->sceneManager.setName = [w = std::weak_ptr<FrameState>(s)](int scene, std::string_view name) {
-        if (auto st = w.lock())
-            st->run(sc::renameScene(st->project(), scene, name));
-    };
-    r.addView("sceneManager", [s] { return static_cast<const void*>(s->sceneManagerView()); });
     r.addFrame([s](double now) {
         s->nowMs = now;
         if (s->inputBpm)
@@ -431,40 +279,8 @@ void registerSceneManager(UiRouter& r, const std::shared_ptr<FrameState>& s)
             st->opened_(c);
     });
 
-    const auto sceneOf = [](int at) { return (at / core::kPatterns) & (core::kScenes - 1); };
-    const auto patternOf = [](int at) { return at & (core::kPatterns - 1); };
-    r.addCommand("scene.queue", [s](const UiCommand& c) { return s->queue(c.a, c.b); });
-    r.addCommand("scene.copy", [s](const UiCommand& c) { return s->clip.copyScene(s->project(), c.a); });
-    r.addCommand("scene.paste", [s](const UiCommand& c) { return s->run(s->clip.pasteScene(s->project(), c.a)); });
-    r.addCommand("scene.swap", [s](const UiCommand& c) { return s->run(sc::swapScenes(s->project(), c.a, c.b)); });
-    r.addCommand("scene.delete", [s](const UiCommand& c) { return s->run(sc::resetScene(s->project(), c.a)); });
-    r.addCommand("pattern.copy", [s](const UiCommand& c) { return s->clip.copyPattern(s->project(), c.a, c.b); });
-    r.addCommand("pattern.paste", [s](const UiCommand& c) { return s->run(s->clip.pastePattern(s->project(), c.a, c.b)); });
-    r.addCommand("pattern.swap", [=](const UiCommand& c) {
-        return s->run(sc::swapPatterns(s->project(), sceneOf(c.a), patternOf(c.a), sceneOf(c.b), patternOf(c.b)));
-    });
-    r.addCommand("pattern.delete", [s](const UiCommand& c) { return s->run(sc::resetPattern(s->project(), c.a, c.b)); });
-    constexpr int kByte = 8, kByteMask = 0xFF; // lint-ok: c packs first step << 8 | count
-    r.addCommand("steps.copy", [=](const UiCommand& c) {
-        return s->clip.copySteps(s->project(), sceneOf(c.a), patternOf(c.a), c.b, (c.c >> kByte) & kByteMask, c.c & kByteMask);
-    });
-    r.addCommand("steps.paste", [=](const UiCommand& c) {
-        return s->run(s->clip.pasteSteps(s->project(), sceneOf(c.a), patternOf(c.a), c.b, c.c));
-    });
-    r.addCommand("steps.delete", [=](const UiCommand& c) {
-        return s->run(sc::clearSteps(s->project(), sceneOf(c.a), patternOf(c.a), c.b, (c.c >> kByte) & kByteMask,
-                                     c.c & kByteMask));
-    });
-    r.addCommand("track.copy", [s](const UiCommand& c) { return s->clip.copyTrack(s->project(), c.a, c.b, c.c != 0); });
-    r.addCommand("track.paste", [s](const UiCommand& c) {
-        return s->run(s->clip.pasteTrack(s->project(), c.a, c.b, c.c != 0));
-    });
-    r.addCommand("track.delete", [s](const UiCommand& c) {
-        return s->run(sc::resetTrack(s->project(), c.a, c.b, c.c != 0));
-    });
-    r.addCommand("track.exchange", [s](const UiCommand& c) { // TRACK SETTING swap: a = scene, b / c = the tracks
-        return s->run(sc::swapTracks(s->project(), c.a, c.b, c.c));
-    });
+    r.addCommand("edit.undo", [s](const UiCommand&) { return s->ctx.bus->undo(); });
+    r.addCommand("edit.redo", [s](const UiCommand&) { return s->ctx.bus->redo(); });
 }
 
 void registerMixerAndTransport(UiRouter& r, const std::shared_ptr<FrameState>& s)
@@ -543,8 +359,7 @@ void registerFrameArea(UiRouter& router, AppContext& context)
     if (context.bus == nullptr)
         return;
     auto state = std::make_shared<FrameState>(context);
-    registerArranger(router, state);
-    registerSceneManager(router, state);
+    registerFrameCore(router, state);
     registerMixerAndTransport(router, state);
     frame::registerProjectViews(router, context);
     frame::registerRenderViews(router, context);

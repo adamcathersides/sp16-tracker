@@ -21,10 +21,8 @@
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/lfo/LfoView.h"
-#include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/sampling/SamplingView.h"
-#include "gui/screens/sequence/SequenceView.h"
 #include "gui/screens/setslice/SliceView.h"
 #include "model/Project.h"
 #include "params/Params.h"
@@ -83,53 +81,6 @@ void writeWav(const fs::path& file, int frames)
         put16(f, static_cast<std::uint16_t>(static_cast<std::int16_t>(8000.0 * std::sin(i * 0.05))));
 }
 } // namespace
-
-TEST_CASE("track area: SEQUENCE view and commands edit the current pattern", "[app][track]")
-{
-    Area a;
-    auto& pat = a.edit().scenes[0].patterns[0];
-    pat.cells[0][0].trig = model::Trig::Full;
-    pat.cells[0][1].trig = model::Trig::Half;
-    pat.cells[0][1].offset = 5;
-    pat.setLock({2, 0, model::LockSlot::RetriggerCount, 4.0, {}});
-
-    const auto* v = a.view<gui::screens::SequenceView>("sequence");
-    REQUIRE(v != nullptr);
-    CHECK(v->length == 16);
-    CHECK(v->cells[0].kind == gui::StepKind::Full);
-    CHECK(v->cells[1].kind == gui::StepKind::Half);
-    CHECK(v->cells[1].offset24 == 5);
-    CHECK(v->cells[2].locked);
-    CHECK(v->cells[2].retrigCount == 4);
-    CHECK(v->playStep == 0);
-
-    CHECK(a.cmd("seq.shift", 0, 0, 1));
-    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
-    CHECK(a.bus.project().scenes[0].patterns[0].lock(3, 0, model::LockSlot::RetriggerCount) != nullptr);
-    CHECK(a.cmd("seq.quantize", 0, 0, 0)); // mask 0 = the whole bar
-    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][2].offset == 0);
-    CHECK(a.cmd("seq.confirmClear", 0, 0, 0b110)); // steps 2–3 hold the shifted triggers
-    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].empty());
-    CHECK_FALSE(a.cmd("seq.confirmClear", 0, 0, 0b110)); // nothing left to clear: the screen's toast
-    REQUIRE(a.bus.undo());
-    CHECK(a.bus.project().scenes[0].patterns[0].cells[0][1].trig == model::Trig::Full);
-}
-
-TEST_CASE("track area: seq.trackLength is the track's TRACK LENGTH in the current pattern", "[app][track]")
-{
-    Area a;
-    auto& values = a.router.values();
-    REQUIRE(values.spec("seq.trackLength") != nullptr);
-    const auto& pat = a.bus.project().scenes[0].patterns[0];
-    CHECK(values.get("seq.trackLength", 0x02) == 16.0f); // following the pattern
-    values.set("seq.trackLength", 0x02, 5.0f);           // scene 1, track 3
-    CHECK(pat.trackLength[2] == 5);
-    CHECK(values.get("seq.trackLength", 0x02) == 5.0f);
-    CHECK(values.get("seq.trackLength", 0x03) == 16.0f);
-    CHECK(a.view<gui::screens::SequenceView>("sequence") != nullptr);
-    values.set("seq.trackLength", 0x02, 16.0f); // the pattern's length: follows it again
-    CHECK(pat.trackLength[2] == 0);
-}
 
 TEST_CASE("areas: SELECT FX under MIXER's MASTER/SEND FX lists the page's bus slot", "[app][track]")
 {
@@ -419,59 +370,6 @@ TEST_CASE("track area: BROWSE resumes its tree, keeps it over a search and delet
     CHECK(focused() == "snare.wav");
     CHECK(host.toast == "Deleted kick.wav");
     CHECK_FALSE(a.cmd("browse.delete", rowOf("Drums"))); // folders are not deleted
-}
-
-TEST_CASE("track area: MOTION lists the track's lanes and clears them", "[app][track]")
-{
-    Area a;
-    auto& pat = a.edit().scenes[0].patterns[0];
-    pat.setLock({1, 0, model::LockSlot::Volume, 50.0, {}});
-    pat.setLock({4, 0, model::LockSlot::Volume, 60.0, {}});
-    pat.setLock({4, 0, model::LockSlot::Pan, 10.0, {}});
-    const int volume = static_cast<int>(model::LockSlot::Volume);
-    const int pan = static_cast<int>(model::LockSlot::Pan);
-
-    const auto* v = a.view<gui::screens::MotionView>("motion");
-    REQUIRE(v != nullptr);
-    CHECK(v->lanes == ((std::uint64_t {1} << volume) | (std::uint64_t {1} << pan)));
-    CHECK(v->stepsMask == ((std::uint64_t {1} << 1) | (std::uint64_t {1} << 4)));
-    bool hasVolume = false;
-    for (const auto& s : v->slots)
-        hasVolume = hasVolume || (s.slot == volume && ! s.key.empty());
-    CHECK(hasVolume);
-
-    // ADD PARAMETER: an empty lane until a point is written.
-    const int start = static_cast<int>(model::LockSlot::Start);
-    CHECK(a.cmd("motion.addLane", 0, start));
-    CHECK((a.view<gui::screens::MotionView>("motion")->added >> start & 1u) == 1u);
-
-    CHECK(a.cmd("motion.clearStep", 0, volume, 4));
-    CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Volume) == nullptr);
-    CHECK(a.cmd("motion.clear", 0, volume));
-    CHECK((a.view<gui::screens::MotionView>("motion")->lanes >> volume & 1u) == 0u);
-    CHECK(a.cmd("motion.confirmClearAll", 0, 1));
-    CHECK(a.view<gui::screens::MotionView>("motion")->lanes == 0);
-    CHECK(a.view<gui::screens::MotionView>("motion")->added == 0);
-    REQUIRE(a.bus.undo());
-    CHECK(a.bus.project().scenes[0].patterns[0].lock(4, 0, model::LockSlot::Pan) != nullptr);
-}
-
-TEST_CASE("track area: MOTION offers NOTE2–4 on MIDI tracks, not on the mono AS-1", "[app][track]")
-{
-    Area a;
-    const auto has = [&](model::LockSlot slot) {
-        for (const auto& s : a.view<gui::screens::MotionView>("motion")->slots)
-            if (s.slot == static_cast<int>(slot))
-                return true;
-        return false;
-    };
-    a.edit().scenes[0].tracks[0].type = model::TrackType::Midi;
-    CHECK(has(model::LockSlot::MidiNote));
-    CHECK(has(model::LockSlot::Note3));
-    a.edit().scenes[0].tracks[0].type = model::TrackType::As1;
-    CHECK(has(model::LockSlot::MidiNote));
-    CHECK_FALSE(has(model::LockSlot::Note2));
-    CHECK_FALSE(has(model::LockSlot::Note4));
 }
 
 TEST_CASE("track area: LFO destinations follow the catalogue and the inserts' effects", "[app][track]")
