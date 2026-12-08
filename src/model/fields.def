@@ -373,6 +373,7 @@ APP_FIELD(TrackerInstrument, playback,    20, "") // P1 one pool: freesp16's sou
 APP_FIELD(TrackerInstrument, ampEnv,      21, "")
 APP_FIELD(TrackerInstrument, slices,      22, "")
 APP_FIELD(TrackerInstrument, sliceNotes,  23, "")
+APP_FIELD(TrackerInstrument, insertFx,    24, "") // DESIGN-v2 §2b: the instrument's FX1 / FX2
 APP_MODEL_END(TrackerInstrument)
 
 APP_MODEL_STRUCT(ProjectOrigin)

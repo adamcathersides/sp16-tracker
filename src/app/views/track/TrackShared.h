@@ -54,6 +54,11 @@ struct Shared
     const dsp::SampleBuffer* buffer(int track) const noexcept;
     // The pool id of that sample ("" = none).
     const std::string& soundSample(int track) const noexcept;
+    // DESIGN-v2 §2b: the pool instrument whose own FX1 / FX2 the FX pages edit (UiState::fxInstrument, tracker mode),
+    // −1 = the selected track's; and the scene value domain/FxEdits takes for FX slot `slot` (FX1 / FX2 of that
+    // instrument: domain::instrumentFxScene; else the current scene).
+    int fxInstrument() const noexcept;
+    int fxScene(int slot) const noexcept;
     // A toast on the shell (none in tests without one).
     void toast(std::string_view text) const;
     // The screen saver has blanked the screen (nothing drawn is seen: a plug-in's canvas need not render).

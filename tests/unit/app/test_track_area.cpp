@@ -953,3 +953,50 @@ TEST_CASE("track area: SAMPLING's EDIT normalizes / fades the selection and save
     CHECK_FALSE(a.cmd("sampling.saveSelection.", 1, 0, 0)); // no name
     CHECK_FALSE(a.cmd("sampling.normalize", 5, 0));         // no sample there
 }
+
+TEST_CASE("track area: from the INSTRUMENT MENU the FX pages edit the instrument's own FX1 / FX2 (DESIGN-v2 §2b)",
+          "[app][track][tracker]")
+{
+    app::SettingsValues settings;
+    settings.set("tracker.mode", 0, 1.0f);
+    settings.set("tracker.currentInstrument", 0, 3.0f);
+    Area a;
+    a.ctx.settings = &settings;
+    MessageHost host;
+    host.source = &a.router.values();
+    a.ctx.host = &host;
+    REQUIRE(domain::trackerSetInstrument(a.bus, 3, "sha256:aa", "Pad"));
+    const auto tracksBefore = a.bus.project().scenes[0].tracks;
+    host.ui.fxInstrument = 3; // what the INSTRUMENT MENU sets
+
+    const auto* sel = a.view<gui::popups::FxSelectView>("fx.select");
+    REQUIRE(sel != nullptr);
+    int dist = -1;
+    for (std::size_t i = 0; i < sel->insert.size(); ++i)
+        if (sel->insert[i].label == "DISTORTION")
+            dist = static_cast<int>(i);
+    REQUIRE(dist >= 0);
+    REQUIRE(a.cmd("fx.select", 0, host.ui.trackScope(), dist)); // FX1
+    CHECK(a.bus.project().instruments[3].insertFx[0].type == model::EffectType::Distortion);
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore); // the track's FX untouched
+    // The FX1 page's knobs: the instrument's.
+    const auto* slots = a.view<gui::screens::FxSlotsView>("fx.slots");
+    REQUIRE(slots != nullptr);
+    CHECK(slots->slots[0].effect == "distortion");
+    const auto key = slots->slots[0].columns[0];
+    REQUIRE_FALSE(key.empty());
+    const float before = a.router.values().get(key, host.ui.trackScope());
+    a.router.values().set(key, host.ui.trackScope(), before < 0.5f ? 0.9f : 0.1f);
+    CHECK(a.router.values().get(key, host.ui.trackScope()) != before);
+    CHECK(a.bus.project().instruments[3].insertFx[0].params != model::EffectSlot {}.params);
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
+    // BYPASS of the instrument's FX1.
+    REQUIRE(a.cmd("fx.toggleBypass", 0, host.ui.trackScope(), 0));
+    CHECK(a.bus.project().instruments[3].insertFx[0].bypass);
+
+    // The TRACK MENU's FX: the track's again.
+    host.ui.fxInstrument = -1;
+    REQUIRE(a.cmd("fx.select", 1, host.ui.trackScope(), dist)); // FX2 of track 1
+    CHECK(a.bus.project().scenes[0].tracks[0].insertFx[1].type == model::EffectType::Distortion);
+    CHECK(a.bus.project().instruments[3].insertFx[1].type == model::EffectType::Off);
+}

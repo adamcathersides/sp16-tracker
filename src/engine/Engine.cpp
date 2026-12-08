@@ -77,12 +77,21 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     fx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances);
     fx_.prepare(fs, kBlockFrames);
     fx_.setSleepWhenSilent(config.fxSleep);
+    instFx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances); // fork: the instrument FX lanes
+    instFx_.prepare(fs, kBlockFrames);
+    instFx_.setSleepWhenSilent(config.fxSleep);
+    for (int t = 0; t < kTracks; ++t)
+    {
+        laneInserts_[static_cast<std::size_t>(t)].lane = &instFx_;
+        laneInserts_[static_cast<std::size_t>(t)].track = t;
+    }
     xfader_.prepare(fs);   // XFADER
     xyFx_.build(::fx::EffectRegistry::builtin()); // XY FX: its own Master processors
     xyFx_.prepare(fs, kBlockFrames);
     xyFx_.setContext(&fx_.context());
     xyFx_.setBlock(&ctx_); // LOOPER: the transport's grid
     slots_.attach(&sources_, &fx_, &mixer_);
+    slots_.setInstrumentFx(&instFx_);
     outputs_.prepare(fs);
     present_ = {0, 0}; // set by the first period
     afs_.prepare(fs);
@@ -204,11 +213,27 @@ void Engine::setPoolSample(int index, const voice::SampleBuffer* buffer) noexcep
         dsp::release(old);
 }
 
+void Engine::loadInstrumentFx(int track, int instrument) noexcept
+{
+    track &= kTracks - 1;
+    laneOwner_[static_cast<std::size_t>(track)] = static_cast<std::int16_t>(instrument);
+    for (int u = 0; u < fxbank::kInsertUnits; ++u)
+        instFx_.applySlot(fxbank::insertSlot(track, u),
+                          instrument >= 0 && instrument < kPoolInstruments
+                              ? poolSettings_[static_cast<std::size_t>(instrument)].fx[static_cast<std::size_t>(u)]
+                              : fxbank::FxSlotSettings {});
+}
+
 void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
 {
     if (index < 0 || index >= kPoolInstruments)
         return;
+    const bool fxChanged = poolSettings_[static_cast<std::size_t>(index)].fx != s.fx;
     poolSettings_[static_cast<std::size_t>(index)] = s;
+    if (fxChanged) // an edit of its FX reaches the lanes that hold it now
+        for (int t = 0; t < kTracks; ++t)
+            if (laneOwner_[static_cast<std::size_t>(t)] == index)
+                loadInstrumentFx(t, index);
     sources_.setPoolOutput(index, s.outputTrack);
     for (int t = 0; t < kTracks; ++t) // a sounding note of it follows the new settings
         sources_.sample(t).poolChanged(index);
@@ -656,6 +681,12 @@ void Engine::stepTracks() noexcept
     auto& b = *b_;
     b.auxActive = false; // the aux writers of this block (preview, metronome) start from nothing
     fx_.beginBlock(fxContext(), ctx_.startedThisBlock);
+    instFx_.beginBlock(fxContext(), ctx_.startedThisBlock);
+    // Fork (DESIGN-v2 §2b): a track whose note starts with another instrument takes that instrument's FX in its lane.
+    for (int t = 0; t < kTracks; ++t)
+        if (const int p = sources_.sample(t).pendingPool(); p != sources::SampleInstrument::kNoStart &&
+                                                           p != laneOwner_[static_cast<std::size_t>(t)])
+            loadInstrumentFx(t, p);
     // Time stretch (step 8a): a queued backend swap, the governor (FX load + last block's MASTER TEMPO voices), the
     // tempo pair of every voice, and the priming budget handed out in track order before the parallel render.
     stretch_.beginBlock(voice::stretch::governorInput(fx_));
@@ -667,6 +698,13 @@ void Engine::stepTracks() noexcept
         src.voice().grantPrimes(stretch_.grantPrimes(src.masterTempoStarts()));
     }
     fx_.fillHooks(hooks_);
+    for (int t = 0; t < kTracks; ++t) // fork: the instrument lane before the track's own inserts
+        if (! instFx_.insertIdle(t))
+        {
+            auto& lane = laneInserts_[static_cast<std::size_t>(t)];
+            lane.next = hooks_.insert[static_cast<std::size_t>(t)];
+            hooks_.insert[static_cast<std::size_t>(t)] = &lane;
+        }
     // Tracks on a direct output leave the main bus (faded) for it (step 12).
     mixer_.setMainExcluded(outputs_.directTracks());
     // The analog filter (step 9 to 13): its ports this block, its track point around that track's inserts.

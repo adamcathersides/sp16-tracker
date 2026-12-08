@@ -175,7 +175,28 @@ int EngineBridge::serviceFx() // rt-ok: message thread
             continue;
         posted += prefetchFx(s, want) ? 1 : 0;
     }
+    // Fork (DESIGN-v2 §2b): an instrument lane switched to an effect it holds no instance of plays dry until this one
+    // arrives (a block or two).
+    for (int s = 0; s < fxbank::kInsertSlots; ++s)
+    {
+        const int want = engine_.instrumentFx().slot(s).missing();
+        if (want < 0)
+            continue;
+        const auto& sent = instFxSent_[static_cast<std::size_t>(s)];
+        if (sent.type == want && block_.load(std::memory_order_acquire) < sent.block + kFxResendBlocks)
+            continue;
+        posted += sendInstrumentFx(s, want) ? 1 : 0;
+    }
     return posted;
+}
+
+bool EngineBridge::sendInstrumentFx(int slot, int type) // rt-ok: message thread (allocates and prepares the instance)
+{
+    auto e = engine_.instrumentFx().slot(slot).makeInstance(type);
+    if (! e)
+        return false;
+    instFxSent_[static_cast<std::size_t>(slot)] = {type, block_.load(std::memory_order_acquire)};
+    return install(InstallKind::FxInstance, kInstrumentFxSlot + slot, type, std::move(e));
 }
 
 bool EngineBridge::postNote(const notes::LiveNote& n) noexcept
@@ -475,7 +496,8 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
                 return false;
             auto* inst = const_cast<::fx::EffectBase*>( // lint-ok: the slot runs the instance it adopts
                 static_cast<const ::fx::EffectBase*>(m.object));
-            if (auto* rejected = e.fx().adopt(s, i, inst))
+            auto& bank = s >= kInstrumentFxSlot ? e.instrumentFx() : e.fx(); // fork: an instrument lane's
+            if (auto* rejected = bank.adopt(s >= kInstrumentFxSlot ? s - kInstrumentFxSlot : s, i, inst))
                 retired_.retire(rejected, m.destroy, block_.load(std::memory_order_relaxed));
             return true;
         }

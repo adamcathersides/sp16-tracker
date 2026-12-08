@@ -4,6 +4,7 @@
 #include "core/Limits.h"
 #include "deck/base/Log.h"
 #include "domain/SliceEdits.h"
+#include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/seq/PhrasePlayer.h"
 #include "engine/seq/TrackerPlayer.h"
@@ -94,7 +95,10 @@ void SampleHost::attach(EngineHost& engine)
                                      .tracks[static_cast<std::size_t>(track & (core::kTracks - 1))]
                                      .slices;
             installSlices(scene, track);
-            syncInstruments(p); // fork (tracker): a project open reaches here too
+            // Fork (tracker): the pool once per sync — every instrument change is a project-scope Sample change, which
+            // calls this hook for every scene × track (256 times); (0, 0) is always one of them (a project open too).
+            if (scene == 0 && track == 0)
+                syncInstruments(p);
         });
 }
 
@@ -142,7 +146,10 @@ void SampleHost::syncInstruments(const model::Project& project)
     {
         const bool has = i < static_cast<int>(project.instruments.size());
         const auto& inst = has ? project.instruments[static_cast<std::size_t>(i)] : model::TrackerInstrument {};
-        poolWant_[static_cast<std::size_t>(i)] = engine::seq::poolSettings(inst);
+        poolWant_[static_cast<std::size_t>(i)] =
+            engine::seq::poolSettings(inst, nullptr,
+                                      engine_ != nullptr ? engine_->engine().fx().types(::fx::SlotKind::Insert)
+                                                         : std::span<const ::fx::EffectDescriptor* const> {});
         instrumentSlices_[static_cast<std::size_t>(i)] = inst.slices;
         sendPoolSettings(i);
     }

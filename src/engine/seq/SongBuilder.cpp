@@ -1,6 +1,7 @@
 // Fork, tracker-first: model::TrackerSong → SongImage (TrackerPlayer.h). Message thread (allocates).
 #include "engine/seq/TrackerPlayer.h"
 
+#include "engine/fx/FxModel.h"
 #include "engine/scene/SceneImage.h"
 
 #include "model/Project.h"
@@ -62,7 +63,8 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
     return img;
 }
 
-voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice::SliceMap* slices) noexcept
+voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice::SliceMap* slices,
+                                 std::span<const ::fx::EffectDescriptor* const> insertTypes) noexcept
 {
     voice::PoolSettings s;
     s.playback = scene::playbackParamsOf(i.playback);
@@ -71,6 +73,10 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice:
         s.slices = *slices;
     s.sliceNotes = i.sliceNotes;
     s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
+    if (! insertTypes.empty())
+        for (int u = 0; u < fxbank::kInsertUnits; ++u)
+            s.fx[static_cast<std::size_t>(u)] =
+                fxbank::settingsOf(i.insertFx[static_cast<std::size_t>(u)], ::fx::SlotKind::Insert, insertTypes);
     return s;
 }
 } // namespace engine::seq

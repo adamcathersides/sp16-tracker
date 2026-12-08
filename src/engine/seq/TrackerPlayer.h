@@ -14,6 +14,7 @@
 #include "engine/seq/PhrasePlayer.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/voice/PoolSettings.h"
+#include "fx/EffectDescriptor.h"
 #include "model/Enums.h"
 
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace model
@@ -85,8 +87,10 @@ struct SongImage
 std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song);
 // Fork: how an instrument's sample plays, as the engine reads it (InstallKind::PoolSettings); `slices` = its slice
 // table built for its loaded sample (domain::slice::buildTable; null = none yet, the default grid plays).
+// `insertTypes` = the FX bank's insert type list (FxSlotBank::types(Insert)): converts its FX1 / FX2 (empty: Off).
 voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument,
-                                 const voice::SliceMap* slices = nullptr) noexcept;
+                                 const voice::SliceMap* slices = nullptr,
+                                 std::span<const ::fx::EffectDescriptor* const> insertTypes = {}) noexcept;
 
 class TrackerPlayer
 {

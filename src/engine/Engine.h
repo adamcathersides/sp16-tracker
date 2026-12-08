@@ -210,6 +210,10 @@ public:
     afs::AnalogFilterSlot& analogFilter() noexcept { return afs_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
     const fxbank::FxSlotBank& fx() const noexcept { return fx_; }
+    // Fork (DESIGN-v2 §2b): the instrument FX lanes (tests; the app reads the insert type list from fx()).
+    const fxbank::FxSlotBank& instrumentFx() const noexcept { return instFx_; }
+    fxbank::FxSlotBank& instrumentFx() noexcept { return instFx_; }
+    int instrumentFxOwner(int track) const noexcept { return laneOwner_[static_cast<std::size_t>(track & (kTracks - 1))]; }
     mix::Xfader& xfader() noexcept { return xfader_; }
     fxbank::XyFx& xyFx() noexcept { return xyFx_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
@@ -368,6 +372,29 @@ private:
     mod::MotionPlayer motion_;
     mod::Ribbon ribbon_;
     fxbank::FxSlotBank fx_;
+    // Fork (DESIGN-v2 §2b): the instrument FX — one lane (2 units) per track holding the FX1 / FX2 of the instrument
+    // the track plays now, run before the track's own inserts (the channel's). laneOwner_ = the instrument a lane
+    // holds (−1 = none: Off).
+    fxbank::FxSlotBank instFx_;
+    std::array<std::int16_t, kTracks> laneOwner_ = [] {
+        std::array<std::int16_t, kTracks> a {};
+        a.fill(-1);
+        return a;
+    }();
+    struct LaneInsert final : mix::BusInsert
+    {
+        fxbank::FxSlotBank* lane = nullptr;
+        mix::BusInsert* next = nullptr; // the track's own inserts (null: idle)
+        int track = 0;
+        void process(float* l, float* r) noexcept override
+        {
+            lane->processInsert(track, l, r);
+            if (next != nullptr)
+                next->process(l, r);
+        }
+    };
+    std::array<LaneInsert, kTracks> laneInserts_ {};
+    void loadInstrumentFx(int track, int instrument) noexcept;
     mix::Xfader xfader_; // XFADER
     fxbank::XyFx xyFx_; // XY FX
     mix::Hooks hooks_ {};

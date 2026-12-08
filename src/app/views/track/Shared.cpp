@@ -4,6 +4,7 @@
 #include "app/PowerHost.h"
 #include "app/SampleHost.h"
 #include "app/SettingsValues.h"
+#include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
 #include "gui/core/ScreenHost.h"
 #include "model/Project.h"
@@ -39,6 +40,18 @@ const dsp::SampleBuffer* Shared::buffer(int track) const noexcept
                    ? ctx.samples->instruments().current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks))
                    : nullptr;
     return ctx.samples->tracks().current(core::SceneIndex(scene()), core::TrackIndex(track & (core::kTracks - 1)));
+}
+
+int Shared::fxInstrument() const noexcept
+{
+    const auto* st = ctx.state();
+    return st != nullptr && soundInstrument() != kTrackSound ? st->fxInstrument : -1;
+}
+
+int Shared::fxScene(int slot) const noexcept
+{
+    const int i = fxInstrument();
+    return i >= 0 && (slot & 3) < 2 ? domain::instrumentFxScene(i) : scene();
 }
 
 const std::string& Shared::soundSample(int track) const noexcept

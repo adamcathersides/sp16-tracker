@@ -202,15 +202,16 @@ constexpr std::string_view kTypeBadges[kModes] = {"SMPL", "MIDI", "THRU", "AS-1"
 
 // Fork, tracker-first (DESIGN-v2 §2b): the INSTRUMENT MENU ("instrument.menu") — this panel on the selected pool
 // instrument (UiState::pool): its sound pages (PLAYBACK / AMP ENV edit the instrument through ModelParamSource;
-// BROWSE / SAMPLING / LIVE SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 /
-// LFO of instruments come with the instrument FX engine (step 3): shown, not yet editable.
+// BROWSE / SAMPLING / LIVE SAMPLING load into its slot), no SEQUENCE / MOTION / MIXER (the track is the mixer channel). FX1 / FX2 are
+// the instrument's own (UiState::fxInstrument: the FX pages edit them; the engine runs them in the lane of the track
+// that plays it, before the track's FX). Its LFO comes later.
 constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsLfo {"insLfo", "LFO \xC2\xB7 COMING", Thumb::Lfo, {}, nullptr, true};
 constexpr Card kInsPlugin {"insPlugin", "PLUGIN", Thumb::Keys, "track.instrument", nullptr};
 constexpr Chain kInstrumentChains[2] = {
     // A sample instrument.
-    {{kPlayback, kAmp, kInsFx1, kInsFx2, kNoCard, kInsLfo},
+    {{kPlayback, kAmp, kFx1, kFx2, kNoCard, kInsLfo},
      0b0111,
      false,
      {Action {AK::Button, "PHRASES", "track.instrument", {}, nullptr},
@@ -276,6 +277,8 @@ public:
         }
         if (const auto* v = mode_ == kPluginMode ? h.viewAs<PluginPageView>("plugin.page") : nullptr)
             pluginChanges_ = v->changes; // drawn with these values (the strip too, whatever holds the focus)
+        // DESIGN-v2 §2b: the FX pages opened from here edit the instrument's own FX (INSTRUMENT MENU) or the track's.
+        h.state().fxInstrument = instrument_ ? std::max(0, h.state().pool) : -1;
         bindFocused();
         const auto colour = instrument_ ? p.accent : theme::trackColour(padColour(h, t));
         dl.fill({16, L::contentTop, 1248, L::contentH}, p.surface1, tk::radiusM);

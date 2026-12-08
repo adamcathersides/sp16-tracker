@@ -49,6 +49,8 @@ public:
         mixer_ = mixer;
     }
     void setForkJoin(parallel::ForkJoin* fj) noexcept { forkJoin_ = fj; }
+    // Fork (DESIGN-v2 §2b): the instrument FX bank — a track renders on silence while its instrument lane rings too.
+    void setInstrumentFx(fxbank::FxSlotBank* fx) noexcept { instFx_ = fx; }
 
     // ---- audio thread ----
     void setHelperTracks(std::uint32_t mask) noexcept { helper_ = mask & kAllTracks; } // allowed on the helper
@@ -68,6 +70,8 @@ private:
 
     sources::SourceBank* sources_ = nullptr;
     fxbank::FxSlotBank* fx_ = nullptr;
+    fxbank::FxSlotBank* instFx_ = nullptr; // fork: the instrument FX lanes
+    bool rings(int t) const noexcept; // an insert of the track rings (its own or its instrument lane's)
     Mixer* mixer_ = nullptr;
     parallel::ForkJoin* forkJoin_ = nullptr;
     std::uint32_t helper_ = kAllTracks;

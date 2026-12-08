@@ -771,8 +771,10 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(t, "SMP"));
     CHECK(has(t, "PLAYBACK"));
     CHECK(has(t, "AMP ENVELOPE"));
-    CHECK(has(t, "FX1 \xC2\xB7 COMING"));
+    CHECK(has(t, "FX1 : NONE")); // the instrument's own FX (DESIGN-v2 §2b)
+    CHECK(has(t, "FX2 : NONE"));
     CHECK(has(t, "LFO \xC2\xB7 COMING"));
+    CHECK(st.fxInstrument == 2); // the FX pages opened from here edit instrument 03's FX
     CHECK(has(t, "BROWSE"));
     CHECK(has(t, "SAMPLING/EDIT"));
     CHECK(has(t, "PHRASES"));
@@ -785,6 +787,9 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     fx.shell->dispatch(turn, fx.now); // BROWSE → SAMPLING/EDIT → PLAYBACK (the rotary visits the header first)
     press(fx, sp16::Control::SelectorPush);
     CHECK(fx.shell->current().id == "track.playback");
+    REQUIRE(fx.shell->open("track.menu")); // the TRACK MENU: the track's FX again
+    fx.settle();
+    CHECK(st.fxInstrument == -1);
     // A plug-in instrument: the PLUGIN card, LOAD into its slot.
     REQUIRE(fx.shell->open("instrument.menu"));
     st.poolPlugin = true;

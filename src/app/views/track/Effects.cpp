@@ -143,13 +143,14 @@ struct EffectsPart
         std::uint32_t h = 2166136261u;
         for (int s = 0; s < kSlots; ++s)
         {
-            fillSlot(slots.slots[static_cast<std::size_t>(s)], s, scene, track);
-            const auto& m = domain::fxSlotOf(sh.project(), s, scene, track);
+            fillSlot(slots.slots[static_cast<std::size_t>(s)], s, sh.fxScene(s), track); // fork: an instrument's FX1 / FX2
+            const auto& m = domain::fxSlotOf(sh.project(), s, sh.fxScene(s), track);
             h = (h ^ (static_cast<std::uint32_t>(m.type) << 1 | (m.sync ? 1u : 0u))) * 16777619u;
             if (m.type == model::EffectType::Plugin)
                 h = (h ^ plugins.changes(s)) * 16777619u;
         }
         h = (h ^ static_cast<std::uint32_t>(scene << 4 | track)) * 16777619u;
+        h = (h ^ static_cast<std::uint32_t>(sh.fxInstrument() + 1) << 8) * 16777619u;
         slots.changes = h;
         slots.mode =
             static_cast<gui::screens::FxMode>(sh.project().scenes[static_cast<std::size_t>(scene)].routing.fxMode);
@@ -209,11 +210,11 @@ struct EffectsPart
     {
         if (choices[0].empty())
             buildLists();
-        const int scene = sh.scene(), track = sh.track();
+        const int track = sh.track();
         for (int s = 0; s < kSlots; ++s)
         {
             const auto& l = lists[static_cast<std::size_t>(kindOf(s))];
-            const auto* d = descriptorOf(domain::fxSlotOf(sh.project(), s, scene, track));
+            const auto* d = descriptorOf(domain::fxSlotOf(sh.project(), s, sh.fxScene(s), track));
             const auto it = std::find(l.begin(), l.end(), d);
             select.current[static_cast<std::size_t>(s)] = it == l.end() ? -1 : static_cast<int>(it - l.begin());
         }
@@ -232,6 +233,16 @@ struct EffectsPart
         const auto type = l[static_cast<std::size_t>(c.c)] == nullptr
                               ? model::EffectType::Off
                               : engine::fxbank::effectTypeOf(l[static_cast<std::size_t>(c.c)]->id);
+        if (slot < 2 && sh.fxInstrument() >= 0) // fork: the instrument's own FX1 / FX2
+        {
+            if (type == model::EffectType::Plugin)
+            {
+                sh.toast("Plug-in effects on instruments: not yet (on tracks they work)");
+                return false;
+            }
+            domain::selectFxType(sh.bus(), slot, sh.fxScene(slot), track, type);
+            return true;
+        }
         domain::selectFxType(sh.bus(), slot, scene, track, type);
         return true;
     }
@@ -261,7 +272,9 @@ void registerEffects(UiRouter& r, Shared& sh)
     r.addCommand("fx.toggleBypass",
                  [part](const gui::UiCommand& c)
                  {
-                     const int slot = c.a & 3, scene = c.b & (core::kScenes - 1), track = c.c & (core::kTracks - 1);
+                     const int slot = c.a & 3, track = c.c & (core::kTracks - 1);
+                     const int scene = part->sh.fxInstrument() >= 0 && slot < 2 ? part->sh.fxScene(slot)
+                                                                                 : c.b & (core::kScenes - 1);
                      const bool on = domain::fxSlotOf(part->sh.project(), slot, scene, track).bypass;
                      return domain::setFxBypass(part->sh.bus(), slot, scene, track, ! on);
                  });

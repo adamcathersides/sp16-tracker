@@ -4,9 +4,12 @@
 // on the note's track (the track's voice and envelope lane take the instrument's sound; the track's FX apply).
 #pragma once
 
+#include "engine/fx/FxSlotState.h"
 #include "engine/mod/AmpEnvelopeParams.h"
 #include "engine/voice/PlaybackParams.h"
 #include "engine/voice/SliceMap.h"
+
+#include <array>
 
 namespace engine::voice
 {
@@ -17,6 +20,9 @@ struct PoolSettings
     SliceMap slices {};         // built for its sample's frames (another length: the default grid, SliceMap.h)
     bool sliceNotes = false;    // note semitone n (C-4 = 0) plays slice n, untransposed; outside the slices: silent
     int outputTrack = 0;        // M3: a PLUGIN instrument's OUTPUT TRACK (0–15): its audio plays through that track
+    // DESIGN-v2 §2b: its FX1 / FX2 as the instrument FX bank's settings (loaded into the lane of the track that plays
+    // it, Engine::loadInstrumentFx).
+    std::array<fxbank::FxSlotSettings, fxbank::kInsertUnits> fx {};
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

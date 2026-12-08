@@ -231,28 +231,32 @@ void FxSlotBank::setOption(int s, int type, int which, int v) noexcept
         slot(s).setOption(type, which, v);
 }
 
+void FxSlotBank::applySlot(int s, const FxSlotSettings& in) noexcept
+{
+    if (! validSlot(s))
+        return;
+    auto& proc = slot(s);
+    auto& st = state_[static_cast<std::size_t>(s)];
+    proc.requestType(in.type);
+    proc.setBypass(in.bypass != 0);
+    const int t = proc.pending();
+    if (t < 0)
+    {
+        st.lockMask = 0;
+        return;
+    }
+    for (int k = 0; k < kK; ++k)
+        st.stored[static_cast<std::size_t>(t * kK + k)] = clamp01(in.params[k]);
+    for (int i = 0; i < kSlotOptions; ++i)
+        if (((in.optionMask >> i) & 1u) != 0)
+            proc.setOption(t, i, in.options[i]);
+    retype(s, t);
+}
+
 void FxSlotBank::applyScene(const FxSlotState& scene) noexcept
 {
     for (int s = 0; s < kFxSlots; ++s)
-    {
-        const auto& in = scene.slot[static_cast<std::size_t>(s)];
-        auto& proc = slot(s);
-        auto& st = state_[static_cast<std::size_t>(s)];
-        proc.requestType(in.type);
-        proc.setBypass(in.bypass != 0);
-        const int t = proc.pending();
-        if (t < 0)
-        {
-            st.lockMask = 0;
-            continue;
-        }
-        for (int k = 0; k < kK; ++k)
-            st.stored[static_cast<std::size_t>(t * kK + k)] = clamp01(in.params[k]);
-        for (int i = 0; i < kSlotOptions; ++i)
-            if (((in.optionMask >> i) & 1u) != 0)
-                proc.setOption(t, i, in.options[i]);
-        retype(s, t);
-    }
+        applySlot(s, scene.slot[static_cast<std::size_t>(s)]);
     setFxMode(::fx::fxModeFromValue(scene.fxMode));
     setQuirkProfile(scene.quirkMask);
 }

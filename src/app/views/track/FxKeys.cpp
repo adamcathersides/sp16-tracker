@@ -155,8 +155,9 @@ float FxKeys::get(std::string_view key, std::uint16_t scope) const
     const auto* e = find(key);
     if (e == nullptr)
         return 0;
-    const auto& s = domain::fxSlotOf(shared_.project(), e->slot, scope >> 4 & (core::kScenes - 1),
-                                     scope & (core::kTracks - 1));
+    const int scene = e->slot < 2 && shared_.fxInstrument() >= 0 ? shared_.fxScene(e->slot) // fork: an instrument's FX
+                                                                 : scope >> 4 & (core::kScenes - 1);
+    const auto& s = domain::fxSlotOf(shared_.project(), e->slot, scene, scope & (core::kTracks - 1));
     if (engine::fxbank::effectIdOf(s.type) != e->effect)
         return e->defaultValue; // another effect holds the slot
     if (e->def != nullptr)
@@ -173,7 +174,9 @@ void FxKeys::set(std::string_view key, std::uint16_t scope, float value)
     const auto* e = find(key);
     if (e == nullptr)
         return;
-    const int scene = scope >> 4 & (core::kScenes - 1), track = scope & (core::kTracks - 1);
+    const int scene = e->slot < 2 && shared_.fxInstrument() >= 0 ? shared_.fxScene(e->slot) // fork: an instrument's FX
+                                                                 : scope >> 4 & (core::kScenes - 1);
+    const int track = scope & (core::kTracks - 1);
     const auto& s = domain::fxSlotOf(shared_.project(), e->slot, scene, track);
     if (engine::fxbank::effectIdOf(s.type) != e->effect)
         return;

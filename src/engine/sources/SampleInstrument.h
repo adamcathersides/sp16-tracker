@@ -63,6 +63,10 @@ public:
     // The settings of pool entry `index` changed: a note of it that sounds follows them (region, pitch, envelope).
     void poolChanged(int index) noexcept;
     int poolNote() const noexcept { return voice_.mainActive() ? poolNote_ : -1; } // the sounding note's instrument
+    // The instrument of this block's last pending note start (−1 = the track's own sound), kNoStart = none this block
+    // (the engine loads that instrument's FX into the track's lane before the render, DESIGN-v2 §2b).
+    static constexpr int kNoStart = -2;
+    int pendingPool() const noexcept { return numStarts_ > 0 ? starts_[static_cast<std::size_t>(numStarts_ - 1)].pool : kNoStart; }
     int playingSlice() const noexcept { return voice_.mainActive() ? noteSlice_ : -1; } // −1 = whole region / idle
     void push(const notes::NoteEvent&) noexcept override;
     void allNotesOff(int frame) noexcept override;

@@ -34,6 +34,7 @@ struct FxSlotSettings
     std::uint8_t optionMask = 0;          // which of options[] are set
     float params[core::kKnobs]{};         // stored step fractions, internal index k (FX-060)
     std::int16_t options[kSlotOptions]{}; // EffectBase::setOption(i, options[i]) for each set bit i
+    friend bool operator== (const FxSlotSettings&, const FxSlotSettings&) = default; // fork (PoolSettings)
 };
 
 // One scene's FX (FX-004/045, OQ-12): applied at the switch block (FxSlotBank::applyScene).

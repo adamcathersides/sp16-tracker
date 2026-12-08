@@ -47,11 +47,47 @@ inline edit::ExchangeSlot<std::vector<model::TrackerInstrument>> instrumentsValu
             {edit::Structure::Sample, core::Scope::project(), {}}};
 }
 
-// One effect slot: FX1 / FX2 of a track, or the scene's SEND / MASTER (FxSlot order 0–3).
+// Fork (DESIGN-v2 §2b): a scene value ≥ kInstrumentFxScene addresses pool instrument (scene − kInstrumentFxScene)'s
+// own FX1 / FX2 (TrackerInstrument::insertFx) in effectValue — so every FX edit (domain/FxEdits) works on an
+// instrument unchanged. The change is the project's Sample kind (the sample host resends the instrument's settings,
+// its FX included); its `pattern` field carries the instrument (a Sample change never reads it).
+inline constexpr int kInstrumentFxScene = 0x100;
+constexpr int instrumentFxScene(int instrument) noexcept
+{
+    return kInstrumentFxScene + instrument;
+}
+constexpr bool isInstrumentFxScene(int scene) noexcept
+{
+    return scene >= kInstrumentFxScene;
+}
+namespace slots
+{
+inline model::EffectSlot& instrumentFxOf(model::Project& p, const edit::StructuralChange& w, int unit) noexcept
+{
+    static model::EffectSlot none; // rt-ok: message thread; an instrument past the list (never edited for real)
+    const int i = w.pattern.value();
+    if (i < 0 || i >= static_cast<int>(p.instruments.size()))
+    {
+        none = {};
+        return none;
+    }
+    return p.instruments[static_cast<std::size_t>(i)].insertFx[static_cast<std::size_t>(unit & 1)];
+}
+} // namespace slots
+
+// One effect slot: FX1 / FX2 of a track, or the scene's SEND / MASTER (FxSlot order 0–3); with an instrument scene
+// (instrumentFxScene) FX1 / FX2 of that pool instrument.
 inline edit::ExchangeSlot<model::EffectSlot> effectValue(int slot, int scene, int track) noexcept
 {
     using W = edit::StructuralChange;
     using P = model::Project;
+    if (isInstrumentFxScene(scene) && (slot & 3) < 2)
+    {
+        const W where {edit::Structure::Sample, core::Scope::project(), core::PatternIndex {scene - kInstrumentFxScene}};
+        if ((slot & 3) == 0)
+            return {[](P& p, const W& w) noexcept -> model::EffectSlot& { return slots::instrumentFxOf(p, w, 0); }, where};
+        return {[](P& p, const W& w) noexcept -> model::EffectSlot& { return slots::instrumentFxOf(p, w, 1); }, where};
+    }
     switch (slot & 3)
     {
     case 0:

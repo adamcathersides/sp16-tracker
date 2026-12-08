@@ -66,6 +66,7 @@ public:
     void setKnob(int slot, int type, int k, float v01) noexcept;   // the stored value (FX-006/081)
     void setOption(int slot, int type, int which, int v) noexcept; // the descriptor's options[which]
     void applyScene(const FxSlotState& scene) noexcept;            // FX-004/045, at the switch block
+    void applySlot(int slot, const FxSlotSettings&) noexcept;      // one slot as applyScene does (fork: instrument FX)
     void applyStepLocks(int track, const FxStepLocks&) noexcept;   // FX-079: locked or stored value, every k
     void setModulation(int track, int unit, int type, int k, float amount) noexcept; // FX-084
     void setFxMode(::fx::FxMode) noexcept;                                           // FX-008/009

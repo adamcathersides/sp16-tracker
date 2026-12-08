@@ -146,6 +146,9 @@ struct TrackerInstrument
     // audio plays through its OUTPUT TRACK (0–15), whichever track plays its notes. Its state as a PLUGIN track's.
     PluginInstrument plugin {};
     int outputTrack = 0;
+    // DESIGN-v2 §2b: the instrument's own FX1 / FX2 (freesp16's insert slots), self-contained — they process its sound
+    // on the track that plays it, before that track's (the channel's) FX1 / FX2.
+    std::array<EffectSlot, core::kInsertsPerTrack> insertFx {};
     const std::string& sample() const noexcept { return playback.sample; }
     bool isPlugin() const noexcept { return ! plugin.id.empty(); }
     bool used() const noexcept { return ! playback.sample.empty() || isPlugin(); }

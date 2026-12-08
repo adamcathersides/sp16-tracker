@@ -152,6 +152,10 @@ private:
     static constexpr std::uint64_t kFxResendBlocks = 2048; // ≈ 3 s: a lost instance (queue full) is sent again
     std::array<FxSent, fxbank::kFxSlots> fxSent_ {};
     bool sendFx(int slot, int type);
+    // Fork (DESIGN-v2 §2b): the instrument FX lanes' slots travel as kInstrumentFxSlot + slot (FxInstance installs).
+    static constexpr int kInstrumentFxSlot = 0x80;
+    bool sendInstrumentFx(int slot, int type);
+    std::array<FxSent, fxbank::kInsertSlots> instFxSent_ {};
 
     std::atomic<std::uint64_t> block_ {0};
     std::atomic<std::uint64_t> dropped_ {0}, applied_ {0}, deferred_ {0}, ignored_ {0};
