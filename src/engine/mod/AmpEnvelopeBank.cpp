@@ -173,6 +173,7 @@ template <int N> void AmpEnvelopeLanes<N>::trigger(const notes::NoteEvent& t, bo
             break;
         case notes::NoteKind::AllOff:
             e.type = EvRelease;
+            e.source = t.source; // fork (tracker): the song's OFF releases a one-shot note too (applyEvent)
             break;
         case notes::NoteKind::Choke:
             e.type = EvKill;
@@ -234,7 +235,10 @@ template <int N> void AmpEnvelopeLanes<N>::applyEvent(int lane, const Event& e) 
                 reset(lane);
             return;
         case EvRelease: // GATE pad up (ENV-008); One Shot envelopes ignore it
-            if (! gated_[i] || (e.noteId != notes::kNoNote && e.noteId != noteId_[i]))
+            // Fork (tracker, Developer 2026-12-08: "OFF should stop all notes"): an OFF from the song (an AllOff from the
+            // sequencer / a phrase) releases whatever plays, gated or one shot.
+            if (! (e.noteId == notes::kNoNote && e.source == notes::NoteSource::Sequencer) &&
+                (! gated_[i] || (e.noteId != notes::kNoNote && e.noteId != noteId_[i])))
                 return;
             gated_[i] = false;
             if (st == AmpEnvStage::Attack || st == AmpEnvStage::Hold)

@@ -465,7 +465,8 @@ void Shell::updateFrameModels(double nowMs)
     for (const auto id : nav_.path())
         projectPage |= id == kProject;
     cb.back =
-        s.contextBar == ContextBarKind::TrackContext || s.contextBar == ContextBarKind::TrackTypeBypass || projectPage;
+        (s.contextBar == ContextBarKind::TrackContext || s.contextBar == ContextBarKind::TrackTypeBypass || projectPage)
+        && nav_.path().size() > 1; // fork, tracker-first: no BACK on the top screen (the tracker), Developer 2026-12-08
     cb.bpm = state_.bpm.view();
     cb.quantize = state_.quantize.view();
     sceneText_.format("%02d", state_.scene);

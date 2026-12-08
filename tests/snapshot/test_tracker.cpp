@@ -93,7 +93,7 @@ TEST_CASE("snapshot.tracker: the TRACKER screen shows the pattern as tracker row
     CHECK(has(t, "C-4"));  // the kick's note
     CHECK(has(t, "7F"));   // its velocity, hex
     CHECK(has(t, "00"));   // row 0
-    CHECK(has(t, "01 SMP")); // the cursor's track, FULL header
+    CHECK(has(t, "01")); // the cursor's track, FULL header
     CHECK(has(t, "AUTO\xC2\xB7STEP")); // the VIEW knob (step mode in the demo view)
     snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-auto.ppm");
 
@@ -126,7 +126,7 @@ TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow
     fx.shell->dispatch(e, fx.now);
     const auto t = texts(fx.settle());
     CHECK(has(t, "L05-20+"));
-    CHECK(has(t, "03 SMP"));
+    CHECK(has(t, "03"));
 }
 
 TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[snapshot][tracker]")
@@ -136,7 +136,7 @@ TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[sna
     const auto t = texts(fx.settle());
     CHECK(has(t, "---"));
     CHECK(has(t, "15")); // the whole 16-row pattern fits
-    CHECK_FALSE(has(t, "16")); // … and ends at row 15
+    CHECK(std::count(t.begin(), t.end(), std::string("16")) == 1); // … and ends at row 15 (the one "16": track 16's header)
 }
 
 TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SELECT the track", "[snapshot][tracker]")
@@ -159,12 +159,12 @@ TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SE
     CHECK(has(t, "05"));
     send(hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 2); // TRACK 03
     t = texts1();
-    CHECK(has(t, "03 SMP"));
+    CHECK(has(t, "03"));
     send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
     send(hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 6); // track 09
     send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
     t = texts1();
-    CHECK(has(t, "09 MIDI"));
+    CHECK(has(t, "09"));
     CHECK(has(t, "09"));
 }
 
@@ -293,7 +293,7 @@ TEST_CASE("snapshot.tracker: EDIT off, pads only sound; REC turns EDIT on (red b
     CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
     press(fx, sp16::Control::Rec); // EDIT on
     press(fx, sp16::Control::SelectorPush, 0, true);
-    CHECK(sentStartsWith(fx, "trk.clear 0 "));
+    CHECK((sentStartsWith(fx, "trk.clear 0 ") || sentStartsWith(fx, "trk.off 0 "))); // a cell with something: clear; an empty one: OFF (Developer 2026-12-08)
 }
 
 TEST_CASE("snapshot.tracker: while playing, FOLLOW writes at the playing row; FOLLOW off edits at the cursor", "[snapshot][tracker]")
@@ -531,7 +531,7 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     press(fx, sp16::pad(1), 100);
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (18 + 2) << 8) + " "));
     // STEP no longer moves the cursor's track.
-    CHECK(has(texts(fx.settle()), "01 SMP"));
+    CHECK(has(texts(fx.settle()), "01"));
 
     // The selected slot's STEP again: holding an instrument → its INSTRUMENT MENU (DESIGN-v2 §2b).
     press(fx, sp16::step(3));
@@ -772,34 +772,40 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(t, "LOAD"));
 }
 
-TEST_CASE("snapshot.tracker: OFF — the MUTE key writes the note stop in EDIT; the NOTE knob goes below the lowest "
-          "note to OFF, then CUT (Developer 2026-12-08)",
+TEST_CASE("snapshot.tracker: OFF — SHIFT + SELECT push writes the note stop on an empty cell, else clears; the NOTE "
+          "knob goes below the lowest note to OFF, then CUT; SHIFT + NOTE inserts / deletes (Developer 2026-12-08)",
           "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     static gui::screens::TrackerView v;
     v = demoView();
     v.songMode = true;
+    v.cells[0][0] = {};
+    v.cells[0][1] = {};
+    v.cells[0][1].kind = gui::screens::TrackerCellKind::Full;
+    v.cells[0][1].note = 60;
+    v.cells[0][1].velocity = 100;
     fx.views["tracker"] = &v;
     REQUIRE(fx.shell->open("track.tracker"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "MUTE = OFF  \xC2\xB7  OCT 4  \xC2\xB7  STEP 1"));
-    press(fx, sp16::Control::PadModeMute); // EDIT off: a hint, nothing written
+    CHECK(has(t, "SHIFT+PUSH = OFF  \xC2\xB7  OCT 4  \xC2\xB7  STEP 1"));
+    press(fx, sp16::Control::SelectorPush, 0, true); // EDIT off: a hint, nothing written
     CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
     press(fx, sp16::Control::Rec); // EDIT
     fx.sent.clear();
-    press(fx, sp16::Control::PadModeMute);
-    CHECK(sentStartsWith(fx, "trk.off 0 0 0")); // OFF at the cursor (row 0); the cursor moves EDIT STEP on
+    press(fx, sp16::Control::SelectorPush, 0, true);
+    CHECK(sentStartsWith(fx, "trk.off 0 0 0")); // the empty row 0: OFF; the cursor moves EDIT STEP on
     fx.sent.clear();
-    press(fx, sp16::Control::PadModeMute);
-    CHECK(sentStartsWith(fx, "trk.off 0 1 0"));
+    press(fx, sp16::Control::SelectorPush, 0, true);
+    CHECK(sentStartsWith(fx, "trk.clear 0 1")); // row 1 holds a note: cleared, no OFF
+    CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    press(fx, sp16::Control::PadModeMute); // MUTE no longer writes OFF
+    CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    press(fx, sp16::Control::PadModeMute); // (unmute again)
+
     // The NOTE knob below the track's lowest note: OFF, then CUT.
-    v.cells[0][1] = {};
-    v.cells[0][1].kind = gui::screens::TrackerCellKind::Full;
     v.cells[0][1].note = v.tracks[0].noteMin;
-    v.cells[0][1].velocity = 100;
-    hal::ControlEvent up {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, -1};
-    fx.shell->dispatch(up, fx.now); // back to row 1
     fx.sent.clear();
     hal::ControlEvent knob {hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, -1};
     fx.shell->dispatch(knob, fx.now);
@@ -809,6 +815,52 @@ TEST_CASE("snapshot.tracker: OFF — the MUTE key writes the note stop in EDIT; 
     fx.sent.clear();
     fx.shell->dispatch(knob, fx.now);
     CHECK(sentStartsWith(fx, "trk.off 0 1 1")); // CUT
+
+    // SHIFT + NOTE: right inserts a cell at the cursor on its track, left deletes one (one command per detent).
+    hal::ControlEvent shiftOn {hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0};
+    hal::ControlEvent shiftOff {hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0};
+    fx.shell->dispatch(shiftOn, fx.now);
+    fx.sent.clear();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, 2}, fx.now);
+    CHECK(std::count_if(fx.sent.begin(), fx.sent.end(), [](const std::string& s) { return s.rfind("trk.insertRow 0 1", 0) == 0; }) == 2);
+    fx.sent.clear();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, -1}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.deleteRow 0 1"));
+    CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    fx.shell->dispatch(shiftOff, fx.now);
+}
+
+TEST_CASE("snapshot.tracker: MUTE — a tap mutes / unmutes the cursor's track, held + pad n track n (Developer 2026-12-08)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    auto muted = [&](int track) { return fx.values.get("track.mute", fx.shell->state().trackScope(track)) >= 0.5f; };
+    REQUIRE(fx.values.spec("track.mute") != nullptr);
+    turnTrack(fx, 1); // the cursor on track 2
+    press(fx, sp16::Control::PadModeMute);
+    CHECK(muted(2));
+    CHECK_FALSE(muted(1));
+    press(fx, sp16::Control::PadModeMute);
+    CHECK_FALSE(muted(2));
+    // Held: pad 5 mutes track 5 and does not sound; the release is no tap.
+    fx.sent.clear();
+    hal::ControlEvent m {hal::ControlEvent::Kind::Press, sp16::Control::PadModeMute, 0};
+    fx.shell->dispatch(m, fx.now);
+    press(fx, sp16::pad(5), 100);
+    m.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(m, fx.now);
+    CHECK(muted(5));
+    CHECK_FALSE(muted(2));
+    CHECK_FALSE(sentStartsWith(fx, "trk.audition"));
+    // A muted track's header says so.
+    v.tracks[4].muted = true;
+    CHECK(has(texts(fx.settle()), "05 MUTE"));
 }
 
 TEST_CASE("snapshot.channel: in tracker mode the MIXER opens a track's CHANNEL menu — its own FX1 / FX2 and MIXER "
@@ -847,5 +899,39 @@ TEST_CASE("snapshot.channel: in tracker mode the MIXER opens a track's CHANNEL m
     CHECK(st.selectedTrack == 5);
     CHECK(fx.shell->current().id == "mixer");
     tap();
+    CHECK(fx.shell->current().id == "channel.menu");
+}
+
+TEST_CASE("snapshot.tracker: track names in the headers; a tap on the selected track's header opens its CHANNEL menu; "
+          "no BACK on the tracker (Developer 2026-12-08)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    fx.shell->state().tracks[0].ownName = "KICKS";
+    REQUIRE(fx.shell->open("track.tracker"));
+    CHECK(has(texts(fx.settle()), "01 KICKS"));
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+        fx.settle();
+    };
+    // Slot A on the tracker (the top screen) is PROJECT, not a BACK that goes nowhere.
+    namespace L = gui::layout;
+    tap(L::slotA.x + L::slotA.w / 2, L::slotA.y + L::slotA.h / 2);
+    CHECK(fx.shell->current().id == "project");
+    press(fx, sp16::Control::Back);
+    fx.settle();
+    REQUIRE(fx.shell->current().id == "track.tracker");
+    // The header of the selected track (track 1): its CHANNEL menu.
+    tap(16 + 40 + 4 + 10, L::contentTop + 10);
     CHECK(fx.shell->current().id == "channel.menu");
 }

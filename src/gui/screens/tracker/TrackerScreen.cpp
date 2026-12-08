@@ -31,7 +31,10 @@
 // notes get (kept as a setting); SHIFT + STEP 14 is free (FROM TRACK went with P1 one pool).
 // SHIFT + STEP 13 opens INSTRUMENT (the instruments and their phrases; InstrumentScreen.cpp).
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor; below the lowest note OFF, then CUT) | VEL ·
-// OCT·STEP (SHIFT: EDIT STEP) · VIEW. The MUTE key writes OFF (the note stop) in EDIT (song mode).
+// OCT·STEP (SHIFT: EDIT STEP) · VIEW. SHIFT + NOTE turn = insert (right) / delete (left) a cell at the cursor on its
+// track (the notes below move down / up; Developer 2026-12-08). SHIFT + SELECT push: an empty cell gets OFF (the note stop),
+// anything else is cleared. MUTE: a tap mutes / unmutes the cursor's track, MUTE held + pad n = track n (Developer
+// 2026-12-08: the MUTE key no longer writes OFF).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -41,6 +44,7 @@
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
 #include "gui/screens/Screens.h"
+#include "gui/screens/TrackInfo.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/ParamColumn.h"
 
@@ -93,7 +97,6 @@ constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOc
 constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
 
 constexpr std::string_view kNoteNames[12] = {"C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"};
-constexpr std::string_view kKindShort[5] = {"SMP", "THRU", "MIDI", "AS-1", "PLUG"};
 
 int formatNote(int note, char* buf, int n) noexcept
 {
@@ -202,7 +205,10 @@ public:
     void build(DrawList& dl, const UiContext& ctx) const override
     {
         if (host_ != nullptr)
+        {
+            syncSlot(); // the slot may have been picked elsewhere (POOL panel, another screen's STEP keys)
             publishSlots();
+        }
         const auto& p = ctx.palette;
         const auto& v = view();
         const int n = rows();
@@ -249,15 +255,19 @@ public:
             const auto& tv = v.tracks[static_cast<std::size_t>(t)];
             const float cx = colX[static_cast<std::size_t>(t)];
             char head[kTextChars];
-            if (dens == Density::Rain && t != track_)
+            // The track's number and name (Developer 2026-12-08: tracks are renamed from their CHANNEL menu — a tap on the
+            // selected track's header opens it); MUTE in place of the name while muted.
+            const Density hd = t == track_ ? Density::Full : dens;
+            const std::string_view name = tv.muted ? std::string_view("MUTE") : host_ != nullptr ? host_->state().tracks[static_cast<std::size_t>(t)].ownName : std::string_view {};
+            const int nameChars = hd == Density::Full ? 13 : hd == Density::Wide ? 10 : hd == Density::Medium ? 4 : 0;
+            if (hd == Density::Rain)
                 std::snprintf(head, sizeof head, "%d", (t + 1) % 10);
-            else if (dens == Density::Compact && t != track_)
+            else if (nameChars == 0 || name.empty())
                 std::snprintf(head, sizeof head, "%02d", t + 1);
             else
-                std::snprintf(head, sizeof head, "%02d %.*s", t + 1,
-                              static_cast<int>(kKindShort[static_cast<int>(tv.kind)].size()),
-                              kKindShort[static_cast<int>(tv.kind)].data());
-            const std::uint32_t c = t == track_ ? p.accent : tv.muted ? p.text3 : p.text2;
+                std::snprintf(head, sizeof head, "%02d %.*s", t + 1, static_cast<int>(std::min<std::size_t>(name.size(), static_cast<std::size_t>(nameChars))),
+                              name.data());
+            const std::uint32_t c = t == track_ ? (tv.muted ? theme::withOpacity(p.accent, 0.5f) : p.accent) : tv.muted ? p.text3 : p.text2;
             dl.text(cx, headY, Align::Left, TextStyleId::Caption, c, head);
         }
         dl.fill({kArea.x + 4, kArea.y + kHeadH - 1, kArea.w - 8, 1}, p.border);
@@ -330,7 +340,7 @@ public:
         }
         dl.text(kArea.x + 10, yc, Align::Left, TextStyleId::Body, colour, text);
         char right[kTextChars * 2];
-        std::snprintf(right, sizeof right, "MUTE = OFF  \xC2\xB7  OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
+        std::snprintf(right, sizeof right, "SHIFT+PUSH = OFF  \xC2\xB7  OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
         dl.text(kArea.x + kArea.w - 10, yc, Align::Right, TextStyleId::Caption, p.text2, right);
     }
 
@@ -415,7 +425,7 @@ public:
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
             if (shift)
-                clearAtCursor();
+                offOrClear();
             else
                 col_ = col_ == kColNote ? kColVel : kColNote;
             return true;
@@ -438,12 +448,20 @@ public:
             }
             return true;
         }
-        // OFF (the note stop, Developer 2026-12-08): the MUTE pad-mode key writes OFF in EDIT — the track's note is released
-        // there (its envelope's release plays); song mode only. Live recording: at the playing row.
+        // MUTE (Developer 2026-12-08): a tap mutes / unmutes the cursor's track; held, the pads mute / unmute their tracks.
         if (e.control == sp16::Control::PadModeMute)
         {
-            if (e.kind == Kind::Press && needEdit())
-                enterOff(false);
+            if (e.kind == Kind::Press)
+            {
+                muteHeld_ = true;
+                mutedWhileHeld_ = false;
+            }
+            else if (e.kind == Kind::Release)
+            {
+                if (muteHeld_ && ! mutedWhileHeld_)
+                    toggleMute(track_);
+                muteHeld_ = false;
+            }
             return true;
         }
         if (e.kind == Kind::Press && e.control == sp16::Control::ExtCopy)
@@ -503,6 +521,12 @@ public:
                 copyBlock(true);
             else
                 paste();
+            return true;
+        }
+        if (sp16::isPad(e.control) && e.kind == Kind::Press && muteHeld_)
+        {
+            mutedWhileHeld_ = true;
+            toggleMute(sp16::indexOf(e.control) - 1);
             return true;
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Press)
@@ -600,6 +624,13 @@ public:
         {
             if (! needEdit())
                 return true;
+            if (fine) // SHIFT: insert (right) / delete (left) cells at the cursor on its track; the notes below follow
+            {
+                for (int i = 0; i < std::abs(detents); ++i)
+                    host_->command({detents > 0 ? "trk.insertRow" : "trk.deleteRow", track_, row_, 0});
+                host_->showToast(detents > 0 ? "INSERT" : "DELETE");
+                return true;
+            }
             // Below the lowest note: OFF, then CUT (song mode) — the note stop as a value of the NOTE knob. Positions:
             // noteMin − 1 = OFF, noteMin − 2 = CUT, else the note.
             const int lo = tv.noteMin, offPos = lo - 1, cutPos = lo - 2;
@@ -696,11 +727,6 @@ private:
     // OFF / CUT at the cursor (or the playing row while live recording), then EDIT STEP rows on as after a note.
     void enterOff(bool cut)
     {
-        if (! view().songMode)
-        {
-            host_->showToast("OFF needs tracker mode (SHIFT + STEP 12)");
-            return;
-        }
         host_->command({"trk.off", track_, following() ? targetRow() : row_, cut ? 1 : 0});
         if (! following())
             moveRow(editStep_);
@@ -810,6 +836,35 @@ private:
         else
             host_->command({"trk.clear", track_, targetRow(), 0});
     }
+    // SHIFT + SELECT push (Developer 2026-12-08): an empty cell gets OFF, a cell holding anything is cleared (a marked
+    // block is cleared).
+    void offOrClear()
+    {
+        if (! needEdit())
+            return;
+        const auto& c = view().cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(targetRow())];
+        const bool empty = c.kind == TrackerCellKind::Empty && c.note > -2 && c.locks == 0;
+        if (empty && ! marking_)
+            enterOff(false);
+        else
+            clearAtCursor();
+    }
+    void toggleMute(int t)
+    {
+        const int track = std::clamp(t, 0, core::kTracks - 1) + 1;
+        const bool on = ! trackFlag(*host_, "track.mute", track);
+        setTrackParam(*host_, "track.mute", track, on ? 1.0f : 0.0f);
+        char text[kTextChars];
+        std::snprintf(text, sizeof text, "TRACK %02d %s", track, on ? "MUTED" : "ON");
+        host_->showToast(text);
+    }
+    void syncSlot() const
+    {
+        const int slot = std::clamp(setting(kSetInstrument, instrument_), 0, kMaxInstrument);
+        if (slot != instrument_)
+            instrument_ = slot;
+        slotPage_ = std::clamp(setting(kSetSlotPage, slotPage_), 0, kSlotPages - 1);
+    }
     void release(int pad)
     {
         auto& h = held_[static_cast<std::size_t>(pad & (core::kPads - 1))];
@@ -832,7 +887,8 @@ private:
     {
         if (! contains(kArea, x, y))
             return false;
-        // A tap on a header picks the track; a tap in the rows picks the row relative to the band.
+        // A tap on a header picks the track (on the selected one: its CHANNEL menu — name, FX1 / FX2, mixer); a tap in
+        // the rows picks the row relative to the band.
         const float top = kArea.y + kHeadH;
         const Density dens = density();
         float cx = kArea.x + kGutterW + 4;
@@ -841,6 +897,11 @@ private:
             const float w = t == track_ ? kColW[1] : kColW[static_cast<int>(dens)];
             if (x >= cx && x < cx + w)
             {
+                if (y < top && t == track_)
+                {
+                    host_->open("channel.menu");
+                    return true;
+                }
                 selectTrack(t);
                 col_ = t == track_ && x >= cx + kVelX - 2 ? kColVel : kColNote;
                 break;
@@ -860,8 +921,9 @@ private:
     int track_ = 0, col_ = kColNote;
     mutable int row_ = 0; // FOLLOW moves it with the playing row (build)
     bool edit_ = false, follow_ = true;
-    int instrument_ = 0; // the instrument new notes get (INSTR) and the pads play: always a slot (P1 one pool)
-    int slotPage_ = 0;    // BAR 1–4: the page of instrument slots STEP 1–16 pick
+    mutable int instrument_ = 0; // the instrument new notes get (INSTR) and the pads play: always a slot (P1 one pool)
+    mutable int slotPage_ = 0;    // BAR 1–4: the page of instrument slots STEP 1–16 pick
+    bool muteHeld_ = false, mutedWhileHeld_ = false; // MUTE: held + pads = track mutes; a tap = the cursor's track
     bool marking_ = false;
     int markTrack_ = 0, markRow_ = 0;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;

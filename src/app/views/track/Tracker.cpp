@@ -324,7 +324,7 @@ struct TrackerPart
         {
             auto& tv = view.tracks[static_cast<std::size_t>(t)];
             tv.kind = kindOf(scene.tracks[static_cast<std::size_t>(t)].type);
-            tv.muted = false;
+            tv.muted = scene.tracks[static_cast<std::size_t>(t)].mute; // the mixer channel's mute (TRACKER: MUTE key)
             tv.length = 0;
             tv.noteMin = 0;
             tv.noteMax = static_cast<std::int16_t>(domain::kTrackerMaxNote);

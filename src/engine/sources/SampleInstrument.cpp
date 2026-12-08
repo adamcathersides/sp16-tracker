@@ -212,7 +212,7 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             }
             return;
         case NoteKind::Off:
-        case NoteKind::AllOff: bank_->trigger(e, false); return; // ignored unless that note was started gated
+        case NoteKind::AllOff: bank_->trigger(e, false); return; // ignored unless gated — but the song's OFF (sequencer) always releases
         case NoteKind::Choke: choke(frame); return;
         case NoteKind::Bend:
         case NoteKind::Pressure:

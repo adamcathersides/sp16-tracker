@@ -164,6 +164,28 @@ TEST_CASE("app: a tracker song's note with an instrument sounds when the transpo
 
     REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
     CHECK(rig.run(32) > 0.01f);
+
+    // STOP silences it (Developer 2026-12-08: "the samples continue to the end"); the tone is a second long, so without
+    // the stop's choke it would still sound here.
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Stop, 1));
+    rig.run(8); // the choke's short fade
+    CHECK(rig.run(8) < 1e-6f);
+
+    // An OFF in the song stops the one-shot sample too (Developer 2026-12-08: "OFF should stop all notes"): row 0 the
+    // note, row 2 OFF (120 BPM, LPB 4: 0.25 s = 43 periods in), the tone (1 s) silent well before its end.
+    auto withOff = project->song;
+    model::TrkCell off;
+    off.track = 2;
+    off.row = 2;
+    off.note = model::trk::kNoteOff;
+    withOff.patterns[0].cells.push_back(off);
+    withOff.patterns[0].rows = 16;
+    REQUIRE(rig.engine.bridge().install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(withOff)));
+    rig.run(4);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    CHECK(rig.run(30) > 0.01f); // row 0's note sounds
+    rig.run(24);                 // past row 2's OFF (and its release)
+    CHECK(rig.run(8) < 1e-6f);   // without the OFF the tone would still sound here
 }
 
 // The same through the app's TRACKER commands (the regression of 2026-12-07: PLAY was silent because the frame hook

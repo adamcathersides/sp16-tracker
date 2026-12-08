@@ -208,6 +208,25 @@ void Sequencer::flushOffs(notes::NoteRouter& router, std::int64_t until, bool al
     }
 }
 
+// Fork (tracker): the chokes STOP sends, one per track (stopChoke_ keeps the ones a full router refused for the next
+// block).
+void Sequencer::pushStopChokes(notes::NoteRouter& router) noexcept
+{
+    for (int t = 0; t < kTracks && stopChoke_ != 0; ++t)
+    {
+        if ((stopChoke_ & (1u << t)) == 0)
+            continue;
+        notes::NoteEvent e {};
+        e.track = static_cast<std::uint8_t>(t);
+        e.kind = notes::NoteKind::Choke;
+        e.source = notes::NoteSource::Sequencer;
+        if (! router.push(e))
+            return;
+        ++pushed_;
+        stopChoke_ &= ~(1u << t);
+    }
+}
+
 // ---- playback ----
 
 void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& timing, notes::NoteRouter& router) noexcept
@@ -246,9 +265,12 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     {
         phrasePlayer_.stopAll(); // fork (tracker): no phrase outlives the transport
         tracker_.stop();
+        if (! trackerStart_) // fork (tracker, Developer 2026-12-08): STOP silences every track (a one-shot sample ignores
+            stopChoke_ = (1u << kTracks) - 1; // an Off and would ring to its end); FX tails still ring out
         trackerStart_ = true;
         trackerRow_ = -1;
         flushOffs(router, 0, true); // stop / pause: every note the sequencer started ends now
+        pushStopChokes(router);
         if (! ctx.playing && ! preCount_)
             clearSuppress(); // stop ends the pass (the count-in keeps a hit recorded onto step 1)
         return;
@@ -274,6 +296,7 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
             tracker_.setPhraseTable(phrases_.data(), kPhraseInstruments);
             tracker_.start(p0);
             trackerStart_ = false;
+            stopChoke_ = 0; // playing again: a STOP choke the router refused is dropped
         }
         tracker_.collect(p0, p1, ppf_, router);
         trackerRow_ = tracker_.rowAt(p0);

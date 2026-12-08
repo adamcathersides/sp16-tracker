@@ -180,6 +180,7 @@ private:
     PhrasePlayer phrasePlayer_ {};
     TrackerPlayer tracker_ {};
     bool trackerStart_ = true;
+    std::uint32_t stopChoke_ = 0; // tracks STOP still has to choke (pushStopChokes)
     int trackerRow_ = -1;
 
     static constexpr int kSceneMask = kScenes - 1, kPatternMask = core::kPatterns - 1, kTrackMask = kTracks - 1;
@@ -213,6 +214,7 @@ private:
     static float gateOf(float trackGate, const notes::LockSet* locks) noexcept;
     // Pending Offs (min-heap on `at`).
     void flushOffs(notes::NoteRouter& router, std::int64_t until, bool all) noexcept;
+    void pushStopChokes(notes::NoteRouter& router) noexcept;
     bool pushOff(int track, std::int32_t noteId, int frame, notes::NoteRouter& router) noexcept;
     void heapPush(const PendingOff&) noexcept;
     PendingOff heapPop() noexcept;
