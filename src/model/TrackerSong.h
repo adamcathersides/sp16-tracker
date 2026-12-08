@@ -75,6 +75,9 @@ struct TrackerSong
     std::vector<TrkPattern> patterns {}; // ≤ trk::kMaxPatterns
     std::vector<int> order {};           // pattern indices, ≤ trk::kMaxOrder
     std::vector<TrkTrack> tracks {};     // ≤ trk::kTracks (missing = defaults)
+    // P3 JAM KIT (DESIGN-v2 §2a): the pool instrument each pad plays in PLAY mode, on the pad's track (pad n = track
+    // n: its strip, mute, FX). ≤ 16 entries; a missing one or −1 = slot n (pads 1–16 play instruments 01–16).
+    std::vector<int> kit {};
     Unknown unknown {};
     friend bool operator== (const TrackerSong&, const TrackerSong&) = default;
 };

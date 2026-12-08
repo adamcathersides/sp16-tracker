@@ -346,6 +346,7 @@ APP_FIELD(TrackerSong, speed,    2, "")
 APP_FIELD(TrackerSong, patterns, 3, "")
 APP_FIELD(TrackerSong, order,    4, "")
 APP_FIELD(TrackerSong, tracks,   5, "")
+APP_FIELD(TrackerSong, kit,      6, "") // P3 JAM KIT
 APP_MODEL_END(TrackerSong)
 
 APP_MODEL_STRUCT(PhraseRow) // fork (tracker)

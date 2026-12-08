@@ -166,7 +166,8 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
             case PadMode::Play:
             case PadMode::Track: // TRACK plays the track it selects
                 e.track = static_cast<std::uint8_t>(pad);
-                e.locks = instrumentLocks(t.instrument);
+                // Fork, P3 JAM KIT: a pad without its own instrument plays the kit's on its track.
+                e.locks = instrumentLocks(t.instrument >= 0 ? t.instrument : padInstrument_[static_cast<std::size_t>(pad)]);
                 break;
             case PadMode::Mute: return true; // SHIFT + pad in MUTE mode: mute others, no sound (PAD-006)
             case PadMode::Slice: // the pad's slice as a slice-number lock (SlicePadLocks)
@@ -184,7 +185,8 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
             case PadMode::Scale:
                 e.track = pads_.selected;
                 semis += scalePadSemitones(settings_[scene_][pads_.selected], pad);
-                e.locks = instrumentLocks(t.instrument);
+                // Fork, P3 JAM KEYS: the pads play the selected pool instrument.
+                e.locks = instrumentLocks(t.instrument >= 0 ? t.instrument : padInstrument_[kKeysInstrument]);
                 break;
         }
         e.semitones = clampSemis(semis);

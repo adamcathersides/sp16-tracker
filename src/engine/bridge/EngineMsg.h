@@ -132,6 +132,8 @@ enum class ControlId : std::uint8_t
     MuteArm,              // mute latch: a = track, value = seq::kMuteArm* (kMuteArmCancelAll: every track)
     Xfade,                // XFADER: a = mix::XfField, value
     Xy,                   // XY FX: a = fxbank::XyField, value (Option: b = effect × 8 + option)
+    PadInstrument,        // fork, P3 JAM: a = pad 0–15 (KIT, PLAY / TRACK modes) or 16 (KEYS: SCALE mode), value =
+                          // the pool instrument a pad note without one plays (−1 = the track's own sound)
     Count
 };
 

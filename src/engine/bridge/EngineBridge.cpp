@@ -519,6 +519,7 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
     switch (m.id)
     {
         case ControlId::PadMode: e.router().setPadMode(static_cast<notes::PadMode>(v)); break;
+        case ControlId::PadInstrument: e.router().setPadInstrument(m.a, v); break; // fork, P3 JAM
         case ControlId::SelectedTrack: e.router().setSelected(m.a); break;
         case ControlId::Shift: e.router().setShift(m.flag); break;
         case ControlId::Erase: e.sequencer().setErase(m.a, m.flag); break;

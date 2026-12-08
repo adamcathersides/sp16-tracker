@@ -1,4 +1,3 @@
-#include "domain/TrackerEdits.h"
 #include "app/GuiHost.h"
 #include "app/SettingsValues.h"
 
@@ -10,7 +9,10 @@
 #include "deck/base/Log.h"
 #include "deck/boards/sp16/Controls.h"
 #include "deck/render/GlesRenderer.h"
+#include "domain/TrackerEdits.h"
 #include "edit/CommandBus.h"
+#include "engine/bridge/EngineBridge.h"
+#include "engine/notes/NoteRouter.h"
 #include "gui/EmbeddedAtlas.h"
 #include "gui/core/Touch.h"
 #include "gui/popups/InputSourcesView.h"
@@ -223,6 +225,30 @@ bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
     return true;
 }
 
+void GuiHost::syncPadInstruments(bool trackerMode, int current)
+{
+    if (engine_ == nullptr)
+        return;
+    const auto& kit = bus_.project().song.kit;
+    for (int i = 0; i < static_cast<int>(padSent_.size()); ++i)
+    {
+        int want = -1; // step mode: the tracks' own sounds
+        if (trackerMode)
+        {
+            if (i == engine::notes::NoteRouter::kKeysInstrument)
+                want = current; // KEYS: the selected instrument
+            else
+                want = i < static_cast<int>(kit.size()) && kit[static_cast<std::size_t>(i)] >= 0
+                           ? kit[static_cast<std::size_t>(i)]
+                           : i; // KIT: pad n plays slot n unless the kit says otherwise
+        }
+        auto& sent = padSent_[static_cast<std::size_t>(i)];
+        if (sent != want && engine_->bridge().control(engine::bridge::ControlId::PadInstrument, static_cast<float>(want),
+                                                      false, i))
+            sent = want;
+    }
+}
+
 bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
 {
     auto& state = shell_->state();
@@ -248,6 +274,7 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     }
     else
         state.pool = -1;
+    syncPadInstruments(state.pool >= 0, state.pool);
     const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);
     if (context_.power != nullptr)

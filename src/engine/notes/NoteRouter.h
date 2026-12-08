@@ -116,6 +116,14 @@ public:
     void setPadMode(PadMode) noexcept;
     void setSelected(int track) noexcept { pads_.selected = static_cast<std::uint8_t>(track & (kTracks - 1)); }
     void setShift(bool held) noexcept { pads_.shift = held; }
+    // Fork, P3 JAM: the pool instrument a pad note without its own plays — index 0–15 = that pad in PLAY / TRACK mode
+    // (KIT), kKeysInstrument = every pad in SCALE mode (KEYS); −1 = none (the track's own sound).
+    static constexpr int kKeysInstrument = core::kPads;
+    void setPadInstrument(int index, int instrument) noexcept
+    {
+        if (index >= 0 && index <= kKeysInstrument)
+            padInstrument_[static_cast<std::size_t>(index)] = static_cast<std::int16_t>(instrument < 0 ? -1 : instrument);
+    }
     void setScene(int scene) noexcept;
     void trackSilent(int track) noexcept; // the track's sound ended (sample end, choke): its TOGGLE latch clears
     void process() noexcept;              // sort by frame, apply the rules, drive the sinks
@@ -183,6 +191,14 @@ private:
     TrackSettings settings_[kScenes][kTracks];
     std::array<std::array<std::uint16_t, kChokeGroups>, kScenes> groups_ {}; // bit t = track t is in group g+1
     PadState pads_ {};
+    std::array<std::int16_t, core::kPads + 1> padInstrument_ = filledPadInstruments(); // fork, P3 JAM
+    static constexpr std::array<std::int16_t, core::kPads + 1> filledPadInstruments() noexcept
+    {
+        std::array<std::int16_t, core::kPads + 1> a {};
+        for (auto& v : a)
+            v = -1;
+        return a;
+    }
     struct HeldPad
     {
         std::int8_t track = -1; // −1: nothing to release (idle, or a TOGGLE press)

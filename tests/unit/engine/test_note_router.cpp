@@ -5,6 +5,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace notetest;
@@ -684,4 +685,51 @@ TEST_CASE("notes.router + sampler: a pool note's envelope is the instrument's; t
     REQUIRE(r->router.pushLive(own));
     r->blocks(1);
     CHECK(bank.params(0) == track);
+}
+
+TEST_CASE("notes.router: JAM — KIT pads play their kit instrument on their track, KEYS pads the selected one (P3)",
+          "[notes][tracker]")
+{
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    using engine::notes::NoteRouter;
+    auto r = makeRig();
+    r->router.setPadInstrument(4, 12);                        // pad 5 → instrument 13
+    r->router.setPadInstrument(NoteRouter::kKeysInstrument, 3); // KEYS → instrument 04
+    r->router.setPadInstrument(99, 1);                        // out of range: ignored
+    REQUIRE(r->router.pushLive(live(4, 100, 60, 4)));         // PLAY mode, pad 5: the kit's
+    REQUIRE(r->router.pushLive(live(5, 100, 60, 5)));         // pad 6: none set (the track's own sound)
+    auto own = live(6, 100, 60, 6);                           // a note with its own instrument keeps it
+    own.instrument = 30;
+    REQUIRE(r->router.pushLive(own));
+    r->block();
+    auto ev = r->router.blockEvents();
+    REQUIRE(ev.size() == 3);
+    float v = -1;
+    REQUIRE(ev[0].locks != nullptr);
+    CHECK(ev[0].track == 4);
+    CHECK(ev[0].locks->get(kInstr, v));
+    CHECK(v == 12.0f);
+    CHECK(ev[1].locks == nullptr);
+    REQUIRE(ev[2].locks != nullptr);
+    CHECK(ev[2].locks->get(kInstr, v));
+    CHECK(v == 30.0f);
+
+    // SCALE mode (KEYS): every pad plays the selected instrument on the selected track.
+    for (int pad : {4, 5, 6})
+    {
+        auto off = live(pad, 0, 60, pad);
+        REQUIRE(r->router.pushLive(off));
+    }
+    r->router.setPadMode(engine::notes::PadMode::Scale);
+    r->router.setSelected(9);
+    REQUIRE(r->router.pushLive(live(0, 100, 60, 0)));
+    r->block();
+    ev = r->router.blockEvents();
+    const auto on = std::find_if(ev.begin(), ev.end(), [](const auto& e) { return e.kind == NoteKind::On; });
+    REQUIRE(on != ev.end());
+    CHECK(on->track == 9);
+    REQUIRE(on->locks != nullptr);
+    CHECK(on->locks->get(kInstr, v));
+    CHECK(v == 3.0f);
+    r->router.setPadInstrument(NoteRouter::kKeysInstrument, -1); // step mode: none again
 }
