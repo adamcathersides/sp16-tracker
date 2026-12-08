@@ -167,6 +167,8 @@ struct TrackerPart
     {
         const int n = std::min(static_cast<int>(p.instruments.size()), gui::screens::TrackerView::kInstruments);
         view.instrumentCount = n;
+        for (int pad = 0; pad < core::kPads; ++pad) // P3 JAM KIT
+            view.kit[static_cast<std::size_t>(pad)] = static_cast<std::int16_t>(domain::trackerKitInstrument(p, pad));
         for (int i = 0; i < gui::screens::TrackerView::kInstruments; ++i)
         {
             auto& name = view.instrumentNames[static_cast<std::size_t>(i)];
@@ -212,6 +214,7 @@ struct TrackerPart
             play.hold = static_cast<int>(std::lround(env.hold * 128.0));
             play.release = static_cast<int>(std::lround(env.release * 128.0));
             play.slices = inst.sliceNotes ? domain::slice::validCount(inst.slices.gridCount) : 0;
+            play.area = std::max(0, inst.slices.windowOffset);
             view.instrumentPhrases[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrases.size());
             view.instrumentPlaying[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(inst.phrase);
             const auto* ref = p.sample(inst.sample());
@@ -573,6 +576,10 @@ void registerTracker(UiRouter& r, Shared& sh)
             return false;
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));
+    });
+    // trk.kitAssign (P3 JAM): a = pad 0–15, b = instrument 0–127 (−1 = the default, slot n).
+    r.addCommand("trk.kitAssign", [part](const gui::UiCommand& c) {
+        return domain::trackerSetKit(part->sh.bus(), c.a, c.b);
     });
     // trk.instDuplicate (P2 POOL): a = instrument, b = the slots in use (64): a copy in the next empty slot.
     r.addCommand("trk.instDuplicate", [part](const gui::UiCommand& c) {

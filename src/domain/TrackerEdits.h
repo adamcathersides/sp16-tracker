@@ -97,6 +97,11 @@ std::string trackerInstrumentLabel(const model::Project&, int index);
 // DUPLICATE: instrument `index` copied into the first empty slot after it (wrapping, below `limit`). Returns that
 // slot (one undo step), −1 when the slot is empty or no slot is free.
 int trackerDuplicateInstrument(edit::CommandBus&, int index, int limit = 64);
+// P3 JAM KIT: pad `pad` (0–15) plays `instrument` (0–127; −1 = slot n, the default). One undo step "KIT"; false when
+// nothing changed or out of range.
+bool trackerSetKit(edit::CommandBus&, int pad, int instrument);
+// The instrument pad `pad` plays (the kit's, else slot n).
+int trackerKitInstrument(const model::Project&, int pad) noexcept;
 // P1d (SAMPLING into the pool): a sample onto instrument `index` as freesp16's domain::assignSample puts one on a
 // track — the instrument keeps its other settings (envelope, pitch, phrases …); the region is the whole file (or kept
 // and clamped with keepRegion: NORMALIZE / FADE), LOOP START the file's loop point, resetSlices = the default grid. An

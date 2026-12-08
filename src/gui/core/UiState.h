@@ -79,6 +79,8 @@ struct UiState
     FixedText<40> poolName{};
     bool poolPlugin = false;
     bool poolOpen = false; // the POOL panel is open (the SCENE lamp and the chip show it)
+    // fork, P3 JAM: the pads' mode (= domain::PadMode: 0 PLAY, 1 TRACK, 2 MUTE, 3 SLICE, 4 SCALE), set by the app.
+    int padMode = 0;
     int stepHeld = 0;   // 1–16 while a step key is held (UID-166), 0 = none
     int shownBar = 0;   // 0–3: the bar the step keys show, toggle and lock on (the BAR keys, SEQUENCE's BAR)
     int stepEntry = 0;  // SEQUENCE's TRIGGER TYPE, what a step key enters: 0 FULL, 1 HALF, 2 PARAM (SEQ-011)

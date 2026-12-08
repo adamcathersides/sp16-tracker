@@ -32,6 +32,20 @@ bool commit(edit::CommandBus& bus, model::TrackerSong next, std::string_view lab
 }
 } // namespace
 
+bool setKit(edit::CommandBus& bus, int pad, int instrument)
+{
+    if (pad < 0 || pad >= core::kPads || instrument < -1 || instrument >= model::kTrackerInstruments)
+        return false;
+    auto song = bus.project().song;
+    auto& kit = song.kit;
+    if (static_cast<int>(kit.size()) <= pad)
+        kit.resize(static_cast<std::size_t>(core::kPads), -1);
+    kit[static_cast<std::size_t>(pad)] = instrument == pad ? -1 : instrument; // slot n is the default
+    while (! kit.empty() && kit.back() < 0)
+        kit.pop_back();
+    return commit(bus, std::move(song), "KIT");
+}
+
 const model::TrkCell* cellAt(const model::TrkPattern& p, int track, int column, int row) noexcept
 {
     model::TrkCell probe;

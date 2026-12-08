@@ -3,6 +3,7 @@
 #include "core/Limits.h"
 #include "domain/ModelSlots.h"
 #include "domain/SliceEdits.h"
+#include "domain/TrackerSong.h"
 #include "edit/Command.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
@@ -501,6 +502,20 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::OutputTrack: inst.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
+bool trackerSetKit(edit::CommandBus& bus, int pad, int instrument)
+{
+    return trk::setKit(bus, pad, instrument);
+}
+
+int trackerKitInstrument(const model::Project& p, int pad) noexcept
+{
+    const auto& kit = p.song.kit;
+    if (pad < 0 || pad >= core::kPads)
+        return -1;
+    return pad < static_cast<int>(kit.size()) && kit[static_cast<std::size_t>(pad)] >= 0 ? kit[static_cast<std::size_t>(pad)]
+                                                                                          : pad;
 }
 
 std::string trackerInstrumentLabel(const model::Project& p, int index)

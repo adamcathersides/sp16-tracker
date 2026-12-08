@@ -59,9 +59,17 @@ struct TrackerView
         bool envelope = false; // M2.2: its own envelope (display indices as env.*)
         int attack = 0, hold = 128, release = 0;
         int slices = 0; // M2.3: 0 = off
+        int area = 0;   // P3 JAM: SET SLICE's AREA (SLICE pads play 16 · area + pad)
         int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
+    // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).
+    std::array<std::int16_t, core::kPads> kit = [] {
+        std::array<std::int16_t, core::kPads> k {};
+        for (int i = 0; i < core::kPads; ++i)
+            k[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(i);
+        return k;
+    }();
     std::array<TrackerTrackView, core::kTracks> tracks {};
     static constexpr int kMaxRows = 256; // fork, tracker-first: a song pattern's rows (model::trk::kMaxRows)
     std::array<std::array<TrackerCellView, kMaxRows>, core::kTracks> cells {}; // [track][row]

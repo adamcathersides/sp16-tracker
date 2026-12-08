@@ -496,7 +496,7 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes; SH
     CHECK_FALSE(sentStartsWith(fx, "trk.instFromTrack"));
 }
 
-TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and from it to freesp16's HOME", "[snapshot][tracker]")
+TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and toggles TRACKER <-> JAM (P3)", "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     fx.values.set("tracker.mode", 0, 1.0f);
@@ -505,10 +505,21 @@ TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and from 
     press(fx, sp16::Control::Home);
     CHECK(fx.shell->current().id == "track.tracker");
     press(fx, sp16::Control::Home);
-    CHECK(fx.shell->current().id == "home");
+    CHECK(fx.shell->current().id == "track.jam");
     press(fx, sp16::Control::Home);
     CHECK(fx.shell->current().id == "track.tracker");
-    press(fx, sp16::Control::Back); // BACK from the tracker: HOME
+    press(fx, sp16::Control::Back); // BACK from the tracker: freesp16's HOME
+    CHECK(fx.shell->current().id == "home");
+    REQUIRE(fx.shell->open("track.jam"));
+    fx.settle();
+    const auto m = gui::layout::menuButton(0); // the context bar's TRACKS: freesp16's HOME, even in tracker mode
+    const auto lx = static_cast<std::int16_t>(std::lround((m.x + m.w / 2) / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround((m.y + m.h / 2) / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+    {
+        hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+        fx.shell->dispatch(e, fx.now);
+    }
     CHECK(fx.shell->current().id == "home");
 }
 
@@ -682,4 +693,50 @@ TEST_CASE("snapshot.tracker: the POOL panel (P2) — the INSTRUMENT chip opens i
     tap(buttonX(0), by);
     CHECK(fx.shell->current().id == "track.browseInstrument");
     CHECK(fx.shell->state().browseInstrument == 6);
+}
+
+TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pad + STEP assigns; KEYS / SLICES (P3)",
+          "[snapshot][tracker][jam]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Kick");
+    std::snprintf(v.instrumentNames[1].data(), v.instrumentNames[1].size(), "Snare");
+    std::snprintf(v.instrumentNames[20].data(), v.instrumentNames[20].size(), "Amen Break");
+    v.kit[2] = 20; // pad 3 plays instrument 21
+    v.instrumentCount = 21;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.jam"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "KIT  \xC2\xB7  pad n plays its instrument on track n"));
+    CHECK(has(t, "01  Kick"));
+    CHECK(has(t, "02  Snare"));
+    CHECK(has(t, "21  Amen Break"));
+    CHECK(has(t, "04  EMPTY"));
+    CHECK(fx.shell->state().screenStepSelected == 0); // the STEP lamps show the slots
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/jam.ppm");
+
+    // Hold pad 5 + STEP 2: pad 5 plays slot 02; the footer says what holding does.
+    hal::ControlEvent pad {hal::ControlEvent::Kind::Press, sp16::pad(5), 100};
+    fx.shell->dispatch(pad, fx.now);
+    CHECK(has(texts(fx.settle()), "PAD 5 held  \xC2\xB7  press a STEP key: that slot of BAR 1 plays on it"));
+    press(fx, sp16::step(2));
+    CHECK(sentStartsWith(fx, "trk.kitAssign 4 1"));
+    pad.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(pad, fx.now);
+    // STEP alone selects the instrument; BAR 2 = slots 17–32.
+    fx.sent.clear();
+    press(fx, sp16::Control::Bar2);
+    press(fx, sp16::step(5)); // slot 21
+    CHECK_FALSE(sentStartsWith(fx, "trk.kitAssign"));
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 20.0f);
+    // KEYS / SLICES (the SCALE / SLICE pad modes): the selected instrument.
+    fx.shell->state().padMode = 4;
+    t = texts(fx.settle());
+    CHECK(has(t, "KEYS  \xC2\xB7  INS 21 Amen Break  \xC2\xB7  TRACK 05")); // pad 5 selected track 5
+    fx.shell->state().padMode = 3;
+    v.instrumentPlay[20].area = 1;
+    t = texts(fx.settle());
+    CHECK(has(t, "SLICE 17"));
 }

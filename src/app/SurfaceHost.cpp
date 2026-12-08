@@ -29,6 +29,7 @@ constexpr ScreenCapture kCaptures[] = {
     {"sampling.live", surface::kCaptureRec},
     {"track.sequence", surface::kCaptureSteps | surface::kCaptureBars}, // its step editor and BAR selection
     {"track.tracker", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec}, // fork: notes, tracks, rows, EDIT
+    {"track.jam", surface::kSharePads | surface::kCaptureSteps | surface::kCaptureBars}, // fork, P3: pads play, STEP assigns
     {"track.phrase", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec}, // fork: PHRASE
     {"sceneManager", surface::kSharePads},                             // the track tab follows the pads
 };
@@ -59,7 +60,7 @@ public:
     }
     ScreenSlots screenSlots() const override
     {
-        if (shell_.current().id != "track.tracker")
+        if (shell_.current().id != "track.tracker" && shell_.current().id != "track.jam")
             return {};
         const auto& s = shell_.state();
         return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins};
@@ -247,6 +248,7 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
     // The status row: REC armed, the pads' MUTE / SOLO badge.
     auto& st = shell_.state();
     st.recArmed = perf_.recArmed();
+    st.padMode = static_cast<int>(router_.pads().mode()); // fork, P3 JAM: KIT / KEYS / SLICES
     using View = gui::UiState::PadMuteView;
     st.padMuteView = router_.pads().latching()                        ? View::Latch // mute latch: MUTE + TRACK held
                      : router_.pads().muteHeld()                      ? View::Solo

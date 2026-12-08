@@ -17,6 +17,7 @@ void registerSequence(ScreenRegistry&, BodyRegistry&);
 void registerTracker(ScreenRegistry&, BodyRegistry&); // fork: TRACKER (tracker/)
 void registerPhrase(ScreenRegistry&, BodyRegistry&);  // fork: PHRASE (tracker/PhraseScreen.cpp)
 void registerInstrument(ScreenRegistry&, BodyRegistry&); // fork: INSTRUMENT (tracker/InstrumentScreen.cpp)
+void registerJam(ScreenRegistry&, BodyRegistry&);        // fork, P3: JAM (tracker/JamScreen.cpp)
 void registerMotion(ScreenRegistry&, BodyRegistry&);
 void registerMidiTrack(ScreenRegistry&, BodyRegistry&);
 void registerEffects(ScreenRegistry&, BodyRegistry&);

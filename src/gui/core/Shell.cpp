@@ -210,11 +210,16 @@ void Shell::home()
         ! leaveGuard_->mayLeave(Navigator::kRoot))
         return;
     nav_.rememberFocus(focus_.focused);
-    // Fork, tracker-first: in tracker mode HOME goes to the tracker; HOME on the tracker goes to freesp16's HOME.
-    constexpr std::string_view kTracker = "track.tracker";
+    // Fork, tracker-first: in tracker mode HOME goes to the tracker; HOME on the tracker goes to JAM (P3), and from
+    // JAM back to the tracker. freesp16's HOME stays on the context bar's TRACKS button.
+    constexpr std::string_view kTracker = "track.tracker", kJam = "track.jam";
     const bool trackerMode = values_ != nullptr && values_->spec("tracker.mode") != nullptr && values_->get("tracker.mode", 0) >= 0.5f;
-    if (trackerMode && nav_.hasCurrent() && nav_.current().id != kTracker && open(kTracker))
-        return;
+    if (trackerMode && nav_.hasCurrent())
+    {
+        const auto target = nav_.current().id == kTracker ? kJam : kTracker;
+        if (open(target))
+            return;
+    }
     nav_.home();
 }
 
@@ -806,7 +811,10 @@ void Shell::contextAction(ContextBar::Item item)
     {
         const auto target = kMenuTargets[item - ContextBar::Menu0];
         if (item == ContextBar::Menu0 && current != Navigator::kRoot) // TRACKS: HOME from everywhere but HOME
-            home();
+        {
+            nav_.rememberFocus(focus_.focused);
+            nav_.home(); // fork: freesp16's HOME even in tracker mode (the HOME key goes to TRACKER / JAM there)
+        }
         else if (target != current)
             open(target);
         break;

@@ -425,3 +425,19 @@ TEST_CASE("tracker: POOL — an instrument's label, DUPLICATE into the next empt
     REQUIRE(bus.undo());
     CHECK_FALSE(bus.project().instruments[2].used());
 }
+
+TEST_CASE("tracker: JAM KIT — a pad's instrument (default slot n), one undo step each (P3)", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    CHECK(domain::trackerKitInstrument(bus.project(), 4) == 4); // default: slot n
+    REQUIRE(domain::trackerSetKit(bus, 4, 20));
+    CHECK(domain::trackerKitInstrument(bus.project(), 4) == 20);
+    CHECK(bus.project().song.kit.size() == 5);
+    CHECK_FALSE(domain::trackerSetKit(bus, 4, 20)); // no change
+    CHECK_FALSE(domain::trackerSetKit(bus, 16, 1)); // no such pad
+    CHECK_FALSE(domain::trackerSetKit(bus, 2, 128)); // no such instrument
+    REQUIRE(domain::trackerSetKit(bus, 4, 4));      // back to its own slot: the default, the list trims
+    CHECK(bus.project().song.kit.empty());
+    REQUIRE(bus.undo());
+    CHECK(domain::trackerKitInstrument(bus.project(), 4) == 20);
+}

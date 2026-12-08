@@ -14,6 +14,8 @@ class CommandBus;
 namespace domain::trk
 {
 // The cell at (track, column, row), or null when it is empty.
+// P3 JAM KIT: pad 0–15 plays instrument (−1 / the pad's own slot n = the default). One undo step "KIT".
+bool setKit(edit::CommandBus&, int pad, int instrument);
 const model::TrkCell* cellAt(const model::TrkPattern&, int track, int column, int row) noexcept;
 // Writes `cell` (its track / column / row say where): replaces what is there; an empty cell removes it. Keeps the
 // list sorted. False when the position is outside the pattern or nothing changed.
