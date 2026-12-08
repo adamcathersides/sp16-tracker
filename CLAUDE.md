@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 10:3x, after `2084eea2` (INSTRUMENT MENU + OFF); desktop 10:28, SP-16 10:29.
+Last updated: 2026-12-08 11:0x, after `4303d359` (LIVE SAMPLING into the slot); desktop 10:55.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08 10:3x, after `2084eea2` (INSTRUMENT MENU + OFF); deskto
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `2084eea2` (INSTRUMENT MENU + OFF; before it d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `4303d359` (LIVE SAMPLING into the slot; before it 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -62,13 +62,11 @@ STEP keys queue patterns. Done so far: P1 (one pool), P2 (POOL panel + SCENE key
 SLICE, JAM page), d0737bb1 (tracker is HOME). See STATUS for hashes and gaps.
 Order (agreed with Developer):
 1. DONE d0737bb1: the tracker is HOME.
-2. INSTRUMENT MENU DONE (2084eea2) apart from LIVE SAMPLING (next): the live take into the selected slot —
-   LiveSampler's loop trigger gets an INSTRUMENT lock (LiveTakeReady b = slot + 1), app Sampling.cpp live path as
-   P1d's pool takes (unsaved / UNLOAD / "still in place" by the instrument's sample); then add the header action.
-   Also done: OFF / CUT entry (MUTE key, NOTE knob), Developer's request.
-3. Instrument FX1 / FX2 + LFO (STATUS "Plan for instrument FX": 4 insert units per track, units 2–3 = the sounding
-   instrument's FX, loaded at note start; the track's LFO lane = the instrument's LFO). Big; measure CPU / memory on
-   the SP-16.
+2. INSTRUMENT MENU DONE (2084eea2, 4303d359 live sampling into the slot). Also done: OFF / CUT entry (MUTE key, NOTE
+   knob), Developer's request.
+3. Instrument FX1 / FX2 + LFO (next; STATUS "Instrument FX design (refined)": a second FxSlotBank of instrument
+   lanes, loaded at note start; then the FX pages editing the instrument from the INSTRUMENT MENU; then the LFO).
+   Big; Developer to check CPU / memory on the SP-16.
 4. Track FX page from the MIXER (the channel's FX1 / FX2).
 5. P3c: JAM's STEP keys queue patterns (hold pad + STEP keeps assigning the kit).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; KEYS tiles show +n not note names; see STATUS.

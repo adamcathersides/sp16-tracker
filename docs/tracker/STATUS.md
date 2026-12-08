@@ -254,4 +254,14 @@
   the playing row), the NOTE knob goes below the lowest note to OFF then CUT; trk.off; kCaptureMuteKey. Tests:
   app 159, snapshot 149 (2 expected), surface 36, engine 425, domain 105, services 143; lints ok. Frame
   shots/instrument-menu.png. Desktop 10:28, SP-16 10:29.
-  Gaps: LIVE SAMPLING not in the INSTRUMENT MENU yet (into the slot: next); FX1 / FX2 / LFO are placeholders.
+  Gaps: FX1 / FX2 / LFO are placeholders.
+- 4303d359 LIVE SAMPLING into the selected slot (tracker mode): the take via trackerAssignSample; LOOP AFTER REC
+  plays the instrument on the recording's track (LiveSampler loop note + INSTRUMENT lock, LiveTakeReady b = slot +
+  1); UNLOAD / DISCARD restore the slot. INSTRUMENT MENU header: PHRASES · LIVE SAMPLING · BROWSE · SAMPLING/EDIT.
+  Tests: engine 426, app 159, snapshot 149 (2 expected), surface 36; lints ok. Desktop 10:55, SP-16 10:5x.
+- Instrument FX design (refined): a SECOND FxSlotBank (instFx_, 16 tracks × 2 units; no renumbering of the main
+  bank — its FxMeterFeed running mask is 64 bits); the mixer's per-track insert hook runs instFx_ then fx_; before
+  the parallel track render, a track whose pending note start names another instrument loads that instrument's FX
+  settings into its lane (PoolSettings gets the FxSlotSettings of its 2 FX); TrackSlot's tail checks include
+  instFx_. On the SP-16 (OnDemand instances) the app pre-provisions each lane with the types its instruments can
+  bring (song / kit / selected instrument); a missing type plays dry once and is requested.
