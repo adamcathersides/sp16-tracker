@@ -574,6 +574,10 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));
     });
+    // trk.instDuplicate (P2 POOL): a = instrument, b = the slots in use (64): a copy in the next empty slot.
+    r.addCommand("trk.instDuplicate", [part](const gui::UiCommand& c) {
+        return domain::trackerDuplicateInstrument(part->sh.bus(), c.a, c.b > 0 ? c.b : 64) >= 0;
+    });
     r.addCommand("trk.instClear", [part](const gui::UiCommand& c) {
         return domain::trackerSetInstrument(part->sh.bus(), c.a, {});
     });

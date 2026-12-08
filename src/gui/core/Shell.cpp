@@ -485,6 +485,11 @@ void Shell::updateFrameModels(double nowMs)
     cb.loopGlyph = tr.hasContent ? tr.loopGlyph : std::string_view{};
     cb.missing = tr.missing;
     cb.bypass = state_.bypassMode;
+    // Fork, P2 POOL: in tracker mode slot C is the INSTRUMENT chip (the app fills UiState::pool every frame).
+    cb.pool = state_.pool >= 0;
+    cb.poolSlot = state_.pool;
+    cb.poolName = state_.poolName.view();
+    cb.poolPlugin = state_.poolPlugin;
     // A body that shows a slot with presets puts its PRESET card in slot E (gui/core/Presets.h).
     auto* presets = presetOwner_ != nullptr ? presetOwner_->presetSource() : nullptr;
     cb.preset = presets != nullptr && presets->info(presetInfo_);
@@ -807,6 +812,9 @@ void Shell::contextAction(ContextBar::Item item)
     }
     case ContextBar::TrackType:
         open(kTrackType);
+        break;
+    case ContextBar::Pool: // fork, P2: the POOL panel (gui/popups/PoolPanel.cpp)
+        open("pool");
         break;
     case ContextBar::PresetCard:
     case ContextBar::PresetPrev:

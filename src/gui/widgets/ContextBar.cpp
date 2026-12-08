@@ -146,8 +146,27 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
 
     splitItem(dl, p, ctx.measure, L::slotB, "BPM", m.bpm, "QUANTIZE", m.quantize, false, false,
               m.pressed == Bpm || m.pressed == Quantize ? 0 : -1);
-    splitItem(dl, p, ctx.measure, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
-              m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
+    if (m.pool) // fork, P2 POOL: the INSTRUMENT chip — the selected slot and its name
+    {
+        const auto& r = L::slotC;
+        dl.fill(r, itemFill(p, m.poolOpen, m.pressed == Pool), tk::radiusM);
+        if (m.poolOpen)
+            selectedBar(dl, p, r);
+        char number[16];
+        std::snprintf(number, sizeof number, "%02d", (m.poolSlot + 1) % 100);
+        dl.text(r.x + 12, L::captionY, Align::Left, TextStyleId::Label, p.text2, m.poolPlugin ? "INS \xC2\xB7 PLUG" : "INS");
+        dl.text(r.x + r.w - 12, L::captionY, Align::Right, TextStyleId::Label, p.text2, "POOL \xE2\x80\xBA");
+        dl.text(r.x + 12, L::valueY, Align::Left, TextStyleId::ValueL, p.text1, number);
+        const float nameX = r.x + 72, nameW = r.x + r.w - 8 - nameX;
+        const std::string_view name = m.poolName.empty() ? std::string_view("EMPTY") : m.poolName;
+        char buf[96];
+        const auto style = fitStyle(ctx.measure, {TextStyleId::Value, TextStyleId::ValueS}, name, nameW);
+        dl.text(nameX, L::valueY, Align::Left, style, m.poolName.empty() ? p.text3 : p.text1,
+                TrackTile::middleTruncate(name, nameW, style, ctx.measure, buf, sizeof buf));
+    }
+    else
+        splitItem(dl, p, ctx.measure, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
+                  m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
     const float readoutW = L::slotD.x + L::slotD.w - L::readoutX;
     dl.text(L::readoutX, L::captionY, Align::Left,
             fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, "BAR:BEAT:STEP", readoutW), p.text2,
@@ -242,7 +261,7 @@ ContextBar::Item ContextBar::hit(float x, float y) const noexcept
     if (in(L::slotB, x, y))
         return x < L::slotB.x + L::slotB.w / 2 ? Bpm : Quantize;
     if (in(L::slotC, x, y))
-        return x < L::slotC.x + L::slotC.w / 2 ? Scene : Pattern;
+        return model_.pool ? Pool : x < L::slotC.x + L::slotC.w / 2 ? Scene : Pattern;
     if (in(L::slotD, x, y))
         return Position;
     if (model_.preset)

@@ -37,6 +37,12 @@ struct ContextBarModel
     std::string_view presetCaption{}, presetName{}, presetOrigin{};
     bool presetModified = false, presetNone = false;
     std::string_view presetChip{}; // "" = the selected track's chip; else a neutral chip with this text (SEND, MST)
+    // Fork, P2 POOL (tracker mode): slot C is the INSTRUMENT chip instead of SCENE | PATTERN — the selected pool slot
+    // (0–63), its label ("" = EMPTY), a plug-in's PLUG badge; a tap opens the POOL panel.
+    bool pool = false;
+    int poolSlot = 0;
+    std::string_view poolName{};
+    bool poolPlugin = false, poolOpen = false;
 };
 
 class ContextBar final : public Widget
@@ -61,7 +67,8 @@ public:
         Bypass,
         PresetCard, // the PRESET card: opens the PRESETS browser
         PresetPrev, // ‹ the previous preset
-        PresetNext  // › the next preset
+        PresetNext, // › the next preset
+        Pool        // fork, P2: the INSTRUMENT chip in slot C (tracker mode)
     };
     // The PRESET card's parts in slot E.
     static RectF presetPrevRect() noexcept;

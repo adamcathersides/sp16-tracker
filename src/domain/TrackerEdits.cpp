@@ -503,6 +503,45 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 
+std::string trackerInstrumentLabel(const model::Project& p, int index)
+{
+    if (index < 0 || index >= static_cast<int>(p.instruments.size()))
+        return {};
+    const auto& in = p.instruments[static_cast<std::size_t>(index)];
+    if (! in.used())
+        return {};
+    if (! in.name.empty())
+        return in.name;
+    if (in.isPlugin())
+        return ! in.plugin.name.empty() ? in.plugin.name : in.plugin.id;
+    const auto* ref = p.sample(in.sample());
+    return ref != nullptr && ! ref->name.empty() ? ref->name : in.sample();
+}
+
+int trackerDuplicateInstrument(edit::CommandBus& bus, int index, int limit)
+{
+    const auto& p = bus.project();
+    limit = std::clamp(limit, 1, model::kTrackerInstruments);
+    if (index < 0 || index >= static_cast<int>(p.instruments.size()) || index >= limit ||
+        ! p.instruments[static_cast<std::size_t>(index)].used())
+        return -1;
+    auto used = [&](int i) {
+        return i < static_cast<int>(p.instruments.size()) && p.instruments[static_cast<std::size_t>(i)].used();
+    };
+    int to = -1;
+    for (int k = 1; k < limit && to < 0; ++k)
+        if (const int i = (index + k) % limit; ! used(i))
+            to = i;
+    if (to < 0)
+        return -1;
+    auto next = p.instruments;
+    if (static_cast<int>(next.size()) <= to)
+        next.resize(static_cast<std::size_t>(to + 1));
+    next[static_cast<std::size_t>(to)] = next[static_cast<std::size_t>(index)];
+    bus.execute(edit::makeSetValue("DUPLICATE INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    return to;
+}
+
 bool trackerAssignSample(edit::CommandBus& bus, int index, const SampleLoad& load)
 {
     if (index < 0 || index >= model::kTrackerInstruments || load.ref.id.empty())

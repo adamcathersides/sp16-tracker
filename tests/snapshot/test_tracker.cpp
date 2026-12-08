@@ -4,10 +4,12 @@
 #include "snapshot/Screens.h"
 
 #include "deck/boards/sp16/Controls.h"
+#include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -611,4 +613,73 @@ TEST_CASE("snapshot.tracker: a PLUGIN instrument (M3) — PLUG in the footer, OU
     press(fx, sp16::step(8)); // LOAD INSTRUMENT
     REQUIRE(fx.shell->current().id == "track.browseInstrument");
     CHECK(has(texts(fx.settle()), "PLUGIN"));
+}
+
+TEST_CASE("snapshot.tracker: the POOL panel (P2) — the INSTRUMENT chip opens it on any screen; select, LOAD, DUP, CLEAR",
+          "[snapshot][tracker][pool]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Kick");
+    std::snprintf(v.instrumentNames[2].data(), v.instrumentNames[2].size(), "Amen Break");
+    std::snprintf(v.instrumentNames[6].data(), v.instrumentNames[6].size(), "Synth");
+    v.instrumentKind[6] = gui::screens::TrackerView::InstrumentKind::Plugin;
+    v.instrumentState[0] = v.instrumentState[2] = v.instrumentState[6] = 2;
+    v.instrumentCount = 7;
+    fx.views["tracker"] = &v;
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+    };
+    // The app fills the chip every frame in tracker mode; here by hand: slot 03.
+    auto& st = fx.shell->state();
+    st.pool = 2;
+    st.poolName.set("Amen Break");
+    fx.values.set("tracker.currentInstrument", 0, 2.0f);
+    REQUIRE(fx.shell->open("mixer")); // any screen
+    auto t = texts(fx.settle());
+    CHECK(has(t, "INS"));
+    CHECK(has(t, "03"));
+    CHECK_FALSE(has(t, "SCENE"));
+    const auto c = gui::layout::slotC;
+    tap(c.x + c.w / 2, c.y + c.h / 2);
+    t = texts(fx.settle());
+    CHECK(has(t, "POOL  \xC2\xB7  3 / 64 USED"));
+    CHECK(has(t, "Kick"));
+    CHECK(has(t, "Amen Break"));
+    CHECK(has(t, "PLUG"));
+    CHECK(has(t, "LOAD"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/pool-panel.ppm");
+
+    // SELECT: turn to 07 (the plug-in), push: the selected slot, the panel closes.
+    hal::ControlEvent turn {hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 4};
+    fx.shell->dispatch(turn, fx.now);
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 6.0f);
+    CHECK_FALSE(has(texts(fx.settle()), "LOAD"));
+
+    // DUP / CLEAR act on the focused slot; CLEAR asks once.
+    REQUIRE(fx.shell->open("pool"));
+    t = texts(fx.settle());
+    const auto b = gui::RectF {gui::layout::canvasW - 464 - 8, gui::layout::bodyY + 8, 464, gui::layout::bodyH - 16};
+    const float bw = (b.w - 24 - 24) / 4, by = b.y + b.h - 72 + 8 + 26;
+    auto buttonX = [&](int k) { return b.x + 12 + (bw + 8) * static_cast<float>(k) + bw / 2; };
+    fx.sent.clear();
+    tap(buttonX(2), by); // DUP
+    CHECK(sentStartsWith(fx, "trk.instDuplicate 6 64"));
+    tap(buttonX(3), by); // CLEAR: asks
+    CHECK_FALSE(sentStartsWith(fx, "trk.instClear"));
+    CHECK(has(texts(fx.settle()), "SURE?"));
+    tap(buttonX(3), by); // again: clears
+    CHECK(sentStartsWith(fx, "trk.instClear 6"));
+    // LOAD: BROWSE into the focused slot (LOAD INSTRUMENT).
+    tap(buttonX(0), by);
+    CHECK(fx.shell->current().id == "track.browseInstrument");
+    CHECK(fx.shell->state().browseInstrument == 6);
 }

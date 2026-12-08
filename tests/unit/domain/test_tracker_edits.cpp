@@ -405,3 +405,23 @@ TEST_CASE("tracker: an instrument's playback settings — the knobs write freesp
     CHECK(env().volume == 127);
     CHECK_FALSE(in().loop);
 }
+
+TEST_CASE("tracker: POOL — an instrument's label, DUPLICATE into the next empty slot (P2)", "[domain][tracker]")
+{
+    edit::CommandBus bus;
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 0).empty());
+    CHECK(domain::trackerDuplicateInstrument(bus, 0) == -1); // empty: nothing to copy
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Kick"));
+    REQUIRE(domain::trackerSetInstrument(bus, 1, "sha256:bb", "Snare"));
+    REQUIRE(domain::trackerSetInstrumentField(bus, 0, domain::InstrumentField::Transpose, 3));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 0) == "Kick");
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 5, "org.example.synth", "Synth", 2));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 5) == "Synth");
+    CHECK(domain::trackerDuplicateInstrument(bus, 0) == 2); // 01 → 03 (02 is used)
+    REQUIRE(bus.project().instruments.size() >= 3);
+    CHECK(bus.project().instruments[2] == bus.project().instruments[0]);
+    CHECK(domain::trackerDuplicateInstrument(bus, 5, 6) == 3); // wraps inside the first 6: 06 → 04
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK_FALSE(bus.project().instruments[2].used());
+}

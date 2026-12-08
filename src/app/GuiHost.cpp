@@ -1,3 +1,4 @@
+#include "domain/TrackerEdits.h"
 #include "app/GuiHost.h"
 #include "app/SettingsValues.h"
 
@@ -236,6 +237,17 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     fillUiState(state, bus_.project(), live ? &feed : nullptr,
                 static_cast<const gui::popups::InputSourcesView*>(router_.view(gui::popups::kInputSourcesView)));
     pattern_ = state.pattern - 1;
+    // P2 POOL: the context bar's INSTRUMENT chip in tracker mode (the selected slot, its label).
+    if (context_.settings != nullptr && context_.settings->get("tracker.mode", 0) >= 0.5f)
+    {
+        const int slot = std::max(0, static_cast<int>(context_.settings->get("tracker.currentInstrument", 0)));
+        const auto& list = bus_.project().instruments;
+        state.pool = slot;
+        state.poolName.set(domain::trackerInstrumentLabel(bus_.project(), slot));
+        state.poolPlugin = slot < static_cast<int>(list.size()) && list[static_cast<std::size_t>(slot)].isPlugin();
+    }
+    else
+        state.pool = -1;
     const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
     router_.frame(nowMs);
     if (context_.power != nullptr)

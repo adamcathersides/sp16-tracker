@@ -51,6 +51,7 @@ void registerPopups(PopupRegistry& popups)
     popups::registerSourcePopup(popups);
     popups::registerTrackScreenPopups(popups);
     popups::registerUtilityPopups(popups);
+    popups::registerPoolPanel(popups); // fork, P2
     registerPluginPresets(popups);
 }
 } // namespace gui::screens

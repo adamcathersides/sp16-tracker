@@ -92,6 +92,11 @@ enum class InstrumentField : int
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
+// P2 POOL: an instrument's label (its own name, else the sample's / plug-in's), "" for an empty or missing slot.
+std::string trackerInstrumentLabel(const model::Project&, int index);
+// DUPLICATE: instrument `index` copied into the first empty slot after it (wrapping, below `limit`). Returns that
+// slot (one undo step), −1 when the slot is empty or no slot is free.
+int trackerDuplicateInstrument(edit::CommandBus&, int index, int limit = 64);
 // P1d (SAMPLING into the pool): a sample onto instrument `index` as freesp16's domain::assignSample puts one on a
 // track — the instrument keeps its other settings (envelope, pitch, phrases …); the region is the whole file (or kept
 // and clamped with keepRegion: NORMALIZE / FADE), LOOP START the file's loop point, resetSlices = the default grid. An

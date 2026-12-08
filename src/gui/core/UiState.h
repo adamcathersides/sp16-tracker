@@ -73,6 +73,11 @@ struct UiState
     int screenStepPage = -1, screenStepSelected = -1;
     std::uint64_t screenStepLoaded = 0, screenStepPlugins = 0; // …and which of them are PLUGIN instruments
     int browseInstrument = -1; // fork: the instrument slot LOAD INSTRUMENT (track.browseInstrument) loads into
+    // fork, P2 POOL: the context bar's INSTRUMENT chip (tracker mode; −1 = step mode: SCENE | PATTERN as before) — the
+    // selected pool slot 0–63, its label ("" = empty), whether it is a plug-in. Filled by the app every frame.
+    int pool = -1;
+    FixedText<40> poolName{};
+    bool poolPlugin = false;
     int stepHeld = 0;   // 1–16 while a step key is held (UID-166), 0 = none
     int shownBar = 0;   // 0–3: the bar the step keys show, toggle and lock on (the BAR keys, SEQUENCE's BAR)
     int stepEntry = 0;  // SEQUENCE's TRIGGER TYPE, what a step key enters: 0 FULL, 1 HALF, 2 PARAM (SEQ-011)
