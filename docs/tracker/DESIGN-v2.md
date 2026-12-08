@@ -137,3 +137,21 @@ Re-planned 2026-12-08 (§2a), in this order, each step tested + pushed:
 - **P5 instrument FX chains** (2 per instrument, OUTPUT TRACK routing, DSP cap).
 - **P6 effect commands** incl. track / instrument / XY FX automation (M5).
 - Then: MIDI instruments, plug-in PITCH / VOLUME, 4×4 overview.
+
+## 2c. Developer's notes after playing it (2026-12-08 evening)
+- STOP silences every track (a choke per track, short fade; FX tails ring out).
+- MUTE = track mutes on TRACKER: tap = the cursor's track, MUTE held + pad n = track n. OFF = SHIFT + SELECT push on
+  an empty cell (on a cell holding anything: clear it).
+- SHIFT + NOTE knob: right inserts a cell at the cursor on its track (the notes below move down), left deletes one.
+- Track headers show the track's name; a tap on the selected track's header opens its CHANNEL menu (name, FX1, FX2,
+  mixer) — tracks are renamed there (freesp16's TRACK NAME keyboard).
+- No BACK on the tracker (the top screen); slot A shows PROJECT there.
+- **ARRANGER** (Renoise's Pattern Sequencer), first version — the sequence list:
+  - A list of song positions (the order list), each = a pattern: `03  PAT 05  name  64 rows`; the playing position
+    marked, the cursor's position highlighted.
+  - SELECT turn = position; SELECT push = edit that position's pattern on TRACKER.
+  - Knobs: POSITION · PATTERN (which pattern the position plays) · ROWS (the pattern's length, 1–256) · LPB.
+  - Rail: NEW (a new empty pattern after the cursor) · CLONE (a copy of the pattern, as a new pattern, after) ·
+    REPEAT (the same pattern again after) · DELETE (the position; the pattern stays) · MOVE ▲ / ▼.
+  - Loop a range of positions (Renoise's sequence loop): later in this step or next.
+  - Later: the pattern matrix (per-track mutes per position), pattern names.

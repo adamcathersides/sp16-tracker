@@ -328,3 +328,29 @@
 - Developer, 2026-12-08 ~16:00: the rest of P4 (dead code: GUI leftovers, StepKeys, engine step playback, domain / model)
   is DEFERRED — "make a note of everything that needs to be cleaned up. We'll do that later." The list:
   docs/tracker/CLEANUP.md.
+
+## Developer's tracker notes (2026-12-08 evening) — decisions and plan
+1. STOP must silence everything (one-shot samples rang to their end: Off is ignored by a trigger-mode sample).
+2. MUTE key mutes tracks (Developer chose: tap = the cursor's track, MUTE held + pad n = track n; muted columns dimmed).
+   OFF moves to SHIFT + SELECT push: an empty cell gets OFF, anything else is cleared.
+3. "The INS column shows the track number" — the pad path writes the selected slot (tests agree); not reproduced.
+   Found instead: TRACKER kept a stale copy of the selected slot when it was picked from POOL / another screen
+   (fixed: re-read each frame). Ask Developer to re-check after the build (notes entered with pads, EDIT on).
+4. Insert / delete cells: SHIFT + NOTE knob right = insert at the cursor (notes below move down), left = delete.
+5. Rename tracks: track names in the TRACKER column headers (instead of the leftover SMP type tag), rename from the
+   CHANNEL menu (freesp16's TRACK NAME keyboard).
+6. BACK on the tracker: hidden on the top screen (slot A shows PROJECT there).
+7. Track FX: they exist (CHANNEL menu FX1 / FX2) but were hard to find — Developer chose: tap a track's header in
+   TRACKER (again on the selected one) opens its CHANNEL menu.
+8. ARRANGER (Renoise's pattern sequencer), first version = the sequence list: positions → patterns, insert /
+   delete / clone / move, pick a pattern per position, playhead, jump to edit, loop a range. The per-track mute
+   matrix later.
+Plan: commit A = 1, 2, 3 (stale slot), 4, 6; commit B = 5 + 7; commit C = 8.
+Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot notes too.
+- 16a015dc commit A (notes 1, 2, 3 stale slot, 4, 6, OFF; and the header half of 5 + 7): STOP chokes every track;
+  song OFF releases one-shots (AmpEnvelopeLanes: EvRelease from the sequencer ignores the gate); MUTE tap / held +
+  pads; SHIFT + SELECT push OFF / clear; SHIFT + NOTE insert / delete; headers = track names (MUTE while muted), a
+  tap on the selected header opens the CHANNEL menu (its TRACK NAME row renames — not yet tried end to end); no BACK
+  on the tracker. Tests: engine 430, app 142 (new STOP + OFF e2e), domain 105, surface 30, model 13, services 143,
+  snapshot 131 (1 expected: sampling_edit; 8 popup goldens re-recorded); lints ok. Desktop 16:5x.
+  Waiting on Developer: re-check note 3 (INS column) on this build. Next: commit C = ARRANGER (DESIGN-v2 §2c).

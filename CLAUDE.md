@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 16:xx, after `7c7c0985` (P4b surface; rest of P4 deferred — CLEANUP.md).
+Last updated: 2026-12-08 17:xx, after `16a015dc` (Developer's tracker notes, commit A; ARRANGER next).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08 16:xx, after `7c7c0985` (P4b surface; rest of P4 deferr
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `7c7c0985` (P4b surface; before it 035c6045 P4b views, d237255e P4b screens, c1b10097 BACK fix, 2a500c5b P4a tracker-only, 67a300ca P3c queueing, 3ba69152 CHANNEL menu, d3dedd36 instrument LFO, 8b5375db instrument FX1 / FX2, 4303d359 LIVE SAMPLING into the slot, 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `16a015dc` (Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it 7c7c0985 P4b surface; before that 035c6045 P4b views, d237255e P4b screens, c1b10097 BACK fix, 2a500c5b P4a tracker-only, 67a300ca P3c queueing, 3ba69152 CHANNEL menu, d3dedd36 instrument LFO, 8b5375db instrument FX1 / FX2, 4303d359 LIVE SAMPLING into the slot, 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -55,23 +55,12 @@ Last updated: 2026-12-08 16:xx, after `7c7c0985` (P4b surface; rest of P4 deferr
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-Developer 2026-12-08 (DESIGN-v2 §2b): the tracker is the heart. freesp16's HOME goes; instruments get the TRACK MENU
-(sound, PLAYBACK, SET SLICE, AMP ENV, FX1, FX2, LFO, SAMPLING, LIVE SAMPLING); tracks = mixer channels with 2 FX;
-instrument FX self-contained (before the channel); HOME toggles TRACKER <-> JAM; one LFO per instrument; JAM's
-STEP keys queue patterns. Done so far: P1 (one pool), P2 (POOL panel + SCENE key), P3a/b (pads KIT / KEYS /
-SLICE, JAM page), d0737bb1 (tracker is HOME). See STATUS for hashes and gaps.
-Order (agreed with Developer):
-1. DONE d0737bb1: the tracker is HOME.
-2. INSTRUMENT MENU DONE (2084eea2, 4303d359 live sampling into the slot). Also done: OFF / CUT entry (MUTE key, NOTE
-   knob), Developer's request.
-3. DONE: instrument FX1 / FX2 (8b5375db), instrument LFO (d3dedd36). Developer 2026-12-08: DSP load ok so far on the SP-16.
-4. DONE (3ba69152): CHANNEL menu from the MIXER (a track's own FX1 / FX2).
-5. DONE (67a300ca): P3c — JAM's STEP keys queue patterns (pass-end switch), the playing one again = SONG.
-6. P4 (Developer chose it): remove the old step sequencer. P4a DONE (2a500c5b). P4b screens DONE (d237255e), P4b views DONE (035c6045), P4b surface
-   DONE (7c7c0985: STEP / BAR = pool slots everywhere). The rest of P4 is DEFERRED by Developer (2026-12-08): dead-code clean-up
-   listed in docs/tracker/CLEANUP.md — do it only when Developer asks. Ask Developer what next (candidates: plug-in
-   instruments' FX lanes, plug-in FX on instruments, queue quantise setting, PHRASE pads, KEYS note names, what the
-   context bar's SCENE | PATTERN should show now). Commit each step
-   only with every suite green.
-- Known gaps: PHRASE pads play the instrument's sample, not its phrase; KEYS tiles show +n not note names; see STATUS.
-
+Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in 16a015dc: STOP and
+song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
+SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
+on the tracker, stale selected slot fixed.
+Next: commit C = the ARRANGER (Renoise pattern sequencer, sequence list first — DESIGN-v2 §2c): domain order ops
+(insert / delete / clone / repeat / move / set pattern, pattern rows + LPB), app view + commands, screen. Ask Developer:
+how to reach it (a menu button? the context bar's SCENE | PATTERN slot showing POS / PAT and opening it?).
+Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask him to re-check on the 16a015dc build.
+Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.
