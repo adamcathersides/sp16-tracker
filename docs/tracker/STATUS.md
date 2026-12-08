@@ -210,6 +210,10 @@
   instrument on the selected track. Engine ControlId::PadInstrument → NoteRouter::setPadInstrument (a pad note
   without its own instrument takes it); app GuiHost::syncPadInstruments (step mode: none). Tests: engine 423 (KIT /
   KEYS), codec kit round-trip, domain 104, app 158, snapshot 146 (2 expected); lints ok. Desktop 02:39.
-  Gaps: no way to change the kit yet (P3b: JAM page, hold pad + STEP); SLICE pad mode still plays the selected
-  track's own slices (should be the selected instrument's); HOME still looks like freesp16's (track tiles show
+  Gaps: no way to change the kit yet (P3b: JAM page, hold pad + STEP); HOME still looks like freesp16's (track tiles show
   track sounds, mostly empty in tracker mode); syncPadInstruments has no app-level test (GuiHost needs a renderer).
+  (The SP-16 build at 02:41 may mix this commit with the next one's edits — superseded, see below.)
+- 3bf9ad4c P3a+: SLICE pad mode in tracker mode plays the selected instrument's slices on the selected track: pad n
+  = slice 16 · AREA + n of its own table (SET SLICE points; AREA = its windowOffset, PadInstrument index 17). Router
+  emits INSTRUMENT + SLICE locks. Tests: engine 425 (+ lock case, + sampler case on a moved point), domain 104,
+  app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 02:56.
