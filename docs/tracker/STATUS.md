@@ -313,3 +313,9 @@
   test_frame_area, test_frame_engine cases); RENDER's ARRANGEMENT mode (reads the arranger view) → off; surface SCENE /
   PATTERN key modes + chords. Then P4c engine, P4d domain / model (PROJECT's EXPORT / IMPORT SCENE too).
 - 2026-12-08 ~15:00, Developer: DSP load on the SP-16 "seems ok so far" with instrument FX (first look, not a stress test).
+- 035c6045 P4b (views): app views of the removed screens deleted (Sequence.cpp, Motion.cpp; FrameArea's arranger /
+  sceneManager views + arranger.* / scene.* / pattern.* / steps.* / track.* commands); kept edit.undo / redo and the
+  scene follow-up until P4c. RENDER's ARRANGEMENT mode is disabled (no arranger view). Tests: engine 430, domain 105,
+  app 142, services 143, snapshot 129 (1 expected), surface 36; lints ok. Desktop 15:34, SP-16 15:35 (glibc/ABI ok).
+  Next (P4b surface): the surface's SCENE / PATTERN key modes and their chords, step entry leftovers (InputRouter,
+  StepKeys, LampRules track length, SurfaceHost Destination::SceneManager). Then P4c engine, P4d domain / model.
