@@ -374,4 +374,4 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   note start at slice xx of its instrument's slice table (SET SLICE points; works without SLICED notes, the note keeps
   its pitch). Engine: SongEvent.slice → a SLICE lock beside the INSTRUMENT lock (SongImage::finish); SongBuilder reads
   fx1 / fx2 'S'. UI: TRACKER SHIFT + VEL knob = SLICE (below 01 = none), cell FX field shows S01… (WIDE / FULL
-  densities only — VIEW knob). Command trk.slice. Not heard; no dedicated test yet.
+  densities only — VIEW knob). Command trk.slice. Test: engine [trkplay] Sxx lock case (the voice side = the SLICE pad tests). Not heard.

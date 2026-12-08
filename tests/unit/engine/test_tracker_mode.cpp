@@ -44,3 +44,27 @@ TEST_CASE("seq.trackermode: a song replaces the steps; null brings them back", "
     r.runUntilPpq(12.0 - 0.01);
     CHECK(r.of(NoteKind::On, 0).size() == 4); // the steps again
 }
+
+TEST_CASE("seq.trackermode: Sxx adds a SLICE lock beside the INSTRUMENT lock", "[seq][trkplay]")
+{
+    model::TrackerSong song;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    model::TrkCell a, b;
+    a.note = b.note = 60;
+    a.instrument = b.instrument = 2;
+    b.row = 4;
+    a.fx1 = {'S', 3};
+    song.patterns[0].cells = {a, b};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    REQUIRE(img->events.size() == 2);
+    const auto& sa = img->lockSets[img->events[0].locks];
+    const auto& sb = img->lockSets[img->events[1].locks];
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    CHECK(img->events[0].slice == 3);
+    CHECK((sa.mask >> engine::voice::kLockSlotSlice & 1u) == 1u);
+    CHECK(sa.values[engine::voice::kLockSlotSlice] == 3.0f);
+    CHECK(sa.values[kInstr] == 2.0f);
+    CHECK((sb.mask >> engine::voice::kLockSlotSlice & 1u) == 0u); // no S: the whole sample
+}
