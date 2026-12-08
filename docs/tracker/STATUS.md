@@ -281,3 +281,12 @@
 - 3ba69152 CHANNEL menu: MIXER (tracker mode) → SELECT push or a second tap on the channel's chip → "channel.menu" (FX1 ·
   FX2 · MIXER of the track). Tests: snapshot 150 (2 expected), app 162; lints ok. Frame shots/channel-menu.png.
   The §2b list is done apart from pattern queueing on JAM (P3c, next).
+- 67a300ca P3c pattern queueing (Developer: JAM's STEP keys queue patterns): STEP n on JAM = pattern n of the BAR bank, starting
+  where the playing pass ends (engine TrackerPlayer::queue, InstallKind::SongNext, the bridge rotates ownership after
+  the swap); the playing one's STEP again = back to the SONG; lamps playing / queued (blink) / with notes. Tests: engine
+  430, app 163 (e2e queue), snapshot 150 (2 expected), surface 36, domain 105, services 143; lints ok. Desktop 12:4x.
+  Gaps: quantise is always the pattern end (no bar / beat setting yet); an edit of the song while a pattern is queued
+  re-sends the playing loop at once (the queue stays); no "hold two STEP keys = loop a range"; a live take of the
+  loop into the order list is not there yet.
+  ALL of Developer's §2b list is done. Next candidates (ask Developer): P4 remove the old step sequencer (clean-up); plug-in
+  instruments' FX lanes; plug-in FX on instruments; queue quantise setting; PHRASE pads; KEYS note names.

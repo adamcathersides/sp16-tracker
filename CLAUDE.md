@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 12:3x, after `3ba69152` (CHANNEL menu).
+Last updated: 2026-12-08 12:4x, after `67a300ca` (P3c pattern queueing on JAM).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08 12:3x, after `3ba69152` (CHANNEL menu).
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `3ba69152` (CHANNEL menu; before it d3dedd36 instrument LFO, 8b5375db instrument FX1 / FX2, 4303d359 LIVE SAMPLING into the slot, 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `67a300ca` (P3c queueing; before it 3ba69152 CHANNEL menu, d3dedd36 instrument LFO, 8b5375db instrument FX1 / FX2, 4303d359 LIVE SAMPLING into the slot, 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -66,9 +66,9 @@ Order (agreed with Developer):
    knob), Developer's request.
 3. DONE: instrument FX1 / FX2 (8b5375db), instrument LFO (d3dedd36). Developer to check CPU / memory on the SP-16.
 4. DONE (3ba69152): CHANNEL menu from the MIXER (a track's own FX1 / FX2).
-5. P3c (next): JAM's STEP keys queue patterns — engine: a queued song image swapped at the end of the current
-   pattern pass (TrackerPlayer, InstallKind::SongNext, the bridge rotates ownership after the swap); app: setting
-   tracker.livePattern (−1 = the order list), JAM STEP = queue pattern of the BAR bank, the playing one again = back
-   to the song; lamps playing / queued (blink) / content; hold pad + STEP keeps assigning the kit.
+5. DONE (67a300ca): P3c — JAM's STEP keys queue patterns (pass-end switch), the playing one again = SONG.
+6. Next: ask Developer which — P4 remove the old step sequencer (clean-up), plug-in instruments' FX lanes, plug-in FX on
+   instruments, a queue quantise setting (bar / beat), PHRASE pads, KEYS note names. Ask how the unit handles the
+   instrument FX (CPU / memory).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; KEYS tiles show +n not note names; see STATUS.
 
