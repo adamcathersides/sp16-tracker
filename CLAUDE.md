@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-08 07:5x, after `bca7fa8b` (SCENE key = POOL); desktop 07:52.
+Last updated: 2026-12-08 08:1x, after `19eef546` (P3b JAM page); desktop 08:13.
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -12,7 +12,7 @@ Last updated: 2026-12-08 07:5x, after `bca7fa8b` (SCENE key = POOL); desktop 07:
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `bca7fa8b` (SCENE = POOL key; before it 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Branch `tracker-first` (active): last code commit `19eef546` (P3b JAM page; before it bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -69,10 +69,9 @@ P5 instrument FX → P6 effect commands.
    SAMPLING into the slot, the POOL chip + panel, SCENE = POOL key (bca7fa8b; Developer asked for a key 2026-12-08).
 6. P3a DONE (0a61160f, 3bf9ad4c): HOME's pads in tracker mode — KIT (pad n → kit[n], default slot n, on track n),
    KEYS (SCALE mode: the selected instrument), SLICE mode (the selected instrument's slices from its AREA).
-7. P3b (next, layout approved by Developer 2026-12-08): JAM page "track.jam" — HOME in tracker mode toggles TRACKER ↔
-   JAM; 4×4 tiles as the pads (pad 1 bottom-left) with kit instrument, track colour, hit flash; header KIT / KEYS /
-   SLICES from the pad mode; hold a pad + STEP assigns the slot of the BAR page (domain edit of TrackerSong::kit);
-   plain STEP selects the instrument until P3c makes it queue patterns.
-8. P3c: pattern queueing on the STEP keys on JAM (old §6, M4).
+7. P3b DONE (19eef546): JAM page (shots/jam.png) — HOME toggles TRACKER ↔ JAM, hold pad + STEP assigns.
+8. P3c (next): pattern queueing on the STEP keys on JAM (old §6, M4) — then STEP alone queues a pattern (it
+   selects the instrument until then); needs the engine's TrackerPlayer to switch patterns at a quantise point.
+   Ask Developer: should JAM's STEP keys queue patterns or keep selecting instruments (hold pad + STEP assigns either way)?
 - Open (ask Developer when reached): JAM replaces HOME on the HOME key (assumed yes); LFO stays a track modulator (assumed).
 - Known gaps: PHRASE pads play the instrument's sample, not its phrase; see STATUS M3b–d gaps.

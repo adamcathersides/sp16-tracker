@@ -223,3 +223,12 @@
 - bca7fa8b P2+: in tracker mode the SCENE key opens / closes POOL (lamp lit while open; SHIFT + SCENE and step mode
   unchanged). ShellPort::poolKey / togglePool, UiState::poolOpen. Tests: surface 35 (+2), engine 425, domain 104,
   app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 07:52.
+  SP-16 07:54.
+- 19eef546 P3b JAM page (layout approved by Developer): HOME in tracker mode toggles TRACKER <-> JAM; the context bar's
+  TRACKS → freesp16's HOME. 4×4 tiles as the pads (pad 1 bottom-left): track colour, kit instrument, hit flash,
+  MUTED; header KIT / KEYS / SLICES / MUTE from the pad mode (UiState::padMode); hold a pad + STEP = kit assign
+  (trk.kitAssign → trk::setKit, one undo step); STEP alone selects the instrument; BAR = slot page; STEP / BAR lamps
+  as on TRACKER. Tests: domain 105, snapshot 147 (2 expected), surface 35, app 158, engine 425, services 143; lints
+  ok. Frame shots/jam.png. Desktop 08:13.
+  Gaps: KEYS tiles show "+n" (semitones from the pad), not note names of the scale; no knobs on JAM yet; pattern
+  queueing on STEP is P3c.
