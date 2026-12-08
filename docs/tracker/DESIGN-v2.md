@@ -74,6 +74,18 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
   Kept: mixer, track FX, send / master FX, LFO, XY FX, touch strip, analog filter, sampling, browse / library, CLAP
   host, MIDI / sync, render, settings.
 
+## 2b. Tracker is home; instruments get the TRACK MENU (user, 2026-12-08, after trying P1–P3b: "it plays well")
+- **freesp16's HOME goes.** The tracker is the home screen (HOME key, start-up, BACK target). No screen shows
+  tracks as sound holders any more (the remaining place where samples seemed to load onto tracks).
+- **JAM's STEP keys queue patterns** (P3c); hold a pad + STEP still assigns the kit.
+- **Instruments get freesp16's TRACK MENU** (retargeted to the selected pool slot, as PLAYBACK / AMP ENV / SET SLICE
+  already are): sound (sample / plug-in), PLAYBACK, SET SLICE, AMP ENVELOPE, **FX1, FX2, LFO**, SAMPLING and **LIVE
+  SAMPLING** into the slot. ("Essentially use the original track menu for the things in the pool.")
+- **Tracks get up to 2 FX each** (freesp16's FX1 / FX2 inserts, kept on the track as mixer channel FX), reached from
+  the MIXER.
+- Audio path: instrument voice → its envelope → its FX1 / FX2 (+ its LFO modulating its parameters) → the track →
+  the track's FX1 / FX2 → mixer / send / master.
+
 ## 3. Model (tracker-native, expandable)
 - `Song`: `bpm`, `lpb`, `speed`, `patterns[]`, `order[]` (sequence of pattern indices), `instruments[]`,
   `tracks[16]` (mixer strip: name, colour, volume, pan, sends, inserts, output, mute/solo).
