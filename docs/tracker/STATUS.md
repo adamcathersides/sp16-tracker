@@ -218,3 +218,8 @@
   emits INSTRUMENT + SLICE locks. Tests: engine 425 (+ lock case, + sampler case on a moved point), domain 104,
   app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 02:56, SP-16 02:57 (clean tree, glibc/ABI ok).
   Untested: time-stretch (RESAMPLE / MASTER TEMPO) on pool instruments is passed to the voice but not covered.
+- 2026-12-08 morning, Developer: (1) a hardware key for POOL too, (2) the JAM page as proposed (4×4 pads with their
+  instruments, KIT / KEYS, hold a pad + STEP assigns).
+- bca7fa8b P2+: in tracker mode the SCENE key opens / closes POOL (lamp lit while open; SHIFT + SCENE and step mode
+  unchanged). ShellPort::poolKey / togglePool, UiState::poolOpen. Tests: surface 35 (+2), engine 425, domain 104,
+  app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 07:52.
