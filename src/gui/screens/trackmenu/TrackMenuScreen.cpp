@@ -209,6 +209,9 @@ constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, null
 constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsLfo {"insLfo", "LFO \xC2\xB7 COMING", Thumb::Lfo, {}, nullptr, true};
 constexpr Card kInsPlugin {"insPlugin", "PLUGIN", Thumb::Keys, "track.instrument", nullptr};
+// Fork (DESIGN-v2 §2b): the CHANNEL menu ("channel.menu", from the MIXER in tracker mode) — the track as a mixer
+// channel: its own FX1 / FX2 and its MIXER settings; its sounds are the instruments' (INSTRUMENT MENU).
+constexpr Chain kChannelChain {{kNoCard, kNoCard, kFx1, kFx2, kMixer, kNoCard}, 0b0100, false, {}, 6};
 constexpr Chain kInstrumentChains[2] = {
     // A sample instrument.
     {{kPlayback, kAmp, kFx1, kFx2, kNoCard, kLfo},
@@ -247,8 +250,8 @@ constexpr int kFocusOrder[] = {kMuteItem, kNameItem, 0, 1, 2, 3, 4, 5, 6, 7, 8, 
 class TrackPanel final : public Widget, public StripOwner
 {
 public:
-    explicit TrackPanel(const BodyArgs& a, bool instrument = false) noexcept
-        : host_(a.host), knobs_(a.host), instrument_(instrument)
+    explicit TrackPanel(const BodyArgs& a, bool instrument = false, bool channel = false) noexcept
+        : host_(a.host), knobs_(a.host), instrument_(instrument), channel_(channel)
     {
         if (host_ != nullptr)
         {
@@ -297,7 +300,7 @@ public:
         for (int s = 0; s < kCards - 1; ++s)
             if (c.links & (1u << s))
                 ModuleCard::connector(dl, ctx, s);
-        if (! instrument_) // an instrument has no SEQUENCE / MOTION (the song plays it)
+        if (! instrument_ && ! channel_) // an instrument / a channel has no SEQUENCE / MOTION (the song plays them)
         {
             sequence(dl, ctx, c.sequence);
             motionBar(dl, ctx, c.sequence, colour);
@@ -370,6 +373,8 @@ private:
 
     const Chain& chain() const noexcept
     {
+        if (channel_)
+            return kChannelChain;
         if (instrument_)
             return kInstrumentChains[host_ != nullptr && host_->state().poolPlugin ? 1 : 0];
         return kChains[modeIndex(mode_)];
@@ -1065,12 +1070,13 @@ private:
     mutable std::array<FixedText<16>, 4> values_ {}; // lint-ok: text size. BANK SELECT / PROG CHANGE texts
     mutable FixedText<40> motionText_ {};
     bool instrument_ = false; // fork: the INSTRUMENT MENU (the selected pool instrument, not the selected track)
+    bool channel_ = false;    // fork: the CHANNEL menu (the track's own FX and mixer settings only)
     mutable bool lastPlugin_ = false; // the instrument kind the chain was focused for
 };
 
 std::unique_ptr<Widget> makeTrackPanel(const ScreenSpec& spec, const BodyArgs& a)
 {
-    return std::make_unique<TrackPanel>(a, spec.id == "instrument.menu");
+    return std::make_unique<TrackPanel>(a, spec.id == "instrument.menu", spec.id == "channel.menu");
 }
 } // namespace
 
@@ -1085,6 +1091,15 @@ void registerTrackMenu(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "ModuleCard",
                             .strip = {"TRACK MENU", {}}});
+    // Fork, tracker-first (DESIGN-v2 §2b): the selected track as a mixer channel (its FX1 / FX2, MIXER).
+    screens.add(ScreenSpec {.id = "channel.menu",
+                            .title = "CHANNEL",
+                            .parent = "mixer",
+                            .body = BodyTemplate::Full,
+                            .contextBar = ContextBarKind::TrackContext,
+                            .rail = {},
+                            .bodyComponent = "ModuleCard",
+                            .strip = {"CHANNEL", {}}});
     // Fork, tracker-first (DESIGN-v2 §2b): the same panel on the selected pool instrument.
     screens.add(ScreenSpec {.id = "instrument.menu",
                             .title = "INSTRUMENT MENU",

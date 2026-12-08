@@ -6,6 +6,7 @@
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
+#include "gui/widgets/ChannelStrip.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include <algorithm>
@@ -838,4 +839,44 @@ TEST_CASE("snapshot.tracker: OFF — the MUTE key writes the note stop in EDIT; 
     fx.sent.clear();
     fx.shell->dispatch(knob, fx.now);
     CHECK(sentStartsWith(fx, "trk.off 0 1 1")); // CUT
+}
+
+TEST_CASE("snapshot.channel: in tracker mode the MIXER opens a track's CHANNEL menu — its own FX1 / FX2 and MIXER "
+          "(DESIGN-v2 §2b)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.values.set("tracker.mode", 0, 1.0f);
+    auto& st = fx.shell->state();
+    st.fxInstrument = 4; // left over from an INSTRUMENT MENU visit
+    REQUIRE(fx.shell->open("mixer"));
+    fx.settle();
+    press(fx, sp16::Control::SelectorPush); // SELECT push: the selected channel's CHANNEL menu
+    REQUIRE(fx.shell->current().id == "channel.menu");
+    auto t = texts(fx.settle());
+    CHECK(has(t, "FX1 : NONE"));
+    CHECK(has(t, "FX2 : NONE"));
+    CHECK(has(t, "MIXER"));
+    CHECK_FALSE(has(t, "PLAYBACK")); // no sounds on a channel
+    CHECK_FALSE(has(t, "BROWSE"));
+    CHECK(st.fxInstrument == -1); // its FX pages edit the track's FX
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/channel-menu.ppm");
+    press(fx, sp16::Control::Back);
+    CHECK(fx.shell->current().id == "mixer");
+    // The chip: the first tap selects the channel, a second opens its CHANNEL menu.
+    const auto chip = gui::ChannelStrip::chipRect(5);
+    auto tap = [&] {
+        const auto lx = static_cast<std::int16_t>(std::lround((chip.x + chip.w / 2) / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround((chip.y + chip.h / 2) / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+    };
+    tap();
+    CHECK(st.selectedTrack == 5);
+    CHECK(fx.shell->current().id == "mixer");
+    tap();
+    CHECK(fx.shell->current().id == "channel.menu");
 }

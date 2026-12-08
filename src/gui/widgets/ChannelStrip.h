@@ -74,6 +74,7 @@ public:
     static constexpr RectF muteRect(int t) noexcept { return {rect(t).x, kMuteY, kW, kToggleH}; }
     static constexpr RectF soloRect(int t) noexcept { return {rect(t).x, kSoloY, kW, kToggleH}; }
     static constexpr RectF meterRect(int t) noexcept { return {rect(t).x, kMeterTop, kW, kMeterBottom - kMeterTop}; }
+    static constexpr RectF chipRect(int t) noexcept { return {rect(t).x, kChipY, kW, kChipH}; } // fork: the number chip
 
     static void draw(DrawList&, const UiContext&, const ChannelStripModel&);
     // Read-only value bar (MiniBar) on a kRowH row of the strip at x centred on cy: the caption letter at x + 8, a

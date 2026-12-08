@@ -157,7 +157,11 @@ public:
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
+        {
+            if (trackerMode()) // fork: SELECT push → the selected channel's CHANNEL menu (its FX1 / FX2)
+                host_->open("channel.menu");
             return true;
+        }
         if (touch::isTouch(e))
             return touchAt(e);
         return false;
@@ -452,8 +456,14 @@ private:
             const auto r = ChannelStrip::rect(t);
             if (! contains({r.x - 2, r.y, ChannelStrip::kPitch, r.h}, x, y))
                 continue;
+            const bool wasSelected = host_->state().selectedTrack == t;
             host_->selectTrack(t);
-            if (contains(ChannelStrip::muteRect(t), x, y))
+            if (contains(ChannelStrip::chipRect(t), x, y)) // fork: the selected channel's chip again → its CHANNEL menu
+            {
+                if (wasSelected && trackerMode())
+                    host_->open("channel.menu");
+            }
+            else if (contains(ChannelStrip::muteRect(t), x, y))
                 setTrackParam(*host_, "track.mute", t, trackFlag(*host_, "track.mute", t) ? 0.0f : 1.0f);
             else if (contains(ChannelStrip::soloRect(t), x, y))
                 setTrackParam(*host_, "track.solo", t, trackFlag(*host_, "track.solo", t) ? 0.0f : 1.0f);
@@ -465,6 +475,12 @@ private:
             return true;
         }
         return false;
+    }
+
+    // Fork (DESIGN-v2 §2b): tracker mode — the tracks are mixer channels; their FX on the CHANNEL menu.
+    bool trackerMode() const
+    {
+        return host_ != nullptr && host_->values().spec("tracker.mode") != nullptr && host_->values().get("tracker.mode", 0) >= 0.5f;
     }
 
     void setFaderFromY(int t, float y)
