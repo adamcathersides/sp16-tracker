@@ -496,7 +496,9 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes; SH
     CHECK_FALSE(sentStartsWith(fx, "trk.instFromTrack"));
 }
 
-TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and toggles TRACKER <-> JAM (P3)", "[snapshot][tracker]")
+TEST_CASE("snapshot.tracker: in tracker mode the tracker is HOME — HOME toggles TRACKER <-> JAM, BACK chains end on it, "
+          "freesp16's HOME is gone (DESIGN-v2 §2b)",
+          "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     fx.values.set("tracker.mode", 0, 1.0f);
@@ -506,13 +508,21 @@ TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and toggl
     CHECK(fx.shell->current().id == "track.tracker");
     press(fx, sp16::Control::Home);
     CHECK(fx.shell->current().id == "track.jam");
-    press(fx, sp16::Control::Home);
+    auto t = texts(fx.settle());
+    CHECK(has(t, "TRACKER")); // the breadcrumb starts at the tracker, and the first menu button says so
+    CHECK_FALSE(has(t, "TRACKS"));
+    press(fx, sp16::Control::Back); // BACK from JAM: the tracker
     CHECK(fx.shell->current().id == "track.tracker");
-    press(fx, sp16::Control::Back); // BACK from the tracker: freesp16's HOME
-    CHECK(fx.shell->current().id == "home");
-    REQUIRE(fx.shell->open("track.jam"));
+    press(fx, sp16::Control::Back); // BACK on the tracker: it is the root
+    CHECK(fx.shell->current().id == "track.tracker");
+    REQUIRE(fx.shell->open("mixer"));
+    press(fx, sp16::Control::Back); // a top screen's BACK: the tracker, not freesp16's HOME
+    CHECK(fx.shell->current().id == "track.tracker");
+    REQUIRE(fx.shell->open("home")); // asking for HOME: the tracker
+    CHECK(fx.shell->current().id == "track.tracker");
+    REQUIRE(fx.shell->open("mixer"));
     fx.settle();
-    const auto m = gui::layout::menuButton(0); // the context bar's TRACKS: freesp16's HOME, even in tracker mode
+    const auto m = gui::layout::menuButton(0); // TRACKER on the context bar
     const auto lx = static_cast<std::int16_t>(std::lround((m.x + m.w / 2) / gui::touch::kToCanvas));
     const auto ly = static_cast<std::int16_t>(std::lround((m.y + m.h / 2) / gui::touch::kToCanvas));
     for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
@@ -520,6 +530,11 @@ TEST_CASE("snapshot.tracker: in tracker mode HOME goes to the tracker, and toggl
         hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
         fx.shell->dispatch(e, fx.now);
     }
+    CHECK(fx.shell->current().id == "track.tracker");
+    // Step mode: freesp16's HOME again.
+    fx.values.set("tracker.mode", 0, 0.0f);
+    fx.settle();
+    press(fx, sp16::Control::Home);
     CHECK(fx.shell->current().id == "home");
 }
 

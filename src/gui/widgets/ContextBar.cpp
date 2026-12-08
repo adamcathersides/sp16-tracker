@@ -197,6 +197,11 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
                 selectedBar(dl, p, r);
             glyph::draw(dl, icons[i], r.x + (r.w - tk::sizeIcon) / 2, r.y + 12, tk::sizeIcon,
                         sel ? p.accent : p.text1);
+            if (i == 0 && m.trackerHome) // fork: the tracker is HOME
+            {
+                dl.text(r.x + r.w / 2, r.y + 54, Align::Centre, TextStyleId::Label, sel ? p.accent : p.text1, "TRACKER");
+                continue;
+            }
             dl.text(r.x + r.w / 2, r.y + 54, Align::Centre,
                     fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, captions[i], r.w - 8),
                     sel ? p.accent : p.text1, captions[i]);

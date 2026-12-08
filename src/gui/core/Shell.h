@@ -87,6 +87,7 @@ public:
     // ScreenHost
     bool open(std::string_view id) override;
     void back() override;
+    bool trackerMode() const; // fork: settings tracker.mode (the tracker is HOME, DESIGN-v2 §2b)
     void home() override;
     void selectTrack(int track1Based) override;
     void bindStrip(const StripSpec*) override;

@@ -34,6 +34,7 @@ using Kind = hal::ControlEvent::Kind;
 using hal::Control;
 
 // Fixed-area targets (UID-305, UI-206/207): the screen ids the screens register.
+constexpr std::string_view kTrackerScreen = "track.tracker", kJamScreen = "track.jam"; // fork, tracker-first
 constexpr std::string_view kMenuTargets[] = {"trackSetting", "mixer", "xyfx", "arranger", "utility"};
 constexpr int kArrangerMenu = 3; // XY FX sits between MIXER and ARRANGER
 constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
@@ -202,6 +203,11 @@ void Shell::back()
     nav_.back();
 }
 
+bool Shell::trackerMode() const
+{
+    return values_ != nullptr && values_->spec("tracker.mode") != nullptr && values_->get("tracker.mode", 0) >= 0.5f;
+}
+
 void Shell::home()
 {
     if (const auto* top = topPopup(); top != nullptr && top->blocksHome())
@@ -210,16 +216,10 @@ void Shell::home()
         ! leaveGuard_->mayLeave(Navigator::kRoot))
         return;
     nav_.rememberFocus(focus_.focused);
-    // Fork, tracker-first: in tracker mode HOME goes to the tracker; HOME on the tracker goes to JAM (P3), and from
-    // JAM back to the tracker. freesp16's HOME stays on the context bar's TRACKS button.
-    constexpr std::string_view kTracker = "track.tracker", kJam = "track.jam";
-    const bool trackerMode = values_ != nullptr && values_->spec("tracker.mode") != nullptr && values_->get("tracker.mode", 0) >= 0.5f;
-    if (trackerMode && nav_.hasCurrent())
-    {
-        const auto target = nav_.current().id == kTracker ? kJam : kTracker;
-        if (open(target))
-            return;
-    }
+    // Fork, tracker-first (DESIGN-v2 §2b): in tracker mode the tracker is HOME (the navigator's root alias); HOME on
+    // the tracker goes to JAM (P3), anywhere else (JAM included) back to the tracker.
+    if (trackerMode() && nav_.hasCurrent() && nav_.current().id == kTrackerScreen && open(kJamScreen))
+        return;
     nav_.home();
 }
 
@@ -473,6 +473,9 @@ void Shell::updateFrameModels(double nowMs)
     cb.sceneSelected = s.id == kSceneManager;
     cb.sceneDimmed = state_.sceneLocked; // UI-206
     cb.menuSelected = -1;
+    cb.trackerHome = ! nav_.rootAlias().empty(); // fork: TRACKS reads TRACKER (the tracker is HOME)
+    if (cb.trackerHome && s.id == kTrackerScreen)
+        cb.menuSelected = 0;
     for (const auto id : nav_.path())
         for (int i = 0; i < static_cast<int>(std::size(kMenuTargets)); ++i)
             if (id == kMenuTargets[i])
@@ -546,6 +549,10 @@ void Shell::frame(DrawList& dl, double nowMs)
 {
     nowMs_ = nowMs;
     eraseClosedPopups();
+    // Fork, tracker-first (DESIGN-v2 §2b): in tracker mode the tracker stands in for freesp16's HOME (which goes).
+    nav_.setRootAlias(trackerMode() && nav_.resolve(kTrackerScreen) != nullptr ? kTrackerScreen : std::string_view {});
+    if (! nav_.rootAlias().empty() && nav_.hasCurrent() && nav_.current().id == Navigator::kRoot)
+        nav_.home(); // on freesp16's HOME when tracker mode came on: the tracker
     if (nav_.changes() != seenChanges_)
         enterScreen(nowMs);
     if (! nav_.hasCurrent())
@@ -813,7 +820,7 @@ void Shell::contextAction(ContextBar::Item item)
         if (item == ContextBar::Menu0 && current != Navigator::kRoot) // TRACKS: HOME from everywhere but HOME
         {
             nav_.rememberFocus(focus_.focused);
-            nav_.home(); // fork: freesp16's HOME even in tracker mode (the HOME key goes to TRACKER / JAM there)
+            nav_.home(); // fork: tracker mode — the TRACKER (the root alias)
         }
         else if (target != current)
             open(target);

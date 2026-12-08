@@ -30,6 +30,10 @@ public:
 
     explicit Navigator(const ScreenRegistry& screens);
     void setPresenter(PopupPresenter* p) noexcept { presenter_ = p; }
+    // Fork, tracker-first (DESIGN-v2 §2b): the screen that stands in for the root ("home") — the tracker in tracker
+    // mode: HOME, BACK chains and the breadcrumb end there, and it has no parent. Empty = freesp16's HOME.
+    void setRootAlias(std::string_view id) noexcept;
+    std::string_view rootAlias() const noexcept { return rootAlias_; }
 
     bool open(std::string_view screenId); // false: unknown screen (and not a popup the presenter knows)
     void back();                          // closes the top popup first, then one level up
@@ -48,6 +52,9 @@ public:
 
 private:
     void setCurrent(const ScreenSpec*, int direction);
+    const ScreenSpec* navResolve(std::string_view id) const noexcept; // resolve() with the root alias
+    const ScreenSpec* parentOf(const ScreenSpec& s) const noexcept;    // null at the root (alias)
+    std::string_view rootAlias_ {};
 
     const ScreenRegistry& screens_;
     PopupPresenter* presenter_ = nullptr;

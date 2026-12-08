@@ -7,6 +7,31 @@ Navigator::Navigator(const ScreenRegistry& screens) : screens_(screens)
     setCurrent(resolve(kRoot), 0);
 }
 
+void Navigator::setRootAlias(std::string_view id) noexcept
+{
+    if (id == rootAlias_)
+        return;
+    rootAlias_ = id;
+    if (current_ != nullptr)
+        setCurrent(current_, direction_); // the breadcrumb follows
+}
+
+const ScreenSpec* Navigator::navResolve(std::string_view id) const noexcept
+{
+    if (id == kRoot && ! rootAlias_.empty())
+        if (const auto* alias = resolve(rootAlias_))
+            return alias;
+    return resolve(id);
+}
+
+const ScreenSpec* Navigator::parentOf(const ScreenSpec& s) const noexcept
+{
+    if (s.parent.empty() || (! rootAlias_.empty() && s.id == rootAlias_))
+        return nullptr;
+    const auto* p = navResolve(s.parent);
+    return p == &s ? nullptr : p;
+}
+
 void Navigator::setCurrent(const ScreenSpec* s, int direction)
 {
     if (s == nullptr)
@@ -16,7 +41,7 @@ void Navigator::setCurrent(const ScreenSpec* s, int direction)
     ++changes_;
     std::array<const ScreenSpec*, kMaxDepth> chain {};
     std::size_t n = 0;
-    for (const ScreenSpec* c = s; c != nullptr && n < kMaxDepth; c = c->parent.empty() ? nullptr : resolve(c->parent))
+    for (const ScreenSpec* c = s; c != nullptr && n < kMaxDepth; c = parentOf(*c))
         chain[n++] = c;
     depth_ = n;
     for (std::size_t i = 0; i < n; ++i)
@@ -28,12 +53,12 @@ void Navigator::setCurrent(const ScreenSpec* s, int direction)
 
 bool Navigator::open(std::string_view id)
 {
-    if (const auto* s = resolve(id))
+    if (const auto* s = navResolve(id))
     {
         if (s == current_)
             return true;
         int dir = 0;
-        for (const ScreenSpec* c = s; c != nullptr; c = c->parent.empty() ? nullptr : resolve(c->parent))
+        for (const ScreenSpec* c = s; c != nullptr; c = parentOf(*c))
             if (c == current_)
             {
                 dir = 1;
@@ -54,16 +79,17 @@ void Navigator::back()
         presenter_->dismissTop();
         return;
     }
-    if (current_ == nullptr || current_->parent.empty())
-        return; // HOME is the base of every screen
-    setCurrent(resolve(current_->parent), -1);
+    const auto* parent = current_ != nullptr ? parentOf(*current_) : nullptr;
+    if (parent == nullptr)
+        return; // HOME (or the tracker standing in for it) is the base of every screen
+    setCurrent(parent, -1);
 }
 
 void Navigator::home()
 {
     if (presenter_ != nullptr)
         presenter_->dismissAll();
-    if (const auto* root = resolve(kRoot); root != nullptr && root != current_)
+    if (const auto* root = navResolve(kRoot); root != nullptr && root != current_)
         setCurrent(root, 0);
 }
 
