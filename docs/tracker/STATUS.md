@@ -265,3 +265,13 @@
   settings into its lane (PoolSettings gets the FxSlotSettings of its 2 FX); TrackSlot's tail checks include
   instFx_. On the SP-16 (OnDemand instances) the app pre-provisions each lane with the types its instruments can
   bring (song / kit / selected instrument); a missing type plays dry once and is requested.
+- 8b5375db instrument FX1 / FX2 (DESIGN-v2 §2b step 3): TrackerInstrument::insertFx (tag 24); engine instFx_ (a second
+  FxSlotBank: one lane per track = the FX of the instrument the track plays, before the track's own FX1 / FX2);
+  loaded at a note start with another instrument (same instrument keeps tails; own sound empties the lane; edits
+  reach holding lanes); on demand (SP-16) the bridge builds lane instances (the first note plays dry). UI: effectValue
+  instrument mode (instrumentFxScene), UiState::fxInstrument (INSTRUMENT MENU sets, TRACK MENU clears), real FX1 / FX2
+  cards on the INSTRUMENT MENU. SampleHost syncs the pool once per sync (not 256×). Tests: engine 428, app 160,
+  snapshot 149 (2 expected), surface 36, domain 105, services 143; lints ok. Desktop 11:4x, SP-16 after it.
+  Gaps: plug-in FX on instruments refused; plug-in instruments have no lane (their FX cards say COMING); the FX meter
+  panel on an instrument's FX page shows the track slot's meter; the instrument LFO (next); CPU / memory on the unit
+  unmeasured (Developer).
