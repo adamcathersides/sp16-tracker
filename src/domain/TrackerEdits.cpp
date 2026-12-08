@@ -503,6 +503,68 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 
+bool trackerAssignSample(edit::CommandBus& bus, int index, const SampleLoad& load)
+{
+    if (index < 0 || index >= model::kTrackerInstruments || load.ref.id.empty())
+        return false;
+    const auto& p = bus.project();
+    auto next = p.instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    auto& in = next[static_cast<std::size_t>(index)];
+    if (in.isPlugin() || ! in.used())
+    {
+        in = {}; // a fresh sample instrument
+        in.name = load.ref.name;
+    }
+    auto& pb = in.playback;
+    pb.sample = load.ref.id;
+    const std::int64_t frames = std::max<std::int64_t>(0, load.frames);
+    if (load.keepRegion)
+    {
+        pb.start = std::clamp<std::int64_t>(pb.start, 0, frames);
+        pb.length = std::clamp<std::int64_t>(pb.length > 0 ? pb.length : frames, 0, frames - pb.start);
+        pb.loopStart = std::clamp<std::int64_t>(pb.loopStart, 0, frames);
+    }
+    else
+    {
+        pb.start = 0;
+        pb.length = frames;
+        pb.loopStart = load.loopStart ? std::clamp<std::int64_t>(*load.loopStart, 0, frames) : 0;
+    }
+    if (load.resetSlices)
+        in.slices = {};
+    if (next == p.instruments && p.sample(load.ref.id) != nullptr)
+        return false;
+    auto group = std::make_unique<edit::CommandGroup>("LOAD SAMPLE");
+    if (p.sample(load.ref.id) == nullptr)
+    {
+        auto pool = p.samples;
+        pool.push_back(load.ref);
+        group->add(edit::makeSetValue("LOAD SAMPLE", samplePoolValue(), std::move(pool), edit::Coalesce::No));
+    }
+    group->add(edit::makeSetValue("LOAD SAMPLE", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    bus.execute(std::move(group));
+    return true;
+}
+
+bool trackerRestoreInstrument(edit::CommandBus& bus, int index, const model::TrackerInstrument& before,
+                              std::string_view label)
+{
+    if (index < 0 || index >= model::kTrackerInstruments)
+        return false;
+    auto next = bus.project().instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    next[static_cast<std::size_t>(index)] = before;
+    while (! next.empty() && ! next.back().used())
+        next.pop_back();
+    if (next == bus.project().instruments)
+        return false;
+    bus.execute(edit::makeSetValue(label, instrumentsValue(), std::move(next), edit::Coalesce::No));
+    return true;
+}
+
 bool isSoundParam(params::ParamId id) noexcept
 {
     const auto key = params::spec(id).key;

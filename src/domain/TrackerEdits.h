@@ -6,7 +6,9 @@
 // VEL is the cell's velocity (1–127). Every edit is one undo step (the pattern exchanged as a whole, as StepEdits).
 #pragma once
 
+#include "domain/SampleEdits.h"
 #include <optional>
+#include <string_view>
 #include "params/Params.h"
 #include "domain/StepEdits.h"
 #include "model/Pattern.h"
@@ -90,6 +92,13 @@ enum class InstrumentField : int
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
+// P1d (SAMPLING into the pool): a sample onto instrument `index` as freesp16's domain::assignSample puts one on a
+// track — the instrument keeps its other settings (envelope, pitch, phrases …); the region is the whole file (or kept
+// and clamped with keepRegion: NORMALIZE / FADE), LOOP START the file's loop point, resetSlices = the default grid. An
+// empty slot becomes a fresh instrument named after the file. One undo step "LOAD SAMPLE"; false when nothing changed.
+bool trackerAssignSample(edit::CommandBus&, int index, const SampleLoad&);
+// DISCARD of an unsaved take: the slot back to `before` (an empty instrument empties it). One undo step `label`.
+bool trackerRestoreInstrument(edit::CommandBus&, int index, const model::TrackerInstrument& before, std::string_view label);
 // P1 one pool (DESIGN-v2 §2a): freesp16's sound parameters (playback.*, env.*: the PLAYBACK and AMP ENVELOPE pages)
 // read and written on a pool instrument instead of a track — the same catalogue keys, ranges and units. A sound
 // parameter is one whose model field lives in Playback or AmpEnvelope.

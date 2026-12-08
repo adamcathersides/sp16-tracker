@@ -21,6 +21,11 @@
 //     take's file stays in Recordings/); a sample that has replaced the take since stays where it is.
 //   - OPEN / CREATE NEW (AppContext::projectChangeBlocked) wait while the live take is unsaved or a take is on its way;
 //     a new project forgets the other takes (they are in Recordings/ already) and the live take.
+//
+// P1d one pool (DESIGN-v2 §2a): in tracker mode a SAMPLING take lands in the selected pool slot instead (Take::pool;
+// domain::trackerAssignSample, the instrument keeps its other settings); DISCARD puts the slot's instrument from
+// before the take back (Take::before); EDIT (SAVE SELECTION / NORMALIZE / FADE) works on that instrument's sample and
+// region. A pool take is not guarded by the bus guard (slots are not scene × track). LIVE SAMPLING stays per track.
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
@@ -30,6 +35,7 @@
 #include "core/CaptureHub.h"
 #include "deck/base/audio/WavWriter.h"
 #include "domain/SampleEdits.h"
+#include "domain/TrackerEdits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/bridge/EngineBridge.h"
@@ -74,6 +80,8 @@ struct Take
     model::SliceSettings slices;
     bool live = false;
     std::string sample; // the take's sample id once it is on its track ("" = not yet)
+    int pool = -1;                     // P1d: the pool slot it landed in (tracker mode), −1 = a track's take
+    model::TrackerInstrument before;   // P1d: that slot before the take (DISCARD)
 };
 
 struct SamplingPart : std::enable_shared_from_this<SamplingPart>
@@ -183,16 +191,34 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     Take* takeOf(int scene, int track)
     {
         for (auto& t : takes)
-            if (t.scene == scene && t.track == track)
+            if (t.pool < 0 && t.scene == scene && t.track == track)
                 return &t;
         return nullptr;
     }
     const Take* takeOf(int scene, int track) const
     {
         for (const auto& t : takes)
-            if (t.scene == scene && t.track == track)
+            if (t.pool < 0 && t.scene == scene && t.track == track)
                 return &t;
         return nullptr;
+    }
+    // P1d: the pool slot the sound pages show in tracker mode (−1: step mode or none), and its take.
+    int poolSlot() const noexcept
+    {
+        const int i = sh.soundInstrument();
+        return i == Shared::kTrackSound ? -1 : i;
+    }
+    Take* poolTake(int slot)
+    {
+        for (auto& t : takes)
+            if (slot >= 0 && t.pool == slot)
+                return &t;
+        return nullptr;
+    }
+    const model::TrackerInstrument* instrument(int slot) const
+    {
+        const auto& list = sh.project().instruments;
+        return slot >= 0 && slot < static_cast<int>(list.size()) ? &list[static_cast<std::size_t>(slot)] : nullptr;
     }
     // The track plays the sample `id`.
     bool plays(int scene, int track, const std::string& id) const
@@ -203,7 +229,15 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         return tr.playback.sample == id;
     }
     // Not saved yet, and still on its track (or on its way there).
-    bool unsaved(const Take& t) const { return t.sample.empty() || plays(t.scene, t.track, t.sample); }
+    bool unsaved(const Take& t) const
+    {
+        if (t.pool >= 0)
+        {
+            const auto* in = instrument(t.pool);
+            return t.sample.empty() || (in != nullptr && in->sample() == t.sample);
+        }
+        return t.sample.empty() || plays(t.scene, t.track, t.sample);
+    }
     bool unsavedAt(int scene, int track) const
     {
         const auto* t = takeOf(scene, track);
@@ -373,6 +407,22 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
     {
         if (sh.ctx.samples == nullptr)
             return;
+        if (const int slot = poolSlot(); ! live && slot >= 0) // P1d: into the selected pool slot
+        {
+            Take t;
+            t.scene = scene;
+            t.track = track;
+            t.file = file;
+            t.pool = slot;
+            if (const auto* old = poolTake(slot)) // a take over an unsaved take: DISCARD goes back to before both
+                t.before = old->before;
+            else if (const auto* in = instrument(slot))
+                t.before = *in;
+            std::erase_if(takes, [&](const Take& o) { return o.pool == slot; });
+            takes.push_back(t);
+            assignPoolFile(slot, file, true, false);
+            return;
+        }
         Take t;
         t.scene = scene;
         t.track = track;
@@ -389,7 +439,7 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             t.playback = tr.playback;
             t.slices = tr.slices;
         }
-        std::erase_if(takes, [&](const Take& o) { return o.scene == scene && o.track == track; });
+        std::erase_if(takes, [&](const Take& o) { return o.pool < 0 && o.scene == scene && o.track == track; });
         if (live)
         {
             livePlayback = t.playback;
@@ -443,6 +493,39 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             });
     }
 
+    // P1d: a file into pool slot `slot` (decode on the workers, then domain::trackerAssignSample, one undo step).
+    void assignPoolFile(int slot, const fs::path& file, bool resetSlices, bool keepRegion)
+    {
+        std::weak_ptr<SamplingPart> self = weak_from_this();
+        sh.ctx.samples->instruments().loadFile(
+            core::SceneIndex {slot / core::kTracks}, core::TrackIndex {slot % core::kTracks}, file, core::kEngineRate,
+            [self, slot, resetSlices, keepRegion, file](core::SceneIndex, core::TrackIndex, base::Result<lib::SampleHandle> r,
+                                                        const lib::LoadInfo& info) {
+                auto part = self.lock();
+                if (! part)
+                    return;
+                auto* take = part->poolTake(slot);
+                if (take != nullptr && take->file != file)
+                    take = nullptr; // a later take of the slot
+                if (! r)
+                {
+                    part->sh.toast("Recording could not be loaded");
+                    if (take != nullptr)
+                        std::erase_if(part->takes, [&](const Take& o) { return o.pool == slot && o.file == file; });
+                    return;
+                }
+                domain::SampleLoad load;
+                load.ref = part->sh.ctx.samples->instruments().refFor(info.file, info);
+                load.frames = r.value() ? r.value()->frames : 0;
+                load.loopStart = info.loopStart;
+                load.resetSlices = resetSlices;
+                load.keepRegion = keepRegion;
+                domain::trackerAssignSample(part->sh.bus(), slot, load);
+                if (take != nullptr)
+                    take->sample = load.ref.id;
+            });
+    }
+
     // ---- EDIT (SMP-009, UID-780/781): the selected track's selection = its START … START + LENGTH.
     enum class Edit
     {
@@ -476,21 +559,26 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         scene &= core::kScenes - 1;
         track &= core::kTracks - 1;
         const auto dir = recordings();
-        const auto* b = sh.ctx.samples != nullptr
-                            ? sh.ctx.samples->tracks().current(core::SceneIndex {scene}, core::TrackIndex {track})
-                            : nullptr;
+        const int slot = poolSlot(); // P1d: in tracker mode the selected instrument's sample
+        const auto* inst = instrument(slot);
+        const auto* b = sh.ctx.samples == nullptr ? nullptr
+                        : slot >= 0 ? (inst != nullptr && ! inst->sample().empty()
+                                           ? sh.ctx.samples->instruments().current(core::SceneIndex {slot / core::kTracks},
+                                                                                   core::TrackIndex {slot % core::kTracks})
+                                           : nullptr)
+                                    : sh.ctx.samples->tracks().current(core::SceneIndex {scene}, core::TrackIndex {track});
         if (dir.empty() || b == nullptr || b->frames <= 0)
         {
-            sh.toast("No sample on this track");
+            sh.toast(slot >= 0 ? "No sample in this instrument" : "No sample on this track");
             return false;
         }
-        const auto& tr = sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)];
-        const std::int64_t start = std::clamp<std::int64_t>(tr.playback.start, 0, b->frames - 1);
-        const std::int64_t length = tr.playback.length > 0 ? std::min(tr.playback.length, b->frames - start)
-                                                           : b->frames - start;
+        const auto& pb = slot >= 0 ? inst->playback
+                                   : sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)].playback;
+        const std::int64_t start = std::clamp<std::int64_t>(pb.start, 0, b->frames - 1);
+        const std::int64_t length = pb.length > 0 ? std::min(pb.length, b->frames - start) : b->frames - start;
         const int channels = b->channels > 1 ? 2 : 1;
         std::string stem;
-        if (const auto* ref = sh.project().sample(tr.playback.sample))
+        if (const auto* ref = sh.project().sample(pb.sample))
             stem = safeName(! ref->name.empty() ? ref->name : fs::path(ref->path).stem().string());
         if (stem.empty())
             stem = "SAMPLE";
@@ -510,9 +598,14 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
                 sh.toast("The selection could not be saved");
                 return false;
             }
-            std::erase_if(takes, [&](const Take& t) { return t.scene == scene && t.track == track; }); // now saved
+            forgetTakes(slot, scene, track); // now saved
             if (replace)
-                assignFile(scene, track, file, true, false, false, 0);
+            {
+                if (slot >= 0)
+                    assignPoolFile(slot, file, true, false);
+                else
+                    assignFile(scene, track, file, true, false, false, 0);
+            }
             sh.toast("Saved to Recordings/");
             return true;
         }
@@ -556,9 +649,20 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             sh.toast("The edit could not be saved");
             return false;
         }
-        std::erase_if(takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
-        assignFile(scene, track, file, false, true, false, 0);
+        forgetTakes(slot, scene, track);
+        if (slot >= 0)
+            assignPoolFile(slot, file, false, true);
+        else
+            assignFile(scene, track, file, false, true, false, 0);
         return true;
+    }
+    // The takes of the pool slot (slot ≥ 0), else of the track: saved (no DISCARD any more).
+    void forgetTakes(int slot, int scene, int track)
+    {
+        if (slot >= 0)
+            std::erase_if(takes, [&](const Take& t) { return t.pool == slot; });
+        else
+            std::erase_if(takes, [&](const Take& t) { return t.pool < 0 && t.scene == scene && t.track == track; });
     }
 
     void frame()
@@ -647,8 +751,12 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
         view.unsaved = 0;
         const int scene = sh.scene();
         for (const auto& t : takes)
-            if (t.scene == scene && unsaved(t))
+            if (t.pool < 0 && t.scene == scene && unsaved(t))
                 view.unsaved |= 1u << t.track;
+        if (const int slot = poolSlot(); slot >= 0) // P1d: the selected slot's take shows on the selected track
+            for (const auto& t : takes)
+                if (t.pool == slot && unsaved(t))
+                    view.unsaved |= 1u << sh.track();
         view.liveTrack = liveScene == scene ? liveTrack : -1;
         view.liveUnsaved = liveUnsaved && view.liveTrack >= 0;
         view.settings = settings;
@@ -664,11 +772,23 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
 
     bool discard(int track, int scene)
     {
+        if (const int slot = poolSlot(); slot >= 0) // P1d: the selected slot's take
+            if (auto* pt = poolTake(slot); pt != nullptr)
+            {
+                if (! unsaved(*pt))
+                    return false;
+                const Take take = *pt;
+                std::erase_if(takes, [&](const Take& o) { return o.pool == slot; });
+                domain::trackerRestoreInstrument(sh.bus(), slot, take.before, "DISCARD RECORDING");
+                std::error_code ec;
+                fs::remove(take.file, ec);
+                return true;
+            }
         auto* t = takeOf(scene & (core::kScenes - 1), track & (core::kTracks - 1));
         if (t == nullptr || ! unsaved(*t)) // another sample has replaced it: that one stays
             return false;
         const Take take = *t;
-        std::erase_if(takes, [&](const Take& o) { return o.scene == take.scene && o.track == take.track; });
+        std::erase_if(takes, [&](const Take& o) { return o.pool < 0 && o.scene == take.scene && o.track == take.track; });
         domain::restoreSample(sh.bus(), take.scene, take.track, take.playback, take.slices, "DISCARD RECORDING");
         std::error_code ec;
         fs::remove(take.file, ec);
@@ -727,9 +847,10 @@ void registerSampling(UiRouter& r, Shared& sh)
     // The leave question's SAVE…: the take is already in Recordings/ — it stays on the track, no longer unsaved.
     r.addCommand("sampling.keep", [part](const gui::UiCommand& c) {
         const int track = c.a & (core::kTracks - 1), scene = c.b & (core::kScenes - 1);
-        if (part->takeOf(scene, track) == nullptr)
+        const int slot = part->poolSlot();
+        if (slot >= 0 ? part->poolTake(slot) == nullptr : part->takeOf(scene, track) == nullptr)
             return false;
-        std::erase_if(part->takes, [&](const Take& t) { return t.scene == scene && t.track == track; });
+        part->forgetTakes(slot, scene, track);
         part->sh.toast("Saved to Recordings/");
         return true;
     });

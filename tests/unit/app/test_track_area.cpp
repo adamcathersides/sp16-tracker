@@ -3,6 +3,7 @@
 // BROWSE (library tree, load to track, unload), MOTION, SET SLICE, LFO destinations, SELECT CH and the samples view.
 // No shell (AppContext::host null): questions are answered with their affirmative button.
 #include "app/SettingsValues.h"
+#include "domain/TrackerEdits.h"
 #include "app/SampleHost.h"
 #include "app/UiRouter.h"
 #include "app/views/Areas.h"
@@ -742,6 +743,81 @@ TEST_CASE("track area: SAMPLING turns a finished take into the track's sample; D
     CHECK(a.cmd("live.unload", 0, 3));
     CHECK(a.bus.project().scenes[0].tracks[3].playback.sample.empty());
     CHECK(a.cmd("live.screen", 0));
+}
+
+TEST_CASE("track area: in tracker mode a SAMPLING take lands in the selected pool slot; DISCARD restores it; EDIT "
+          "works on the instrument (P1d one pool)",
+          "[app][track][tracker]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "track-sampling-pool";
+    fs::remove_all(lib);
+    fs::create_directories(lib);
+    app::SampleHost samples(base::threads::ThreadMap {}, lib, [] { return fs::path {}; });
+    app::SettingsValues settings;
+    settings.set("tracker.mode", 0, 1.0f);
+    settings.set("tracker.currentInstrument", 0, 4.0f); // slot 05
+    Area a(&samples);
+    a.ctx.settings = &settings;
+    // Slot 05 holds an instrument with its own settings already: the take replaces only its sample.
+    REQUIRE(domain::trackerSetInstrument(a.bus, 4, "sha256:old", "Old"));
+    REQUIRE(domain::trackerSetInstrumentField(a.bus, 4, domain::InstrumentField::Transpose, 5));
+    const auto before = a.bus.project().instruments[4];
+    const auto tracksBefore = a.bus.project().scenes[0].tracks;
+
+    REQUIRE(a.cmd("sampling.record", 1, 0));
+    const auto* v = a.view<gui::screens::SamplingView>("sampling");
+    REQUIRE(v->hub != nullptr);
+    auto* hub = const_cast<core::capture::CaptureHub*>(v->hub); // test only: the stage's side
+    std::vector<float> block(4096);
+    for (int b = 0; b < 3; ++b)
+    {
+        for (std::size_t i = 0; i < block.size(); ++i)
+            block[i] = 0.25f * static_cast<float>(std::sin(0.01 * static_cast<double>(b * 4096 + static_cast<int>(i))));
+        hub->ring.write(block.data(), nullptr, 4096);
+    }
+    auto& st = hub->status;
+    st.takeStart = 100;
+    st.takeEnd = 10100;
+    st.takeTrack = 1;
+    st.takeScene = 0;
+    st.takeChannels = 1;
+    st.takeSeq = 1;
+    st.state = static_cast<std::int32_t>(core::capture::RecState::Done);
+    a.router.frame(0);
+    samples.workers().drain();
+    samples.frame();
+    const auto& in = a.bus.project().instruments[4];
+    CHECK(in.sample() != "sha256:old");
+    REQUIRE_FALSE(in.sample().empty());
+    CHECK(in.playback.length == 10000);
+    CHECK(in.playback.pitchCents == 500); // its other settings stay
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore); // no track got a sound
+    CHECK((a.view<gui::screens::SamplingView>("sampling")->unsaved & 1u) == 1u); // shown on the selected track (01)
+
+    // EDIT: NORMALIZE rewrites the instrument's sample (a new file), the region kept.
+    const auto take = in.sample();
+    REQUIRE(a.cmd("sampling.normalize", 0, 0));
+    samples.workers().drain();
+    samples.frame();
+    CHECK(a.bus.project().instruments[4].sample() != take);
+    CHECK(a.bus.project().instruments[4].playback.length == 10000);
+    CHECK(a.bus.project().scenes[0].tracks == tracksBefore);
+    CHECK_FALSE(a.cmd("sampling.discard", 0, 0)); // an edit saves the take: nothing to discard
+
+    // A second take, then DISCARD: the slot is the instrument from before that take.
+    const auto edited = a.bus.project().instruments[4];
+    st.takeStart = 200;
+    st.takeEnd = 5200;
+    st.takeSeq = 2;
+    st.state = static_cast<std::int32_t>(core::capture::RecState::Done);
+    a.router.frame(0);
+    samples.workers().drain();
+    samples.frame();
+    REQUIRE(a.bus.project().instruments[4].playback.length == 5000);
+    CHECK(a.cmd("sampling.discard", 0, 0));
+    CHECK(a.bus.project().instruments[4] == edited);
+    CHECK(a.view<gui::screens::SamplingView>("sampling")->unsaved == 0);
+    (void) before;
 }
 
 TEST_CASE("track area: BROWSE preferences are a parameter layer; TEXT search lists the hits", "[app][track]")
