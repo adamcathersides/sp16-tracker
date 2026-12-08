@@ -70,6 +70,14 @@ TEST_CASE("app tracker: an instrument's sample; notes carry INSTR; the view list
     CHECK(a.view().cells[0][3].instrument == -1);
     REQUIRE(a.cmd("trk.noteAt", 1, 0 | (7 + 2) << 8, 60 | 100 << 8 | 64 << 16));
     CHECK(a.view().cells[1][0].instrument == 7);
+    CHECK(a.view().cells[1][0].slice == -1);
+    // SLICE pads: Sxx + 1 in bits 16–23 (trk.note) / 24–30 (trk.noteAt); trk.slice edits it.
+    REQUIRE(a.cmd("trk.note", 2, 5 | (4 + 2) << 8, 60 | 100 << 8 | (5 + 1) << 16));
+    CHECK(a.view().cells[2][5].slice == 5);
+    REQUIRE(a.cmd("trk.noteAt", 3, 0 | (4 + 2) << 8, 60 | 100 << 8 | 64 << 16 | (2 + 1) << 24));
+    CHECK(a.view().cells[3][0].slice == 2);
+    REQUIRE(a.cmd("trk.slice", 3, 0, -1));
+    CHECK(a.view().cells[3][0].slice == -1);
 
     REQUIRE(a.cmd("trk.instClear", 4));
     CHECK(a.bus.project().instruments.empty());

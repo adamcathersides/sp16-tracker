@@ -375,3 +375,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   its pitch). Engine: SongEvent.slice → a SLICE lock beside the INSTRUMENT lock (SongImage::finish); SongBuilder reads
   fx1 / fx2 'S'. UI: TRACKER SHIFT + VEL knob = SLICE (below 01 = none), cell FX field shows S01… (WIDE / FULL
   densities only — VIEW knob). Command trk.slice. Test: engine [trkplay] Sxx lock case (the voice side = the SLICE pad tests). Not heard.
+- SLICE pads on TRACKER (Developer: "SLICE on the pads just changes the pitch"): in SLICE pad mode pad n enters C-4 + Sxx
+  (slice 16 · AREA + n of the current instrument) and auditions that slice (LiveNote.slice → SLICE lock).
+  trk.note c bits 16–23 / trk.noteAt bits 24–30 = slice + 1; trk.audition c bits 8–15 = slice + 1. Tests: app
+  tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. SP-16 rebuilt after it.

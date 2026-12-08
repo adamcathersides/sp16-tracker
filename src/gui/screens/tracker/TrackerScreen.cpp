@@ -93,6 +93,8 @@ constexpr int kMaxPattern = 255; // model::trk::kMaxPatterns − 1
 // Instruments are numbered 01–64 on screen (STEP 1–16 × BAR 1–4); the engine pool holds more, unused for now.
 constexpr int kMaxInstrument = 16 * 4 - 1;
 constexpr std::size_t kTextChars = 24; // a formatted field or caption
+constexpr int kPadModeSlice = 3; // domain::PadMode::Slice (UiState::padMode)
+constexpr int kSliceNote = 60;   // C-4: no transpose
 constexpr int kKnobRow = 0, kKnobTrack = 1, kKnobNote = 2, kKnobVel = 3, kKnobOctave = 4, kKnobView = 5;
 constexpr std::string_view kKnobKeys[kKnobs] = {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"};
 
@@ -535,10 +537,14 @@ public:
         {
             const int pad = sp16::indexOf(e.control) - 1;
             const int velocity = std::clamp<int>(e.value, 1, 127);
-            const int note = edit_ ? enterNote(octave_ * 12 + 12 + pad, velocity) : clampNote(octave_ * 12 + 12 + pad);
+            // SLICE pad mode: pad n = slice 16 · AREA + n of the current instrument, written as C-4 + Sxx
+            const bool slicePads = host_->state().padMode == kPadModeSlice;
+            const int slice = slicePads ? std::clamp(view().instrumentPlay[static_cast<std::size_t>(instrument_)].area * 16 + pad, 0, 126) : -1;
+            const int key = slicePads ? kSliceNote : octave_ * 12 + 12 + pad;
+            const int note = edit_ ? enterNote(key, velocity, slice) : clampNote(key);
             release(pad); // a press without its release (focus lost): end that note first
             held_[static_cast<std::size_t>(pad)] = {track_, note};
-            host_->command({"trk.audition", track_, note | instrumentBits(), velocity});
+            host_->command({"trk.audition", track_, note | instrumentBits(), velocity | (slice + 1) << 8});
             return true;
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Release)
@@ -717,16 +723,17 @@ private:
             host_->state().selectedTrack = track_ + 1; // the other screens follow (UID-502)
     }
     // Writes the note at the cursor and moves EDIT STEP rows; returns the note written (clamped to the track's range).
-    int enterNote(int note, int velocity)
+    int enterNote(int note, int velocity, int slice = -1)
     {
+        const int sx = (slice + 1) & 0x7F; // trk.note / noteAt: Sxx + 1 (0 = none)
         const auto& tv = view().tracks[static_cast<std::size_t>(track_)];
         note = std::clamp(note, static_cast<int>(tv.noteMin), static_cast<int>(tv.noteMax));
         lastNote_ = note;
         if (following()) // live recording: where in the row it was played; the playhead moves on by itself
-            host_->command({"trk.noteAt", track_, targetRow() | instrumentBits(), note | velocity << 8 | (targetOffset() + 64) << 16});
+            host_->command({"trk.noteAt", track_, targetRow() | instrumentBits(), note | velocity << 8 | (targetOffset() + 64) << 16 | sx << 24});
         else
         {
-            host_->command({"trk.note", track_, targetRow() | instrumentBits(), note | velocity << 8});
+            host_->command({"trk.note", track_, targetRow() | instrumentBits(), note | velocity << 8 | sx << 16});
             moveRow(editStep_);
         }
         return note;

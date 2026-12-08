@@ -58,6 +58,7 @@ struct LiveNote
     std::int8_t pad = -1;
     std::uint8_t track = 0, velocity = 0, key = 60, channel = 0, port = 0;
     std::int16_t instrument = -1;
+    std::int16_t slice = -1; // fork: the tracker's audition of one slice (Sxx), −1 = none
     std::int32_t recordFrames = 0;
     std::int64_t timeNs = 0;
 };

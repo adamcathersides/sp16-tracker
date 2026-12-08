@@ -210,7 +210,7 @@ bool NoteRouter::pushLive(const LiveNote& t) noexcept
     e.semitones = clampSemis(static_cast<int>(t.key) - 60);
     if (t.velocity > 0)
     {
-        e.locks = instrumentLocks(t.instrument); // fork: the tracker's audition of its current instrument
+        e.locks = instrumentLocks(t.instrument, t.slice); // fork: the tracker's audition of its current instrument
         return pushLiveNote(e, -1);
     }
     for (auto& h : heldMidi_) // note off: the note of the same port / channel / key (a TOGGLE note has none)

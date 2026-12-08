@@ -296,9 +296,11 @@ struct TrackerPart
         return domain::trk::block(c.a & 0xFF, c.b & 0xFF, (c.a >> 8) & 0xFF, (c.b >> 8) & 0xFF, p != nullptr ? p->rows : 64);
     }
     // trk.note / trk.noteAt in song mode: note, INSTR (instrumentArg), velocity → VOL, delay.
-    bool songNote(int track, int row, int note, int velocity, int instrument, int delay)
+    bool songNote(int track, int row, int note, int velocity, int instrument, int delay, int slice = -1)
     {
         auto c = songCell(track, row);
+        if (slice >= 0) // SLICE pads: Sxx
+            c.fx1 = {'S', static_cast<std::uint8_t>(std::min(slice, 255))};
         c.note = static_cast<std::int8_t>(std::clamp(note, 0, domain::kTrackerMaxNote));
         if (instrument != domain::kNoInstrument)
             c.instrument = static_cast<std::int16_t>(instrument < 0 ? model::trk::kNone : std::min(instrument, 127));
@@ -483,11 +485,13 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.note: a = track 0–15, b = row 0–63, c = MIDI note | velocity << 8 (velocity 0 = keep / a new step's 127).
     // b's bits 8–15 (trk.note, trk.noteAt): the step's INSTR — 0 = leave it, 1 = clear it, n + 2 = instrument n.
     r.addCommand("trk.note", [part](const gui::UiCommand& c) {
-        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), domain::kNoOffset);
+        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), domain::kNoOffset,
+                              ((c.c >> 16) & 0xFF) - 1);
     });
     // trk.noteAt (live recording): as trk.note, c's bits 16–23 = micro timing + 64 (1/24 step, −23…+23).
     r.addCommand("trk.noteAt", [part](const gui::UiCommand& c) {
-        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), ((c.c >> 16) & 0xFF) - 64);
+        return part->songNote(c.a, c.b & 0xFF, c.c & 0xFF, (c.c >> 8) & 0x7F, instrumentArg(c.b), ((c.c >> 16) & 0xFF) - 64,
+                              ((c.c >> 24) & 0x7F) - 1);
     });
     // trk.off: a = track, b = row, c = 0 OFF (the note is released: its envelope's release plays) / 1 CUT
     // (stopped at once). The cell holds only that (no instrument, volume or delay).
@@ -534,7 +538,8 @@ void registerTracker(UiRouter& r, Shared& sh)
         n.key = static_cast<std::uint8_t>(std::clamp(c.b & 0xFF, 0, 127));
         const int instrument = instrumentArg(c.b);
         n.instrument = static_cast<std::int16_t>(instrument >= 0 ? instrument : -1);
-        n.velocity = static_cast<std::uint8_t>(std::clamp(c.c, 0, 127));
+        n.velocity = static_cast<std::uint8_t>(std::clamp(c.c & 0xFF, 0, 127));
+        n.slice = static_cast<std::int16_t>(((c.c >> 8) & 0xFF) - 1); // SLICE pads: that slice
         n.channel = n.track;
         n.port = kAuditionPort; // apart from the MIDI ports' held notes
         return part->sh.ctx.engine->bridge().postNote(n);

@@ -60,7 +60,7 @@ song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SH
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
 on the tracker, stale selected slot fixed.
 ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
-Sxx play-from-slice done (SHIFT + VEL on TRACKER; ask Developer to try it by ear). Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
+Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit). Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
 Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask him to re-check on the 16a015dc build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.
