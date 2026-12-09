@@ -397,7 +397,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
 - HISTORY REWRITE + PUBLIC (Developer, 2026-12-09: "make the GH page live"; Pages needs a public repo on the free
   plan; Developer chose: rewrite, then publish). git-filter-repo over the fork's own commits only
   (dbcbceb6..tracker, dbcbceb6..tracker-first; `main` and every upstream commit keep their hashes): author /
-  committer email → the noreply address, "Adam" → "Developer" and "/home/adam/" → "~/" in every file version and
+  committer email → the noreply address, the user's name → "Developer" and "/home/adam/" → "~/" in every file version and
   message (binaries untouched). Tip trees identical except the frozen `tracker` branch's STATUS.md path. ALL FORK
   COMMIT HASHES CHANGED (the ones quoted in these notes were remapped from filter-repo's commit-map); other clones
   must re-fetch and reset. Old hashes may stay viewable on GitHub by direct SHA until GitHub's GC (or support) purges
