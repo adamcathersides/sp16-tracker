@@ -411,3 +411,14 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   snapshot 133 (1 expected); lints ok.
 - `main` merged from `tracker-first` (Developer, 2026-12-09): a fast-forward (main was upstream v0.5.0 = the fork
   point dbcbceb6); README's branch list updated. Development continues on tracker-first, merged into main.
+- RELEASE PIPELINE (Developer, 2026-12-09): fork version SP16_TRACKER_VERSION 0.1.0 in CMakeLists.txt (app info
+  name sp16-tracker, id io.github.adamcathersides.sp16tracker, APP_VERSION, log line); CHANGELOG-TRACKER.md (0.1.0
+  Unreleased); scripts/tracker-release.sh (main, clean, dated changelog, release commit, annotated tag
+  tracker-v<x.y.z>, asks, pushes main + tag, fast-forwards tracker-first); .github/workflows/release.yml (on
+  tracker-v*: check tag / version / dated changelog / on main → ci.yml via workflow_call → unit build in the toolchain
+  container → scripts/tracker-release-package.sh → artifact + `gh release create`); ci.yml: workflow_call, branches
+  main + tracker-first (upstream's v* tags / v2/** dropped). README: install from releases, Releases section.
+  Fix for CI's Clang -Werror build (first run of upstream CI on the fork): unused constants kModeTrack (JamScreen),
+  kFieldReverse (InstrumentScreen), kModeKey (TrackerScreen) removed. Packaging tested locally on the 19:31 unit
+  binary (refuses undated changelog / wrong version; sums verify). Not yet run on GitHub: first real run = the first
+  tracker-v tag (Developer's call when to cut 0.1.0).

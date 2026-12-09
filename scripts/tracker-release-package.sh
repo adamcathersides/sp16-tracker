@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Packages an SP-16 Tracker unit build for a GitHub release (.github/workflows/release.yml runs it on a
+# tracker-v<version> tag, after scripts/unit-build.sh):
+#
+#   dist/sp16-tracker                          the stripped device binary (deliverables/unit-armel/freesp16, renamed)
+#   dist/sp16-tracker-<version>-armel.tar.gz   the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt
+#   dist/sp16-tracker-<version>.sha256         SHA-256 sums of the two files above
+#   deliverables/release-notes.md              the CHANGELOG-TRACKER.md section of <version>, then the files table
+#
+# The version must be SP16_TRACKER_VERSION in CMakeLists.txt and have a dated section in CHANGELOG-TRACKER.md.
+#
+#   scripts/tracker-release-package.sh <version>
+set -euo pipefail
+version=${1:?usage: scripts/tracker-release-package.sh <version>}
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+project=$(sed -n 's/^set(SP16_TRACKER_VERSION \([0-9][0-9.]*\)).*/\1/p' CMakeLists.txt)
+[ "$project" = "$version" ] || { echo "CMakeLists.txt's SP16_TRACKER_VERSION is $project, not $version" >&2; exit 1; }
+binary=deliverables/unit-armel/freesp16
+[ -f "$binary" ] || { echo "$binary is missing: run scripts/unit-build.sh first" >&2; exit 1; }
+file "$binary" | grep -q "ELF 32-bit LSB executable, ARM" || { echo "$binary is not an ARM executable" >&2; exit 1; }
+
+name=sp16-tracker
+pkg=$name-$version-armel
+rm -rf dist && mkdir -p dist deliverables
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+mkdir "$stage/$pkg"
+install -m 755 "$binary" "dist/$name"
+install -m 755 "$binary" "$stage/$pkg/$name"
+install -m 644 LICENSE THIRD_PARTY.md "$stage/$pkg/"
+cat > "$stage/$pkg/INSTALL.txt" <<EOF
+SP-16 Tracker $version for the Pioneer DJ TORAIZ SP-16 (armel, glibc 2.13). Experimental.
+
+Copy $name to the root of a FAT32 USB stick, next to the boot menu's autoexec.bin
+(https://github.com/freesp16/bootmenu, 1.3.0 or later). Switch the SP-16 on without the stick, wait for its own
+software, plug the stick in and choose $name in the boot menu. Nothing is written to the instrument's firmware; the
+app's projects, samples and settings go to $name-data/ on the stick ($name.conf for settings). The file may be
+renamed: its name, without .bin, .elf, .app or .enc, names that folder and file.
+
+Projects are not compatible with freesp16 or the stock software. Keep backups.
+Manual: https://adamcathersides.github.io/sp16-tracker/
+Source: https://github.com/adamcathersides/sp16-tracker (the tracker-v$version tag)
+Licence: AGPL-3.0-only (LICENSE). Third-party components: THIRD_PARTY.md.
+Not affiliated with or endorsed by Pioneer DJ, AlphaTheta or the freesp16 project.
+EOF
+chmod 644 "$stage/$pkg/INSTALL.txt"
+tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$pkg.tar.gz" "$pkg"
+(cd dist && sha256sum "$name" "$pkg.tar.gz" > "$name-$version.sha256")
+
+python3 - "$version" > deliverables/release-notes.md <<'EOF'
+import re, sys
+version = sys.argv[1]
+text = open("CHANGELOG-TRACKER.md", encoding="utf-8").read()
+sections = re.findall(r"^## \[([^\]]+)\]([^\n]*)\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
+found = {v: (date, body) for v, date, body in sections}
+if version not in found or not found[version][1].strip():
+    sys.exit(f"CHANGELOG-TRACKER.md has no section for {version}")
+if "unreleased" in found[version][0].lower():
+    sys.exit(f"CHANGELOG-TRACKER.md's {version} section is still Unreleased (scripts/tracker-release.sh dates it)")
+body = re.sub(r"^### ", "## ", found[version][1].strip(), flags=re.M)
+print(f"""{body}
+
+## Install
+Copy `sp16-tracker` to the root of a FAT32 USB stick next to the [boot menu](https://github.com/freesp16/bootmenu)'s
+`autoexec.bin` (1.3.0 or later), plug it into the running SP-16 and choose it in the menu. To update, copy the new
+file over the old one; `sp16-tracker-data/` stays. See the [manual](https://adamcathersides.github.io/sp16-tracker/).
+
+## Files
+| File | What it is |
+|---|---|
+| `sp16-tracker` | the device binary (armel, glibc 2.13) |
+| `sp16-tracker-{version}-armel.tar.gz` | the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt |
+| `sp16-tracker-{version}.sha256` | SHA-256 sums of the two files above |
+
+Built by GitHub Actions from the `tracker-v{version}` tag after the CI checks passed (deck's toolchains/sp16
+Dockerfile, `scripts/unit-build.sh`, glibc symbols checked ≤ 2.13).""")
+EOF
+ls -l dist

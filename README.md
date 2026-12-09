@@ -38,13 +38,14 @@ export of stock SP-16 projects (it does not open projects made with the instrume
 
 The app is started by the community **[boot menu](https://github.com/freesp16/bootmenu)**, exactly as freesp16 is;
 see freesp16's [installation guide](https://freesp16.github.io/install/hardware/) for the details and
-troubleshooting. There are no prebuilt releases of this fork yet: build the hardware binary yourself (below).
+troubleshooting. Download `sp16-tracker` from the
+[latest release](https://github.com/adamcathersides/sp16-tracker/releases/latest), or build it yourself (below).
 
 1. Format a USB stick as **FAT32**.
 2. Put the boot menu's `autoexec.bin` ([latest release](https://github.com/freesp16/bootmenu/releases/latest)) and
-   the binary you built (`deliverables/unit-armel/freesp16`) in the stick's **root**. You can rename the binary, for
-   example to `sp16-tracker`, to keep it apart from a stock freesp16 on the same stick: the name sets its data folder
-   (`<name>-data/`) and settings file (`<name>.conf`).
+   `sp16-tracker` in the stick's **root**. (A binary you built is `deliverables/unit-armel/freesp16`: rename it to
+   `sp16-tracker`.) The file name sets the app's data folder (`sp16-tracker-data/`) and settings file
+   (`sp16-tracker.conf`), so it stays apart from a stock freesp16 on the same stick.
 3. Switch the instrument on without the stick, wait for the stock home screen, then plug the stick in. Choose the
    app in the boot menu with **SELECT** and push to start.
 
@@ -67,6 +68,21 @@ cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --pres
 scripts/unit-build.sh               # the SP-16 build -> deliverables/unit-armel/freesp16
 scripts/manual-shots.sh             # re-render the manual's screenshots after UI changes
 ```
+
+### Releases
+
+Versions are `SP16_TRACKER_VERSION` in `CMakeLists.txt`; each has a section in
+[CHANGELOG-TRACKER.md](CHANGELOG-TRACKER.md) (`## [x.y.z] - Unreleased` while it is being written). To release, on an
+up-to-date `main`:
+
+```bash
+scripts/tracker-release.sh 0.1.0    # sets the version, dates the changelog, commits, tags tracker-v0.1.0, pushes
+```
+
+The `tracker-v*` tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml): it checks the tag
+against the version and the changelog, runs the whole CI (lint, GCC / Clang / headless builds and tests, the armel
+build with its tests under qemu), then builds the SP-16 binary in the toolchain container and publishes the release
+with `sp16-tracker`, a tarball with the licences and install notes, SHA-256 sums, and the changelog section as notes.
 
 The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
 needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop

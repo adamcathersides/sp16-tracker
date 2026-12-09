@@ -88,7 +88,7 @@ constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octa
                            kSetSlotPage = "tracker.slotPage";
 constexpr int kSlotsPerPage = core::kTracks, kSlotPages = 4; // STEP 1–16 × BAR 1–4
 constexpr int kKnobs = core::kKnobs;
-constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kFreeKey = kInsertKey - 1 /* SHIFT + STEP 14: free */, kPhraseKey = kFreeKey - 1, kModeKey = kPhraseKey - 1; // SHIFT + STEP 12–16
+constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kFreeKey = kInsertKey - 1 /* SHIFT + STEP 14: free */, kPhraseKey = kFreeKey - 1; // SHIFT + STEP 13–16
 constexpr int kMaxPattern = 255; // model::trk::kMaxPatterns − 1
 // Instruments are numbered 01–64 on screen (STEP 1–16 × BAR 1–4); the engine pool holds more, unused for now.
 constexpr int kMaxInstrument = 16 * 4 - 1;

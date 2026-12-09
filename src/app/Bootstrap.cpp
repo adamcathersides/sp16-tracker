@@ -170,7 +170,7 @@ int run(hal::PlatformSettings settings)
     if (! paths.logs.empty() && settings.contains("log_file"))
         log.openFile(get(settings, "log_file") == "1" ? paths.logs + "/freesp16.log" : get(settings, "log_file"));
 
-    DECK_LOG_INFO("app", "freesp16 %s on %s: %s", APP_VERSION, base::os::osName(), platform.describe().c_str());
+    DECK_LOG_INFO("app", "sp16-tracker %s on %s: %s", APP_VERSION, base::os::osName(), platform.describe().c_str());
     DECK_LOG_INFO("app", "cpu: %s, %d cores, simd %s", base::os::cpuModel().c_str(), base::os::coreCount(),
                  base::simd::backendName());
 

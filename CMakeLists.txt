@@ -10,6 +10,12 @@ cmake_minimum_required(VERSION 3.25)
 
 project(freesp16 VERSION 0.5.0 LANGUAGES C CXX)
 
+# SP-16 Tracker (this fork): its own release version, separate from freesp16's (the project() version above, which
+# stays upstream's so merges from freesp16 stay clean). Releases are tagged tracker-v<this>; CHANGELOG-TRACKER.md
+# needs a section for it (.github/workflows/release.yml, scripts/tracker-release.sh).
+set(SP16_TRACKER_VERSION 0.1.0)
+set(SP16_TRACKER_APP_ID io.github.adamcathersides.sp16tracker)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF) # plain ISO C++ (plan rule 10); also keeps the GNU `linux` macro undefined

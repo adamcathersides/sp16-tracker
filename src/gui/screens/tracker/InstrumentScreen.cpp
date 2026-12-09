@@ -57,7 +57,7 @@ constexpr std::string_view kPageNames[kPages] = {"SAMPLE", "ENVELOPE", "SLICES"}
 // pages, editing this instrument (app ModelParamSource / Shared::soundInstrument).
 constexpr int kRailLoad = 0, kRailPhrase = 1, kRailPlayback = 2, kRailAmpEnv = 3, kRailKnobs = 4;
 // trk.insParam fields (domain::InstrumentField).
-constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldReverse = 4, kFieldTranspose = 5,
+constexpr int kFieldStart = 0, kFieldEnd = 1, kFieldLoopStart = 2, kFieldLoop = 3, kFieldTranspose = 5, // 4: REVERSE (rail)
               kFieldFine = 6, kFieldVolume = 7, kFieldEnvelope = 8, kFieldAttack = 9, kFieldHold = 10, kFieldRelease = 11,
               kFieldSlices = 12, kFieldOutputTrack = 13;
 constexpr std::string_view kStates[4] = {"", "loading", "", "missing"};

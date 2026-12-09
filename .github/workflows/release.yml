@@ -1,36 +1,60 @@
-# Release: on a v<version> tag, builds the unit binary in the toolchain container (deck's toolchains/sp16/Dockerfile,
-# cached between runs) against the deck commit cmake/Deck.cmake pins (DECK_GIT_TAG), and publishes the binary, its
-# tarball and their sums as the GitHub release, with the version's CHANGELOG.md section as the notes (or every section
-# after the annotated tag's "Notes-Since: <version>" line; scripts/release-package.sh).
+# SP-16 Tracker release: on a tracker-v<version> tag (scripts/tracker-release.sh makes one), checks that the tag
+# matches SP16_TRACKER_VERSION in CMakeLists.txt, has a dated CHANGELOG-TRACKER.md section and points at a commit of
+# main; runs the whole CI (ci.yml) on it; then builds the unit binary in the toolchain container (deck's
+# toolchains/sp16/Dockerfile, cached between runs) against the deck commit cmake/Deck.cmake pins, packages it
+# (scripts/tracker-release-package.sh) and publishes the GitHub release with the changelog section as its notes.
+# freesp16's own v<version> tags do not start it.
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["tracker-v*"]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   TOOLCHAIN_IMAGE: sp16-toolchain:v2-gcc13
 
 jobs:
-  release:
-    name: Build and publish
+  check:
+    name: Tag, version, changelog
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag, version and changelog agree
+        with:
+          fetch-depth: 0
+      - id: v
+        name: Tag, version and changelog agree; the tag is on main
         run: |
-          version=$(sed -n 's/^project(freesp16 VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match CMakeLists.txt $version"; exit 1; }
-          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          # An annotated tag's "Notes-Since: <version>" line: the notes cover every version after that one.
-          git fetch -q --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          since=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed -n 's/^Notes-Since: *\([0-9.]*\) *$/\1/p' | head -1)
-          echo "NOTES_SINCE=$since" >> "$GITHUB_ENV"
+          version=$(sed -n 's/^set(SP16_TRACKER_VERSION \([0-9][0-9.]*\)).*/\1/p' CMakeLists.txt)
+          [ "$GITHUB_REF_NAME" = "tracker-v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match SP16_TRACKER_VERSION $version"; exit 1; }
+          grep -q "^## \[$version\] - [0-9]" CHANGELOG-TRACKER.md || { echo "::error::CHANGELOG-TRACKER.md has no dated [$version] section"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build and publish
+    needs: [check, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
       - name: deck at the pinned commit
         run: |
           ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
@@ -51,8 +75,17 @@ jobs:
       - name: Build (unit-armel, glibc check)
         run: scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
       - name: Package
-        run: scripts/release-package.sh "$VERSION" "$NOTES_SINCE"
+        run: scripts/tracker-release-package.sh "$VERSION"
+      - name: Keep the files with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp16-tracker-${{ env.VERSION }}
+          path: |
+            dist/*
+            deliverables/release-notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "freesp16 $VERSION" --notes-file deliverables/release-notes.md --verify-tag
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "SP-16 Tracker $VERSION" \
+            --notes-file deliverables/release-notes.md --verify-tag

@@ -1,15 +1,16 @@
-# v2 CI (plan §15): the layer and lint rules, then the Linux desktop build with GCC and Clang and the headless build,
-# each with the unit tests and the boot smoke check, and the unit's ABI: the armel build in the toolchain container
-# (deck's toolchains/sp16, cached as in release.yml) against the pinned deck, its glibc and float-ABI checks, and every
-# test and golden under qemu (scripts/armel-check.sh).
+# CI (freesp16's v2 CI, plan §15; in this fork also the gate of every release, release.yml): the layer and lint
+# rules, then the Linux desktop build with GCC and Clang and the headless build, each with the unit tests and the
+# boot smoke check, and the unit's ABI: the armel build in the toolchain container (deck's toolchains/sp16, cached as
+# in release.yml) against the pinned deck, its glibc and float-ABI checks, and every test and golden under qemu
+# (scripts/armel-check.sh).
 name: ci
 
 on:
   push:
-    branches: [main, "v2/**"]
-    tags: ["v*"]
+    branches: [main, tracker-first]
   pull_request:
   workflow_dispatch:
+  workflow_call: # the release workflow runs these checks before it builds (release.yml)
 
 permissions:
   contents: read

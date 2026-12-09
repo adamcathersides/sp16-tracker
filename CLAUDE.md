@@ -44,6 +44,13 @@ Last updated: 2026-12-09, after main was fast-forwarded to tracker-first (see ST
 - Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
 - Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases.
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
+- CI (GitHub Actions, ci.yml) runs on pushes to main and tracker-first, incl. a Clang -Werror build: Clang flags
+  unused constants in .cpp files that GCC does not (no clang locally) — remove dead constants when code goes.
+- Releases: version = `SP16_TRACKER_VERSION` in CMakeLists.txt (freesp16's project() version stays upstream's);
+  notes under `## [x.y.z] - Unreleased` in CHANGELOG-TRACKER.md as features land; `scripts/tracker-release.sh x.y.z`
+  on main (asks before pushing; only with Developer's go-ahead) → tag tracker-vx.y.z → release.yml (check, full CI,
+  unit build, `scripts/tracker-release-package.sh`, GitHub release with `sp16-tracker` binary + tarball + sums).
+  The app shows as `sp16-tracker` in the boot menu (app id io.github.adamcathersides.sp16tracker).
 
 ## Handoff discipline (Developer: "make sure it's always easy to hand off to a new chat")
 - After every commit: update `docs/tracker/STATUS.md` (commit hash, what, tests, builds, gaps) and this file's branch line, "Last updated" and "Next step", then commit both and push. Never leave the next step implicit.

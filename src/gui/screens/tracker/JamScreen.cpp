@@ -40,7 +40,7 @@ constexpr int kCols = 4, kRows = 4;
 constexpr int kSlotsPerPage = core::kTracks, kSlotPages = 4, kMaxSlot = kSlotsPerPage * kSlotPages - 1;
 constexpr double kFlashMs = 160;
 constexpr std::string_view kSetInstrument = "tracker.currentInstrument", kSetSlotPage = "tracker.slotPage";
-constexpr int kModePlay = 0, kModeTrack = 1, kModeMute = 2, kModeSlice = 3, kModeScale = 4; // = domain::PadMode
+constexpr int kModePlay = 0, kModeMute = 2, kModeSlice = 3, kModeScale = 4; // = domain::PadMode
 
 class JamBody final : public Widget
 {
