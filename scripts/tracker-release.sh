@@ -31,13 +31,6 @@ echo "Tagged $tag at $(git rev-parse --short HEAD)."
 read -r -p "Push main and $tag to origin (starts the release build)? [y/N] " answer
 if [ "$answer" = y ] || [ "$answer" = Y ]; then
     git push origin main "$tag"
-    # Development continues on tracker-first: bring it up to the release commit (fast-forward only).
-    if git merge-base --is-ancestor origin/tracker-first HEAD; then
-        git push origin HEAD:tracker-first
-        git branch -f tracker-first HEAD 2>/dev/null || true
-    else
-        echo "tracker-first has commits main lacks: merge main into it yourself"
-    fi
     echo "Pushed. Watch it: gh run list --workflow release.yml"
 else
     echo "Not pushed. Later: git push origin main $tag   (or undo: git tag -d $tag; git reset --hard origin/main)"

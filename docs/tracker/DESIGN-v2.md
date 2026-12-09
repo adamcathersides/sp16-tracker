@@ -1,4 +1,4 @@
-# Tracker-first SP-16 — design v2 (branch `tracker-first`)
+# Tracker-first SP-16 — design v2
 
 Status: draft v0.1, 2026-12-06. Supersedes DESIGN.md (option B, "tracker inside freesp16") for this branch; the
 `tracker` branch keeps that version working.

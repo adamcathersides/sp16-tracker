@@ -107,9 +107,8 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 
 ## Branches
 
-- `main` — the SP-16 Tracker (merged from `tracker-first`).
-- `tracker-first` — where development happens; merged into `main` as it goes.
-- `tracker` — an earlier, frozen experiment: a tracker screen inside freesp16's step sequencer.
+- `main` — the SP-16 Tracker and the default branch. Work happens on short-lived branches merged into `main`.
+- Tag `archive/tracker` — an earlier, frozen experiment: a tracker screen inside freesp16's step sequencer.
 
 Forked from freesp16 v0.5.0.
 

@@ -1,19 +1,19 @@
 # SP-16 tracker (freesp16 fork) — Claude CLI context
 
-Committed on `tracker-first` (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
+Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-09, after the CI fixes, the track box and bypass-open changes (see STATUS, last entry).
+Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branches (main is the default; see STATUS, last entry).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
 
 ## Project
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument on top of freesp16 (AGPL-3.0).
-- Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, built from `tracker-first` /docs), `upstream` = freesp16/freesp16.
-- Branch `main` (origin): the tracker app — fast-forwarded to `tracker-first` (2026-12-09). Keep merging `tracker-first` into it (fast-forward) after tested commits; upstream freesp16 is the `upstream` remote, not `main`.
-- Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `ea074b5a`.
-- Branch `tracker-first` (active): last code commit `43e8f857` (SLICE pads on TRACKER write C-4 + Sxx; before it 1340af15 Sxx test, a3410512 Sxx play-from-slice, b4a50523 ARRANGER, a8307e29 Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it a14b55fc P4b surface; before that 5be5051f P4b views, 03c87827 P4b screens, 431cb184 BACK fix, 185a5179 P4a tracker-only, d1109466 P3c queueing, 5f1f2a46 CHANNEL menu, 2ff29d4f instrument LFO, e0e54e6c instrument FX1 / FX2, 535fdd00 LIVE SAMPLING into the slot, e4c325b6 INSTRUMENT MENU + OFF, 5c90d339 the tracker is HOME, 361812bd P3b JAM page, 379e67d0 SCENE = POOL key, da926788 P3a+ SLICE pads, 1ca4c13f P3a JAM pads, ec55f227 P2 POOL panel + lint fix, e8df6fac P1d, 213048ab P1c, b995f3fb P1a/P1b one pool, `0acf8ba5` (fix: PLAY silent after edits; before it 0adbc975 M3b–d plugin instruments; before it 5396b1ed M3a engine, 82f4fe69 LOAD INSTRUMENT, c104e020 footer, 5b87eda1 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, built from `main` /docs), `upstream` = freesp16/freesp16 (fetch only: its push URL is disabled locally; local branch `upstream-main` tracks `upstream/main` to see what freesp16 adds — merge / cherry-pick into main on purpose).
+- Branch `main` (origin, GitHub default): the tracker app. Development happens on short-lived branches (`feat/…`, `fix/…`, `docs/…`, `chore/…`) cut from main, merged into main (fast-forward or merge) after tests, then deleted (Developer, 2026-12-09).
+- Tag `archive/tracker` (= `ea074b5a`): the old frozen `tracker` branch (tracker inside freesp16), deleted 2026-12-09.
+- History (the old `tracker-first` branch, all now in main, branch deleted 2026-12-09): last code commit `43e8f857` (SLICE pads on TRACKER write C-4 + Sxx; before it 1340af15 Sxx test, a3410512 Sxx play-from-slice, b4a50523 ARRANGER, a8307e29 Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it a14b55fc P4b surface; before that 5be5051f P4b views, 03c87827 P4b screens, 431cb184 BACK fix, 185a5179 P4a tracker-only, d1109466 P3c queueing, 5f1f2a46 CHANNEL menu, 2ff29d4f instrument LFO, e0e54e6c instrument FX1 / FX2, 535fdd00 LIVE SAMPLING into the slot, e4c325b6 INSTRUMENT MENU + OFF, 5c90d339 the tracker is HOME, 361812bd P3b JAM page, 379e67d0 SCENE = POOL key, da926788 P3a+ SLICE pads, 1ca4c13f P3a JAM pads, ec55f227 P2 POOL panel + lint fix, e8df6fac P1d, 213048ab P1c, b995f3fb P1a/P1b one pool, `0acf8ba5` (fix: PLAY silent after edits; before it 0adbc975 M3b–d plugin instruments; before it 5396b1ed M3a engine, 82f4fe69 LOAD INSTRUMENT, c104e020 footer, 5b87eda1 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -37,7 +37,7 @@ Last updated: 2026-12-09, after the CI fixes, the track box and bypass-open chan
 - Fork tags ≥100 in `model/fields.def`; `LockSlot::Instrument` appended last.
 
 ## How to work
-- Small tested commits on `tracker-first`, push each to `origin`; check in with Developer often.
+- Small tested commits on a new branch from main, push it to `origin`, merge into main when tested; check in with Developer often.
 - Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
 - Builds: sanitizer builds `-j2` max (~3.8 GB RAM); build + test helper used tonight: write a script that builds the
   app + test targets then runs each suite to its own log; run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
@@ -46,7 +46,7 @@ Last updated: 2026-12-09, after the CI fixes, the track box and bypass-open chan
   FULL `ctest -j2` in build/linux-gcc (≈ 10 min; all 1900 tests incl. the gui suite, each case in its own process, LeakSanitizer ON —
   CI does exactly this; running suites with detect_leaks=0 hid leaks and the gui suite was never run until 2026-12-09).
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
-- CI (GitHub Actions, ci.yml) runs on pushes to main and tracker-first, incl. a Clang -Werror build: Clang flags
+- CI (GitHub Actions, ci.yml) runs on pushes to main and on pull requests, incl. a Clang -Werror build: Clang flags
   unused constants in .cpp files that GCC does not (no clang locally) — remove dead constants when code goes.
 - Releases: version = `SP16_TRACKER_VERSION` in CMakeLists.txt (freesp16's project() version stays upstream's);
   notes under `## [x.y.z] - Unreleased` in CHANGELOG-TRACKER.md as features land; `scripts/tracker-release.sh x.y.z`

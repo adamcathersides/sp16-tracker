@@ -439,3 +439,9 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   settings). Corrected: the SP-16 platform reads no computer keyboard (only linux / pi5 do), so the "USB keyboard"
   section and "undo needs a USB keyboard" were wrong. FOUND: the SP-16 has NO undo / redo at all (only ext.undo /
   ext.redo from a keyboard; no panel chord, no on-screen control) — ask Developer about a panel undo.
+- BRANCHES (Developer, 2026-12-09: "main is my main … further dev in new branches"): main = the default branch
+  (already GitHub's default; Pages already from main /docs). Local main tracked upstream/main by mistake — now
+  origin/main; local `upstream-main` tracks freesp16's main; the upstream remote's push URL is disabled locally.
+  `tracker-first` fast-forwarded into main and deleted (local + origin); the frozen `tracker` branch deleted, kept
+  as tag `archive/tracker` (ea074b5a). CI on pushes to main + pull requests; tracker-release.sh no longer touches
+  tracker-first. New work: a branch per change from main, merged back after tests.

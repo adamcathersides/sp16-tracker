@@ -7,7 +7,7 @@ name: ci
 
 on:
   push:
-    branches: [main, tracker-first]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call: # the release workflow runs these checks before it builds (release.yml)
