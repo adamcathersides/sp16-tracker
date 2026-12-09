@@ -1,206 +1,109 @@
-# freesp16
+# SP-16 Tracker
 
-A free, open-source sampler and groovebox app for the Pioneer DJ TORAIZ SP-16 and DJS-1000. It runs on the instrument
-from a USB stick, without flashing or changing anything on the instrument, and on the Linux desktop.
+A tracker-first firmware app for the Pioneer DJ TORAIZ SP-16. You write music as patterns of rows and 16 tracks,
+play instruments from a pool of 64 samples and CLAP plug-ins, chain patterns into a song, and still jam on the pads.
+It is a fork of [freesp16](https://github.com/freesp16/freesp16), the open sampler and groovebox app for the SP-16,
+and like it runs from a USB stick without changing anything on the instrument.
 
-![The home screen](.github/screenshot.png)
+![The TRACKER screen](docs/manual/img/tracker.png)
 
-**Website, downloads and user guide: [freesp16.github.io](https://freesp16.github.io)**
-([source](https://github.com/freesp16/freesp16.github.io)) · **Chat:** [Discord](https://discord.gg/DedpwtE6EK)
+**User manual: [adamcathersides.github.io/sp16-tracker](https://adamcathersides.github.io/sp16-tracker/)**
+(source in [`docs/manual`](docs/manual))
 
-- Sixteen tracks: Sample, Thru (the audio input through the track's effects), MIDI and TORAIZ AS-1 tracks.
-- A step sequencer with parameter locks, retriggers, micro-offsets, swing and real-time recording.
-- 16 scenes of 16 patterns, pattern chains and an arranger.
-- A mixer with sends, separate outputs, headphone cue and the analog-filter loop.
-- Two insert effects per track plus send and master effects (chorus, flanger, phaser, EQ, filter, delay, reverb,
-  lo-fi, compressor, distortion, ducker), plus freesp16's own: vintage pitch, limiter, stereo imager, transient
-  shaper, frequency shifter and resonator. An LFO per track, sampling and time-stretch.
-- Opens the projects and samples made with the instrument's own software.
+> **Status: experimental.** This is a personal fork under active development on the `tracker-first` branch. Features
+> are covered by automated tests, but many have not yet been played on the hardware. Expect rough edges, and keep
+> backups of anything you make. It is not an official freesp16 release, and the freesp16 maintainers do not support
+> it: please report problems with this fork here, not upstream.
 
-## How it runs on the instrument: the boot menu
+## What it does
 
-freesp16 does not replace the instrument's software. It is started by the
-**[boot menu](https://github.com/freesp16/bootmenu)**, a separate community project: an `autoexec.bin` that the
-instrument runs from a USB stick when the stick is plugged in. The boot menu shows the apps it finds on the stick and
-the official software, and starts the one you choose.
+- **Patterns** of up to 256 rows × 16 tracks; each cell holds a note, an instrument, a volume and a command (`OFF`,
+  `CUT`, `Sxx` play-from-slice). Classic tracker editing: EDIT / FOLLOW, live recording with micro-timing, blocks
+  (mark, copy, cut, paste), insert / delete, mutes, five view densities.
+- **The pool**: 64 instrument slots, picked with the STEP and BAR keys, holding samples or CLAP plug-in synths. Any
+  track can play any instrument. Each sample instrument keeps freesp16's sample handling (region, loop, reverse,
+  pitch, time-stretch, a slice table) plus its own amp envelope, two effects and an LFO. Phrases: short note
+  patterns inside an instrument, transposed by the note that triggers them.
+- **ARRANGER**: the song's order list (new, clone, repeat, delete, move positions; pattern length and lines per beat).
+- **JAM**: the pads as a 16-pad kit (each pad its own instrument and track), a keyboard or the slices of an
+  instrument; the STEP keys queue patterns live.
+- **Tracks are mixer channels**: volume, pan, sends, mute / solo, two insert effects each; freesp16's mixer, send and
+  master effects, XY FX, touch strip and analog filter.
+- **Sampling** and **live sampling** straight into the selected instrument slot.
 
-```
-USB stick (FAT32)
-├── autoexec.bin       the boot menu (from github.com/freesp16/bootmenu)
-├── freesp16           this app: the hardware build, a plain ARM executable
-├── freesp16-data/     created for the app: its projects, samples and settings (in freesp16-data/freesp16/)
-├── Plugins/           CLAP plug-ins (.clap), shared with every app on the stick that hosts them
-├── freesp16.conf      optional settings
-├── freesp16.ini       optional: how the menu lists and starts it
-└── bootmenu.log       written by the boot menu
-```
+Removed compared with freesp16: the step sequencer, scenes, parameter locks, the motion lanes, and the import /
+export of stock SP-16 projects (it does not open projects made with the instrument's own software).
 
-How the two fit together (the menu's side:
-[docs/apps.md](https://github.com/freesp16/bootmenu/blob/main/docs/apps.md)):
+## Install on the SP-16
 
-- The boot menu lists every compatible executable (32-bit ARM, armel, glibc 2.13 or older) in the stick's root or
-  in `apps/`, by its content, not its name. The id is the file name without `.bin`, `.elf`, `.app` or `.enc`:
-  `freesp16` for the release file. A copy renamed `freesp16-v2` is its own app, with its own `freesp16-v2-data/` and
-  `freesp16-v2.conf`, so two builds can share a stick.
-- freesp16 carries its name, version and 128 × 128 icon in an ELF note (`.note.appinfo`, generated by
-  `deck_app_info()` from `resources/icons/app-icon.png`), so the menu shows them without running the app.
-- When you start it, the menu exits and freesp16 gets the screen, the panel and the audio to itself, running from a
-  RAM copy. Its data folder is `/root/data/<id>`, which the menu maps to `<id>-data/<id>/` on the stick, so nothing
-  is written to the instrument's internal memory. The `key=value` lines of `<id>.conf` on the stick reach the app as
-  `<ID>_<KEY>` environment variables (`FREESP16_AUDIO_PERIOD` for `audio_period=` in `freesp16.conf`), which it
-  reads as its settings; the command line (`args=` in `freesp16.ini`) wins over them.
-- The same freesp16 runs on the SP-16 and the DJS-1000: it takes the unit from the boot menu (`BOOTMENU_UNIT`).
-  `unit=sp16` or `unit=djs1000` in `freesp16.conf` (or `--unit=` in `args=`) overrides it.
-- When freesp16 quits, the boot menu comes back. The menu remembers the last app and starts it on its own after a
-  short countdown next time.
-- The menu can also run a copy encrypted with the unit's key (`freesp16.enc`, made with the menu's
-  `tools/encrypt-app.py`); it is decrypted into RAM and listed as **ENCRYPTED**.
-
-The app still reads the projects and samples made with the stock software, on the instrument and in a
-`PIONEER DJ SAMPLER` folder on any stick.
-
-## Install on the instrument
+The app is started by the community **[boot menu](https://github.com/freesp16/bootmenu)**, exactly as freesp16 is;
+see freesp16's [installation guide](https://freesp16.github.io/install/hardware/) for the details and
+troubleshooting. There are no prebuilt releases of this fork yet: build the hardware binary yourself (below).
 
 1. Format a USB stick as **FAT32**.
-2. Download `autoexec.bin` from the [boot menu's latest release](https://github.com/freesp16/bootmenu/releases/latest)
-   and `freesp16` from [this project's latest release](https://github.com/freesp16/freesp16/releases/latest) (or
-   build it, see below: `deliverables/unit-armel/freesp16`).
-3. Copy both files to the **root** of the stick. Keep the name `autoexec.bin` exactly; `freesp16` may be renamed (the
-   name, without `.bin`, `.elf`, `.app` or `.enc`, names its data folder and settings file).
-4. Switch the instrument on without the stick and wait for the home screen of the stock software.
-5. Plug the stick in. The boot menu appears after a few seconds: turn **SELECT** to choose freesp16, push it to start.
+2. Put the boot menu's `autoexec.bin` ([latest release](https://github.com/freesp16/bootmenu/releases/latest)) and
+   the binary you built (`deliverables/unit-armel/freesp16`) in the stick's **root**. You can rename the binary, for
+   example to `sp16-tracker`, to keep it apart from a stock freesp16 on the same stick: the name sets its data folder
+   (`<name>-data/`) and settings file (`<name>.conf`).
+3. Switch the instrument on without the stick, wait for the stock home screen, then plug the stick in. Choose the
+   app in the boot menu with **SELECT** and push to start.
 
-To switch the instrument off, press the **POWER** button on the back, as with the stock software: freesp16 saves its
-state, unsaved changes and preferences, checks each write and quits, and the boot menu then releases the stick and
-powers the instrument down (AUTO STANDBY takes the same way). If a write fails, the instrument stays on and the
-screen says why; press POWER again once it is fixed. This needs a boot menu with the standby handoff (it passes
-`BOOTMENU_STANDBY_READY`; freesp16 writes that receipt and exits with status 76): with an older one, POWER only shows
-a message and the instrument stays on. At the next start the project reopens where you left it, unsaved changes
-included (they stay unsaved until you SAVE).
+Projects, samples and settings live on the stick, in `<name>-data/`; nothing is written to the instrument's internal
+memory. Switch off with the **POWER** button: the app saves and hands back to the boot menu, which powers down.
 
-### On the DJS-1000
-
-freesp16 plays on MAIN and PHONES and records from LINE IN (the DJS-1000 has no OUT 3-8 and no analog filter). The
-PHONES LEVEL knob sets the headphones' level. The DJ section:
-
-| Control | What it does |
-| --- | --- |
-| TEMPO | The running tempo, around the project's (the project keeps its BPM) |
-| TEMPO RANGE | ±6, ±10, ±16 or ±50 % |
-| TEMPO RESET | The fader on or off (lit: off, the project's tempo plays) |
-| SYNC | Follow an external tempo for this session: the last SYNC SOURCE, else MIDI CLOCK. Again: INTERNAL |
-| MASTER | MIDI OUT CLOCK on / off |
-| FX | The MASTER FX page |
-| FX ON | MASTER FX on / off (no effect chosen yet: its page) |
-| FX LEVEL | The MASTER effect's MIX, where it has one |
-| LIVE SAMPLING | LIVE SAMPLING |
-| HOT SLICE | Nothing yet |
-
-To update freesp16, copy a new `freesp16` over the old one; `freesp16-data/` stays. To go back to the stock software,
-choose it in the boot menu, or remove the stick and switch the instrument off and on. The
-[installation guide](https://freesp16.github.io/install/hardware/) on the website has screenshots and troubleshooting.
-
-## Run on the Linux desktop
-
-The same app runs natively on Linux x86-64 in an 800 × 480 window, with ALSA audio (PipeWire and PulseAudio work
-through `default`), the computer keyboard laid out like the panel and the mouse as the touch screen. See the
-[Linux guide](https://freesp16.github.io/install/linux/) for the key map and settings.
+Only the SP-16 is a target of this fork. freesp16 also runs on the DJS-1000; this fork has not been tried there.
 
 ## Build
 
-Requirements: CMake 3.25 or newer, Ninja, Python 3, a C++20 compiler, and Docker for the hardware build. For the
-desktop build on Debian / Ubuntu: `libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev` (Wayland:
-also `libwayland-dev libxkbcommon-dev wayland-protocols`).
+Requirements: CMake 3.25 or newer, Ninja, Python 3, a C++20 compiler, and Docker for the hardware build. On Debian /
+Ubuntu: `libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev` (Wayland: also `libwayland-dev
+libxkbcommon-dev wayland-protocols`). The build needs freesp16's [deck](https://github.com/freesp16/deck) next to
+this checkout (`../deck`) or fetches it.
 
 ```bash
-git clone https://github.com/freesp16/freesp16.git
-cd freesp16
+git clone -b tracker-first https://github.com/adamcathersides/sp16-tracker.git
+cd sp16-tracker
 cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --preset linux-gcc -j8
-deliverables/linux-gcc/freesp16                             # the desktop app
-scripts/unit-build.sh                                       # the hardware build -> deliverables/unit-armel/freesp16
-scripts/smoke-boot.sh build/linux-gcc/src/app/freesp16 --display=none   # boots, plays a test tone into a WAV file
+scripts/unit-build.sh               # the SP-16 build -> deliverables/unit-armel/freesp16
+scripts/manual-shots.sh             # re-render the manual's screenshots after UI changes
 ```
 
-Every build copies its programs (the app and `sixteen-dump`) to `deliverables/<build>/` (`deliverables/linux-gcc`,
-`deliverables/unit-armel`, …); Release builds copy them stripped, and `build/<build>/` keeps the originals with their
-debug info.
+The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
+needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop
+(`deliverables/linux-gcc/freesp16`) for development; see freesp16's
+[Linux guide](https://freesp16.github.io/install/linux/) for its key map and settings.
 
-The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`: GCC 13, Debian wheezy armel
-sysroot) and checks that the binary needs nothing newer than glibc 2.13. CI (`.github/workflows/ci.yml`) runs the layer and lint
-checks (`tools/lint/`), the desktop and headless builds with their tests and the boot smoke check.
+## Where things are
 
-### Test the hardware build in the emulator
+The layout is freesp16's (see its README for the full map). This fork adds:
 
-Build the unit binary with `scripts/unit-build.sh`, then run the SP-16 smoke test from a Bash shell
-with Docker available. Pass a checkout of the [DJS-1000 emulator](https://github.com/commit-collective/djs1000-emulator).
-
-```bash
-scripts/emu-smoke.sh ../djs1000-emulator
-```
-
-The test boots the ARM app directly under QEMU with the emulator's SP-16 hardware shim. It needs no
-stock firmware or boot menu. It exercises panel input, audio and standby, and saves the app log and
-screen capture in `build/emu-smoke/`. Rebuild an older toolchain image to pick up Xvfb.
-For the DJS-1000, set `EMU_UNIT=djs1000`.
-For the separate USB boot and pad audio check, run `python3 scripts/usb-smoke.py --help`.
-
-### Desktop settings
-
-Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, environment variables with the `FREESP16_`
-prefix (for example `FREESP16_WINDOW_SCALE=1.6`) or `--key=value` on the command line (`freesp16 --help` lists them
-all):
-
-| Setting | Values |
+| Path | What |
 |---|---|
-| `display` | `x11`, `wayland` (the default when `WAYLAND_DISPLAY` is set), `none` |
-| `window_scale` | `1` (800 × 480) or `1.6` (1280 × 768); by default the largest that fits the screen |
-| `render` | `soft` (default) or `gles2` (OpenGL ES 2 through EGL) |
-| `audio_device` | a device id from `--list_audio`, `jack`, or `file:<path.wav>` to record the output in real time |
-| `screenshot` | write the last frame (PPM) when the app quits |
+| `src/model/TrackerSong.h`, `src/domain/TrackerSong.*` | the song model: patterns, cells, order list, kit; its edits |
+| `src/engine/seq/TrackerPlayer.h`, `src/engine/seq/SongBuilder.cpp` | song playback in the audio engine |
+| `src/gui/screens/tracker/` | TRACKER, JAM, ARRANGER, INSTRUMENT, PHRASE screens |
+| `src/gui/popups/PoolPanel.cpp` | the POOL panel |
+| `src/app/views/track/Tracker.cpp` | the screens' data and commands |
+| `docs/manual/`, `docs/index.md` | the user manual (published with GitHub Pages) |
+| `docs/tracker/` | design notes and the development log |
+| `tests/snapshot/test_manual.cpp` | renders the manual's screenshots |
 
-On the desktop, **Ctrl + mouse wheel** plays the touch strip (releasing Ctrl lifts the finger), **F11** is the strip's
-MODE and **F12** its HOLD.
+## Branches
 
-## Source layout
-
-| Folder | What's in it |
-|---|---|
-| `src/model`, `src/params`, `src/edit` | the data model, the parameter catalogue, commands and undo |
-| `src/dsp`, `src/fx`, `src/engine` | DSP kernels, the effects and the real-time audio engine (voices, mixer, sequencer) |
-| `src/midi`, `src/sync`, `src/audio` | MIDI ports, PRO DJ LINK, USB audio interfaces |
-| `src/domain`, `src/services` | the instrument's operations; sample library, projects, stock import / export, rendering |
-| `src/surface`, `src/gui` | the panel's controls; screens, popups, widgets and the renderers |
-| `src/plugin` | the CLAP host |
-| `src/core` | the instrument's dimensions, index types and scopes, the file-name rule, the capture ring |
-| `src/app` | the composition root |
-| `src/app/units/sp16`, `src/app/units/djs1000` | what each unit does differently: the inputs it opens, its codecs' ports, the DJS-1000's DJ section (`src/app/units/Unit.h`) |
-| `tests/` | unit, snapshot, golden audio and benchmark tests |
-| `sdk/sp16-clap` | the plug-in SDK (MIT) |
-| `cmake/`, `scripts/`, `tools/`, `packaging/` | build, packaging and checks |
-
-The hardware interfaces, the SP-16 and DJS-1000 boards and the platforms (`sp16`, `linux`, `headless`), the OS
-boundary, the real-time primitives and the cross toolchain are [deck](https://github.com/freesp16/deck), a CMake
-package of its own (`cmake/Deck.cmake`). The build takes a deck checkout next to this one (`../deck`) or
-`-DFETCHCONTENT_SOURCE_DIR_DECK`, and fetches it otherwise; freesp16's code names it `base::`, `hal::`, `sp16::`,
-`djs1000::` (`src/core/DeckNames.h`).
-
-`src/` is the include root. Modules register themselves, so new screens, effects and controllers don't require
-editing shared files; `tools/lint/check-deps.py` and `tools/lint/rt-lint.py` enforce the dependency rules between modules and the
-real-time rules of the audio thread.
-
-## Contributing
-
-Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), open an
-[issue](https://github.com/freesp16/freesp16/issues) or talk to us on [Discord](https://discord.gg/DedpwtE6EK).
+- `tracker-first` — the tracker as the whole app (active, documented here).
+- `tracker` — an earlier, frozen experiment: a tracker screen inside freesp16's step sequencer.
+- `main` — freesp16 upstream as forked (v0.5.0).
 
 ## License
 
-freesp16 is dual-licensed: AGPL-3.0-only ([LICENSE](LICENSE)), free of charge, or a paid commercial licence for
-products that cannot follow the AGPL. Making and selling music with it needs no commercial licence. See
-[LICENSING.md](LICENSING.md) for what each covers and how to buy one. The plug-in SDK
-([`sdk/sp16-clap`](sdk/sp16-clap)) is MIT. Fonts and other components are listed with their licences in
-[THIRD_PARTY.md](THIRD_PARTY.md).
+This fork is distributed under the **GNU Affero General Public License, version 3 only** ([LICENSE](LICENSE)), like
+freesp16. If you distribute it or a modified version, you must offer its complete source under the same licence.
+freesp16's authors also offer a commercial licence for their own code ([LICENSING.md](LICENSING.md)); that offer
+is theirs and does not cover this fork's changes. The plug-in SDK ([`sdk/sp16-clap`](sdk/sp16-clap)) is MIT. Fonts
+and other components are listed with their licences in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-This is an independent community project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta.
-TORAIZ and SP-16 are their trademarks, used here only to say which hardware this runs on. No firmware, firmware data
-or factory content is included, and nothing is written to the instrument's firmware.
+Built on freesp16 by its authors and contributors; thanks to them and to the boot menu project.
+
+This is an independent project. It is not affiliated with or endorsed by Pioneer DJ or AlphaTheta, nor by the
+freesp16 project. TORAIZ and SP-16 are their trademarks, used here only to say which hardware this runs on. No
+firmware, firmware data or factory content is included, and nothing is written to the instrument's firmware.

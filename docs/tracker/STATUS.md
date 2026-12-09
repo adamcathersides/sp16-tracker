@@ -402,3 +402,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   COMMIT HASHES CHANGED (the ones quoted in these notes were remapped from filter-repo's commit-map); other clones
   must re-fetch and reset. Old hashes may stay viewable on GitHub by direct SHA until GitHub's GC (or support) purges
   them. Then: repo made public, GitHub Pages enabled from tracker-first /docs.
+- README rewritten for the fork (Developer, 2026-12-09): what it is, status / not-official-freesp16 note, features,
+  install via the boot menu (build it yourself; no releases), build, the fork's files, branches, licence (AGPL only;
+  freesp16's commercial licence does not cover the fork's changes), trademark / non-affiliation note; links the
+  manual on GitHub Pages.
