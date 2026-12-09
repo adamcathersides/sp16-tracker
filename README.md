@@ -74,7 +74,8 @@ scripts/manual-shots.sh             # re-render the manual's screenshots after U
 
 Every merge to `main` is released. Work happens on short-lived branches; when one is merged,
 [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the whole CI on `main` (lint, GCC / Clang /
-headless builds and tests, the armel build with its tests under qemu) and, alongside it, the two release builds: the
+headless builds and tests, the armel build with its tests under qemu) — skipped when CI already passed on that exact
+commit, as it has for a branch fast-forwarded into `main` after its own CI went green — and, alongside it, the two release builds: the
 SP-16 binary in the toolchain container and the Linux desktop app (`linux-release`, smoke-tested). When all of them
 pass it publishes a release tagged `v<version>` with `sp16-tracker`, a tarball of it with the licences and install
 notes, the desktop tarball, and SHA-256 sums. If anything fails, nothing is published. Nothing is committed back

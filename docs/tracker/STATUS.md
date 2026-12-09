@@ -461,3 +461,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   live-loop line (63 characters + a 3-digit pattern; GCC -O3 -Werror=format-truncation fails the build; CI builds
   only Debug so it never saw it) → 96. Desktop release built + smoke-booted locally (439.6 Hz, -18 dBFS); packaging
   of both builds tested (sums verify).
+- CI NOT TWICE (Developer, 2026-12-09: "if the CI step completely passes, why build everything again?"): release.yml's
+  check job asks the API for a successful ci.yml run on the same commit (head_sha); found → its ci job is skipped and
+  the release job accepts a skipped CI. Merging a green branch with --ff-only keeps the commit, so a release then
+  takes only the build time; merge commits / squashes / direct pushes still run CI first.
