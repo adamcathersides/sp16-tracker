@@ -74,7 +74,7 @@ scripts/manual-shots.sh             # re-render the manual's screenshots after U
 Every merge to `main` is released. Work happens on short-lived branches; when one is merged,
 [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the whole CI on `main` (lint, GCC / Clang /
 headless builds and tests, the armel build with its tests under qemu), then builds the SP-16 binary in the toolchain
-container and publishes a release tagged `tracker-v<version>` with `sp16-tracker`, a tarball with the licences and
+container and publishes a release tagged `v<version>` with `sp16-tracker`, a tarball with the licences and
 install notes, and SHA-256 sums. If CI fails, nothing is published. Nothing is committed back to `main`.
 
 Versions ([`scripts/tracker-next-version.sh`](scripts/tracker-next-version.sh)): `SP16_TRACKER_VERSION` in

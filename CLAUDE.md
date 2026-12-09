@@ -52,7 +52,7 @@ Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branche
   release.yml: version from `scripts/tracker-next-version.sh` (SP16_TRACKER_VERSION in CMakeLists.txt = the series'
   first version; then patch +1 per release; raise it on a branch to start a new series), full CI (ci.yml via
   workflow_call; ci.yml itself runs on other branches' pushes and PRs), unit build with the version sed'ed in,
-  `scripts/tracker-release-package.sh <version> <previous-tag>`, `gh release create tracker-v<version> --target`
+  `scripts/tracker-release-package.sh <version> <previous-tag>`, `gh release create v<version> --target`
   (no bot commits). Notes = CHANGELOG-TRACKER.md's `## [x.y.z]` section if any, else the commits since the last tag.
   So merging to main PUBLISHES a release: only merge tested work, and only with Developer's go-ahead.
   The app shows as `sp16-tracker` in the boot menu (app id io.github.adamcathersides.sp16tracker).

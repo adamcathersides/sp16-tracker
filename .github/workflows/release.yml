@@ -3,7 +3,7 @@
 # whole CI (ci.yml) on the commit; then builds the unit binary in the toolchain container (deck's toolchains/sp16/
 # Dockerfile, cached between runs) against the deck commit cmake/Deck.cmake pins, with that version compiled in,
 # packages it (scripts/tracker-release-package.sh) and publishes the GitHub release, tagging the commit
-# tracker-v<version>. Nothing is committed back to main. A failed check or CI publishes nothing.
+# v<version>. Nothing is committed back to main. A failed check or CI publishes nothing.
 name: release
 
 on:
@@ -39,8 +39,8 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not on main"; exit 1; }
           version=$(scripts/tracker-next-version.sh)
           previous=$(scripts/tracker-next-version.sh --previous)
-          if git rev-parse -q --verify "refs/tags/tracker-v$version" >/dev/null; then
-            echo "::error::tracker-v$version exists already"; exit 1
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version exists already"; exit 1
           fi
           echo "Releasing $version (previous: ${previous:-none})"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -104,5 +104,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "tracker-v$VERSION" dist/* --target "$GITHUB_SHA" --title "SP-16 Tracker $VERSION" \
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "SP-16 Tracker $VERSION" \
             --notes-file deliverables/release-notes.md

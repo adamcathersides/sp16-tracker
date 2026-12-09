@@ -41,7 +41,7 @@ renamed: its name, without .bin, .elf, .app or .enc, names that folder and file.
 
 Projects are not compatible with freesp16 or the stock software. Keep backups.
 Manual: https://adamcathersides.github.io/sp16-tracker/
-Source: https://github.com/adamcathersides/sp16-tracker (the tracker-v$version tag)
+Source: https://github.com/adamcathersides/sp16-tracker (the v$version tag)
 Licence: AGPL-3.0-only (LICENSE). Third-party components: THIRD_PARTY.md.
 Not affiliated with or endorsed by Pioneer DJ, AlphaTheta or the freesp16 project.
 EOF
@@ -77,7 +77,7 @@ file over the old one; `sp16-tracker-data/` stays. See the [manual](https://adam
 | `sp16-tracker-{version}-armel.tar.gz` | the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt |
 | `sp16-tracker-{version}.sha256` | SHA-256 sums of the two files above |
 
-Built by GitHub Actions from `main` (tag `tracker-v{version}`) after the CI checks passed (deck's toolchains/sp16
+Built by GitHub Actions from `main` (tag `v{version}`) after the CI checks passed (deck's toolchains/sp16
 Dockerfile, `scripts/unit-build.sh`, glibc symbols checked ≤ 2.13).""")
 EOF
 ls -l dist
