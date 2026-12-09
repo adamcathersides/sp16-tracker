@@ -40,6 +40,7 @@ The app is started by the community **[boot menu](https://github.com/freesp16/bo
 see freesp16's [installation guide](https://freesp16.github.io/install/hardware/) for the details and
 troubleshooting. Download `sp16-tracker` from the
 [latest release](https://github.com/adamcathersides/sp16-tracker/releases/latest), or build it yourself (below).
+The same release has the Linux desktop app (`sp16-tracker-<version>-linux-x86_64.tar.gz`, built on Ubuntu 24.04).
 
 1. Format a USB stick as **FAT32**.
 2. Put the boot menu's `autoexec.bin` ([latest release](https://github.com/freesp16/bootmenu/releases/latest)) and
@@ -73,9 +74,11 @@ scripts/manual-shots.sh             # re-render the manual's screenshots after U
 
 Every merge to `main` is released. Work happens on short-lived branches; when one is merged,
 [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the whole CI on `main` (lint, GCC / Clang /
-headless builds and tests, the armel build with its tests under qemu), then builds the SP-16 binary in the toolchain
-container and publishes a release tagged `v<version>` with `sp16-tracker`, a tarball with the licences and
-install notes, and SHA-256 sums. If CI fails, nothing is published. Nothing is committed back to `main`.
+headless builds and tests, the armel build with its tests under qemu) and, alongside it, the two release builds: the
+SP-16 binary in the toolchain container and the Linux desktop app (`linux-release`, smoke-tested). When all of them
+pass it publishes a release tagged `v<version>` with `sp16-tracker`, a tarball of it with the licences and install
+notes, the desktop tarball, and SHA-256 sums. If anything fails, nothing is published. Nothing is committed back
+to `main`.
 
 Versions ([`scripts/tracker-next-version.sh`](scripts/tracker-next-version.sh)): `SP16_TRACKER_VERSION` in
 `CMakeLists.txt` names the series and its first release (`0.1.0`); each release after it bumps the patch (`0.1.1`,

@@ -51,7 +51,10 @@ Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branche
 - Releases (Developer, 2026-12-09: "the release handled by the pipeline"): EVERY push / merge to main is released by
   release.yml: version from `scripts/tracker-next-version.sh` (SP16_TRACKER_VERSION in CMakeLists.txt = the series'
   first version; then patch +1 per release; raise it on a branch to start a new series), full CI (ci.yml via
-  workflow_call; ci.yml itself runs on other branches' pushes and PRs), unit build with the version sed'ed in,
+  workflow_call; ci.yml itself runs on other branches' pushes and PRs) IN PARALLEL with the two release builds
+  (job unit: unit-armel in the toolchain container; job desktop: linux-release -DAPP_BUILD_TESTS=OFF + smoke boot;
+  both with the version sed'ed in, passed on as artifacts — CI's own builds are debug / ASan / test builds, not
+  shippable), then the release job packages both (desktop = sp16-tracker-<v>-linux-x86_64.tar.gz),
   `scripts/tracker-release-package.sh <version> <previous-tag>`, `gh release create v<version> --target`
   (no bot commits). Notes = CHANGELOG-TRACKER.md's `## [x.y.z]` section if any, else the commits since the last tag.
   So merging to main PUBLISHES a release: only merge tested work, and only with Developer's go-ahead.

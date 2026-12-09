@@ -1,9 +1,11 @@
 # SP-16 Tracker release, on every push (merge) to main: works out the version (scripts/tracker-next-version.sh:
 # SP16_TRACKER_VERSION in CMakeLists.txt names the series, each release after the first bumps the patch); runs the
-# whole CI (ci.yml) on the commit; then builds the unit binary in the toolchain container (deck's toolchains/sp16/
-# Dockerfile, cached between runs) against the deck commit cmake/Deck.cmake pins, with that version compiled in,
-# packages it (scripts/tracker-release-package.sh) and publishes the GitHub release, tagging the commit
-# v<version>. Nothing is committed back to main. A failed check or CI publishes nothing.
+# whole CI (ci.yml) on the commit and, at the same time, the two release builds with that version compiled in: the
+# SP-16 binary in the toolchain container (deck's toolchains/sp16/Dockerfile, cached between runs, against the deck
+# commit cmake/Deck.cmake pins) and the Linux desktop app (linux-release). CI's own builds are debug / sanitizer /
+# test builds, so they are not what ships. When CI and both builds pass, it packages them
+# (scripts/tracker-release-package.sh) and publishes the GitHub release, tagging the commit v<version>. Nothing is
+# committed back to main. A failed check, CI or build publishes nothing.
 name: release
 
 on:
@@ -51,20 +53,15 @@ jobs:
     needs: check
     uses: ./.github/workflows/ci.yml
 
-  release:
-    name: Build and publish
-    needs: [check, ci]
+  unit:
+    name: SP-16 build
+    needs: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
-    permissions:
-      contents: write
+    timeout-minutes: 120
     env:
       VERSION: ${{ needs.check.outputs.version }}
-      PREVIOUS: ${{ needs.check.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # the release notes list the commits since the previous tag
       - name: Version into the build
         run: |
           sed -i "s/^set(SP16_TRACKER_VERSION [0-9.]*)/set(SP16_TRACKER_VERSION $VERSION)/" CMakeLists.txt
@@ -87,11 +84,69 @@ jobs:
           cache-from: type=gha,scope=sp16-toolchain
           cache-to: type=gha,mode=max,scope=sp16-toolchain
       - name: Build (unit-armel, glibc check)
-        run: scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
+        run: |
+          scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
+          grep -aq "$VERSION" deliverables/unit-armel/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-unit-armel
+          path: deliverables/unit-armel/freesp16
+          retention-days: 7
+
+  desktop:
+    name: Linux desktop build
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version into the build
+        run: |
+          sed -i "s/^set(SP16_TRACKER_VERSION [0-9.]*)/set(SP16_TRACKER_VERSION $VERSION)/" CMakeLists.txt
+          grep -q "^set(SP16_TRACKER_VERSION $VERSION)" CMakeLists.txt
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev
+      - name: Build (linux-release, no tests)
+        run: |
+          cmake --preset linux-release -DAPP_BUILD_TESTS=OFF
+          cmake --build --preset linux-release
+          grep -aq "$VERSION" deliverables/linux-release/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
+      - name: Boot smoke (2 s, tone into a WAV file)
+        run: scripts/smoke-boot.sh deliverables/linux-release/freesp16 --display=none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-linux-release
+          path: deliverables/linux-release/freesp16
+          retention-days: 7
+
+  release:
+    name: Package and publish
+    needs: [check, ci, unit, desktop]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      PREVIOUS: ${{ needs.check.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the release notes list the commits since the previous tag
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-unit-armel
+          path: deliverables/unit-armel
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-linux-release
+          path: deliverables/linux-release
       - name: Package
         run: |
-          grep -aq "$VERSION" deliverables/unit-armel/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
-          git checkout -- CMakeLists.txt
+          chmod +x deliverables/unit-armel/freesp16 deliverables/linux-release/freesp16
           scripts/tracker-release-package.sh "$VERSION" "$PREVIOUS"
       - name: Keep the files with the run
         uses: actions/upload-artifact@v4

@@ -40,7 +40,7 @@ constexpr RectF kArea {224, L::contentTop, 1040, L::contentH};
 constexpr RectF kList {224, L::contentTop, 520, L::contentH};
 constexpr float kHeadH = 28, kRowH = 26, kInfoX = 776;
 constexpr int kKnobs = core::kKnobs;
-constexpr std::size_t kTextChars = 64;
+constexpr std::size_t kTextChars = 96; // the JAM live-loop line alone is 63 characters
 constexpr int kMaxPattern = 255, kMaxRows = 256, kMaxLpb = 32;
 // domain::trk::OrderOp
 constexpr int kOpNew = 0, kOpClone = 1, kOpRepeat = 2, kOpDelete = 3, kOpUp = 4, kOpDown = 5;

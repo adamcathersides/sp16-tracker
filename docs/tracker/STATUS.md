@@ -452,3 +452,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   commit (nothing committed back). Notes: changelog section for the version, else commits since the previous tag
   (both tested locally with the 12-08 unit binary; sums verify). scripts/tracker-release.sh removed; ci.yml no longer
   runs on main pushes (release.yml calls it). First real run = the first merge after this: it releases 0.1.0.
+- DESKTOP IN THE RELEASE (Developer, 2026-12-09: "publish the desktop app too", "use the CI build to publish"): CI's
+  builds are debug / ASan / headless-test builds (none is the shipped SP-16 or desktop binary), so instead the release
+  builds run in parallel with CI (release.yml jobs unit + desktop, artifacts → release job): wall time = the longest
+  of them, not CI + build. Desktop: linux-release, tests off, smoke boot, x86-64 tarball with INSTALL.txt (runs on
+  Ubuntu 24.04+ with ALSA / X11 / EGL). tracker-release-package.sh packages it when deliverables/linux-release is there.
+  Found by the first local linux-release build: ArrangerScreen's 64-byte text buffer is too small for the JAM
+  live-loop line (63 characters + a 3-digit pattern; GCC -O3 -Werror=format-truncation fails the build; CI builds
+  only Debug so it never saw it) → 96. Desktop release built + smoke-booted locally (439.6 Hz, -18 dBFS); packaging
+  of both builds tested (sums verify).
