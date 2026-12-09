@@ -7,7 +7,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [main] # main's pushes get CI inside release.yml (it runs this file before releasing)
   pull_request:
   workflow_dispatch:
   workflow_call: # the release workflow runs these checks before it builds (release.yml)

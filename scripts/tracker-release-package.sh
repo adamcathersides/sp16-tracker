@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Packages an SP-16 Tracker unit build for a GitHub release (.github/workflows/release.yml runs it on a
-# tracker-v<version> tag, after scripts/unit-build.sh):
+# push to main, after scripts/unit-build.sh):
 #
 #   dist/sp16-tracker                          the stripped device binary (deliverables/unit-armel/freesp16, renamed)
 #   dist/sp16-tracker-<version>-armel.tar.gz   the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt
 #   dist/sp16-tracker-<version>.sha256         SHA-256 sums of the two files above
-#   deliverables/release-notes.md              the CHANGELOG-TRACKER.md section of <version>, then the files table
+#   deliverables/release-notes.md              the notes (below), then install notes and the files table
 #
-# The version must be SP16_TRACKER_VERSION in CMakeLists.txt and have a dated section in CHANGELOG-TRACKER.md.
+# The notes: CHANGELOG-TRACKER.md's `## [<version>]` section when it has one, else the commits since <previous-tag>
+# (every commit when there is none).
 #
-#   scripts/tracker-release-package.sh <version>
+#   scripts/tracker-release-package.sh <version> [<previous-tag>]
 set -euo pipefail
 version=${1:?usage: scripts/tracker-release-package.sh <version>}
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-project=$(sed -n 's/^set(SP16_TRACKER_VERSION \([0-9][0-9.]*\)).*/\1/p' CMakeLists.txt)
-[ "$project" = "$version" ] || { echo "CMakeLists.txt's SP16_TRACKER_VERSION is $project, not $version" >&2; exit 1; }
+previous=${2:-}
 binary=deliverables/unit-armel/freesp16
 [ -f "$binary" ] || { echo "$binary is missing: run scripts/unit-build.sh first" >&2; exit 1; }
 file "$binary" | grep -q "ELF 32-bit LSB executable, ARM" || { echo "$binary is not an ARM executable" >&2; exit 1; }
@@ -49,17 +49,20 @@ chmod 644 "$stage/$pkg/INSTALL.txt"
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$pkg.tar.gz" "$pkg"
 (cd dist && sha256sum "$name" "$pkg.tar.gz" > "$name-$version.sha256")
 
-python3 - "$version" > deliverables/release-notes.md <<'EOF'
+if [ -n "$previous" ]; then range="$previous..HEAD"; else range=HEAD; fi
+git log --no-merges --format='- %s (%h)' "$range" > "$stage/commits.md"
+
+python3 - "$version" "$stage/commits.md" "$previous" > deliverables/release-notes.md <<'EOF'
 import re, sys
-version = sys.argv[1]
+version, commits, previous = sys.argv[1], open(sys.argv[2], encoding="utf-8").read().strip(), sys.argv[3]
 text = open("CHANGELOG-TRACKER.md", encoding="utf-8").read()
 sections = re.findall(r"^## \[([^\]]+)\]([^\n]*)\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
 found = {v: (date, body) for v, date, body in sections}
-if version not in found or not found[version][1].strip():
-    sys.exit(f"CHANGELOG-TRACKER.md has no section for {version}")
-if "unreleased" in found[version][0].lower():
-    sys.exit(f"CHANGELOG-TRACKER.md's {version} section is still Unreleased (scripts/tracker-release.sh dates it)")
-body = re.sub(r"^### ", "## ", found[version][1].strip(), flags=re.M)
+if version in found and found[version][1].strip():
+    body = re.sub(r"^### ", "## ", found[version][1].strip(), flags=re.M)
+else:
+    since = f" since {previous}" if previous else ""
+    body = f"## Changes{since}\n{commits or '- (no code changes)'}"
 print(f"""{body}
 
 ## Install
@@ -74,7 +77,7 @@ file over the old one; `sp16-tracker-data/` stays. See the [manual](https://adam
 | `sp16-tracker-{version}-armel.tar.gz` | the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt |
 | `sp16-tracker-{version}.sha256` | SHA-256 sums of the two files above |
 
-Built by GitHub Actions from the `tracker-v{version}` tag after the CI checks passed (deck's toolchains/sp16
+Built by GitHub Actions from `main` (tag `tracker-v{version}`) after the CI checks passed (deck's toolchains/sp16
 Dockerfile, `scripts/unit-build.sh`, glibc symbols checked ≤ 2.13).""")
 EOF
 ls -l dist

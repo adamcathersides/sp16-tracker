@@ -71,18 +71,17 @@ scripts/manual-shots.sh             # re-render the manual's screenshots after U
 
 ### Releases
 
-Versions are `SP16_TRACKER_VERSION` in `CMakeLists.txt`; each has a section in
-[CHANGELOG-TRACKER.md](CHANGELOG-TRACKER.md) (`## [x.y.z] - Unreleased` while it is being written). To release, on an
-up-to-date `main`:
+Every merge to `main` is released. Work happens on short-lived branches; when one is merged,
+[`.github/workflows/release.yml`](.github/workflows/release.yml) runs the whole CI on `main` (lint, GCC / Clang /
+headless builds and tests, the armel build with its tests under qemu), then builds the SP-16 binary in the toolchain
+container and publishes a release tagged `tracker-v<version>` with `sp16-tracker`, a tarball with the licences and
+install notes, and SHA-256 sums. If CI fails, nothing is published. Nothing is committed back to `main`.
 
-```bash
-scripts/tracker-release.sh 0.1.0    # sets the version, dates the changelog, commits, tags tracker-v0.1.0, pushes
-```
-
-The `tracker-v*` tag starts [`.github/workflows/release.yml`](.github/workflows/release.yml): it checks the tag
-against the version and the changelog, runs the whole CI (lint, GCC / Clang / headless builds and tests, the armel
-build with its tests under qemu), then builds the SP-16 binary in the toolchain container and publishes the release
-with `sp16-tracker`, a tarball with the licences and install notes, SHA-256 sums, and the changelog section as notes.
+Versions ([`scripts/tracker-next-version.sh`](scripts/tracker-next-version.sh)): `SP16_TRACKER_VERSION` in
+`CMakeLists.txt` names the series and its first release (`0.1.0`); each release after it bumps the patch (`0.1.1`,
+`0.1.2`, …). To start a new series, raise it (e.g. to `0.2.0`) in the branch you merge. Release notes are the
+version's section in [CHANGELOG-TRACKER.md](CHANGELOG-TRACKER.md) when there is one, else the list of commits since
+the previous release.
 
 The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
 needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop

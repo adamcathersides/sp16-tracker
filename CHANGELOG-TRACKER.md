@@ -1,13 +1,11 @@
 # SP-16 Tracker changelog
 
-All notable changes to SP-16 Tracker, newest first. Releases are built from the `tracker-v<version>` tags and
-published on the [releases page](https://github.com/adamcathersides/sp16-tracker/releases); the version is
-`SP16_TRACKER_VERSION` in `CMakeLists.txt`. Changes of freesp16 itself, up to the version this fork is based on, are
-in [CHANGELOG.md](CHANGELOG.md).
+Hand-written notes for the bigger SP-16 Tracker versions, newest first. Every merge to `main` is released by the
+pipeline (.github/workflows/release.yml) on the [releases page](https://github.com/adamcathersides/sp16-tracker/releases);
+a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
+Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
-Write each release's notes under `## [<version>] - Unreleased`; `scripts/tracker-release.sh` puts the date in.
-
-## [0.1.0] - Unreleased
+## [0.1.0]
 
 The first release: the SP-16 as a tracker, built on freesp16 0.5.0. Experimental — many features are tested
 automatically but not yet played on the hardware. Projects are not compatible with freesp16 or the stock software.

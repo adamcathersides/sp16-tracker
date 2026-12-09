@@ -1,20 +1,22 @@
-# SP-16 Tracker release: on a tracker-v<version> tag (scripts/tracker-release.sh makes one), checks that the tag
-# matches SP16_TRACKER_VERSION in CMakeLists.txt, has a dated CHANGELOG-TRACKER.md section and points at a commit of
-# main; runs the whole CI (ci.yml) on it; then builds the unit binary in the toolchain container (deck's
-# toolchains/sp16/Dockerfile, cached between runs) against the deck commit cmake/Deck.cmake pins, packages it
-# (scripts/tracker-release-package.sh) and publishes the GitHub release with the changelog section as its notes.
-# freesp16's own v<version> tags do not start it.
+# SP-16 Tracker release, on every push (merge) to main: works out the version (scripts/tracker-next-version.sh:
+# SP16_TRACKER_VERSION in CMakeLists.txt names the series, each release after the first bumps the patch); runs the
+# whole CI (ci.yml) on the commit; then builds the unit binary in the toolchain container (deck's toolchains/sp16/
+# Dockerfile, cached between runs) against the deck commit cmake/Deck.cmake pins, with that version compiled in,
+# packages it (scripts/tracker-release-package.sh) and publishes the GitHub release, tagging the commit
+# tracker-v<version>. Nothing is committed back to main. A failed check or CI publishes nothing.
 name: release
 
 on:
   push:
-    tags: ["tracker-v*"]
+    branches: [main]
+  workflow_dispatch: # release main's tip again by hand (e.g. after a failed run)
 
 permissions:
   contents: read
 
+# One release at a time, in order: a run waits for the one before it, so it sees that run's tag.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-main
   cancel-in-progress: false
 
 env:
@@ -22,22 +24,27 @@ env:
 
 jobs:
   check:
-    name: Tag, version, changelog
+    name: Version
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
+      previous: ${{ steps.v.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: v
-        name: Tag, version and changelog agree; the tag is on main
+        name: Next version (scripts/tracker-next-version.sh)
         run: |
-          version=$(sed -n 's/^set(SP16_TRACKER_VERSION \([0-9][0-9.]*\)).*/\1/p' CMakeLists.txt)
-          [ "$GITHUB_REF_NAME" = "tracker-v$version" ] || { echo "::error::tag $GITHUB_REF_NAME does not match SP16_TRACKER_VERSION $version"; exit 1; }
-          grep -q "^## \[$version\] - [0-9]" CHANGELOG-TRACKER.md || { echo "::error::CHANGELOG-TRACKER.md has no dated [$version] section"; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not on main"; exit 1; }
+          version=$(scripts/tracker-next-version.sh)
+          previous=$(scripts/tracker-next-version.sh --previous)
+          if git rev-parse -q --verify "refs/tags/tracker-v$version" >/dev/null; then
+            echo "::error::tracker-v$version exists already"; exit 1
+          fi
+          echo "Releasing $version (previous: ${previous:-none})"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI
@@ -53,8 +60,15 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      PREVIOUS: ${{ needs.check.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the release notes list the commits since the previous tag
+      - name: Version into the build
+        run: |
+          sed -i "s/^set(SP16_TRACKER_VERSION [0-9.]*)/set(SP16_TRACKER_VERSION $VERSION)/" CMakeLists.txt
+          grep -q "^set(SP16_TRACKER_VERSION $VERSION)" CMakeLists.txt
       - name: deck at the pinned commit
         run: |
           ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
@@ -75,7 +89,10 @@ jobs:
       - name: Build (unit-armel, glibc check)
         run: scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
       - name: Package
-        run: scripts/tracker-release-package.sh "$VERSION"
+        run: |
+          grep -aq "$VERSION" deliverables/unit-armel/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
+          git checkout -- CMakeLists.txt
+          scripts/tracker-release-package.sh "$VERSION" "$PREVIOUS"
       - name: Keep the files with the run
         uses: actions/upload-artifact@v4
         with:
@@ -87,5 +104,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --title "SP-16 Tracker $VERSION" \
-            --notes-file deliverables/release-notes.md --verify-tag
+          gh release create "tracker-v$VERSION" dist/* --target "$GITHUB_SHA" --title "SP-16 Tracker $VERSION" \
+            --notes-file deliverables/release-notes.md

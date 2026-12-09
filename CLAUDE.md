@@ -48,10 +48,13 @@ Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branche
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
 - CI (GitHub Actions, ci.yml) runs on pushes to main and on pull requests, incl. a Clang -Werror build: Clang flags
   unused constants in .cpp files that GCC does not (no clang locally) — remove dead constants when code goes.
-- Releases: version = `SP16_TRACKER_VERSION` in CMakeLists.txt (freesp16's project() version stays upstream's);
-  notes under `## [x.y.z] - Unreleased` in CHANGELOG-TRACKER.md as features land; `scripts/tracker-release.sh x.y.z`
-  on main (asks before pushing; only with Developer's go-ahead) → tag tracker-vx.y.z → release.yml (check, full CI,
-  unit build, `scripts/tracker-release-package.sh`, GitHub release with `sp16-tracker` binary + tarball + sums).
+- Releases (Developer, 2026-12-09: "the release handled by the pipeline"): EVERY push / merge to main is released by
+  release.yml: version from `scripts/tracker-next-version.sh` (SP16_TRACKER_VERSION in CMakeLists.txt = the series'
+  first version; then patch +1 per release; raise it on a branch to start a new series), full CI (ci.yml via
+  workflow_call; ci.yml itself runs on other branches' pushes and PRs), unit build with the version sed'ed in,
+  `scripts/tracker-release-package.sh <version> <previous-tag>`, `gh release create tracker-v<version> --target`
+  (no bot commits). Notes = CHANGELOG-TRACKER.md's `## [x.y.z]` section if any, else the commits since the last tag.
+  So merging to main PUBLISHES a release: only merge tested work, and only with Developer's go-ahead.
   The app shows as `sp16-tracker` in the boot menu (app id io.github.adamcathersides.sp16tracker).
 
 ## Handoff discipline (Developer: "make sure it's always easy to hand off to a new chat")
@@ -76,6 +79,6 @@ manual is live on GitHub Pages (see Project). Keep the manual current when the U
 (re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
 Later (Developer): shell over the LINK port / desktop-tracker-on-unit investigation (STATUS, last entry).
 Waiting on Developer: the SP-16 has NO undo (keyboard-only on desktop) — add a panel undo / redo (which keys)?
-Waiting on Developer: an ARRANGER COPY / PASTE pair for whole patterns (offered 2026-12-09)? Cut release 0.1.0 (scripts/tracker-release.sh) once CI is green?
+Waiting on Developer: an ARRANGER COPY / PASTE pair for whole patterns (offered 2026-12-09)? 
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the a8307e29 build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

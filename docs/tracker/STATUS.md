@@ -445,3 +445,10 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   `tracker-first` fast-forwarded into main and deleted (local + origin); the frozen `tracker` branch deleted, kept
   as tag `archive/tracker` (ea074b5a). CI on pushes to main + pull requests; tracker-release.sh no longer touches
   tracker-first. New work: a branch per change from main, merged back after tests.
+- RELEASE ON EVERY MERGE (Developer, 2026-12-09: "I want the release to be handled by the pipeline too", chose "every
+  merge to main"): release.yml runs on pushes to main (+ workflow_dispatch), one at a time (concurrency, queued);
+  scripts/tracker-next-version.sh picks the version from the tags (tested with fake tags: 0.1.0 → 0.1.1 … 0.1.10 →
+  0.1.11; a raised series 0.2.0 starts at 0.2.0); the build gets it by sed in the runner; gh release create tags the
+  commit (nothing committed back). Notes: changelog section for the version, else commits since the previous tag
+  (both tested locally with the 12-08 unit binary; sums verify). scripts/tracker-release.sh removed; ci.yml no longer
+  runs on main pushes (release.yml calls it). First real run = the first merge after this: it releases 0.1.0.
