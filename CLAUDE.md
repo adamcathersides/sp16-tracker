@@ -51,7 +51,7 @@ Last updated: 2026-12-09, after the user manual commit (see STATUS, last entry).
 ## Do not
 - Recreate the GitHub repo / run `gh repo create`, re-clone deck or the repo, or rebuild the `sp16-toolchain:v2-gcc13` Docker image (it exists).
 - Delete `build/*` (rebuild ≈25 min).
-- Without Developer's explicit approval: make the repo public, push to `upstream`, open PRs, or post anywhere external. Commits use his personal email — switch to a noreply address before any public push.
+- Without Developer's explicit approval: make the repo public, push to `upstream`, open PRs, or post anywhere external. Commits from 2026-12-09 on use a GitHub noreply address (repo-local `git config user.email`); older commits still carry the personal email (rewriting history is the only way to remove it).
 - Use sudo except for installs Developer asked for.
 
 ## Next step
@@ -63,7 +63,7 @@ ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu but
 Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit).
 USER MANUAL done in d7ffbafe (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). Ask Developer:
 enable GitHub Pages (publishes publicly even from a private repo)? Keep the manual current when the UI changes
-(re-run scripts/manual-shots.sh). No Renoise / Dirtywave names in user docs. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
+(re-run scripts/manual-shots.sh). No Renoise / Dirtywave names in user docs. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
 Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
-Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask him to re-check on the 16a015dc build.
+Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the 16a015dc build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

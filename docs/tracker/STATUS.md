@@ -389,3 +389,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (ASan stack-buffer-overflow; reachable on the unit through long page chains) + regression test in
   test_status_strip. Pages NOT enabled: GitHub Pages on this private repo would publish the site publicly — needs
   Developer's go-ahead (and the repo-public question).
+- Personal-info clean-up (Developer, 2026-12-09): the user's name → "Developer" in every tracked file (notes, code
+  comments, test names); home-folder paths → `~/src/...`; this repo's commits now use the GitHub noreply address
+  (repo-local `git config user.email`; the global config is untouched). Older commits keep the personal email in
+  their metadata (only a history rewrite would remove it). The manual (docs/index.md, docs/manual/, screenshots)
+  was checked: no personal data, PNG metadata = timestamps only.
