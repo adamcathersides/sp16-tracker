@@ -63,6 +63,16 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
             drop(slices_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
             drop(instruments_[static_cast<std::size_t>(s)][static_cast<std::size_t>(t)]);
         }
+    // Fork (tracker / tracker-first): the song, the queued song and the phrases (were left held: a leak at shutdown).
+    engine_.sequencer().queueSong(nullptr);
+    engine_.sequencer().installSong(nullptr);
+    drop(songNext_);
+    drop(song_);
+    for (int i = 0; i < seq::kPhraseInstruments; ++i)
+    {
+        engine_.sequencer().installPhrase(i, nullptr);
+        drop(phrases_[static_cast<std::size_t>(i)]);
+    }
     for (int i = 0; i < Engine::kPoolInstruments; ++i) // fork, tracker-first M3
     {
         engine_.setPoolPlugin(i, nullptr);

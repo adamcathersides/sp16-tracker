@@ -422,3 +422,15 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   kFieldReverse (InstrumentScreen), kModeKey (TrackerScreen) removed. Packaging tested locally on the 19:31 unit
   binary (refuses undated changelog / wrong version; sums verify). Not yet run on GitHub: first real run = the first
   tracker-v tag (Developer's call when to cut 0.1.0).
+- CI FIXES + Developer's two bugs (2026-12-09). The first CI runs of the fork failed beyond Clang: (1) gui suite
+  (never in the local routine): a Shell had no screen at all — Navigator's root "home" was deleted in P4b — so tests
+  that open a popup without a screen got no input; the Shell now starts on TRACKER when "home" is missing. (2)
+  LeakSanitizer (CI runs it, the local routine had detect_leaks=0): EngineBridge's destructor never freed the fork's
+  song_, songNext_ and phrases_ (leak at shutdown only). Full local `ctest -j2` (1900, leaks on) passes.
+  Bugs: a bypassed module's card (FX1 / FX2 / LFO / …, TrackMenuScreen) now opens its page (the stock unit refuses);
+  the context bar's track box in tracker mode = the cursor's track: number, own name or "TRACK nn", track colour,
+  MUTED badge — no SMPL / stretch / loop / "No sample"; a tap opens its CHANNEL menu; TRACKER headers get a strip in
+  each track's colour, the cursor's track's name in its colour. New snapshot test (track box). Manual updated
+  (panel, tracker, mixer, limitations; issues link), screenshots re-rendered.
+  Asked by Developer: copy / paste / duplicate patterns — CLONE (ARRANGER) and BLOCK copy / paste across patterns
+  exist; offered an ARRANGER COPY / PASTE pair (pattern incl. length) — waiting on the answer.

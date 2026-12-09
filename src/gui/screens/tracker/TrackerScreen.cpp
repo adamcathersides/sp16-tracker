@@ -250,7 +250,7 @@ public:
             last = t + 1;
         }
 
-        // Header: track number, kind; muted dim; the cursor's track in the accent.
+        // Header: track number and name; muted dim; each track's colour (see below).
         const float headY = kArea.y + kHeadH / 2;
         for (int t = first; t < last; ++t)
         {
@@ -269,8 +269,16 @@ public:
             else
                 std::snprintf(head, sizeof head, "%02d %.*s", t + 1, static_cast<int>(std::min<std::size_t>(name.size(), static_cast<std::size_t>(nameChars))),
                               name.data());
-            const std::uint32_t c = t == track_ ? (tv.muted ? theme::withOpacity(p.accent, 0.5f) : p.accent) : tv.muted ? p.text3 : p.text2;
+            // Each track in its own colour (Developer, 2026-12-09; the context bar's track box shows the cursor's track
+            // in the same colour): a strip under every header, the cursor's track's name in that colour.
+            const std::uint32_t own = theme::trackColour(t + 1);
+            const std::uint32_t c = t == track_ ? (tv.muted ? theme::withOpacity(own, 0.5f) : own) : tv.muted ? p.text3 : p.text2;
             dl.text(cx, headY, Align::Left, TextStyleId::Caption, c, head);
+            const float stripW = widthOf(t) - 8;
+            const std::uint32_t strip = tv.muted ? theme::withOpacity(theme::trackColour(t + 1, true), 0.4f)
+                                        : t == track_ ? own
+                                                      : theme::trackColour(t + 1, true);
+            dl.fill({cx, kArea.y + kHeadH - 4, stripW, t == track_ ? 3.0f : 2.0f}, strip);
         }
         dl.fill({kArea.x + 4, kArea.y + kHeadH - 1, kArea.w - 8, 1}, p.border);
 

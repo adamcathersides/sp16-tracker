@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -97,6 +98,10 @@ Shell::Shell(ShellConfig cfg)
     stack_.reserve(4);
     closing_.reserve(4);
     state_.tracks[0].hasContent = false;
+    // Fork (P4b): freesp16's HOME screen is gone, so the navigator's root ("home") resolves to nothing; start on the
+    // TRACKER, which is home now (without this a shell had no screen until something opened one, and ignored input).
+    if (! nav_.hasCurrent() && nav_.resolve(kTrackerScreen) != nullptr)
+        nav_.open(kTrackerScreen);
     enterScreen(0);
 }
 
@@ -495,6 +500,16 @@ void Shell::updateFrameModels(double nowMs)
     cb.stretchBadge = tr.hasContent ? tr.stretchBadge : std::string_view{};
     cb.loopGlyph = tr.hasContent ? tr.loopGlyph : std::string_view{};
     cb.missing = tr.missing;
+    if (trackerMode()) // fork (Developer, 2026-12-09): a track is a mixer channel — the box names it, no sample badges
+    {
+        static std::array<char, 12> fallback {};
+        std::snprintf(fallback.data(), fallback.size(), "TRACK %02d", state_.selectedTrack);
+        cb.trackName = ! tr.ownName.empty() ? tr.ownName : std::string_view(fallback.data());
+        cb.typeBadge = tr.muted ? std::string_view("MUTED") : std::string_view {};
+        cb.stretchBadge = {};
+        cb.loopGlyph = {};
+        cb.missing = false;
+    }
     cb.bypass = state_.bypassMode;
     // Fork, P2 POOL: in tracker mode slot C is the INSTRUMENT chip (the app fills UiState::pool every frame).
     cb.pool = state_.pool >= 0;
@@ -841,6 +856,10 @@ void Shell::contextAction(ContextBar::Item item)
     }
     case ContextBar::TrackType:
         open(kTrackType);
+        break;
+    case ContextBar::TrackBox: // fork: the selected track's CHANNEL menu (name, FX1 / FX2, mixer)
+        if (trackerMode())
+            open("channel.menu");
         break;
     case ContextBar::Pool: // fork, P2: the POOL panel (gui/popups/PoolPanel.cpp)
         open("pool");

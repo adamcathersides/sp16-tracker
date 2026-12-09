@@ -3,7 +3,7 @@
 Committed on `tracker-first` (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-09, after main was fast-forwarded to tracker-first (see STATUS, last entry).
+Last updated: 2026-12-09, after the CI fixes, the track box and bypass-open changes (see STATUS, last entry).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -42,7 +42,9 @@ Last updated: 2026-12-09, after main was fast-forwarded to tracker-first (see ST
 - Builds: sanitizer builds `-j2` max (~3.8 GB RAM); build + test helper used tonight: write a script that builds the
   app + test targets then runs each suite to its own log; run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
 - Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
-- Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases.
+- Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases. Before pushing to main: the
+  FULL `ctest -j2` in build/linux-gcc (≈ 10 min; all 1900 tests incl. the gui suite, each case in its own process, LeakSanitizer ON —
+  CI does exactly this; running suites with detect_leaks=0 hid leaks and the gui suite was never run until 2026-12-09).
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
 - CI (GitHub Actions, ci.yml) runs on pushes to main and tracker-first, incl. a Clang -Werror build: Clang flags
   unused constants in .cpp files that GCC does not (no clang locally) — remove dead constants when code goes.
@@ -73,5 +75,6 @@ USER MANUAL done in aaae417e (docs/index.md, docs/manual/, screenshots via scrip
 manual is live on GitHub Pages (see Project). Keep the manual current when the UI changes
 (re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
 Later (Developer): shell over the LINK port / desktop-tracker-on-unit investigation (STATUS, last entry).
+Waiting on Developer: an ARRANGER COPY / PASTE pair for whole patterns (offered 2026-12-09)? Cut release 0.1.0 (scripts/tracker-release.sh) once CI is green?
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the a8307e29 build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

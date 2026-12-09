@@ -11,8 +11,9 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
 
 ## Reading the screen
 
-- **Column headers** — track number and name (`01 KICK`). The cursor's track is highlighted; a muted track reads
-  `MUTE`. Tap the header of the selected track to open its [CHANNEL menu](mixer.md#the-channel-menu).
+- **Column headers** — track number and name (`01 KICK`) over a strip in the **track's colour**. The cursor's track
+  is drawn in its colour, matching the track box at the top right; a muted track reads `MUTE` and is dimmed. Tap the
+  header of the selected track (or the track box) to open its [CHANNEL menu](mixer.md#the-channel-menu).
 - **Row numbers** on the left, decimal. The first row of each beat is brighter, and a line marks each bar.
 - **Cells** — `NOTE INS VOL` and, in the wider views, the command column. See [Concepts](concepts.md#cells).
 - **The cursor band** — the row being edited (or, while playing with FOLLOW on, the row being played). The cursor's

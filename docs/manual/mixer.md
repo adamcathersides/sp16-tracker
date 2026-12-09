@@ -23,7 +23,8 @@ master; knobs **VOLUME · PAN · SEND AMOUNT · HEADPHONES · SEND · MASTER**. 
 
 The CHANNEL menu is one track's page: its name, its **FX1** and **FX2** and its **MIXER** strip. Open it:
 
-- on the TRACKER, by tapping the **header of the selected track** (tap once to select a track, again to open), or
+- on the TRACKER, by tapping the **header of the selected track** (tap once to select a track, again to open) or
+  the **track box** at the top right, or
 - on the MIXER, with **SELECT push**, or a second tap on the channel's chip.
 
 **Renaming a track**: tap the pencil next to the name and type on the on-screen keyboard. The name shows in the

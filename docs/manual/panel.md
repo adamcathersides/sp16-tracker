@@ -21,7 +21,9 @@ From top to bottom:
    - **POS · PAT · ROW**: the song position, the pattern playing and the row. Tap to open the
      [ARRANGER](arranger.md).
    - **Right-hand slot**: on menu screens (JAM, ARRANGER, MIXER, XY FX, UTILITY) the **menu buttons**
-     `TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY`; on TRACKER and the instrument pages, the selected track.
+     `TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY`; on TRACKER and the instrument pages, the **track box**: the
+     cursor's track — its number, name (or `TRACK nn`) and colour, `MUTED` while muted. Tap it for the track's
+     [CHANNEL menu](mixer.md#the-channel-menu).
 3. **Body** — the screen itself. Many screens have a **rail** of buttons on the left.
 4. **Knob strip** — the bottom row names what the six knobs do on this screen, and their values.
 

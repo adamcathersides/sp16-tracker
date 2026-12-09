@@ -28,11 +28,12 @@ This firmware is young. Here is what to expect.
   VOLUME settings do not apply, and RENDER AUDIO leaves them out. A duplicated plug-in runs a second instance.
 - **PHRASE** pads play the instrument's sample, not its phrase.
 - **POOL:** no RENAME yet.
-- Leftovers from freesp16's step sequencer still show in places: the track box at the top right of the TRACKER
-  (`SMPL`, `OFF`), and EXPORT / IMPORT SCENE on the PROJECT page. They will be removed.
+- Leftovers from freesp16's step sequencer still show in places: EXPORT / IMPORT SCENE on the PROJECT page. They
+  will be removed.
 - No import or export of stock SP-16 projects (by design).
 
 ## Reporting problems
 
-Note what you did, what you expected and what happened; a photo of the screen helps. The project's issue tracker is
-the place for it once the repository is public.
+Open an [issue on GitHub](https://github.com/adamcathersides/sp16-tracker/issues) with what you did, what you
+expected and what happened; a photo of the screen helps. Please report problems with this firmware there, not to the
+freesp16 project.

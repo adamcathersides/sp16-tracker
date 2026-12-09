@@ -1005,3 +1005,35 @@ TEST_CASE("snapshot.arranger: the song's order list — positions and their patt
     CHECK(sentStartsWith(fx, "trk.pattern "));
     CHECK(fx.shell->current().id == "track.tracker");
 }
+
+TEST_CASE("snapshot.tracker: the track box names the cursor's track in its colour (no sample badges); a tap opens its "
+          "CHANNEL menu (Developer 2026-12-09)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    fx.shell->state().tracks[0].ownName = "KICKS";
+    REQUIRE(fx.shell->open("track.tracker"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "KICKS"));
+    CHECK_FALSE(has(t, "SMPL"));
+    CHECK_FALSE(has(t, "No sample"));
+    turnTrack(fx, 1); // track 2: no name of its own
+    t = texts(fx.settle());
+    CHECK(has(t, "TRACK 02"));
+    fx.shell->state().tracks[1].muted = true;
+    CHECK(has(texts(fx.settle()), "MUTED"));
+    namespace L = gui::layout;
+    const auto lx = static_cast<std::int16_t>(std::lround((L::slotE.x + L::slotE.w / 2) / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround((L::slotE.y + L::slotE.h / 2) / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+    {
+        hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+        fx.shell->dispatch(e, fx.now);
+    }
+    fx.settle();
+    CHECK(fx.shell->current().id == "channel.menu");
+}

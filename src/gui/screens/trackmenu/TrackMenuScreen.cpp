@@ -14,8 +14,8 @@
 //     knob 1 steps it, a tap or push opens THRU SOURCE (gui/popups/SourcePopup.cpp: device, then channel).
 //   - While a step is held, cards whose strip holds a lock on that step get the mod corner badge (UID-658).
 //   - BYPASS mode (UI-221, UiState::bypassMode): bypassable cards show the dashed warn outline and a tap or push
-//     toggles their bypass (the PLUGIN card: plugin.bypass); with BYPASS off a bypassed card focuses but does not open
-//     (the manual, p.36).
+//     toggles their bypass (the PLUGIN card: plugin.bypass); with BYPASS off a bypassed card opens like any other (fork;
+//     the stock unit does not open it, the manual p.36).
 //   - Track name: the identity block's name row (the track's own name, else the sample's; with a name of
 //     its own, the sample's name follows in text-3) ends in a pencil. A tap on the row, or the rotary on it (after the
 //     MUTE MODE button) and a push, opens the TRACK NAME dialog (≤ 16 characters, empty = the sample's name again;
@@ -575,8 +575,8 @@ private:
                 host_->open(a.opens);
             return;
         }
-        if (bypassedCard(i))
-            return; // BYPASS OFF: a bypassed module's setting screen does not open (the manual's BYPASS button, p.36)
+        // Fork (Developer, 2026-12-09): a bypassed module opens too (the stock unit refuses, the manual p.36); its page
+        // and the card's dimmed look say it is bypassed.
         auto opens = i == kSeqItem      ? std::string_view("track.sequence")
                      : i == kMotionItem ? std::string_view("track.motion")
                                         : c.cards[static_cast<std::size_t>(i - kCard0)].opens;
