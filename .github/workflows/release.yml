@@ -1,6 +1,7 @@
 # SP-16 Tracker release, on every push (merge) to main: works out the version (scripts/tracker-next-version.sh:
 # SP16_TRACKER_VERSION in CMakeLists.txt names the series, each release after the first bumps the patch); runs the
-# whole CI (ci.yml) on the commit and, at the same time, the two release builds with that version compiled in: the
+# whole CI (ci.yml) on the commit unless ci.yml already passed on this exact commit (a branch fast-forwarded into
+# main after its CI went green: same commit, nothing new to test) and, at the same time, the two release builds with that version compiled in: the
 # SP-16 binary in the toolchain container (deck's toolchains/sp16/Dockerfile, cached between runs, against the deck
 # commit cmake/Deck.cmake pins) and the Linux desktop app (linux-release). CI's own builds are debug / sanitizer /
 # test builds, so they are not what ships. When CI and both builds pass, it packages them
@@ -28,9 +29,13 @@ jobs:
   check:
     name: Version
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # to look up ci.yml's runs on this commit
     outputs:
       version: ${{ steps.v.outputs.version }}
       previous: ${{ steps.v.outputs.previous }}
+      tested: ${{ steps.t.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,10 +52,25 @@ jobs:
           echo "Releasing $version (previous: ${previous:-none})"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
+      - id: t
+        name: Has ci.yml passed on this commit already?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            -q .total_count || echo 0)
+          if [ "${passed:-0}" -gt 0 ]; then
+            echo "ci.yml passed on $GITHUB_SHA already: CI is skipped, only the release builds run"
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No passed ci.yml run on $GITHUB_SHA: CI runs first"
+            echo "tested=false" >> "$GITHUB_OUTPUT"
+          fi
 
   ci:
     name: CI
     needs: check
+    if: needs.check.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
 
   unit:
@@ -126,6 +146,11 @@ jobs:
   release:
     name: Package and publish
     needs: [check, ci, unit, desktop]
+    # CI either passed here or was skipped because it had passed on this commit before; the builds must pass.
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.unit.result == 'success' &&
+      needs.desktop.result == 'success' &&
+      (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.check.outputs.tested == 'true'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -4,6 +4,7 @@
 #
 #   dist/sp16-tracker                          the stripped device binary (deliverables/unit-armel/freesp16, renamed)
 #   dist/sp16-tracker-<version>-armel.tar.gz   the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt
+#   dist/sp16-tracker-linux-x86_64             the Linux desktop app on its own (deliverables/linux-release/freesp16)
 #   dist/sp16-tracker-<version>-linux-x86_64.tar.gz
 #                                              the Linux desktop app (deliverables/linux-release/freesp16, when it
 #                                              is there) with LICENSE, THIRD_PARTY.md and INSTALL.txt
@@ -58,6 +59,7 @@ if [ -f "$desktop" ]; then
     file "$desktop" | grep -q "ELF 64-bit LSB .*x86-64" || { echo "$desktop is not an x86-64 executable" >&2; exit 1; }
     has_desktop=1
     mkdir "$stage/$dpkg"
+    install -m 755 "$desktop" "dist/$name-linux-x86_64"
     install -m 755 "$desktop" "$stage/$dpkg/$name"
     install -m 644 LICENSE THIRD_PARTY.md "$stage/$dpkg/"
     cat > "$stage/$dpkg/INSTALL.txt" <<EOF
@@ -77,7 +79,7 @@ EOF
     tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$dpkg.tar.gz" "$dpkg"
 fi
 
-(cd dist && sha256sum "$name" "$pkg.tar.gz" $([ $has_desktop = 1 ] && echo "$dpkg.tar.gz") > "$name-$version.sha256")
+(cd dist && sha256sum "$name" "$pkg.tar.gz" $([ $has_desktop = 1 ] && echo "$name-linux-x86_64 $dpkg.tar.gz") > "$name-$version.sha256")
 
 if [ -n "$previous" ]; then range="$previous..HEAD"; else range=HEAD; fi
 git log --no-merges --format='- %s (%h)' "$range" > "$stage/commits.md"
@@ -97,9 +99,11 @@ else:
 desktop_install = f"""
 
 **Linux desktop** (x86-64, built on Ubuntu 24.04; runs there and on newer systems with ALSA, X11 and EGL / GLES):
-unpack `sp16-tracker-{version}-linux-x86_64.tar.gz` and run `./sp16-tracker`. See the manual's
+download `sp16-tracker-linux-x86_64`, make it executable (`chmod +x sp16-tracker-linux-x86_64`) and run it, or
+unpack `sp16-tracker-{version}-linux-x86_64.tar.gz` (with the licences and install notes). See the manual's
 [desktop chapter](https://adamcathersides.github.io/sp16-tracker/manual/desktop.html).""" if desktop else ""
 desktop_row = f"""
+| `sp16-tracker-linux-x86_64` | the Linux desktop app (x86-64) |
 | `sp16-tracker-{version}-linux-x86_64.tar.gz` | the Linux desktop app (x86-64) with LICENSE, THIRD_PARTY.md and INSTALL.txt |""" if desktop else ""
 desktop_built = ", the desktop app with the `linux-release` preset on Ubuntu 24.04" if desktop else ""
 print(f"""{body}
@@ -112,7 +116,7 @@ file over the old one; `sp16-tracker-data/` stays. See the [manual](https://adam
 ## Files
 | File | What it is |
 |---|---|
-| `sp16-tracker` | the SP-16 binary (armel, glibc 2.13) |
+| `sp16-tracker` | the SP-16 binary (armel, glibc 2.13): this one goes on the USB stick |
 | `sp16-tracker-{version}-armel.tar.gz` | the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt |{desktop_row}
 | `sp16-tracker-{version}.sha256` | SHA-256 sums of the files above |
 
