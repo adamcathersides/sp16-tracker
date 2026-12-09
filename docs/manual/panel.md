@@ -84,7 +84,7 @@ The lit BAR key is the page.
     PROJECT button (top left) ──> PROJECT (new, open, save, render audio)
 ```
 
-## With a USB keyboard
+## On the desktop
 
-A computer keyboard plugged into the unit adds keys the panel does not have: **Ctrl+C / Ctrl+V** copy and paste a
-block on the TRACKER, **Delete** clears, and **Ctrl+Z / Ctrl+Shift+Z** undo and redo (the panel has no undo key yet).
+The [desktop version](desktop.md) maps every panel control to the computer keyboard and adds copy, paste, undo and
+redo shortcuts. The SP-16 itself does not read a computer keyboard.

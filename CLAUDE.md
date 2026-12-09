@@ -75,6 +75,7 @@ USER MANUAL done in aaae417e (docs/index.md, docs/manual/, screenshots via scrip
 manual is live on GitHub Pages (see Project). Keep the manual current when the UI changes
 (re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
 Later (Developer): shell over the LINK port / desktop-tracker-on-unit investigation (STATUS, last entry).
+Waiting on Developer: the SP-16 has NO undo (keyboard-only on desktop) — add a panel undo / redo (which keys)?
 Waiting on Developer: an ARRANGER COPY / PASTE pair for whole patterns (offered 2026-12-09)? Cut release 0.1.0 (scripts/tracker-release.sh) once CI is green?
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the a8307e29 build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.

@@ -1,6 +1,6 @@
 ---
 title: Limitations
-nav_order: 12
+nav_order: 13
 ---
 
 # Limitations
@@ -18,7 +18,8 @@ This firmware is young. Here is what to expect.
 - **Commands:** only `Sxx`, OFF, CUT and volume so far. FX automation from the pattern and the usual tracker effects
   are planned.
 - **One voice per track:** a new note on a track cuts the last. More note columns per track are planned.
-- **Undo** has no panel key; it needs a USB keyboard (Ctrl+Z).
+- **No undo on the SP-16.** Undo and redo exist only as keyboard shortcuts in the [desktop version](desktop.md)
+  (Super + Z); the unit has no panel control for them yet.
 - **ARRANGER:** no loop-a-range of positions yet, no pattern names, no per-position track mutes.
 - **JAM:** queued patterns always switch at the pattern's end (no bar or beat quantise); holding two STEP keys does
   not loop a range; a live take cannot yet be written back into the order list. The pads don't write into the song

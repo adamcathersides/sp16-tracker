@@ -86,8 +86,9 @@ with `sp16-tracker`, a tarball with the licences and install notes, SHA-256 sums
 
 The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
 needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop
-(`deliverables/linux-gcc/freesp16`) for development; see freesp16's
-[Linux guide](https://freesp16.github.io/install/linux/) for its key map and settings.
+(`cmake --preset linux-release && cmake --build --preset linux-release`, then `deliverables/linux-release/freesp16`);
+the manual's [desktop chapter](https://adamcathersides.github.io/sp16-tracker/manual/desktop.html) has its keys,
+mouse and settings.
 
 ## Where things are
 

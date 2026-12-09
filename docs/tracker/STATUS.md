@@ -434,3 +434,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (panel, tracker, mixer, limitations; issues link), screenshots re-rendered.
   Asked by Developer: copy / paste / duplicate patterns — CLONE (ARRANGER) and BLOCK copy / paste across patterns
   exist; offered an ARRANGER COPY / PASTE pair (pattern incl. length) — waiting on the answer.
+- Manual: DESKTOP chapter (docs/manual/desktop.md: build with linux-release, folders ~/.config/freesp16 and
+  ~/.local/share/freesp16, the key map from deck's KeyMap.cpp — Super = the "Cmd" shortcuts on Linux, mouse,
+  settings). Corrected: the SP-16 platform reads no computer keyboard (only linux / pi5 do), so the "USB keyboard"
+  section and "undo needs a USB keyboard" were wrong. FOUND: the SP-16 has NO undo / redo at all (only ext.undo /
+  ext.redo from a keyboard; no panel chord, no on-screen control) — ask Developer about a panel undo.
