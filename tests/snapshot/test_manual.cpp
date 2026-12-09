@@ -1,0 +1,336 @@
+// The user manual's screenshots (docs/manual). Hidden from the normal run ([.manual]); `scripts/manual-shots.sh`
+// runs it and converts the frames to PNG. Each case opens a screen over demo data that looks like a real song and
+// writes <MANUAL_SHOTS or artifacts/manual>/<name>.ppm. Nothing is asserted beyond the screen opening.
+#include "snapshot/Screens.h"
+
+#include "deck/boards/sp16/Controls.h"
+#include "gui/core/Layout.h"
+#include "gui/core/Touch.h"
+#include "gui/screens/tracker/ArrangerView.h"
+#include "gui/screens/tracker/PhraseView.h"
+#include "gui/screens/tracker/TrackerView.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+
+namespace
+{
+using gui::screens::TrackerCellKind;
+using gui::screens::TrackerView;
+
+std::string shotPath(const char* name)
+{
+    const char* env = std::getenv("MANUAL_SHOTS");
+    const std::filesystem::path dir = env != nullptr ? std::filesystem::path(env)
+                                                     : std::filesystem::path(APP_ARTIFACT_DIR) / "manual";
+    std::filesystem::create_directories(dir);
+    return (dir / (std::string(name) + ".ppm")).string();
+}
+
+void shot(snapshot::ShellFixture& fx, const char* name)
+{
+    snapshot::writePpm(snapshot::render(fx.settle()), shotPath(name));
+}
+
+void name(TrackerView& v, int slot, const char* text, TrackerView::InstrumentKind kind = TrackerView::InstrumentKind::Sample)
+{
+    std::snprintf(v.instrumentNames[static_cast<std::size_t>(slot)].data(), TrackerView::kNameChars, "%s", text);
+    v.instrumentState[static_cast<std::size_t>(slot)] = 2;
+    v.instrumentKind[static_cast<std::size_t>(slot)] = kind;
+    v.instrumentCount = std::max(v.instrumentCount, slot + 1);
+}
+
+void put(TrackerView& v, int t, int r, int note, int vol, int ins, int slice = -1)
+{
+    auto& c = v.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(r)];
+    c.kind = TrackerCellKind::Full;
+    c.note = static_cast<std::int16_t>(note);
+    c.velocity = static_cast<std::uint8_t>(vol);
+    c.instrument = static_cast<std::int8_t>(ins);
+    c.slice = static_cast<std::int16_t>(slice);
+}
+
+void off(TrackerView& v, int t, int r)
+{
+    auto& c = v.cells[static_cast<std::size_t>(t)][static_cast<std::size_t>(r)];
+    c = {};
+    c.note = -2;
+}
+
+// A small drum-and-bass style song: 64 rows, 8 tracks in use, instruments 01–08 (07 a plug-in synth).
+TrackerView& song()
+{
+    static TrackerView v;
+    v = {};
+    v.songMode = true;
+    v.patternLength = 64;
+    v.songPattern = 0;
+    name(v, 0, "Kick 909");
+    name(v, 1, "Snare Tight");
+    name(v, 2, "Hat Closed");
+    name(v, 3, "Hat Open");
+    name(v, 4, "Amen Break");
+    name(v, 5, "Sub Bass");
+    name(v, 6, "Poly Synth", TrackerView::InstrumentKind::Plugin);
+    name(v, 7, "Vox Chop");
+    v.instrumentPlay[4].slices = 16;
+    v.instrumentPhrases[5] = 1;
+    for (int r = 0; r < 64; ++r)
+    {
+        if (r % 16 == 0 || r % 16 == 10)
+            put(v, 0, r, 60, 0x7F, r == 0 ? 0 : -1);
+        if (r % 16 == 8)
+            put(v, 1, r, 60, 0x70, r == 8 ? 1 : -1);
+        if (r % 2 == 0)
+            put(v, 2, r, 60, r % 4 == 0 ? 0x60 : 0x38, r == 0 ? 2 : -1);
+        if (r % 16 == 14)
+            put(v, 2, r, 60, 0x50, 3);
+    }
+    const int breakSlices[] = {0, 0, 2, 4, 1, 6, 2, 3};
+    for (int i = 0; i < 8; ++i)
+        put(v, 3, i * 8, 60, 0x68, i == 0 ? 4 : -1, breakSlices[i]);
+    const int bass[] = {36, 36, 39, 41, 43, 41, 39, 34};
+    for (int i = 0; i < 8; ++i)
+    {
+        put(v, 4, i * 8, bass[i], 0x70, i == 0 ? 5 : -1);
+        off(v, 4, i * 8 + 6);
+    }
+    put(v, 5, 0, 63, 0x50, 6);
+    put(v, 5, 16, 67, 0x50, -1);
+    put(v, 5, 32, 70, 0x50, -1);
+    put(v, 5, 48, 65, 0x50, -1);
+    off(v, 5, 62);
+    put(v, 6, 12, 72, 0x60, 7);
+    put(v, 6, 44, 72, 0x60, -1);
+    v.patternUsed = 0b1111;
+    return v;
+}
+
+void trackNames(snapshot::ShellFixture& fx)
+{
+    static const char* names[] = {"KICK", "SNARE", "HATS", "BREAK", "BASS", "SYNTH", "VOX"};
+    auto& st = fx.shell->state();
+    for (int t = 0; t < 7; ++t)
+    {
+        st.tracks[static_cast<std::size_t>(t)].ownName = names[t];
+        st.tracks[static_cast<std::size_t>(t)].name = names[t];
+        st.tracks[static_cast<std::size_t>(t)].hasContent = true;
+    }
+}
+
+void context(snapshot::ShellFixture& fx, int slot, const char* label, bool plugin = false)
+{
+    auto& st = fx.shell->state();
+    st.pool = slot;
+    st.poolName.set(label);
+    st.poolPlugin = plugin;
+    st.positionCaption = "POS \xC2\xB7 PAT \xC2\xB7 ROW";
+    st.position.set("00:00:08");
+    st.bpm.set("172.0");
+    fx.values.set("tracker.currentInstrument", 0, static_cast<float>(slot));
+}
+
+void press(snapshot::ShellFixture& fx, hal::Control c, int value = 0)
+{
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, c, static_cast<std::int16_t>(value)}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Release, c, 0}, fx.now);
+}
+void hold(snapshot::ShellFixture& fx, hal::Control c, bool down)
+{
+    fx.shell->dispatch({down ? hal::ControlEvent::Kind::Press : hal::ControlEvent::Kind::Release, c, 0}, fx.now);
+}
+void turn(snapshot::ShellFixture& fx, hal::Control c, int detents)
+{
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, c, static_cast<std::int16_t>(detents)}, fx.now);
+}
+} // namespace
+
+TEST_CASE("manual: TRACKER", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+    context(fx, 0, "Kick 909");
+    fx.values.set("tracker.view", 0, 0.0f);
+    REQUIRE(fx.shell->open("track.tracker"));
+    shot(fx, "tracker");
+
+    // Playing, FOLLOW on: the band is the playing row.
+    v.playStep = 9;
+    fx.shell->state().playing = true;
+    shot(fx, "tracker-playing");
+    v.playStep = 0;
+    fx.shell->state().playing = false;
+
+    // FULL view on the BREAK track: the Sxx column.
+    turn(fx, sp16::Control::Knob2, 3);
+    turn(fx, sp16::Control::Knob6, 1);
+    shot(fx, "tracker-full");
+    turn(fx, sp16::Control::Knob6, 3); // COMPACT
+    shot(fx, "tracker-compact");
+    turn(fx, sp16::Control::Knob6, 1); // RAIN
+    shot(fx, "tracker-rain");
+    turn(fx, sp16::Control::Knob6, -5); // back to AUTO
+    turn(fx, sp16::Control::Knob2, -3);
+
+    // EDIT on with a marked block.
+    press(fx, sp16::Control::Rec);
+    hold(fx, sp16::Control::Shift, true);
+    press(fx, sp16::Control::Bar1);
+    hold(fx, sp16::Control::Shift, false);
+    turn(fx, sp16::Control::Knob2, 2);
+    turn(fx, sp16::Control::Knob1, 7);
+    shot(fx, "tracker-edit-block");
+
+    // A muted track.
+    v.tracks[2].muted = true;
+    fx.shell->state().tracks[2].muted = true;
+    shot(fx, "tracker-mute");
+}
+
+TEST_CASE("manual: POOL", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+    context(fx, 4, "Amen Break");
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    REQUIRE(fx.shell->open("pool"));
+    shot(fx, "pool");
+}
+
+TEST_CASE("manual: JAM", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    v.kit[3] = 4;
+    v.kit[7] = 7;
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+    context(fx, 4, "Amen Break");
+    REQUIRE(fx.shell->open("track.jam"));
+    shot(fx, "jam-kit");
+    v.livePlaying = 0;
+    v.liveQueued = 2;
+    fx.shell->state().playing = true;
+    shot(fx, "jam-queue");
+    v.livePlaying = -1;
+    v.liveQueued = -2;
+    fx.shell->state().playing = false;
+    fx.shell->state().padMode = 4;
+    shot(fx, "jam-keys");
+    fx.shell->state().padMode = 3;
+    shot(fx, "jam-slices");
+}
+
+TEST_CASE("manual: ARRANGER", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.count = 6;
+    a.implicit = false;
+    const int pats[] = {0, 0, 1, 2, 1, 3};
+    for (int i = 0; i < 6; ++i)
+    {
+        a.pattern[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(pats[i]);
+        a.rows[static_cast<std::size_t>(i)] = pats[i] == 3 ? 32 : 64;
+        a.hasNotes[static_cast<std::size_t>(i)] = 1;
+    }
+    a.playingPos = 2;
+    a.playRow = 21;
+    a.editedPattern = 1;
+    fx.views["arranger"] = &a;
+    auto& v = song();
+    fx.views["tracker"] = &v;
+    context(fx, 0, "Kick 909");
+    REQUIRE(fx.shell->open("track.arranger"));
+    shot(fx, "arranger");
+}
+
+TEST_CASE("manual: INSTRUMENT MENU, CHANNEL menu, LOAD INSTRUMENT", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+    context(fx, 4, "Amen Break");
+    REQUIRE(fx.shell->open("instrument.menu"));
+    shot(fx, "instrument-menu");
+    context(fx, 6, "Poly Synth", true);
+    REQUIRE(fx.shell->open("instrument.menu"));
+    shot(fx, "instrument-menu-plugin");
+    fx.shell->state().selectedTrack = 5;
+    REQUIRE(fx.shell->open("channel.menu"));
+    shot(fx, "channel-menu");
+    context(fx, 8, "");
+    fx.shell->state().browseInstrument = 8;
+    REQUIRE(fx.shell->open("track.browseInstrument"));
+    shot(fx, "load-instrument");
+}
+
+TEST_CASE("manual: PHRASE", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::PhraseView p;
+    p = {};
+    p.note.fill(gui::screens::PhraseView::kNoNote);
+    p.velocity.fill(110);
+    p.instrument = 5;
+    p.phrase = 0;
+    p.phraseCount = 1;
+    p.playing = 0;
+    std::snprintf(p.name.data(), p.name.size(), "Sub Bass");
+    p.lines = 16;
+    p.lpb = 4;
+    const int arp[] = {60, -1, 72, -1, 67, -1, 72, 60, -1, 72, -1, 70, -1, 67, -1, -2};
+    for (int i = 0; i < 16; ++i)
+        p.note[static_cast<std::size_t>(i)] = arp[i] == -2 ? gui::screens::PhraseView::kNoteOff
+                                              : arp[i] < 0  ? gui::screens::PhraseView::kNoNote
+                                                            : static_cast<decltype(p.note)::value_type>(arp[i]);
+    fx.views["tracker.phrase"] = &p;
+    context(fx, 5, "Sub Bass");
+    REQUIRE(fx.shell->open("track.phrase"));
+    shot(fx, "phrase");
+}
+
+TEST_CASE("manual: other pages", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+    context(fx, 4, "Amen Break");
+    fx.shell->state().fxInstrument = 4;
+    const char* pages[][2] = {{"track.playback", "playback"},        {"track.playback.setSlice", "set-slice"},
+                              {"track.ampEnvelope", "amp-envelope"}, {"track.fx1", "fx1"},
+                              {"track.lfo", "lfo"},                  {"sampling.edit", "sampling"},
+                              {"sampling.live", "live-sampling"},   {"track.instrument", "instrument"}};
+    for (const auto& pg : pages)
+    {
+        // From the TRACKER through the INSTRUMENT MENU, as on the unit (the breadcrumb shows that way).
+        REQUIRE(fx.shell->open("track.tracker"));
+        fx.settle();
+        if (std::string_view(pg[0]) != "track.instrument")
+        {
+            REQUIRE(fx.shell->open("instrument.menu"));
+            fx.settle();
+        }
+        fx.shell->state().fxInstrument = 4;
+        if (fx.shell->open(pg[0]))
+            shot(fx, pg[1]);
+    }
+    fx.shell->state().fxInstrument = -1;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    const char* global[][2] = {{"mixer", "mixer"}, {"xyfx", "xyfx"}, {"project", "project"}, {"utility", "utility"}};
+    for (const auto& pg : global)
+        if (fx.shell->open(pg[0]))
+            shot(fx, pg[1]);
+}

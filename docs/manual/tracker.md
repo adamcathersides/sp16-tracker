@@ -1,0 +1,138 @@
+---
+title: TRACKER
+nav_order: 5
+---
+
+# TRACKER
+
+The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows down.
+
+![TRACKER](img/tracker.png)
+
+## Reading the screen
+
+- **Column headers** — track number and name (`01 KICK`). The cursor's track is highlighted; a muted track reads
+  `MUTE`. Tap the header of the selected track to open its [CHANNEL menu](mixer.md#the-channel-menu).
+- **Row numbers** on the left, decimal. The first row of each beat is brighter, and a line marks each bar.
+- **Cells** — `NOTE INS VOL` and, in the wider views, the command column. See [Concepts](concepts.md#cells).
+- **The cursor band** — the row being edited (or, while playing with FOLLOW on, the row being played). The cursor's
+  own track is always drawn in full, even in the narrow views.
+- **Footer** — left: the selected instrument (`INS 01 · SMP · Kick 909`; `PLUG` for a plug-in; an empty slot
+  says how to load one). Right: hints and the current `OCT` and `STEP`.
+
+## Knobs
+
+| Knob | Turn | SHIFT + turn |
+|---|---|---|
+| 1 **ROW** | Move the cursor one row | Move one beat (4 rows) |
+| 2 **TRK·INS** | Move the cursor to another track | Select the instrument (01–64) |
+| 3 **NOTE** | Change the cell's note by a semitone. Below the track's lowest note: **OFF**, then **CUT** | Right: **insert** an empty cell at the cursor (the notes below move down). Left: **delete** the cell (the notes below move up) |
+| 4 **VEL** | The cell's volume (4 per detent) | The cell's **slice** command `Sxx` (below 01 = none) |
+| 5 **OCT·STEP** | The pads' octave (0–8) | The **EDIT STEP** (0–16): how far the cursor jumps after a note |
+| 6 **VIEW·PAT** | The view density (below) | The pattern being edited (00–255) |
+
+NOTE, VEL, insert / delete and the slice only change the pattern with **EDIT on**.
+
+## Other controls
+
+| Control | Action |
+|---|---|
+| **SELECT** turn | Move the cursor one row |
+| **SHIFT + SELECT** turn | Move the cursor to another track |
+| **SELECT** push | Switch the knob focus between the NOTE and VOL fields |
+| **SHIFT + SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it |
+| **REC** | **EDIT** on / off (red border, `EDIT ON`, the REC lamp lit) |
+| **SHIFT + REC** | **FOLLOW** on / off |
+| **Pads** | Play the selected instrument; with EDIT on, also write the note at the cursor |
+| **MUTE** tap | Mute / unmute the cursor's track |
+| **MUTE** held + pad n | Mute / unmute track n (the pad does not sound) |
+| **STEP 1–16** | Select pool slot 1–16 of the page. The selected slot's STEP again opens it (empty: LOAD INSTRUMENT; loaded: INSTRUMENT MENU) |
+| **BAR 1–4** | Select the pool page |
+| **SHIFT + BAR 1** | Mark a block (again: unmark) |
+| **SHIFT + BAR 2 / 3 / 4** | Copy / cut / paste the block |
+| **SHIFT + STEP 13** | INSTRUMENT (the instrument list and phrases) |
+| **SHIFT + STEP 15 / 16** | Insert / delete a row on the cursor's track |
+| **HOME** | JAM |
+
+## Entering notes
+
+1. Select the instrument (STEP / BAR, SHIFT + knob 2, or the POOL panel).
+2. Put the cursor on the track and row (knobs 1 and 2, or SELECT).
+3. Press **REC** for EDIT.
+4. Hit a pad. Pad 1 = **C** of the octave on knob 5, pad 2 = C#, … pad 16 = D# an octave up. The note, the selected
+   instrument and the pad's velocity (as volume) are written; the cursor jumps **EDIT STEP** rows down. The note
+   sounds as long as you hold the pad.
+
+With EDIT STEP 0 the cursor stays put, so you can try notes on one cell. Use the NOTE knob to correct a pitch and the
+VEL knob to correct a volume.
+
+## Stopping notes: OFF and CUT
+
+A sample keeps playing until its end, its loop is released, or another note arrives on the track.
+
+- **OFF** releases the note: the instrument's envelope goes into its release. Write it with **SHIFT + SELECT push** on
+  an empty cell, or by turning **NOTE** below the lowest note.
+- **CUT** (`^^^`) stops the note at once. Turn **NOTE** one further below OFF.
+
+## EDIT and FOLLOW
+
+- **EDIT off**: the pads only play. Nothing you do changes the pattern.
+- **EDIT on**: the pads and the editing knobs write.
+- **FOLLOW on** (default): while playing, the cursor follows the playing row and the pattern scrolls under it. The
+  TRACKER also follows the song from pattern to pattern.
+- **FOLLOW off**: the cursor stays where you put it while the playing row shows as a separate highlight, so you can
+  edit one part of the pattern while it plays.
+
+### Live recording
+
+**EDIT + FOLLOW + PLAY** records what you play: each hit is written on the row being played, keeping its timing
+inside the row (up to ±23/24 of a row). A hit late in a row goes on the next row, so slightly early playing still
+lands on the beat.
+
+![FOLLOW, playing](img/tracker-playing.png)
+
+## Blocks
+
+A block is a rectangle of rows and tracks.
+
+1. Put the cursor on one corner and press **SHIFT + BAR 1** (mark).
+2. Move the cursor to the other corner; the block highlights as you go.
+3. **SHIFT + BAR 2** copies, **SHIFT + BAR 3** cuts. **SHIFT + BAR 1** again removes the mark.
+4. Move the cursor where the block should start and press **SHIFT + BAR 4** to paste.
+
+Each block operation is one undo step. Paste is clipped at the pattern's edges.
+
+![EDIT on with a marked block](img/tracker-edit-block.png)
+
+## Mutes
+
+**MUTE** (tap) mutes the cursor's track; hold **MUTE** and hit pads to mute other tracks. A muted track's column is
+dimmed and its header reads `MUTE`.
+
+![A muted track](img/tracker-mute.png)
+
+## Views
+
+Knob 6 sets how much of each cell is shown. **AUTO** picks the widest view in which all 16 tracks fit.
+
+| View | Shows per track | |
+|---|---|---|
+| **FULL** | NOTE INS VOL CMD | ![FULL](img/tracker-full.png) |
+| **WIDE** | NOTE INS VOL and a marker for more | |
+| **MEDIUM** | NOTE INS | |
+| **COMPACT** | NOTE | ![COMPACT](img/tracker-compact.png) |
+| **RAIN** | one glyph per cell: an overview of the pattern | ![RAIN](img/tracker-rain.png) |
+
+The cursor's track is always shown in full, so you can edit in any view. The view, octave and edit step are kept
+when you leave the screen and across restarts.
+
+## Patterns
+
+**SHIFT + knob 6** picks the pattern you edit (00–255). If the song has an order list, what plays depends on the
+ARRANGER; while the order list is empty, the edited pattern loops. Pattern length and LPB are set in the
+[ARRANGER](arranger.md).
+
+## Slices from the pads
+
+With the **SLICE** pad mode on, pad n writes `C-4` with `Sxx` — slice 16 × AREA + n of the selected instrument (AREA
+is set on SET SLICE) — and auditions that slice. See [Pattern commands](commands.md#sxx--play-from-a-slice).

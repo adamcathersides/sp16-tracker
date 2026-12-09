@@ -43,7 +43,8 @@ int StatusRow::layout(std::span<const std::string_view> crumbs, const TextMeasur
     if (n <= 2 || ! m || widthOf(crumbs, out.data(), n, m) <= layout::breadcrumbMaxW)
         return n;
     // HOME › … › tail segments: keep as many trailing segments as fit.
-    int keep = n - 1;
+    // keep < n − 1 (else nothing is elided) and 2 + keep ≤ kMaxSegments (HOME and … come first).
+    int keep = std::min(n - 2, static_cast<int>(kMaxSegments) - 2);
     while (keep > 1)
     {
         std::array<int, kMaxSegments> t{};
@@ -51,7 +52,7 @@ int StatusRow::layout(std::span<const std::string_view> crumbs, const TextMeasur
         t[1] = -1;
         for (int k = 0; k < keep; ++k)
             t[static_cast<std::size_t>(2 + k)] = n - keep + k;
-        if (keep < n - 1 && widthOf(crumbs, t.data(), keep + 2, m) <= layout::breadcrumbMaxW)
+        if (widthOf(crumbs, t.data(), keep + 2, m) <= layout::breadcrumbMaxW)
         {
             out = t;
             return keep + 2;

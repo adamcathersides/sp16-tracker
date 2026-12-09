@@ -4,9 +4,11 @@
 
 #include "gui/core/Layout.h"
 #include "gui/core/TouchStripView.h"
+#include "gui/widgets/StatusRow.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <array>
 #include <string_view>
 
 namespace
@@ -55,4 +57,20 @@ TEST_CASE("snapshot.status_strip: STRIP chips name who has the touch strip, in t
     strip.count = 0; // given back: the chips go with the next frame
     fx.settle();
     CHECK(textCmd(fx.dl, "STRIP") == nullptr);
+}
+
+TEST_CASE("snapshot.status_strip: a breadcrumb of 8 long segments elides inside its 8 slots", "[snapshot]")
+{
+    // Was a stack overflow: with 8 segments the elision wrote a 9th index before checking it was needed.
+    const std::array<std::string_view, 8> crumbs {"TRACKER",  "INSTRUMENT MENU", "PLAYBACK",   "SET SLICE",
+                                                  "AMP ENVELOPE", "FX1",          "SAMPLING/EDIT", "LIVE SAMPLING"};
+    std::array<int, gui::StatusRow::kMaxSegments> out {};
+    const int n = gui::StatusRow::layout(crumbs, [](deck::render::TextStyleId, std::string_view s) {
+        return static_cast<float>(s.size()) * 40.0f;
+    }, out);
+    REQUIRE(n >= 3);
+    REQUIRE(n <= static_cast<int>(gui::StatusRow::kMaxSegments));
+    CHECK(out[0] == 0);
+    CHECK(out[1] == -1);
+    CHECK(out[static_cast<std::size_t>(n - 1)] == 7);
 }

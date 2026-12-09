@@ -1,0 +1,18 @@
+# GitHub Pages site for the SP-16 tracker manual (source: this docs/ folder).
+# The developer notes (tracker/ design + status, compliance) are not part of the site.
+title: SP-16 Tracker
+description: A tracker-first firmware for the Pioneer TORAIZ SP-16, built on freesp16
+remote_theme: just-the-docs/just-the-docs@v0.10.0
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+color_scheme: dark
+search_enabled: true
+aux_links:
+  "freesp16 (upstream)": "https://github.com/freesp16/freesp16"
+exclude:
+  - tracker/
+  - sp16plugins-compliance.md

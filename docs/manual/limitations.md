@@ -1,0 +1,38 @@
+---
+title: Limitations
+nav_order: 12
+---
+
+# Limitations
+
+This firmware is young. Here is what to expect.
+
+## Not yet verified
+
+- Most features are covered by automated tests only. Several have not been heard on the hardware yet, including
+  phrases, `Sxx` and the SLICE pads on the TRACKER, plug-in instruments and instrument LFOs.
+- CPU and memory use on the unit with many instrument effects and plug-ins have not been stress-tested.
+
+## Missing or partial
+
+- **Commands:** only `Sxx`, OFF, CUT and volume so far. FX automation from the pattern and the usual tracker effects
+  are planned.
+- **One voice per track:** a new note on a track cuts the last. More note columns per track are planned.
+- **Undo** has no panel key; it needs a USB keyboard (Ctrl+Z).
+- **ARRANGER:** no loop-a-range of positions yet, no pattern names, no per-position track mutes.
+- **JAM:** queued patterns always switch at the pattern's end (no bar or beat quantise); holding two STEP keys does
+  not loop a range; a live take cannot yet be written back into the order list. The pads don't write into the song
+  from JAM.
+- **KEYS** tiles show semitone offsets, not note names.
+- **Plug-in instruments:** no instrument FX lanes (their FX cards read `COMING`), no phrases, the instrument PITCH and
+  VOLUME settings do not apply, and RENDER AUDIO leaves them out. A duplicated plug-in runs a second instance.
+- **PHRASE** pads play the instrument's sample, not its phrase.
+- **POOL:** no RENAME yet.
+- Leftovers from freesp16's step sequencer still show in places: the track box at the top right of the TRACKER
+  (`SMPL`, `OFF`), and EXPORT / IMPORT SCENE on the PROJECT page. They will be removed.
+- No import or export of stock SP-16 projects (by design).
+
+## Reporting problems
+
+Note what you did, what you expected and what happened; a photo of the screen helps. The project's issue tracker is
+the place for it once the repository is public.
