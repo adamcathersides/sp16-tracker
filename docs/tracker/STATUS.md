@@ -354,7 +354,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   on the tracker. Tests: engine 430, app 142 (new STOP + OFF e2e), domain 105, surface 30, model 13, services 143,
   snapshot 131 (1 expected: sampling_edit; 8 popup goldens re-recorded); lints ok. Desktop 16:5x.
   Waiting on Developer: re-check note 3 (INS column) on this build. Next: commit C = ARRANGER (DESIGN-v2 §2c).
-- ARRANGER commit (C, DESIGN-v2 §2c; Developer: reach it from the context bar AND a menu button; FOLLOW follows the song):
+- 7167ee6d ARRANGER commit (C, DESIGN-v2 §2c; Developer: reach it from the context bar AND a menu button; FOLLOW follows the song):
   domain::trk::editOrder (NEW / CLONE / REPEAT / DELETE / MOVE; an empty order starts from the edited pattern),
   setOrderPattern, setLpb, freePattern, placeOf / patternRows; app view "arranger" + arr.op / arr.pattern / arr.rows /
   arr.lpb (Tracker.cpp); app::syncSongPlace (UiSync, called by GuiHost): the context bar readout = POS · PAT · ROW
@@ -370,12 +370,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   first a read-only probe app from the boot menu (uname, os-release, cpuinfo, /sys/class/net, dmesg → a file on the
   stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could Renoise's ARM build run on the
   unit? (needs an armhf userland on the stick, X on the framebuffer, ALSA; the kernel age decides — see the probe.)
-- Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
+- 1dc68365 (+ ddb06953 test) Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
   note start at slice xx of its instrument's slice table (SET SLICE points; works without SLICED notes, the note keeps
   its pitch). Engine: SongEvent.slice → a SLICE lock beside the INSTRUMENT lock (SongImage::finish); SongBuilder reads
   fx1 / fx2 'S'. UI: TRACKER SHIFT + VEL knob = SLICE (below 01 = none), cell FX field shows S01… (WIDE / FULL
   densities only — VIEW knob). Command trk.slice. Test: engine [trkplay] Sxx lock case (the voice side = the SLICE pad tests). Not heard.
-- SLICE pads on TRACKER (Developer: "SLICE on the pads just changes the pitch"): in SLICE pad mode pad n enters C-4 + Sxx
+- 662f9ed5 SLICE pads on TRACKER (Developer: "SLICE on the pads just changes the pitch"): in SLICE pad mode pad n enters C-4 + Sxx
   (slice 16 · AREA + n of the current instrument) and auditions that slice (LiveNote.slice → SLICE lock).
   trk.note c bits 16–23 / trk.noteAt bits 24–30 = slice + 1; trk.audition c bits 8–15 = slice + 1. Tests: app
-  tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. SP-16 rebuilt after it.
+  tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. Desktop 19:30, SP-16 19:31 (built from 662f9ed5).
