@@ -3,7 +3,7 @@
 A tracker-first firmware app for the Pioneer DJ TORAIZ SP-16. You write music as patterns of rows and 16 tracks,
 play instruments from a pool of 64 samples and CLAP plug-ins, chain patterns into a song, and still jam on the pads.
 It is a fork of [freesp16](https://github.com/freesp16/freesp16), the open sampler and groovebox app for the SP-16,
-and like it runs from a USB stick without changing anything on the instrument.
+and just like freesp16 it runs from a USB stick without changing anything on the instrument!
 
 ![The TRACKER screen](docs/manual/img/tracker.png)
 
