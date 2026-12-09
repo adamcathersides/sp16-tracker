@@ -11,7 +11,7 @@
   freesp16 code. Run smoke with `ASAN_OPTIONS=detect_leaks=0` → exit 0. Logs: smoke.log, smoke-noleak.log
 - Not yet done: unit (armel/Docker) build, emu-smoke.
 
-## B1 — tracker screen over existing model: FIRST CUT COMMITTED (2026-12-06, local commit d26e1b15)
+## B1 — tracker screen over existing model: FIRST CUT COMMITTED (2026-12-06, local commit c9b362e5)
 - New: src/domain/TrackerEdits.{h,cpp}, src/app/views/track/Tracker.cpp, src/gui/screens/tracker/{TrackerScreen.cpp,TrackerView.h};
   wiring in Screens.{h,cpp}, TrackArea.cpp, TrackShared.h, SurfaceHost.cpp (captures pads/steps/bars), CMakeLists.
 - Entry: SEQUENCE screen, SHIFT + SELECT push.
@@ -21,21 +21,21 @@
 - Full-suite regression run: build-b1.log (in progress at time of writing).
 - Known gaps in B1: no audition when entering notes from pads (pads are captured); density/octave/step not saved;
   not yet tried interactively in the desktop window or on the unit; no copy/paste/block ops; no hex/dec row toggle.
-- 01:22 aa233108: TRACKER button on SEQUENCE (user couldn't reach it via SHIFT+Enter on desktop; cause not reproduced).
-- 01:32 8966e1f4: knobs ROW · TRACK · NOTE | VEL · OCT·STEP (SHIFT: edit step) · VIEW; SHIFT+SELECT turn = track
+- 01:22 618f86e6: TRACKER button on SEQUENCE (user couldn't reach it via SHIFT+Enter on desktop; cause not reproduced).
+- 01:32 2528a789: knobs ROW · TRACK · NOTE | VEL · OCT·STEP (SHIFT: edit step) · VIEW; SHIFT+SELECT turn = track
   (user feedback: desktop arrows changed the note). SP-16 binary rebuilt 01:33: deliverables/unit-armel/freesp16.
 - Toolchain image sp16-toolchain:v2-gcc13 built locally; deck checkout at ~/git/deck (8d3297f).
-- 01:56 422ff72f: pads audition the note they enter (trk.audition → EngineBridge::postNote as a MIDI-style LiveNote,
+- 01:56 e3dda8f1: pads audition the note they enter (trk.audition → EngineBridge::postNote as a MIDI-style LiveNote,
   key 60 = no transpose); VIEW/OCTAVE/EDIT STEP persisted as settings tracker.view/.octave/.editStep.
   Tests: snapshot [tracker] 9 cases/51 assertions; app [tracker] 3 cases/43 assertions; lints ok.
   Desktop deliverable 01:56; SP-16 deliverable 01:58 (contains the new strings; glibc/ABI check ok).
   Not verified by ear: audition goes through the same engine path as MIDI-in notes but untested with audio.
-- 08:0x b3beb6ba: Renoise-style EDIT (REC) / FOLLOW (SHIFT+REC, setting tracker.follow); playhead separate from cursor
+- 08:0x 2e103747: Renoise-style EDIT (REC) / FOLLOW (SHIFT+REC, setting tracker.follow); playhead separate from cursor
   with FOLLOW off; live record at playing row (nearest row); BLOCK mark/copy/cut/paste/clear (SHIFT+BAR1-4, Ctrl+C/V,
   Delete). Tests: snapshot [tracker] 13/72, domain 7/82, app 4/67; lints ok. Frame: shots/tracker-edit.png.
   Desktop deliverable 07:48 (includes all src changes); SP-16 deliverable rebuilt after commit.
   Gaps: live record quantises to nearest row (no micro-offset yet); no "insert/backspace pull-up"; REC lamp not driven.
-- 13:15 555f8c19 (B1.5): live record keeps micro timing (trk.noteAt → cell offset ±23/24); insert/delete row
+- 13:15 714a93b7 (B1.5): live record keeps micro timing (trk.noteAt → cell offset ±23/24); insert/delete row
   (SHIFT+STEP 15/16, trk.insertRow/deleteRow, locks move); REC lamp = EDIT (ShellPort::screenRecLamp, UiState.screenRec).
   Tests: snapshot [tracker] 14/81, domain 9/105, app 5/75, surface 32/671; lints ok. Desktop 13:11, SP-16 13:21.
 - Note: the 08:2x build was suspended for ~4.5 h (machine/gateway paused) and resumed by itself at ~13:05.
@@ -51,15 +51,15 @@
   services 141 (stock import/export unaffected); lints ok.
 - Not yet: Project instrument list + loading pool samples (app/SampleHost), INSTR column in the tracker, instrument
   screen, the track default param reaching the engine (B2 uses the lock written with each note).
-- 18:0x–18:25 B2 pieces: f03009d0 model (Project.instruments), 634a3fe2 SampleHost loads instruments into the engine
-  pool, ec3e66d4 domain (trackerSetInstrument, INSTR on notes), 77a1fa5d app view/commands, 439f4ea1 screen (INS
+- 18:0x–18:25 B2 pieces: 3c87b377 model (Project.instruments), 6d3bdafc SampleHost loads instruments into the engine
+  pool, b7646d67 domain (trackerSetInstrument, INSTR on notes), 19c726a7 app view/commands, 0a815ff2 screen (INS
   column, SHIFT+TRK·INS knob = current instrument, SHIFT+STEP 14 = capture the track's sample). Tests: domain 11,
   app 6, snapshot 15 tracker cases pass; lints ok. Desktop 18:23, SP-16 18:25 (glibc/ABI ok).
 - Not verified: hearing a pool instrument in the running app (no automated audio test of the full path yet).
 
 ## Phrases (first playable cut, 2026-12-06 20:05)
-- 0e916d93 model, 35d88225 PhrasePlayer, 3728dc02 engine wiring, 50d788aa domain/app + engine install,
-  164778c3 PHRASE screen (SHIFT+STEP 13 from TRACKER). Tests: engine 409 cases (7 phrase), domain 12, app 7,
+- 84913d9e model, c2d27085 PhrasePlayer, e0f0bd73 engine wiring, cb95f593 domain/app + engine install,
+  c992f281 PHRASE screen (SHIFT+STEP 13 from TRACKER). Tests: engine 409 cases (7 phrase), domain 12, app 7,
   snapshot 18 (tracker + phrase) pass; lints ok. Desktop 20:02, SP-16 20:05.
 - Known gaps: pad audition in PHRASE plays the selected track's own sample, untransposed by BASE (not the instrument /
   not the phrase); no Zxx / keymap / offset tracking; no "create phrase from block"; no INSTRUMENT list page;
@@ -81,29 +81,29 @@
   song pattern (`tracker.pattern`, SHIFT + VIEW knob), up to 256 rows, note / INS / VOL / delay as cell columns, OFF /
   CUT shown; the playhead from the engine (UiFeed.trackerRow); SHIFT + STEP 12 toggles song ↔ step mode; BAR keys =
   quarters of the pattern. Block ops disabled in song mode (gap). Tests: app 9, snapshot 20, domain 14 pass; lints ok.
-- cc2b0576 tracker is the main screen (start on it, HOME toggles tracker ↔ freesp16 HOME, BACK → HOME). Snapshot 140
+- 690de8cc tracker is the main screen (start on it, HOME toggles tracker ↔ freesp16 HOME, BACK → HOME). Snapshot 140
   pass (2 expected). Builds 08:02 desktop / 08:03 SP-16.
-- a2b7b1c9 pads play the current instrument: LiveNote.instrument (−1 = the track's own sound) → an INSTRUMENT lock
+- ad8ce842 pads play the current instrument: LiveNote.instrument (−1 = the track's own sound) → an INSTRUMENT lock
   on the On (NoteRouter, a ring of per-event lock sets; PLAY/TRACK/SCALE pads and MIDI-style notes; SLICE keeps its
   slice lock); trk.audition b = note | (instrument + 2) << 8 from TRACKER and PHRASE. test_surface_host's rig now runs
-  in step mode (5 cases had failed since cc2b0576: the app started on the tracker). Tests: engine 415 (413 + 2
+  in step mode (5 cases had failed since 690de8cc: the app started on the tracker). Tests: engine 415 (413 + 2
   skipped), app 150 all pass, snapshot 140 (2 expected); lints ok. Desktop 18:28, SP-16 18:29 (glibc/ABI ok).
   Gaps: PHRASE pads play the instrument's sample, not its phrase; HOME's pads (Performer) still play the track's sound.
   Not verified by ear.
-- 547b29c8 BLOCK ops on the song: trk.copy / cut / paste / clearBlock edit the song pattern (domain::trk::block /
+- feecdcfe BLOCK ops on the song: trk.copy / cut / paste / clearBlock edit the song pattern (domain::trk::block /
   copy / clearBlock / paste: whole tracks incl. every note column, rows 0–255, clipped at the pattern's edges, one undo
   step); song mode keeps its own clipboard (TrackerPart::songClip). Tests: domain 99, app 151 all pass, snapshot 140
   (2 expected); lints ok. Desktop 18:5x.
 - Per-note instruments: a song cell's INS plays that pool sample on any track (INSTRUMENT lock per note). Limits now:
   one voice per track (a new note cuts the last), the whole sample (no region / loop / slice per instrument), the
   track's envelope / pitch / FX.
-- 025fc73f classic tracker (Developer's decision 2026-12-07, DESIGN-v2 §2): buildSong fills an empty INS with the track's
+- a6e2cd56 classic tracker (Developer's decision 2026-12-07, DESIGN-v2 §2): buildSong fills an empty INS with the track's
   last instrument (before the first one: the instrument the track ends the song with, as the song loops; a track that
   never names one plays its own sound; OFF / CUT do not change it). Tests: engine 416 all pass (new [trkplay] case),
   app 151, snapshot 140 (2 expected); lints ok. Desktop 19:0x.
   Gaps: the PATTERN screen shows an empty INS as blank (no dimmed inherited value); pads with no current instrument
   (INS --) audition the track's own sound, which may differ from what playback inherits.
-- M2.1 instrument playback (b72b0a4d engine, 29e82972 UI): TrackerInstrument start / loopStart / length / loop /
+- M2.1 instrument playback (d84bd59a engine, afbe1bce UI): TrackerInstrument start / loopStart / length / loop /
   reverse / transpose / fine / volume (tags 5–12); engine voice::PoolSettings per pool instrument
   (InstallKind::PoolSettings, copied then retired; engine::seq::poolSettings converts), SampleInstrument plays the
   region / loop / reverse, adds the pitch, scales velocity by volume; SampleHost sends changed settings.
@@ -114,7 +114,7 @@
   END; knob turns coalesce to one undo). Tests: engine 417, domain 100, app 152 all pass, snapshot 141 (2 expected),
   codec round-trip; lints ok. Frame: build/linux-gcc/artifacts/instrument-play.png. SP-16 deliverable 19:28.
   Gaps: START / END / LOOP need the sample loaded (disabled until then); no waveform view.
-- ba2f42c0 M2.2 instrument envelope + volume: TrackerInstrument envelope / attack / hold / release (tags 13–16);
+- c98c21c2 M2.2 instrument envelope + volume: TrackerInstrument envelope / attack / hold / release (tags 13–16);
   PoolSettings.volume / envelope / attack / hold / release; SampleInstrument::instrumentEnvelope merges them into the
   note's locks (env VELOCITY = VOLUME when < 127; ATTACK / HOLD / RELEASE when ENV is on; a note's own lock wins), so
   the amp envelope bank plays them (replaces M2.1's velocity scaling). INSTRUMENT page: rail FROM TRACK · PHRASE (new,
@@ -122,7 +122,7 @@
   (TRACK / ON) · ATTACK · HOLD · RELEASE; info line ENV. Tests: engine 417 (slow-attack + volume checks), domain 100,
   app 152, snapshot 142 (2 expected), codec; lints ok. Frame: build/linux-gcc/artifacts/instrument-env.png.
   Gaps: ENV values are the track envelope's display indices (no ms readout yet); not heard.
-- 35a21493 M2.3 slices as offsets: TrackerInstrument.slices (tag 17; 0 = off, 2–64 equal slices of START–END);
+- a2fb2270 M2.3 slices as offsets: TrackerInstrument.slices (tag 17; 0 = off, 2–64 equal slices of START–END);
   SampleInstrument: note semitone n (C-4 = 0) plays slice n+1 untransposed (instrument PITCH still applies), outside
   the slices = silent; the slice loops inside itself when LOOP is on. INSTRUMENT rail 4 = KNOBS (Option: SAMPLE ›
   ENVELOPE › SLICES); SLICES page knobs INSTRUMENT · SLICES; info line SLICES. Tests: engine 418, domain 100, app 152,
@@ -132,20 +132,20 @@
 - 2026-12-07 evening: the one-sample-per-track experiment (drop INS / INSTRUMENT / PHRASE) was dropped before it
   built; it is kept in `git stash` ("WIP one-sample-per-track …"). Developer: back to the Renoise pool, made clearer and
   quicker to reach; slots hold samples or CLAP plugins; plugin audio goes through an OUTPUT TRACK (DESIGN-v2 §2).
-- 2d55b1f6 STEP / BAR pick the instrument: STEP 1–16 = slot of the page, BAR 1–4 = page (64 slots, setting
+- 5b87eda1 STEP / BAR pick the instrument: STEP 1–16 = slot of the page, BAR 1–4 = page (64 slots, setting
   tracker.slotPage); lamps (UiState.screenStep* → ShellPort::screenSlots → LampModel slotLamps): selected white,
   holding amber dim, page BAR lit. Cursor track now via TRK knob / SHIFT + SELECT. Instruments shown 01–64 decimal
   (TRACKER, INSTRUMENT, PHRASE; selection capped at 64). Tests: app, engine, domain 100, surface 33 all pass, snapshot
   144 (2 expected); lints ok. Desktop 20:50. SP-16 not rebuilt. Not tried on hardware (lamps untested on the unit).
   Gaps: SHIFT + STEP 1–11 now unused; live pattern queueing (old §6) has no keys yet.
-- 768d4110 TRACKER footer: `INS 03 · SMP · name` (loading / MISSING), empty → "BROWSE loads a sample or plugin here".
-- 74af6559 loading without detours: the selected slot's STEP again opens it (empty → LOAD INSTRUMENT, else INSTRUMENT
+- c104e020 TRACKER footer: `INS 03 · SMP · name` (loading / MISSING), empty → "BROWSE loads a sample or plugin here".
+- 82f4fe69 loading without detours: the selected slot's STEP again opens it (empty → LOAD INSTRUMENT, else INSTRUMENT
   page); LOAD INSTRUMENT = BROWSE's list loading into the slot (browse.loadInstrument, domain::trackerLoadInstrument);
   desktop BROWSE on TRACKER loads into the slot; INSTRUMENT rail FROM TRACK → LOAD. The SP-16 has no hardware BROWSE
   key (ext.browse is the keyboard's). SP-16 deliverable 21:09 (steps 1–3).
-- feaa4467 M3a engine: InstallKind::PoolPlugin, PoolSettings.outputTrack; SourceBank routes INSTRUMENT-locked notes from
+- 5396b1ed M3a engine: InstallKind::PoolPlugin, PoolSettings.outputTrack; SourceBank routes INSTRUMENT-locked notes from
   any track to the pool plug-in, renders it on its OUTPUT TRACK; one channel per track for tracker notes.
-- 56548301 M3b–d: model TrackerInstrument.plugin (tag 18) / outputTrack (19); domain trackerLoadPluginInstrument,
+- 0adbc975 M3b–d: model TrackerInstrument.plugin (tag 18) / outputTrack (19); domain trackerLoadPluginInstrument,
   trackerRecordInstrumentState (no undo), InstrumentField::OutputTrack; host: PluginTracks pool mode (always live,
   installs as PoolPlugin), app/PluginHost::pool() reconciled from the project (only a new plug-in id remounts),
   autosaved states recorded in the instrument; UI: LOAD INSTRUMENT rail PLUGIN → LOAD PLUGIN list (trk.insPlugin;
@@ -157,20 +157,20 @@
   out; no presets on a pool plug-in's page; an undo of another instrument edit restores an older state id (the live
   plug-in keeps going; the next autosave records it again); one OUTPUT TRACK per plug-in (by design).
 
-- eb8a67b4 FIX (Developer: "the pads make a sound while I input but PLAY is silent"): Tracker.cpp syncSong resent the song
+- 0acf8ba5 FIX (Developer: "the pads make a sound while I input but PLAY is silent"): Tracker.cpp syncSong resent the song
   only when CommandBus::generation() changed — that counts project replacements, not edits — so the engine kept the
   start-up (empty) song. Now compared by value with the song sent last. New e2e tests in test_samples_e2e.cpp [trk]
   (the second fails on the old code). Tests: app 155, engine 419, snapshot 145 (2 expected); lints ok.
   Desktop 23:22, SP-16 23:23 (glibc/ABI ok). Lesson: generation() is not an edit counter.
 
 ## One pool re-plan (2026-12-08, DESIGN-v2 §2a / §7 P1–P6)
-- Developer confirmed PLAY sounds after eb8a67b4 (heard on desktop).
+- Developer confirmed PLAY sounds after 0acf8ba5 (heard on desktop).
 - Decisions: the pool is the only source of sounds (tracks = mixer channels, no own sound, old projects not migrated);
   POOL side panel; JAM page with KIT + KEYS pads, STEP keys queue patterns there; remove the old groovebox sequencer;
   instrument FX chains (≤ 2 per instrument, DSP cap) automatable from pattern fx columns (Renoise device commands);
   keep freesp16's sample manipulation + slicing (retargeted to instruments) and the XY FX pad.
 - Next: P1 one pool.
-- 6ff94a71 P1a/P1b: TrackerInstrument = freesp16's Playback / AmpEnvelope / SliceSettings + sliceNotes (tags 20–23;
+- b995f3fb P1a/P1b: TrackerInstrument = freesp16's Playback / AmpEnvelope / SliceSettings + sliceNotes (tags 20–23;
   the M2 fields 5–17 and sample 2 retired; no migration). Engine: a pool note's track takes the instrument's whole
   sound — playback with step locks on top (stretch included), its slice table (moved / added points; SLICED notes:
   C-4 + n = slice n + 1), its amp envelope on the track's lane (curves, sync, retrigger, bypass; the track's own back
@@ -182,13 +182,13 @@
   domain 103, app 156, services 143, snapshot 145 (2 expected); lints ok. Desktop 01:01.
   Gaps: the PLAYBACK / SET SLICE header still shows the track box, not the instrument; GRID SNAP is per track; not
   heard. SP-16 01:04.
-- acfeaee2 P1c: BROWSE in tracker mode loads into the selected slot only (FOLDER → TRACKS = consecutive slots from
+- 213048ab P1c: BROWSE in tracker mode loads into the selected slot only (FOLDER → TRACKS = consecutive slots from
   it; LOAD TO SLICES = SLICED notes on; freesp16's load defaults: whole-file region, the file's loop point). A slot
   is always current (01 by default; no "INS --"); a song track that never names an instrument plays 01. SHIFT +
   STEP 14 / trk.instFromTrack (FROM TRACK) removed. Tests: app 157, engine 422, domain 103, services 143, snapshot
   145 (2 expected); lints ok. Desktop 01:19.
   SP-16 01:20.
-- 4ab2541a P1d: in tracker mode a SAMPLING take lands in the selected slot (domain::trackerAssignSample, freesp16's
+- e8df6fac P1d: in tracker mode a SAMPLING take lands in the selected slot (domain::trackerAssignSample, freesp16's
   load rules, the instrument's other settings kept); DISCARD restores the slot (Take::before,
   trackerRestoreInstrument); EDIT (SAVE SELECTION / NORMALIZE / FADE) works on the instrument's sample. Tests: app 158
   (new take-into-slot case), engine 422, domain 103, services 143, snapshot 145 (2 expected); lints ok. Desktop 01:34.
@@ -196,7 +196,7 @@
   not protected by the bus guard (an undo during recording could change the slot); the selected slot when the take
   FINISHES is where it lands; HOME's pads (Performer) play the track's sound (P3 JAM); step mode keeps track sounds
   until P4; PLAYBACK / SET SLICE headers show the track box. None heard yet. SP-16 01:35.
-- 198fd75a (+ lint fix after it) P2 POOL panel: in tracker mode the context bar's slot C is the INSTRUMENT chip
+- ec55f227 (+ lint fix after it) P2 POOL panel: in tracker mode the context bar's slot C is the INSTRUMENT chip
   ("INS 03  Amen Break", PLUG badge) instead of SCENE | PATTERN; a tap opens POOL (gui/popups/PoolPanel.cpp, popup
   "pool"), docked right over any screen: 01–64 with SMP / PLUG / MISS badges, "n / 64 USED", current slot ✓; SELECT
   turn / push (or tap twice) selects + closes; LOAD (BROWSE into it), EDIT (INSTRUMENT page), DUP (next empty slot,
@@ -205,7 +205,7 @@
   Gaps: no RENAME yet; the panel shows 8 rows (scrolls); no hardware key opens it (touch / open("pool") only — the
   SP-16 screen is touch, but a key would help: ask Developer); a duplicated plug-in mounts a second instance.
   SP-16 02:09.
-- 0a61160f P3a JAM pads: in tracker mode HOME's pads were silent (no track sounds). KIT (PLAY / TRACK pad modes):
+- 1ca4c13f P3a JAM pads: in tracker mode HOME's pads were silent (no track sounds). KIT (PLAY / TRACK pad modes):
   pad n plays TrackerSong::kit[n] (tag 6; −1 / missing = slot n) on track n; KEYS (SCALE pad mode): the selected
   instrument on the selected track. Engine ControlId::PadInstrument → NoteRouter::setPadInstrument (a pad note
   without its own instrument takes it); app GuiHost::syncPadInstruments (step mode: none). Tests: engine 423 (KIT /
@@ -213,18 +213,18 @@
   Gaps: no way to change the kit yet (P3b: JAM page, hold pad + STEP); HOME still looks like freesp16's (track tiles show
   track sounds, mostly empty in tracker mode); syncPadInstruments has no app-level test (GuiHost needs a renderer).
   (The SP-16 build at 02:41 may mix this commit with the next one's edits — superseded, see below.)
-- 3bf9ad4c P3a+: SLICE pad mode in tracker mode plays the selected instrument's slices on the selected track: pad n
+- da926788 P3a+: SLICE pad mode in tracker mode plays the selected instrument's slices on the selected track: pad n
   = slice 16 · AREA + n of its own table (SET SLICE points; AREA = its windowOffset, PadInstrument index 17). Router
   emits INSTRUMENT + SLICE locks. Tests: engine 425 (+ lock case, + sampler case on a moved point), domain 104,
   app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 02:56, SP-16 02:57 (clean tree, glibc/ABI ok).
   Untested: time-stretch (RESAMPLE / MASTER TEMPO) on pool instruments is passed to the voice but not covered.
 - 2026-12-08 morning, Developer: (1) a hardware key for POOL too, (2) the JAM page as proposed (4×4 pads with their
   instruments, KIT / KEYS, hold a pad + STEP assigns).
-- bca7fa8b P2+: in tracker mode the SCENE key opens / closes POOL (lamp lit while open; SHIFT + SCENE and step mode
+- 379e67d0 P2+: in tracker mode the SCENE key opens / closes POOL (lamp lit while open; SHIFT + SCENE and step mode
   unchanged). ShellPort::poolKey / togglePool, UiState::poolOpen. Tests: surface 35 (+2), engine 425, domain 104,
   app 158, services 143, snapshot 146 (2 expected); lints ok. Desktop 07:52.
   SP-16 07:54.
-- 19eef546 P3b JAM page (layout approved by Developer): HOME in tracker mode toggles TRACKER <-> JAM; the context bar's
+- 361812bd P3b JAM page (layout approved by Developer): HOME in tracker mode toggles TRACKER <-> JAM; the context bar's
   TRACKS → freesp16's HOME. 4×4 tiles as the pads (pad 1 bottom-left): track colour, kit instrument, hit flash,
   MUTED; header KIT / KEYS / SLICES / MUTE from the pad mode (UiState::padMode); hold a pad + STEP = kit assign
   (trk.kitAssign → trk::setKit, one undo step); STEP alone selects the instrument; BAR = slot page; STEP / BAR lamps
@@ -237,7 +237,7 @@
   SAMPLING, LIVE SAMPLING); tracks = mixer channels with up to 2 FX ("a channel on a mixing desk"); instrument FX
   are self-contained (process only that instrument's sound, before the channel); HOME toggles TRACKER <-> JAM; one
   LFO per instrument. DESIGN-v2 §2b.
-- d0737bb1 the tracker is HOME (tracker mode): Navigator::setRootAlias — HOME / open("home") / BACK chains /
+- 5c90d339 the tracker is HOME (tracker mode): Navigator::setRootAlias — HOME / open("home") / BACK chains /
   breadcrumb end on the tracker (no parent); HOME on it → JAM; the first menu button reads TRACKER. Step mode keeps
   freesp16's HOME. Tests: snapshot 147 (2 expected), engine 425, domain 105, app 158, services 143, surface 35;
   lints ok. Desktop 10:06, SP-16 10:07.
@@ -247,7 +247,7 @@
   instrument repeating keeps its tails; another instrument cuts / fades them. kInsertUnits 2 → 4 moves the slot
   numbering (send / master, scene snapshots, FX pages) — do it as its own careful commit; OnDemand instances keep
   memory down on the unit.
-- 2084eea2 INSTRUMENT MENU + OFF. "instrument.menu" = freesp16's TRACK MENU panel on the selected pool slot:
+- e4c325b6 INSTRUMENT MENU + OFF. "instrument.menu" = freesp16's TRACK MENU panel on the selected pool slot:
   identity (slot, SMP / PLUG, name), PLAYBACK · AMP ENVELOPE (the instrument's) · FX1 · FX2 · LFO ("COMING", step 3),
   header PHRASES · BROWSE · SAMPLING/EDIT; plug-in: PLUGIN card + LOAD; no MIXER / SEQUENCE / MOTION. STEP-again and
   POOL EDIT open it. OFF (Developer: "the tracker needs a note stop"): TRACKER in EDIT — the MUTE key writes OFF (cursor or
@@ -255,7 +255,7 @@
   app 159, snapshot 149 (2 expected), surface 36, engine 425, domain 105, services 143; lints ok. Frame
   shots/instrument-menu.png. Desktop 10:28, SP-16 10:29.
   Gaps: FX1 / FX2 / LFO are placeholders.
-- 4303d359 LIVE SAMPLING into the selected slot (tracker mode): the take via trackerAssignSample; LOOP AFTER REC
+- 535fdd00 LIVE SAMPLING into the selected slot (tracker mode): the take via trackerAssignSample; LOOP AFTER REC
   plays the instrument on the recording's track (LiveSampler loop note + INSTRUMENT lock, LiveTakeReady b = slot +
   1); UNLOAD / DISCARD restore the slot. INSTRUMENT MENU header: PHRASES · LIVE SAMPLING · BROWSE · SAMPLING/EDIT.
   Tests: engine 426, app 159, snapshot 149 (2 expected), surface 36; lints ok. Desktop 10:55, SP-16 10:5x.
@@ -265,7 +265,7 @@
   settings into its lane (PoolSettings gets the FxSlotSettings of its 2 FX); TrackSlot's tail checks include
   instFx_. On the SP-16 (OnDemand instances) the app pre-provisions each lane with the types its instruments can
   bring (song / kit / selected instrument); a missing type plays dry once and is requested.
-- 8b5375db instrument FX1 / FX2 (DESIGN-v2 §2b step 3): TrackerInstrument::insertFx (tag 24); engine instFx_ (a second
+- e0e54e6c instrument FX1 / FX2 (DESIGN-v2 §2b step 3): TrackerInstrument::insertFx (tag 24); engine instFx_ (a second
   FxSlotBank: one lane per track = the FX of the instrument the track plays, before the track's own FX1 / FX2);
   loaded at a note start with another instrument (same instrument keeps tails; own sound empties the lane; edits
   reach holding lanes); on demand (SP-16) the bridge builds lane instances (the first note plays dry). UI: effectValue
@@ -275,13 +275,13 @@
   Gaps: plug-in FX on instruments refused; plug-in instruments have no lane (their FX cards say COMING); the FX meter
   panel on an instrument's FX page shows the track slot's meter; the instrument LFO (next); CPU / memory on the unit
   unmeasured (Developer).
-- d3dedd36 the instrument LFO: TrackerInstrument::lfo (tag 25); the track's LFO lane runs the playing instrument's
+- 2ff29d4f the instrument LFO: TrackerInstrument::lfo (tag 25); the track's LFO lane runs the playing instrument's
   (LfoStage::setLaneOverride) into a second ModMatrix applied to the instrument FX bank (FX1 / FX2 destinations = its
   own FX); lfo.* / DESTINATION from the INSTRUMENT MENU edit it. Tests: engine 429, app 162. Desktop 12:05, SP-16 12:07.
-- 3ba69152 CHANNEL menu: MIXER (tracker mode) → SELECT push or a second tap on the channel's chip → "channel.menu" (FX1 ·
+- 5f1f2a46 CHANNEL menu: MIXER (tracker mode) → SELECT push or a second tap on the channel's chip → "channel.menu" (FX1 ·
   FX2 · MIXER of the track). Tests: snapshot 150 (2 expected), app 162; lints ok. Frame shots/channel-menu.png.
   The §2b list is done apart from pattern queueing on JAM (P3c, next).
-- 67a300ca P3c pattern queueing (Developer: JAM's STEP keys queue patterns): STEP n on JAM = pattern n of the BAR bank, starting
+- d1109466 P3c pattern queueing (Developer: JAM's STEP keys queue patterns): STEP n on JAM = pattern n of the BAR bank, starting
   where the playing pass ends (engine TrackerPlayer::queue, InstallKind::SongNext, the bridge rotates ownership after
   the swap); the playing one's STEP again = back to the SONG; lamps playing / queued (blink) / with notes. Tests: engine
   430, app 163 (e2e queue), snapshot 150 (2 expected), surface 36, domain 105, services 143; lints ok. Desktop 12:4x.
@@ -291,7 +291,7 @@
   ALL of Developer's §2b list is done. Next candidates (ask Developer): P4 remove the old step sequencer (clean-up); plug-in
   instruments' FX lanes; plug-in FX on instruments; queue quantise setting; PHRASE pads; KEYS note names.
 - Developer chose P4 (remove the old step sequencer), 2026-12-08 afternoon.
-- 2a500c5b P4a: the tracker is the only mode (tracker.mode / trk.mode / SHIFT + STEP 12 gone; checks unconditional;
+- 185a5179 P4a: the tracker is the only mode (tracker.mode / trk.mode / SHIFT + STEP 12 gone; checks unconditional;
   the TRACKER's view and edits song-only). BROWSE DELETE counts instruments; a pool live take blocks OPEN / NEW.
   Step-mode tests removed; surface-host rig on JAM, popup-stack harness on the MIXER; 46 v1 goldens re-recorded
   (chrome-only differences). Tests: engine 430, domain 105, app 150, services 143, snapshot 147 (2 expected),
@@ -301,9 +301,9 @@
   the MIDI-track pages (NOTE / CC1 / CC2 / SET SCALE MIDI, track-type popups); the surface's step entry / SCENE &
   PATTERN key modes / their chords. Then P4c engine (Sequencer step playback, ScenePatternSwitcher, Arranger,
   ChainPlayer, MotionPlayer, step FX locks), P4d domain / model (StepEdits, SceneOps, Arrangement, patterns).
-- c1b10097 fix: BACK / breadcrumb from a page opened by the INSTRUMENT MENU or CHANNEL menu return there (Navigator
+- 431cb184 fix: BACK / breadcrumb from a page opened by the INSTRUMENT MENU or CHANNEL menu return there (Navigator
   opener rule: a deep page opened from outside its parent chain takes its opener as parent). SP-16 14:24.
-- d237255e P4b (screens): HOME, SEQUENCE, SCENE MANAGER, ARRANGER, MOTION, TRACK SETTING, MIDI-track pages and the old
+- 03c87827 P4b (screens): HOME, SEQUENCE, SCENE MANAGER, ARRANGER, MOTION, TRACK SETTING, MIDI-track pages and the old
   TRACK MENU unregistered + deleted; sound / FX / LFO / BROWSE / sampling pages parented to the INSTRUMENT MENU; menu
   buttons TRACKER · MIXER · XY FX · JAM · UTILITY (SHIFT + ext.mixer = JAM). Tests: engine 430, domain 105, app 150,
   services 143, snapshot 129 (1 expected: sampling_edit), surface 36; lints ok; 29 goldens re-recorded (chrome only).
@@ -313,13 +313,13 @@
   test_frame_area, test_frame_engine cases); RENDER's ARRANGEMENT mode (reads the arranger view) → off; surface SCENE /
   PATTERN key modes + chords. Then P4c engine, P4d domain / model (PROJECT's EXPORT / IMPORT SCENE too).
 - 2026-12-08 ~15:00, Developer: DSP load on the SP-16 "seems ok so far" with instrument FX (first look, not a stress test).
-- 035c6045 P4b (views): app views of the removed screens deleted (Sequence.cpp, Motion.cpp; FrameArea's arranger /
+- 5be5051f P4b (views): app views of the removed screens deleted (Sequence.cpp, Motion.cpp; FrameArea's arranger /
   sceneManager views + arranger.* / scene.* / pattern.* / steps.* / track.* commands); kept edit.undo / redo and the
   scene follow-up until P4c. RENDER's ARRANGEMENT mode is disabled (no arranger view). Tests: engine 430, domain 105,
   app 142, services 143, snapshot 129 (1 expected), surface 36; lints ok. Desktop 15:34, SP-16 15:35 (glibc/ABI ok).
   Next (P4b surface): the surface's SCENE / PATTERN key modes and their chords, step entry leftovers (InputRouter,
   StepKeys, LampRules track length, SurfaceHost Destination::SceneManager). Then P4c engine, P4d domain / model.
-- 7c7c0985 P4b (surface): STEP / BAR always go to the shell — the screen's own use (TRACKER, JAM,
+- a14b55fc P4b (surface): STEP / BAR always go to the shell — the screen's own use (TRACKER, JAM,
   PHRASE) or, on any other screen, STEP = pool slot of the page, BAR = page (Shell::pickSlot / pickSlotPage, toast
   "INS nn"); slot lamps on every screen but PHRASE (GuiHost fills them off TRACKER / JAM). Gone: step entry, SCENE /
   PATTERN / LENGTH key modes, SHIFT + SCENE (SCENE MANAGER), SHIFT + PATTERN, PATTERN + pad; stepHeld no longer set
@@ -347,14 +347,14 @@
    matrix later.
 Plan: commit A = 1, 2, 3 (stale slot), 4, 6; commit B = 5 + 7; commit C = 8.
 Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot notes too.
-- 16a015dc commit A (notes 1, 2, 3 stale slot, 4, 6, OFF; and the header half of 5 + 7): STOP chokes every track;
+- a8307e29 commit A (notes 1, 2, 3 stale slot, 4, 6, OFF; and the header half of 5 + 7): STOP chokes every track;
   song OFF releases one-shots (AmpEnvelopeLanes: EvRelease from the sequencer ignores the gate); MUTE tap / held +
   pads; SHIFT + SELECT push OFF / clear; SHIFT + NOTE insert / delete; headers = track names (MUTE while muted), a
   tap on the selected header opens the CHANNEL menu (its TRACK NAME row renames — not yet tried end to end); no BACK
   on the tracker. Tests: engine 430, app 142 (new STOP + OFF e2e), domain 105, surface 30, model 13, services 143,
   snapshot 131 (1 expected: sampling_edit; 8 popup goldens re-recorded); lints ok. Desktop 16:5x.
   Waiting on Developer: re-check note 3 (INS column) on this build. Next: commit C = ARRANGER (DESIGN-v2 §2c).
-- 7167ee6d ARRANGER commit (C, DESIGN-v2 §2c; Developer: reach it from the context bar AND a menu button; FOLLOW follows the song):
+- b4a50523 ARRANGER commit (C, DESIGN-v2 §2c; Developer: reach it from the context bar AND a menu button; FOLLOW follows the song):
   domain::trk::editOrder (NEW / CLONE / REPEAT / DELETE / MOVE; an empty order starts from the edited pattern),
   setOrderPattern, setLpb, freePattern, placeOf / patternRows; app view "arranger" + arr.op / arr.pattern / arr.rows /
   arr.lpb (Tracker.cpp); app::syncSongPlace (UiSync, called by GuiHost): the context bar readout = POS · PAT · ROW
@@ -370,16 +370,16 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   first a read-only probe app from the boot menu (uname, os-release, cpuinfo, /sys/class/net, dmesg → a file on the
   stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could Renoise's ARM build run on the
   unit? (needs an armhf userland on the stick, X on the framebuffer, ALSA; the kernel age decides — see the probe.)
-- 1dc68365 (+ ddb06953 test) Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
+- a3410512 (+ 1340af15 test) Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
   note start at slice xx of its instrument's slice table (SET SLICE points; works without SLICED notes, the note keeps
   its pitch). Engine: SongEvent.slice → a SLICE lock beside the INSTRUMENT lock (SongImage::finish); SongBuilder reads
   fx1 / fx2 'S'. UI: TRACKER SHIFT + VEL knob = SLICE (below 01 = none), cell FX field shows S01… (WIDE / FULL
   densities only — VIEW knob). Command trk.slice. Test: engine [trkplay] Sxx lock case (the voice side = the SLICE pad tests). Not heard.
-- 662f9ed5 SLICE pads on TRACKER (Developer: "SLICE on the pads just changes the pitch"): in SLICE pad mode pad n enters C-4 + Sxx
+- 43e8f857 SLICE pads on TRACKER (Developer: "SLICE on the pads just changes the pitch"): in SLICE pad mode pad n enters C-4 + Sxx
   (slice 16 · AREA + n of the current instrument) and auditions that slice (LiveNote.slice → SLICE lock).
   trk.note c bits 16–23 / trk.noteAt bits 24–30 = slice + 1; trk.audition c bits 8–15 = slice + 1. Tests: app
-  tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. Desktop 19:30, SP-16 19:31 (built from 662f9ed5).
-- d7ffbafe USER MANUAL (Developer 2026-12-09: "comprehensive user documentation, maybe as a github page, with screenshots"):
+  tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. Desktop 19:30, SP-16 19:31 (built from 43e8f857).
+- aaae417e USER MANUAL (Developer 2026-12-09: "comprehensive user documentation, maybe as a github page, with screenshots"):
   docs/index.md + docs/manual/*.md (getting started, concepts, panel, TRACKER, instruments + POOL, JAM, ARRANGER,
   mixer, commands, quick reference, limitations), GitHub-Pages ready (docs/_config.yml: just-the-docs remote theme,
   excludes docs/tracker/). Screenshots: tests/snapshot/test_manual.cpp (hidden tag [.manual], demo song) →
@@ -394,3 +394,11 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (repo-local `git config user.email`; the global config is untouched). Older commits keep the personal email in
   their metadata (only a history rewrite would remove it). The manual (docs/index.md, docs/manual/, screenshots)
   was checked: no personal data, PNG metadata = timestamps only.
+- HISTORY REWRITE + PUBLIC (Developer, 2026-12-09: "make the GH page live"; Pages needs a public repo on the free
+  plan; Developer chose: rewrite, then publish). git-filter-repo over the fork's own commits only
+  (dbcbceb6..tracker, dbcbceb6..tracker-first; `main` and every upstream commit keep their hashes): author /
+  committer email → the noreply address, "Adam" → "Developer" and "/home/adam/" → "~/" in every file version and
+  message (binaries untouched). Tip trees identical except the frozen `tracker` branch's STATUS.md path. ALL FORK
+  COMMIT HASHES CHANGED (the ones quoted in these notes were remapped from filter-repo's commit-map); other clones
+  must re-fetch and reset. Old hashes may stay viewable on GitHub by direct SHA until GitHub's GC (or support) purges
+  them. Then: repo made public, GitHub Pages enabled from tracker-first /docs.

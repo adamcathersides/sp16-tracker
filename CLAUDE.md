@@ -1,18 +1,18 @@
 # SP-16 tracker (freesp16 fork) — Claude CLI context
 
-Committed on `tracker-first` (pushed to the private `origin`; keep it out of anything made public). Started as the handoff from the
+Committed on `tracker-first` (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-09, after the user manual commit (see STATUS, last entry).
+Last updated: 2026-12-09, after the history rewrite + going public (see STATUS, last entry).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
 
 ## Project
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
-- Repo `~/git/sp16-tracker`; remotes: `origin` = private GitHub `adamcathersides/sp16-tracker`, `upstream` = freesp16/freesp16.
-- Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `05fee965`.
-- Branch `tracker-first` (active): last code commit `662f9ed5` (SLICE pads on TRACKER write C-4 + Sxx; before it ddb06953 Sxx test, 1dc68365 Sxx play-from-slice, 7167ee6d ARRANGER, 16a015dc Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it 7c7c0985 P4b surface; before that 035c6045 P4b views, d237255e P4b screens, c1b10097 BACK fix, 2a500c5b P4a tracker-only, 67a300ca P3c queueing, 3ba69152 CHANNEL menu, d3dedd36 instrument LFO, 8b5375db instrument FX1 / FX2, 4303d359 LIVE SAMPLING into the slot, 2084eea2 INSTRUMENT MENU + OFF, d0737bb1 the tracker is HOME, 19eef546 P3b JAM page, bca7fa8b SCENE = POOL key, 3bf9ad4c P3a+ SLICE pads, 0a61160f P3a JAM pads, 198fd75a P2 POOL panel + lint fix, 4ab2541a P1d, acfeaee2 P1c, 6ff94a71 P1a/P1b one pool, `eb8a67b4` (fix: PLAY silent after edits; before it 56548301 M3b–d plugin instruments; before it feaa4467 M3a engine, 74af6559 LOAD INSTRUMENT, 768d4110 footer, 2d55b1f6 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
+- Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, built from `tracker-first` /docs), `upstream` = freesp16/freesp16.
+- Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `ea074b5a`.
+- Branch `tracker-first` (active): last code commit `43e8f857` (SLICE pads on TRACKER write C-4 + Sxx; before it 1340af15 Sxx test, a3410512 Sxx play-from-slice, b4a50523 ARRANGER, a8307e29 Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it a14b55fc P4b surface; before that 5be5051f P4b views, 03c87827 P4b screens, 431cb184 BACK fix, 185a5179 P4a tracker-only, d1109466 P3c queueing, 5f1f2a46 CHANNEL menu, 2ff29d4f instrument LFO, e0e54e6c instrument FX1 / FX2, 535fdd00 LIVE SAMPLING into the slot, e4c325b6 INSTRUMENT MENU + OFF, 5c90d339 the tracker is HOME, 361812bd P3b JAM page, 379e67d0 SCENE = POOL key, da926788 P3a+ SLICE pads, 1ca4c13f P3a JAM pads, ec55f227 P2 POOL panel + lint fix, e8df6fac P1d, 213048ab P1c, b995f3fb P1a/P1b one pool, `0acf8ba5` (fix: PLAY silent after edits; before it 0adbc975 M3b–d plugin instruments; before it 5396b1ed M3a engine, 82f4fe69 LOAD INSTRUMENT, c104e020 footer, 5b87eda1 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
   - M1.2 `engine/seq/TrackerPlayer.h` + `seq/SongBuilder.cpp` (order list, any instrument on any track, OFF/CUT, volume, delay, phrases, loop).
   - M1.3 tracker mode: Sequencer plays installed SongImage (`InstallKind::Song`); settings `tracker.mode` (default 1), `tracker.pattern`; app frame hook resends song on edit (`app/views/track/Tracker.cpp`).
@@ -51,19 +51,19 @@ Last updated: 2026-12-09, after the user manual commit (see STATUS, last entry).
 ## Do not
 - Recreate the GitHub repo / run `gh repo create`, re-clone deck or the repo, or rebuild the `sp16-toolchain:v2-gcc13` Docker image (it exists).
 - Delete `build/*` (rebuild ≈25 min).
-- Without Developer's explicit approval: make the repo public, push to `upstream`, open PRs, or post anywhere external. Commits from 2026-12-09 on use a GitHub noreply address (repo-local `git config user.email`); older commits still carry the personal email (rewriting history is the only way to remove it).
+- Without Developer's explicit approval: push to `upstream`, open PRs, post anywhere external, or force-push. Commits use the GitHub noreply address (repo-local `git config user.email`; history was rewritten 2026-12-09 so every fork commit has it). Never commit the user's name, email or home paths: say "Developer", use `~/` paths.
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in 16a015dc: STOP and
+Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
 on the tracker, stale selected slot fixed.
 ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
 Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit).
-USER MANUAL done in d7ffbafe (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). Ask Developer:
-enable GitHub Pages (publishes publicly even from a private repo)? Keep the manual current when the UI changes
+USER MANUAL done in aaae417e (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). The repo is public and the
+manual is live on GitHub Pages (see Project). Keep the manual current when the UI changes
 (re-run scripts/manual-shots.sh). No Renoise / Dirtywave names in user docs. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
 Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
-Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the 16a015dc build.
+Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the a8307e29 build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.
