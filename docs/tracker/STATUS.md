@@ -465,3 +465,6 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   check job asks the API for a successful ci.yml run on the same commit (head_sha); found → its ci job is skipped and
   the release job accepts a skipped CI. Merging a green branch with --ff-only keeps the commit, so a release then
   takes only the build time; merge commits / squashes / direct pushes still run CI first.
+  Developer (v0.1.1: "this isn't publishing the desktop binary" — it was only inside the tarball): the desktop app is
+  also a loose asset now, `sp16-tracker-linux-x86_64` (the SP-16 one keeps the name `sp16-tracker`: the file name
+  names its data folder on the stick).

@@ -40,7 +40,8 @@ The app is started by the community **[boot menu](https://github.com/freesp16/bo
 see freesp16's [installation guide](https://freesp16.github.io/install/hardware/) for the details and
 troubleshooting. Download `sp16-tracker` from the
 [latest release](https://github.com/adamcathersides/sp16-tracker/releases/latest), or build it yourself (below).
-The same release has the Linux desktop app (`sp16-tracker-<version>-linux-x86_64.tar.gz`, built on Ubuntu 24.04).
+The same release has the Linux desktop app (`sp16-tracker-linux-x86_64`, also as a tarball with the licences; built
+on Ubuntu 24.04).
 
 1. Format a USB stick as **FAT32**.
 2. Put the boot menu's `autoexec.bin` ([latest release](https://github.com/freesp16/bootmenu/releases/latest)) and
