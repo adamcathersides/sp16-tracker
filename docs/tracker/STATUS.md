@@ -379,7 +379,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (slice 16 · AREA + n of the current instrument) and auditions that slice (LiveNote.slice → SLICE lock).
   trk.note c bits 16–23 / trk.noteAt bits 24–30 = slice + 1; trk.audition c bits 8–15 = slice + 1. Tests: app
   tracker area (+ Sxx cases), engine, surface, snapshot (1 expected); lints ok. Desktop 19:30, SP-16 19:31 (built from 662f9ed5).
-- USER MANUAL (Developer 2026-12-09: "comprehensive user documentation, maybe as a github page, with screenshots"):
+- d7ffbafe USER MANUAL (Developer 2026-12-09: "comprehensive user documentation, maybe as a github page, with screenshots"):
   docs/index.md + docs/manual/*.md (getting started, concepts, panel, TRACKER, instruments + POOL, JAM, ARRANGER,
   mixer, commands, quick reference, limitations), GitHub-Pages ready (docs/_config.yml: just-the-docs remote theme,
   excludes docs/tracker/). Screenshots: tests/snapshot/test_manual.cpp (hidden tag [.manual], demo song) →

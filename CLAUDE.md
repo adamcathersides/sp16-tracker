@@ -61,7 +61,7 @@ SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHA
 on the tracker, stale selected slot fixed.
 ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
 Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit).
-USER MANUAL done (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). Ask Developer:
+USER MANUAL done in d7ffbafe (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). Ask Developer:
 enable GitHub Pages (publishes publicly even from a private repo)? Keep the manual current when the UI changes
 (re-run scripts/manual-shots.sh). No Renoise / Dirtywave names in user docs. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes he brings.
 Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
