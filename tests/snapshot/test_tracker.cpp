@@ -1,5 +1,5 @@
 // TRACKER (fork: freesp16-tracker): the screen opens over a demo "tracker" view, shows notes / velocities / locks as
-// tracker rows, and the VIEW knob steps through track16's densities. Each density's frame is written to the
+// tracker rows, and the VIEW knob steps through the densities. Each density's frame is written to the
 // artifacts folder (tracker-<view>.ppm) for a visual check; the assertions read the frame's texts.
 #include "snapshot/Screens.h"
 

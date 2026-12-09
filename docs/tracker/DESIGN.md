@@ -2,7 +2,7 @@
 
 Status: draft v0.2, 2026-12-05. Base: freesp16 `main` @ dbcbceb (2026-12-05).
 Decided (2026-12-05):
-- Option B (tracker view + tracker features on freesp16's model). View densities borrowed from track16.
+- Option B (tracker view + tracker features on freesp16's model). Several view densities.
 - Personal **fork** for now (no upstream coordination needed; keep changes in separate modules so a later
   upstream offer or rebase stays possible).
 - Plug-in instrument in a cell plays through the **triggering track's** strip.
@@ -15,7 +15,7 @@ columns, any instrument in any cell, classic tracker effect commands — while k
 freesp16 feature (step sequencer, scenes, chains, arranger, mixer, FX, LFOs, CLAP, MIDI, sync) working on the
 same project. The tracker is a second editor over the same song, not a separate app.
 
-Non-goals for B: M8-style chains/phrases/tables (option C); MOD/XM/IT import (possible later via libopenmpt
+Non-goals for B: chains / phrases / tables (option C); MOD/XM/IT import (possible later via libopenmpt
 loaders); more than 16 tracks.
 
 ## 2. Constraints found in the code
@@ -90,14 +90,14 @@ listing what is lost. Stock import unchanged. freesp16-native saves keep everyth
 
 ## 5. UI — tracker screen
 
-- Rows vertical, playhead band fixed (track16 style), cursor row highlighted; row numbers in hex or dec (setting).
-- **Density (from track16)**, knob 6 + saved per project:
+- Rows vertical, playhead band fixed, cursor row highlighted; row numbers in hex or dec (setting).
+- **Density**, knob 6 + saved per project:
   `AUTO` (widest that fits all 16 tracks) · `FULL` NOTE INS VOL FX1 FX2 · `WIDE` NOTE INS VOL FX1 ·
-  `MEDIUM` NOTE INS · `COMPACT` NOTE · `RAIN` one glyph. track16 uses 14/10/6/3/1 chars per column;
+  `MEDIUM` NOTE INS · `COMPACT` NOTE · `RAIN` one glyph. A classic layout uses 14/10/6/3/1 chars per column;
   ours are wider in FULL (two FX columns) — target ≈ 17/13/6/3/1 at 800 px.
   Narrow densities still edit: the column under the cursor expands to FULL ("focus column").
 - **Editing on the panel:** SELECT jog = move row (SHIFT: 16 rows); knobs 1–5 = edit the value under the
-  cursor / column; pads in PLAY mode = chromatic note entry at cursor (track16's PLAY pad mode, pad 1 = C of
+  cursor / column; pads in PLAY mode = chromatic note entry at cursor (PLAY pad mode, pad 1 = C of
   current octave), SHIFT+pad = choose instrument; STEP keys = jump to row group; REC = edit mode on/off
   (with PLAY: live recording into rows); BAR keys = edit step (cursor advance 0–3 rows). Copy/paste/clear
   block, transpose, interpolate via SHIFT menu. All edits go through `edit/CommandBus` → undo works.
@@ -115,10 +115,10 @@ listing what is lost. Stock import unchanged. freesp16-native saves keep everyth
 | B3 | Tracker FX stage, first command set; Plugin/MIDI instruments in cells | each command has a golden-audio test; rt-lint clean; runs on unit (emu-smoke + real SP-16) |
 | B4 | Longer patterns (128/256 rows), FX3, block ops polish | memory/CPU budget measured on unit |
 
-## 6a. Phrases (requested 2026-12-06; Renoise model, tutorials.renoise.com/wiki/Phrase_Editor)
+## 6a. Phrases (requested 2026-12-06)
 
 Depends on B2 (instrument pool). Phase **P** after B3.
-- Model: `Instrument.phrases` (≤ 32 on the SP-16 for memory; Renoise allows 120), each a single-track mini pattern:
+- Model: `Instrument.phrases` (≤ 32 on the SP-16 for memory), each a single-track mini pattern:
   `lines` (1–256), `lpb`, `shuffle`, `loop` + `loopStart/loopEnd`, `keyTracking` (None / Transpose / Offset),
   `baseNote`, rows of {note, velocity, fx1, fx2}. `Instrument.phraseMode`: Off / Program (Zxx picks the phrase) /
   Keymap (key ranges → phrase, no overlap).
@@ -127,11 +127,11 @@ Depends on B2 (instrument pool). Phase **P** after B3.
   it emits the phrase's notes through the track's normal note path at the phrase's LPB (own clock, tempo-synced),
   transposed by key tracking; the next note on the track (or note-off / cut) stops it. Fixed-size, no allocation.
 - UI: PHRASE editor = the tracker screen in single-track mode on the selected instrument's phrase (same EDIT/FOLLOW,
-  densities, block ops); "create phrase from block" (Renoise's Create Phrase from selection).
-- Not planned: Renoise's Lua phrase scripting.
+  densities, block ops); "create phrase from block".
+- Not planned: phrase scripting.
 
 ### 6a.1 Decisions (2026-12-06 19:30, user)
-- Phrases live on **instruments** (Renoise model), not tracks. Up to 64 rows per phrase. Instrument pool kept as-is.
+- Phrases live on **instruments**, not tracks. Up to 64 rows per phrase. Instrument pool kept as-is.
 - Phrases come **next**, before B3 effect commands.
 - First cut: per instrument up to 16 phrases; mode Off / Program (the instrument's selected phrase plays; `Zxx`
   later switches it); key tracking Transpose around a base note (default C-4) — the triggering note transposes the
@@ -158,5 +158,5 @@ Desktop build for iteration; `tests/` snapshot (screen) + golden audio (engine) 
 5. Rebase cadence on upstream freesp16 (active project) — proposal: rebase at each phase boundary.
 
 ## 9. Licences
-freesp16 AGPL-3.0 (fork must stay AGPL). track16 GPL-3.0 — only its *idea* (densities) is used; if code is
-copied, GPLv3 code may be combined with AGPLv3 (GPLv3 §13), keep notices.
+freesp16 AGPL-3.0 (fork must stay AGPL). No code from other trackers is used; if GPLv3 code is ever
+copied, it may be combined with AGPLv3 (GPLv3 §13) — keep its notices.

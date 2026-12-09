@@ -30,7 +30,7 @@
   Tests: snapshot [tracker] 9 cases/51 assertions; app [tracker] 3 cases/43 assertions; lints ok.
   Desktop deliverable 01:56; SP-16 deliverable 01:58 (contains the new strings; glibc/ABI check ok).
   Not verified by ear: audition goes through the same engine path as MIDI-in notes but untested with audio.
-- 08:0x 2e103747: Renoise-style EDIT (REC) / FOLLOW (SHIFT+REC, setting tracker.follow); playhead separate from cursor
+- 08:0x 2e103747: EDIT (REC) / FOLLOW (SHIFT+REC, setting tracker.follow); playhead separate from cursor
   with FOLLOW off; live record at playing row (nearest row); BLOCK mark/copy/cut/paste/clear (SHIFT+BAR1-4, Ctrl+C/V,
   Delete). Tests: snapshot [tracker] 13/72, domain 7/82, app 4/67; lints ok. Frame: shots/tracker-edit.png.
   Desktop deliverable 07:48 (includes all src changes); SP-16 deliverable rebuilt after commit.
@@ -130,7 +130,7 @@
   Gaps: equal slices only (no moved points / transient detection / waveform); no slice-by-command (Sxx, M5).
 - M2 done apart from the gaps above. Next: M3 plugin + MIDI instruments (DESIGN-v2 §4, §7).
 - 2026-12-07 evening: the one-sample-per-track experiment (drop INS / INSTRUMENT / PHRASE) was dropped before it
-  built; it is kept in `git stash` ("WIP one-sample-per-track …"). Developer: back to the Renoise pool, made clearer and
+  built; it is kept in `git stash` ("WIP one-sample-per-track …"). Developer: back to the instrument pool, made clearer and
   quicker to reach; slots hold samples or CLAP plugins; plugin audio goes through an OUTPUT TRACK (DESIGN-v2 §2).
 - 5b87eda1 STEP / BAR pick the instrument: STEP 1–16 = slot of the page, BAR 1–4 = page (64 slots, setting
   tracker.slotPage); lamps (UiState.screenStep* → ShellPort::screenSlots → LampModel slotLamps): selected white,
@@ -167,7 +167,7 @@
 - Developer confirmed PLAY sounds after 0acf8ba5 (heard on desktop).
 - Decisions: the pool is the only source of sounds (tracks = mixer channels, no own sound, old projects not migrated);
   POOL side panel; JAM page with KIT + KEYS pads, STEP keys queue patterns there; remove the old groovebox sequencer;
-  instrument FX chains (≤ 2 per instrument, DSP cap) automatable from pattern fx columns (Renoise device commands);
+  instrument FX chains (≤ 2 per instrument, DSP cap) automatable from pattern fx columns;
   keep freesp16's sample manipulation + slicing (retargeted to instruments) and the XY FX pad.
 - Next: P1 one pool.
 - b995f3fb P1a/P1b: TrackerInstrument = freesp16's Playback / AmpEnvelope / SliceSettings + sliceNotes (tags 20–23;
@@ -342,7 +342,7 @@
 6. BACK on the tracker: hidden on the top screen (slot A shows PROJECT there).
 7. Track FX: they exist (CHANNEL menu FX1 / FX2) but were hard to find — Developer chose: tap a track's header in
    TRACKER (again on the selected one) opens its CHANNEL menu.
-8. ARRANGER (Renoise's pattern sequencer), first version = the sequence list: positions → patterns, insert /
+8. ARRANGER, first version = the sequence list: positions → patterns, insert /
    delete / clone / move, pick a pattern per position, playhead, jump to edit, loop a range. The per-track mute
    matrix later.
 Plan: commit A = 1, 2, 3 (stale slot), 4, 6; commit B = 5 + 7; commit C = 8.
@@ -368,7 +368,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   positions playing that pattern (it is the pattern's length).
 - Later (Developer, 2026-12-08: "I'll do that investigation later"): a shell on the unit over the LINK (Ethernet) port —
   first a read-only probe app from the boot menu (uname, os-release, cpuinfo, /sys/class/net, dmesg → a file on the
-  stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could Renoise's ARM build run on the
+  stick), then a dropbear / busybox telnetd app on a direct cable. Also asked: could a desktop tracker's ARM build run on the
   unit? (needs an armhf userland on the stick, X on the framebuffer, ALSA; the kernel age decides — see the probe.)
 - a3410512 (+ 1340af15 test) Sxx play-from-slice (Developer: "use the slices like any normal sample … play from offset"): a cell's fx1 `S xx` makes the
   note start at slice xx of its instrument's slice table (SET SLICE points; works without SLICED notes, the note keeps
@@ -384,7 +384,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   mixer, commands, quick reference, limitations), GitHub-Pages ready (docs/_config.yml: just-the-docs remote theme,
   excludes docs/tracker/). Screenshots: tests/snapshot/test_manual.cpp (hidden tag [.manual], demo song) →
   scripts/manual-shots.sh → docs/manual/img/*.png (30 frames, rendered by the GUI code; waveforms empty: no audio in
-  the demo). Re-run the script after UI changes. Developer: no Renoise / Dirtywave names in user docs.
+  the demo). Re-run the script after UI changes. Developer: no other products' names in the docs or code.
   Fix found by it: gui::StatusRow::layout wrote a 9th index into its 8-slot array with an 8-segment breadcrumb
   (ASan stack-buffer-overflow; reachable on the unit through long page chains) + regression test in
   test_status_strip. Pages NOT enabled: GitHub Pages on this private repo would publish the site publicly — needs
@@ -406,3 +406,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   install via the boot menu (build it yourself; no releases), build, the fork's files, branches, licence (AGPL only;
   freesp16's commercial licence does not cover the fork's changes), trademark / non-affiliation note; links the
   manual on GitHub Pages.
+- No other products named anywhere in the repo (Developer, 2026-12-09): mentions of other trackers reworded in
+  CLAUDE.md, docs/tracker/*, code comments and a test comment (text only). Tests: engine 431, app 143, domain 107,
+  snapshot 133 (1 expected); lints ok.
+- `main` merged from `tracker-first` (Developer, 2026-12-09): a fast-forward (main was upstream v0.5.0 = the fork
+  point dbcbceb6); README's branch list updated. Development continues on tracker-first, merged into main.

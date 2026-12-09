@@ -1,12 +1,12 @@
 // TRACKER (fork: freesp16-tracker DESIGN.md §5). A tracker view of the current pattern: rows down (one per step),
-// the 16 tracks across, a fixed cursor band the rows scroll through (the playing row while playing, track16 style).
+// the 16 tracks across, a fixed cursor band the rows scroll through (the playing row while playing).
 // Commands in Commands.md, data from the "tracker" view (TrackerView.h).
 //
-// Densities (track16's VIEW): AUTO picks the widest that fits all 16 tracks; FULL = NOTE VEL FX (the step's first
+// Densities (the VIEW knob): AUTO picks the widest that fits all 16 tracks; FULL = NOTE VEL FX (the step's first
 // lock and how many more), WIDE = NOTE VEL +n, MEDIUM = NOTE VEL, COMPACT = NOTE, RAIN = one glyph per cell. The
 // cursor's track is always drawn FULL ("focus column") so a narrow view still edits.
 //
-// EDIT and FOLLOW work as in Renoise's pattern editor:
+// EDIT and FOLLOW work as in a classic tracker's pattern editor:
 //   REC = EDIT mode on/off (a red border). Off: pads only sound their note. On: a pad writes its note at the cursor and
 //   the cursor moves EDIT STEP rows; NOTE / VEL / clear / cut / paste edit (they do nothing with EDIT off).
 //   SHIFT + REC = FOLLOW on/off (kept as a setting). While the pattern plays, FOLLOW ties the cursor to the playing row
@@ -79,7 +79,7 @@ constexpr float kColW[kDensities] = {0,
                                      kNoteW + kFieldGap + kInsW + 10,         // MEDIUM: NOTE INS
                                      kNoteW + 8,
                                      14};
-constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (track16's playhead: 62 %; editing: higher)
+constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (above the middle, for editing)
 
 constexpr int kColNote = 0, kColVel = 1;
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
@@ -220,7 +220,7 @@ public:
         row_ = std::clamp(row_, 0, n - 1);
         dl.fill(kArea, p.surface1, tk::radiusM);
         if (edit_)
-            dl.stroke(kArea, p.rec, 2, tk::radiusM); // EDIT: the red border (Renoise)
+            dl.stroke(kArea, p.rec, 2, tk::radiusM); // EDIT: the red border
         if (edit_)
             dl.text(kArea.x + 8, kArea.y + kHeadH / 2, Align::Left, TextStyleId::Caption, p.rec, "EDIT");
 

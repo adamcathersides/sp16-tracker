@@ -1,4 +1,4 @@
-// Fork (tracker, DESIGN.md §6a): Renoise-style phrases. A note on an instrument whose phrase is on starts that phrase
+// Fork (tracker, DESIGN.md §6a): Phrases. A note on an instrument whose phrase is on starts that phrase
 // on the note's track instead of a single hit: the phrase's lines play at the phrase's own speed (LPB, lines per
 // quarter note, from the PPQ the note started at), each note transposed by (triggering note − the phrase's base note)
 // (key tracking: Transpose), as On events of the track carrying the instrument's INSTRUMENT lock so they play the

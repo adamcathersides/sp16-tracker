@@ -1,4 +1,4 @@
-// The ARRANGER's data (view "arranger"; fork, tracker-first DESIGN-v2 §2c — Renoise's pattern sequencer): the song's
+// The ARRANGER's data (view "arranger"; fork, tracker-first DESIGN-v2 §2c): the song's
 // order list, each position's pattern and length, where the song plays. Filled by app/views/track/Tracker.cpp.
 // Null: one position playing pattern 00, stopped.
 #pragma once

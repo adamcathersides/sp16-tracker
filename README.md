@@ -10,7 +10,7 @@ and like it runs from a USB stick without changing anything on the instrument.
 **User manual: [adamcathersides.github.io/sp16-tracker](https://adamcathersides.github.io/sp16-tracker/)**
 (source in [`docs/manual`](docs/manual))
 
-> **Status: experimental.** This is a personal fork under active development on the `tracker-first` branch. Features
+> **Status: experimental.** This is a personal fork under active development. Features
 > are covered by automated tests, but many have not yet been played on the hardware. Expect rough edges, and keep
 > backups of anything you make. It is not an official freesp16 release, and the freesp16 maintainers do not support
 > it: please report problems with this fork here, not upstream.
@@ -61,7 +61,7 @@ libxkbcommon-dev wayland-protocols`). The build needs freesp16's [deck](https://
 this checkout (`../deck`) or fetches it.
 
 ```bash
-git clone -b tracker-first https://github.com/adamcathersides/sp16-tracker.git
+git clone https://github.com/adamcathersides/sp16-tracker.git
 cd sp16-tracker
 cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --preset linux-gcc -j8
 scripts/unit-build.sh               # the SP-16 build -> deliverables/unit-armel/freesp16
@@ -90,9 +90,11 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 
 ## Branches
 
-- `tracker-first` — the tracker as the whole app (active, documented here).
+- `main` — the SP-16 Tracker (merged from `tracker-first`).
+- `tracker-first` — where development happens; merged into `main` as it goes.
 - `tracker` — an earlier, frozen experiment: a tracker screen inside freesp16's step sequencer.
-- `main` — freesp16 upstream as forked (v0.5.0).
+
+Forked from freesp16 v0.5.0.
 
 ## License
 

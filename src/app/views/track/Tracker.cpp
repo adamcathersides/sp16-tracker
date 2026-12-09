@@ -503,7 +503,7 @@ void registerTracker(UiRouter& r, Shared& sh)
         cell.delay = 0;
         return part->writeSongCell(cell);
     });
-    // trk.insertRow / trk.deleteRow: a = track, b = row (Renoise's Insert / Backspace on one track).
+    // trk.insertRow / trk.deleteRow: a = track, b = row (insert / backspace on one track).
     r.addCommand("trk.insertRow", [part](const gui::UiCommand& c) {
         return domain::trk::shiftRows(part->sh.bus(), part->editedPattern(), c.a, c.b, true);
     });

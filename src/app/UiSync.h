@@ -33,7 +33,7 @@ void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed
                  const gui::popups::InputSourcesView* inputs = nullptr) noexcept;
 class SettingsValues;
 // Fork (ARRANGER, DESIGN-v2 §2c): the context bar's readout as POS · PAT · ROW (the song's order position, its pattern,
-// the row; stopped: the edited pattern), and Renoise's follow: with FOLLOW on (tracker.follow) while the song plays its
+// the row; stopped: the edited pattern), and follow: with FOLLOW on (tracker.follow) while the song plays its
 // order list, TRACKER's pattern (tracker.pattern) is the playing one. Once per frame, after fillUiState.
 void syncSongPlace(gui::UiState& st, const model::Project& p, const engine::UiFeed* feed, SettingsValues& settings) noexcept;
 // The engine's feed into the shell's EngineFeeds (meters, play positions).

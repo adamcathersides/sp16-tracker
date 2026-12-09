@@ -29,7 +29,7 @@ bool setPatternRows(edit::CommandBus&, int pattern, int rows); // 1–256; cells
 bool shiftRows(model::TrkPattern&, int track, int row, bool insert);
 bool shiftRows(edit::CommandBus&, int pattern, int track, int row, bool insert);
 
-// ---- ARRANGER (Renoise's pattern sequencer, DESIGN-v2 §2c): the order list ----
+// ---- ARRANGER (DESIGN-v2 §2c): the order list ----
 // An empty order list plays `fallback` (the pattern TRACKER edits) looped; the first ARRANGER edit makes it the
 // list's first position. Each edit returns the cursor's new position (−1 = refused, nothing changed).
 enum class OrderOp

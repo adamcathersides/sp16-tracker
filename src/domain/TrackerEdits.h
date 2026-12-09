@@ -124,7 +124,7 @@ bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int veloci
 // Clears the step: its trigger and every lock it holds. False when it was already empty.
 bool trackerClearStep(edit::CommandBus&, TrackPattern at, int step);
 
-// A block of rows × tracks (BLOCK: copy / cut / paste / clear, Renoise style). Cells and their locks, relative to the
+// A block of rows × tracks (BLOCK: copy / cut / paste / clear). Cells and their locks, relative to the
 // block's first track and row; a paste writes the whole block (empty cells too) over what is there, clipped to the
 // pattern's 16 tracks × 64 rows.
 struct TrackerBlock
@@ -164,7 +164,7 @@ bool trackerSetPhraseProps(edit::CommandBus&, int instrument, int phrase, int li
 // The same on a pattern in place (tests, and the commands above).
 bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity,
                     int offset = kNoOffset, int instrument = kNoInstrument) noexcept;
-// INSERT / DELETE a row of one track (Renoise's Insert / Backspace): the track's rows from `row` move down one (the
+// INSERT / DELETE a row of one track: the track's rows from `row` move down one (the
 // last row of the track's length drops) or up one (an empty row enters at the end), with their locks.
 bool trackerShiftRows(model::Pattern&, int track, int row, bool insert);
 bool trackerShiftRows(edit::CommandBus&, TrackPattern at, int row, bool insert);

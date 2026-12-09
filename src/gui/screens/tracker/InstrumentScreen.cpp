@@ -1,4 +1,4 @@
-// INSTRUMENT (fork: DESIGN.md §3.1, §6a; Renoise's instrument with its phrases). Opened from the TRACKER with
+// INSTRUMENT (fork: DESIGN.md §3.1, §6a; an instrument with its phrases). Opened from the TRACKER with
 // SHIFT + STEP 13. Left: the instruments 00–7F (name, sample state, phrases). Right: the chosen one — its sample and
 // its phrases, which one its notes play. The chosen instrument is the TRACKER's current one (new notes get it).
 //

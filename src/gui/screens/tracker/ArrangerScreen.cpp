@@ -1,4 +1,4 @@
-// ARRANGER (fork, tracker-first DESIGN-v2 §2c; Renoise's pattern sequencer): the song's order list — which pattern each
+// ARRANGER (fork, tracker-first DESIGN-v2 §2c): the song's order list — which pattern each
 // song position plays. Reached from the context bar's POS · PAT · ROW readout and the ARRANGER menu button.
 //
 // The list: one row per position — POS, the pattern (PAT, decimal 00–255), its length, a dot when it holds notes; the

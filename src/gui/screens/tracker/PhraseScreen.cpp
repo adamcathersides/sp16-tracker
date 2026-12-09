@@ -1,4 +1,4 @@
-// PHRASE (fork: DESIGN.md §6a; Renoise's Phrase Editor). The phrase of the TRACKER's current instrument as one
+// PHRASE (fork: DESIGN.md §6a). The phrase of the TRACKER's current instrument as one
 // tracker column: lines down, NOTE and VEL, the phrase's settings on the right. Opened from INSTRUMENT (EDIT PHRASE,
 // NEW PHRASE, SELECT push); BACK returns there. Data from the "tracker.phrase" view (PhraseView.h), commands trk.phrase*.
 //

@@ -4,7 +4,7 @@ Status: draft v0.1, 2026-12-06. Supersedes DESIGN.md (option B, "tracker inside 
 `tracker` branch keeps that version working.
 
 ## 1. Direction
-The SP-16 becomes a tracker first (Renoise / M8 style) that keeps the groovebox's performance features. freesp16's
+The SP-16 becomes a tracker first that keeps the groovebox's performance features. freesp16's
 engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framework stay; its step-sequencer song model
 (scenes × 16 patterns × 16 tracks × 64 steps, one sound per track, parameter locks) is replaced by a tracker model.
 
@@ -17,7 +17,7 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - **Size**: 16 tracks, up to 256 rows per pattern, 1 note column per track to start — the model and file format must
   allow more of each later (sizes are data, not fixed arrays; see §3).
 - **Plug-in synths are instruments**: a CLAP synth shows up in the instrument list and is picked per note exactly like
-  a sample (Renoise).
+  a sample.
 - **Phrases kept** (instrument phrases, key-tracked; the PhrasePlayer / model / screens done on `tracker` carry over).
 - **Slices as offsets**: an instrument's sample keeps its slice table; a note or command picks a slice / offset.
 - **Classic tracker instruments** (user, 2026-12-07): the INS column picks the instrument per note; an empty INS repeats
@@ -26,7 +26,7 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
   is kept in `git stash`): 64 instrument slots, numbered **01–64** in decimal everywhere. **STEP 1–16** pick the
   slot of the page and **BAR 1–4** the page; the lamps show it (selected slot white, slots holding an instrument amber,
   the page's BAR key lit). The selected slot is what the pads play and what new notes get. A slot holds a **sample or
-  a CLAP plugin** (MIDI later). Each track is a mixer channel with its own FX chain (Renoise). Done 2026-12-07: the
+  a CLAP plugin** (MIDI later). Each track is a mixer channel with its own FX chain. Done 2026-12-07: the
   always-visible `INS 03 · SMP · name` line; LOAD INSTRUMENT (BROWSE's list → sample, its PLUGIN rail → plug-in) for
   the selected slot; the selected STEP key again opens it (empty → LOAD INSTRUMENT, else its INSTRUMENT page; a
   plug-in's parameters from there). Later: a 4×4 overview page.
@@ -51,11 +51,11 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
   grid, zero-crossing snap, areas) instead of the parallel M2 fields; PLAYBACK, SET SLICE, AMP ENVELOPE and SAMPLING
   EDIT are retargeted from (scene, track) to the selected instrument and become the INSTRUMENT pages. Pads in KEYS mode
   on a sliced instrument play its slices (as freesp16's SLICE pads).
-- **Instrument FX chains (Renoise)**: each instrument has up to **2 FX** (freesp16 `EffectSlot`s: built-in effects or
+- **Instrument FX chains**: each instrument has up to **2 FX** (freesp16 `EffectSlot`s: built-in effects or
   CLAP FX), capped for the DSP budget. An instrument with FX (or a plug-in) is one chain per instrument: its voices →
   its FX → its **OUTPUT TRACK** strip (track FX → mixer). Instruments without FX play straight on the note's track.
   A global cap on live instrument FX instances (like freesp16's FX memory budget) refuses more with a message.
-- **FX automation from the pattern** (Renoise device commands), in the cell's fx1 / fx2 columns: command picks the
+- **FX automation from the pattern**, in the cell's fx1 / fx2 columns: command picks the
   device, digit the knob (1–6), value 00–FF scaled to the knob's range:
   `1k vv` / `2k vv` = the track's FX1 / FX2 knob k; `3k vv` / `4k vv` = the playing instrument's FX1 / FX2 knob k;
   `Xx vv` / `Yy vv` = the XY FX pad. Values hold until changed (no per-row reset). Part of M5's command set.
@@ -146,12 +146,12 @@ Re-planned 2026-12-08 (§2a), in this order, each step tested + pushed:
 - Track headers show the track's name; a tap on the selected track's header opens its CHANNEL menu (name, FX1, FX2,
   mixer) — tracks are renamed there (freesp16's TRACK NAME keyboard).
 - No BACK on the tracker (the top screen); slot A shows PROJECT there.
-- **ARRANGER** (Renoise's Pattern Sequencer), first version — the sequence list:
+- **ARRANGER**, first version — the sequence list:
   - A list of song positions (the order list), each = a pattern: `03  PAT 05  name  64 rows`; the playing position
     marked, the cursor's position highlighted.
   - SELECT turn = position; SELECT push = edit that position's pattern on TRACKER.
   - Knobs: POSITION · PATTERN (which pattern the position plays) · ROWS (the pattern's length, 1–256) · LPB.
   - Rail: NEW (a new empty pattern after the cursor) · CLONE (a copy of the pattern, as a new pattern, after) ·
     REPEAT (the same pattern again after) · DELETE (the position; the pattern stays) · MOVE ▲ / ▼.
-  - Loop a range of positions (Renoise's sequence loop): later in this step or next.
+  - Loop a range of positions: later in this step or next.
   - Later: the pattern matrix (per-track mutes per position), pattern names.

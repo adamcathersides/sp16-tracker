@@ -3,14 +3,15 @@
 Committed on `tracker-first` (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-09, after the history rewrite + going public (see STATUS, last entry).
+Last updated: 2026-12-09, after main was fast-forwarded to tracker-first (see STATUS, last entry).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
 
 ## Project
-- Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument (Renoise/M8 style) on top of freesp16 (AGPL-3.0).
+- Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument on top of freesp16 (AGPL-3.0).
 - Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, built from `tracker-first` /docs), `upstream` = freesp16/freesp16.
+- Branch `main` (origin): the tracker app — fast-forwarded to `tracker-first` (2026-12-09). Keep merging `tracker-first` into it (fast-forward) after tested commits; upstream freesp16 is the `upstream` remote, not `main`.
 - Branch `tracker` (frozen): tracker inside freesp16 (tracker screen, EDIT/FOLLOW, live record, block ops, instrument pool, phrases). Last commit `ea074b5a`.
 - Branch `tracker-first` (active): last code commit `43e8f857` (SLICE pads on TRACKER write C-4 + Sxx; before it 1340af15 Sxx test, a3410512 Sxx play-from-slice, b4a50523 ARRANGER, a8307e29 Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it a14b55fc P4b surface; before that 5be5051f P4b views, 03c87827 P4b screens, 431cb184 BACK fix, 185a5179 P4a tracker-only, d1109466 P3c queueing, 5f1f2a46 CHANNEL menu, 2ff29d4f instrument LFO, e0e54e6c instrument FX1 / FX2, 535fdd00 LIVE SAMPLING into the slot, e4c325b6 INSTRUMENT MENU + OFF, 5c90d339 the tracker is HOME, 361812bd P3b JAM page, 379e67d0 SCENE = POOL key, da926788 P3a+ SLICE pads, 1ca4c13f P3a JAM pads, ec55f227 P2 POOL panel + lint fix, e8df6fac P1d, 213048ab P1c, b995f3fb P1a/P1b one pool, `0acf8ba5` (fix: PLAY silent after edits; before it 0adbc975 M3b–d plugin instruments; before it 5396b1ed M3a engine, 82f4fe69 LOAD INSTRUMENT, c104e020 footer, 5b87eda1 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
   - M1.1 `model/TrackerSong.h` (sparse patterns ≤256 rows, order, track columns, lpb/speed; limits in `model::trk`), saved as `Project.song` (tag 101); `domain/TrackerSong.{h,cpp}`.
@@ -30,7 +31,7 @@ Last updated: 2026-12-09, after the history rewrite + going public (see STATUS, 
 - Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; replace the step-sequencer song model. Old sequencer stays behind the mode switch until M5.
 - No stock SP-16 project import/export. Keep groovebox features (pads, mutes, strip, AFS, sampling).
 - 16 tracks, ≤256 rows, 1 note column for now — keep it expandable.
-- Plug-in synths are instruments (Renoise style). Phrases live on instruments (≤16 × ≤64 lines, key-tracked transpose).
+- Plug-in synths are instruments. Phrases live on instruments (≤16 × ≤64 lines, key-tracked transpose).
 - Live arrangement: STEP keys queue patterns, BAR = banks (M4).
 - Classic tracker instruments (Developer, 2026-12-07): INS per note, empty INS repeats the track's last instrument. Keep groovebox play: pads live, live record, HOME/mixer/FX/strip/sampling.
 - Fork tags ≥100 in `model/fields.def`; `LockSlot::Instrument` appended last.
@@ -63,7 +64,7 @@ ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu but
 Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit).
 USER MANUAL done in aaae417e (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). The repo is public and the
 manual is live on GitHub Pages (see Project). Keep the manual current when the UI changes
-(re-run scripts/manual-shots.sh). No Renoise / Dirtywave names in user docs. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
-Later (Developer): shell over the LINK port / Renoise-on-unit investigation (STATUS, last entry).
+(re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
+Later (Developer): shell over the LINK port / desktop-tracker-on-unit investigation (STATUS, last entry).
 Waiting on Developer: note 3 (INS column shows the track?) not reproduced — ask them to re-check on the a8307e29 build.
 Deferred: P4 dead-code clean-up (docs/tracker/CLEANUP.md) — only when Developer asks.
