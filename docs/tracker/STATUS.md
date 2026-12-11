@@ -555,3 +555,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   6455 examples, encoding, loopback end to end); app 2998, gui, snapshot (1 expected) pass. Checked: desktop app +
   headless Chrome shows the live TRACKER screen. Next: the glyph atlas in the browser (exact text), input (touch /
   keys / on-page panel), a WEB DISPLAY row in UTILITY › SYSTEM › NETWORK, then CPU on the unit.
+- BINARY NAME (Developer, 2026-12-11: "make sure the binary is called sp16-tracker"): the CMake target is
+  `sp16-tracker` (was freesp16), so builds are build/<preset>/src/app/sp16-tracker and deliverables/<preset>/
+  sp16-tracker (no renaming for the stick); CI / release.yml / scripts / README / manual follow. Kept: the app identity
+  "freesp16" (the desktop's data folders ~/.config/freesp16, ~/.local/share/freesp16), the AppImage's internal layout,
+  upstream's release-package.sh names. Checked: desktop build + smoke boot (439.9 Hz), tests_plugin 2819, unit build.

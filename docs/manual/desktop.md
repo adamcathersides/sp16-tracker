@@ -23,7 +23,7 @@ libxkbcommon-dev wayland-protocols`).
 git clone https://github.com/adamcathersides/sp16-tracker.git
 cd sp16-tracker
 cmake --preset linux-release && cmake --build --preset linux-release
-deliverables/linux-release/freesp16
+deliverables/linux-release/sp16-tracker
 ```
 
 `linux-release` is the fast build for playing. The `linux-gcc` preset is a debug build with memory checkers, for

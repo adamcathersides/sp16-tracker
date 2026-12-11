@@ -13,7 +13,7 @@ docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e H
   trap "chown -R \$HOST_UID:\$HOST_GID build/armel-headless" EXIT
   cmake --preset armel-headless >/dev/null
   cmake --build --preset armel-headless
-  sh /deck/toolchains/sp16/check-glibc.sh build/armel-headless/src/app/freesp16 build/armel-headless/tests/tests_*[!.cmake] \
+  sh /deck/toolchains/sp16/check-glibc.sh build/armel-headless/src/app/sp16-tracker build/armel-headless/tests/tests_*[!.cmake] \
     build/armel-headless/tests/golden/tests_golden
   command -v qemu-arm >/dev/null || { apt-get update >/dev/null && apt-get install -y --no-install-recommends qemu-user >/dev/null; } # images before v2
   status=0
@@ -26,7 +26,7 @@ docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e H
     printf "%-48s " "$t"
     qemu-arm -L /opt/sp16/sysroot "$t" >/tmp/out.txt 2>&1 && grep -E "^(All tests passed|test cases:)" /tmp/out.txt || { status=1; cat /tmp/out.txt; }
   done
-  qemu-arm -L /opt/sp16/sysroot build/armel-headless/src/app/freesp16 --run_seconds=1 --audio_device=null | tail -1
+  qemu-arm -L /opt/sp16/sysroot build/armel-headless/src/app/sp16-tracker --run_seconds=1 --audio_device=null | tail -1
   # Project open/save under emulation (not the A9 timing: the unit measures that, HIL), the round trip on the ABI.
   qemu-arm -L /opt/sp16/sysroot build/armel-headless/tests/bench_project 1 /tmp/bench || status=1
   # The FX and engine benches on the ABI (smoke: timings under qemu are relative only; the unit enforces, HIL).

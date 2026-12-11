@@ -54,7 +54,7 @@ jobs:
       - name: Unit tests
         run: ctest --preset ${{ matrix.preset }}
       - name: Boot smoke (2 s, tone into a WAV file)
-        run: scripts/smoke-boot.sh build/${{ matrix.preset }}/src/app/freesp16 --display=none
+        run: scripts/smoke-boot.sh build/${{ matrix.preset }}/src/app/sp16-tracker --display=none
 
   armel:
     name: unit ABI (armel, qemu)

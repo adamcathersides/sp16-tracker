@@ -45,9 +45,9 @@ on Ubuntu 24.04).
 
 1. Format a USB stick as **FAT32**.
 2. Put the boot menu's `autoexec.bin` ([latest release](https://github.com/freesp16/bootmenu/releases/latest)) and
-   `sp16-tracker` in the stick's **root**. (A binary you built is `deliverables/unit-armel/freesp16`: rename it to
-   `sp16-tracker`.) The file name sets the app's data folder (`sp16-tracker-data/`) and settings file
-   (`sp16-tracker.conf`), so it stays apart from a stock freesp16 on the same stick.
+   `sp16-tracker` in the stick's **root** (a binary you built is `deliverables/unit-armel/sp16-tracker`). The file
+   name sets the app's data folder (`sp16-tracker-data/`) and settings file (`sp16-tracker.conf`), so it stays apart
+   from a stock freesp16 on the same stick.
 3. Switch the instrument on without the stick, wait for the stock home screen, then plug the stick in. Choose the
    app in the boot menu with **SELECT** and push to start.
 
@@ -67,7 +67,7 @@ this checkout (`../deck`) or fetches it.
 git clone https://github.com/adamcathersides/sp16-tracker.git
 cd sp16-tracker
 cmake --preset linux-gcc && cmake --build --preset linux-gcc -j8 && ctest --preset linux-gcc -j8
-scripts/unit-build.sh               # the SP-16 build -> deliverables/unit-armel/freesp16
+scripts/unit-build.sh               # the SP-16 build -> deliverables/unit-armel/sp16-tracker
 scripts/manual-shots.sh             # re-render the manual's screenshots after UI changes
 ```
 
@@ -90,7 +90,7 @@ the previous release.
 
 The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
 needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop
-(`cmake --preset linux-release && cmake --build --preset linux-release`, then `deliverables/linux-release/freesp16`);
+(`cmake --preset linux-release && cmake --build --preset linux-release`, then `deliverables/linux-release/sp16-tracker`);
 the manual's [desktop chapter](https://adamcathersides.github.io/sp16-tracker/manual/desktop.html) has its keys,
 mouse and settings.
 

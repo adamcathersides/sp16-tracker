@@ -2,11 +2,11 @@
 # Packages an SP-16 Tracker unit build for a GitHub release (.github/workflows/release.yml runs it on a
 # push to main, after scripts/unit-build.sh):
 #
-#   dist/sp16-tracker                          the stripped device binary (deliverables/unit-armel/freesp16, renamed)
+#   dist/sp16-tracker                          the stripped device binary (deliverables/unit-armel/sp16-tracker)
 #   dist/sp16-tracker-<version>-armel.tar.gz   the same binary with LICENSE, THIRD_PARTY.md and INSTALL.txt
-#   dist/sp16-tracker-linux-x86_64             the Linux desktop app on its own (deliverables/linux-release/freesp16)
+#   dist/sp16-tracker-linux-x86_64             the Linux desktop app on its own (deliverables/linux-release/sp16-tracker)
 #   dist/sp16-tracker-<version>-linux-x86_64.tar.gz
-#                                              the Linux desktop app (deliverables/linux-release/freesp16, when it
+#                                              the Linux desktop app (deliverables/linux-release/sp16-tracker, when it
 #                                              is there) with LICENSE, THIRD_PARTY.md and INSTALL.txt
 #   dist/sp16-tracker-<version>.sha256         SHA-256 sums of the files above
 #   deliverables/release-notes.md              the notes (below), then install notes and the files table
@@ -21,7 +21,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 previous=${2:-}
-binary=deliverables/unit-armel/freesp16
+binary=deliverables/unit-armel/sp16-tracker
 [ -f "$binary" ] || { echo "$binary is missing: run scripts/unit-build.sh first" >&2; exit 1; }
 file "$binary" | grep -q "ELF 32-bit LSB executable, ARM" || { echo "$binary is not an ARM executable" >&2; exit 1; }
 
@@ -52,7 +52,7 @@ EOF
 chmod 644 "$stage/$pkg/INSTALL.txt"
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$pkg.tar.gz" "$pkg"
 
-desktop=deliverables/linux-release/freesp16
+desktop=deliverables/linux-release/sp16-tracker
 dpkg=$name-$version-linux-x86_64
 has_desktop=0
 if [ -f "$desktop" ]; then

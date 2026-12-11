@@ -41,7 +41,7 @@ Last updated: 2026-12-11, network work (branch feat/network-investigation: tools
 - Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
 - Builds: sanitizer builds `-j2` max (~3.8 GB RAM); build + test helper used tonight: write a script that builds the
   app + test targets then runs each suite to its own log; run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
-- Outputs: desktop `deliverables/linux-gcc/freesp16` (copy from `build/linux-gcc/src/app/freesp16` after `ninja -C build/linux-gcc -j2 src/app/freesp16`), SP-16 `deliverables/unit-armel/freesp16` (unit-build.sh writes it; ends with glibc/ABI check lines).
+- Outputs: desktop `deliverables/linux-gcc/sp16-tracker` (copy from `build/linux-gcc/src/app/sp16-tracker` after `ninja -C build/linux-gcc -j2 src/app/sp16-tracker`), SP-16 `deliverables/unit-armel/sp16-tracker` (unit-build.sh writes it; ends with glibc/ABI check lines).
 - Tests: `ninja -C build/linux-gcc -j2 tests/tests_<suite>` (engine, app, domain, snapshot, surface, model …), run `ASAN_OPTIONS=detect_leaks=0 build/linux-gcc/tests/tests_<suite> ["[tag]"]` (snapshot from repo root or build dir). Run the full app + snapshot + engine suites before each commit, not only tagged cases. Before pushing to main: the
   FULL `ctest -j2` in build/linux-gcc (≈ 10 min; all 1900 tests incl. the gui suite, each case in its own process, LeakSanitizer ON —
   CI does exactly this; running suites with detect_leaks=0 hid leaks and the gui suite was never run until 2026-12-09).
