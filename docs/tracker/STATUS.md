@@ -510,3 +510,13 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   report.txt (system, network, USB gadget, modules, tools / busybox applets, processes), dmesg.txt, config.gz.
   Tested: desktop build and the armel build under qemu (glibc 2.13 / softfp check ok). Not yet run on the unit.
   The report holds unit details (MAC, serials): never commit it.
+  PROBE RESULTS (unit, 2026-12-11, probe 0.1.1; the report itself stays off the repo): kernel 3.0.101 (i.MX6, 2019),
+  BusyBox 1.20.2, apps run as root (uid 0). eth0 = the fec driver, 100 Mb/s full duplex with a cable in; it had a DHCP
+  lease from the router (192.168.1.x/24, default route, /etc/resolv.conf filled), most likely taken by the stock
+  software at power-on — no DHCP client was running while the probe ran, so nothing renews the lease — plus the boot
+  menu's eth0:16 = 169.254.16.16/16. On the unit: busybox ifconfig / route / udhcpc / telnetd / inetd / nc / wget /
+  ntpd, /sbin/ip, ethtool, strace, /usr/sbin/dropbear (dropbearmulti), /root/pdj/gdbserver; getty on the serial
+  console ttymxc0 (inside the case). USB-B: only Pioneer's own gadget2 modules (g_midi2, g_mass_storage2, g_audio2);
+  the kernel has no serial / Ethernet / FunctionFS / configfs gadget (CONFIG_USB_G_SERIAL, CONFIG_USB_ETH not set,
+  no /sys/class/udc) — a USB console would need kernel modules built for this kernel: dropped. Access route instead:
+  the unit's own dropbear, started by a small boot-menu app with a public key from the stick (no AES key needed).
