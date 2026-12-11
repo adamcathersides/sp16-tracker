@@ -192,7 +192,7 @@ bool GuiHost::ensureRenderer(hal::RenderSurface& surface, std::string& error)
     surfaceSize_ = surface.size();
     // The largest canvas scale with an offline atlas that fits the surface.
     const float scale = surfaceSize_.width >= 1280 && surfaceSize_.height >= 768 ? 1.0f : 0.625f;
-    gui::registerEmbeddedAtlas(); // the unit's build: the 0.625 atlas inside the program
+    gui::registerEmbeddedAtlas(); // the atlases inside the program (the unit: 0.625; the desktop: 0.625 + 1.0)
     if (! atlas_.loaded() || atlas_.scale() != scale)
         if (! atlas_.loadFrom(atlasDir_, scale, error))
             return false;

@@ -5,6 +5,15 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.5]
+
+### Fixed
+- **The Linux desktop download drew no text**: its font atlases were not inside the program, and the release ships
+  it as a single file. Both atlases are now built in (the SP-16 build already carried its own), and the release
+  checks for them.
+- MIDI: input merged into an output right after the port was attached could be lost (the output thread discarded
+  it as left over from before). This also made a CI test fail now and then.
+
 ## [0.1.4]
 
 ### Added

@@ -146,6 +146,16 @@ jobs:
           grep -aq "$VERSION" deliverables/linux-release/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
       - name: Boot smoke (2 s, tone into a WAV file)
         run: scripts/smoke-boot.sh deliverables/linux-release/freesp16 --display=none
+      - name: The glyph atlases are inside the program (it ships as one file; the smoke boot draws nothing)
+        run: |
+          python3 -I - deliverables/linux-release/freesp16 resources/atlas/atlas-inter-4.1-*.bin <<'PY'
+          import sys
+          exe = open(sys.argv[1], "rb").read()
+          missing = [f for f in sys.argv[2:] if open(f, "rb").read() not in exe]
+          for f in missing:
+              print(f"::error::{f} is not embedded: the downloaded app would draw no text")
+          sys.exit(1 if missing else 0)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: build-linux-release
