@@ -538,3 +538,9 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   gui is visible and usable"): docs/tracker/WEB-DISPLAY.md — stream the DrawList (Fill / Stroke / Text / Image) over a
   WebSocket to a Canvas2D client with the same glyph atlas; input back as touch / keys / an on-page panel; first step
   a read-only mirror. Its own branch later.
+- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave 192.168.1.106). Fixed on the way:
+  9b73fafc the unit's dropbearmulti only picks its program by argv[0] (`dropbearmulti dropbear` printed its list:
+  "FAILED: 'scp' - secure copy") → symlinks in /root/.ssh/bin; a6a2b9d3 "/root must be owned by user or root, and not
+  writable by others" (ssh.log on the stick) → chmod go-w on root's home. Clients need KexAlgorithms
+  +diffie-hellman-group1-sha1, HostKeyAlgorithms +ssh-rsa, PubkeyAcceptedAlgorithms ssh-rsa (manual network.md).
+  a6a2b9d3 is on the stick; a login with it is NOT yet verified (its commit title says "work" — it means the fix).
