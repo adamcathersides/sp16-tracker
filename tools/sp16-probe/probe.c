@@ -1,6 +1,6 @@
 // sp16-probe: a read-only look at the SP-16's system, started from the boot menu like any app.
 //
-// It changes nothing on the unit. It writes what it finds to <stick>/sp16-probe/ (BOOTMENU_STICK; on a desktop the
+// It changes nothing on the unit. It writes what it finds to <stick>/sp16-probe-report/ (BOOTMENU_STICK; on a desktop the
 // first argument, else ./sp16-probe-out) and exits; the boot menu then comes back:
 //   report.txt   kernel, user, network (interfaces, addresses, routes, carrier), USB gadget state, kernel modules,
 //                tools on the system (busybox applets, ifconfig / ip / udhcpc / ...), mounts, processes
@@ -31,7 +31,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define PROBE_VERSION "0.1.0"
+#define PROBE_VERSION "0.1.1"
 
 // ------------------------------------------------------------------------------------------- boot menu app-info note
 // docs/apps.md of the boot menu: section .note.appinfo, owner APPINFO, type 1, a 128-byte header then RGBA8 pixels.
@@ -529,13 +529,20 @@ int main(int argc, char** argv)
     if (argc > 1)
         snprintf(g_dir, sizeof g_dir, "%s", argv[1]);
     else if (stick && *stick)
-        snprintf(g_dir, sizeof g_dir, "%s/sp16-probe", stick);
+        snprintf(g_dir, sizeof g_dir, "%s/sp16-probe-report", stick); // not <stick>/sp16-probe: that is the program
     else
         snprintf(g_dir, sizeof g_dir, "sp16-probe-out");
     mkdir(g_dir, 0755);
     char path[1100];
     snprintf(path, sizeof path, "%s/report.txt", g_dir);
     g_report = fopen(path, "we");
+    if (! g_report && access("/root/data", W_OK) == 0) // the boot menu's data folder for this app, on the stick too
+    {
+        say("cannot write %s (%s): using /root/data", path, strerror(errno));
+        snprintf(g_dir, sizeof g_dir, "/root/data");
+        snprintf(path, sizeof path, "%s/report.txt", g_dir);
+        g_report = fopen(path, "we");
+    }
     if (! g_report)
     {
         say("cannot write %s: %s", path, strerror(errno));

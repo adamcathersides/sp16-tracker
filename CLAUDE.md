@@ -74,7 +74,7 @@ Last updated: 2026-12-11, network investigation started (branch feat/network-inv
 
 ## Next step
 NETWORK (branch `feat/network-investigation`, STATUS last entry): Developer runs tools/sp16-probe on the unit and brings back
-<stick>/sp16-probe/ + bootmenu.log; then decide: static IP / DHCP settings in the app (or the boot menu's own ssh_ip /
+<stick>/sp16-probe-report/ + bootmenu.log; then decide: static IP / DHCP settings in the app (or the boot menu's own ssh_ip /
 ssh_dhcp), and a USB-B console if g_serial / g_ether exist. Not merged to main (a merge = a release).
 Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,

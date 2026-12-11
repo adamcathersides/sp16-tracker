@@ -498,7 +498,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   thread drained its merge queues at start-up, discarding input merged right after attach(); the drain moved into
   attach(). Stress (4 busy CPUs): before 13 / 300 failures, after 0 / 200. Lesson: check a "fix" build actually
   compiled before trusting a stress loop (one loop ran the old binary after a -Werror unused-variable failure).
-- NETWORK investigation (Developer, 2026-12-11, branch `feat/network-investigation`: "get the network interface up …
+- NETWORK investigation (Developer, 2026-12-11; probe 0.1.1: the report goes to <stick>/sp16-probe-report/ — 0.1.0 failed on the unit, its folder name was the program file's; bootmenu.log already shows eth0:16 = 169.254.16.16, BusyBox 1.20.2, branch `feat/network-investigation`: "get the network interface up …
   a static IP or an IP from DHCP"). Found: nothing in freesp16 / deck configures an interface (deck only lists them;
   PRO DJ LINK binds to whatever address exists). But the boot menu's launcher.sh (freesp16/bootmenu image/) already
   runs `ifconfig eth0 up` + an alias eth0:16 = 169.254.16.16/16 on every start (unless `ssh=0` in bootmenu.conf),

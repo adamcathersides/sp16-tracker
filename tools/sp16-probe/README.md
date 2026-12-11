@@ -10,7 +10,7 @@ Use:
 2. Optional: plug an Ethernet cable into the LINK port (to a router or a computer) first, so the report shows a link.
 3. Start the unit, plug the stick in, pick **SP-16 probe** in the boot menu. It runs for a few seconds (the screen
    shows nothing), then the boot menu comes back.
-4. The stick now has `sp16-probe/report.txt`, `dmesg.txt` and, if the kernel has one, `config.gz`
+4. The stick now has `sp16-probe-report/report.txt`, `dmesg.txt` and, if the kernel has one, `config.gz`
    (plus `bootmenu.log`, which has the launcher's `runner: net:` lines).
 
 The report holds details of your unit (MAC address, serial numbers in the kernel log): do not commit it to this
