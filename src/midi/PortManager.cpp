@@ -78,10 +78,20 @@ base::Result<void> PortManager::attach(int slot, std::unique_ptr<hal::MidiPort> 
     c.realtimeQueue = info.realtimeQueue;
     s->writer.configure(c);
     s->port = std::move(port);
-    // A new producer / consumer on the slot's queues (the previous threads are gone).
+    // A new producer / consumer on the slot's queues (the previous threads are gone). What a previous attachment left
+    // in the merge queues into this slot is stale: dropped here, before the threads start (fork, 2026-12-11: the
+    // writer thread used to drop it when it started, and with it whatever an input had merged in since attach()
+    // returned — lost on a busy machine).
     hub_.releasePort(slot);
     for (auto& q : (*merge_)[static_cast<std::size_t>(slot)])
+    {
         q.releaseOwnership();
+        MergeMsg stale {};
+        while (q.pop(stale))
+        {
+        }
+        q.releaseOwnership(); // the writer thread pops from here on
+    }
     for (auto& to : *merge_)
         to[static_cast<std::size_t>(slot)].releaseOwnership();
     Slot& ref = *s;
@@ -298,13 +308,7 @@ void PortManager::writerLoop(Slot& s) noexcept
     const int outHandle = s.port->outputHandle();
     bool pollingOut = false, hwOn = false, hwTried = false;
     std::array<base::os::PollReady, 4> ready {};
-    auto& queues = (*merge_)[slot];
-    // What a previous attachment left in the merge queues is stale.
-    MergeMsg m {};
-    for (auto& q : queues)
-        while (q.pop(m))
-        {
-        }
+    auto& queues = (*merge_)[slot]; // (attach() dropped what a previous attachment left in them)
     std::array<MergeMsg, kSlots> held {};
     std::array<bool, kSlots> hasHeld {};
     int sysexOwner = -1; // the input whose SysEx is being collected (the others' SysEx waits)

@@ -489,3 +489,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (3) TRACKER: SELECT push = OFF / clear (was SHIFT + push), SHIFT + SELECT push = NOTE ↔ VEL. PHRASE keeps SHIFT +
   push = clear line (not asked).
   CHANGELOG-TRACKER.md [0.1.4] written for the release notes (0.1.3 = the CI change, merged first).
+- 0.1.5 fixes (Developer, 2026-12-11: "check the linux build from the GH release"; "make the flaky MIDI test more
+  tolerant"). (1) The v0.1.4 desktop download drew NO TEXT: "renderer: no atlas resources/atlas/atlas-inter-4.1-1.bin"
+  — only the sp16 build embedded its atlas; the release ships the desktop app as one file. The linux platform now
+  embeds 0.625 + 1.0 (src/gui/CMakeLists.txt, EmbeddedAtlas.cpp); release.yml's desktop job fails when the atlas bytes
+  are not in the binary (it fails on v0.1.4's). Verified: linux-release build copied out of the repo, windowed, empty
+  HOME → "atlas 1.000", text renders. (2) The flaky CI test was a real race, not slowness: PortManager's writer
+  thread drained its merge queues at start-up, discarding input merged right after attach(); the drain moved into
+  attach(). Stress (4 busy CPUs): before 13 / 300 failures, after 0 / 200. Lesson: check a "fix" build actually
+  compiled before trusting a stress loop (one loop ran the old binary after a -Werror unused-variable failure).

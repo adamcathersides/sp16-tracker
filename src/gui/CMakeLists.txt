@@ -35,9 +35,15 @@ app_module(gui
 target_include_directories(app_gui PUBLIC ${APP_GUI_GENERATED})
 # The unit's build carries its 0.625 atlas inside the program (gui::registerEmbeddedAtlas → deck's
 # GlyphAtlas::setEmbedded): a boot menu starts it from a RAM disk, where no resources/ folder sits beside it.
+# The desktop build (fork, 2026-12-11) carries both scales: the release ships it as one file, with no resources/ beside
+# it (a window picks 0.625 or 1.0 by its scale); without them the text did not render.
+set(APP_ATLAS_DIR ${PROJECT_SOURCE_DIR}/resources/atlas)
 if(DECK_PLATFORM STREQUAL "sp16")
-    set(APP_EMBEDDED_ATLAS ${PROJECT_SOURCE_DIR}/resources/atlas/atlas-inter-4.1-0.625.bin)
     set_source_files_properties(EmbeddedAtlas.cpp PROPERTIES
-        COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_EMBEDDED_ATLAS}\""
-        OBJECT_DEPENDS ${APP_EMBEDDED_ATLAS})
+        COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_ATLAS_DIR}/atlas-inter-4.1-0.625.bin\""
+        OBJECT_DEPENDS ${APP_ATLAS_DIR}/atlas-inter-4.1-0.625.bin)
+elseif(DECK_PLATFORM STREQUAL "linux")
+    set_source_files_properties(EmbeddedAtlas.cpp PROPERTIES
+        COMPILE_DEFINITIONS "APP_EMBED_ATLAS_0625=\"${APP_ATLAS_DIR}/atlas-inter-4.1-0.625.bin\";APP_EMBED_ATLAS_1=\"${APP_ATLAS_DIR}/atlas-inter-4.1-1.bin\""
+        OBJECT_DEPENDS "${APP_ATLAS_DIR}/atlas-inter-4.1-0.625.bin;${APP_ATLAS_DIR}/atlas-inter-4.1-1.bin")
 endif()

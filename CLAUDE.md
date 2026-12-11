@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-11, after LIVE / ARRANGEMENT mode, pattern names + colours, SELECT push = delete (0.1.4) and the no-repeated-CI change (0.1.3).
+Last updated: 2026-12-11, after 0.1.5 fixes (desktop app embeds its glyph atlases — v0.1.4's download drew no text; MIDI merge race), 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours, SELECT push = delete) and 0.1.3 (no repeated CI).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
