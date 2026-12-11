@@ -76,7 +76,9 @@ Last updated: 2026-12-11, after 0.1.6 (network / SSH / web display first step / 
 RELEASED 0.1.6 (PR #6, 2026-12-11): network on the LINK port (app/NetworkHost: DHCP / STATIC / OFF, SSH server —
 DHCP + SSH verified on the unit), web display first step (app/web, web_port=<port>; docs/tracker/WEB-DISPLAY.md),
 tools/sp16-probe, the program renamed sp16-tracker, deck in this repo (deck/), the headphone-after-xrun fix in deck's
-CodecGroup. 0.1.7 = the manual's web display section. The SP-16 on the LAN: ssh root@<its DHCP address> with the manual's
+CodecGroup. 0.1.7 = PR #7 (branch docs/web-display): WEB DISPLAY + FRAME RATE (5–30 fps) rows in UTILITY › SYSTEM ›
+NETWORK and the manual's web display section — OPEN, NOT MERGED (Developer shut down mid-check, 2026-12-11): when its
+branch CI is green, run the full ctest, then squash-merge it (Developer approved the merge; a merge = the 0.1.7 release). The SP-16 on the LAN: ssh root@<its DHCP address> with the manual's
 old-algorithm options and Developer's RSA key (ask Developer which); the stick has sp16-tracker.conf web_port=8080,
 log_file=1.
 Next (ask Developer): try the headphone fix on the unit (log over SSH: <data>/logs); measure the web display's CPU on
