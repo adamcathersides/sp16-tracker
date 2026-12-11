@@ -151,7 +151,13 @@ TEST_CASE("ports: OUT + IN merges input into the unit's output (own clock filter
     CHECK(thru[2].bytes[0] == 0xFA);
     CHECK(thru[3].bytes[0] == 0x80);
     const auto merged = collect(hub, 1, 2);
-    REQUIRE(merged.size() == 2);
+    {
+        const auto a = pm.stats(1), b = pm.stats(2);
+        INFO("in2 merged " << b.merged << " dropped " << b.mergeDropped << " | out1 written " << a.written << " bytesOut "
+                           << a.bytesOut << " writerDropped " << a.writerDropped << " | in1 messages " << a.messagesIn
+                           << " bytes " << a.bytesIn << " inDropped " << a.inDropped);
+        REQUIRE(merged.size() == 2);
+    }
     CHECK(merged[0].bytes[0] == 0x90);
     CHECK(merged[1].bytes[0] == 0x80); // F8 and FA filtered: our own clock and START/STOP are out there
     MidiInEvent extra;
