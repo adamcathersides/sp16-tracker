@@ -468,3 +468,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   Developer (v0.1.1: "this isn't publishing the desktop binary" — it was only inside the tarball): the desktop app is
   also a loose asset now, `sp16-tracker-linux-x86_64` (the SP-16 one keeps the name `sp16-tracker`: the file name
   names its data folder on the stick).
+- NO REPEATED CI (Developer, 2026-12-11: "a lot of repeated builds"): 0.1.2 ran CI three times on the same code
+  (branch push, its PR, and the release, because the merge button's merge commit has a new hash). Now ci.yml skips
+  its jobs on a PR from this repo's own branch (the push ran them), and release.yml's check compares the source TREE
+  with every successful non-PR ci.yml run (a merge-button merge of an up-to-date branch = the branch tip's tree →
+  CI skipped; only the two release builds run). Checked against f67d9fd9 / 2001dc01 (same tree).

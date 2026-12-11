@@ -1,7 +1,7 @@
 # SP-16 Tracker release, on every push (merge) to main: works out the version (scripts/tracker-next-version.sh:
 # SP16_TRACKER_VERSION in CMakeLists.txt names the series, each release after the first bumps the patch); runs the
-# whole CI (ci.yml) on the commit unless ci.yml already passed on this exact commit (a branch fast-forwarded into
-# main after its CI went green: same commit, nothing new to test) and, at the same time, the two release builds with that version compiled in: the
+# whole CI (ci.yml) on the commit unless ci.yml already passed on the same files (a branch fast-forwarded or merged into
+# main after its CI went green, with main not moved on meanwhile: nothing new to test) and, at the same time, the two release builds with that version compiled in: the
 # SP-16 binary in the toolchain container (deck's toolchains/sp16/Dockerfile, cached between runs, against the deck
 # commit cmake/Deck.cmake pins) and the Linux desktop app (linux-release). CI's own builds are debug / sanitizer /
 # test builds, so they are not what ships. When CI and both builds pass, it packages them
@@ -53,19 +53,28 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
       - id: t
-        name: Has ci.yml passed on this commit already?
+        name: Has ci.yml passed on this exact source already?
+        # Compared by TREE, not commit: a PR merged with GitHub's merge button makes a new merge commit whose files are
+        # those of the branch tip CI already tested (when the branch was up to date with main), so there is nothing new
+        # to test. Any difference in the files (main moved on, a conflict resolved) runs CI. pull_request runs do not
+        # count: on a PR from this repo's own branch their jobs are skipped (the branch push ran them), so "success"
+        # there tested nothing.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" \
-            -q .total_count || echo 0)
-          if [ "${passed:-0}" -gt 0 ]; then
-            echo "ci.yml passed on $GITHUB_SHA already: CI is skipped, only the release builds run"
-            echo "tested=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No passed ci.yml run on $GITHUB_SHA: CI runs first"
-            echo "tested=false" >> "$GITHUB_OUTPUT"
-          fi
+          want=$(git rev-parse "$GITHUB_SHA^{tree}")
+          tested=false
+          for sha in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&per_page=50" \
+                         -q '.workflow_runs[] | select(.event != "pull_request") | .head_sha' 2>/dev/null | sort -u); do
+            git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+            if [ "$(git rev-parse "$sha^{tree}")" = "$want" ]; then
+              echo "ci.yml passed on $sha, the same files as $GITHUB_SHA: CI is skipped, only the release builds run"
+              tested=true
+              break
+            fi
+          done
+          [ "$tested" = true ] || echo "No passed ci.yml run on these files: CI runs alongside the release builds"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI

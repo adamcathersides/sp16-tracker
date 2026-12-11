@@ -8,7 +8,7 @@ name: ci
 on:
   push:
     branches-ignore: [main] # main's pushes get CI inside release.yml (it runs this file before releasing)
-  pull_request:
+  pull_request: # only a fork's PRs run here: a PR from a branch of this repo has the branch push's run (see `if:` below)
   workflow_dispatch:
   workflow_call: # the release workflow runs these checks before it builds (release.yml)
 
@@ -22,6 +22,7 @@ concurrency:
 jobs:
   lint:
     name: layers and lint
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository # no second run of a branch push
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +35,7 @@ jobs:
 
   build:
     name: ${{ matrix.preset }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository # no second run of a branch push
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +58,7 @@ jobs:
 
   armel:
     name: unit ABI (armel, qemu)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository # no second run of a branch push
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
@@ -84,6 +87,7 @@ jobs:
 
   sdk:
     name: CLAP SDK example
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository # no second run of a branch push
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

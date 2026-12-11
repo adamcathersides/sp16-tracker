@@ -51,8 +51,9 @@ Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branche
 - Releases (Developer, 2026-12-09: "the release handled by the pipeline"): EVERY push / merge to main is released by
   release.yml: version from `scripts/tracker-next-version.sh` (SP16_TRACKER_VERSION in CMakeLists.txt = the series'
   first version; then patch +1 per release; raise it on a branch to start a new series), full CI (ci.yml via
-  workflow_call; skipped when ci.yml already passed on the same commit, i.e. a green branch fast-forwarded into main —
-  so merge with --ff-only after the branch's CI is green; ci.yml itself runs on other branches' pushes and PRs) IN PARALLEL with the two release builds
+  workflow_call; skipped when a non-PR ci.yml run already passed on the same source tree, i.e. a green branch merged
+  (fast-forward or GitHub's merge button) while up to date with main; ci.yml runs on other branches' pushes, and on PRs
+  only from forks — a same-repo PR's jobs are skipped) IN PARALLEL with the two release builds
   (job unit: unit-armel in the toolchain container; job desktop: linux-release -DAPP_BUILD_TESTS=OFF + smoke boot;
   both with the version sed'ed in, passed on as artifacts — CI's own builds are debug / ASan / test builds, not
   shippable), then the release job packages both (desktop = sp16-tracker-<v>-linux-x86_64.tar.gz),
