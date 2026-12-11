@@ -64,6 +64,9 @@ the unit while SSH SERVER is ON, so keep it OFF when you are not using it, and o
 
    These old algorithms are weak by today's standards: another reason to keep SSH SERVER OFF when not in use.
 
+An SSH session starts with a short `PATH`: `export PATH=/sbin:/usr/sbin:/bin:/usr/bin` gives you `ifconfig`, `ip`
+and the rest.
+
 What is where on the unit: the root file system, `/etc` and `/tmp` are in RAM (gone at power-off); the stick is
 `/media/usb1/sda1` and the app's data folder `/root/data`; the tools are BusyBox's.
 

@@ -543,4 +543,6 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   "FAILED: 'scp' - secure copy") → symlinks in /root/.ssh/bin; a6a2b9d3 "/root must be owned by user or root, and not
   writable by others" (ssh.log on the stick) → chmod go-w on root's home. Clients need KexAlgorithms
   +diffie-hellman-group1-sha1, HostKeyAlgorithms +ssh-rsa, PubkeyAcceptedAlgorithms ssh-rsa (manual network.md).
-  a6a2b9d3 is on the stick; a login with it is NOT yet verified (its commit title says "work" — it means the fix).
+  VERIFIED on the unit (a6a2b9d3): ssh root@192.168.1.106 logs in (key only); our udhcpc holds the lease ("Lease of
+  192.168.1.106 obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
+  169.254.16.16 kept. Not yet tried on the unit: STATIC, OFF, a lease renewal, the web display.

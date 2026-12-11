@@ -75,8 +75,8 @@ Last updated: 2026-12-11, network work (branch feat/network-investigation: tools
 ## Next step
 NETWORK (branch `feat/network-investigation`, STATUS last entries): probe done (eth0 + DHCP work, the unit has udhcpc /
 dropbear; no USB serial gadget); app/NetworkHost + UTILITY › SYSTEM › NETWORK (DHCP / STATIC / OFF, SSH SERVER) built
-with tests — next: unit build, Developer tries DHCP + SSH (their own key in sp16-tracker-data/sp16-tracker/ssh/
-authorized_keys; the unit's dropbear may need an RSA key), then merge with Developer's go-ahead (a merge = a release).
+with tests; DHCP + SSH VERIFIED on the unit (ssh root@<unit> with the manual's old-algorithm options, Developer's RSA
+key). Next: STATIC on the unit, rebase onto chore/binary-name, full ctest, merge with Developer's go-ahead.
 Then WEB DISPLAY (docs/tracker/WEB-DISPLAY.md) on its own branch.
 Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
