@@ -538,13 +538,13 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   gui is visible and usable"): docs/tracker/WEB-DISPLAY.md — stream the DrawList (Fill / Stroke / Text / Image) over a
   WebSocket to a Canvas2D client with the same glyph atlas; input back as touch / keys / an on-page panel; first step
   a read-only mirror. Its own branch later.
-- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave 192.168.1.106). Fixed on the way:
+- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave <unit address>). Fixed on the way:
   9b73fafc the unit's dropbearmulti only picks its program by argv[0] (`dropbearmulti dropbear` printed its list:
   "FAILED: 'scp' - secure copy") → symlinks in /root/.ssh/bin; a6a2b9d3 "/root must be owned by user or root, and not
   writable by others" (ssh.log on the stick) → chmod go-w on root's home. Clients need KexAlgorithms
   +diffie-hellman-group1-sha1, HostKeyAlgorithms +ssh-rsa, PubkeyAcceptedAlgorithms ssh-rsa (manual network.md).
-  VERIFIED on the unit (a6a2b9d3): ssh root@192.168.1.106 logs in (key only); our udhcpc holds the lease ("Lease of
-  192.168.1.106 obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
+  VERIFIED on the unit (a6a2b9d3): ssh root@<unit address> logs in (key only); our udhcpc holds the lease ("Lease of
+  <unit address> obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
   169.254.16.16 kept. Not yet tried on the unit: STATIC, OFF, a lease renewal, the web display.
 - WEB DISPLAY first step (now on `feat/network-web`; Developer 2026-12-11:
   "start building the web-display"): app/web/WebServer (HTTP + WebSocket, own thread, poll loop, newest frame wins,
