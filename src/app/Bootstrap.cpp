@@ -7,6 +7,7 @@
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
 #include "app/MidiHost.h"
+#include "app/NetworkHost.h"
 #include "app/PluginHost.h"
 #include "app/PowerHost.h"
 #include "app/SampleHost.h"
@@ -385,6 +386,15 @@ int run(hal::PlatformSettings settings)
         },
         {}, // USB MASS STORAGE MODE: not on these platforms yet
     });
+    // fork: the LINK port (DHCP / STATIC) and the SSH server, on the unit only (network=0: the app leaves it alone).
+    std::unique_ptr<NetworkHost> network;
+    if (platform.id() == "sp16" && get(settings, "network", "1") != "0" && ! paths.temp.empty() && ! paths.data.empty())
+    {
+        NetworkPaths np;
+        np.runDir = std::filesystem::path(paths.temp) / "net";
+        np.sshDir = std::filesystem::path(paths.data) / "ssh";
+        network = std::make_unique<NetworkHost>(&utility, np);
+    }
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -399,6 +409,7 @@ int run(hal::PlatformSettings settings)
         context.keys = keys;
         context.strip = &strip;
         context.power = &power;
+        context.network = network.get();
         context.plugins = plugins.get();
         // The effects' user presets beside the plug-ins' (domain/FxPresets; created when the first one is saved).
         if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
@@ -641,6 +652,8 @@ int run(hal::PlatformSettings settings)
             if (extAudio)
                 extAudio->frame(nowMs);
             utilitySync.frame();
+            if (network)
+                network->frame(nowMs);
             if (plugins)
             {
                 const auto f = engine->feed();

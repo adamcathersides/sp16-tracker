@@ -34,6 +34,7 @@
 
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
+#include "gui/core/Popup.h"
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
 #include "gui/popups/InputSourcesView.h"
@@ -75,6 +76,31 @@ constexpr std::string_view kDash = "\xE2\x80\x94";
 bool startsWith(std::string_view s, std::string_view p) noexcept
 {
     return s.substr(0, p.size()) == p;
+}
+
+// "a.b.c.d", each 0–255 (NETWORK's STATIC rows; app/NetworkHost checks again).
+bool validIpv4(std::string_view t) noexcept
+{
+    int parts = 0, digits = 0, value = 0;
+    for (char c : t)
+    {
+        if (c == '.')
+        {
+            if (digits == 0)
+                return false;
+            ++parts;
+            digits = value = 0;
+        }
+        else if (c >= '0' && c <= '9' && digits < 3)
+        {
+            value = value * 10 + (c - '0');
+            if (++digits, value > 255)
+                return false;
+        }
+        else
+            return false;
+    }
+    return digits > 0 && parts == 3;
 }
 
 // ---- the pages' rows (v1 Utility.cpp / SubPages.cpp registrations, in their order keys' order) ----------------------
@@ -194,7 +220,19 @@ constexpr RowSpec kSystemRows[] = {
     {kAction, "KEYBOARD MAP", {}, "utility.keyboardMap", "needs:keyboard"},
     {kValue, "SIXTEEN EXTENSIONS", "ext.enabled"}, // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
 };
-constexpr SectionSpec kSystem[] = {{{}, kSystemRows}};
+// fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only: UtilityView::network).
+// ADDRESS / NETMASK / GATEWAY / DNS are listed while NETWORK is STATIC (push: the keyboard).
+constexpr RowSpec kNetworkRows[] = {
+    {kValue, "NETWORK", "net.mode"},
+    {kInfo, "STATUS", {}, {}, "net.status"},
+    {kAction, "ADDRESS", {}, "action:net.address", "net.address"},
+    {kAction, "NETMASK", {}, "action:net.netmask", "net.netmask"},
+    {kAction, "GATEWAY", {}, "action:net.gateway", "net.gateway"},
+    {kAction, "DNS", {}, "action:net.dns", "net.dns"},
+    {kValue, "SSH SERVER", "net.ssh"},
+    {kInfo, "SSH", {}, {}, "net.sshStatus"},
+};
+constexpr SectionSpec kSystem[] = {{{}, kSystemRows}, {"NETWORK", kNetworkRows}};
 
 // INFORMATION (UI-328, UID-887): focusable, push does nothing.
 constexpr RowSpec kInformation[] = {{kInfo, "Version No.", {}, {}, "version"},
@@ -441,6 +479,11 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
                 continue;
             if (spec.info == "needs:sync.audio" && syncSourceValue(values) != 3)
                 continue;
+            if ((startsWith(spec.binds, "net.") || startsWith(spec.info, "net.")) &&
+                (view == nullptr || ! view->network))
+                continue; // SYSTEM › NETWORK: the unit's (the desktop app leaves the computer's network alone)
+            if (startsWith(spec.opens, "action:net.") && std::lround(values.get("net.mode", 0)) != 1)
+                continue; // the STATIC addresses: while NETWORK is STATIC
             SettingsRow r;
             r.label = std::string(spec.label);
             switch (spec.kind)
@@ -1035,6 +1078,17 @@ private:
             return put(std::string_view(source).substr(1));
         if (source == "version")
             return put(v != nullptr ? std::string_view(v->version) : std::string_view());
+        if (startsWith(source, "net.") && v != nullptr)
+        {
+            const std::string* text = source == "net.status"      ? &v->netStatus
+                                      : source == "net.sshStatus" ? &v->sshStatus
+                                      : source == "net.address"   ? &v->netAddress
+                                      : source == "net.netmask"   ? &v->netNetmask
+                                      : source == "net.gateway"   ? &v->netGateway
+                                      : source == "net.dns"       ? &v->netDns
+                                                                  : nullptr;
+            return put(text != nullptr ? std::string_view(*text) : std::string_view());
+        }
         if (source == "diskSpace") // "212.4 GB", "850 MB", "—"
         {
             const double bytes = v != nullptr ? v->diskBytes : -1;
@@ -1123,6 +1177,11 @@ private:
             const auto o = static_cast<std::size_t>(
                 std::clamp(static_cast<int>(std::lround(v)), 0, static_cast<int>(b.choices.size()) - 1));
             values().set(b.key, b.scope, static_cast<float>(b.choices[o].value));
+            if (b.key == "net.mode") // the STATIC rows follow (after this row)
+            {
+                rows_ = buildRows(page_, values(), view());
+                numberRows();
+            }
             return;
         }
         case Binding::Store::Sync:
@@ -1319,6 +1378,37 @@ private:
         editing_ = true;
     }
 
+    // NETWORK's STATIC addresses: the shell's keyboard, a dotted IPv4 address (GATEWAY / DNS may be empty).
+    void editNetText(const SettingsRow& row)
+    {
+        const auto* v = view();
+        if (v == nullptr || ! v->setNetText)
+            return;
+        const std::string key = row.action;
+        const bool optional = key == "net.gateway" || key == "net.dns";
+        const std::string& current = key == "net.address"   ? v->netAddress
+                                     : key == "net.netmask" ? v->netNetmask
+                                     : key == "net.gateway" ? v->netGateway
+                                                            : v->netDns;
+        DialogRequest r;
+        r.title = row.label;
+        r.prompt = optional ? "An IPv4 address, e.g. 192.168.1.1 (empty: none)" : "An IPv4 address, e.g. 192.168.1.50";
+        r.text = current.empty() && key == "net.netmask" ? std::string("255.255.255.0") : current;
+        r.buttons = {{"CANCEL", ButtonStyle::Plain}, {"OK", ButtonStyle::Primary}};
+        r.allowEmpty = optional;
+        r.validate = [optional](std::string_view t) -> std::string {
+            if (t.empty())
+                return optional ? "" : "Needed";
+            return validIpv4(t) ? "" : "Not an address (four numbers 0-255 with dots)";
+        };
+        r.onResult = [h = host_, key](int button, std::string_view text) {
+            const auto* uv = h->viewAs<UtilityView>(kUtilityView);
+            if (button == 1 && uv != nullptr && uv->setNetText)
+                uv->setNetText(key, text);
+        };
+        host_->showDialog(std::move(r));
+    }
+
     // Actions ask the popup layer (their questions are its popups) and the domain (Commands.md).
     void runAction(const SettingsRow& row)
     {
@@ -1333,6 +1423,11 @@ private:
                                               [host = host_](int code) {
                                                   host->values().set("sync.audioSource", 0, static_cast<float>(code));
                                               }});
+            return;
+        }
+        if (startsWith(row.action, "net."))
+        {
+            editNetText(row);
             return;
         }
         if (row.action == "library.add")

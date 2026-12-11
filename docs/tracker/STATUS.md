@@ -520,3 +520,21 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   the kernel has no serial / Ethernet / FunctionFS / configfs gadget (CONFIG_USB_G_SERIAL, CONFIG_USB_ETH not set,
   no /sys/class/udc) — a USB console would need kernel modules built for this kernel: dropped. Access route instead:
   the unit's own dropbear, started by a small boot-menu app with a public key from the stick (no AES key needed).
+- NETWORK in the app (Developer, 2026-12-11: "the tracker to have a dhcp client running and ssh [server] for debug
+  access … enabled in the settings"): app/NetworkHost (unit only: Bootstrap starts it when platform.id() == "sp16";
+  conf `network=0` turns it off) follows UTILITY › SYSTEM › NETWORK — net.mode DHCP (default) / STATIC / OFF, net.ssh
+  OFF (default) / ON, text prefs net.address / net.netmask / net.gateway / net.dns (STATIC rows, keyboard Dialog with
+  an IPv4 check; shown only while STATIC); STATUS / SSH info rows (UtilityView::network, netStatus, sshStatus,
+  setNetText; SystemArea::fillNetwork). It writes one script to <temp>/net/net.sh: udhcpc's event script (ifconfig /
+  route / resolv.conf; eth0:16 kept), `static`, and `ssh` (authorized_keys from <data>/ssh — on the stick
+  sp16-tracker-data/sp16-tracker/ssh/ — copied CR-free to /root/.ssh in RAM, RSA host key made once and kept there,
+  exec the unit's dropbearmulti dropbear -F -E -s -g -p 22). Children: udhcpc -f (restarted 5 s after it exits),
+  dropbear (retried every 30 s after a failure; NO KEY until the file exists); stale ones of a crashed run are
+  stopped via their pid files. Manual: docs/manual/network.md (old dropbear: ssh-rsa options for OpenSSH).
+  Tests: tests/unit/app/test_network_host.cpp (stand-in udhcpc / ifconfig / route / dropbearmulti through PATH and
+  NetworkPaths, iface lo: DHCP, STATIC, OFF, SSH), snapshot test_utility row lists. Not yet on the unit: the unit's
+  dropbear version (RSA / ed25519 keys, -s -g options) is unknown until it runs there.
+- WEB DISPLAY design note (Developer, 2026-12-11: "host the app over the ethernet so the user can load a webpage and the
+  gui is visible and usable"): docs/tracker/WEB-DISPLAY.md — stream the DrawList (Fill / Stroke / Text / Image) over a
+  WebSocket to a Canvas2D client with the same glyph atlas; input back as touch / keys / an on-page panel; first step
+  a read-only mirror. Its own branch later.

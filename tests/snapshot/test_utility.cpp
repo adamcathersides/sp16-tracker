@@ -181,7 +181,7 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     namespace u = gui::screens::utility;
     snapshot::TableSource values;
     u::UtilityView view; // a unit with a keyboard: every platform row offered
-    view.backlight = view.standby = view.touchCalibration = true;
+    view.backlight = view.standby = view.touchCalibration = view.network = true;
     using List = std::vector<std::string>;
     const std::pair<std::string_view, List> pages[] = {
         {"utility.playback",
@@ -204,7 +204,8 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
          {"LCD BRIGHTNESS", "SCREEN SAVER", "THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE",
           "TOUCH PANEL CALIBRATION"}},
         {"utility.system",
-         {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS"}},
+         {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
+          "NETWORK", "STATUS", "SSH SERVER", "SSH"}}, // fork: NETWORK (DHCP: no address rows)
         {"utility.info", {"Version No.", "DISK SPACE"}},
     };
     for (const auto& [page, labels] : pages)
@@ -221,6 +222,13 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     const u::UtilityView desktop {}; // no backlight, standby or touch panel
     CHECK(u::rowLabels("utility.display", values, &desktop) ==
           List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE"});
+    // fork: NETWORK's STATIC addresses while it is STATIC; the desktop has no NETWORK section (its own network).
+    values.set("net.mode", 0, 1);
+    CHECK(u::rowLabels("utility.system", values, &view) ==
+          List {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
+                "NETWORK", "STATUS", "ADDRESS", "NETMASK", "GATEWAY", "DNS", "SSH SERVER", "SSH"});
+    CHECK(u::rowLabels("utility.system", values, &desktop) ==
+          List {"RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS"});
 }
 
 TEST_CASE("snapshot.utility: a preference edits live, BACK restores it and stays on the page", "[snapshot]")

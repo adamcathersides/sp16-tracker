@@ -51,5 +51,10 @@ struct UtilityView
     // AUDIO DEVICE's rows of the chosen interface (empty = not shown): STATE, LATENCY, DRIFT, DROPS, USB ROUTING
     // (which device channels carry the engine's outputs and which USB inputs the project uses).
     std::string interfaceState, interfaceLatency, interfaceDrift, interfaceDrops, interfaceRouting;
+    // fork: SYSTEM › NETWORK (the unit's LINK port and SSH server, app/NetworkHost); false = the rows are not offered.
+    bool network = false;
+    std::string netStatus, sshStatus;                         // "DHCP 192.168.1.20", "ON root@192.168.1.20", ...
+    std::string netAddress, netNetmask, netGateway, netDns;   // the STATIC text preferences
+    std::function<void(std::string_view key, std::string_view text)> setNetText; // "net.address" ... (null: none)
 };
 } // namespace gui::screens::utility

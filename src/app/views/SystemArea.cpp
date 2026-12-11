@@ -14,6 +14,7 @@
 // The values of the pages are the settings layer's (app/SettingsValues, domain/SystemSettings), not served here.
 #include "app/AudioHost.h"
 #include "app/MidiHost.h"
+#include "app/NetworkHost.h"
 #include "app/SettingsValues.h"
 #include "app/StripLive.h"
 #include "app/TouchCalibrate.h"
@@ -99,6 +100,28 @@ public:
         });
     }
 
+    // SYSTEM › NETWORK (the unit only): the host's status and the STATIC text preferences.
+    void fillNetwork(utility::UtilityView& v)
+    {
+        v.network = ctx_.network != nullptr && ctx_.settings != nullptr;
+        if (! v.network)
+            return;
+        const auto st = ctx_.network->status();
+        v.netStatus = st.network;
+        v.sshStatus = st.ssh == "ON" && ! st.address.empty() ? "ON  ssh root@" + st.address
+                      : st.ssh == "NO KEY" ? "NO KEY: put authorized_keys in <data>/ssh"
+                                           : st.ssh;
+        v.netAddress = ctx_.settings->text("net.address");
+        v.netNetmask = ctx_.settings->text("net.netmask");
+        v.netGateway = ctx_.settings->text("net.gateway");
+        v.netDns = ctx_.settings->text("net.dns");
+        if (! v.setNetText)
+            v.setNetText = [this](std::string_view key, std::string_view text) {
+                ctx_.settings->setText(key, std::string(text));
+                utilityAt_ = 0; // shown at once
+            };
+    }
+
     const utility::UtilityView* utilityView()
     {
         const auto now = base::os::monotonicNs();
@@ -116,6 +139,7 @@ public:
         v.touchCalibration = ctx_.platform != nullptr && ctx_.platform->caps().touchCalibration;
         fillLibrary(v, now);
         v.selectedLocation = selectedLocation_;
+        fillNetwork(v);
         if (! v.addLocation && ctx_.settings != nullptr)
             v.addLocation = [this](std::string_view folder) { addLocation(folder); };
         return &v;

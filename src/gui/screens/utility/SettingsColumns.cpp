@@ -77,7 +77,8 @@ int formatNormalised(const void*, float v, char* buf, int n) noexcept // ribbon.
 
 // ---- labels (v1 catalogue wording) ----
 constexpr std::string_view kOffOn[] = {"OFF", "ON"};
-constexpr std::string_view kEnable[] = {"DISABLE", "ENABLE"};                                   // ProjectSettings.cpp
+constexpr std::string_view kEnable[] = {"DISABLE", "ENABLE"};
+constexpr std::string_view kNetMode[] = {"DHCP", "STATIC", "OFF"}; // fork: the LINK port (app/NetworkHost)                                   // ProjectSettings.cpp
 constexpr std::string_view kSyncSource[] = {"INTERNAL", "MIDI CLOCK", "PRO DJ LINK", "AUDIO IN"}; // SYN-010, A p.13; v2
 constexpr std::string_view kPdjlMaster[] = {"AUTO", "PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"}; // A p.72
 constexpr std::string_view kPdjlSync[] = {"BPM", "BEAT", "BAR"};                                 // A p.73
@@ -103,6 +104,7 @@ constexpr std::string_view kPairs[] = {"OFF", "1/2", "3/4", "5/6", "7/8", "9/10"
 #define APP_LABELS(name, array) constexpr Labels name {array, static_cast<int>(std::size(array))};
 APP_LABELS(lOffOn, kOffOn)
 APP_LABELS(lEnable, kEnable)
+APP_LABELS(lNetMode, kNetMode)
 APP_LABELS(lSyncSource, kSyncSource)
 APP_LABELS(lClockLoss, kClockLoss)
 APP_LABELS(lPdjlMaster, kPdjlMaster)
@@ -243,6 +245,9 @@ constexpr Setting kSettings[] = {
     choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),
     choice("ribbon.applyTo", "STRIP ACTS ON", lApplyTo, 0),
     choice("fx.restartLfoOnPlay", "RESTART FX LFOS ON PLAY", lOffOn, 1, Kind::Bool),
+    // fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only)
+    choice("net.mode", "NETWORK", lNetMode, 0),
+    choice("net.ssh", "SSH SERVER", lOffOn, 0, Kind::Bool),
     choice("ext.enabled", "SIXTEEN EXTENSIONS", lOffOn, 0), // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
     // ---- AUDIO DEVICE (v1 settings.cpp, sampling.cpp)
     choice("audio.hybrid", "HYBRID", lOffOn, 0),

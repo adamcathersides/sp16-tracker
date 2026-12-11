@@ -5,7 +5,7 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp En
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
                       MidiHost.cpp AudioBeatSync.cpp AudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
                       ControllerHost.cpp ControllerProfiles.cpp
-                      PowerHost.cpp TouchCalibrate.cpp SampleVolumes.cpp
+                      PowerHost.cpp NetworkHost.cpp TouchCalibrate.cpp SampleVolumes.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp
                       views/frame/ProjectViews.cpp views/frame/RenderViews.cpp
                       views/frame/XfaderViews.cpp views/frame/XyFxViews.cpp
