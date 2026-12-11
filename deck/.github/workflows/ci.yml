@@ -1,0 +1,92 @@
+# deck's CI: every platform deck builds today, the contract suite on each, and the consumer check. The SP-16 jobs
+# build the toolchain image from toolchains/sp16/Dockerfile (cached between runs) until it is published to GHCR.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LINUX_PACKAGES: >-
+    ninja-build cmake g++ clang python3 libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev
+    libwayland-dev wayland-protocols libxkbcommon-dev libdrm-dev libgbm-dev
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/lint/check-deck.py
+
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-gcc, linux-clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      # The GPU and Wayland tests skip without a display; the contract suite's real devices are opt-in.
+      - run: ctest --preset ${{ matrix.preset }} --output-on-failure
+
+  headless:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake g++ python3
+      - run: cmake --preset headless
+      - run: cmake --build --preset headless
+      - run: ctest --preset headless --output-on-failure
+      - run: DECK_CONTRACT_DISPLAY=offscreen ctest --preset headless -L contract --output-on-failure
+
+  pi5:
+    runs-on: ubuntu-24.04-arm # native aarch64, the Pi 5's architecture
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: cmake --preset pi5 -DCMAKE_CXX_FLAGS=-mcpu=cortex-a76
+      - run: cmake --build --preset pi5
+      - run: ctest --preset pi5 --output-on-failure
+      - run: cmake --build --preset pi5 --target deck_minimal_deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deck-minimal-pi5-deb
+          path: build/pi5/package/*.deb
+
+  consumer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: scripts/consumer-check.sh headless
+      - run: scripts/consumer-check.sh linux
+
+  sp16:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: toolchains/sp16
+          tags: sp16-toolchain:v2-gcc13
+          load: true
+          cache-from: type=gha,scope=sp16-toolchain
+          cache-to: type=gha,mode=max,scope=sp16-toolchain
+      # The example for the stick, its glibc <= 2.13 check and app-info note; then every test under qemu-arm.
+      - run: scripts/sp16-build.sh
+      - run: scripts/armel-check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deck-minimal-sp16
+          path: deliverables/sp16/minimal

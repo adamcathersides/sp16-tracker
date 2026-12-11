@@ -1,0 +1,25 @@
+# @DECK_PKG_NAME@ full screen at boot, without a desktop session (DRM/KMS). Not enabled by the package:
+#   sudo systemctl disable --now display-manager getty@tty1   # the screen and tty1 are the app's
+#   sudo systemctl enable --now @DECK_PKG_PROGRAM@
+[Unit]
+Description=@DECK_PKG_NAME@
+After=sound.target systemd-udev-settle.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+SupplementaryGroups=video render input audio gpio dialout
+StateDirectory=@DECK_PKG_PROGRAM@
+Environment=HOME=%S/@DECK_PKG_PROGRAM@
+ExecStart=/usr/bin/@DECK_PKG_PROGRAM@
+Restart=on-failure
+RestartSec=2
+# The audio, MIDI and input threads run SCHED_FIFO with their memory locked (deck's thread map).
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+TTYPath=/dev/tty1
+StandardInput=tty-force
+
+[Install]
+WantedBy=multi-user.target
