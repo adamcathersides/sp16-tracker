@@ -1,13 +1,13 @@
 ---
-title: Network and SSH
+title: Network, SSH and web display
 nav_order: 12
 ---
 
-# Network and SSH (the LINK port)
+# Network, SSH and web display (the LINK port)
 
 The **LINK** port on the back of the SP-16 is an Ethernet port. The tracker sets it up by itself (DHCP, the
-default) or with an address you give it (STATIC), and it can run an **SSH server** for debug access: a shell on the
-unit from a computer on the same network.
+default) or with an address you give it (STATIC), and it can run an **SSH server** for debug access (a shell on the
+unit from a computer on the same network) and a **web display** (the screen in a browser).
 
 The settings are in **UTILITY › SYSTEM › NETWORK** (SHIFT + HOME, then SYSTEM). They are on the SP-16 only: the
 desktop app leaves the computer's network alone.
@@ -72,3 +72,34 @@ What is where on the unit: the root file system, `/etc` and `/tmp` are in RAM (g
 
 If the SSH row says FAILED (it shows the last line of the reason), or a login is refused, the server's own messages are
 on the stick in `sp16-tracker-data/sp16-tracker/ssh/ssh.log`.
+
+## Web display: the screen in a browser
+
+The tracker can show its screen live in a web browser on any computer, tablet or phone on the same network.
+This is a first version: you can **watch, not play** — touch, keys and the panel in the browser come later.
+
+![The TRACKER screen in a browser](img/web-display.png)
+
+1. Turn it on with a line in the app's settings file on the stick, `sp16-tracker.conf` (next to `sp16-tracker`; make
+   it with any text editor if it is not there):
+
+   ```
+   web_port=8080
+   ```
+
+2. Start the tracker. Its address is on the STATUS row (UTILITY › SYSTEM › NETWORK).
+3. In a browser, open **`http://<address>:8080/`**, e.g. `http://192.168.1.20:8080/`. The page fits the screen to
+   the window, follows the unit at up to 15 frames per second (`web_fps=10` in the same file lowers it), and
+   reconnects by itself when the tracker restarts.
+
+Remove the line (or the file) to turn it off again; it is off unless the file says so.
+
+- **What it shows**: everything on the screen. The text uses the browser's own font, so it looks close to the
+  unit's but not identical; a plug-in's own graphics show as a grey box.
+- **Several browsers** may watch at once (up to 8).
+- **Security**: there is no password. Anyone on the same network who knows the address can watch the screen while
+  it is on, so only turn it on on a network you trust.
+- **Performance**: the unit sends a frame only when the screen changes, at most 15 a second. If you hear clicks or
+  dropouts with a browser open, close it and tell us (an issue on GitHub, see [Limitations](limitations.md)).
+
+The desktop app can do the same (`sp16-tracker web_port=8080`, then `http://localhost:8080/`), handy for trying it.

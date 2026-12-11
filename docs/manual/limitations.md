@@ -12,6 +12,8 @@ This firmware is young. Here is what to expect.
 - Most features are covered by automated tests only. Several have not been heard on the hardware yet, including
   phrases, `Sxx` and the SLICE pads on the TRACKER, plug-in instruments and instrument LFOs.
 - CPU and memory use on the unit with many instrument effects and plug-ins have not been stress-tested.
+- The [web display](network.md#web-display-the-screen-in-a-browser) has been tried with the desktop app; its load on
+  the unit is not measured yet. STATIC and OFF network modes have not been tried on the unit (DHCP and SSH have).
 
 ## Missing or partial
 
@@ -32,6 +34,8 @@ This firmware is young. Here is what to expect.
 - Leftovers from freesp16's step sequencer still show in places: EXPORT / IMPORT SCENE on the PROJECT page. They
   will be removed.
 - No import or export of stock SP-16 projects (by design).
+- **Web display:** watch only (no touch, keys or panel from the browser yet), the browser's font instead of the
+  unit's, plug-in graphics as grey boxes, no password; turned on in `sp16-tracker.conf`, not yet in UTILITY.
 
 ## Reporting problems
 

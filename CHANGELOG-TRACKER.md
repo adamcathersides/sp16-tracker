@@ -5,6 +5,12 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.7]
+
+### Added
+- The manual explains the **web display** (Network, SSH and web display page: turning it on, the address, what it
+  can and cannot do yet, security), with a screenshot; the README and the Limitations page mention it.
+
 ## [0.1.6]
 
 ### Added

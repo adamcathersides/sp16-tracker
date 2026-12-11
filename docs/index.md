@@ -39,7 +39,7 @@ lets the STEP keys queue patterns live.
 | [Mixer and channels](manual/mixer.md) | Tracks as mixer channels, CHANNEL menu, track FX, XY FX |
 | [Pattern commands](manual/commands.md) | OFF, CUT, volume, `Sxx` and what comes next |
 | [Desktop version](manual/desktop.md) | Running it on a Linux PC: build, keys, mouse, settings |
-| [Network and SSH](manual/network.md) | The LINK port: DHCP or a static address, the SSH server for debug access |
+| [Network, SSH and web display](manual/network.md) | The LINK port: DHCP or a static address, the SSH server for debug access, the screen in a browser |
 | [Quick reference](manual/reference.md) | Every control on one page |
 | [Limitations](manual/limitations.md) | What is missing or not yet verified |
 

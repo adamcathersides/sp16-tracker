@@ -571,3 +571,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   in deck/: want*_ flags from open(), each secondary stream tried 3 × (5 ms apart), one still missing → up to 5 later
   full restarts 2 s apart (run()), AudioStats::auxLost counted and in the "stopped after" line. Not yet on the unit.
   Unknown: what caused the xrun (SSH key making / sessions / the web display streaming?) — log_file=1 to see it live.
+- 0.1.6 RELEASED (PR #6, merge 40bd0a1b; branch CI green, release CI skipped as the tree was tested): everything above.
+  Old branches deleted (feat/network-investigation, feat/web-display, chore/binary-name, feat/network-web; their
+  changes checked line by line in main first). 0.1.7 (branch docs/web-display): the manual's web display section +
+  screenshot (docs/manual/img/web-display.png, from headless Chrome on the desktop app), README, Limitations.
