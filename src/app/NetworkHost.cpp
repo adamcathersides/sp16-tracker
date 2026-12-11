@@ -25,6 +25,17 @@ std::string shellWord(std::string_view s)
     return q + "'";
 }
 
+// The last non-empty line of a (small) log file, cut to fit a settings row.
+std::string lastLine(const fs::path& file)
+{
+    std::ifstream f(file);
+    std::string line, last;
+    while (std::getline(f, line))
+        if (! line.empty())
+            last = line;
+    return last.size() > 60 ? last.substr(0, 60) : last;
+}
+
 std::string firstLine(const fs::path& file)
 {
     std::ifstream f(file);
@@ -167,15 +178,31 @@ case "$1" in
     if set_address "$2" "$3" "$4" "$5" ""; then echo "static $2" > "$STATUS"
     else echo "error" > "$STATUS"; exit 1; fi ;;
   ssh)
-    mkdir -p "$ROOTSSH" && chmod 700 "$ROOTSSH" || exit 2
-    tr -d '\r' < "$KEYS/authorized_keys" > "$ROOTSSH/authorized_keys" || exit 3
+    # Everything printed here lands in <data>/ssh/ssh.log (on the stick), the last line on the SSH row.
+    echo "ssh: start $(date)"
+    "$DB" 2>&1 | head -n 4
+    mkdir -p "$ROOTSSH" && chmod 700 "$ROOTSSH" || { echo "cannot make $ROOTSSH"; exit 2; }
+    tr -d '\r' < "$KEYS/authorized_keys" > "$ROOTSSH/authorized_keys" || { echo "cannot copy the keys"; exit 3; }
     chmod 600 "$ROOTSSH/authorized_keys"
-    HK="$KEYS/dropbear_rsa_host_key"
+    # The host key lives in RAM (the stick's FAT has no Unix permissions); a copy on the stick keeps it the same.
+    KEEP="$KEYS/dropbear_rsa_host_key"
+    HK="$ROOTSSH/dropbear_rsa_host_key"
+    rm -f "$HK"
+    if [ -s "$KEEP" ]; then cp "$KEEP" "$HK"; chmod 600 "$HK"; fi
     if [ ! -s "$HK" ]; then
       rm -f "$HK"
-      "$DB" dropbearkey -t rsa -s 2048 -f "$HK" || exit 4
+      if "$DB" dropbearkey -t rsa -s 2048 -f "$HK" || dropbearkey -t rsa -s 2048 -f "$HK"; then
+        cp "$HK" "$KEEP" || echo "could not keep the host key on the stick"
+      else
+        rm -f "$HK"
+        echo "no dropbearkey: the server makes its own host key (-R)"
+      fi
     fi
-    exec "$DB" dropbear -F -E -s -g -r "$HK" -p 22 -P "$DBPID" ;;
+    if [ -s "$HK" ]; then
+      echo "dropbear -r $HK"
+      exec "$DB" dropbear -F -E -s -g -r "$HK" -p 22 -P "$DBPID"
+    fi
+    exec "$DB" dropbear -F -E -s -g -R -p 22 -P "$DBPID" ;;
 esac
 exit 0
 )SH";
@@ -212,8 +239,9 @@ void NetworkHost::frame(double nowMs)
         sshRunning_ = false;
         sshFailed_ = true;
         sshFailedAt_ = nowMs;
-        DECK_LOG_WARN("net", "the SSH server stopped (%s); trying again in %.0f s", run("ssh.log").c_str(),
-                      kSshRetryMs / 1000.0);
+        sshError_ = lastLine(sshLog());
+        DECK_LOG_WARN("net", "the SSH server stopped: %s (%s); trying again in %.0f s", sshError_.c_str(),
+                      sshLog().c_str(), kSshRetryMs / 1000.0);
     }
     if (config_.ssh && ! sshRunning_ && applied_ && nowMs - sshFailedAt_ >= kSshRetryMs)
         startSsh(nowMs);
@@ -244,6 +272,7 @@ void NetworkHost::apply(const Config& c, double nowMs)
     {
         stopSsh();
         sshFailed_ = false;
+        sshError_.clear();
         sshFailedAt_ = -1e18;
         if (c.ssh)
             startSsh(nowMs);
@@ -309,7 +338,7 @@ void NetworkHost::startSsh(double nowMs)
     if (! scriptOk_)
         return;
     auto child =
-        deck::base::os::Child::spawn(paths_.shell, {run("net.sh").string(), "ssh"}, run("ssh.log").string());
+        deck::base::os::Child::spawn(paths_.shell, {run("net.sh").string(), "ssh"}, sshLog().string());
     if (! child)
     {
         sshFailed_ = true;
@@ -364,7 +393,11 @@ NetworkHost::Status NetworkHost::status() const
             break;
         case Mode::Off: s.network = s.address.empty() ? "OFF" : "OFF (" + s.address + ")"; break;
     }
-    s.ssh = ! config_.ssh ? "OFF" : sshNoKey_ ? "NO KEY" : sshFailed_ ? "FAILED" : sshRunning_ ? "ON" : "STARTING";
+    s.ssh = ! config_.ssh  ? "OFF"
+            : sshNoKey_    ? "NO KEY"
+            : sshFailed_   ? (sshError_.empty() ? std::string("FAILED") : "FAILED: " + sshError_)
+            : sshRunning_  ? "ON"
+                           : "STARTING";
     return s;
 }
 } // namespace app

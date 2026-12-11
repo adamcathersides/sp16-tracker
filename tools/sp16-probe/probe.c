@@ -31,7 +31,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define PROBE_VERSION "0.1.1"
+#define PROBE_VERSION "0.1.2"
 
 // ------------------------------------------------------------------------------------------- boot menu app-info note
 // docs/apps.md of the boot menu: section .note.appinfo, owner APPINFO, type 1, a 128-byte header then RGBA8 pixels.
@@ -464,6 +464,21 @@ static void tools(void)
     listDir("/usr/local/pdj");
 }
 
+// The tracker's network (app/NetworkHost): the unit's dropbear and the logs a tracker run left on the RAM disk.
+static void sshAndNet(void)
+{
+    section("SSH / TRACKER NETWORK");
+    run("ls -la /usr/sbin/dropbear* /usr/bin/dropbear* /usr/bin/dbclient /usr/bin/scp 2>&1", 3000);
+    run("/usr/sbin/dropbearmulti", 3000);
+    run("/usr/sbin/dropbear -h", 3000);
+    run("/usr/sbin/dropbearmulti dropbearkey -h", 3000);
+    run("grep -E '^root:' /etc/passwd; ls -la /root /root/.ssh", 3000);
+    run("for f in /tmp/bootmenu/run/*/net/* /tmp/*/net/*; do [ -f \"$f\" ] || continue; "
+        "echo \"== $f\"; cat \"$f\"; echo; done", 3000);
+    run("ls -la \"$BOOTMENU_STICK\"/*-data/*/ssh 2>&1; cat \"$BOOTMENU_STICK\"/*-data/*/ssh/ssh.log 2>&1", 3000);
+    run("ps | grep -E 'dropbear|udhcpc' | grep -v grep", 3000);
+}
+
 static void processes(void)
 {
     section("PROCESSES");
@@ -562,6 +577,8 @@ int main(int argc, char** argv)
     say("modules done");
     tools();
     say("tools done");
+    sshAndNet();
+    say("ssh done");
     processes();
     kernelLog();
 

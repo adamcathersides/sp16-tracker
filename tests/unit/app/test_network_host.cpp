@@ -64,7 +64,8 @@ struct Rig
                  "\"$S\" bound\n"
                  "exec sleep 30\n");
         writeExe(dir / "bin" / "dropbearmulti",
-                 "#!/bin/sh\necho \"dropbearmulti $*\" >> '" + L + "'\n"
+                 "#!/bin/sh\n[ $# -eq 0 ] && { echo 'Dropbear multi-purpose version 2012.55'; exit 0; }\n"
+                 "echo \"dropbearmulti $*\" >> '" + L + "'\n"
                  "if [ \"$1\" = dropbearkey ]; then while [ $# -gt 0 ]; do [ \"$1\" = -f ] && F=$2; shift; done; "
                  "echo hostkey > \"$F\"; exit 0; fi\n"
                  "exec sleep 30\n");
@@ -210,13 +211,37 @@ TEST_CASE("network host: SSH needs a key, then runs dropbear with key login only
     h.apply(c, 2);
     REQUIRE(until(h, [&] { return has(rig.log, "dropbearmulti dropbear "); }));
     CHECK(h.status().ssh == "ON");
-    CHECK(has(rig.log, "dropbearmulti dropbearkey -t rsa -s 2048 -f " +
-                           (rig.paths.sshDir / "dropbear_rsa_host_key").string()));
-    CHECK(has(rig.log, "dropbear -F -E -s -g -r " + (rig.paths.sshDir / "dropbear_rsa_host_key").string() + " -p 22"));
+    // The host key is made in RAM (FAT has no Unix permissions) and a copy kept on the stick.
+    const auto ramKey = (rig.paths.rootSsh / "dropbear_rsa_host_key").string();
+    CHECK(has(rig.log, "dropbearmulti dropbearkey -t rsa -s 2048 -f " + ramKey));
+    CHECK(has(rig.log, "dropbear -F -E -s -g -r " + ramKey + " -p 22"));
     CHECK(slurp(rig.paths.rootSsh / "authorized_keys") == "ssh-rsa AAAAB3Nza test@pc\n");
     CHECK(slurp(rig.paths.sshDir / "dropbear_rsa_host_key") == "hostkey\n"); // kept beside the keys
+    CHECK(has(rig.paths.sshDir / "ssh.log", "Dropbear multi-purpose version")); // the log is on the stick
 
     c.ssh = false;
     h.apply(c, 3);
     CHECK(h.status().ssh == "OFF");
+}
+
+TEST_CASE("network host: a failing SSH server shows its reason, and no dropbearkey means -R")
+{
+    Rig rig;
+    // A dropbear without dropbearkey that refuses to start.
+    writeExe(rig.dir / "bin" / "dropbearmulti",
+             "#!/bin/sh\n[ $# -eq 0 ] && { echo 'Dropbear multi-purpose version 0.52'; exit 0; }\n"
+             "echo \"dropbearmulti $*\" >> '" + rig.log.string() + "'\n"
+             "[ \"$1\" = dropbearkey ] && { echo 'unknown program dropbearkey' >&2; exit 1; }\n"
+             "echo 'dropbear: unknown argument -X' >&2; exit 1\n");
+    fs::create_directories(rig.paths.sshDir);
+    std::ofstream(rig.paths.sshDir / "authorized_keys") << "ssh-rsa AAAA x\n";
+    NetworkHost h(nullptr, rig.paths);
+    NetworkHost::Config c;
+    c.mode = NetworkHost::Mode::Off;
+    c.ssh = true;
+    h.apply(c, 0);
+    REQUIRE(until(h, [&] { return h.status().ssh.rfind("FAILED", 0) == 0; }));
+    CHECK(h.status().ssh == "FAILED: dropbear: unknown argument -X");
+    CHECK(has(rig.log, "dropbear -F -E -s -g -R -p 22"));
+    CHECK(has(rig.paths.sshDir / "ssh.log", "no dropbearkey: the server makes its own host key (-R)"));
 }

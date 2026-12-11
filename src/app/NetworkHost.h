@@ -56,7 +56,7 @@ public:
     {
         std::string address; // the interface's own IPv4 address ("" = none)
         std::string network; // "DHCP 192.168.1.20", "DHCP: WAITING FOR A SERVER", "STATIC: ADDRESS?", "OFF", ...
-        std::string ssh;     // "OFF", "ON", "NO KEY", "FAILED", "STARTING"
+        std::string ssh;     // "OFF", "ON", "NO KEY", "FAILED: <its last log line>", "STARTING"
     };
 
     // `settings` null: tests call apply().
@@ -89,6 +89,7 @@ private:
     void killStale(const char* pidFile, std::string_view name) const;
     std::string statusFileText() const;
     std::filesystem::path run(const char* name) const { return paths_.runDir / name; }
+    std::filesystem::path sshLog() const { return paths_.sshDir / "ssh.log"; } // on the stick: readable afterwards
 
     SettingsValues* settings_;
     NetworkPaths paths_;
@@ -101,5 +102,6 @@ private:
     double dhcpExitedAt_ = -1e18, sshFailedAt_ = -1e18;
     bool sshFailed_ = false, sshNoKey_ = false;
     std::string staticError_;
+    std::string sshError_; // the SSH server's last log line when it stopped
 };
 } // namespace app
