@@ -95,14 +95,8 @@ jobs:
         run: |
           sed -i "s/^set(SP16_TRACKER_VERSION [0-9.]*)/set(SP16_TRACKER_VERSION $VERSION)/" CMakeLists.txt
           grep -q "^set(SP16_TRACKER_VERSION $VERSION)" CMakeLists.txt
-      - name: deck at the pinned commit
-        run: |
-          ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
-          [ -n "$ref" ] || { echo "::error::no DECK_GIT_TAG in cmake/Deck.cmake"; exit 1; }
-          git init -q "$RUNNER_TEMP/deck"
-          git -C "$RUNNER_TEMP/deck" fetch -q --depth 1 https://github.com/freesp16/deck.git "$ref"
-          git -C "$RUNNER_TEMP/deck" checkout -q FETCH_HEAD
-          echo "DECK_DIR=$RUNNER_TEMP/deck" >> "$GITHUB_ENV"
+      - name: deck (in this repository)
+        run: echo "DECK_DIR=$GITHUB_WORKSPACE/deck" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - name: Toolchain image (GCC 13, armel, glibc 2.13)
         uses: docker/build-push-action@v6
@@ -115,11 +109,11 @@ jobs:
       - name: Build (unit-armel, glibc check)
         run: |
           scripts/unit-build.sh "$TOOLCHAIN_IMAGE" -j"$(nproc)"
-          grep -aq "$VERSION" deliverables/unit-armel/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
+          grep -aq "$VERSION" deliverables/unit-armel/sp16-tracker || { echo "::error::the binary does not carry $VERSION"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: build-unit-armel
-          path: deliverables/unit-armel/freesp16
+          path: deliverables/unit-armel/sp16-tracker
           retention-days: 7
 
   desktop:
@@ -143,12 +137,12 @@ jobs:
         run: |
           cmake --preset linux-release -DAPP_BUILD_TESTS=OFF
           cmake --build --preset linux-release
-          grep -aq "$VERSION" deliverables/linux-release/freesp16 || { echo "::error::the binary does not carry $VERSION"; exit 1; }
+          grep -aq "$VERSION" deliverables/linux-release/sp16-tracker || { echo "::error::the binary does not carry $VERSION"; exit 1; }
       - name: Boot smoke (2 s, tone into a WAV file)
-        run: scripts/smoke-boot.sh deliverables/linux-release/freesp16 --display=none
+        run: scripts/smoke-boot.sh deliverables/linux-release/sp16-tracker --display=none
       - name: The glyph atlases are inside the program (it ships as one file; the smoke boot draws nothing)
         run: |
-          python3 -I - deliverables/linux-release/freesp16 resources/atlas/atlas-inter-4.1-*.bin <<'PY'
+          python3 -I - deliverables/linux-release/sp16-tracker resources/atlas/atlas-inter-4.1-*.bin <<'PY'
           import sys
           exe = open(sys.argv[1], "rb").read()
           missing = [f for f in sys.argv[2:] if open(f, "rb").read() not in exe]
@@ -159,7 +153,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: build-linux-release
-          path: deliverables/linux-release/freesp16
+          path: deliverables/linux-release/sp16-tracker
           retention-days: 7
 
   release:
@@ -190,7 +184,7 @@ jobs:
           path: deliverables/linux-release
       - name: Package
         run: |
-          chmod +x deliverables/unit-armel/freesp16 deliverables/linux-release/freesp16
+          chmod +x deliverables/unit-armel/sp16-tracker deliverables/linux-release/sp16-tracker
           scripts/tracker-release-package.sh "$VERSION" "$PREVIOUS"
       - name: Keep the files with the run
         uses: actions/upload-artifact@v4

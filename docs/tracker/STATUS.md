@@ -498,3 +498,76 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   thread drained its merge queues at start-up, discarding input merged right after attach(); the drain moved into
   attach(). Stress (4 busy CPUs): before 13 / 300 failures, after 0 / 200. Lesson: check a "fix" build actually
   compiled before trusting a stress loop (one loop ran the old binary after a -Werror unused-variable failure).
+- NETWORK investigation (Developer, 2026-12-11; probe 0.1.1: the report goes to <stick>/sp16-probe-report/ — 0.1.0 failed on the unit, its folder name was the program file's; bootmenu.log already shows eth0:16 = 169.254.16.16, BusyBox 1.20.2, branch `feat/network-investigation`: "get the network interface up …
+  a static IP or an IP from DHCP"). Found: nothing in freesp16 / deck configures an interface (deck only lists them;
+  PRO DJ LINK binds to whatever address exists). But the boot menu's launcher.sh (freesp16/bootmenu image/) already
+  runs `ifconfig eth0 up` + an alias eth0:16 = 169.254.16.16/16 on every start (unless `ssh=0` in bootmenu.conf),
+  and `ssh_dhcp=1` runs `udhcpc` (if the unit has it) for a lease on eth0:17; its dev images add a Dropbear SSH
+  server there (needs the unit's AES key to build the image). Apps run as root. The USB-B port (the square
+  "printer" socket at the back) is a gadget port: g_midi2 / g_mass_storage2 via /root/pdj/usb_gadget.sh — a
+  g_serial / g_ether module, if the kernel has one, would give a USB console.
+  New: tools/sp16-probe (probe.c + build.sh + README): a read-only boot-menu app writing <stick>/sp16-probe/
+  report.txt (system, network, USB gadget, modules, tools / busybox applets, processes), dmesg.txt, config.gz.
+  Tested: desktop build and the armel build under qemu (glibc 2.13 / softfp check ok). Not yet run on the unit.
+  The report holds unit details (MAC, serials): never commit it.
+  PROBE RESULTS (unit, 2026-12-11, probe 0.1.1; the report itself stays off the repo): kernel 3.0.101 (i.MX6, 2019),
+  BusyBox 1.20.2, apps run as root (uid 0). eth0 = the fec driver, 100 Mb/s full duplex with a cable in; it had a DHCP
+  lease from the router (192.168.1.x/24, default route, /etc/resolv.conf filled), most likely taken by the stock
+  software at power-on — no DHCP client was running while the probe ran, so nothing renews the lease — plus the boot
+  menu's eth0:16 = 169.254.16.16/16. On the unit: busybox ifconfig / route / udhcpc / telnetd / inetd / nc / wget /
+  ntpd, /sbin/ip, ethtool, strace, /usr/sbin/dropbear (dropbearmulti), /root/pdj/gdbserver; getty on the serial
+  console ttymxc0 (inside the case). USB-B: only Pioneer's own gadget2 modules (g_midi2, g_mass_storage2, g_audio2);
+  the kernel has no serial / Ethernet / FunctionFS / configfs gadget (CONFIG_USB_G_SERIAL, CONFIG_USB_ETH not set,
+  no /sys/class/udc) — a USB console would need kernel modules built for this kernel: dropped. Access route instead:
+  the unit's own dropbear, started by a small boot-menu app with a public key from the stick (no AES key needed).
+- NETWORK in the app (Developer, 2026-12-11: "the tracker to have a dhcp client running and ssh [server] for debug
+  access … enabled in the settings"): app/NetworkHost (unit only: Bootstrap starts it when platform.id() == "sp16";
+  conf `network=0` turns it off) follows UTILITY › SYSTEM › NETWORK — net.mode DHCP (default) / STATIC / OFF, net.ssh
+  OFF (default) / ON, text prefs net.address / net.netmask / net.gateway / net.dns (STATIC rows, keyboard Dialog with
+  an IPv4 check; shown only while STATIC); STATUS / SSH info rows (UtilityView::network, netStatus, sshStatus,
+  setNetText; SystemArea::fillNetwork). It writes one script to <temp>/net/net.sh: udhcpc's event script (ifconfig /
+  route / resolv.conf; eth0:16 kept), `static`, and `ssh` (authorized_keys from <data>/ssh — on the stick
+  sp16-tracker-data/sp16-tracker/ssh/ — copied CR-free to /root/.ssh in RAM, RSA host key made once and kept there,
+  exec the unit's dropbearmulti dropbear -F -E -s -g -p 22). Children: udhcpc -f (restarted 5 s after it exits),
+  dropbear (retried every 30 s after a failure; NO KEY until the file exists); stale ones of a crashed run are
+  stopped via their pid files. Manual: docs/manual/network.md (old dropbear: ssh-rsa options for OpenSSH).
+  Tests: tests/unit/app/test_network_host.cpp (stand-in udhcpc / ifconfig / route / dropbearmulti through PATH and
+  NetworkPaths, iface lo: DHCP, STATIC, OFF, SSH), snapshot test_utility row lists. Not yet on the unit: the unit's
+  dropbear version (RSA / ed25519 keys, -s -g options) is unknown until it runs there.
+- WEB DISPLAY design note (Developer, 2026-12-11: "host the app over the ethernet so the user can load a webpage and the
+  gui is visible and usable"): docs/tracker/WEB-DISPLAY.md — stream the DrawList (Fill / Stroke / Text / Image) over a
+  WebSocket to a Canvas2D client with the same glyph atlas; input back as touch / keys / an on-page panel; first step
+  a read-only mirror. Its own branch later.
+- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave 192.168.1.106). Fixed on the way:
+  9b73fafc the unit's dropbearmulti only picks its program by argv[0] (`dropbearmulti dropbear` printed its list:
+  "FAILED: 'scp' - secure copy") → symlinks in /root/.ssh/bin; a6a2b9d3 "/root must be owned by user or root, and not
+  writable by others" (ssh.log on the stick) → chmod go-w on root's home. Clients need KexAlgorithms
+  +diffie-hellman-group1-sha1, HostKeyAlgorithms +ssh-rsa, PubkeyAcceptedAlgorithms ssh-rsa (manual network.md).
+  VERIFIED on the unit (a6a2b9d3): ssh root@192.168.1.106 logs in (key only); our udhcpc holds the lease ("Lease of
+  192.168.1.106 obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
+  169.254.16.16 kept. Not yet tried on the unit: STATIC, OFF, a lease renewal, the web display.
+- WEB DISPLAY first step (now on `feat/network-web`; Developer 2026-12-11:
+  "start building the web-display"): app/web/WebServer (HTTP + WebSocket, own thread, poll loop, newest frame wins,
+  maxFps cap, a connecting browser asks GuiHost for a frame), WebProtocol (SHA-1 / base64 / accept key, frame
+  headers, masked client frames, DrawList → binary frame message), WebPage (one embedded HTML / JS canvas page:
+  Fill / Stroke / Text with the browser's font; Image = grey box). Start: app option web_port=<port> (web_fps=15).
+  The socket calls carry lint-ok (deck's os layer has UDP only; TCP belongs there). Tests: test_web_display.cpp (RFC
+  6455 examples, encoding, loopback end to end); app 2998, gui, snapshot (1 expected) pass. Checked: desktop app +
+  headless Chrome shows the live TRACKER screen. Next: the glyph atlas in the browser (exact text), input (touch /
+  keys / on-page panel), a WEB DISPLAY row in UTILITY › SYSTEM › NETWORK, then CPU on the unit.
+- BINARY NAME (Developer, 2026-12-11: "make sure the binary is called sp16-tracker"): the CMake target is
+  `sp16-tracker` (was freesp16), so builds are build/<preset>/src/app/sp16-tracker and deliverables/<preset>/
+  sp16-tracker (no renaming for the stick); CI / release.yml / scripts / README / manual follow. Kept: the app identity
+  "freesp16" (the desktop's data folders ~/.config/freesp16, ~/.local/share/freesp16), the AppImage's internal layout,
+  upstream's release-package.sh names. Checked: desktop build + smoke boot (439.9 Hz), tests_plugin 2819, unit build.
+- DECK IN THIS REPO (Developer, 2026-12-11: "freesp16 is archived. Lets just fix it in ours", chose "inside this
+  repo"): git subtree of freesp16/deck 8d3297f at deck/ (history kept); cmake/Deck.cmake always uses it
+  (FETCHCONTENT_SOURCE_DIR_DECK forced), presets' toolchain file ${sourceDir}/deck/…, scripts' DECK_DIR default
+  $root/deck, CI / release.yml no longer fetch freesp16/deck.
+- HEADPHONES lost after an xrun (Developer: "the headphone output is not working, the main outs seem fine"): on the
+  unit only hw:ak4458 (MAIN) was open; the run's log: "1 xruns". deck's CodecGroup::reopen() (every stream closed and
+  opened again after a MAIN xrun) reopened only the secondary streams still open, so one failed reopen dropped PHONES
+  (+ LINE IN, the filter loop) until a restart; the converter itself was fine (aplay of silence over SSH worked). Fix
+  in deck/: want*_ flags from open(), each secondary stream tried 3 × (5 ms apart), one still missing → up to 5 later
+  full restarts 2 s apart (run()), AudioStats::auxLost counted and in the "stopped after" line. Not yet on the unit.
+  Unknown: what caused the xrun (SSH key making / sessions / the web display streaming?) — log_file=1 to see it live.

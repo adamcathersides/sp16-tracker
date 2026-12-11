@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages a unit build for a GitHub release (.github/workflows/release.yml runs it on a v<version> tag):
 #
-#   dist/freesp16                         the stripped device binary (deliverables/unit-armel/freesp16)
+#   dist/freesp16                         the stripped device binary (deliverables/unit-armel/sp16-tracker)
 #   dist/freesp16-<version>-armel.tar.gz  the same binary with LICENSE, LICENSING.md, THIRD_PARTY.md and INSTALL.txt
 #   dist/freesp16-<version>.sha256        SHA-256 sums of the two files above
 #   deliverables/release-notes.md         the CHANGELOG.md section of <version>, then the files table; with <since>,
@@ -18,7 +18,7 @@ cd "$root"
 
 project=$(sed -n 's/^project(freesp16 VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
 [ "$project" = "$version" ] || { echo "CMakeLists.txt says $project, not $version" >&2; exit 1; }
-binary=deliverables/unit-armel/freesp16
+binary=deliverables/unit-armel/sp16-tracker
 [ -f "$binary" ] || { echo "$binary is missing: run scripts/unit-build.sh first" >&2; exit 1; }
 file "$binary" | grep -q "ELF 32-bit LSB executable, ARM" || { echo "$binary is not an ARM executable" >&2; exit 1; }
 

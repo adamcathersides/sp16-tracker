@@ -6,7 +6,9 @@
 #include "app/EngineHost.h"
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
+#include "app/web/WebServer.h"
 #include "app/MidiHost.h"
+#include "app/NetworkHost.h"
 #include "app/PluginHost.h"
 #include "app/PowerHost.h"
 #include "app/SampleHost.h"
@@ -29,6 +31,7 @@
 #include "deck/runtime/Loop.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -385,6 +388,16 @@ int run(hal::PlatformSettings settings)
         },
         {}, // USB MASS STORAGE MODE: not on these platforms yet
     });
+    // fork: the LINK port (DHCP / STATIC) and the SSH server, on the unit only (network=0: the app leaves it alone).
+    std::unique_ptr<NetworkHost> network;
+    if (platform.id() == "sp16" && get(settings, "network", "1") != "0" && ! paths.temp.empty() && ! paths.data.empty())
+    {
+        NetworkPaths np;
+        np.runDir = std::filesystem::path(paths.temp) / "net";
+        np.sshDir = std::filesystem::path(paths.data) / "ssh";
+        network = std::make_unique<NetworkHost>(&utility, np);
+    }
+    web::WebServer webDisplay; // declared before the GUI, which publishes to it (stopped after it)
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -399,12 +412,25 @@ int run(hal::PlatformSettings settings)
         context.keys = keys;
         context.strip = &strip;
         context.power = &power;
+        context.network = network.get();
         context.plugins = plugins.get();
         // The effects' user presets beside the plug-ins' (domain/FxPresets; created when the first one is saved).
         if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
             context.fxPresetsFolder = (std::filesystem::path(root) / "Presets" / "FX").string();
         context.analogLoop = audio ? audio->analogLoop() : nullptr;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
+        // WEB DISPLAY (docs/tracker/WEB-DISPLAY.md, first step: a read-only mirror): web_port=<port> starts it.
+        if (const auto port = get(settings, "web_port"); ! port.empty())
+        {
+            web::WebServer::Options wo;
+            wo.port = static_cast<std::uint16_t>(std::strtoul(port.c_str(), nullptr, 10));
+            if (const auto fps = get(settings, "web_fps"); ! fps.empty())
+                wo.maxFps = std::max(1, std::atoi(fps.c_str()));
+            if (auto r = webDisplay.start(wo); ! r)
+                DECK_LOG_WARN("web", "%s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            else
+                gui->setWebDisplay(&webDisplay);
+        }
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
@@ -641,6 +667,8 @@ int run(hal::PlatformSettings settings)
             if (extAudio)
                 extAudio->frame(nowMs);
             utilitySync.frame();
+            if (network)
+                network->frame(nowMs);
             if (plugins)
             {
                 const auto f = engine->feed();
@@ -691,8 +719,9 @@ int run(hal::PlatformSettings settings)
     {
         const auto s = audio->stats();
         audioHost->stop();
-        DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
-                     static_cast<unsigned long long>(s.xruns));
+        DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns, %llu secondary-stream reopen failures",
+                      static_cast<unsigned long long>(s.periods), static_cast<unsigned long long>(s.xruns),
+                      static_cast<unsigned long long>(s.auxLost));
     }
     audio = nullptr;
     audioHost.reset(); // the master is stopped and closed, then the interface, before the engine it called goes

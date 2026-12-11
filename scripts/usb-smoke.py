@@ -162,7 +162,7 @@ session interfaces from djs1000-emulator v0.5.0.
 Example:
   cmake --build build/linux-gcc --target usb-smoke-project
   python3 scripts/usb-smoke.py ../djs1000-emulator /path/to/autoexec.bin \
-    build/unit-armel/src/app/freesp16 build/linux-gcc/tools/usb-smoke-project \
+    build/unit-armel/src/app/sp16-tracker build/linux-gcc/tools/usb-smoke-project \
     --slot 78 --out build/usb-smoke-78
 
 For --unit djs1000, use a freesp16 build with DJS-1000 support and boot menu

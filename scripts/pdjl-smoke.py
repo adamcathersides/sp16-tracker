@@ -129,7 +129,7 @@ The test uses silent audio and a temporary data directory. It checks tempo
 changes, master handoff, and transport phase in BPM, BEAT, and BAR modes.
 
 Example:
-  python3 scripts/pdjl-smoke.py ../deckbench build/linux-gcc/src/app/freesp16 --display=none""",
+  python3 scripts/pdjl-smoke.py ../deckbench build/linux-gcc/src/app/sp16-tracker --display=none""",
     )
     parser.add_argument("deckbench", type=Path, help="Deckbench checkout")
     parser.add_argument("app", nargs=argparse.REMAINDER, help="FreeSP binary or launch command")

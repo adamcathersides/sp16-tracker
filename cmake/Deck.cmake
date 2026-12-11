@@ -1,8 +1,8 @@
 # deck: the hardware, board and OS layer freesp16 runs on (base, the OS boundary, hal, the SP-16 board, the platforms),
 # a CMake package of its own. freesp16's options become deck's before it is added.
 #
-#   -DFETCHCONTENT_SOURCE_DIR_DECK=<checkout>   build against a local deck (default: ../deck next to this checkout)
-#   DECK_GIT_TAG                                the deck release fetched otherwise
+# deck lives in this repository (deck/, imported from freesp16/deck at 8d3297f when upstream was archived,
+# 2026-12-11): it is ours to fix, and a deck change and the app change that needs it land in one commit.
 include(FetchContent)
 
 if(APP_PLATFORM STREQUAL "imx6")
@@ -19,15 +19,8 @@ if(DEFINED APP_DELIVERABLES_DIR)
     set(DECK_DELIVERABLES_DIR "${APP_DELIVERABLES_DIR}" CACHE PATH "" FORCE)
 endif()
 
-# The deck commit this version is built and tested with (release.yml checks out the same one).
-set(DECK_GIT_TAG "8d3297f44b15708f442ed833814bceec390c03fd" CACHE STRING
-    "The deck release (git tag or commit) fetched when no local checkout is given")
-if(NOT FETCHCONTENT_SOURCE_DIR_DECK AND EXISTS "${PROJECT_SOURCE_DIR}/../deck/CMakeLists.txt")
-    get_filename_component(sibling "${PROJECT_SOURCE_DIR}/../deck" ABSOLUTE)
-    set(FETCHCONTENT_SOURCE_DIR_DECK "${sibling}" CACHE PATH "A local deck checkout" FORCE)
-endif()
-FetchContent_Declare(deck
-    GIT_REPOSITORY https://github.com/freesp16/deck.git
-    GIT_TAG ${DECK_GIT_TAG})
+# Always the in-repo copy (an older build folder may still name the sibling ../deck checkout: replaced).
+set(FETCHCONTENT_SOURCE_DIR_DECK "${PROJECT_SOURCE_DIR}/deck" CACHE PATH "deck's sources (this repository's deck/)" FORCE)
+FetchContent_Declare(deck SOURCE_DIR "${PROJECT_SOURCE_DIR}/deck")
 FetchContent_MakeAvailable(deck)
 message(STATUS "freesp16: deck from ${deck_SOURCE_DIR}")

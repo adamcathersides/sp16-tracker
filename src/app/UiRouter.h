@@ -49,6 +49,7 @@ class AudioHost;
 class MidiHost;
 class PluginHost;
 class PowerHost;
+class NetworkHost;
 class SampleHost;
 class SettingsValues;
 struct StripLive;
@@ -69,6 +70,7 @@ struct AppContext
     hal::KeyBindings* keys = nullptr;      // KEYBOARD MAP (null: the platform has no keyboard)
     const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)
     PowerHost* power = nullptr;            // SCREEN SAVER / AUTO STANDBY / LCD BRIGHTNESS (null: tests)
+    NetworkHost* network = nullptr;        // SYSTEM › NETWORK (null: not the unit, network=0, tests)
     PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
     std::string fxPresetsFolder;           // the built-in effects' user presets (<shared>/Presets/FX; "" = none)
     hal::AnalogLoop* analogLoop = nullptr; // the unit's analog filter board (null: a computer, tests)

@@ -58,7 +58,7 @@ app_unit_tests(gui DEPS app::gui)
 # check, so cross builds run it on the host too.
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
 add_test(NAME "app: app-info note" COMMAND Python3::Interpreter ${DECK_APP_INFO_TOOL} --check
-                                           $<TARGET_FILE:freesp16>)
+                                           $<TARGET_FILE:sp16-tracker>)
 set_tests_properties("app: app-info note" PROPERTIES LABELS "unit:app" PASS_REGULAR_EXPRESSION
                      "app-info: sp16-tracker ${SP16_TRACKER_VERSION} \\(${SP16_TRACKER_APP_ID}\\), icon 128 x 128")
 

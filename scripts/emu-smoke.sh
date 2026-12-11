@@ -19,7 +19,7 @@ emu=$(cd "${1:?usage: scripts/emu-smoke.sh <djs1000-emulator checkout> [seconds]
 secs=${2:-20}
 image=${3:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/.." && pwd)
-test -x "$root/build/unit-armel/src/app/freesp16" || { echo "no unit build: run scripts/unit-build.sh first" >&2; exit 1; }
+test -x "$root/build/unit-armel/src/app/sp16-tracker" || { echo "no unit build: run scripts/unit-build.sh first" >&2; exit 1; }
 test -f "$emu/shim/djsdev.c" || { echo "no shim/djsdev.c in $emu" >&2; exit 1; }
 unit=${EMU_UNIT:-sp16}
 case "$unit" in
@@ -57,7 +57,7 @@ docker run --rm -v "$root":/w:ro -v "$emu":/emu:ro -v "$out":/out -e SECS="$secs
   app_status=0
   qemu-arm -L "$SYS" -E LD_PRELOAD=/out/libdjsdev.so -E BOOTMENU_UNIT="$UNIT" \
     -E BOOTMENU_STANDBY_READY=/tmp/bootmenu-power/ready \
-    /w/build/unit-armel/src/app/freesp16 --run_seconds="$SECS" --power_key=high --display=x11 \
+    /w/build/unit-armel/src/app/sp16-tracker --run_seconds="$SECS" --power_key=high --display=x11 \
     --log_level=debug $APP_ARGS >/out/run.log 2>&1 || app_status=$?
   if [ "$app_status" -ne 76 ]; then
     kill "$inputs" 2>/dev/null || true

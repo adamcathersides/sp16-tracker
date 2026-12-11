@@ -1,0 +1,154 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "linux-gcc",
+      "inherits": "base",
+      "displayName": "Linux desktop, GCC, Debug, ASan/UBSan, RT checks",
+      "cacheVariables": {
+        "DECK_PLATFORM": "linux",
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "DECK_SANITIZERS": "ON",
+        "DECK_RT_CHECKS": "ON"
+      }
+    },
+    {
+      "name": "linux-clang",
+      "inherits": "base",
+      "displayName": "Linux desktop, Clang, Debug, RT checks",
+      "cacheVariables": {
+        "DECK_PLATFORM": "linux",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "DECK_RT_CHECKS": "ON"
+      }
+    },
+    {
+      "name": "pi5",
+      "inherits": "base",
+      "displayName": "Raspberry Pi 5 (DRM/KMS, evdev, GPIO, UART MIDI), Release; on the Pi",
+      "cacheVariables": {
+        "DECK_PLATFORM": "pi5",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "pi5-cross",
+      "inherits": "base",
+      "displayName": "Raspberry Pi 5 from an x86-64 host (aarch64 cross compiler, PI5_SYSROOT)",
+      "toolchainFile": "${sourceDir}/toolchains/pi5/pi5-aarch64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "DECK_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "headless",
+      "inherits": "base",
+      "displayName": "Headless (tests, CI), Debug, ASan/UBSan, RT checks",
+      "cacheVariables": {
+        "DECK_PLATFORM": "headless",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "DECK_SANITIZERS": "ON",
+        "DECK_RT_CHECKS": "ON"
+      }
+    },
+    {
+      "name": "sp16",
+      "inherits": "base",
+      "displayName": "SP-16 unit (armel, glibc 2.13), Release; inside the sp16-toolchain image",
+      "toolchainFile": "${sourceDir}/toolchains/sp16/sp16-armel.cmake",
+      "cacheVariables": {
+        "DECK_PLATFORM": "sp16",
+        "CMAKE_BUILD_TYPE": "Release",
+        "DECK_BUILD_TESTS": "OFF",
+        "DECK_BUILD_EXAMPLES": "ON"
+      }
+    },
+    {
+      "name": "armel-headless",
+      "inherits": "base",
+      "displayName": "Headless on the unit's ABI (tests under qemu-arm); inside the sp16-toolchain image",
+      "toolchainFile": "${sourceDir}/toolchains/sp16/sp16-armel.cmake",
+      "cacheVariables": {
+        "DECK_PLATFORM": "headless",
+        "CMAKE_BUILD_TYPE": "Release",
+        "DECK_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc"
+    },
+    {
+      "name": "linux-clang",
+      "configurePreset": "linux-clang"
+    },
+    {
+      "name": "pi5",
+      "configurePreset": "pi5"
+    },
+    {
+      "name": "pi5-cross",
+      "configurePreset": "pi5-cross"
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless"
+    },
+    {
+      "name": "sp16",
+      "configurePreset": "sp16"
+    },
+    {
+      "name": "armel-headless",
+      "configurePreset": "armel-headless"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang",
+      "configurePreset": "linux-clang",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "pi5",
+      "configurePreset": "pi5",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

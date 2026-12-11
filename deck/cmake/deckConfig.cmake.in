@@ -1,0 +1,24 @@
+# deck's CMake package: find_package(deck CONFIG). The targets are the ones of the platform this deck was built for.
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+set(DECK_PLATFORM "@DECK_PLATFORM@")
+set(DECK_OS "@DECK_OS@")
+if(DECK_OS STREQUAL "linux" AND NOT DECK_PLATFORM STREQUAL "headless")
+    find_dependency(PkgConfig)
+    pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+    find_dependency(X11)
+endif()
+if(DECK_PLATFORM STREQUAL "pi5")
+    pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
+endif()
+if(DECK_PLATFORM STREQUAL "linux" AND "@DECK_WITH_WAYLAND@")
+    pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client wayland-egl xkbcommon)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/deckTargets.cmake")
+add_library(deck::os ALIAS deck::base)
+add_library(deck::board ALIAS deck::board_sp16)
+include("${CMAKE_CURRENT_LIST_DIR}/DeckApp.cmake")
+check_required_components(deck)

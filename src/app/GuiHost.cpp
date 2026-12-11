@@ -1,4 +1,6 @@
 #include "app/GuiHost.h"
+
+#include "app/web/WebServer.h"
 #include "app/SettingsValues.h"
 
 #include "app/EngineHost.h"
@@ -308,7 +310,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         return false;
     const bool unblank = ! blank && blanked_;
     const bool moving = live && feed.playing;
-    if (! blank && ! unblank && ! shell_->dirty(nowMs) && ! moving && ! input && drawn_ > 0)
+    const bool webWants = web_ != nullptr && web_->takeFrameRequest(); // a browser just connected
+    if (! blank && ! unblank && ! shell_->dirty(nowMs) && ! moving && ! input && ! webWants && drawn_ > 0)
         return false;
     std::string error;
     if (! ensureRenderer(surface, error))
@@ -323,6 +326,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         dl_.fill({0, 0, 1280, 768}, 0xFF000000u); // lint-ok: the canvas
     else
         shell_->frame(dl_, nowMs);
+    if (web_ != nullptr)
+        web_->publish(dl_);
     if (unblank)
         renderer_->invalidate();
     blanked_ = blank;

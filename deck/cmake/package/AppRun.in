@@ -1,0 +1,4 @@
+#!/bin/sh
+# @DECK_PKG_NAME@ from its AppDir / AppImage.
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/usr/bin/@DECK_PKG_PROGRAM@" "$@"

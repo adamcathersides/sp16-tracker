@@ -18,7 +18,7 @@ build=$1
 appdir=$2
 here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$here/../.." && pwd)
-program="$build/src/app/freesp16"
+program="$build/src/app/sp16-tracker"
 if [ ! -x "$program" ]; then
     echo "$program not found: build the app first" >&2
     exit 1

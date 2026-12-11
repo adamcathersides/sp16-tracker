@@ -27,6 +27,11 @@ namespace edit
 class CommandBus;
 }
 
+namespace app::web
+{
+class WebServer;
+}
+
 namespace app
 {
 class EngineHost;
@@ -52,6 +57,8 @@ public:
     SurfaceHost& surface() noexcept { return *surface_; }
     AppContext& context() noexcept { return context_; }
     std::uint64_t framesDrawn() const noexcept { return drawn_; }
+    // WEB DISPLAY (app/web/WebServer.h): every drawn frame is also published there (null: none).
+    void setWebDisplay(web::WebServer* w) noexcept { web_ = w; }
     // The last drawn canvas as a binary PPM (screenshot=<file> at quit; the console's "shot").
     bool writeScreenshot(const std::string& path) const;
 
@@ -89,6 +96,7 @@ private:
     class Presenter;
     Presenter* presenter_ = nullptr; // owned by renderer_
     gui::DrawList dl_;
+    web::WebServer* web_ = nullptr;
     int canvasW_ = 0, canvasH_ = 0;
     hal::Size surfaceSize_ {};
     bool blanked_ = false;      // the screen saver's dark frame is on screen
