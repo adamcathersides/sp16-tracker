@@ -10,6 +10,7 @@
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/core/UiState.h"
 #include "gui/screens/tracker/ArrangerView.h"
+#include "gui/screens/tracker/TrackerView.h"
 
 #include "deck/base/threads/ThreadMap.h"
 #include "edit/CommandBus.h"
@@ -24,6 +25,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -246,7 +248,8 @@ TEST_CASE("app: a note entered on TRACKER after start-up is in the song the engi
 }
 
 
-TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pass ends; the engine reports it (P3c)",
+TEST_CASE("app: LIVE's queue — trk.queue starts a pattern where the playing pass ends; the engine reports it (P3c); "
+          "start-up is ARRANGEMENT; the arranger view shows the mode (Developer 2026-12-11)",
           "[trk]")
 {
     const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-queue";
@@ -262,10 +265,15 @@ TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pas
     app::UiRouter router;
     app::registerTrackArea(router, ctx);
     rig.engine.sync().installProject(rig.bus.project());
-    router.frame(0); // the song (the edited pattern 01 looping) goes to the engine
+    settings.set("tracker.livePattern", 0, 9.0f); // LIVE looped 09 when the app was closed last time
+    router.frame(0); // the song (the edited pattern 01 looping) goes to the engine — ARRANGEMENT, not 09
     rig.run(4);
     CHECK(rig.engine.feed().trackerLive == -1);
     CHECK(rig.engine.feed().trackerQueued == -2);
+    CHECK(settings.get("tracker.livePattern", 0) == -1.0f);
+    const auto* a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    REQUIRE(a != nullptr);
+    CHECK(a->live == -1);
 
     // Stopped: a queued pattern is the song at once.
     REQUIRE(router.command({"trk.queue", 4, 0, 0}));
@@ -273,6 +281,8 @@ TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pas
     CHECK(rig.engine.feed().trackerLive == 4);
     CHECK(settings.get("tracker.livePattern", 0) == 4.0f);
     CHECK(settings.get("tracker.pattern", 0) == 4.0f); // the TRACKER shows it
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->live == 4); // LIVE
 
     // Playing: the next one waits for the pass end (pattern 05: 64 rows at LPB 4 = 16 beats).
     REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
@@ -288,6 +298,9 @@ TEST_CASE("app: JAM's queue — trk.queue starts a pattern where the playing pas
     REQUIRE(router.command({"trk.queue", -1, 0, 0}));
     rig.run(4);
     CHECK(rig.engine.feed().trackerQueued == -1);
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->live == -1);   // ARRANGEMENT asked for …
+    CHECK(a->queued == -1); // … from where the loop ends
 }
 
 // ARRANGER (DESIGN-v2 §2c): arr.* edit the order list in the app's wiring; the song the engine plays follows; the
@@ -317,6 +330,13 @@ TEST_CASE("app: ARRANGER — arr.* edit the order list; POS · PAT · ROW and FO
     CHECK(a->count == 1);
     CHECK(a->pattern[0] == 2);
     REQUIRE(router.command({"arr.rows", 2, 8, 0})); // pattern 02: 8 rows (2 beats)
+    REQUIRE(router.command({"arr.colour", 2, 4, 0})); // COLOUR 05 (Developer 2026-12-11)
+    REQUIRE(a->setName);
+    a->setName(2, "Verse"); // NAME
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->colour[0] == 4);
+    CHECK(std::string(a->name[0].data()) == "Verse");
+    CHECK(std::string(static_cast<const gui::screens::TrackerView*>(router.view("tracker"))->songPatternName.data()) == "Verse");
     REQUIRE(router.command({"arr.op", 2, 0, 0}));   // REPEAT
     REQUIRE(router.command({"arr.op", 0, 1, 0}));   // NEW after position 01: pattern 00 (free), 8 rows
     a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));

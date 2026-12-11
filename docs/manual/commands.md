@@ -10,7 +10,7 @@ What a cell can do beyond "play this note".
 ## OFF — release
 
 `OFF` releases the note on the track: its envelope goes into its release, so one-shot samples stop too. Write it with
-**SHIFT + SELECT push** on an empty cell, or turn the NOTE knob below the track's lowest note.
+**SELECT push** on an empty cell, or turn the NOTE knob below the track's lowest note.
 
 ## CUT — stop now
 

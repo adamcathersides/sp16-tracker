@@ -68,4 +68,4 @@ Unsaved work is also autosaved in the background.
 - Learn the screen and every key: [The panel and the screen](panel.md).
 - Everything about editing patterns: [TRACKER](tracker.md).
 - Make more patterns and chain them into a song: [ARRANGER](arranger.md).
-- Jam with the pads and queue patterns live: [JAM](jam.md).
+- Jam with the pads and queue patterns live: [LIVE](live.md).

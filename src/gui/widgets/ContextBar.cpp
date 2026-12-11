@@ -185,7 +185,7 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
     case ContextBarKind::Menu:
     {
         // Fork: TRACKER · ARRANGER (the song's order list, DESIGN-v2 §2c) · MIXER · XY FX · JAM · UTILITY.
-        static constexpr std::string_view captions[] = {"TRACKER", "ARRANGER", "MIXER", "XY FX", "JAM", "UTILITY"};
+        static constexpr std::string_view captions[] = {"TRACKER", "ARRANGER", "MIXER", "XY FX", "LIVE", "UTILITY"};
         static constexpr glyph::Kind icons[] = {glyph::Kind::Tracks, glyph::Kind::Arranger, glyph::Kind::Mixer,
                                                 glyph::Kind::XyPad,  glyph::Kind::Pads,     glyph::Kind::Utility};
         static_assert(std::size(captions) == L::menuCount);

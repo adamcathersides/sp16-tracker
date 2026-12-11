@@ -222,6 +222,31 @@ bool setLpb(edit::CommandBus& bus, int lpb)
     return commit(bus, std::move(next), "LPB");
 }
 
+bool setPatternName(edit::CommandBus& bus, int pattern, std::string_view name)
+{
+    auto next = bus.project().song;
+    if (! ensurePattern(next, pattern))
+        return false;
+    std::size_t end = 0; // cut after kPatternNameMax UTF-8 code points
+    for (int chars = 0; end < name.size(); ++end)
+        if ((static_cast<unsigned char>(name[end]) & 0xC0u) != 0x80u && chars++ == kPatternNameMax) // lint-ok: UTF-8 lead bytes
+            break;
+    next.patterns[static_cast<std::size_t>(pattern)].name = std::string(name.substr(0, end));
+    return commit(bus, std::move(next), "PATTERN NAME");
+}
+
+bool setPatternColour(edit::CommandBus& bus, int pattern, int colour)
+{
+    auto next = bus.project().song;
+    if (colour < -1 || colour >= T::kTracks || ! ensurePattern(next, pattern))
+        return false;
+    next.patterns[static_cast<std::size_t>(pattern)].colour = colour;
+    if (next == bus.project().song)
+        return false;
+    bus.execute(edit::makeSetValue("PATTERN COLOUR", songValue(), std::move(next), edit::Coalesce::Yes));
+    return true;
+}
+
 bool setPatternRows(edit::CommandBus& bus, int pattern, int rows)
 {
     auto next = bus.project().song;

@@ -4,6 +4,7 @@
 
 #include "model/TrackerSong.h"
 
+#include <string_view>
 #include <vector>
 
 namespace edit
@@ -46,6 +47,11 @@ int editOrder(edit::CommandBus&, OrderOp, int pos, int fallback);
 // Position pos plays `pattern` (0–255; created when new). One undo step "ORDER".
 bool setOrderPattern(edit::CommandBus&, int pos, int pattern, int fallback);
 bool setLpb(edit::CommandBus&, int lpb); // 1–32
+// A pattern's NAME (cut to kPatternNameMax characters; empty = none) and COLOUR (−1 = none, 0–15 = a track colour;
+// knob turns coalesce into one undo step). Created when new. False when nothing changed.
+inline constexpr int kPatternNameMax = 16;
+bool setPatternName(edit::CommandBus&, int pattern, std::string_view name);
+bool setPatternColour(edit::CommandBus&, int pattern, int colour);
 // The first pattern index no position plays and holding no notes (−1 = none free).
 int freePattern(const model::TrackerSong&, int fallback);
 // Where the song is at engine song row `row` (UiFeed::trackerRow, −1 = stopped): the order position (−1 = a JAM live

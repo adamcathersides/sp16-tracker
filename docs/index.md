@@ -22,7 +22,7 @@ You write music as **patterns**: grids of rows (time, top to bottom) and **16 tr
 hold a note, the **instrument** that plays it, a volume and a command. Instruments live in one **pool** of 64 slots
 (samples or CLAP plug-in synths) and any track can play any instrument. The **song** is a list of patterns played in
 order (the **ARRANGER**). Tracks are **mixer channels** — volume, pan, sends and two insert effects — not sound
-holders. When you want to play rather than write, the **JAM** page turns the 16 pads into a drum kit or a keyboard and
+holders. When you want to play rather than write, the **LIVE** page turns the 16 pads into a drum kit or a keyboard and
 lets the STEP keys queue patterns live.
 
 ## Contents
@@ -34,7 +34,7 @@ lets the STEP keys queue patterns live.
 | [The panel and the screen](manual/panel.md) | What every key, knob and screen area does, globally |
 | [TRACKER](manual/tracker.md) | The pattern editor: entering notes, EDIT / FOLLOW, live recording, blocks, mutes, views |
 | [Instruments and the POOL](manual/instruments.md) | Loading samples and plug-ins, the INSTRUMENT MENU, playback, slices, envelope, FX, LFO, sampling, phrases |
-| [JAM](manual/jam.md) | The pads as a kit or a keyboard, queueing patterns live |
+| [LIVE](manual/live.md) | The pads as a kit or a keyboard, queueing patterns live |
 | [ARRANGER](manual/arranger.md) | The song's order list |
 | [Mixer and channels](manual/mixer.md) | Tracks as mixer channels, CHANNEL menu, track FX, XY FX |
 | [Pattern commands](manual/commands.md) | OFF, CUT, volume, `Sxx` and what comes next |

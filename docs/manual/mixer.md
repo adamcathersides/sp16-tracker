@@ -9,7 +9,7 @@ The 16 tracks are **mixer channels**. They do not hold sounds; they shape whatev
 
 ## MIXER
 
-Open with the **MIXER** menu button (from JAM or any menu screen).
+Open with the **MIXER** menu button (from LIVE or any menu screen).
 
 ![MIXER](img/mixer.png)
 

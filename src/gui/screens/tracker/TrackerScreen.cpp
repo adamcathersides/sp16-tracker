@@ -17,8 +17,8 @@
 //   SHIFT + BAR 3 = cut, SHIFT + BAR 4 = paste at the cursor. SHIFT + STEP 15 = insert a row on the cursor's track
 //   (the rows below move down), SHIFT + STEP 16 = delete it (the rows below move up), in EDIT. A computer keyboard's Ctrl+C / Ctrl+V / Delete copy,
 //   paste and clear (the block, else the cell).
-// Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = NOTE ↔ VEL column, SHIFT + SELECT push =
-// clear the cell;
+// Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = OFF / clear the cell (below), SHIFT + SELECT
+// push = NOTE ↔ VEL column (swapped, Developer 2026-12-11);
 // SAMPLE SLOTS (Developer, 2026-12-07): STEP 1–16 = instrument slot 1–16 of the page (the current instrument: the pads play
 // it, new notes get it), BAR 1–4 = the page (slots 01–10, 11–20, 21–30, 31–3F hex; setting tracker.slotPage). Lamps:
 // the selected slot white, slots holding a sample amber, the page's BAR key lit. The selected slot's STEP again opens
@@ -32,7 +32,7 @@
 // SHIFT + STEP 13 opens INSTRUMENT (the instruments and their phrases; InstrumentScreen.cpp).
 // Knobs: ROW (SHIFT: a beat) · TRACK · NOTE (± semitone at the cursor; below the lowest note OFF, then CUT) | VEL ·
 // OCT·STEP (SHIFT: EDIT STEP) · VIEW. SHIFT + NOTE turn = insert (right) / delete (left) a cell at the cursor on its
-// track (the notes below move down / up; Developer 2026-12-08). SHIFT + SELECT push: an empty cell gets OFF (the note stop),
+// track (the notes below move down / up; Developer 2026-12-08). SELECT push: an empty cell gets OFF (the note stop),
 // anything else is cleared. MUTE: a tap mutes / unmutes the cursor's track, MUTE held + pad n = track n (Developer
 // 2026-12-08: the MUTE key no longer writes OFF).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
@@ -54,6 +54,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 namespace gui::screens
 {
@@ -350,8 +351,20 @@ public:
         }
         dl.text(kArea.x + 10, yc, Align::Left, TextStyleId::Body, colour, text);
         char right[kTextChars * 2];
-        std::snprintf(right, sizeof right, "SHIFT+PUSH = OFF  \xC2\xB7  OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
+        std::snprintf(right, sizeof right, "PUSH = OFF / CLEAR  \xC2\xB7  OCT %d  \xC2\xB7  STEP %d", octave_, editStep_);
         dl.text(kArea.x + kArea.w - 10, yc, Align::Right, TextStyleId::Caption, p.text2, right);
+        // The pattern edited, with ARRANGER's COLOUR and NAME, left of the hints.
+        const float rightW = ctx.measure ? ctx.measure(TextStyleId::Caption, right) : 8.0f * static_cast<float>(std::strlen(right));
+        char pat[96];
+        std::snprintf(pat, sizeof pat, "PAT %02d%s%s", v.songPattern, v.songPatternName[0] != 0 ? "  " : "", v.songPatternName.data());
+        const float patX = kArea.x + kArea.w - 10 - rightW - 24;
+        const bool coloured = v.songPatternColour >= 0;
+        dl.text(patX, yc, Align::Right, TextStyleId::Body, coloured ? theme::trackColour(v.songPatternColour + 1) : p.text2, pat);
+        if (coloured)
+        {
+            const float patW = ctx.measure ? ctx.measure(TextStyleId::Body, pat) : 9.0f * static_cast<float>(std::strlen(pat));
+            dl.fill({patX - patW - 16, yc - 7, 8, 14}, theme::trackColour(v.songPatternColour + 1), tk::radiusXs);
+        }
     }
 
     void drawCell(DrawList& dl, const UiContext& ctx, const TrackerView& v, int t, int r, float x, float yc, Density d,
@@ -436,10 +449,10 @@ public:
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
-            if (shift)
-                offOrClear();
-            else
+            if (shift) // Developer 2026-12-11: the plain push deletes, SHIFT swaps the column
                 col_ = col_ == kColNote ? kColVel : kColNote;
+            else
+                offOrClear();
             return true;
         }
         if (e.control == sp16::Control::Rec)
@@ -858,7 +871,7 @@ private:
         else
             host_->command({"trk.clear", track_, targetRow(), 0});
     }
-    // SHIFT + SELECT push (Developer 2026-12-08): an empty cell gets OFF, a cell holding anything is cleared (a marked
+    // SELECT push (Developer 2026-12-08; no SHIFT since 2026-12-11): an empty cell gets OFF, a cell holding anything is cleared (a marked
     // block is cleared).
     void offOrClear()
     {

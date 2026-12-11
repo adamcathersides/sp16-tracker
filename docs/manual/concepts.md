@@ -68,6 +68,6 @@ track the notes were written on.
 ## Modes of playing
 
 - **TRACKER** — write and edit patterns; pads enter notes when EDIT is on, or just play when it is off.
-- **JAM** — perform: pads as a 16-pad kit or a keyboard; STEP keys queue patterns live.
+- **LIVE** — perform: pads as a 16-pad kit or a keyboard; STEP keys queue patterns live.
 
 The **HOME** key toggles between the two.
