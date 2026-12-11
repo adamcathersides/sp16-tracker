@@ -5,6 +5,26 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.6]
+
+### Added
+- **Network on the LINK port** (UTILITY › SYSTEM › NETWORK, SP-16 only): **DHCP** (default, the lease is renewed while
+  the app runs), a **STATIC** address (typed with the on-screen keyboard) or **OFF**; the STATUS row shows the address.
+- **SSH SERVER** for debug access (OFF by default): log in as root with a key you put on the stick
+  (`sp16-tracker-data/sp16-tracker/ssh/authorized_keys`). The unit's SSH server is old: see the manual's
+  [Network and SSH](https://adamcathersides.github.io/sp16-tracker/manual/network.html) page for the client options.
+- **Web display, first step**: with `web_port=8080` in `sp16-tracker.conf`, a browser at `http://<unit>:8080/` shows
+  the screen live (watch only for now; text in the browser's font).
+- `tools/sp16-probe`: a small boot-menu app that writes a report of the unit's system to the stick.
+
+### Changed
+- The program is now called **`sp16-tracker`** in builds too (no renaming before copying it to the stick).
+- deck, the hardware / OS layer from freesp16 (archived), now lives in this repository and is maintained here.
+
+### Fixed
+- **Headphones (and LINE IN, the filter loop) went silent after an audio dropout** until the app was restarted:
+  every audio stream is now reopened after a dropout, and retried if it does not come back at once.
+
 ## [0.1.5]
 
 ### Fixed

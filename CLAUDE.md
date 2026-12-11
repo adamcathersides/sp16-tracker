@@ -73,7 +73,7 @@ Last updated: 2026-12-11, branch feat/network-web: tools/sp16-probe, app/Network
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-NETWORK + WEB DISPLAY + binary rename, all on branch `feat/network-web` (STATUS last entries; the separate branches
+NETWORK + WEB DISPLAY + binary rename + deck in repo + headphone fix, on branch `feat/network-web` (PR → main = 0.1.6) (STATUS last entries; the separate branches
 feat/network-investigation, feat/web-display, chore/binary-name are folded into it): probe done (eth0 + DHCP work, the unit has udhcpc /
 dropbear; no USB serial gadget); app/NetworkHost + UTILITY › SYSTEM › NETWORK (DHCP / STATIC / OFF, SSH SERVER) built
 with tests; DHCP + SSH VERIFIED on the unit (ssh root@<unit> with the manual's old-algorithm options, Developer's RSA
