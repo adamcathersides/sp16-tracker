@@ -6,7 +6,7 @@
 set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/../.." && pwd)
-deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
+deck=$(cd "${DECK_DIR:-$root/deck}" && pwd)
 mkdir -p "$root/deliverables/unit-armel"
 docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" "$image" sh -ec '
   out=deliverables/unit-armel/sp16-probe

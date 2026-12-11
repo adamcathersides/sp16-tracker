@@ -719,8 +719,9 @@ int run(hal::PlatformSettings settings)
     {
         const auto s = audio->stats();
         audioHost->stop();
-        DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns", static_cast<unsigned long long>(s.periods),
-                     static_cast<unsigned long long>(s.xruns));
+        DECK_LOG_INFO("audio", "stopped after %llu periods, %llu xruns, %llu secondary-stream reopen failures",
+                      static_cast<unsigned long long>(s.periods), static_cast<unsigned long long>(s.xruns),
+                      static_cast<unsigned long long>(s.auxLost));
     }
     audio = nullptr;
     audioHost.reset(); // the master is stopped and closed, then the interface, before the engine it called goes

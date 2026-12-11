@@ -7,8 +7,8 @@
 set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 root=$(cd "$(dirname "$0")/.." && pwd)
-# deck (the hardware, board and OS layer; its toolchain file and glibc check): ../deck next to this checkout, or DECK_DIR.
-deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
+# deck (the hardware, board and OS layer; its toolchain file and glibc check): this repository's deck/, or DECK_DIR.
+deck=$(cd "${DECK_DIR:-$root/deck}" && pwd)
 docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/armel-headless" EXIT
   cmake --preset armel-headless >/dev/null

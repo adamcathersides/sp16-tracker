@@ -166,6 +166,10 @@ base::Result<std::unique_ptr<CodecGroup>> CodecGroup::open(hal::AudioDeviceInfo 
         else
             d->note_ += "FILTER RETURN unavailable (" + c.error().detail + "); ";
     }
+    d->wantPhones_ = d->phones_ != nullptr;
+    d->wantLineIn_ = d->lineIn_ != nullptr;
+    d->wantSend_ = d->send_ != nullptr;
+    d->wantReturn_ = d->return_ != nullptr;
     for (int c = 0; c < d->format_.outputChannels; ++c) // the DJS-1000's outputs 2-3 are PHONES
         d->outputNames_.push_back({kOutputNames[djs && c >= 2 ? io::kPhonesFirst + c - 2 : c]});
     for (int c = 0; c < d->format_.inputChannels; ++c)
@@ -250,12 +254,25 @@ bool CodecGroup::reopen() noexcept
     // The same streams, closed and opened again. After a MAIN xrun, drop + prepare is not enough on the unit's kernel:
     // the restarted DMA reports the position where the stream stopped (2 periods in), so MAIN is at once past its
     // prefill and xruns again, restart after restart (measured 2026-12-03: PREPARED 0/0 → XRUN 512/512 within 3 ms).
-    // A freshly opened stream starts from 0. A stream other than MAIN that does not open again stays away.
+    // A freshly opened stream starts from 0. Every secondary stream open() opened is tried again (want*_), a few
+    // times right away (the codec may still be busy closing); one still missing is left out of this restart and
+    // tried again by a later one (run(): auxMissing()), and counted (AudioStats::auxLost).
     const auto period = static_cast<snd_pcm_uframes_t>(format_.periodFrames);
     const auto periods = static_cast<unsigned>(format_.periods);
     const bool djs = options_.djs1000;
-    const bool phones = phones_ != nullptr, lineIn = lineIn_ != nullptr, send = send_ != nullptr,
-               ret = return_ != nullptr;
+    const bool phones = wantPhones_, lineIn = wantLineIn_, send = wantSend_, ret = wantReturn_;
+    const auto openAux = [&](const std::string& name, snd_pcm_stream_t dir) -> std::unique_ptr<Pcm>
+    {
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            if (attempt > 0)
+                base::os::sleepForNs(5'000'000);
+            if (auto p = openPcm(name, dir, SND_PCM_FORMAT_S24_LE, 2, 44100, period, periods))
+                return std::move(p.value());
+        }
+        auxLost_.fetch_add(1, std::memory_order_relaxed);
+        return nullptr;
+    };
     return_.reset();
     send_.reset();
     lineIn_.reset();
@@ -267,26 +284,21 @@ bool CodecGroup::reopen() noexcept
     if (! m)
         return false;
     main_ = std::move(m.value());
-    if (phones)
-        if (auto p = openPcm(options_.phonesPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods))
-        {
-            phones_ = std::move(p.value());
-            linked_ = snd_pcm_link(main_->pcm, phones_->pcm) == 0;
-        }
+    if (phones && (phones_ = openAux(options_.phonesPcm, SND_PCM_STREAM_PLAYBACK)))
+        linked_ = snd_pcm_link(main_->pcm, phones_->pcm) == 0;
     if (lineIn)
-        if (auto c = openPcm(options_.lineInPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods))
-            lineIn_ = std::move(c.value());
-    if (send)
-        if (auto p = openPcm(options_.loopPcm, SND_PCM_STREAM_PLAYBACK, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods))
-            send_ = std::move(p.value());
-    if (ret)
-        if (auto c = openPcm(options_.loopPcm, SND_PCM_STREAM_CAPTURE, SND_PCM_FORMAT_S24_LE, 2, 44100, period,
-                             periods))
-            return_ = std::move(c.value());
+        lineIn_ = openAux(options_.lineInPcm, SND_PCM_STREAM_CAPTURE);
+    if (send && phones_) // the loop follows PHONES (as in open())
+        send_ = openAux(options_.loopPcm, SND_PCM_STREAM_PLAYBACK);
+    if (ret && lineIn_)
+        return_ = openAux(options_.loopPcm, SND_PCM_STREAM_CAPTURE);
     return true;
+}
+
+bool CodecGroup::auxMissing() const noexcept
+{
+    return (wantPhones_ && ! phones_) || (wantLineIn_ && ! lineIn_) || (wantSend_ && ! send_) ||
+           (wantReturn_ && ! return_);
 }
 
 bool CodecGroup::prepareAll() noexcept
@@ -385,6 +397,12 @@ bool CodecGroup::restartMain() noexcept
         if (reopen() && startAll())
         {
             lastRestartNs_ = base::os::monotonicNs();
+            if (! auxMissing())
+                auxRetries_ = 0, nextAuxRetryNs_ = 0;
+            else if (auxRetries_ < kAuxRetries)
+                nextAuxRetryNs_ = lastRestartNs_ + kAuxRetryNs; // run() restarts again then (a short gap on MAIN)
+            else
+                nextAuxRetryNs_ = 0; // given up: the next xrun's restart still tries
             return true;
         }
         errors_.fetch_add(1, std::memory_order_relaxed);
@@ -526,6 +544,19 @@ void CodecGroup::run() noexcept
         const std::int64_t now = base::os::monotonicNs();
         const std::int64_t periodNs = static_cast<std::int64_t>(frames) * 1'000'000'000 / 44100;
         load_.record(spent, periodNs);
+        if (nextAuxRetryNs_ != 0 && now >= nextAuxRetryNs_)
+        {
+            ++auxRetries_; // a secondary stream did not come back after a restart: once more, from the start
+            nextAuxRetryNs_ = 0;
+            if (! restartMain())
+            {
+                if (options_.audioLive != nullptr)
+                    options_.audioLive->store(false, std::memory_order_release);
+                lost_.store(true, std::memory_order_release);
+                callback_->stopped();
+                return;
+            }
+        }
         wake = now;
         ++index;
         periods_.fetch_add(1, std::memory_order_relaxed);
@@ -543,6 +574,7 @@ hal::AudioStats CodecGroup::stats() const noexcept
     s.auxDrops = auxDrops_.load(std::memory_order_relaxed);
     s.captureGaps = captureGaps_.load(std::memory_order_relaxed);
     s.errors = errors_.load(std::memory_order_relaxed);
+    s.auxLost = auxLost_.load(std::memory_order_relaxed);
     s.lastError = lastError_.load(std::memory_order_relaxed);
     return s;
 }

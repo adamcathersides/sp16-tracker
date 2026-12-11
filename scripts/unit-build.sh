@@ -10,8 +10,8 @@ set -euo pipefail
 image=${1:-sp16-toolchain:v2-gcc13}
 jobs=${2:--j4}
 root=$(cd "$(dirname "$0")/.." && pwd)
-# deck (the hardware, board and OS layer; its toolchain file and glibc check): ../deck next to this checkout, or DECK_DIR.
-deck=$(cd "${DECK_DIR:-$root/../deck}" && pwd)
+# deck (the hardware, board and OS layer; its toolchain file and glibc check): this repository's deck/, or DECK_DIR.
+deck=$(cd "${DECK_DIR:-$root/deck}" && pwd)
 docker run --rm -v "$root":/w -v "$deck":/deck -w /w -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e JOBS="$jobs" "$image" sh -ec '
   trap "chown -R \$HOST_UID:\$HOST_GID build/unit-armel deliverables 2>/dev/null || true" EXIT
   # A build folder configured with a toolchain file that is gone (the one before deck) cannot reconfigure: start over.

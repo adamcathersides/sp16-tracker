@@ -104,6 +104,14 @@ private:
     std::vector<hal::ChannelInfo> inputNames_, outputNames_;
     std::unique_ptr<Pcm> main_, phones_, lineIn_, send_, return_;
     bool linked_ = false;
+    // The secondary streams open() opened: reopen() always tries these again, even when an earlier reopen() lost one
+    // (it used to reopen only those still open, so one failed reopen dropped PHONES / LINE IN / the loop for good).
+    bool wantPhones_ = false, wantLineIn_ = false, wantSend_ = false, wantReturn_ = false;
+    static constexpr int kAuxRetries = 5;                      // later restarts for a missing secondary stream
+    static constexpr std::int64_t kAuxRetryNs = 2'000'000'000; // apart
+    int auxRetries_ = 0;                // audio thread: later restarts tried for a missing secondary stream
+    std::int64_t nextAuxRetryNs_ = 0;   // audio thread: when the next one is due (0 = none)
+    bool auxMissing() const noexcept;   // a wanted secondary stream is not open
     std::vector<std::int16_t> tdm_;
     io::TpdfDither dither_;
     std::vector<std::int32_t> silence_, mainBytes_, phonesBytes_, lineBytes_, sendBytes_, returnBytes_;
@@ -111,7 +119,7 @@ private:
     hal::AudioCallback* callback_ = nullptr;
     base::os::Thread thread_;
     std::atomic<bool> quit_ {false}, lost_ {false};
-    std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0}, errors_ {0};
+    std::atomic<std::uint64_t> periods_ {0}, xruns_ {0}, auxDrops_ {0}, captureGaps_ {0}, errors_ {0}, auxLost_ {0};
     std::atomic<int> lastError_ {0};
     std::int64_t lastRestartNs_ = 0; // audio thread only
     int quickRestarts_ = 0;

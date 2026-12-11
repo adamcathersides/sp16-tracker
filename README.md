@@ -60,8 +60,9 @@ Only the SP-16 is a target of this fork. freesp16 also runs on the DJS-1000; thi
 
 Requirements: CMake 3.25 or newer, Ninja, Python 3, a C++20 compiler, and Docker for the hardware build. On Debian /
 Ubuntu: `libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev` (Wayland: also `libwayland-dev
-libxkbcommon-dev wayland-protocols`). The build needs freesp16's [deck](https://github.com/freesp16/deck) next to
-this checkout (`../deck`) or fetches it.
+libxkbcommon-dev wayland-protocols`). deck (the hardware / OS layer, originally
+[freesp16/deck](https://github.com/freesp16/deck), now archived) lives in this repository under `deck/` and is
+maintained here.
 
 ```bash
 git clone https://github.com/adamcathersides/sp16-tracker.git

@@ -560,3 +560,14 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   sp16-tracker (no renaming for the stick); CI / release.yml / scripts / README / manual follow. Kept: the app identity
   "freesp16" (the desktop's data folders ~/.config/freesp16, ~/.local/share/freesp16), the AppImage's internal layout,
   upstream's release-package.sh names. Checked: desktop build + smoke boot (439.9 Hz), tests_plugin 2819, unit build.
+- DECK IN THIS REPO (Developer, 2026-12-11: "freesp16 is archived. Lets just fix it in ours", chose "inside this
+  repo"): git subtree of freesp16/deck 8d3297f at deck/ (history kept); cmake/Deck.cmake always uses it
+  (FETCHCONTENT_SOURCE_DIR_DECK forced), presets' toolchain file ${sourceDir}/deck/…, scripts' DECK_DIR default
+  $root/deck, CI / release.yml no longer fetch freesp16/deck.
+- HEADPHONES lost after an xrun (Developer: "the headphone output is not working, the main outs seem fine"): on the
+  unit only hw:ak4458 (MAIN) was open; the run's log: "1 xruns". deck's CodecGroup::reopen() (every stream closed and
+  opened again after a MAIN xrun) reopened only the secondary streams still open, so one failed reopen dropped PHONES
+  (+ LINE IN, the filter loop) until a restart; the converter itself was fine (aplay of silence over SSH worked). Fix
+  in deck/: want*_ flags from open(), each secondary stream tried 3 × (5 ms apart), one still missing → up to 5 later
+  full restarts 2 s apart (run()), AudioStats::auxLost counted and in the "stopped after" line. Not yet on the unit.
+  Unknown: what caused the xrun (SSH key making / sessions / the web display streaming?) — log_file=1 to see it live.

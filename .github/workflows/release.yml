@@ -95,14 +95,8 @@ jobs:
         run: |
           sed -i "s/^set(SP16_TRACKER_VERSION [0-9.]*)/set(SP16_TRACKER_VERSION $VERSION)/" CMakeLists.txt
           grep -q "^set(SP16_TRACKER_VERSION $VERSION)" CMakeLists.txt
-      - name: deck at the pinned commit
-        run: |
-          ref=$(sed -n 's/^set(DECK_GIT_TAG "\([^"]*\)".*/\1/p' cmake/Deck.cmake)
-          [ -n "$ref" ] || { echo "::error::no DECK_GIT_TAG in cmake/Deck.cmake"; exit 1; }
-          git init -q "$RUNNER_TEMP/deck"
-          git -C "$RUNNER_TEMP/deck" fetch -q --depth 1 https://github.com/freesp16/deck.git "$ref"
-          git -C "$RUNNER_TEMP/deck" checkout -q FETCH_HEAD
-          echo "DECK_DIR=$RUNNER_TEMP/deck" >> "$GITHUB_ENV"
+      - name: deck (in this repository)
+        run: echo "DECK_DIR=$GITHUB_WORKSPACE/deck" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - name: Toolchain image (GCC 13, armel, glibc 2.13)
         uses: docker/build-push-action@v6

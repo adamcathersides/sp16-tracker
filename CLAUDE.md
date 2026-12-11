@@ -38,7 +38,7 @@ Last updated: 2026-12-11, branch feat/network-web: tools/sp16-probe, app/Network
 
 ## How to work
 - Small tested commits on a new branch from main, push it to `origin`, merge into main when tested; check in with Developer often.
-- Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). Deck checkout `~/git/deck` @ 8d3297f. Frame helper `~/src/fs16-scripts/ppm2png.py`.
+- Tools: `export PATH=~/src/.fs16-tools/bin:$PATH` (cmake/ninja). deck is IN THIS REPO (`deck/`, imported from freesp16/deck 8d3297f with git subtree, 2026-12-11; upstream archived — fix deck here; `~/git/deck` is no longer used). Frame helper `~/src/fs16-scripts/ppm2png.py`.
 - Builds: sanitizer builds `-j2` max (~3.8 GB RAM); build + test helper used tonight: write a script that builds the
   app + test targets then runs each suite to its own log; run builds in the background (Developer 2026-12-08) and keep working meanwhile. SP-16 build: `scripts/unit-build.sh sp16-toolchain:v2-gcc13 -j4`.
 - Outputs: desktop `deliverables/linux-gcc/sp16-tracker` (copy from `build/linux-gcc/src/app/sp16-tracker` after `ninja -C build/linux-gcc -j2 src/app/sp16-tracker`), SP-16 `deliverables/unit-armel/sp16-tracker` (unit-build.sh writes it; ends with glibc/ABI check lines).
@@ -67,7 +67,7 @@ Last updated: 2026-12-11, branch feat/network-web: tools/sp16-probe, app/Network
 - Open questions waiting on Developer go under "Next step" so a new chat asks them.
 
 ## Do not
-- Recreate the GitHub repo / run `gh repo create`, re-clone deck or the repo, or rebuild the `sp16-toolchain:v2-gcc13` Docker image (it exists).
+- Recreate the GitHub repo / run `gh repo create`, re-clone the repo, or rebuild the `sp16-toolchain:v2-gcc13` Docker image (it exists).
 - Delete `build/*` (rebuild ≈25 min).
 - Without Developer's explicit approval: push to `upstream`, open PRs, post anywhere external, or force-push. Commits use the GitHub noreply address (repo-local `git config user.email`; history was rewritten 2026-12-09 so every fork commit has it). Never commit the user's name, email or home paths: say "Developer", use `~/` paths.
 - Use sudo except for installs Developer asked for.

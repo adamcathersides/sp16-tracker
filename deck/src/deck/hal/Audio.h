@@ -114,6 +114,7 @@ struct AudioStats
     std::uint64_t auxDrops = 0;           // periods a secondary stream (the unit's PHONES, FILTER SEND) could not take
     std::uint64_t captureGaps = 0;        // periods an input delivered silence (an overrun, a late read)
     std::uint64_t errors = 0;             // write or restart errors other than xruns
+    std::uint64_t auxLost = 0;            // times a secondary stream (PHONES, LINE IN, the loop) did not reopen after a restart
     int lastError = 0;                    // the main stream's last error, a negative errno (0 = none)
 };
 
