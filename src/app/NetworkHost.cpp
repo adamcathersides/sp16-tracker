@@ -184,6 +184,17 @@ case "$1" in
     mkdir -p "$ROOTSSH" && chmod 700 "$ROOTSSH" || { echo "cannot make $ROOTSSH"; exit 2; }
     tr -d '\r' < "$KEYS/authorized_keys" > "$ROOTSSH/authorized_keys" || { echo "cannot copy the keys"; exit 3; }
     chmod 600 "$ROOTSSH/authorized_keys"
+    # dropbear ignores authorized_keys under a home folder others may write to (the unit's / is a RAM tmpfs), and
+    # reads it from root's home in /etc/passwd: both made right, and logged for the next look.
+    HOMEDIR=$(dirname "$ROOTSSH")
+    chmod go-w "$HOMEDIR" 2>/dev/null
+    PWHOME=$(grep '^root:' /etc/passwd 2>/dev/null | cut -d: -f6)
+    if [ "$ROOTSSH" = /root/.ssh ] && [ -n "$PWHOME" ] && [ "$PWHOME" != /root ]; then
+      mkdir -p "$PWHOME/.ssh" && chmod 700 "$PWHOME/.ssh" && chmod go-w "$PWHOME" &&
+        cp "$ROOTSSH/authorized_keys" "$PWHOME/.ssh/authorized_keys" && chmod 600 "$PWHOME/.ssh/authorized_keys"
+    fi
+    echo "root's home in /etc/passwd: ${PWHOME:-?}"
+    ls -ld "$HOMEDIR" "$ROOTSSH" "$ROOTSSH/authorized_keys" ${PWHOME:+"$PWHOME" "$PWHOME/.ssh"} 2>&1
     # A multi-call dropbear picks its program by the name it runs as (older ones ignore `dropbearmulti dropbear`).
     BIN="$ROOTSSH/bin"
     mkdir -p "$BIN" && ln -sf "$DB" "$BIN/dropbear" && ln -sf "$DB" "$BIN/dropbearkey" || { echo "cannot link $DB"; exit 4; }

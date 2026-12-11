@@ -40,26 +40,32 @@ the unit while SSH SERVER is ON, so keep it OFF when you are not using it, and o
    made the first time SSH SERVER is turned ON.
 3. On the unit: UTILITY › SYSTEM › **SSH SERVER ON**. The first start makes the unit's host key (a few seconds) and
    keeps it in the same folder, so the unit's fingerprint stays the same.
-4. Connect, with the address from the SSH row. The unit's server only speaks the older `ssh-rsa` signatures, which
-   current OpenSSH turns off by default:
+4. Connect, with the address from the SSH row. The unit's SSH server is **dropbear 0.52**: it only speaks an old key
+   exchange (`diffie-hellman-group1-sha1`) and the old `ssh-rsa` signature, which current OpenSSH turns off, so
+   allow them for this host:
 
    ```bash
-   ssh -i ~/.ssh/sp16 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.1.20
+   ssh -i ~/.ssh/sp16 -o IdentitiesOnly=yes -o KexAlgorithms=+diffie-hellman-group1-sha1 \
+       -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=ssh-rsa root@192.168.1.20
    ```
 
-   Or once in `~/.ssh/config`:
+   Or once in `~/.ssh/config`, then `ssh sp16` (and `scp file sp16:/tmp/`):
 
    ```
    Host sp16
        HostName 192.168.1.20
        User root
        IdentityFile ~/.ssh/sp16
+       IdentitiesOnly yes
+       KexAlgorithms +diffie-hellman-group1-sha1
        HostKeyAlgorithms +ssh-rsa
-       PubkeyAcceptedAlgorithms +ssh-rsa
+       PubkeyAcceptedAlgorithms ssh-rsa
    ```
+
+   These old algorithms are weak by today's standards: another reason to keep SSH SERVER OFF when not in use.
 
 What is where on the unit: the root file system, `/etc` and `/tmp` are in RAM (gone at power-off); the stick is
 `/media/usb1/sda1` and the app's data folder `/root/data`; the tools are BusyBox's.
 
-If the SSH row says FAILED, the server's messages are in the app's run folder (`net/ssh.log` under the boot menu's
-RAM disk, `/tmp/bootmenu/run/`), and the app's log says when it stopped.
+If the SSH row says FAILED (it shows the last line of the reason), or a login is refused, the server's own messages are
+on the stick in `sp16-tracker-data/sp16-tracker/ssh/ssh.log`.
