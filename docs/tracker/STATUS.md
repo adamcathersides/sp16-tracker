@@ -546,3 +546,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   VERIFIED on the unit (a6a2b9d3): ssh root@192.168.1.106 logs in (key only); our udhcpc holds the lease ("Lease of
   192.168.1.106 obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
   169.254.16.16 kept. Not yet tried on the unit: STATIC, OFF, a lease renewal, the web display.
+- WEB DISPLAY first step (now on `feat/network-web`; Developer 2026-12-11:
+  "start building the web-display"): app/web/WebServer (HTTP + WebSocket, own thread, poll loop, newest frame wins,
+  maxFps cap, a connecting browser asks GuiHost for a frame), WebProtocol (SHA-1 / base64 / accept key, frame
+  headers, masked client frames, DrawList → binary frame message), WebPage (one embedded HTML / JS canvas page:
+  Fill / Stroke / Text with the browser's font; Image = grey box). Start: app option web_port=<port> (web_fps=15).
+  The socket calls carry lint-ok (deck's os layer has UDP only; TCP belongs there). Tests: test_web_display.cpp (RFC
+  6455 examples, encoding, loopback end to end); app 2998, gui, snapshot (1 expected) pass. Checked: desktop app +
+  headless Chrome shows the live TRACKER screen. Next: the glyph atlas in the browser (exact text), input (touch /
+  keys / on-page panel), a WEB DISPLAY row in UTILITY › SYSTEM › NETWORK, then CPU on the unit.

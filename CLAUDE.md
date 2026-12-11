@@ -76,8 +76,7 @@ Last updated: 2026-12-11, network work (branch feat/network-investigation: tools
 NETWORK (branch `feat/network-investigation`, STATUS last entries): probe done (eth0 + DHCP work, the unit has udhcpc /
 dropbear; no USB serial gadget); app/NetworkHost + UTILITY › SYSTEM › NETWORK (DHCP / STATIC / OFF, SSH SERVER) built
 with tests; DHCP + SSH VERIFIED on the unit (ssh root@<unit> with the manual's old-algorithm options, Developer's RSA
-key). Next: STATIC on the unit, rebase onto chore/binary-name, full ctest, merge with Developer's go-ahead.
-Then WEB DISPLAY (docs/tracker/WEB-DISPLAY.md) on its own branch.
+key). WEB DISPLAY (docs/tracker/WEB-DISPLAY.md): the read-only mirror (app/web, web_port=<port>).
 Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
