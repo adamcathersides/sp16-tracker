@@ -52,8 +52,9 @@ struct TrkCell
 
 struct TrkPattern
 {
-    std::string name {};
+    std::string name {};            // ARRANGER's NAME (≤ 16 characters, empty = none)
     int rows = 64;                  // 1–trk::kMaxRows
+    int colour = -1;                // ARRANGER's COLOUR: −1 = none, 0–15 = the track colours' palette
     std::vector<TrkCell> cells {};  // sparse, sorted by (track, column, row), no empty cells
     Unknown unknown {};
     friend bool operator== (const TrkPattern&, const TrkPattern&) = default;

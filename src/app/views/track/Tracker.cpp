@@ -75,6 +75,8 @@ struct TrackerPart
         if (sh.ctx.engine == nullptr)
             return;
         auto& bridge = sh.ctx.engine->bridge();
+        if (! songInstalled && sh.ctx.settings != nullptr) // start-up: ARRANGEMENT, whatever LIVE looped last time
+            sh.ctx.settings->set("tracker.livePattern", 0, -1.0f);
         const int live = livePattern();
         model::TrackerSong song = songToPlay(live);
         if (songInstalled && song == songSent && live == liveSent)
@@ -318,6 +320,8 @@ struct TrackerPart
         const model::TrkPattern* pat = pi < static_cast<int>(p.song.patterns.size()) ? &p.song.patterns[static_cast<std::size_t>(pi)] : nullptr;
         view.songMode = true;
         view.songPattern = pi;
+        view.songPatternColour = pat != nullptr ? std::clamp(pat->colour, -1, 15) : -1; // ARRANGER's COLOUR / NAME
+        std::snprintf(view.songPatternName.data(), view.songPatternName.size(), "%s", pat != nullptr ? pat->name.c_str() : "");
         view.patternUsed = 0; // P3c (JAM): the patterns that hold notes (the STEP lamps)
         for (std::size_t k = 0; k < p.song.patterns.size() && k < 64; ++k)
             if (! p.song.patterns[k].cells.empty())
@@ -397,15 +401,24 @@ struct TrackerPart
             const int p = a.implicit ? edited : song.order[static_cast<std::size_t>(i)];
             a.pattern[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(p);
             a.rows[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(domain::trk::patternRows(song, p));
-            a.hasNotes[static_cast<std::size_t>(i)] =
-                p < static_cast<int>(song.patterns.size()) && ! song.patterns[static_cast<std::size_t>(p)].cells.empty() ? 1 : 0;
+            const auto* pat = p >= 0 && p < static_cast<int>(song.patterns.size()) ? &song.patterns[static_cast<std::size_t>(p)] : nullptr;
+            a.hasNotes[static_cast<std::size_t>(i)] = pat != nullptr && ! pat->cells.empty() ? 1 : 0;
+            a.colour[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(pat != nullptr ? std::clamp(pat->colour, -1, 15) : -1);
+            auto& name = a.name[static_cast<std::size_t>(i)];
+            std::snprintf(name.data(), name.size(), "%s", pat != nullptr ? pat->name.c_str() : "");
         }
         a.editedPattern = edited;
         a.lpb = song.lpb;
         a.playingPos = a.playRow = a.liveLoop = -1;
+        a.live = livePattern();
+        a.queued = -2;
+        a.songPattern = edited;
         if (sh.ctx.engine != nullptr)
         {
             const auto feed = sh.ctx.engine->feed();
+            a.queued = feed.trackerQueued;
+            if (feed.playing && feed.trackerRow >= 0 && feed.trackerLive < 0)
+                a.songPattern = domain::trk::placeOf(song, feed.trackerRow, -1, edited).pattern;
             if (feed.playing && feed.trackerRow >= 0)
             {
                 const auto place = domain::trk::placeOf(song, feed.trackerRow, feed.trackerLive, edited);
@@ -442,6 +455,13 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trk::setPatternRows(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
     });
     r.addCommand("arr.lpb", [part](const gui::UiCommand& c) { return domain::trk::setLpb(part->sh.bus(), c.a); });
+    // arr.colour: a = the pattern, b = its COLOUR (−1 = none, 0–15). NAME: the view's setName (text).
+    r.addCommand("arr.colour", [part](const gui::UiCommand& c) {
+        return domain::trk::setPatternColour(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
+    });
+    part->arranger.setName = [p = part.get()](int pattern, std::string_view name) {
+        domain::trk::setPatternName(p->sh.bus(), std::clamp(pattern, 0, model::trk::kMaxPatterns - 1), name);
+    };
     r.addFrame([part](double) { part->syncSong(); }); // fork, tracker-first: tracker mode's song to the engine
     // trk.pattern: a = the song pattern edited (0–255). (trk.mode went with P4: the tracker is the only mode.)
     r.addCommand("trk.pattern", [part](const gui::UiCommand& c) {

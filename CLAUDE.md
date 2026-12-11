@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-09, after retiring the `tracker-first` / `tracker` branches (main is the default; see STATUS, last entry).
+Last updated: 2026-12-11, after LIVE / ARRANGEMENT mode, pattern names + colours, SELECT push = delete (0.1.4) and the no-repeated-CI change (0.1.3).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -77,11 +77,13 @@ Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK
 on the tracker, stale selected slot fixed.
-ARRANGER DONE (see STATUS, last entry): context bar POS · PAT · ROW + menu button, FOLLOW follows the song.
+ARRANGER DONE: context bar POS · PAT · ROW + menu button, FOLLOW follows the song; 2026-12-11: pattern NAME (rail) + COLOUR
+(knob 6), MODE ARRANGEMENT ↔ LIVE (JAM renamed LIVE; also the LIVE page's chip / SELECT push; start-up = ARRANGEMENT);
+TRACKER SELECT push = OFF / clear, SHIFT + push = NOTE ↔ VEL. Ask Developer to try these on the unit.
 Sxx play-from-slice done (SHIFT + VEL, or SLICE pads on TRACKER write C-4 + Sxx; ask Developer to try it on the unit).
 USER MANUAL done in aaae417e (docs/index.md, docs/manual/, screenshots via scripts/manual-shots.sh; STATUS last entry). The repo is public and the
 manual is live on GitHub Pages (see Project). Keep the manual current when the UI changes
-(re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern names, pattern matrix; or other notes they bring.
+(re-run scripts/manual-shots.sh). No other products' names in the docs or code. Next (ask Developer): ARRANGER loop-a-range, pattern matrix; PHRASE's SHIFT + push clear → plain push too?; or other notes they bring.
 Later (Developer): shell over the LINK port / desktop-tracker-on-unit investigation (STATUS, last entry).
 Waiting on Developer: the SP-16 has NO undo (keyboard-only on desktop) — add a panel undo / redo (which keys)?
 Waiting on Developer: an ARRANGER COPY / PASTE pair for whole patterns (offered 2026-12-09)? 

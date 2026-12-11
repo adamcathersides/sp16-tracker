@@ -332,6 +332,7 @@ APP_MODEL_STRUCT(TrkPattern)
 APP_FIELD(TrkPattern, name,  1, "")
 APP_FIELD(TrkPattern, rows,  2, "")
 APP_FIELD(TrkPattern, cells, 3, "")
+APP_FIELD(TrkPattern, colour, 4, "")
 APP_MODEL_END(TrkPattern)
 
 APP_MODEL_STRUCT(TrkTrack)

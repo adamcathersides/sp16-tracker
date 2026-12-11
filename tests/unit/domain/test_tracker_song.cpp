@@ -196,3 +196,27 @@ TEST_CASE("trk song: placeOf — the order position, pattern and row at a song r
     CHECK(same(domain::trk::placeOf(s, 70, -1, 2), P {0, 2, 6})); // no order: the edited pattern loops
     CHECK(domain::trk::patternRows(s, 9) == 64);
 }
+
+TEST_CASE("trk song: a pattern's NAME (cut to 16 characters) and COLOUR (−1 / 0–15) for ARRANGER (Developer 2026-12-11)",
+          "[domain][trk]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trk::setPatternName(bus, 2, "Chorus"));
+    REQUIRE(bus.project().song.patterns.size() == 3); // created when new
+    CHECK(bus.project().song.patterns[2].name == "Chorus");
+    CHECK_FALSE(domain::trk::setPatternName(bus, 2, "Chorus")); // nothing changed
+    // 17 characters, two of them two-byte: cut after the 16th character, never inside one.
+    REQUIRE(domain::trk::setPatternName(bus, 2, "\xC3\xA9t\xC3\xA9 0123456789abc"));
+    CHECK(bus.project().song.patterns[2].name == "\xC3\xA9t\xC3\xA9 0123456789ab");
+    REQUIRE(bus.undo());
+    CHECK(bus.project().song.patterns[2].name == "Chorus");
+
+    CHECK(bus.project().song.patterns[2].colour == -1);
+    REQUIRE(domain::trk::setPatternColour(bus, 2, 4));
+    CHECK(bus.project().song.patterns[2].colour == 4);
+    CHECK_FALSE(domain::trk::setPatternColour(bus, 2, 16));
+    CHECK_FALSE(domain::trk::setPatternColour(bus, 2, -2));
+    CHECK_FALSE(domain::trk::setPatternColour(bus, model::trk::kMaxPatterns, 1));
+    REQUIRE(domain::trk::setPatternColour(bus, 2, -1));
+    CHECK(bus.project().song.patterns[2].colour == -1);
+}

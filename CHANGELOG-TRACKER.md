@@ -5,6 +5,23 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.4]
+
+### Added
+- **ARRANGER**: patterns get a **name** (NAME on the rail, on-screen keyboard) and a **colour** (knob 6, the 16 track
+  colours); both show on the list and in the TRACKER's footer.
+- **ARRANGEMENT / LIVE mode**: switch between playing the order list and looping a pattern — the mode chip or SELECT
+  push on LIVE, MODE on the ARRANGER. The switch happens where the playing pattern ends.
+
+### Changed
+- **JAM is now LIVE.** Its patterns are numbered 00–255 like the ARRANGER's and TRACKER's (STEP 1 of BAR 1 = PAT 00).
+- TRACKER: **SELECT push** writes OFF / clears the cell (no SHIFT needed); SHIFT + SELECT push swaps NOTE ↔ VEL.
+- ARRANGER: the EDIT rail button is gone (SELECT push or a tap on the cursor's row edits the pattern).
+
+### Fixed
+- Once JAM had queued a pattern there was no clear way back to the song, and the live loop survived restarts. The
+  app now always starts in ARRANGEMENT, and the mode can be switched from LIVE and the ARRANGER.
+
 ## [0.1.0]
 
 The first release: the SP-16 as a tracker, built on freesp16 0.5.0. Experimental — many features are tested

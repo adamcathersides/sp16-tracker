@@ -270,6 +270,8 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     p->song.tracks[1].noteColumns = 3;
     p->song.patterns.resize(2);
     p->song.patterns[1].rows = 256;
+    p->song.patterns[1].name = "Chorus"; // ARRANGER (Developer 2026-12-11)
+    p->song.patterns[1].colour = 4;
     model::TrkCell c;
     c.track = 15;
     c.column = 2;

@@ -287,13 +287,16 @@ TEST_CASE("snapshot.tracker: EDIT off, pads only sound; REC turns EDIT on (red b
     press(fx, sp16::pad(1), 90);
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | 2 << 8) + " "));
 
-    // SHIFT + SELECT push clears, only in EDIT.
+    // SELECT push clears, only in EDIT (Developer 2026-12-11: no SHIFT).
     fx.sent.clear();
     press(fx, sp16::Control::Rec); // EDIT off
-    press(fx, sp16::Control::SelectorPush, 0, true);
+    press(fx, sp16::Control::SelectorPush);
     CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
     press(fx, sp16::Control::Rec); // EDIT on
-    press(fx, sp16::Control::SelectorPush, 0, true);
+    press(fx, sp16::Control::SelectorPush, 0, true); // SHIFT + push: the NOTE / VEL column, nothing written
+    CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
+    CHECK_FALSE(sentStartsWith(fx, "trk.off"));
+    press(fx, sp16::Control::SelectorPush);
     CHECK((sentStartsWith(fx, "trk.clear 0 ") || sentStartsWith(fx, "trk.off 0 "))); // a cell with something: clear; an empty one: OFF (Developer 2026-12-08)
 }
 
@@ -667,8 +670,8 @@ TEST_CASE("snapshot.tracker: the POOL panel (P2) — the INSTRUMENT chip opens i
     CHECK(fx.shell->state().browseInstrument == 6);
 }
 
-TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pad + STEP assigns; STEP queues patterns; "
-          "KEYS / SLICES (P3)",
+TEST_CASE("snapshot.live: the pads as tiles with their kit instruments; hold a pad + STEP assigns; STEP queues patterns; "
+          "KEYS / SLICES (P3); the mode chip / SELECT push switch ARRANGEMENT <-> LIVE (Developer 2026-12-11)",
           "[snapshot][tracker][jam]")
 {
     snapshot::ShellFixture fx;
@@ -688,6 +691,8 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     CHECK(has(t, "21  Amen Break"));
     CHECK(has(t, "04  EMPTY"));
     CHECK(fx.shell->state().screenStepSelected == -1); // the STEP lamps show patterns: none loops live (the SONG)
+    CHECK(has(t, "LIVE"));                             // the page's title (was JAM)
+    CHECK(has(t, "ARRANGEMENT  \xE2\x86\x92  LIVE")); // the mode chip
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/jam.ppm");
 
     // Hold pad 5 + STEP 2: pad 5 plays slot 02; the footer says what holding does.
@@ -701,7 +706,7 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     // STEP alone queues a pattern of the BAR bank (P3c); the playing one's STEP again: back to the song.
     fx.sent.clear();
     press(fx, sp16::Control::Bar2);
-    press(fx, sp16::step(5)); // pattern 21
+    press(fx, sp16::step(5)); // PAT 20 (STEP 1 of BAR 1 = PAT 00, as on ARRANGER)
     CHECK(sentStartsWith(fx, "trk.queue 20 "));
     CHECK_FALSE(sentStartsWith(fx, "trk.kitAssign"));
     v.livePlaying = 20; // as the engine reports once it plays
@@ -711,10 +716,29 @@ TEST_CASE("snapshot.jam: the pads as tiles with their kit instruments; hold a pa
     v.liveQueued = 22;
     t = texts(fx.settle());
     CHECK(fx.shell->state().screenStepQueued == 22); // the queued one blinks
-    CHECK(has(t, "PATTERN 21  \xE2\x86\x92  23 next  \xC2\xB7  STEP = queue pattern 17-32 (again: SONG)  \xC2\xB7  hold a pad + STEP = its sound"));
+    CHECK(has(t, "PAT 20  \xE2\x86\x92  22 next  \xC2\xB7  STEP = queue PAT 16-31  \xC2\xB7  PUSH = mode  \xC2\xB7  hold a pad + STEP = its sound"));
     fx.sent.clear();
     press(fx, sp16::step(5)); // the playing one again
     CHECK(sentStartsWith(fx, "trk.queue -1 "));
+    // The mode: ARRANGEMENT → LIVE loops the pattern the arrangement plays (SELECT push or the chip); LIVE → back.
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.songPattern = 7;
+    fx.views["arranger"] = &a;
+    fx.sent.clear();
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sentStartsWith(fx, "trk.queue 7 "));
+    a.live = 7;
+    t = texts(fx.settle());
+    CHECK(has(t, "LIVE  \xC2\xB7  PAT 07  \xE2\x86\x92  ARRANGEMENT"));
+    fx.sent.clear();
+    {
+        const auto lx = static_cast<std::int16_t>(std::lround((16 + 1248 - 150) / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround((gui::layout::contentTop + 18) / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+            fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+    }
+    CHECK(sentStartsWith(fx, "trk.queue -1 ")); // a tap on the chip: back to ARRANGEMENT
     fx.values.set("tracker.currentInstrument", 0, 20.0f); // chosen on TRACKER / POOL
     // KEYS / SLICES (the SCALE / SLICE pad modes): the selected instrument.
     fx.shell->state().padMode = 4;
@@ -773,7 +797,7 @@ TEST_CASE("snapshot.instrument_menu: the TRACK MENU on the selected pool instrum
     CHECK(has(t, "LOAD"));
 }
 
-TEST_CASE("snapshot.tracker: OFF — SHIFT + SELECT push writes the note stop on an empty cell, else clears; the NOTE "
+TEST_CASE("snapshot.tracker: OFF — SELECT push writes the note stop on an empty cell, else clears; the NOTE "
           "knob goes below the lowest note to OFF, then CUT; SHIFT + NOTE inserts / deletes (Developer 2026-12-08)",
           "[snapshot][tracker]")
 {
@@ -789,16 +813,16 @@ TEST_CASE("snapshot.tracker: OFF — SHIFT + SELECT push writes the note stop on
     fx.views["tracker"] = &v;
     REQUIRE(fx.shell->open("track.tracker"));
     auto t = texts(fx.settle());
-    CHECK(has(t, "SHIFT+PUSH = OFF  \xC2\xB7  OCT 4  \xC2\xB7  STEP 1"));
-    press(fx, sp16::Control::SelectorPush, 0, true); // EDIT off: a hint, nothing written
+    CHECK(has(t, "PUSH = OFF / CLEAR  \xC2\xB7  OCT 4  \xC2\xB7  STEP 1"));
+    press(fx, sp16::Control::SelectorPush); // EDIT off: a hint, nothing written
     CHECK_FALSE(sentStartsWith(fx, "trk.off"));
     CHECK_FALSE(sentStartsWith(fx, "trk.clear"));
     press(fx, sp16::Control::Rec); // EDIT
     fx.sent.clear();
-    press(fx, sp16::Control::SelectorPush, 0, true);
+    press(fx, sp16::Control::SelectorPush);
     CHECK(sentStartsWith(fx, "trk.off 0 0 0")); // the empty row 0: OFF; the cursor moves EDIT STEP on
     fx.sent.clear();
-    press(fx, sp16::Control::SelectorPush, 0, true);
+    press(fx, sp16::Control::SelectorPush);
     CHECK(sentStartsWith(fx, "trk.clear 0 1")); // row 1 holds a note: cleared, no OFF
     CHECK_FALSE(sentStartsWith(fx, "trk.off"));
     press(fx, sp16::Control::PadModeMute); // MUTE no longer writes OFF
@@ -983,10 +1007,10 @@ TEST_CASE("snapshot.arranger: the song's order list — positions and their patt
 
     // The rail: NEW / CLONE / REPEAT after the cursor, DELETE the cursor's position.
     fx.sent.clear();
-    tap(L::railItemOf(0, 5).x + 20, L::railItemOf(0, 5).y + 20);
+    tap(L::railItemOf(0, 6).x + 20, L::railItemOf(0, 6).y + 20);
     CHECK(sentStartsWith(fx, "arr.op 0 1"));
     fx.sent.clear();
-    tap(L::railItemOf(3, 5).x + 20, L::railItemOf(3, 5).y + 20);
+    tap(L::railItemOf(3, 6).x + 20, L::railItemOf(3, 6).y + 20);
     CHECK(sentStartsWith(fx, "arr.op 3 "));
     // The knobs: PATTERN, ROWS (a beat per detent; LPB 4), LPB, MOVE.
     fx.sent.clear();
@@ -1004,6 +1028,75 @@ TEST_CASE("snapshot.arranger: the song's order list — positions and their patt
     press(fx, sp16::Control::SelectorPush);
     CHECK(sentStartsWith(fx, "trk.pattern "));
     CHECK(fx.shell->current().id == "track.tracker");
+}
+
+TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the list, the info and TRACKER's footer; "
+          "MODE switches ARRANGEMENT <-> LIVE (Developer 2026-12-11)",
+          "[snapshot][tracker][arranger]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.count = 2;
+    a.implicit = false;
+    a.pattern[0] = 0, a.pattern[1] = 3;
+    a.rows[0] = 64, a.rows[1] = 32;
+    a.hasNotes[0] = 1, a.hasNotes[1] = 1;
+    a.colour[1] = 4;
+    std::snprintf(a.name[1].data(), a.name[1].size(), "Chorus");
+    fx.views["arranger"] = &a;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.arranger"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "Chorus"));
+    CHECK(has(t, "MODE  ARRANGEMENT"));
+    CHECK(has(t, "ARRANGEMENT")); // the MODE rail's value
+    CHECK(has(t, "NAME"));
+    CHECK(has(t, "COLOUR"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/arranger-named.ppm");
+
+    // COLOUR (knob 6) on the cursor's pattern: position 00 plays PAT 00 (no colour) → colour 01.
+    fx.sent.clear();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.colour 0 0"));
+    // NAME (rail 5): the keyboard dialog; OK names the cursor's pattern.
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now); // position 01 (PAT 03)
+    namespace L = gui::layout;
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+            fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+        fx.settle();
+    };
+    tap(L::railItemOf(4, 6).x + 20, L::railItemOf(4, 6).y + 20);
+    t = texts(fx.settle());
+    CHECK(has(t, "PATTERN NAME"));
+    CHECK(has(t, "PATTERN 03"));
+    // MODE (rail 6): LIVE looping the cursor's pattern; then back.
+    press(fx, sp16::Control::Back); // BACK cancels the dialog
+    CHECK_FALSE(has(texts(fx.settle()), "PATTERN NAME"));
+    REQUIRE(fx.shell->current().id == "track.arranger");
+    fx.sent.clear();
+    tap(L::railItemOf(5, 6).x + 20, L::railItemOf(5, 6).y + 20);
+    CHECK(sentStartsWith(fx, "trk.queue 3 "));
+    a.live = 3;
+    a.queued = -2;
+    t = texts(fx.settle());
+    CHECK(has(t, "MODE  LIVE  \xC2\xB7  PAT 03 loops"));
+    fx.sent.clear();
+    tap(L::railItemOf(5, 6).x + 20, L::railItemOf(5, 6).y + 20);
+    CHECK(sentStartsWith(fx, "trk.queue -1 "));
+
+    // TRACKER's footer: the pattern edited with its name.
+    v.songPattern = 3;
+    v.songPatternColour = 4;
+    std::snprintf(v.songPatternName.data(), v.songPatternName.size(), "Chorus");
+    REQUIRE(fx.shell->open("track.tracker"));
+    CHECK(has(texts(fx.settle()), "PAT 03  Chorus"));
 }
 
 TEST_CASE("snapshot.tracker: the track box names the cursor's track in its colour (no sample badges); a tap opens its "

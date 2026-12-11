@@ -205,7 +205,7 @@ TEST_CASE("manual: POOL", "[.manual]")
     shot(fx, "pool");
 }
 
-TEST_CASE("manual: JAM", "[.manual]")
+TEST_CASE("manual: LIVE", "[.manual]")
 {
     snapshot::ShellFixture fx;
     auto& v = song();
@@ -215,18 +215,24 @@ TEST_CASE("manual: JAM", "[.manual]")
     trackNames(fx);
     context(fx, 4, "Amen Break");
     REQUIRE(fx.shell->open("track.jam"));
-    shot(fx, "jam-kit");
+    shot(fx, "live-kit");
+    static gui::screens::ArrangerView live;
+    live = {};
+    live.live = 0;
+    live.queued = 2;
+    fx.views["arranger"] = &live;
     v.livePlaying = 0;
     v.liveQueued = 2;
     fx.shell->state().playing = true;
-    shot(fx, "jam-queue");
+    shot(fx, "live-queue");
+    fx.views.erase("arranger");
     v.livePlaying = -1;
     v.liveQueued = -2;
     fx.shell->state().playing = false;
     fx.shell->state().padMode = 4;
-    shot(fx, "jam-keys");
+    shot(fx, "live-keys");
     fx.shell->state().padMode = 3;
-    shot(fx, "jam-slices");
+    shot(fx, "live-slices");
 }
 
 TEST_CASE("manual: ARRANGER", "[.manual]")
@@ -246,6 +252,13 @@ TEST_CASE("manual: ARRANGER", "[.manual]")
     a.playingPos = 2;
     a.playRow = 21;
     a.editedPattern = 1;
+    const char* names[] = {"Intro", "Intro", "Verse", "Chorus", "Verse", "Break"};
+    const int colours[] = {9, 9, 3, 0, 3, 12};
+    for (int i = 0; i < 6; ++i)
+    {
+        std::snprintf(a.name[static_cast<std::size_t>(i)].data(), a.name[0].size(), "%s", names[i]);
+        a.colour[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(colours[i]);
+    }
     fx.views["arranger"] = &a;
     auto& v = song();
     fx.views["tracker"] = &v;

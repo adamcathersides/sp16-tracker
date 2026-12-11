@@ -7,7 +7,7 @@ nav_order: 4
 
 ## The screen
 
-![Screen areas, on JAM](img/jam-kit.png)
+![Screen areas, on LIVE](img/live-kit.png)
 
 From top to bottom:
 
@@ -20,8 +20,8 @@ From top to bottom:
      [POOL panel](instruments.md#the-pool-panel).
    - **POS · PAT · ROW**: the song position, the pattern playing and the row. Tap to open the
      [ARRANGER](arranger.md).
-   - **Right-hand slot**: on menu screens (JAM, ARRANGER, MIXER, XY FX, UTILITY) the **menu buttons**
-     `TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY`; on TRACKER and the instrument pages, the **track box**: the
+   - **Right-hand slot**: on menu screens (LIVE, ARRANGER, MIXER, XY FX, UTILITY) the **menu buttons**
+     `TRACKER · ARRANGER · MIXER · XY FX · LIVE · UTILITY`; on TRACKER and the instrument pages, the **track box**: the
      cursor's track — its number, name (or `TRACK nn`) and colour, `MUTED` while muted. Tap it for the track's
      [CHANNEL menu](mixer.md#the-channel-menu).
 3. **Body** — the screen itself. Many screens have a **rail** of buttons on the left.
@@ -33,7 +33,7 @@ The touch screen works everywhere: tap buttons, tiles, list rows and column head
 
 | Control | Action |
 |---|---|
-| **HOME** | TRACKER ↔ JAM. From any other screen: back to the TRACKER |
+| **HOME** | TRACKER ↔ LIVE. From any other screen: back to the TRACKER |
 | **SHIFT + HOME** | UTILITY (settings) |
 | **BACK** | Back one screen (to the screen that opened this one) |
 | **PLAY** | Start the song (or the pattern if the order list is empty) |
@@ -41,17 +41,17 @@ The touch screen works everywhere: tap buttons, tiles, list rows and column head
 | **REC** | On TRACKER and PHRASE: **EDIT** on / off. On sampling pages: record |
 | **SHIFT + REC** | On TRACKER: **FOLLOW** on / off |
 | **SCENE** | Open / close the **POOL** panel (its lamp is lit while open) |
-| **STEP 1–16** | Select pool slot 1–16 of the page (on JAM: queue a pattern) |
-| **BAR 1–4** | Select the pool page: 01–16, 17–32, 33–48, 49–64 (on JAM: the pattern bank) |
+| **STEP 1–16** | Select pool slot 1–16 of the page (on LIVE: queue a pattern) |
+| **BAR 1–4** | Select the pool page: 01–16, 17–32, 33–48, 49–64 (on LIVE: the pattern bank) |
 | **SELECT** turn / push | Move / choose in lists; on TRACKER: rows (see [TRACKER](tracker.md)) |
 | **Knobs 1–6** | The six values named in the knob strip. **SHIFT** + knob = the fine or alternate function |
-| **Pads** | Play the selected instrument (TRACKER), the kit or keys (JAM) |
+| **Pads** | Play the selected instrument (TRACKER), the kit or keys (LIVE) |
 | **Pad mode keys** | TRACK / SLICE / SCALE change what the pads play; MUTE mutes tracks (see below) |
 | Touch strip, analog filter (AFS), TEMPO, master volume | As in freesp16 |
 
 ### STEP and BAR lamps
 
-Outside JAM, the STEP keys show the pool page selected with BAR:
+Outside LIVE, the STEP keys show the pool page selected with BAR:
 
 - **white** — the selected slot,
 - **amber (dim)** — slots holding a sample,
@@ -62,7 +62,7 @@ The lit BAR key is the page.
 
 ### Pad modes
 
-| Pad mode key | On TRACKER | On JAM |
+| Pad mode key | On TRACKER | On LIVE |
 |---|---|---|
 | none / **TRACK** | Pads = notes of the selected instrument, chromatic from C of the octave | **KIT**: pad n plays its kit instrument on track n |
 | **SCALE** | (as above) | **KEYS**: the selected instrument, chromatic, on the selected track |
@@ -73,8 +73,8 @@ The lit BAR key is the page.
 
 ```
              HOME                       tap POS·PAT·ROW
- TRACKER  <───────>  JAM         TRACKER ────────────────> ARRANGER
-    │                 │  menu buttons: TRACKER · ARRANGER · MIXER · XY FX · JAM · UTILITY
+ TRACKER  <───────>  LIVE        TRACKER ────────────────> ARRANGER
+    │                 │  menu buttons: TRACKER · ARRANGER · MIXER · XY FX · LIVE · UTILITY
     │ STEP (selected slot) again
     ├──> empty slot:  LOAD INSTRUMENT
     └──> loaded slot: INSTRUMENT MENU ──> PLAYBACK / SET SLICE / AMP ENVELOPE / FX1 / FX2 / LFO /

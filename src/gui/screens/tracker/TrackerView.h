@@ -80,5 +80,7 @@ struct TrackerView
     int livePlaying = -1, liveQueued = -2;
     std::uint64_t patternUsed = 0;
     int songPattern = 0;   // the song pattern shown
+    int songPatternColour = -1;                // its COLOUR (ARRANGER; −1 = none, 0–15 = a track colour)
+    std::array<char, 68> songPatternName {};   // its NAME (ARRANGER; empty = none)
 };
 } // namespace gui::screens

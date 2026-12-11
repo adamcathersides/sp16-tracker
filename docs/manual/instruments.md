@@ -12,7 +12,7 @@ that loads a sound loads into it.
 ## Selecting a slot
 
 - **STEP 1–16** select slot 1–16 of the page; **BAR 1–4** select the page (01–16, 17–32, 33–48, 49–64). This works on
-  every screen except JAM and PHRASE, where the STEP keys have their own jobs. A toast confirms `INS nn`.
+  every screen except LIVE and PHRASE, where the STEP keys have their own jobs. A toast confirms `INS nn`.
 - **SHIFT + knob 2** on the TRACKER steps through the slots.
 - The **POOL panel** lists all 64.
 
@@ -102,7 +102,7 @@ There are three ways to use slices:
 
 1. **`Sxx` in a cell** starts any note at slice xx and keeps the note's pitch, so a sliced break can be played
    chromatically from any point. See [Pattern commands](commands.md#sxx--play-from-a-slice).
-2. **SLICE pad mode** on TRACKER or JAM: pad n plays slice n of the current AREA (and on TRACKER, writes it as
+2. **SLICE pad mode** on TRACKER or LIVE: pad n plays slice n of the current AREA (and on TRACKER, writes it as
    `C-4 Sxx`).
 3. **SLICED notes** (LOAD TO SLICES, or the SLICES knob page of the INSTRUMENT page): each note plays one slice —
    C-4 = slice 1, C#4 = slice 2 and so on.

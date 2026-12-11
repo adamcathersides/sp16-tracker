@@ -40,8 +40,8 @@ NOTE, VEL, insert / delete and the slice only change the pattern with **EDIT on*
 |---|---|
 | **SELECT** turn | Move the cursor one row |
 | **SHIFT + SELECT** turn | Move the cursor to another track |
-| **SELECT** push | Switch the knob focus between the NOTE and VOL fields |
-| **SHIFT + SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it |
+| **SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it |
+| **SHIFT + SELECT** push | Switch the knob focus between the NOTE and VOL fields |
 | **REC** | **EDIT** on / off (red border, `EDIT ON`, the REC lamp lit) |
 | **SHIFT + REC** | **FOLLOW** on / off |
 | **Pads** | Play the selected instrument; with EDIT on, also write the note at the cursor |
@@ -53,7 +53,7 @@ NOTE, VEL, insert / delete and the slice only change the pattern with **EDIT on*
 | **SHIFT + BAR 2 / 3 / 4** | Copy / cut / paste the block |
 | **SHIFT + STEP 13** | INSTRUMENT (the instrument list and phrases) |
 | **SHIFT + STEP 15 / 16** | Insert / delete a row on the cursor's track |
-| **HOME** | JAM |
+| **HOME** | LIVE |
 
 ## Entering notes
 
@@ -71,7 +71,7 @@ VEL knob to correct a volume.
 
 A sample keeps playing until its end, its loop is released, or another note arrives on the track.
 
-- **OFF** releases the note: the instrument's envelope goes into its release. Write it with **SHIFT + SELECT push** on
+- **OFF** releases the note: the instrument's envelope goes into its release. Write it with **SELECT push** on
   an empty cell, or by turning **NOTE** below the lowest note.
 - **CUT** (`^^^`) stops the note at once. Turn **NOTE** one further below OFF.
 

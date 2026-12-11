@@ -20,10 +20,10 @@ This firmware is young. Here is what to expect.
 - **One voice per track:** a new note on a track cuts the last. More note columns per track are planned.
 - **No undo on the SP-16.** Undo and redo exist only as keyboard shortcuts in the [desktop version](desktop.md)
   (Super + Z); the unit has no panel control for them yet.
-- **ARRANGER:** no loop-a-range of positions yet, no pattern names, no per-position track mutes.
-- **JAM:** queued patterns always switch at the pattern's end (no bar or beat quantise); holding two STEP keys does
+- **ARRANGER:** no loop-a-range of positions yet, no per-position track mutes.
+- **LIVE:** queued patterns always switch at the pattern's end (no bar or beat quantise); holding two STEP keys does
   not loop a range; a live take cannot yet be written back into the order list. The pads don't write into the song
-  from JAM.
+  from LIVE.
 - **KEYS** tiles show semitone offsets, not note names.
 - **Plug-in instruments:** no instrument FX lanes (their FX cards read `COMING`), no phrases, the instrument PITCH and
   VOLUME settings do not apply, and RENDER AUDIO leaves them out. A duplicated plug-in runs a second instance.

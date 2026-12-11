@@ -65,7 +65,7 @@ Pads play at a fixed velocity; hold **K** (ACCENT) for full velocity.
 | **G** | REC (EDIT on the TRACKER; Shift + G = FOLLOW) |
 | **Shift** | SHIFT |
 | **Esc** | BACK |
-| **Home** or **`** | HOME (TRACKER ↔ JAM) |
+| **Home** or **`** | HOME (TRACKER ↔ LIVE) |
 | **Return** | SELECT push |
 | **,** / **.** | SELECT turn left / right |
 | **Delete**, **Backspace** | CLEAR (the TRACKER: the cell or the block) |

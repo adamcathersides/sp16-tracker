@@ -1,5 +1,5 @@
-// JAM (fork, tracker-first P3, DESIGN-v2 §2a; Developer 2026-12-08): the groovebox page of tracker mode — the HOME key
-// toggles TRACKER ↔ JAM. The 16 pads as a 4 × 4 grid laid out as on the unit (pad 1 bottom-left), each tile showing
+// LIVE (was JAM; renamed by Developer 2026-12-11) (fork, tracker-first P3, DESIGN-v2 §2a; Developer 2026-12-08): the
+// groovebox page — the HOME key toggles TRACKER ↔ LIVE. The 16 pads as a 4 × 4 grid laid out as on the unit (pad 1 bottom-left), each tile showing
 // what its pad plays now:
 //   KIT     (PLAY / TRACK pad modes) the pad's kit instrument on its track (pad n = track n: its colour, mute, FX)
 //   KEYS    (SCALE)  the selected instrument on the selected track, chromatic / by scale
@@ -7,14 +7,20 @@
 // The pads play through the surface as everywhere (the screen only watches them: kSharePads); a hit flashes its tile.
 // Hold a pad + STEP n: that pad plays slot n of the BAR page from now on (trk.kitAssign, one undo step). STEP alone
 // QUEUES pattern n of the BAR bank (P3c, Developer 2026-12-08): it starts where the playing pass ends (trk.queue); the
-// playing pattern's STEP again goes back to the SONG (the order list). BAR 1–4 = the bank (slots / patterns 16 each).
-// The STEP lamps: the playing pattern white, the queued one blinking, patterns with notes amber dim. Reads the view
-// "tracker" (names, kinds, kit, the live / queued patterns).
+// playing pattern's STEP again goes back to the ARRANGEMENT (the order list). BAR 1–4 = the bank (slots / patterns 16
+// each). Patterns are numbered 00–255 as on ARRANGER / TRACKER (STEP 1 of BAR 1 = PAT 00).
+// MODE (Developer 2026-12-11: "switch between LIVE and ARRANGEMENT"): the header's chip shows ARRANGEMENT / LIVE; a
+// tap on it or SELECT push switches — to LIVE looping the pattern the arrangement plays now (stopped: the one TRACKER
+// edits), back to ARRANGEMENT where the looping pattern ends (stopped: at once). ARRANGER's MODE does the same.
+// The STEP lamps: the playing pattern white, the queued one blinking, patterns with notes amber dim. Reads the views
+// "tracker" (names, kinds, kit, the live / queued patterns) and "arranger" (the mode, the arrangement's pattern).
+#include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
+#include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
 #include "gui/screens/Screens.h"
 #include "gui/theme/Draw.h"
@@ -39,6 +45,7 @@ constexpr float kHeadH = 36, kFootH = 32, kGap = 8;
 constexpr int kCols = 4, kRows = 4;
 constexpr int kSlotsPerPage = core::kTracks, kSlotPages = 4, kMaxSlot = kSlotsPerPage * kSlotPages - 1;
 constexpr double kFlashMs = 160;
+constexpr RectF kModeChip {kArea.x + kArea.w - 300, kArea.y + 3, 300, kHeadH - 6}; // tap: ARRANGEMENT ↔ LIVE
 constexpr std::string_view kSetInstrument = "tracker.currentInstrument", kSetSlotPage = "tracker.slotPage";
 constexpr int kModePlay = 0, kModeMute = 2, kModeSlice = 3, kModeScale = 4; // = domain::PadMode
 
@@ -83,8 +90,21 @@ public:
         else
             std::snprintf(head, sizeof head, "KIT  \xC2\xB7  pad n plays its instrument on track n");
         dl.text(kArea.x + 8, kArea.y + kHeadH / 2, Align::Left, TextStyleId::Title, p.text1, head);
-        dl.text(kArea.x + kArea.w - 8, kArea.y + kHeadH / 2, Align::Right, TextStyleId::Caption, p.text2,
+        dl.text(kModeChip.x - 12, kArea.y + kHeadH / 2, Align::Right, TextStyleId::Caption, p.text2,
                 "TRACK \xC2\xB7 SLICE \xC2\xB7 SCALE keys switch");
+        {
+            // The mode chip: ARRANGEMENT (the order list) or LIVE (a pattern loops); a tap / SELECT push switches.
+            const auto& a = arranger();
+            const bool live = a.live >= 0;
+            char chip[64];
+            if (live)
+                std::snprintf(chip, sizeof chip, "LIVE  \xC2\xB7  PAT %02d  \xE2\x86\x92  ARRANGEMENT", a.live);
+            else
+                std::snprintf(chip, sizeof chip, "ARRANGEMENT  \xE2\x86\x92  LIVE");
+            dl.fill(kModeChip, live ? p.warn : p.surface3, tk::radiusS);
+            dl.text(kModeChip.x + kModeChip.w / 2, kModeChip.y + kModeChip.h / 2, Align::Centre, TextStyleId::Caption,
+                    live ? p.surface1 : p.text1, chip);
+        }
 
         const double now = ctx.nowMs;
         for (int pad = 0; pad < core::kPads; ++pad)
@@ -132,18 +152,18 @@ public:
         {
             char playing[24], queued[32];
             if (v.livePlaying >= 0)
-                std::snprintf(playing, sizeof playing, "PATTERN %02d", v.livePlaying + 1);
+                std::snprintf(playing, sizeof playing, "PAT %02d", v.livePlaying);
             else
-                std::snprintf(playing, sizeof playing, "SONG");
+                std::snprintf(playing, sizeof playing, "ARRANGEMENT");
             if (v.liveQueued >= 0)
-                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  %02d next", v.liveQueued + 1);
+                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  %02d next", v.liveQueued);
             else if (v.liveQueued == -1)
-                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  SONG next");
+                std::snprintf(queued, sizeof queued, "  \xE2\x86\x92  ARRANGEMENT next");
             else
                 queued[0] = 0;
             std::snprintf(foot, sizeof foot,
-                          "%s%s  \xC2\xB7  STEP = queue pattern %02d-%02d (again: SONG)  \xC2\xB7  hold a pad + STEP = its sound",
-                          playing, queued, page_ * kSlotsPerPage + 1, page_ * kSlotsPerPage + kSlotsPerPage);
+                          "%s%s  \xC2\xB7  STEP = queue PAT %02d-%02d  \xC2\xB7  PUSH = mode  \xC2\xB7  hold a pad + STEP = its sound",
+                          playing, queued, page_ * kSlotsPerPage, page_ * kSlotsPerPage + kSlotsPerPage - 1);
         }
         dl.text(kArea.x + 8, kArea.y + kArea.h - kFootH / 2, Align::Left, TextStyleId::Caption,
                 held_ >= 0 ? p.accent : p.text2, foot);
@@ -178,9 +198,9 @@ public:
                 const bool back = slot == view().livePlaying;
                 host_->command({"trk.queue", back ? -1 : slot, 0, 0});
                 if (back)
-                    std::snprintf(text, sizeof text, "SONG next");
+                    std::snprintf(text, sizeof text, "ARRANGEMENT next");
                 else
-                    std::snprintf(text, sizeof text, "PATTERN %02d next", slot + 1);
+                    std::snprintf(text, sizeof text, "LIVE  \xC2\xB7  PAT %02d next", slot);
             }
             host_->showToast(text);
             publishSlots();
@@ -188,6 +208,16 @@ public:
         }
         if (sp16::isStep(e.control) && e.kind == Kind::Release)
             return true;
+        if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
+        {
+            toggleMode();
+            return true;
+        }
+        if (touch::isTouch(e) && e.value == touch::kDown && contains(kModeChip, touch::x(e), touch::y(e)))
+        {
+            toggleMode();
+            return true;
+        }
         if (e.kind == Kind::Press && e.control >= sp16::Control::Bar1 && e.control <= sp16::Control::Bar4)
         {
             page_ = static_cast<int>(e.control) - static_cast<int>(sp16::Control::Bar1);
@@ -206,6 +236,28 @@ private:
         static const TrackerView none {};
         const auto* v = host_ != nullptr ? host_->viewAs<TrackerView>("tracker") : nullptr;
         return v != nullptr ? *v : none;
+    }
+    const ArrangerView& arranger() const
+    {
+        static const ArrangerView none {};
+        const auto* a = host_ != nullptr ? host_->viewAs<ArrangerView>("arranger") : nullptr;
+        return a != nullptr ? *a : none;
+    }
+    // ARRANGEMENT → LIVE looping the arrangement's pattern now; LIVE → ARRANGEMENT (where the loop ends; stopped: at once).
+    void toggleMode()
+    {
+        const auto& a = arranger();
+        const bool toLive = a.live < 0;
+        if (! host_->command({"trk.queue", toLive ? a.songPattern : -1, 0, 0}))
+            return;
+        char text[48];
+        const char* when = host_->state().playing ? " next" : "";
+        if (toLive)
+            std::snprintf(text, sizeof text, "LIVE  \xC2\xB7  PAT %02d%s", a.songPattern, when);
+        else
+            std::snprintf(text, sizeof text, "ARRANGEMENT%s", when);
+        host_->showToast(text);
+        publishSlots();
     }
     // Pad 1 bottom-left, pad 16 top-right (as on the unit).
     static RectF tile(int pad) noexcept
@@ -255,12 +307,12 @@ void registerJam(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     bodies.add("Jam", &makeJamBody);
     screens.add(ScreenSpec {.id = "track.jam",
-                            .title = "JAM",
+                            .title = "LIVE",
                             .parent = "home",
                             .body = BodyTemplate::Grid,
                             .contextBar = ContextBarKind::Menu,
                             .rail = {},
                             .bodyComponent = "Jam",
-                            .strip = {"JAM", {"", "", "", "", "", ""}, 0}});
+                            .strip = {"LIVE", {"", "", "", "", "", ""}, 0}});
 }
 } // namespace gui::screens

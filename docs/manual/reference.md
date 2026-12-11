@@ -9,13 +9,13 @@ nav_order: 12
 
 | Control | Action |
 |---|---|
-| HOME | TRACKER ↔ JAM (from other screens: TRACKER) |
+| HOME | TRACKER ↔ LIVE (from other screens: TRACKER) |
 | SHIFT + HOME | UTILITY |
 | BACK | Previous screen |
 | PLAY / STOP | Start / stop (STOP silences everything) |
 | SCENE | POOL panel |
-| STEP 1–16 | Select slot of the page (JAM: queue pattern) |
-| BAR 1–4 | Slot page (JAM: pattern bank) |
+| STEP 1–16 | Select slot of the page (LIVE: queue pattern) |
+| BAR 1–4 | Slot page (LIVE: pattern bank) |
 | Selected slot's STEP again | Empty → LOAD INSTRUMENT, loaded → INSTRUMENT MENU |
 | Tap INS chip | POOL panel |
 | Tap POS · PAT · ROW | ARRANGER |
@@ -32,7 +32,7 @@ nav_order: 12
 | Knob 5 OCT·STEP | Octave | Edit step |
 | Knob 6 VIEW·PAT | View density | Pattern |
 | SELECT turn | Row | Track |
-| SELECT push | NOTE ↔ VOL focus | OFF (empty cell) / clear |
+| SELECT push | OFF (empty cell) / clear | NOTE ↔ VOL focus |
 | REC | EDIT | FOLLOW |
 | Pads | Play; in EDIT write | |
 | MUTE | Mute cursor's track; held + pad n: track n | |
@@ -42,13 +42,14 @@ nav_order: 12
 | Tap selected track header | CHANNEL menu | |
 | Slot A (top left) | PROJECT | |
 
-## JAM
+## LIVE
 
 | Control | Action |
 |---|---|
 | Pads | KIT / KEYS / SLICES / MUTE by pad mode |
 | Hold pad + STEP n | Pad plays slot n of the BAR page |
-| STEP n | Queue pattern n of the bank (again: back to the SONG) |
+| STEP n | Queue a pattern of the bank (again: back to the ARRANGEMENT) |
+| SELECT push / tap the mode chip | ARRANGEMENT ↔ LIVE |
 | BAR 1–4 | Pattern bank |
 
 ## ARRANGER
@@ -56,8 +57,8 @@ nav_order: 12
 | Control | Action |
 |---|---|
 | SELECT turn / push | Position / edit its pattern |
-| Rail | NEW · CLONE · REPEAT · DELETE · EDIT |
-| Knobs | POSITION · PATTERN · ROWS (SHIFT: 1 row) · LPB · MOVE |
+| Rail | NEW · CLONE · REPEAT · DELETE · NAME · MODE (ARRANGEMENT ↔ LIVE) |
+| Knobs | POSITION · PATTERN · ROWS (SHIFT: 1 row) · LPB · MOVE · COLOUR |
 
 ## PHRASE
 

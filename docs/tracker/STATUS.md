@@ -473,3 +473,19 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   its jobs on a PR from this repo's own branch (the push ran them), and release.yml's check compares the source TREE
   with every successful non-PR ci.yml run (a merge-button merge of an up-to-date branch = the branch tip's tree →
   CI skipped; only the two release builds run). Checked against f67d9fd9 / 2001dc01 (same tree).
+- Developer's notes, 2026-12-11 (branch `feat/live-mode-pattern-look`):
+  (1) BUG "with JAM on I can never return to the arrangement": the only way back was the looping pattern's STEP
+  again on JAM, and `tracker.livePattern` (a saved setting) kept the live loop across STOP and restarts. Now an
+  explicit mode, ARRANGEMENT ↔ LIVE: LIVE page header chip (tap) / SELECT push (to LIVE = the pattern the arrangement
+  plays now, ArrangerView::songPattern; back = trk.queue −1 at the loop's end), ARRANGER rail MODE (LIVE loops the
+  cursor's pattern); start-up always resets to ARRANGEMENT (TrackerPart::syncSong's first send). JAM renamed LIVE
+  (title, menu button, strip, manual docs/manual/live.md + img/live-*.png; screen id `track.jam` and JamScreen.cpp
+  kept). LIVE numbers patterns 00–255 like ARRANGER / TRACKER (it showed n + 1 before).
+  (2) ARRANGER pattern NAME (rail, the shell's Dialog keyboard, ArrangerView::setName → domain::trk::setPatternName,
+  ≤ 16 UTF-8 characters) and COLOUR (knob 6, −1 / 0–15 = theme::trackColour, TrkPattern::colour tag 4,
+  setPatternColour coalesces knob turns; arr.colour); shown on the list, the info panel and TRACKER's footer
+  (`PAT 03  Chorus` in its colour). Rail now NEW · CLONE · REPEAT · DELETE · NAME · MODE (EDIT dropped: SELECT push /
+  tap edits).
+  (3) TRACKER: SELECT push = OFF / clear (was SHIFT + push), SHIFT + SELECT push = NOTE ↔ VEL. PHRASE keeps SHIFT +
+  push = clear line (not asked).
+  CHANGELOG-TRACKER.md [0.1.4] written for the release notes (0.1.3 = the CI change, merged first).

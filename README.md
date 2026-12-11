@@ -25,7 +25,7 @@ and just like freesp16 it runs from a USB stick without changing anything on the
   pitch, time-stretch, a slice table) plus its own amp envelope, two effects and an LFO. Phrases: short note
   patterns inside an instrument, transposed by the note that triggers them.
 - **ARRANGER**: the song's order list (new, clone, repeat, delete, move positions; pattern length and lines per beat).
-- **JAM**: the pads as a 16-pad kit (each pad its own instrument and track), a keyboard or the slices of an
+- **LIVE**: the pads as a 16-pad kit (each pad its own instrument and track), a keyboard or the slices of an
   instrument; the STEP keys queue patterns live.
 - **Tracks are mixer channels**: volume, pan, sends, mute / solo, two insert effects each; freesp16's mixer, send and
   master effects, XY FX, touch strip and analog filter.
@@ -102,7 +102,7 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 |---|---|
 | `src/model/TrackerSong.h`, `src/domain/TrackerSong.*` | the song model: patterns, cells, order list, kit; its edits |
 | `src/engine/seq/TrackerPlayer.h`, `src/engine/seq/SongBuilder.cpp` | song playback in the audio engine |
-| `src/gui/screens/tracker/` | TRACKER, JAM, ARRANGER, INSTRUMENT, PHRASE screens |
+| `src/gui/screens/tracker/` | TRACKER, LIVE, ARRANGER, INSTRUMENT, PHRASE screens |
 | `src/gui/popups/PoolPanel.cpp` | the POOL panel |
 | `src/app/views/track/Tracker.cpp` | the screens' data and commands |
 | `docs/manual/`, `docs/index.md` | the user manual (published with GitHub Pages) |
