@@ -36,6 +36,17 @@ void writeExe(const fs::path& p, const std::string& text)
     fs::permissions(p, fs::perms::owner_all);
 }
 
+// A stand-in dropbearmulti: `dropbearkey` (after -f FILE is parsed into F) and `dropbear` run the given shell lines.
+std::string multi(const std::string& log, const std::string& key, const std::string& server)
+{
+    return "#!/bin/sh\nn=$(basename \"$0\")\n"
+           "[ \"$n\" = dropbearmulti ] && { echo 'Dropbear multi-purpose version 2012.55'; "
+           "echo \"'dropbear' - the Dropbear server\"; echo \"'scp' - secure copy\"; exit 1; }\n"
+           "echo \"$n $*\" >> '" + log + "'\n"
+           "while [ $# -gt 0 ]; do [ \"$1\" = -f ] && F=$2; shift; done\n"
+           "case $n in dropbearkey) " + key + ";; dropbear) " + server + ";; esac\n";
+}
+
 // A folder with stand-ins of the unit's tools; PATH finds its ifconfig / route.
 struct Rig
 {
@@ -63,12 +74,9 @@ struct Rig
                  "interface=$I ip=10.0.0.7 subnet=255.255.255.0 router=10.0.0.1 dns='10.0.0.1 9.9.9.9' domain=lan "
                  "\"$S\" bound\n"
                  "exec sleep 30\n");
-        writeExe(dir / "bin" / "dropbearmulti",
-                 "#!/bin/sh\n[ $# -eq 0 ] && { echo 'Dropbear multi-purpose version 2012.55'; exit 0; }\n"
-                 "echo \"dropbearmulti $*\" >> '" + L + "'\n"
-                 "if [ \"$1\" = dropbearkey ]; then while [ $# -gt 0 ]; do [ \"$1\" = -f ] && F=$2; shift; done; "
-                 "echo hostkey > \"$F\"; exit 0; fi\n"
-                 "exec sleep 30\n");
+        // A multi-call binary as old as the unit's: the program is the name it runs as (a symlink); run under its
+        // own name it only prints its list.
+        writeExe(dir / "bin" / "dropbearmulti", multi(L, "echo hostkey > \"$F\"; exit 0", "exec sleep 30"));
         const char* path = std::getenv("PATH");
         ::setenv("PATH", ((dir / "bin").string() + ":" + (path != nullptr ? path : "/usr/bin:/bin")).c_str(), 1);
         paths.iface = "lo"; // status() reads the address from the interface: loopback is everywhere
@@ -209,11 +217,11 @@ TEST_CASE("network host: SSH needs a key, then runs dropbear with key login only
     h.apply(c, 1);
     c.ssh = true;
     h.apply(c, 2);
-    REQUIRE(until(h, [&] { return has(rig.log, "dropbearmulti dropbear "); }));
+    REQUIRE(until(h, [&] { return has(rig.log, "dropbear -F"); }));
     CHECK(h.status().ssh == "ON");
     // The host key is made in RAM (FAT has no Unix permissions) and a copy kept on the stick.
     const auto ramKey = (rig.paths.rootSsh / "dropbear_rsa_host_key").string();
-    CHECK(has(rig.log, "dropbearmulti dropbearkey -t rsa -s 2048 -f " + ramKey));
+    CHECK(has(rig.log, "dropbearkey -t rsa -s 2048 -f " + ramKey));
     CHECK(has(rig.log, "dropbear -F -E -s -g -r " + ramKey + " -p 22"));
     CHECK(slurp(rig.paths.rootSsh / "authorized_keys") == "ssh-rsa AAAAB3Nza test@pc\n");
     CHECK(slurp(rig.paths.sshDir / "dropbear_rsa_host_key") == "hostkey\n"); // kept beside the keys
@@ -229,10 +237,8 @@ TEST_CASE("network host: a failing SSH server shows its reason, and no dropbeark
     Rig rig;
     // A dropbear without dropbearkey that refuses to start.
     writeExe(rig.dir / "bin" / "dropbearmulti",
-             "#!/bin/sh\n[ $# -eq 0 ] && { echo 'Dropbear multi-purpose version 0.52'; exit 0; }\n"
-             "echo \"dropbearmulti $*\" >> '" + rig.log.string() + "'\n"
-             "[ \"$1\" = dropbearkey ] && { echo 'unknown program dropbearkey' >&2; exit 1; }\n"
-             "echo 'dropbear: unknown argument -X' >&2; exit 1\n");
+             multi(rig.log.string(), "echo 'unknown program dropbearkey' >&2; exit 1",
+                   "echo 'dropbear: unknown argument -X' >&2; exit 1"));
     fs::create_directories(rig.paths.sshDir);
     std::ofstream(rig.paths.sshDir / "authorized_keys") << "ssh-rsa AAAA x\n";
     NetworkHost h(nullptr, rig.paths);

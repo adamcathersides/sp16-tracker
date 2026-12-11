@@ -184,6 +184,9 @@ case "$1" in
     mkdir -p "$ROOTSSH" && chmod 700 "$ROOTSSH" || { echo "cannot make $ROOTSSH"; exit 2; }
     tr -d '\r' < "$KEYS/authorized_keys" > "$ROOTSSH/authorized_keys" || { echo "cannot copy the keys"; exit 3; }
     chmod 600 "$ROOTSSH/authorized_keys"
+    # A multi-call dropbear picks its program by the name it runs as (older ones ignore `dropbearmulti dropbear`).
+    BIN="$ROOTSSH/bin"
+    mkdir -p "$BIN" && ln -sf "$DB" "$BIN/dropbear" && ln -sf "$DB" "$BIN/dropbearkey" || { echo "cannot link $DB"; exit 4; }
     # The host key lives in RAM (the stick's FAT has no Unix permissions); a copy on the stick keeps it the same.
     KEEP="$KEYS/dropbear_rsa_host_key"
     HK="$ROOTSSH/dropbear_rsa_host_key"
@@ -191,7 +194,7 @@ case "$1" in
     if [ -s "$KEEP" ]; then cp "$KEEP" "$HK"; chmod 600 "$HK"; fi
     if [ ! -s "$HK" ]; then
       rm -f "$HK"
-      if "$DB" dropbearkey -t rsa -s 2048 -f "$HK" || dropbearkey -t rsa -s 2048 -f "$HK"; then
+      if "$BIN/dropbearkey" -t rsa -s 2048 -f "$HK"; then
         cp "$HK" "$KEEP" || echo "could not keep the host key on the stick"
       else
         rm -f "$HK"
@@ -200,9 +203,9 @@ case "$1" in
     fi
     if [ -s "$HK" ]; then
       echo "dropbear -r $HK"
-      exec "$DB" dropbear -F -E -s -g -r "$HK" -p 22 -P "$DBPID"
+      exec "$BIN/dropbear" -F -E -s -g -r "$HK" -p 22 -P "$DBPID"
     fi
-    exec "$DB" dropbear -F -E -s -g -R -p 22 -P "$DBPID" ;;
+    exec "$BIN/dropbear" -F -E -s -g -R -p 22 -P "$DBPID" ;;
 esac
 exit 0
 )SH";
