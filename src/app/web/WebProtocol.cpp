@@ -1,0 +1,260 @@
+#include "app/web/WebProtocol.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstring>
+
+namespace app::web
+{
+namespace
+{
+std::uint32_t rotl(std::uint32_t v, int n) noexcept { return (v << n) | (v >> (32 - n)); }
+
+void put8(std::vector<std::uint8_t>& o, std::uint8_t v) { o.push_back(v); }
+void put16(std::vector<std::uint8_t>& o, std::uint16_t v)
+{
+    o.push_back(static_cast<std::uint8_t>(v));
+    o.push_back(static_cast<std::uint8_t>(v >> 8));
+}
+void put32(std::vector<std::uint8_t>& o, std::uint32_t v)
+{
+    for (int i = 0; i < 4; ++i)
+        o.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+}
+void putF(std::vector<std::uint8_t>& o, float f)
+{
+    std::uint32_t v = 0;
+    std::memcpy(&v, &f, sizeof v);
+    put32(o, v);
+}
+
+std::string lower(std::string_view s)
+{
+    std::string r(s);
+    std::transform(r.begin(), r.end(), r.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return r;
+}
+
+std::string_view trim(std::string_view s)
+{
+    while (! s.empty() && (s.front() == ' ' || s.front() == '\t'))
+        s.remove_prefix(1);
+    while (! s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r'))
+        s.remove_suffix(1);
+    return s;
+}
+} // namespace
+
+std::array<std::uint8_t, 20> sha1(std::string_view data)
+{
+    std::uint32_t h[5] = {0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u, 0xC3D2E1F0u};
+    std::vector<std::uint8_t> m(data.begin(), data.end());
+    const std::uint64_t bits = static_cast<std::uint64_t>(data.size()) * 8;
+    m.push_back(0x80);
+    while (m.size() % 64 != 56)
+        m.push_back(0);
+    for (int i = 7; i >= 0; --i)
+        m.push_back(static_cast<std::uint8_t>(bits >> (8 * i)));
+    for (std::size_t block = 0; block < m.size(); block += 64)
+    {
+        std::uint32_t w[80];
+        for (int i = 0; i < 16; ++i) // lint-ok: SHA-1 message schedule (16 words)
+            w[i] = (std::uint32_t {m[block + 4 * i]} << 24) | (std::uint32_t {m[block + 4 * i + 1]} << 16) |
+                   (std::uint32_t {m[block + 4 * i + 2]} << 8) | std::uint32_t {m[block + 4 * i + 3]};
+        for (int i = 16; i < 80; ++i)
+            w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+        std::uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+        for (int i = 0; i < 80; ++i)
+        {
+            std::uint32_t f = 0, k = 0;
+            if (i < 20)
+                f = (b & c) | (~b & d), k = 0x5A827999u;
+            else if (i < 40)
+                f = b ^ c ^ d, k = 0x6ED9EBA1u;
+            else if (i < 60)
+                f = (b & c) | (b & d) | (c & d), k = 0x8F1BBCDCu;
+            else
+                f = b ^ c ^ d, k = 0xCA62C1D6u;
+            const std::uint32_t t = rotl(a, 5) + f + e + k + w[i];
+            e = d;
+            d = c;
+            c = rotl(b, 30);
+            b = a;
+            a = t;
+        }
+        h[0] += a;
+        h[1] += b;
+        h[2] += c;
+        h[3] += d;
+        h[4] += e;
+    }
+    std::array<std::uint8_t, 20> out {};
+    for (int i = 0; i < 5; ++i)
+        for (int j = 0; j < 4; ++j)
+            out[static_cast<std::size_t>(4 * i + j)] = static_cast<std::uint8_t>(h[i] >> (24 - 8 * j));
+    return out;
+}
+
+std::string base64(const std::uint8_t* d, std::size_t n)
+{
+    static constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (std::size_t i = 0; i < n; i += 3)
+    {
+        const std::uint32_t v = (std::uint32_t {d[i]} << 16) | (i + 1 < n ? std::uint32_t {d[i + 1]} << 8 : 0u) |
+                                (i + 2 < n ? std::uint32_t {d[i + 2]} : 0u);
+        out += kAlphabet[(v >> 18) & 63];
+        out += kAlphabet[(v >> 12) & 63];
+        out += i + 1 < n ? kAlphabet[(v >> 6) & 63] : '=';
+        out += i + 2 < n ? kAlphabet[v & 63] : '=';
+    }
+    return out;
+}
+
+std::string acceptKey(std::string_view clientKey)
+{
+    const auto digest = sha1(std::string(clientKey) + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+    return base64(digest.data(), digest.size());
+}
+
+std::optional<Request> parseRequest(std::string_view head)
+{
+    const auto lineEnd = head.find("\r\n");
+    if (lineEnd == std::string_view::npos)
+        return std::nullopt;
+    const std::string_view first = head.substr(0, lineEnd);
+    const auto sp1 = first.find(' ');
+    const auto sp2 = sp1 == std::string_view::npos ? sp1 : first.find(' ', sp1 + 1);
+    if (sp2 == std::string_view::npos)
+        return std::nullopt;
+    Request r;
+    r.method = std::string(first.substr(0, sp1));
+    r.path = std::string(first.substr(sp1 + 1, sp2 - sp1 - 1));
+    std::size_t at = lineEnd + 2;
+    while (at < head.size())
+    {
+        const auto end = head.find("\r\n", at);
+        if (end == std::string_view::npos || end == at)
+            break;
+        const std::string_view line = head.substr(at, end - at);
+        at = end + 2;
+        const auto colon = line.find(':');
+        if (colon == std::string_view::npos)
+            continue;
+        const std::string name = lower(trim(line.substr(0, colon)));
+        const std::string_view value = trim(line.substr(colon + 1));
+        if (name == "upgrade")
+            r.upgrade = lower(value);
+        else if (name == "sec-websocket-key")
+            r.websocketKey = std::string(value);
+    }
+    return r;
+}
+
+std::string httpResponse(int status, std::string_view reason, std::string_view contentType, std::string_view body)
+{
+    std::string r = "HTTP/1.1 " + std::to_string(status) + " " + std::string(reason) + "\r\n";
+    r += "Content-Type: " + std::string(contentType) + "\r\n";
+    r += "Content-Length: " + std::to_string(body.size()) + "\r\n";
+    r += "Cache-Control: no-store\r\nConnection: close\r\n\r\n";
+    r += body;
+    return r;
+}
+
+std::string upgradeResponse(std::string_view clientKey)
+{
+    return "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+           acceptKey(clientKey) + "\r\n\r\n";
+}
+
+std::vector<std::uint8_t> frameHeader(std::uint8_t opcode, std::size_t n)
+{
+    std::vector<std::uint8_t> h;
+    h.push_back(static_cast<std::uint8_t>(0x80 | (opcode & 0x0F))); // lint-ok: the WebSocket opcode nibble
+    if (n < 126)
+        h.push_back(static_cast<std::uint8_t>(n));
+    else if (n <= 0xFFFF)
+    {
+        h.push_back(126);
+        h.push_back(static_cast<std::uint8_t>(n >> 8));
+        h.push_back(static_cast<std::uint8_t>(n));
+    }
+    else
+    {
+        h.push_back(127);
+        for (int i = 7; i >= 0; --i)
+            h.push_back(static_cast<std::uint8_t>(static_cast<std::uint64_t>(n) >> (8 * i)));
+    }
+    return h;
+}
+
+long readClientFrame(const std::uint8_t* in, std::size_t size, std::uint8_t& opcode, std::vector<std::uint8_t>& payload)
+{
+    if (size < 2)
+        return 0;
+    const bool masked = (in[1] & 0x80) != 0;
+    if (! masked)
+        return -1; // RFC 6455 5.1: a client's frames are always masked
+    std::uint64_t n = in[1] & 0x7F;
+    std::size_t at = 2;
+    if (n == 126)
+    {
+        if (size < 4)
+            return 0;
+        n = (std::uint64_t {in[2]} << 8) | in[3];
+        at = 4;
+    }
+    else if (n == 127)
+    {
+        if (size < 10)
+            return 0;
+        n = 0;
+        for (int i = 0; i < 8; ++i)
+            n = (n << 8) | in[2 + i];
+        at = 10;
+    }
+    if (n > (1u << 20))
+        return -1; // nothing a client sends here is that big
+    if (size < at + 4 + n)
+        return 0;
+    const std::uint8_t* mask = in + at;
+    at += 4;
+    payload.resize(static_cast<std::size_t>(n));
+    for (std::size_t i = 0; i < n; ++i)
+        payload[i] = static_cast<std::uint8_t>(in[at + i] ^ mask[i % 4]);
+    opcode = in[0] & 0x0F; // lint-ok: the WebSocket opcode nibble
+    return static_cast<long>(at + n);
+}
+
+void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out)
+{
+    using Op = deck::render::DrawCmd::Op;
+    out.clear();
+    const auto cmds = list.commands();
+    out.reserve(12 + cmds.size() * 40);
+    put8(out, 'F');
+    put8(out, 1);
+    put16(out, static_cast<std::uint16_t>(canvasW));
+    put16(out, static_cast<std::uint16_t>(canvasH));
+    put32(out, static_cast<std::uint32_t>(cmds.size()));
+    for (const auto& c : cmds)
+    {
+        const bool image = c.op == Op::Image;
+        put8(out, image ? static_cast<std::uint8_t>(Op::Fill) : static_cast<std::uint8_t>(c.op));
+        put8(out, static_cast<std::uint8_t>(c.align));
+        put8(out, static_cast<std::uint8_t>(c.style));
+        put8(out, 0);
+        putF(out, c.rect.x);
+        putF(out, c.rect.y);
+        putF(out, c.rect.w);
+        putF(out, c.rect.h);
+        putF(out, c.radius);
+        putF(out, c.strokeWidth);
+        put32(out, image ? 0xFF3A3A3Au : c.argb);
+        const std::string_view text = c.op == Op::Text ? list.textOf(c) : std::string_view();
+        const auto n = static_cast<std::uint16_t>(std::min<std::size_t>(text.size(), 0xFFFF));
+        put16(out, n);
+        out.insert(out.end(), text.begin(), text.begin() + n);
+    }
+}
+} // namespace app::web

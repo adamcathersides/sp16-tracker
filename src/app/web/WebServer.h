@@ -1,0 +1,68 @@
+// WEB DISPLAY's server (docs/tracker/WEB-DISPLAY.md, first step: a read-only mirror). A small HTTP + WebSocket server
+// on its own thread (normal priority, never the audio thread): GET / serves the page (WebPage.h), GET /ws upgrades to
+// a WebSocket that receives the GUI's frames (WebProtocol.h). The GUI publishes each frame it draws; the server sends
+// each client the newest one, at most maxFps per second, and a slow client skips frames (never queues them).
+//
+// Plain HTTP on the LAN: anyone who reaches the port sees the screen (no input yet). Off unless the app is started
+// with web_port=<port> (Bootstrap).
+//
+// The sockets are POSIX calls in WebServer.cpp (deck's os layer has UDP only; TCP belongs there in the end).
+#pragma once
+
+#include "deck/base/Result.h"
+#include "deck/render/DrawList.h"
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace app::web
+{
+class WebServer
+{
+public:
+    struct Options
+    {
+        std::uint16_t port = 8080; // 0: any free port (tests; port() says which)
+        int maxFps = 15;
+        int canvasW = 1280, canvasH = 768; // lint-ok: the canvas (deck::render::canvasSize)
+        int maxClients = 8;
+    };
+
+    WebServer();
+    ~WebServer();
+    WebServer(const WebServer&) = delete;
+    WebServer& operator= (const WebServer&) = delete;
+
+    base::Result<void> start(const Options& o);
+    void stop() noexcept;
+    bool running() const noexcept { return thread_.joinable(); }
+    std::uint16_t port() const noexcept { return port_; }
+    int clients() const noexcept { return clients_.load(std::memory_order_relaxed); }
+
+    // Message thread, after the GUI built a frame: encoded here (only while someone watches), sent by the thread.
+    void publish(const deck::render::DrawList& list);
+    // True once after a browser connected: the GUI draws a frame even when nothing changed (it would wait otherwise).
+    bool takeFrameRequest() noexcept { return frameRequest_.exchange(false, std::memory_order_relaxed); }
+
+private:
+    void loop();
+
+    Options options_;
+    std::uint16_t port_ = 0;
+    int listenFd_ = -1;
+    int wake_[2] = {-1, -1};
+    std::thread thread_;
+    std::atomic<bool> stopping_ {false};
+    std::atomic<int> clients_ {0};
+    std::atomic<bool> frameRequest_ {false};
+    std::vector<std::uint8_t> scratch_; // message thread: the encoding buffer
+    std::mutex mutex_;                  // guards frame_ / frameSeq_
+    std::shared_ptr<const std::vector<std::uint8_t>> frame_;
+    std::uint64_t frameSeq_ = 0;
+};
+} // namespace app::web

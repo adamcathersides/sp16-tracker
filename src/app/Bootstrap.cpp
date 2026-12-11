@@ -6,6 +6,7 @@
 #include "app/EngineHost.h"
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
+#include "app/web/WebServer.h"
 #include "app/MidiHost.h"
 #include "app/NetworkHost.h"
 #include "app/PluginHost.h"
@@ -30,6 +31,7 @@
 #include "deck/runtime/Loop.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -395,6 +397,7 @@ int run(hal::PlatformSettings settings)
         np.sshDir = std::filesystem::path(paths.data) / "ssh";
         network = std::make_unique<NetworkHost>(&utility, np);
     }
+    web::WebServer webDisplay; // declared before the GUI, which publishes to it (stopped after it)
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -416,6 +419,18 @@ int run(hal::PlatformSettings settings)
             context.fxPresetsFolder = (std::filesystem::path(root) / "Presets" / "FX").string();
         context.analogLoop = audio ? audio->analogLoop() : nullptr;
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
+        // WEB DISPLAY (docs/tracker/WEB-DISPLAY.md, first step: a read-only mirror): web_port=<port> starts it.
+        if (const auto port = get(settings, "web_port"); ! port.empty())
+        {
+            web::WebServer::Options wo;
+            wo.port = static_cast<std::uint16_t>(std::strtoul(port.c_str(), nullptr, 10));
+            if (const auto fps = get(settings, "web_fps"); ! fps.empty())
+                wo.maxFps = std::max(1, std::atoi(fps.c_str()));
+            if (auto r = webDisplay.start(wo); ! r)
+                DECK_LOG_WARN("web", "%s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+            else
+                gui->setWebDisplay(&webDisplay);
+        }
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
