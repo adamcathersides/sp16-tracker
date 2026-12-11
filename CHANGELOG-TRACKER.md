@@ -8,6 +8,8 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 ## [0.1.7]
 
 ### Added
+- **WEB DISPLAY** and its **FRAME RATE** (5–30 fps) in UTILITY › SYSTEM › NETWORK (also on the desktop app), with a
+  WEB row showing the address to open and how many browsers watch. `web_port` in `sp16-tracker.conf` still works.
 - The manual explains the **web display** (Network, SSH and web display page: turning it on, the address, what it
   can and cannot do yet, security), with a screenshot; the README and the Limitations page mention it.
 

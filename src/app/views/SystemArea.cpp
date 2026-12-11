@@ -100,9 +100,22 @@ public:
         });
     }
 
-    // SYSTEM › NETWORK (the unit only): the host's status and the STATIC text preferences.
+    // SYSTEM › NETWORK (the unit only): the host's status and the STATIC text preferences; WEB DISPLAY everywhere.
     void fillNetwork(utility::UtilityView& v)
     {
+        v.webStatus.clear();
+        if (ctx_.webDisplay)
+        {
+            const auto w = ctx_.webDisplay();
+            std::string address = "localhost";
+            if (ctx_.network != nullptr)
+                if (const auto st = ctx_.network->status(); ! st.address.empty())
+                    address = st.address;
+            v.webStatus = ! w.error.empty() ? "FAILED: " + w.error
+                          : ! w.on        ? std::string("OFF")
+                                          : "http://" + address + ":" + std::to_string(w.port) + "/" +
+                                     (w.watching > 0 ? "  (" + std::to_string(w.watching) + " watching)" : "");
+        }
         v.network = ctx_.network != nullptr && ctx_.settings != nullptr;
         if (! v.network)
             return;

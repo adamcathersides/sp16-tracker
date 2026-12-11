@@ -87,6 +87,7 @@ base::Result<void> WebServer::start(const Options& o)
     setNonBlocking(wake_[0]);
     setNonBlocking(wake_[1]);
     listenFd_ = fd;
+    setMaxFps(o.maxFps);
     stopping_.store(false);
     thread_ = std::thread([this] { loop(); });
     DECK_LOG_INFO("web", "WEB DISPLAY: http://<this unit>:%u/", static_cast<unsigned>(port_));
@@ -130,9 +131,9 @@ void WebServer::loop()
 {
     std::vector<Client> clients;
     std::vector<pollfd> fds;
-    const std::int64_t minGapNs = 1'000'000'000LL / std::max(1, options_.maxFps);
     while (! stopping_.load())
     {
+        const std::int64_t minGapNs = 1'000'000'000LL / std::max(1, maxFps_.load(std::memory_order_relaxed));
         // The newest frame, and whether a client is due one.
         std::shared_ptr<const std::vector<std::uint8_t>> frame;
         std::uint64_t seq = 0;

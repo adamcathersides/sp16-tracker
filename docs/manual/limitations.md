@@ -35,7 +35,7 @@ This firmware is young. Here is what to expect.
   will be removed.
 - No import or export of stock SP-16 projects (by design).
 - **Web display:** watch only (no touch, keys or panel from the browser yet), the browser's font instead of the
-  unit's, plug-in graphics as grey boxes, no password; turned on in `sp16-tracker.conf`, not yet in UTILITY.
+  unit's, plug-in graphics as grey boxes, no password.
 
 ## Reporting problems
 

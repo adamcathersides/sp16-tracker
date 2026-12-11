@@ -52,6 +52,10 @@ int formatSamples(const void*, float v, char* buf, int n) noexcept
 {
     return put(buf, n, "%ld smp", std::lround(v));
 }
+int formatFps(const void*, float v, char* buf, int n) noexcept // WEB DISPLAY's FRAME RATE "15 fps"
+{
+    return put(buf, n, "%ld fps", std::lround(v));
+}
 int formatPercent(const void*, float v, char* buf, int n) noexcept // "100 %" (v1 settings.cpp formatPercent)
 {
     return put(buf, n, "%ld %%", std::lround(v));
@@ -248,6 +252,9 @@ constexpr Setting kSettings[] = {
     // fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only)
     choice("net.mode", "NETWORK", lNetMode, 0),
     choice("net.ssh", "SSH SERVER", lOffOn, 0, Kind::Bool),
+    // fork: the web display (app/web/WebServer; web_port=<port> in the settings also turns it on, and picks the port)
+    choice("web.display", "WEB DISPLAY", lOffOn, 0, Kind::Bool),
+    integer("web.fps", "FRAME RATE", 5, 30, 15, &formatFps, 5, 1),
     choice("ext.enabled", "SIXTEEN EXTENSIONS", lOffOn, 0), // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
     // ---- AUDIO DEVICE (v1 settings.cpp, sampling.cpp)
     choice("audio.hybrid", "HYBRID", lOffOn, 0),

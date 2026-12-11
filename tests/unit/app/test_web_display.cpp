@@ -174,6 +174,14 @@ TEST_CASE("web display: the server serves the page, upgrades /ws and sends publi
     CHECK(msg[2] == 'F');
     CHECK(msg.substr(msg.size() - 5) == "HELLO");
 
+    // FRAME RATE: clamped, live.
+    server.setMaxFps(30);
+    CHECK(server.maxFps() == 30);
+    server.setMaxFps(500);
+    CHECK(server.maxFps() == 60);
+    server.setMaxFps(0);
+    CHECK(server.maxFps() == 1);
+
     server.stop();
     CHECK_FALSE(server.running());
 }

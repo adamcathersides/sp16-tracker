@@ -575,3 +575,9 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   Old branches deleted (feat/network-investigation, feat/web-display, chore/binary-name, feat/network-web; their
   changes checked line by line in main first). 0.1.7 (branch docs/web-display): the manual's web display section +
   screenshot (docs/manual/img/web-display.png, from headless Chrome on the desktop app), README, Limitations.
+- WEB DISPLAY settings (Developer, 2026-12-11: "set a max frame rate for the web gui in the options? up to 30fps"):
+  UTILITY › SYSTEM › NETWORK rows WEB DISPLAY (web.display OFF / ON), FRAME RATE (web.fps 5–30, default 15) and a WEB
+  info row (address + watchers, or FAILED: reason) on every platform; Bootstrap starts / stops the server from them
+  twice a second (web_port in the settings still forces it on and picks the port, web_fps overrides);
+  WebServer::setMaxFps (live, clamped 1–60); AppContext::webDisplay feeds UtilityView::webStatus. Tests: app 3006,
+  snapshot (1 expected; row lists), gui; desktop run with the setting alone served the page.

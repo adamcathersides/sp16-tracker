@@ -71,6 +71,15 @@ struct AppContext
     const StripLive* strip = nullptr;      // the touch strip's live contact (null: not observed)
     PowerHost* power = nullptr;            // SCREEN SAVER / AUTO STANDBY / LCD BRIGHTNESS (null: tests)
     NetworkHost* network = nullptr;        // SYSTEM › NETWORK (null: not the unit, network=0, tests)
+    // WEB DISPLAY's state for UTILITY (null: none, tests).
+    struct WebDisplayInfo
+    {
+        bool on = false;
+        std::uint16_t port = 0;
+        int watching = 0;
+        std::string error; // why it did not start ("" = it did, or it is off)
+    };
+    std::function<WebDisplayInfo()> webDisplay;
     PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
     std::string fxPresetsFolder;           // the built-in effects' user presets (<shared>/Presets/FX; "" = none)
     hal::AnalogLoop* analogLoop = nullptr; // the unit's analog filter board (null: a computer, tests)
