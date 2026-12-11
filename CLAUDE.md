@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-11, after 0.1.5 fixes (desktop app embeds its glyph atlases — v0.1.4's download drew no text; MIDI merge race), 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours, SELECT push = delete) and 0.1.3 (no repeated CI).
+Last updated: 2026-12-11, network investigation started (branch feat/network-investigation: tools/sp16-probe); before it 0.1.5 fixes (desktop app embeds its glyph atlases — v0.1.4's download drew no text; MIDI merge race), 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours, SELECT push = delete) and 0.1.3 (no repeated CI).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -73,6 +73,9 @@ Last updated: 2026-12-11, after 0.1.5 fixes (desktop app embeds its glyph atlase
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+NETWORK (branch `feat/network-investigation`, STATUS last entry): Developer runs tools/sp16-probe on the unit and brings back
+<stick>/sp16-probe/ + bootmenu.log; then decide: static IP / DHCP settings in the app (or the boot menu's own ssh_ip /
+ssh_dhcp), and a USB-B console if g_serial / g_ether exist. Not merged to main (a merge = a release).
 Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK

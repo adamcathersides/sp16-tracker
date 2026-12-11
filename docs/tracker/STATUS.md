@@ -498,3 +498,15 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   thread drained its merge queues at start-up, discarding input merged right after attach(); the drain moved into
   attach(). Stress (4 busy CPUs): before 13 / 300 failures, after 0 / 200. Lesson: check a "fix" build actually
   compiled before trusting a stress loop (one loop ran the old binary after a -Werror unused-variable failure).
+- NETWORK investigation (Developer, 2026-12-11, branch `feat/network-investigation`: "get the network interface up …
+  a static IP or an IP from DHCP"). Found: nothing in freesp16 / deck configures an interface (deck only lists them;
+  PRO DJ LINK binds to whatever address exists). But the boot menu's launcher.sh (freesp16/bootmenu image/) already
+  runs `ifconfig eth0 up` + an alias eth0:16 = 169.254.16.16/16 on every start (unless `ssh=0` in bootmenu.conf),
+  and `ssh_dhcp=1` runs `udhcpc` (if the unit has it) for a lease on eth0:17; its dev images add a Dropbear SSH
+  server there (needs the unit's AES key to build the image). Apps run as root. The USB-B port (the square
+  "printer" socket at the back) is a gadget port: g_midi2 / g_mass_storage2 via /root/pdj/usb_gadget.sh — a
+  g_serial / g_ether module, if the kernel has one, would give a USB console.
+  New: tools/sp16-probe (probe.c + build.sh + README): a read-only boot-menu app writing <stick>/sp16-probe/
+  report.txt (system, network, USB gadget, modules, tools / busybox applets, processes), dmesg.txt, config.gz.
+  Tested: desktop build and the armel build under qemu (glibc 2.13 / softfp check ok). Not yet run on the unit.
+  The report holds unit details (MAC, serials): never commit it.
