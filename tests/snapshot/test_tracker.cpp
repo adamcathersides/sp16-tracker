@@ -1278,3 +1278,27 @@ TEST_CASE("snapshot.tracker: a tap on the strip's tab swaps to the PATTERN knob 
     CHECK(has(t, "TRACKER  1/2"));
     CHECK(has(t, "NOTE"));
 }
+
+TEST_CASE("snapshot.tracker: an instrument's ENTRY VEL replaces the pad's velocity — in the note written and the one heard "
+          "(Developer 2026-12-12: 'quite often I just want the velocity to be 127')",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.instrumentPlay[0].entryVelocity = 127;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Rec, 0}, fx.now); // EDIT on
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(5), 40}, fx.now); // a soft hit
+    constexpr int ins = (0 + 2) << 8;
+    const auto& s = fx.sent;
+    CHECK(std::find(s.begin(), s.end(), "trk.note 0 " + std::to_string(ins) + " " + std::to_string(64 | 127 << 8)) != s.end());
+    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " 127") != s.end());
+    // PADS (0): the pad's velocity again.
+    v.instrumentPlay[0].entryVelocity = 0;
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(6), 40}, fx.now);
+    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(65 | ins) + " 40") != s.end());
+}

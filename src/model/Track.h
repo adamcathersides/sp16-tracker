@@ -35,6 +35,9 @@ struct AmpEnvelope // AmpEnvelopeData
     bool retrigger = false;
     EnvelopeCurve attackCurve = EnvelopeCurve::Linear, releaseCurve = EnvelopeCurve::Linear;
     bool bypass = false;
+    // Fork (Developer 2026-12-12): ENTRY VEL — the velocity a note entered or recorded with this instrument gets;
+    // 0 = the pad's (how hard it was hit), 1–127 = always that value.
+    int entryVelocity = 0;
     Unknown unknown {};
     friend bool operator== (const AmpEnvelope&, const AmpEnvelope&) = default;
 };

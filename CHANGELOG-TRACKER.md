@@ -5,6 +5,14 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.0]
+
+### Added
+- **TRACKER knob page 2, PATTERN**: tap the knob strip's tab (`TRACKER  1/2`) for PATTERN · ROWS · LPB · COLOUR of
+  the pattern being edited; tap again to go back. The pattern's length and LPB no longer need the ARRANGER.
+- **ENTRY VEL** per instrument (AMP ENVELOPE knob 6): PADS = how hard the pad was hit (as before), or a fixed
+  velocity 1–127 that every note entered with that instrument gets, on TRACKER and PHRASE.
+
 ## [0.1.8]
 
 ### Added

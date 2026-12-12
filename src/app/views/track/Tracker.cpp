@@ -267,6 +267,7 @@ struct TrackerPart
             play.transpose = pb.pitchCents / 100;
             play.fine = pb.pitchCents - play.transpose * 100;
             play.volume = env.volume;
+            play.entryVelocity = std::clamp(env.entryVelocity, 0, 127);
             play.envelope = ! env.bypass;
             play.attack = static_cast<int>(std::lround(env.attack * 127.0));
             play.hold = static_cast<int>(std::lround(env.hold * 128.0));

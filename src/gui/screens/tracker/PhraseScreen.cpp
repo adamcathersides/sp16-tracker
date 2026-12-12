@@ -12,6 +12,7 @@
 // written in EDIT, the cursor moves one line), SHIFT + pad = OFF; BAR 1–4 = lines 0 / 16 / 32 / 48.
 // Knobs: LINE · PHRASE · NOTE | LINES (SHIFT: LOOP on/off) · LPB · BASE.
 #include "gui/screens/tracker/PhraseView.h"
+#include "gui/screens/tracker/TrackerView.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
@@ -209,7 +210,11 @@ public:
                 return true;
             }
             const int note = std::clamp(octave_ * 12 + 12 + pad, 0, kMaxNote);
-            const int velocity = std::clamp<int>(e.value, 1, 127);
+            // The instrument's ENTRY VEL (AMP ENVELOPE knob 6), else how hard the pad was hit.
+            const auto* tv = host_->viewAs<TrackerView>("tracker");
+            const int fixed = tv != nullptr && instrument_ >= 0 && instrument_ < TrackerView::kInstruments
+                                  ? tv->instrumentPlay[static_cast<std::size_t>(instrument_)].entryVelocity : 0;
+            const int velocity = fixed > 0 ? std::min(fixed, 127) : std::clamp<int>(e.value, 1, 127);
             held_[static_cast<std::size_t>(pad)] = {track, note};
             host_->command({"trk.audition", track, note | (instrument_ >= 0 ? (instrument_ + 2) << 8 : 0), velocity});
             if (edit_ && v.phrase >= 0)

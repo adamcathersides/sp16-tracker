@@ -34,6 +34,7 @@ APP_FIELD(AmpEnvelope, retrigger,         7, "env.retrigger")
 APP_FIELD(AmpEnvelope, attackCurve,       8, "env.attackCurve")
 APP_FIELD(AmpEnvelope, releaseCurve,      9, "env.releaseCurve")
 APP_FIELD(AmpEnvelope, bypass,           10, "env.bypass")
+APP_FIELD(AmpEnvelope, entryVelocity,   100, "env.entryVelocity") // fork: ENTRY VEL
 APP_MODEL_END(AmpEnvelope)
 
 APP_MODEL_STRUCT(SequencerSettings)

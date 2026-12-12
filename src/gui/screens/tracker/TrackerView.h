@@ -62,6 +62,7 @@ struct TrackerView
         int slices = 0; // M2.3: 0 = off
         int area = 0;   // P3 JAM: SET SLICE's AREA (SLICE pads play 16 · area + pad)
         int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
+        int entryVelocity = 0; // ENTRY VEL (AMP ENVELOPE knob 6): 0 = the pad's velocity, else every entered note's
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
     // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).

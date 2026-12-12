@@ -292,6 +292,6 @@ void registerAmpEnvelope(ScreenRegistry& screens, BodyRegistry& bodies)
         .contextBar = ContextBarKind::TrackContext,
         .rail = kAmpRail,
         .bodyComponent = "EnvelopeEditor",
-        .strip = {"AMP ENVELOPE", {"env.velocity", "env.attack", "env.hold", "env.release", "track.triggerMode", ""}}});
+        .strip = {"AMP ENVELOPE", {"env.velocity", "env.attack", "env.hold", "env.release", "track.triggerMode", "env.entryVelocity"}}});
 }
 } // namespace gui::screens

@@ -581,7 +581,9 @@ public:
         if (sp16::isPad(e.control) && e.kind == Kind::Press)
         {
             const int pad = sp16::indexOf(e.control) - 1;
-            const int velocity = std::clamp<int>(e.value, 1, 127);
+            // The instrument's ENTRY VEL (AMP ENVELOPE knob 6; Developer 2026-12-12) replaces the pad's, else how hard it was hit.
+            const int fixed = view().instrumentPlay[static_cast<std::size_t>(instrument_)].entryVelocity;
+            const int velocity = fixed > 0 ? std::min(fixed, 127) : std::clamp<int>(e.value, 1, 127);
             // SLICE pad mode: pad n = slice 16 · AREA + n of the current instrument, written as C-4 + Sxx
             const bool slicePads = host_->state().padMode == kPadModeSlice;
             const int slice = slicePads ? std::clamp(view().instrumentPlay[static_cast<std::size_t>(instrument_)].area * 16 + pad, 0, 126) : -1;
