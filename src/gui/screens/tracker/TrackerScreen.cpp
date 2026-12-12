@@ -714,9 +714,12 @@ public:
         case kKnobView:
             if (fine && view().songMode) // SHIFT: the song pattern edited (and looped while there is no order list)
             {
-                host_->command({"trk.pattern", std::clamp(view().songPattern + detents, 0, kMaxPattern), 0, 0});
+                // Computed once: the view re-reads the pattern after the command, so adding detents again would
+                // show the pattern after the one selected.
+                const int pattern = std::clamp(view().songPattern + detents, 0, kMaxPattern);
+                host_->command({"trk.pattern", pattern, 0, 0});
                 char text[kTextChars];
-                std::snprintf(text, sizeof text, "PATTERN %02d", std::clamp(view().songPattern + detents, 0, kMaxPattern));
+                std::snprintf(text, sizeof text, "PATTERN %02d", pattern);
                 host_->showToast(text);
                 return true;
             }

@@ -855,6 +855,31 @@ TEST_CASE("snapshot.tracker: OFF — SELECT push writes the note stop on an empt
     fx.shell->dispatch(shiftOff, fx.now);
 }
 
+TEST_CASE("snapshot.tracker: SHIFT + VIEW knob — the toast names the pattern selected, as the knob does "
+          "(Developer 2026-12-12: toast said PATTERN 02 while the knob said 01)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.songPattern = 0;
+    fx.views["tracker"] = &v;
+    fx.onCommand = [](const gui::UiCommand& c) { // the app: trk.pattern changes the view before the screen reads it
+        if (c.id == "trk.pattern")
+            v.songPattern = c.a;
+    };
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.pattern 1 "));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PATTERN 01"));
+    CHECK_FALSE(has(t, "PATTERN 02"));
+}
+
 TEST_CASE("snapshot.tracker: MUTE — a tap mutes / unmutes the cursor's track, held + pad n track n (Developer 2026-12-08)",
           "[snapshot][tracker]")
 {
