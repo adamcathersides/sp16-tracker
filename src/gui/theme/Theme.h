@@ -52,6 +52,12 @@ inline std::uint32_t ledColour(std::uint32_t rgb) noexcept
     return rgb;
 }
 
+// A pattern's COLOUR (ARRANGER's picker, 0xRRGGBB; fork) as a screen colour.
+inline std::uint32_t patternColour(int rgb) noexcept
+{
+    return 0xFF000000u | (static_cast<std::uint32_t>(rgb) & 0x00FFFFFFu);
+}
+
 // Scene n defaults to track colour n (tokens.json color.scene, UID-057).
 inline std::uint32_t sceneColour(int scene1Based) noexcept
 {

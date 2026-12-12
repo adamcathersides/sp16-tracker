@@ -73,6 +73,16 @@ struct UiState
     int screenStepPage = -1, screenStepSelected = -1;
     std::uint64_t screenStepLoaded = 0, screenStepPlugins = 0; // …and which of them are PLUGIN instruments
     int screenStepQueued = -1; // fork, P3c: JAM's queued pattern (its STEP blinks), −1 = none
+    // fork: LIVE's pattern COLOURS on the STEP keys (0xRRGGBB, −1 = none) for the 64 patterns of the 4 BAR banks; all
+    // −1 on other screens (Developer 2026-12-12: a coloured pattern with notes lights dim in its colour).
+    std::array<std::int32_t, 64> screenStepColours = [] {
+        std::array<std::int32_t, 64> c {};
+        c.fill(-1);
+        return c;
+    }();
+    // fork: the pattern ARRANGER's colour picker (track.patternColour) edits, and its colour when it opened.
+    int colourPattern = 0, colourStart = -1;
+    int arrangerReturn = -1; // fork: ARRANGER's cursor to restore when the picker returns there (−1 = none)
     int browseInstrument = -1; // fork: the instrument slot LOAD INSTRUMENT (track.browseInstrument) loads into
     // fork, P2 POOL: the context bar's INSTRUMENT chip (tracker mode; −1 = step mode: SCENE | PATTERN as before) — the
     // selected pool slot 0–63, its label ("" = empty), whether it is a plug-in. Filled by the app every frame.

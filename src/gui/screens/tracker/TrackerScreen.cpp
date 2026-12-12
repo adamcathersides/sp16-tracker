@@ -359,11 +359,12 @@ public:
         std::snprintf(pat, sizeof pat, "PAT %02d%s%s", v.songPattern, v.songPatternName[0] != 0 ? "  " : "", v.songPatternName.data());
         const float patX = kArea.x + kArea.w - 10 - rightW - 24;
         const bool coloured = v.songPatternColour >= 0;
-        dl.text(patX, yc, Align::Right, TextStyleId::Body, coloured ? theme::trackColour(v.songPatternColour + 1) : p.text2, pat);
+        // the text stays readable whatever the colour: the swatch shows it
+        dl.text(patX, yc, Align::Right, TextStyleId::Body, coloured ? p.text1 : p.text2, pat);
         if (coloured)
         {
             const float patW = ctx.measure ? ctx.measure(TextStyleId::Body, pat) : 9.0f * static_cast<float>(std::strlen(pat));
-            dl.fill({patX - patW - 16, yc - 7, 8, 14}, theme::trackColour(v.songPatternColour + 1), tk::radiusXs);
+            dl.fill({patX - patW - 16, yc - 7, 8, 14}, theme::patternColour(v.songPatternColour), tk::radiusXs);
         }
     }
 

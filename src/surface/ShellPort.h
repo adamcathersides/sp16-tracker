@@ -5,6 +5,7 @@
 
 #include "deck/hal/Controls.h"
 
+#include <array>
 #include <cstdint>
 
 namespace surface
@@ -62,6 +63,12 @@ public:
         std::uint64_t loaded = 0; // bit n = slot n holds an instrument
         std::uint64_t plugins = 0; // bit n = slot n is a PLUGIN instrument (blue)
         int queued = -1;           // fork, P3c: JAM's queued pattern (blinks), −1 = none
+        // fork: LIVE's pattern COLOURS (0xRRGGBB, −1 = none): a loaded slot lights dim in its colour, not amber.
+        std::array<std::int32_t, 64> colours = [] {
+            std::array<std::int32_t, 64> c {};
+            c.fill(-1);
+            return c;
+        }();
     };
     virtual ScreenSlots screenSlots() const { return {}; }
     // Fork, P2 POOL: the SCENE key opens / closes the POOL panel in tracker mode: −1 = not tracker mode (SCENE is

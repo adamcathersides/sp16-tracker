@@ -69,7 +69,9 @@ On LIVE the **STEP keys launch patterns**:
   of BAR 1 = PAT 00, numbered as on the ARRANGER and TRACKER). It starts where the pattern now playing ends, then
   loops. In ARRANGEMENT mode this switches to LIVE.
 - The playing pattern's STEP **again** goes back to the **ARRANGEMENT**, also at the end of the pass.
-- Lamps: the playing pattern **white**, the queued one **blinking**, patterns holding notes **amber (dim)**.
+- Lamps: the playing pattern **white**, the queued one **blinking**, patterns holding notes **dim in their
+  [colour](arranger.md#the-colour-picker)** (amber when they have none). The LEDs show a colour's hue at full
+  strength, so dark or pale colours light brighter than on the screen.
 - The footer says what is playing and what is next (`PAT 00 → 02 next`).
 
 ![LIVE with a pattern queued](img/live-queue.png)

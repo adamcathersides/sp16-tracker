@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-11, after 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix) and 0.1.7 (web display docs); before it 0.1.5 fixes (desktop app embeds its glyph atlases — v0.1.4's download drew no text; MIDI merge race), 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours, SELECT push = delete) and 0.1.3 (no repeated CI).
+Last updated: 2026-12-12, after 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -73,16 +73,16 @@ Last updated: 2026-12-11, after 0.1.6 (network / SSH / web display first step / 
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-RELEASED 0.1.6 (PR #6, 2026-12-11): network on the LINK port (app/NetworkHost: DHCP / STATIC / OFF, SSH server —
-DHCP + SSH verified on the unit), web display first step (app/web, web_port=<port>; docs/tracker/WEB-DISPLAY.md),
-tools/sp16-probe, the program renamed sp16-tracker, deck in this repo (deck/), the headphone-after-xrun fix in deck's
-CodecGroup. 0.1.7 = PR #7 (branch docs/web-display): WEB DISPLAY + FRAME RATE (5–30 fps) rows in UTILITY › SYSTEM ›
-NETWORK and the manual's web display section — OPEN, NOT MERGED (Developer shut down mid-check, 2026-12-11): when its
-branch CI is green, run the full ctest, then squash-merge it (Developer approved the merge; a merge = the 0.1.7 release). The SP-16 on the LAN: ssh root@<its DHCP address> with the manual's
-old-algorithm options and Developer's RSA key (ask Developer which); the stick has sp16-tracker.conf web_port=8080,
-log_file=1.
-Next (ask Developer): try the headphone fix on the unit (log over SSH: <data>/logs); measure the web display's CPU on
-the unit; web display step 2 (glyph atlas, input, a WEB DISPLAY row in NETWORK); STATIC / OFF on the unit.
+RELEASED 0.1.8 (2026-12-12; STATUS last entry): pattern COLOUR picker (ARRANGER's COLOUR button → PATTERN COLOUR:
+any colour + RECENT row), colours on LIVE's STEP lamps (idle patterns only), ARRANGER list shows "03" not "PAT 03",
+fix: TRACKER's SHIFT + VIEW toast named the next pattern. Old 0.1.4–0.1.7 pattern colours load as none (tag 4 retired).
+0.1.7 released before it (web display rows + docs).
+Ask Developer first: how the picker, RECENT row and coloured STEP lamps feel on the unit (do the LED colours match
+well enough? pale / dark picks are shown at full hue on the LEDs); the toast fix on the unit.
+Then (ask Developer): try the headphone fix on the unit (log over SSH: <data>/logs); measure the web display's CPU on
+the unit; web display step 2 (glyph atlas in the browser, input); STATIC / OFF network modes on the unit.
+The SP-16 on the LAN: ssh root@<its DHCP address> with the manual's old-algorithm options and Developer's RSA key (ask
+Developer which); the stick has sp16-tracker.conf web_port=8080, log_file=1 (web_port forces the web display on).
 Developer's tracker notes (2026-12-08 evening; STATUS "Developer's tracker notes", DESIGN-v2 §2c). Done in a8307e29: STOP and
 song OFF silence one-shot samples, MUTE key mutes tracks (tap / held + pads), SHIFT + SELECT push = OFF or clear,
 SHIFT + NOTE = insert / delete cell, track names in headers + header tap → CHANNEL menu (FX1 / FX2, rename), no BACK

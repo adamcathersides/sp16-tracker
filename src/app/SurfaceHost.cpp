@@ -66,8 +66,12 @@ public:
         if (shell_.current().id == "track.phrase")
             return {};
         const auto& s = shell_.state();
-        return {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins,
-                shell_.current().id == "track.jam" ? s.screenStepQueued : -1};
+        const bool live = shell_.current().id == "track.jam";
+        ScreenSlots slots {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins,
+                           live ? s.screenStepQueued : -1};
+        if (live)
+            slots.colours = s.screenStepColours;
+        return slots;
     }
     int poolKey() const override
     {

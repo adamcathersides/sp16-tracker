@@ -253,11 +253,11 @@ TEST_CASE("manual: ARRANGER", "[.manual]")
     a.playRow = 21;
     a.editedPattern = 1;
     const char* names[] = {"Intro", "Intro", "Verse", "Chorus", "Verse", "Break"};
-    const int colours[] = {9, 9, 3, 0, 3, 12};
+    const int colours[] = {0x3A7FD0, 0x3A7FD0, 0xE0A030, 0xD04050, 0xE0A030, 0x8A5CD0}; // 0xRRGGBB (the picker)
     for (int i = 0; i < 6; ++i)
     {
         std::snprintf(a.name[static_cast<std::size_t>(i)].data(), a.name[0].size(), "%s", names[i]);
-        a.colour[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(colours[i]);
+        a.colour[static_cast<std::size_t>(i)] = colours[i];
     }
     fx.views["arranger"] = &a;
     auto& v = song();
@@ -265,6 +265,14 @@ TEST_CASE("manual: ARRANGER", "[.manual]")
     context(fx, 0, "Kick 909");
     REQUIRE(fx.shell->open("track.arranger"));
     shot(fx, "arranger");
+    // The colour picker on PAT 02 (Chorus), with recent colours.
+    a.recent = {0xD04050, 0xE0A030, 0x3A7FD0, 0x8A5CD0, 0x30B080};
+    a.recentCount = 5;
+    fx.shell->state().colourPattern = 2;
+    fx.shell->state().colourStart = 0xD04050;
+    REQUIRE(fx.shell->open("track.patternColour"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob1, 3}, fx.now); // a new hue, WAS kept
+    shot(fx, "pattern-colour");
 }
 
 TEST_CASE("manual: INSTRUMENT MENU, CHANNEL menu, LOAD INSTRUMENT", "[.manual]")

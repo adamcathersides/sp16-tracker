@@ -59,6 +59,7 @@ nav_order: 13
 | SELECT turn / push | Position / edit its pattern |
 | Rail | NEW · CLONE · REPEAT · DELETE · NAME · MODE (ARRANGEMENT ↔ LIVE) |
 | Knobs | POSITION · PATTERN · ROWS (SHIFT: 1 row) · LPB · MOVE · COLOUR |
+| COLOUR button (tap) | The colour picker: field + BRIGHT bar (touch), knobs HUE · SAT · BRIGHT, RECENT (SELECT turn / tap), OK (SELECT push) · NONE · CANCEL |
 
 ## PHRASE
 
