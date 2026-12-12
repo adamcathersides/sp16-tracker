@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-12, 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) after 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-12, 0.2.2 in a PR (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,9 +76,20 @@ Last updated: 2026-12-12, 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) a
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-RELEASED 0.2.0 (2026-12-12). 0.2.1 in a PR (branch feat/cursor-fields): SHIFT + SELECT across fields, ROW DIRECTION.
-Next: USB keyboard on the unit (Developer asked; STATUS last entry: check the kernel's HID / evdev first — the probe
-report on the stick or SSH). Ask Developer how 0.2.x feels on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab,
+0.2.2 = PR from branch feat/unit-keyboard (STATUS last entry). FIRST: check its CI (gh run list --branch
+feat/unit-keyboard), and build linux-release locally (not done for e5b79f5c: the local full ctest was stopped at
+~870 / 1930 to hand off; CI runs the full suite). Merge the PR when both are green (Developer approved releasing
+0.2.2), watch the release run (v0.2.2).
+The 0.2.2 SP-16 build was copied to the unit's stick over SSH; ask Developer how the tracker keyboard feels on the
+unit (notes, cursor keys, Esc EDIT, Space PLAY / STOP, KEYBOARD MAP) and fix what they report.
+Unit access: ssh root@<the unit's DHCP address — ask Developer, or see the local memory> with
+-o KexAlgorithms=+diffie-hellman-group1-sha1 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=ssh-rsa
+(exactly ssh-rsa, not +ssh-rsa); Developer's RSA key has a passphrase: Developer loads it with ssh-add first. The app runs from /tmp/bootmenu/run (a copy), so the stick's
+/media/sda1/sp16-tracker can be replaced while it runs (cat > .new, mv, sync); a power cycle (POWER, back switch)
+restarts it. Log: /media/sda1/sp16-tracker-data/sp16-tracker/logs/freesp16.log.
+Open: deck/tests are not in the app build (add them?); keyboard velocity is fixed 100 (or ENTRY VEL); on other
+screens notes play with velocity 100 (no ENTRY VEL there).
+RELEASED 0.2.0 and 0.2.1 (2026-12-12). Ask Developer how 0.2.x feels on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab,
 web input (CPU, latency), ROW DIRECTION. Open: ENTRY VEL for LIVE's pads? Wxx vs the mixer's SEND knob (pattern wins)
 OK? A second FX column? More commands (FX knobs, XY)?
 RELEASED 0.1.8 (2026-12-12, after a release-build fix PR #9): pattern COLOUR picker (ARRANGER's COLOUR button → PATTERN COLOUR:
