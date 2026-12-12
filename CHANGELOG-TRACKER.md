@@ -5,6 +5,13 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.1]
+
+### Changed
+- TRACKER: **SHIFT + SELECT turn** moves the cursor field by field across the tracks — NOTE → VEL → VOL → FX, then
+  the next track's NOTE (left: back) — so VOL and the FX column are one turn away. Knob 2 still jumps whole tracks;
+  SHIFT + SELECT push still steps the fields of the track.
+
 ## [0.2.0]
 
 ### Added

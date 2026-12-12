@@ -35,7 +35,7 @@ up the 16 pads. The pads always play the selected slot on the track under the cu
 ## 4. Turn EDIT on and write a kick pattern
 
 1. Press **STEP 1** to select the kick again.
-2. Make sure the cursor is on track 01: turn knob 2 (**TRK·INS**) or **SHIFT + SELECT turn**.
+2. Make sure the cursor is on track 01: turn knob 2 (**TRK·INS**).
 3. Press **REC**. The pattern gets a red border and `EDIT ON` appears: you are now writing.
 4. Set the **EDIT STEP** to 4: hold **SHIFT** and turn knob 5 (**OCT·STEP**) until it reads `4·4`.
 5. Hit **pad 1** four times. Each hit writes `C-4 01` on the cursor row and jumps 4 rows down: a four-on-the-floor kick

@@ -143,7 +143,9 @@ TEST_CASE("snapshot.tracker: an empty view draws an empty 16-row pattern", "[sna
     CHECK(std::count(t.begin(), t.end(), std::string("16")) == 1); // … and ends at row 15 (the one "16": track 16's header)
 }
 
-TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SELECT the track", "[snapshot][tracker]")
+TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SELECT field by field across the tracks "
+          "(0.2.1, Developer 2026-12-12)",
+          "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     fx.views["tracker"] = &demoView();
@@ -164,12 +166,25 @@ TEST_CASE("snapshot.tracker: knob 1 moves the rows, knob 2 the track, SHIFT + SE
     send(hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 2); // TRACK 03
     t = texts1();
     CHECK(has(t, "03"));
-    send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
-    send(hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 6); // track 09
-    send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
-    t = texts1();
-    CHECK(has(t, "09"));
-    CHECK(has(t, "09"));
+    auto shiftTurn = [&](int detents) {
+        send(hal::ControlEvent::Kind::Press, sp16::Control::Shift);
+        send(hal::ControlEvent::Kind::Turn, sp16::Control::Selector, detents);
+        send(hal::ControlEvent::Kind::Release, sp16::Control::Shift);
+        return texts1();
+    };
+    // Track 03's NOTE + 6 fields: VEL, VOL, FX, then track 04's NOTE, VEL, VOL.
+    t = shiftTurn(6);
+    CHECK(fx.shell->state().selectedTrack == 4);
+    CHECK(has(t, "VOL"));
+    t = shiftTurn(-3); // back over track 04's VEL, NOTE to track 03's FX
+    CHECK(fx.shell->state().selectedTrack == 3);
+    CHECK(has(t, "FX CMD"));
+    t = shiftTurn(-100); // stops at track 01's NOTE
+    CHECK(fx.shell->state().selectedTrack == 1);
+    CHECK(has(t, "NOTE"));
+    t = shiftTurn(1000); // and at track 16's FX
+    CHECK(fx.shell->state().selectedTrack == 16);
+    CHECK(has(t, "FX VALUE"));
 }
 
 TEST_CASE("snapshot.tracker: a pad writes the note and sounds it until released", "[snapshot][tracker]")

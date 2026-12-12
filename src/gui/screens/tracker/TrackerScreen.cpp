@@ -17,14 +17,14 @@
 //   SHIFT + BAR 3 = cut, SHIFT + BAR 4 = paste at the cursor. SHIFT + STEP 15 = insert a row on the cursor's track
 //   (the rows below move down), SHIFT + STEP 16 = delete it (the rows below move up), in EDIT. A computer keyboard's Ctrl+C / Ctrl+V / Delete copy,
 //   paste and clear (the block, else the cell).
-// Panel: SELECT turn = row, SHIFT + SELECT turn = track, SELECT push = OFF / clear the cell (below), SHIFT + SELECT
+// Panel: SELECT turn = row, SHIFT + SELECT turn = the field across all tracks (NOTE VEL VOL FX, then the next track; 0.2.1), SELECT push = OFF / clear the cell (below), SHIFT + SELECT
 // push = NOTE ↔ VEL column (swapped, Developer 2026-12-11);
 // SAMPLE SLOTS (Developer, 2026-12-07): STEP 1–16 = instrument slot 1–16 of the page (the current instrument: the pads play
 // it, new notes get it), BAR 1–4 = the page (slots 01–10, 11–20, 21–30, 31–3F hex; setting tracker.slotPage). Lamps:
 // the selected slot white, slots holding a sample amber, the page's BAR key lit. The selected slot's STEP again opens
 // it: empty → LOAD INSTRUMENT (BROWSE into the slot; also the desktop BROWSE key), else its INSTRUMENT page. The footer
 // names the current instrument. The cursor's track: the TRK knob or
-// SHIFT + SELECT turn. Pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
+// SHIFT + SELECT turn (field by field). Pads = notes (pad 1 = C of OCTAVE, the pad's velocity),
 // written at the cursor, which then moves EDIT STEP rows; the note sounds while the pad is held (trk.audition).
 // VIEW, OCTAVE and EDIT STEP are settings (tracker.view / .octave / .editStep): kept across screens and restarts.
 // INS (B2): the step's instrument (01–64; .. = the track's last instrument, classic tracker). SHIFT + TRK·INS knob picks the instrument new
@@ -483,8 +483,8 @@ public:
         const bool shift = host_->state().shift;
         if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
-            if (shift)
-                selectTrack(std::clamp(track_ + e.value, 0, core::kTracks - 1));
+            if (shift) // 0.2.1 (Developer 2026-12-12): across every field, NOTE → VEL → VOL → FX → the next track's NOTE
+                moveField(e.value);
             else
                 moveRow(e.value);
             return true;
@@ -907,6 +907,14 @@ private:
         }
         default: return false;
         }
+    }
+    // The cursor across the fields of all tracks (SHIFT + SELECT turn): stops at track 01's NOTE and track 16's FX.
+    void moveField(int by)
+    {
+        const int at = std::clamp(track_ * kCols + col_ + by, 0, core::kTracks * kCols - 1);
+        if (at / kCols != track_)
+            selectTrack(at / kCols);
+        col_ = at % kCols;
     }
     void moveRow(int by)
     {

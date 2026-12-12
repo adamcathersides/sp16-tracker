@@ -31,7 +31,7 @@ nav_order: 13
 | Knob 4 VEL / VOL / FX VALUE | Velocity / VOL / the command's value (by field) | `Sxx` slice (VEL field) |
 | Knob 5 OCT·STEP | Octave | Edit step |
 | Knob 6 VIEW·PAT | View density | Pattern |
-| SELECT turn | Row | Track |
+| SELECT turn | Row | Field (NOTE VEL VOL FX, across tracks) |
 | SELECT push | OFF (empty cell) / clear (the VOL / FX field: that field) | Next field: NOTE → VEL → VOL → FX |
 | REC | EDIT | FOLLOW |
 | Pads | Play; in EDIT write | |
