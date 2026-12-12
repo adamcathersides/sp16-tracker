@@ -289,3 +289,153 @@ TEST_CASE("tracker player: VOL and Wxx hold per track until changed, with or wit
     CHECK(tp2.level(2) == -1);
     CHECK(tp2.send(3) == -1);
 }
+
+namespace
+{
+// Four positions of one quarter each (4 rows at LPB 4), position n plays pattern n: a note on track n at its row 0.
+model::TrackerSong fourPositions()
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(4);
+    for (int p = 0; p < 4; ++p)
+    {
+        song.patterns[static_cast<std::size_t>(p)].rows = 4;
+        song.patterns[static_cast<std::size_t>(p)].cells = {cell(p, 0, 60)};
+    }
+    song.order = {0, 1, 2, 3};
+    return song;
+}
+std::vector<int> tracksOf(const Sink& s)
+{
+    std::vector<int> t;
+    for (const auto& e : s.events)
+        t.push_back(e.track);
+    return t;
+}
+} // namespace
+
+TEST_CASE("tracker player: an ARRANGER LOOP range repeats once reached; from past it the song wraps first", "[engine][trkplay]")
+{
+    auto song = fourPositions();
+    song.loopStart = 1;
+    song.loopEnd = 2;
+    const auto img = engine::seq::buildSong(song);
+    CHECK(img->loopStart == 4);
+    CHECK(img->loopEnd == 12);
+    engine::seq::TrackerPlayer tp;
+    tp.install(img.get());
+    tp.start(0.0);
+    auto s = run(tp, 5.0);
+    CHECK(tracksOf(s) == std::vector<int> {0, 1, 2, 1, 2}); // position 0, then 1–2 over and over
+    CHECK(tp.rowAt(2.75) == 11);
+    CHECK(tp.rowAt(3.0) == 4);
+    CHECK(tp.rowAt(4.5) == 10);
+
+    // Stopped, locate() cues the next start: position 3 lies past the loop: 3, the song wraps, 0, then the loop.
+    engine::seq::TrackerPlayer tp2;
+    tp2.install(img.get());
+    tp2.locate(12);
+    CHECK(tp2.cued() == 12);
+    tp2.start(0.0);
+    CHECK(tp2.cued() == 12); // the start point stays (Developer 2026-12-12)
+    CHECK(tp2.rowAt(0.0) == 12);
+    s = run(tp2, 6.0);
+    CHECK(tracksOf(s) == std::vector<int> {3, 0, 1, 2, 1, 2});
+    tp2.stop();
+    tp2.locate(4); // playing now? no: stopped — a new start point
+    tp2.start(10.0);
+    CHECK(tp2.rowAt(10.0) == 4);
+    tp2.locate(0); // a jump while playing keeps the start point
+    tp2.stop();
+    tp2.start(20.0);
+    CHECK(tp2.rowAt(20.0) == 4);
+    tp2.stop();
+    tp2.locate(0); // stopped, position 00: back to the top
+    tp2.start(30.0);
+    CHECK(tp2.rowAt(30.0) == 0);
+
+    // A loop of one position; a bad range (past the order list) plays the whole song.
+    song.loopStart = song.loopEnd = 3;
+    const auto one = engine::seq::buildSong(song);
+    CHECK(one->loopStart == 12);
+    CHECK(one->loopEnd == 16);
+    song.loopEnd = 7;
+    CHECK(engine::seq::buildSong(song)->loopEnd == 0);
+}
+
+TEST_CASE("tracker player: locate() while playing jumps at the next row tick; the playhead follows", "[engine][trkplay]")
+{
+    const auto img = engine::seq::buildSong(fourPositions());
+    engine::seq::TrackerPlayer tp;
+    tp.install(img.get());
+    tp.start(0.0);
+    Sink s;
+    const double q = 0.1; // blocks of 0.1 quarter: row ticks every 0.25
+    tp.collect(0.0, 0.6, q / 64.0, s); // position 0, rows 0–2
+    tp.locate(12);                      // position 3's row 0
+    CHECK(tp.cued() == -1);             // playing: not a cue
+    tp.collect(0.6, 0.7, q / 64.0, s);  // before the tick (0.75): still position 0
+    CHECK(tp.rowAt(0.6) == 2);
+    tp.collect(0.7, 0.8, q / 64.0, s);  // the tick: position 3 from 0.75
+    REQUIRE(s.events.size() == 2);
+    CHECK(s.events[1].track == 3);
+    CHECK(s.events[1].frame == static_cast<std::uint8_t>(std::lround((0.75 - 0.7) / (q / 64.0))));
+    CHECK(tp.rowAt(0.75) == 12);
+    CHECK(tp.rowAt(1.0) == 13);
+    for (double p0 = 0.8; p0 < 1.95 - 1e-9; p0 += q) // the song's end at 1.75: row 0 again
+        tp.collect(p0, p0 + q, q / 64.0, s);
+    CHECK(tracksOf(s) == std::vector<int> {0, 3, 0});
+    CHECK(tp.rowAt(1.75) == 0);
+    // Past the song's end: row 0.
+    tp.locate(99);
+    tp.collect(1.95, 2.05, q / 64.0, s);
+    CHECK(tp.rowAt(2.0) == 0);
+}
+
+TEST_CASE("tracker player: a new image while playing goes on from the row playing (loop turned off mid-loop)", "[engine][trkplay]")
+{
+    auto song = fourPositions();
+    song.loopStart = 1;
+    song.loopEnd = 2;
+    const auto looped = engine::seq::buildSong(song);
+    song.loopStart = song.loopEnd = -1;
+    const auto plain = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.install(looped.get());
+    tp.start(0.0);
+    const auto s = run(tp, 3.125); // 0, 1, 2, 1 (the loop's second pass: row 4 at 3.0)
+    CHECK(tracksOf(s) == std::vector<int> {0, 1, 2, 1});
+    CHECK(tp.rowAt(3.0) == 4);
+    tp.install(plain.get());
+    CHECK(tp.rowAt(3.0) == 4); // the anchor: the row playing
+    CHECK(tp.rowAt(3.25) == 5);
+    Sink rest;
+    const double q = 1.0 / 16.0;
+    for (double p0 = 3.125; p0 < 6.25 - 1e-9; p0 += q)
+        tp.collect(p0, p0 + q, q / 64.0, rest);
+    CHECK(tracksOf(rest) == std::vector<int> {2, 3, 0}); // positions 2, 3, then the song wraps
+    CHECK(tp.rowAt(5.0) == 12);
+}
+
+TEST_CASE("tracker player: a queued image starts at the end of the loop range's pass (P3c with a LOOP)", "[engine][trkplay]")
+{
+    auto song = fourPositions();
+    song.loopStart = song.loopEnd = 0;
+    const auto a = engine::seq::buildSong(song); // position 0 loops: 1 quarter
+    song.loopStart = song.loopEnd = -1;
+    song.order = {3};
+    const auto b = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.install(a.get());
+    tp.start(0.0);
+    Sink s;
+    const double q = 0.1;
+    tp.collect(0.0, 0.3, q / 64.0, s);
+    tp.queue(b.get());
+    for (double p0 = 0.3; p0 < 1.15; p0 += q)
+        tp.collect(p0, p0 + q, q / 64.0, s);
+    CHECK(tp.image() == b.get()); // swapped at 1.0, not at the song's end (4.0)
+    CHECK(tracksOf(s) == std::vector<int> {0, 3});
+    CHECK(tp.rowAt(1.0) == 0);
+}

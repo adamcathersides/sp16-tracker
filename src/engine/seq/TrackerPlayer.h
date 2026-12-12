@@ -7,6 +7,11 @@
 //              an instrument with a phrase (PhraseImage) starts the phrase on that track instead
 //   OFF / CUT  AllOff / Choke on the track (and its phrase stops)
 // At the end of the order list the song loops. Real-time: no allocation, lock sets owned by the image.
+// Fork, ARRANGER LOOP / JUMP (0.3.0): an image may name a loop range of song rows (SongImage::loopStart / loopEnd):
+// once the play position reaches the range's end it goes back to its start (playing from outside the range, it plays
+// on, wrapping at the song's end, until it enters it). locate() moves the play position to a song row at the next
+// row tick (playing) or makes it the next start's row (stopped). The player keeps an anchor (the song row playing at
+// startPpq_); rowAt() / collect() walk the rows from it, so the playhead and the events agree.
 #pragma once
 
 #include "core/Limits.h"
@@ -63,6 +68,8 @@ struct SongImage
     std::vector<std::array<float, model::kLockSlotCount>> lockValues; // lockSets[i].values → lockValues[i]
     std::vector<std::int32_t> orderStart; // song row where each order entry starts (for the screen's position)
     std::int16_t livePattern = -1; // fork, P3c: the pattern this image loops (JAM's queue), −1 = the song (order list)
+    // Fork, ARRANGER LOOP: song rows [loopStart, loopEnd) repeat once reached; loopEnd ≤ loopStart = no loop.
+    std::int32_t loopStart = 0, loopEnd = 0;
 
     // Message thread: one lock set per event with an instrument (pointers fixed once the vectors are final).
     void finish()
@@ -109,8 +116,20 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument,
 class TrackerPlayer
 {
 public:
-    // The song to play (null = nothing); a new image keeps the position (row) of the old one.
-    void install(const SongImage* image) noexcept { image_ = image; }
+    // The song to play (null = nothing); a new image keeps the position (row) of the old one. Fork (ARRANGER LOOP):
+    // while playing, the row playing now becomes the anchor, so a changed loop range or LPB goes on from there.
+    void install(const SongImage* image) noexcept
+    {
+        if (running_ && image != nullptr && image != image_ && valid(image_))
+        {
+            const double rowQ = 1.0 / static_cast<double>(image_->lpb);
+            const auto k = std::max<std::int64_t>(0, static_cast<std::int64_t>(std::floor((lastP_ - startPpq_) / rowQ + 1e-9)));
+            const std::int32_t row = rowOf(*image_, k);
+            startPpq_ += static_cast<double>(k) * rowQ;
+            startRow_ = row < image->totalRows ? row : 0;
+        }
+        image_ = image;
+    }
     const SongImage* image() const noexcept { return image_; }
     // Fork, P3c (JAM): `next` starts where the current image's pass ends (row 0 there); swaps() counts the starts so
     // the owner can retire the old image. Null = nothing queued.
@@ -125,18 +144,35 @@ public:
         ++swaps_;
     }
     std::uint32_t swaps() const noexcept { return swaps_; }
-    // Where song row 0 is (PPQ): the transport's start.
+    // Where song row 0 is (PPQ): the transport's start (fork: the row locate() set while stopped, else row 0; it stays
+    // the start point until the next locate() while stopped — Developer 2026-12-12).
     void start(double startPpq) noexcept
     {
         startPpq_ = startPpq;
+        startRow_ = cue_ >= 0 && image_ != nullptr && cue_ < image_->totalRows ? cue_ : 0;
+        jump_ = -1;
+        running_ = true;
+        lastP_ = startPpq;
         phrases_.stopAll();
         resetControls();
     }
     void stop() noexcept
     {
+        running_ = false;
+        jump_ = -1;
         phrases_.stopAll();
         resetControls();
     }
+    // Fork, ARRANGER JUMP: playing, song row `row` starts at the next row tick (the start point stays); stopped, every
+    // start plays from it until the next locate() while stopped (row 0 = the top again). Past the song's end = row 0.
+    void locate(std::int32_t row) noexcept
+    {
+        if (running_)
+            jump_ = std::max(0, row);
+        else
+            cue_ = std::max(0, row);
+    }
+    std::int32_t cued() const noexcept { return cue_; } // the start point's row, −1 = none (row 0)
     // The song's held controls per track (VOL, Wxx): −1 = none (unity level; the mixer's send amount).
     int level(int track) const noexcept { return level_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
     int send(int track) const noexcept { return send_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
@@ -150,38 +186,58 @@ public:
     {
         if (image_ == nullptr || image_->totalRows <= 0)
             return -1;
-        const auto r = static_cast<std::int64_t>(std::floor((ppq - startPpq_) * image_->lpb + 1e-9));
-        const auto n = static_cast<std::int64_t>(image_->totalRows);
-        return static_cast<std::int32_t>(((r % n) + n) % n);
+        const auto r = static_cast<std::int64_t>(std::floor((ppq - startPpq_) * std::max(1, image_->lpb) + 1e-9));
+        return rowOf(*image_, std::max<std::int64_t>(0, r));
     }
 
     template <class Sink>
     void collect(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
     {
+        lastP_ = p1;
+        double from = p0; // fork, ARRANGER JUMP: [p0, from) already collected
+        if (jump_ >= 0) // at the next row tick (inside this block: split there)
+        {
+            if (! valid(image_))
+                jump_ = -1;
+            else
+            {
+                const double rowQ = 1.0 / static_cast<double>(image_->lpb);
+                const double tick = startPpq_ + std::max(0.0, std::ceil((p0 - startPpq_) / rowQ - 1e-9)) * rowQ;
+                if (tick < p1)
+                {
+                    collectRange(p0, tick, p0, ppqPerFrame, sink);
+                    startPpq_ = tick;
+                    startRow_ = jump_ < image_->totalRows ? jump_ : 0;
+                    jump_ = -1;
+                    from = tick;
+                }
+            }
+        }
         // Fork, P3c: a queued image takes over where the current pass ends (inside this block: split there).
         if (next_ != nullptr)
         {
             const SongImage* img = image_;
-            if (img == nullptr || img->totalRows <= 0 || img->lpb <= 0)
+            if (! valid(img))
             {
-                image_ = next_, next_ = nullptr, startPpq_ = p0, ++swaps_;
+                image_ = next_, next_ = nullptr, startPpq_ = from, startRow_ = 0, ++swaps_;
             }
             else
             {
-                const double loopQ = static_cast<double>(img->totalRows) / static_cast<double>(img->lpb);
-                const double passes = std::ceil((p0 - startPpq_) / loopQ - 1e-9);
-                const double boundary = startPpq_ + std::max(0.0, passes) * loopQ;
+                const double rowQ = 1.0 / static_cast<double>(img->lpb);
+                // (right after a jump the pass has begun: not "just started", so not now)
+                const double k = (from - startPpq_) / rowQ + (from > p0 ? 1e-6 : 0.0);
+                const double boundary = startPpq_ + nextWrap(*img, k) * rowQ;
                 if (boundary < p1)
                 {
-                    collectRange(p0, boundary, p0, ppqPerFrame, sink);
-                    image_ = next_, next_ = nullptr, startPpq_ = boundary, ++swaps_;
+                    collectRange(from, boundary, p0, ppqPerFrame, sink);
+                    image_ = next_, next_ = nullptr, startPpq_ = boundary, startRow_ = 0, ++swaps_;
                     collectRange(boundary, p1, p0, ppqPerFrame, sink);
                     phrases_.process(p0, p1, ppqPerFrame, sink);
                     return;
                 }
             }
         }
-        collectRange(p0, p1, p0, ppqPerFrame, sink);
+        collectRange(from, p1, p0, ppqPerFrame, sink);
         phrases_.process(p0, p1, ppqPerFrame, sink);
     }
 
@@ -191,31 +247,93 @@ private:
     void collectRange(double p0, double p1, double b0, double ppqPerFrame, Sink& sink) noexcept
     {
         const SongImage* img = image_;
-        if (img != nullptr && img->totalRows > 0 && img->lpb > 0 && p1 > p0)
+        if (! valid(img) || p1 <= p0)
+            return;
+        // Fork, ARRANGER LOOP: the rows from the anchor are runs of consecutive song rows (Path); the block touches
+        // rows k in [kLo, kHi] counted from the anchor (a delay moves a row by < 1 row either way).
+        const double rowQ = 1.0 / static_cast<double>(img->lpb);
+        const double kLo = (p0 - startPpq_) / rowQ - 1.0, kHi = (p1 - startPpq_) / rowQ + 1.0;
+        const Path path = pathOf(*img);
+        collectRun(*img, 0, path.anchor, path.first, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
+        if (path.middle > 0)
+            collectRun(*img, path.first, 0, path.middle, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
+        const std::int64_t rep = path.first + path.middle;
+        const auto per = static_cast<double>(path.period);
+        const auto j0 = std::max<std::int64_t>(0, static_cast<std::int64_t>(std::floor((kLo - static_cast<double>(rep)) / per)));
+        const auto j1 = static_cast<std::int64_t>(std::floor((kHi - static_cast<double>(rep)) / per));
+        for (auto j = j0; j <= j1; ++j)
+            collectRun(*img, rep + j * path.period, path.repeat, path.period, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
+    }
+
+    // Fork, ARRANGER LOOP: from the anchor (song row `anchor`) the song plays `first` rows on from it, then `middle`
+    // rows from row 0 (when the anchor lies past the loop range, the song wraps before it reaches the range), then
+    // `period` rows from row `repeat`, over and over (the loop range, or the whole song).
+    struct Path
+    {
+        std::int32_t anchor = 0;
+        std::int64_t first = 0, middle = 0;
+        std::int32_t repeat = 0;
+        std::int64_t period = 1;
+    };
+    static bool valid(const SongImage* img) noexcept { return img != nullptr && img->totalRows > 0 && img->lpb > 0; }
+    Path pathOf(const SongImage& img) const noexcept
+    {
+        const std::int32_t n = img.totalRows;
+        const std::int32_t s = std::clamp(startRow_, 0, n - 1);
+        const std::int32_t ls = img.loopStart, le = img.loopEnd;
+        if (ls >= 0 && le > ls && le <= n)
+            return s < le ? Path {s, le - s, 0, ls, le - ls} : Path {s, n - s, le, ls, le - ls};
+        return {s, n - s, 0, 0, n};
+    }
+    // The song row k rows after the anchor (k ≥ 0).
+    std::int32_t rowOf(const SongImage& img, std::int64_t k) const noexcept
+    {
+        const Path p = pathOf(img);
+        if (k < p.first)
+            return static_cast<std::int32_t>(p.anchor + k);
+        if (k < p.first + p.middle)
+            return static_cast<std::int32_t>(k - p.first);
+        return static_cast<std::int32_t>(p.repeat + (k - p.first - p.middle) % p.period);
+    }
+    // P3c: where the playing pass ends, in rows after the anchor (≥ k): the end of a run (the song's end or the loop
+    // range's); right at the anchor (just started) = now.
+    double nextWrap(const SongImage& img, double k) const noexcept
+    {
+        const Path p = pathOf(img);
+        if (k <= 1e-9)
+            return 0.0;
+        if (k <= static_cast<double>(p.first) + 1e-9)
+            return static_cast<double>(p.first);
+        const auto rep = static_cast<double>(p.first + p.middle);
+        if (p.middle > 0 && k <= rep + 1e-9)
+            return rep;
+        const auto per = static_cast<double>(p.period);
+        return rep + std::ceil((k - rep) / per - 1e-9) * per;
+    }
+    // One run: song rows [r0, r0 + len) from k = kA rows after the anchor; its events that land in [p0, p1).
+    template <class Sink>
+    void collectRun(const SongImage& img, std::int64_t kA, std::int32_t r0, std::int64_t len, double kLo, double kHi,
+                    double p0, double p1, double b0, double ppqPerFrame, Sink& sink) noexcept
+    {
+        const auto ka = static_cast<double>(kA);
+        if (ka + static_cast<double>(len) < kLo || ka > kHi)
+            return;
+        const double rowQ = 1.0 / static_cast<double>(img.lpb);
+        const double base = startPpq_ + ka * rowQ;
+        const double lo = std::max(static_cast<double>(r0), static_cast<double>(r0) + kLo - ka);
+        const double hi = static_cast<double>(r0) + kHi - ka;
+        const std::int64_t end = r0 + len;
+        const auto first = std::lower_bound(img.events.begin(), img.events.end(), lo,
+                                            [](const SongEvent& e, double r) { return e.row < r; });
+        for (auto it = first; it != img.events.end(); ++it)
         {
-            const double rowQ = 1.0 / static_cast<double>(img->lpb);
-            const double loopQ = static_cast<double>(img->totalRows) * rowQ;
-            // The song pass(es) the block touches: events at startPpq + pass × loopQ + (row + delay/24) × rowQ.
-            const auto firstPass = static_cast<std::int64_t>(std::floor((p0 - startPpq_ - rowQ) / loopQ));
-            const auto lastPass = static_cast<std::int64_t>(std::floor((p1 - startPpq_ + rowQ) / loopQ));
-            for (auto pass = firstPass < 0 ? 0 : firstPass; pass <= lastPass; ++pass)
-            {
-                const double base = startPpq_ + static_cast<double>(pass) * loopQ;
-                // Rows that can land in [p0, p1) (a delay moves a row by < 1 row either way).
-                const double lo = (p0 - base) / rowQ - 1.0, hi = (p1 - base) / rowQ + 1.0;
-                const auto first = std::lower_bound(img->events.begin(), img->events.end(), lo,
-                                                    [](const SongEvent& e, double r) { return e.row < r; });
-                for (auto it = first; it != img->events.end(); ++it)
-                {
-                    const auto& e = *it;
-                    if (e.row > hi)
-                        break;
-                    const double at = base + (static_cast<double>(e.row) + e.delay / 24.0) * rowQ;
-                    if (at < p0 || at >= p1)
-                        continue;
-                    emit(*img, e, at, frameAt(at, b0, ppqPerFrame), sink);
-                }
-            }
+            const auto& e = *it;
+            if (e.row >= end || e.row > hi)
+                break;
+            const double at = base + (static_cast<double>(e.row - r0) + e.delay / 24.0) * rowQ;
+            if (at < p0 || at >= p1)
+                continue;
+            emit(img, e, at, frameAt(at, b0, ppqPerFrame), sink);
         }
     }
 
@@ -277,6 +395,11 @@ private:
     std::array<std::int16_t, core::kTracks> send_ = level_;
     std::uint32_t swaps_ = 0;
     double startPpq_ = 0.0;
+    // Fork, ARRANGER LOOP / JUMP: the song row playing at startPpq_ (the anchor), a pending jump / next start row
+    // (−1 = none), playing (start … stop), the end of the last block collected.
+    std::int32_t startRow_ = 0, jump_ = -1, cue_ = -1;
+    bool running_ = false;
+    double lastP_ = 0.0;
     const PhraseImage* const* phraseTable_ = nullptr;
     int phraseSize_ = 0;
     const PhraseImage* const* phraseAll_ = nullptr;

@@ -143,6 +143,72 @@ SongPlace placeOf(const model::TrackerSong& s, int row, int live, int fallback) 
     return {};
 }
 
+int orderRow(const model::TrackerSong& s, int pos) noexcept
+{
+    int row = 0;
+    for (int i = 0; i < std::min(pos, static_cast<int>(s.order.size())); ++i)
+        row += patternRows(s, s.order[static_cast<std::size_t>(i)]);
+    return row;
+}
+
+bool hasLoop(const model::TrackerSong& s) noexcept
+{
+    return s.loopStart >= 0 && s.loopStart <= s.loopEnd && s.loopEnd < static_cast<int>(s.order.size());
+}
+
+bool loopAt(model::TrackerSong& s, int pos, bool extend, int fallback)
+{
+    if (s.order.empty()) // the looped pattern becomes the first position
+        s.order.push_back(std::clamp(fallback, 0, T::kMaxPatterns - 1));
+    if (pos < 0 || pos >= static_cast<int>(s.order.size()))
+        return false;
+    const bool has = hasLoop(s);
+    if (has && extend)
+    {
+        if (pos < s.loopStart)
+            s.loopStart = pos;
+        else
+            s.loopEnd = pos;
+    }
+    else if (has && pos >= s.loopStart && pos <= s.loopEnd)
+        s.loopStart = s.loopEnd = -1;
+    else
+        s.loopStart = s.loopEnd = pos;
+    return true;
+}
+
+bool loopAt(edit::CommandBus& bus, int pos, bool extend, int fallback)
+{
+    auto next = bus.project().song;
+    if (! loopAt(next, pos, extend, fallback) || next == bus.project().song)
+        return false;
+    return commit(bus, std::move(next), "LOOP");
+}
+
+namespace
+{
+// ARRANGER LOOP: a position inserted at `at` (+1) or removed from it (−1) keeps the loop on the same positions (an
+// insert inside the loop grows it; a removed position shrinks it; the loop's last position removed: no loop).
+void shiftLoop(model::TrackerSong& s, int at, int delta)
+{
+    if (s.loopStart < 0)
+        return;
+    if (delta > 0)
+    {
+        s.loopStart += s.loopStart >= at ? 1 : 0;
+        s.loopEnd += s.loopEnd >= at ? 1 : 0;
+        return;
+    }
+    if (s.loopStart == at && s.loopEnd == at)
+    {
+        s.loopStart = s.loopEnd = -1;
+        return;
+    }
+    s.loopStart -= s.loopStart > at ? 1 : 0;
+    s.loopEnd -= s.loopEnd >= at ? 1 : 0;
+}
+} // namespace
+
 int editOrder(model::TrackerSong& s, OrderOp op, int pos, int fallback)
 {
     if (s.order.empty()) // the looped pattern becomes the first position
@@ -168,17 +234,20 @@ int editOrder(model::TrackerSong& s, OrderOp op, int pos, int fallback)
         else
             dst = model::TrkPattern {.rows = s.patterns[static_cast<std::size_t>(src)].rows}; // the same length
         s.order.insert(at(pos + 1), fresh);
+        shiftLoop(s, pos + 1, 1);
         return pos + 1;
     }
     case OrderOp::Repeat:
         if (n >= T::kMaxOrder)
             return -1;
         s.order.insert(at(pos + 1), s.order[static_cast<std::size_t>(pos)]);
+        shiftLoop(s, pos + 1, 1);
         return pos + 1;
     case OrderOp::Delete:
         if (n <= 1)
             return -1;
         s.order.erase(at(pos));
+        shiftLoop(s, pos, -1);
         return std::min(pos, n - 2);
     case OrderOp::MoveUp:
         if (pos == 0)

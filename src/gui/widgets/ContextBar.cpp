@@ -168,9 +168,12 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
         splitItem(dl, p, ctx.measure, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
                   m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
     const float readoutW = L::slotD.x + L::slotD.w - L::readoutX;
+    // Fork, ARRANGER LOOP: "LOOP 02–05" (mod colour) takes the caption's place while a loop is set.
+    const bool tagged = ! m.positionTag.empty();
+    const std::string_view caption = tagged ? m.positionTag : m.positionCaption;
     dl.text(L::readoutX, L::captionY, Align::Left,
-            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, m.positionCaption, readoutW), p.text2,
-            m.positionCaption);
+            fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, caption, readoutW), tagged ? p.mod : p.text2,
+            caption);
     dl.text(L::readoutX, L::valueY, Align::Left,
             fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, m.position, readoutW),
             m.playing ? p.play : p.text1, m.position);

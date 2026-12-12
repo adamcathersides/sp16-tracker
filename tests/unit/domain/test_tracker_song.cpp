@@ -195,6 +195,63 @@ TEST_CASE("trk song: placeOf — the order position, pattern and row at a song r
     s.order.clear();
     CHECK(same(domain::trk::placeOf(s, 70, -1, 2), P {0, 2, 6})); // no order: the edited pattern loops
     CHECK(domain::trk::patternRows(s, 9) == 64);
+    s.order = {1, 0, 1};
+    CHECK(domain::trk::orderRow(s, 0) == 0);
+    CHECK(domain::trk::orderRow(s, 2) == 80);
+}
+
+TEST_CASE("trk song: ARRANGER LOOP — one position, SHIFT extends to a range, LOOP inside turns it off; order edits "
+          "keep it on its positions; one undo step",
+          "[domain][trk][arranger]")
+{
+    using domain::trk::OrderOp;
+    edit::CommandBus bus;
+    auto song = [&]() -> const model::TrackerSong& { return bus.project().song; };
+    CHECK_FALSE(domain::trk::hasLoop(song()));
+    // An empty order list: LOOP starts the song from the looped pattern (position 0).
+    REQUIRE(domain::trk::loopAt(bus, 0, false, 2));
+    CHECK(song().order == std::vector<int> {2});
+    CHECK(song().loopStart == 0);
+    CHECK(song().loopEnd == 0);
+    for (int i = 0; i < 4; ++i)
+        REQUIRE(domain::trk::editOrder(bus, OrderOp::Repeat, 0, 2) >= 0); // 5 positions; the loop stays on 0
+    CHECK(song().order.size() == 5);
+    CHECK(song().loopStart == 0);
+    CHECK(song().loopEnd == 0);
+    // LOOP on another position: that one alone. SHIFT + LOOP: from the start to it, or from it to the end.
+    REQUIRE(domain::trk::loopAt(bus, 2, false, 2));
+    CHECK((song().loopStart == 2 && song().loopEnd == 2));
+    REQUIRE(domain::trk::loopAt(bus, 4, true, 2));
+    CHECK((song().loopStart == 2 && song().loopEnd == 4));
+    REQUIRE(domain::trk::loopAt(bus, 1, true, 2));
+    CHECK((song().loopStart == 1 && song().loopEnd == 4));
+    REQUIRE(domain::trk::loopAt(bus, 3, true, 2)); // inside: the end comes back to it
+    CHECK((song().loopStart == 1 && song().loopEnd == 3));
+    CHECK(domain::trk::hasLoop(song()));
+    // Order edits: an insert inside grows it, before it moves it, a delete shrinks it.
+    REQUIRE(domain::trk::editOrder(bus, OrderOp::Repeat, 2, 2) == 3); // insert at 3 (inside)
+    CHECK((song().loopStart == 1 && song().loopEnd == 4));
+    REQUIRE(domain::trk::editOrder(bus, OrderOp::New, 0, 2) == 1); // insert at 1 (before)
+    CHECK((song().loopStart == 2 && song().loopEnd == 5));
+    REQUIRE(domain::trk::editOrder(bus, OrderOp::Delete, 2, 2) >= 0);
+    CHECK((song().loopStart == 2 && song().loopEnd == 4));
+    REQUIRE(domain::trk::editOrder(bus, OrderOp::Delete, 5, 2) >= 0); // after it: unchanged
+    CHECK((song().loopStart == 2 && song().loopEnd == 4));
+    // LOOP inside the loop: off. Undo brings it back.
+    REQUIRE(domain::trk::loopAt(bus, 3, false, 2));
+    CHECK_FALSE(domain::trk::hasLoop(song()));
+    CHECK(song().loopStart == -1);
+    REQUIRE(bus.undo());
+    CHECK((song().loopStart == 2 && song().loopEnd == 4));
+    CHECK_FALSE(domain::trk::loopAt(bus, 40, false, 2)); // no such position
+
+    // A one-position loop whose position goes: no loop.
+    model::TrackerSong s;
+    s.order = {0, 1, 2};
+    s.loopStart = s.loopEnd = 1;
+    REQUIRE(domain::trk::editOrder(s, OrderOp::Delete, 1, 0) >= 0);
+    CHECK(s.loopStart == -1);
+    CHECK(s.loopEnd == -1);
 }
 
 TEST_CASE("trk song: a pattern's NAME (cut to 16 characters) and COLOUR (−1 / 0xRRGGBB) for ARRANGER (Developer 2026-12-11, "

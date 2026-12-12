@@ -1105,7 +1105,7 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
     fx.sent.clear();
     fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
     CHECK(sentStartsWith(fx, "arr.colour 0 " + std::to_string(gui::theme::trackColour(1) & 0x00FFFFFFu) + " 0"));
-    // NAME (rail 5): the keyboard dialog; OK names the cursor's pattern.
+    // NAME (the info panel's button): the keyboard dialog; OK names the cursor's pattern.
     fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now); // position 01 (PAT 03)
     namespace L = gui::layout;
     auto tap = [&](float x, float y) {
@@ -1115,7 +1115,7 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
             fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
         fx.settle();
     };
-    tap(L::railItemOf(4, 6).x + 20, L::railItemOf(4, 6).y + 20);
+    tap(776 + 150 + 40, L::contentTop + 38 + 18); // the info panel's NAME button (0.3.0: the rail has LOOP)
     t = texts(fx.settle());
     CHECK(has(t, "PATTERN NAME"));
     CHECK(has(t, "PATTERN 03"));
@@ -1140,6 +1140,95 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
     std::snprintf(v.songPatternName.data(), v.songPatternName.size(), "Chorus");
     REQUIRE(fx.shell->open("track.tracker"));
     CHECK(has(texts(fx.settle()), "PAT 03  Chorus"));
+}
+
+TEST_CASE("snapshot.arranger: LOOP on the rail (SHIFT extends), the loop bracket and line, the readout's LOOP tag; "
+          "SHIFT + SELECT push / SHIFT + tap JUMP; START while stopped (0.3.0)",
+          "[snapshot][tracker][arranger]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.count = 5;
+    a.implicit = false;
+    for (int i = 0; i < 5; ++i)
+    {
+        a.pattern[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(i);
+        a.rows[static_cast<std::size_t>(i)] = 64;
+        a.hasNotes[static_cast<std::size_t>(i)] = 1;
+    }
+    fx.views["arranger"] = &a;
+    REQUIRE(fx.shell->open("track.arranger"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "LOOP"));      // the rail item …
+    CHECK(has(t, "OFF"));       // … its value
+    CHECK(has(t, "LOOP  OFF")); // the info line
+    namespace L = gui::layout;
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+            fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+        fx.settle();
+    };
+    hal::ControlEvent shiftOn {hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0};
+    hal::ControlEvent shiftOff {hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0};
+    const auto loopRail = L::railItemOf(4, 6);
+    // LOOP at the cursor (position 01); SHIFT + LOOP at 03 extends it.
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now);
+    fx.sent.clear();
+    tap(loopRail.x + 20, loopRail.y + 20);
+    CHECK(sentStartsWith(fx, "arr.loop 1 0"));
+    a.loopStart = a.loopEnd = 1;
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 2}, fx.now);
+    fx.shell->dispatch(shiftOn, fx.now);
+    fx.sent.clear();
+    tap(loopRail.x + 20, loopRail.y + 20);
+    fx.shell->dispatch(shiftOff, fx.now);
+    CHECK(sentStartsWith(fx, "arr.loop 3 1"));
+    a.loopEnd = 3;
+    t = texts(fx.settle());
+    CHECK(has(t, "01\xE2\x80\x93" "03"));                                     // the rail value
+    CHECK(has(t, "LOOP  01\xE2\x80\x93" "03  (these positions repeat)")); // the info line
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/arranger-loop.ppm");
+
+    // SHIFT + SELECT push: JUMP to the cursor's position (not an edit on TRACKER).
+    fx.shell->dispatch(shiftOn, fx.now);
+    fx.sent.clear();
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sentStartsWith(fx, "arr.jump 3 "));
+    CHECK(fx.shell->current().id == "track.arranger");
+    // SHIFT + a tap on a row: JUMP there.
+    fx.sent.clear();
+    tap(300, L::contentTop + 28 + 26 * 2 + 13); // position 02
+    fx.shell->dispatch(shiftOff, fx.now);
+    CHECK(sentStartsWith(fx, "arr.jump 2 "));
+    a.cuePos = 2; // stopped: PLAY starts there
+    CHECK(has(texts(fx.settle()), "START"));
+    // LIVE mode: no JUMP.
+    a.live = 2;
+    fx.shell->dispatch(shiftOn, fx.now);
+    fx.sent.clear();
+    press(fx, sp16::Control::SelectorPush);
+    fx.shell->dispatch(shiftOff, fx.now);
+    CHECK_FALSE(sentStartsWith(fx, "arr.jump"));
+}
+
+TEST_CASE("snapshot.context bar: the readout shows LOOP 02–05 in place of its POS · PAT · ROW caption (ARRANGER LOOP, 0.3.0)", "[snapshot][tracker][arranger]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.shell->state().positionCaption = "POS \xC2\xB7 PAT \xC2\xB7 ROW";
+    fx.shell->state().positionTag.set("LOOP 02\xE2\x80\x93" "05");
+    fx.shell->state().position.set("03\xC2\xB7" "07\xC2\xB7" "12");
+    const auto t = texts(fx.settle());
+    CHECK(has(t, "LOOP 02\xE2\x80\x93" "05"));
+    CHECK_FALSE(has(t, "POS \xC2\xB7 PAT \xC2\xB7 ROW"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/context-loop-tag.ppm");
 }
 
 TEST_CASE("snapshot.arranger: the COLOUR button opens the colour picker — any colour, RECENT colours, OK / NONE / "

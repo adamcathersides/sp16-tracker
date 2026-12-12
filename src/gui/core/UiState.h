@@ -105,6 +105,7 @@ struct UiState
     // Fork (ARRANGER, DESIGN-v2 §2c): the readout's caption — the app sets "POS · PAT · ROW" (song position, pattern,
     // row) with `position` in that form; a tap on it opens ARRANGER.
     std::string_view positionCaption = "BAR:BEAT:STEP";
+    FixedText<20> positionTag{}; // fork (ARRANGER LOOP, 0.3.0): "LOOP 02–05" in place of the caption, empty = none
     std::string_view syncBadge{}; // empty = INTERNAL (hidden); "MIDI" / "LINK"
     bool syncLost = false;
     double midiInAtMs = -1e9, midiOutAtMs = -1e9;

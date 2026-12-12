@@ -391,6 +391,77 @@ TEST_CASE("app: ARRANGER — arr.* edit the order list; POS · PAT · ROW and FO
     CHECK(settings.get("tracker.pattern", 0) == 2.0f);
 }
 
+// 0.3.0: ARRANGER LOOP (arr.loop) and JUMP (arr.jump) through the app's wiring: the loop reaches the song the engine
+// plays and the context bar's tag; JUMP stopped = where PLAY starts, playing = at the next row; not in LIVE mode.
+TEST_CASE("app: ARRANGER LOOP and JUMP — arr.loop / arr.jump, the engine plays the range, the readout tags it", "[trk][arranger]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-loop";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    Rig rig(lib);
+    app::SettingsValues settings;
+    app::AppContext ctx;
+    ctx.bus = &rig.bus;
+    ctx.engine = &rig.engine;
+    ctx.samples = &rig.samples;
+    ctx.settings = &settings;
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    rig.engine.sync().installProject(rig.bus.project());
+    settings.set("tracker.pattern", 0, 0.0f);
+    REQUIRE(router.command({"arr.rows", 0, 8, 0})); // pattern 00: 8 rows (2 beats)
+    REQUIRE(router.command({"arr.op", 1, 0, 0}));   // CLONE: 00, 01
+    REQUIRE(router.command({"arr.op", 1, 1, 0}));   // CLONE: 00, 01, 02 (8 rows each)
+    REQUIRE(rig.bus.project().song.order.size() == 3);
+
+    // LOOP 01, then SHIFT + LOOP at 02: 01–02. The view, the readout's tag.
+    REQUIRE(router.command({"arr.loop", 1, 0, 0}));
+    REQUIRE(router.command({"arr.loop", 2, 1, 0}));
+    const auto* a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    REQUIRE(a != nullptr);
+    CHECK(a->loopStart == 1);
+    CHECK(a->loopEnd == 2);
+    gui::UiState st;
+    app::syncSongPlace(st, rig.bus.project(), nullptr, settings);
+    CHECK(st.positionTag.view() == "LOOP 01\xE2\x80\x93" "02");
+
+    // Stopped: JUMP to 02 = PLAY starts there.
+    router.frame(0);
+    rig.run(4);
+    REQUIRE(router.command({"arr.jump", 2, 0, 0}));
+    rig.run(4);
+    CHECK(rig.engine.feed().trackerCue == 16);
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->cuePos == 2);
+    CHECK_FALSE(router.command({"arr.jump", 7, 0, 0})); // no such position
+
+    // Playing from 02 (rows 16–23); at its end the loop goes back to 01 (row 8), not on to the song's start.
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    rig.run(8); // a row ≈ 21.5 periods at 120 BPM, LPB 4
+    REQUIRE(rig.engine.feed().playing);
+    CHECK(rig.engine.feed().trackerRow >= 16);
+    CHECK(rig.engine.feed().trackerCue == 16); // the start point stays until changed (Developer 2026-12-12)
+    rig.run(8 * 22); // past row 24
+    CHECK(rig.engine.feed().trackerRow >= 8);
+    CHECK(rig.engine.feed().trackerRow < 16);
+
+    // Playing: JUMP to 00 lands at the next row.
+    REQUIRE(router.command({"arr.jump", 0, 0, 0}));
+    rig.run(30);
+    CHECK(rig.engine.feed().trackerRow >= 0);
+    CHECK(rig.engine.feed().trackerRow < 3);
+
+    // LOOP inside the loop: off; the tag goes.
+    REQUIRE(router.command({"arr.loop", 1, 0, 0}));
+    app::syncSongPlace(st, rig.bus.project(), nullptr, settings);
+    CHECK(st.positionTag.view().empty());
+    CHECK(rig.bus.project().song.loopStart == -1);
+
+    // LIVE mode: no JUMP.
+    REQUIRE(router.command({"trk.queue", 1, 0, 0}));
+    CHECK_FALSE(router.command({"arr.jump", 0, 0, 0}));
+}
+
 // 0.2.0 (Developer 2026-12-12): VOL — the level of what the track plays, held from its row on (with or without a note),
 // not the mixer fader; back to full when the song stops.
 TEST_CASE("app: a song's VOL changes the level of the playing note and holds; STOP lets go", "[trk]")

@@ -480,6 +480,7 @@ void Shell::updateFrameModels(double nowMs)
     cb.pattern = patternText_.view();
     cb.position = state_.position.view();
     cb.positionCaption = state_.positionCaption;
+    cb.positionTag = state_.positionTag.view();
     cb.playing = state_.playing;
     cb.sceneSelected = s.id == kSceneManager;
     cb.sceneDimmed = state_.sceneLocked; // UI-206

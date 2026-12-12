@@ -31,6 +31,8 @@ struct ArrangerView
     int live = -1;          // the LIVE pattern asked for (setting tracker.livePattern; −1 = ARRANGEMENT)
     int queued = -2;        // queued in the engine: a pattern, −1 = back to ARRANGEMENT, −2 = nothing
     int songPattern = 0;    // the pattern the arrangement plays now (stopped: the one TRACKER edits)
+    int loopStart = -1, loopEnd = -1; // ARRANGER LOOP (0.3.0): the positions that repeat (inclusive), −1 = no loop
+    int cuePos = -1;        // ARRANGER JUMP while stopped: the position PLAY starts from (−1 = the song's start)
     std::function<void(int pattern, std::string_view name)> setName; // ARRANGER's NAME (text: no UiCommand)
     // The colours picked last in the colour picker (newest first; a preference, shared by every project).
     static constexpr int kRecentColours = 8;
