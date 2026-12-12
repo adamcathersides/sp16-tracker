@@ -18,7 +18,7 @@
 #include "deck/platforms/linux/system/DesktopPower.h"
 #include "deck/platforms/linux/system/Rtkit.h"
 #include "deck/platforms/pi5/display/KmsDisplay.h"
-#include "deck/platforms/pi5/io/Evdev.h"
+#include "deck/platforms/shared/linux/input/Evdev.h"
 #include "deck/platforms/pi5/io/GpioButtons.h"
 #include "deck/platforms/pi5/midi/Pi5MidiSystem.h"
 #include "deck/platforms/shared/input/QueuedPanel.h"
@@ -110,12 +110,12 @@ private:
     shared::QueuedTouch touch_;
     sp16::keyboard::KeyBindings keys_;
     sp16::keyboard::KeyMap keyMap_;
-    EvdevInput input_;
+    shared::linux_input::EvdevInput input_;
     GpioButtons buttons_;
     std::string buttonsNote_;
     unsigned mods_ = 0;
     std::vector<hal::TouchEvent> touches_;
-    std::vector<EvdevKey> keysIn_;
+    std::vector<shared::linux_input::EvdevKey> keysIn_;
     std::vector<hal::ControlEvent> events_;
 };
 

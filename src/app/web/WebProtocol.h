@@ -55,13 +55,19 @@ void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, s
 //   p <control> <value>    press (a pad's velocity 1–127; keys 0)       r <control>      release
 //   t <control> <detents>  turn an encoder (knobs, SELECT)              v <control> <n>  an absolute value
 //   d|m|u <x> <y>          touch down / move / up at canvas lpx (0–1280 × 0–768)
+//   k <code> <mods> <down> <repeat>  a computer key (deck keyboard/KeyMap.h codes and modifier bits; code 0 = only the
+//                          modifiers changed): the app's key map turns it into controls (0.2.2: KEYBOARD MAP applies)
+//   x                      let go of every key (the page lost the focus)
 // <control> = the SP-16 control's name (deck/boards/sp16/Controls.h: pad.1, step.3, enc.1, sel, sel.push, shift …).
 struct WebInput
 {
-    enum class Kind : std::uint8_t { Control, Touch } kind = Kind::Control;
+    enum class Kind : std::uint8_t { Control, Touch, Key, ReleaseKeys } kind = Kind::Control;
     hal::ControlEvent control {};
     char touch = 'd'; // d, m, u
     int x = 0, y = 0; // canvas lpx
+    int code = 0;     // Key: the key map's code (0 = modifiers only)
+    unsigned mods = 0;
+    bool down = false, repeat = false;
 };
 // One line; false = not an input line (unknown control, bad numbers): ignored.
 bool parseInput(std::string_view line, WebInput& out);

@@ -25,6 +25,13 @@ int keyCodeForKeysym(unsigned long ks) noexcept
     case XK_Delete: case XK_KP_Delete: return kKeyDelete;
     case XK_BackSpace: return kKeyBackspace;
     case XK_space: return ' ';
+    case XK_Page_Up: case XK_KP_Page_Up: return kKeyPageUp; // fork 0.2.2: the tracker keyboard's keys
+    case XK_Page_Down: case XK_KP_Page_Down: return kKeyPageDown;
+    case XK_End: case XK_KP_End: return kKeyEnd;
+    case XK_Insert: case XK_KP_Insert: return kKeyInsert;
+    case XK_Tab: case XK_ISO_Left_Tab: return kKeyTab;
+    case XK_KP_Divide: return kKeyKpDivide;
+    case XK_KP_Multiply: return kKeyKpMultiply;
     default: break;
     }
     if (ks >= XK_A && ks <= XK_Z) // KeyMap normalises capitals too; keep the code lower-case

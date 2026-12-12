@@ -5,10 +5,18 @@
 //
 // Settings (besides those of Imx6AudioSystem, Imx6Display, Imx6Storage and Imx6Tuning): panel=0 (no panel link),
 // strip=0, power_key=high (the emulator's POWER bit reads 1 when pressed), brightness=<0…1> (the backlight at
-// start; default: the system's level).
+// start; default: the system's level), keyboard=0 (no USB computer keyboard), input_dir=<dir> (default /dev/input).
+//
+// A USB computer keyboard (0.2.2, the SP-16 only; through a hub next to the stick on the unit's USB host port): its
+// keys become the panel's controls through sp16::keyboard::KeyMap — the desktop app's key map, remappable on the
+// KEYBOARD MAP page — read from evdev (shared/linux/input/Evdev.h), the devices rescanned every 2 s (plug in / out
+// while running). They reach the app as panel events (UnitPanel: the link's events and the keyboard's).
 #pragma once
 
+#include "deck/boards/sp16/keyboard/KeyBindings.h"
+#include "deck/boards/sp16/keyboard/KeyMap.h"
 #include "deck/hal/Platform.h"
+#include "deck/platforms/shared/linux/input/Evdev.h"
 #include "deck/platforms/shared/linux/system/SysfsSensors.h"
 #include "deck/platforms/sp16/audio/Imx6AudioSystem.h"
 #include "deck/platforms/sp16/display/Imx6Display.h"
@@ -19,7 +27,9 @@
 #include "deck/platforms/sp16/system/Imx6Storage.h"
 #include "deck/platforms/sp16/system/Imx6Tuning.h"
 
+#include <deque>
 #include <memory>
+#include <vector>
 
 namespace deck::platform::imx6
 {
@@ -46,6 +56,59 @@ private:
     hal::TouchCalibration current_; // the panel's map: the factory one, the saved one, or the last set
 };
 
+// The panel the app sees: the panel link (pads, keys, knobs, lamps) plus a USB keyboard's events, queued by
+// Imx6Platform::pumpEvents on the UI thread (the thread that pops). Lamps and the rest go to the link.
+class UnitPanel final : public hal::Panel
+{
+public:
+    explicit UnitPanel(io::PanelLink* link) noexcept : link_(link) {}
+    hal::PanelCaps caps() const noexcept override { return link_ != nullptr ? link_->caps() : hal::PanelCaps {}; }
+    base::Result<void> start(hal::TriggerSink* triggers) override
+    {
+        return link_ != nullptr ? link_->start(triggers) : base::Result<void> {};
+    }
+    void stop() override
+    {
+        if (link_ != nullptr)
+            link_->stop();
+    }
+    bool pop(hal::ControlEvent& out) noexcept override
+    {
+        if (! keys_.empty())
+        {
+            out = keys_.front();
+            keys_.pop_front();
+            return true;
+        }
+        return link_ != nullptr && link_->pop(out);
+    }
+    void setLamp(hal::Control c, hal::Rgb rgb, std::uint8_t level) noexcept override
+    {
+        if (link_ != nullptr)
+            link_->setLamp(c, rgb, level);
+    }
+    void commitLamps() noexcept override
+    {
+        if (link_ != nullptr)
+            link_->commitLamps();
+    }
+    void hardMute(bool on) noexcept override
+    {
+        if (link_ != nullptr)
+            link_->hardMute(on);
+    }
+    void setPadCurve(int threshold, int sensitivity) noexcept override
+    {
+        if (link_ != nullptr)
+            link_->setPadCurve(threshold, sensitivity);
+    }
+    void inject(const hal::ControlEvent& e) { keys_.push_back(e); } // [ui]
+
+private:
+    io::PanelLink* link_;
+    std::deque<hal::ControlEvent> keys_;
+};
+
 class Imx6Platform final : public hal::Platform
 {
 public:
@@ -69,7 +132,10 @@ public:
     base::threads::ThreadMap& threadMap() noexcept override { return map_; }
     hal::Display* display() noexcept override { return &display_; }
     hal::TouchInput* touch() noexcept override { return touch_.present() ? &touch_ : nullptr; }
-    hal::Panel* panel() noexcept override { return panel_.get(); }
+    hal::Panel* panel() noexcept override { return panel_ != nullptr ? &unitPanel_ : nullptr; }
+    // The keyboard's bindings: always there on the SP-16 (a keyboard may be plugged in any time; the app keeps the map).
+    hal::KeyBindings* keyBindings() noexcept override { return input_ != nullptr ? &keys_ : nullptr; }
+    bool pumpEvents() override;
     hal::Strip* strip() noexcept override { return strip_.get(); }
 
 private:
@@ -90,6 +156,17 @@ private:
     std::unique_ptr<io::CdcStrip> strip_;
     Imx6Power power_;
     UnitTouch touch_;
+    UnitPanel unitPanel_;
+    // A USB computer keyboard (the SP-16 only; keyboard=0 turns it off).
+    sp16::keyboard::KeyBindings keys_;
+    sp16::keyboard::KeyMap keyMap_;
+    std::unique_ptr<shared::linux_input::EvdevInput> input_;
+    std::int64_t scannedNs_ = 0;
+    int keyboards_ = 0;
+    unsigned mods_ = 0;
+    std::vector<hal::TouchEvent> touches_;
+    std::vector<shared::linux_input::EvdevKey> keysIn_;
+    std::vector<hal::ControlEvent> events_;
 };
 
 // This backend's own factory: hal::createPlatform() calls it, and a test may create it next to another platform.

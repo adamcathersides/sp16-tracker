@@ -40,7 +40,14 @@ TEST_CASE("x keysyms map to the KeyMap codes")
     CHECK(keyCodeForKeysym(XK_Delete) == kKeyDelete);
     CHECK(keyCodeForKeysym(XK_BackSpace) == kKeyBackspace);
     CHECK(keyCodeForKeysym(XK_Shift_L) == 0);
-    CHECK(keyCodeForKeysym(XK_Tab) == 0);
+    CHECK(keyCodeForKeysym(XK_Tab) == kKeyTab); // fork 0.2.2: the tracker keyboard's keys
+    CHECK(keyCodeForKeysym(XK_ISO_Left_Tab) == kKeyTab);
+    CHECK(keyCodeForKeysym(XK_Page_Up) == kKeyPageUp);
+    CHECK(keyCodeForKeysym(XK_Page_Down) == kKeyPageDown);
+    CHECK(keyCodeForKeysym(XK_End) == kKeyEnd);
+    CHECK(keyCodeForKeysym(XK_Insert) == kKeyInsert);
+    CHECK(keyCodeForKeysym(XK_KP_Divide) == kKeyKpDivide);
+    CHECK(keyCodeForKeysym(XK_KP_Multiply) == kKeyKpMultiply);
     CHECK(keyCodeForKeysym(XK_eacute) == 0);
 
     CHECK(modsForState(0) == 0);
@@ -53,57 +60,82 @@ TEST_CASE("x keysyms map to the KeyMap codes")
     CHECK(modifierForKeysym(XK_Super_L) == kModCmd);
     CHECK(modifierForKeysym(XK_a) == 0);
 
-    // Through the UI-120 map: the a key is pad 5, z pad 1, space play.
+    // Through the tracker keyboard: z is C of OCT, space PLAY / STOP.
     KeyMap map;
     std::vector<deck::hal::ControlEvent> out;
-    map.key(keyCodeForKeysym(XK_a), 0, true, false, 0, out);
+    map.key(keyCodeForKeysym(XK_z), 0, true, false, 0, out);
     map.key(keyCodeForKeysym(XK_space), 0, true, false, 0, out);
     REQUIRE(out.size() == 2);
-    CHECK(out[0].control == deck::sp16::pad(5));
-    CHECK(out[1].control == deck::sp16::Control::Play);
+    CHECK(out[0].control == deck::sp16::Control::ExtNote1);
+    CHECK(out[1].control == deck::sp16::Control::ExtPlayStop);
 }
 
-TEST_CASE("key map: pads, repeats, accent, fine turns and releases")
+TEST_CASE("key map: the tracker keyboard — notes over two octaves, repeats only for the cursor, Alt = fine, Shift + Tab, "
+          "Ctrl / Cmd shortcuts, releases, the text mode")
 {
+    namespace C = deck::sp16::Control;
     KeyMap map;
     std::vector<deck::hal::ControlEvent> out;
     REQUIRE(map.key('z', 0, true, false, 10, out));
-    REQUIRE(out.back().control == deck::sp16::pad(1));
-    REQUIRE(out.back().value == 100);
+    REQUIRE(out.back().control == C::ExtNote1);
+    REQUIRE(out.back().value == 100); // a note key's velocity
     REQUIRE(out.back().timeNs == 10);
-    REQUIRE(map.key('z', 0, true, true, 11, out)); // auto-repeat: ignored for pads
+    REQUIRE(map.key('z', 0, true, true, 11, out)); // auto-repeat: ignored for notes
     REQUIRE(out.size() == 1);
     REQUIRE(map.key('z', 0, false, false, 12, out));
     REQUIRE(out.back().kind == Kind::Release);
+    out.clear();
+    map.key(']', 0, true, false, 0, out);
+    CHECK(out.back().control == C::ExtNote32);
+    map.key(',', 0, true, false, 0, out); // the upper octave's C on the lower row too
+    CHECK(out.back().control == C::ExtNote13);
+    map.key('2', 0, true, false, 0, out);
+    CHECK(out.back().control == C::ExtNote14);
 
     out.clear();
-    map.key('k', 0, true, false, 0, out); // ext.accent held → pads at 127
-    map.key('x', 0, true, false, 0, out);
-    REQUIRE(out.back().control == deck::sp16::pad(2));
-    REQUIRE(out.back().value == 127);
+    map.key(kKeyDown, 0, true, false, 0, out); // the cursor repeats
+    map.key(kKeyDown, 0, true, true, 0, out);
+    REQUIRE(out.size() == 2);
+    CHECK(out[1].control == C::ExtRowDown);
+    CHECK(out[1].kind == Kind::Press);
+    map.key(kKeyDown, 0, false, false, 0, out);
+    CHECK(out.back().kind == Kind::Release);
 
     out.clear();
-    map.key(kKeyRight, 0, true, false, 0, out); // focus column 2
     map.key(kKeyUp, kModAlt, true, false, 0, out); // fine: wrapped in Shift
     REQUIRE(out.size() == 3);
-    REQUIRE(out[0].control == deck::sp16::Control::Shift);
-    REQUIRE(out[1].control == deck::sp16::knob(2));
-    REQUIRE(out[1].value == 1);
-    REQUIRE(out[2].kind == Kind::Release);
+    CHECK(out[0].control == C::Shift);
+    CHECK(out[1].control == C::ExtRowUp);
+    CHECK(out[2].kind == Kind::Release);
+    map.key(kKeyUp, kModAlt, false, false, 0, out);
 
     out.clear();
-    map.releaseAll(5, out); // focus lost: the held accent and pad come up
+    map.key(kKeyTab, kModShift, true, false, 0, out); // SHIFT, then the previous track
     REQUIRE(out.size() == 2);
+    CHECK(out[0].control == C::Shift);
+    CHECK(out[1].control == C::ExtTrackPrev);
+    map.key(kKeyTab, kModShift, false, false, 0, out);
+    map.modifiers(0, 0, out);
+
+    out.clear();
+    map.key(kKeyUp, kModCtrl, true, false, 0, out);
+    CHECK(out.back().control == C::ExtStepUp);
+    map.key('z', kModCmd, true, false, 0, out);
+    CHECK(out.back().control == C::ExtUndo);
+    map.key(kKeyEscape, 0, true, false, 0, out);
+    CHECK(out.back().control == C::Rec);
+
+    out.clear();
+    map.releaseAll(5, out); // focus lost: every held key comes up
+    REQUIRE_FALSE(out.empty());
     for (const auto& e : out)
         REQUIRE(e.kind == Kind::Release);
 
     out.clear();
-    REQUIRE(map.key('z', kModCmd, true, false, 0, out));
-    REQUIRE(out.back().control == deck::sp16::Control::ExtUndo);
     map.setTextMode(true);
     REQUIRE_FALSE(map.key('a', 0, true, false, 0, out));
     REQUIRE(map.key(kKeyEscape, 0, true, false, 0, out));
-    REQUIRE(out.back().control == deck::sp16::Control::Back);
+    REQUIRE(out.back().control == C::Back); // Esc cancels the text popup
 }
 
 namespace

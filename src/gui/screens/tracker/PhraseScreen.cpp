@@ -232,7 +232,59 @@ public:
         }
         if (sp16::isPad(e.control) || sp16::isStep(e.control))
             return true;
-        return false;
+        return keyboardKey(e, v);
+    }
+
+    // Fork 0.2.2: the tracker keyboard (deck keyboard/KeyMap.h) — note keys over two octaves from C of OCT, the row
+    // keys, ` OFF.
+    bool keyboardKey(const hal::ControlEvent& e, const PhraseView& v)
+    {
+        namespace C = sp16::Control;
+        if (sp16::isNoteKey(e.control))
+        {
+            const int k = sp16::noteKeySemitone(e.control);
+            auto& h = keyHeld_[static_cast<std::size_t>(k)];
+            if (e.kind == Kind::Release)
+            {
+                if (h.note >= 0)
+                    host_->command({"trk.audition", h.track, h.note, 0});
+                h = {};
+                return true;
+            }
+            if (e.kind != Kind::Press)
+                return true;
+            const int track = std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1);
+            const int note = std::clamp(octave_ * 12 + 12 + k, 0, kMaxNote);
+            const auto* tv = host_->viewAs<TrackerView>("tracker");
+            const int fixed = tv != nullptr && instrument_ >= 0 && instrument_ < TrackerView::kInstruments
+                                  ? tv->instrumentPlay[static_cast<std::size_t>(instrument_)].entryVelocity : 0;
+            const int velocity = fixed > 0 ? std::min(fixed, 127) : std::clamp<int>(e.value, 1, 127);
+            h = {track, note};
+            host_->command({"trk.audition", track, note | (instrument_ >= 0 ? (instrument_ + 2) << 8 : 0), velocity});
+            if (edit_ && v.phrase >= 0)
+                writeLine(note, velocity);
+            return true;
+        }
+        if (e.kind != Kind::Press)
+            return false;
+        switch (e.control)
+        {
+        case C::ExtRowUp: moveRow(-1); return true;
+        case C::ExtRowDown: moveRow(1); return true;
+        case C::ExtPageUp: moveRow(-16); return true;
+        case C::ExtPageDown: moveRow(16); return true;
+        case C::ExtTop: row_ = 0; return true;
+        case C::ExtBottom: row_ = std::max(0, v.lines - 1); return true;
+        case C::ExtOctaveDown:
+        case C::ExtOctaveUp:
+            octave_ = std::clamp(octave_ + (e.control == C::ExtOctaveUp ? 1 : -1), 0, 8);
+            return true;
+        case C::ExtNoteOff:
+            if (needEdit() && v.phrase >= 0)
+                writeLine(PhraseView::kNoteOff, 0);
+            return true;
+        default: return false;
+        }
     }
 
     // --- knob strip ---
@@ -353,6 +405,11 @@ private:
     };
     ScreenHost* host_;
     int instrument_ = -1, octave_ = 4, lastNote_ = 60;
+    struct KeyHeld
+    {
+        int track = 0, note = -1;
+    };
+    std::array<KeyHeld, 32> keyHeld_ {}; // the tracker keyboard's note keys
     mutable int row_ = 0;
     bool edit_ = false;
     std::array<Held, core::kPads> held_ {};

@@ -122,6 +122,15 @@ private:
     void presentEnum(std::string_view key, std::uint16_t scope); // an Option rail item's enum as a ListPopup
     void pickSlot(int key);      // fork, P4: STEP on a screen that does not use it — the pool slot of the page
     void pickSlotPage(int page); // BAR: the page
+    // Fork 0.2.2: a tracker keyboard key the screen did not take (notes play the selected instrument, ↑ ↓ turn the
+    // knob ← → picked, PgUp / PgDn = SELECT, octave / edit step / instrument / track keys).
+    void keyboardFallback(const hal::ControlEvent& e, UiContext& ctx);
+    int keyboardKnob_ = 1; // the knob ↑ ↓ turn on screens without a cursor of their own
+    struct KeyNote
+    {
+        int track = 0, note = -1;
+    };
+    std::array<KeyNote, 32> keyNotes_ {};
     bool popupHandle(const hal::ControlEvent&, UiContext&);
     PopupWidget* pushPopup(std::unique_ptr<PopupWidget>);
     void eraseClosedPopups();

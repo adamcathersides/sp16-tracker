@@ -109,10 +109,9 @@ the port: a line `web_port=8080` (`web_fps=20` overrides FRAME RATE).
     keys the unit only has on a keyboard: **MIXER**, **BROWSE**, **UTILITY**, **PROJECT**, **UNDO**, **REDO**,
     **COPY**, **PASTE**, **CLEAR**.
   - The buttons light like the unit's lamps (pads, STEP, BAR, transport, pad modes).
-- **The keyboard**: the [desktop app's key map](desktop.md#keys) (pads on 1–4 / Q–R / A–F / Z–V, STEP keys on 5–= /
-  T–], Space = PLAY, G = REC, Enter = SELECT push, ← → pick a knob, ↑ ↓ turn it (ROW DIRECTION below), Alt + ↑ ↓ = SHIFT + turn,
-  Ctrl + Z = undo, Ctrl + Shift + Z = redo, Ctrl + C / V = copy / paste, F1–F4 = BAR 1–4). Click the page first so
-  it has the keyboard.
+- **The keyboard**: the [tracker keyboard](desktop.md#keys) — notes on Z…/ and Q…], ↑ ↓ rows, ← → fields, Esc
+  EDIT, Space PLAY / STOP, Ctrl + Z undo … — with your **KEYBOARD MAP** changes. Click the page first so it has the
+  keyboard.
 
 The browser and the unit's own panel work at the same time; several browsers can play at once.
 

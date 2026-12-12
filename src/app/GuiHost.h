@@ -12,6 +12,7 @@
 #include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "deck/hal/Display.h"
+#include "deck/boards/sp16/keyboard/KeyMap.h"
 #include "deck/hal/Input.h"
 #include "deck/render/GlyphAtlas.h"
 #include "deck/render/Renderer.h"
@@ -97,6 +98,8 @@ private:
     Presenter* presenter_ = nullptr; // owned by renderer_
     gui::DrawList dl_;
     web::WebServer* web_ = nullptr;
+    sp16::keyboard::KeyMap webKeys_; // the web display's computer keyboard (0.2.2: the platform's KEYBOARD MAP applies)
+    std::vector<hal::ControlEvent> webEvents_;
     int canvasW_ = 0, canvasH_ = 0;
     hal::Size surfaceSize_ {};
     bool blanked_ = false;      // the screen saver's dark frame is on screen
