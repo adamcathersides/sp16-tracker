@@ -581,3 +581,25 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   twice a second (web_port in the settings still forces it on and picks the port, web_fps overrides);
   WebServer::setMaxFps (live, clamped 1–60); AppContext::webDisplay feeds UtilityView::webStatus. Tests: app 3006,
   snapshot (1 expected; row lists), gui; desktop run with the setting alone served the page.
+- 0.1.7 RELEASED (PR #7, merge c61c5b0b, 2026-12-12): the WEB DISPLAY / FRAME RATE rows + the manual's web display
+  section. SP-16 build of it put on Developer's stick (old binary in the stick's backup/).
+- 0.1.8 (branches fix/pattern-toast → feat/pattern-colour-picker, fast-forwarded into main; Developer 2026-12-12):
+  (1) FIX: TRACKER's SHIFT + VIEW toast named the pattern after the one selected ("PATTERN 02" while the knob showed
+  01): the handler re-read view().songPattern after trk.pattern had already changed it and added the turn again.
+  Computed once now. Regression test (fails on the old code); the snapshot fixture gained `onCommand` so a test can
+  update its view as the app does. (2) PATTERN COLOUR picker (Developer: "select a colour from a colour picker … keep a
+  history of previously picked colours"): gui/screens/tracker/PatternColourScreen.cpp (screen track.patternColour,
+  parent ARRANGER): HUE × SAT field + BRIGHT bar (touch / drag), knobs HUE · SAT · BRIGHT, NEW / WAS + #RRGGBB, RECENT
+  row (8, newest first; SELECT turn / tap), rail OK (also SELECT push) · NONE · CANCEL. Opened by the COLOUR button
+  in ARRANGER's info panel (UiState::colourPattern / colourStart). TrkPattern::colour is now 0xRRGGBB (−1 none,
+  model::trk::kColourMax) under tag 5; tag 4 (the 0–15 index of 0.1.4–0.1.7) retired: old patterns load with no
+  colour, the rest intact (codec test). arr.colour c = 1 (from the picker) → app TrackerPart::rememberColour → list
+  preference arranger.recentColours ("RRGGBB" lines) → ArrangerView::recent. Knob 6 still steps NONE + the 16 track
+  colours (as RGB; "OWN" for a picked one). Names drawn in text colour, the swatch carries the colour (dark picks stay
+  readable). (3) LIVE STEP lamps: a pattern with notes lights dim in its colour (TrackerView::patternColour →
+  UiState::screenStepColours → ShellPort::ScreenSlots::colours → LampModel, surface::ledFromRgb = the hue at full
+  saturation / level, greys white); playing / queued stay white (Developer chose "colour only for idle"). (4) ARRANGER
+  list: the pattern as "03", not "PAT 03" (Developer: "looks messy"); names moved left (kNameX). Manual: arranger.md
+  (colour picker section + img/pattern-colour.png), live.md lamps, reference.md. CHANGELOG [0.1.8].
+  Tests: full ctest (see the commit), lints ok. Not yet tried on the unit by Developer (a pre-merge SP-16 build of
+  the picker is on the stick).

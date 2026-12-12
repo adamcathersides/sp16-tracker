@@ -18,8 +18,8 @@ struct ArrangerView
     std::array<std::int16_t, kMaxPositions> pattern {};  // each position's pattern
     std::array<std::int16_t, kMaxPositions> rows {};     // … its length
     std::array<std::uint8_t, kMaxPositions> hasNotes {}; // … 1 when it holds notes
-    std::array<std::int8_t, kMaxPositions> colour = [] { // … its pattern's COLOUR (−1 = none, 0–15 = track colour)
-        std::array<std::int8_t, kMaxPositions> c {};
+    std::array<std::int32_t, kMaxPositions> colour = [] { // … its pattern's COLOUR (−1 = none, else 0xRRGGBB)
+        std::array<std::int32_t, kMaxPositions> c {};
         c.fill(-1);
         return c;
     }();
@@ -32,6 +32,10 @@ struct ArrangerView
     int queued = -2;        // queued in the engine: a pattern, −1 = back to ARRANGEMENT, −2 = nothing
     int songPattern = 0;    // the pattern the arrangement plays now (stopped: the one TRACKER edits)
     std::function<void(int pattern, std::string_view name)> setName; // ARRANGER's NAME (text: no UiCommand)
+    // The colours picked last in the colour picker (newest first; a preference, shared by every project).
+    static constexpr int kRecentColours = 8;
+    std::array<std::int32_t, kRecentColours> recent {}; // 0xRRGGBB
+    int recentCount = 0;
     int editedPattern = 0;  // the pattern TRACKER edits
     int lpb = 4;            // the song's lines per beat
 };

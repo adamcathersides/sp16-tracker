@@ -14,6 +14,7 @@ void registerAll(ScreenRegistry& screens, BodyRegistry& bodies)
     registerPhrase(screens, bodies);
     registerInstrument(screens, bodies);
     registerArranger(screens, bodies);
+    registerPatternColour(screens, bodies);
     registerJam(screens, bodies);
     registerEffects(screens, bodies);
     registerBrowse(screens, bodies);

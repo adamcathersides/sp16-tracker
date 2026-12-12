@@ -22,7 +22,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace app::track
 {
@@ -95,6 +98,42 @@ struct TrackerPart
     {
         const int v = sh.ctx.settings != nullptr ? static_cast<int>(sh.ctx.settings->get("tracker.livePattern", 0)) : -1;
         return v >= 0 && v < model::trk::kMaxPatterns ? v : -1;
+    }
+    // The colour picker's RECENT row (Developer 2026-12-12): newest first, one "RRGGBB" line each in the preference
+    // arranger.recentColours, shared by every project.
+    static constexpr std::string_view kRecentKey = "arranger.recentColours";
+    std::vector<std::int32_t> recentColours() const
+    {
+        std::vector<std::int32_t> out;
+        if (sh.ctx.settings == nullptr)
+            return out;
+        for (const auto& line : sh.ctx.settings->list(kRecentKey))
+        {
+            char* end = nullptr;
+            const long v = std::strtol(line.c_str(), &end, 16);
+            if (end != line.c_str() && *end == 0 && v >= 0 && v <= model::trk::kColourMax &&
+                static_cast<int>(out.size()) < gui::screens::ArrangerView::kRecentColours)
+                out.push_back(static_cast<std::int32_t>(v));
+        }
+        return out;
+    }
+    void rememberColour(int rgb)
+    {
+        if (sh.ctx.settings == nullptr)
+            return;
+        auto colours = recentColours();
+        std::erase(colours, rgb);
+        colours.insert(colours.begin(), rgb);
+        if (static_cast<int>(colours.size()) > gui::screens::ArrangerView::kRecentColours)
+            colours.resize(gui::screens::ArrangerView::kRecentColours);
+        std::vector<std::string> lines;
+        for (const auto c : colours)
+        {
+            char hex[8];
+            std::snprintf(hex, sizeof hex, "%06X", static_cast<unsigned>(c));
+            lines.emplace_back(hex);
+        }
+        sh.ctx.settings->setList(kRecentKey, lines);
     }
     model::TrackerSong songToPlay(int live) const
     {
@@ -320,12 +359,16 @@ struct TrackerPart
         const model::TrkPattern* pat = pi < static_cast<int>(p.song.patterns.size()) ? &p.song.patterns[static_cast<std::size_t>(pi)] : nullptr;
         view.songMode = true;
         view.songPattern = pi;
-        view.songPatternColour = pat != nullptr ? std::clamp(pat->colour, -1, 15) : -1; // ARRANGER's COLOUR / NAME
+        view.songPatternColour = pat != nullptr ? std::clamp(pat->colour, -1, model::trk::kColourMax) : -1; // ARRANGER's COLOUR / NAME
         std::snprintf(view.songPatternName.data(), view.songPatternName.size(), "%s", pat != nullptr ? pat->name.c_str() : "");
         view.patternUsed = 0; // P3c (JAM): the patterns that hold notes (the STEP lamps)
+        view.patternColour.fill(-1); // LIVE's STEP lamps show them (Developer 2026-12-12)
         for (std::size_t k = 0; k < p.song.patterns.size() && k < 64; ++k)
+        {
             if (! p.song.patterns[k].cells.empty())
                 view.patternUsed |= std::uint64_t {1} << k;
+            view.patternColour[k] = std::clamp(p.song.patterns[k].colour, -1, model::trk::kColourMax);
+        }
         view.patternLength = pat != nullptr ? std::clamp(pat->rows, 1, gui::screens::TrackerView::kMaxRows) : 64;
         for (int t = 0; t < core::kTracks; ++t)
         {
@@ -403,10 +446,13 @@ struct TrackerPart
             a.rows[static_cast<std::size_t>(i)] = static_cast<std::int16_t>(domain::trk::patternRows(song, p));
             const auto* pat = p >= 0 && p < static_cast<int>(song.patterns.size()) ? &song.patterns[static_cast<std::size_t>(p)] : nullptr;
             a.hasNotes[static_cast<std::size_t>(i)] = pat != nullptr && ! pat->cells.empty() ? 1 : 0;
-            a.colour[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(pat != nullptr ? std::clamp(pat->colour, -1, 15) : -1);
+            a.colour[static_cast<std::size_t>(i)] = pat != nullptr ? std::clamp(pat->colour, -1, model::trk::kColourMax) : -1;
             auto& name = a.name[static_cast<std::size_t>(i)];
             std::snprintf(name.data(), name.size(), "%s", pat != nullptr ? pat->name.c_str() : "");
         }
+        a.recentCount = 0;
+        for (const auto rgb : recentColours())
+            a.recent[static_cast<std::size_t>(a.recentCount++)] = rgb;
         a.editedPattern = edited;
         a.lpb = song.lpb;
         a.playingPos = a.playRow = a.liveLoop = -1;
@@ -455,8 +501,11 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trk::setPatternRows(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
     });
     r.addCommand("arr.lpb", [part](const gui::UiCommand& c) { return domain::trk::setLpb(part->sh.bus(), c.a); });
-    // arr.colour: a = the pattern, b = its COLOUR (−1 = none, 0–15). NAME: the view's setName (text).
+    // arr.colour: a = the pattern, b = its COLOUR (−1 = none, else 0xRRGGBB), c = 1: picked in the colour picker (it
+    // goes first in the recent colours; knob turns do not). NAME: the view's setName (text).
     r.addCommand("arr.colour", [part](const gui::UiCommand& c) {
+        if (c.c == 1 && c.b >= 0 && c.b <= model::trk::kColourMax)
+            part->rememberColour(c.b);
         return domain::trk::setPatternColour(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
     });
     part->arranger.setName = [p = part.get()](int pattern, std::string_view name) {

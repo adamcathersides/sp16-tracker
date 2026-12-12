@@ -24,6 +24,7 @@ inline constexpr int kMaxPatterns = 256;    // patterns per song
 inline constexpr int kMaxOrder = 256;       // entries in the order list
 inline constexpr int kNoteNone = -1, kNoteOff = -2, kNoteCut = -3; // Cell::note besides MIDI 0–119
 inline constexpr int kNone = -1;            // no instrument / no volume
+inline constexpr int kColourMax = 0xFFFFFF; // TrkPattern::colour: −1 = none, 0–kColourMax = 0xRRGGBB
 } // namespace trk
 
 struct TrkFx
@@ -54,7 +55,7 @@ struct TrkPattern
 {
     std::string name {};            // ARRANGER's NAME (≤ 16 characters, empty = none)
     int rows = 64;                  // 1–trk::kMaxRows
-    int colour = -1;                // ARRANGER's COLOUR: −1 = none, 0–15 = the track colours' palette
+    int colour = -1;                // ARRANGER's COLOUR: −1 = none, else 0xRRGGBB (trk::kColourMax)
     std::vector<TrkCell> cells {};  // sparse, sorted by (track, column, row), no empty cells
     Unknown unknown {};
     friend bool operator== (const TrkPattern&, const TrkPattern&) = default;

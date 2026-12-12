@@ -238,7 +238,7 @@ bool setPatternName(edit::CommandBus& bus, int pattern, std::string_view name)
 bool setPatternColour(edit::CommandBus& bus, int pattern, int colour)
 {
     auto next = bus.project().song;
-    if (colour < -1 || colour >= T::kTracks || ! ensurePattern(next, pattern))
+    if (colour < -1 || colour > model::trk::kColourMax || ! ensurePattern(next, pattern))
         return false;
     next.patterns[static_cast<std::size_t>(pattern)].colour = colour;
     if (next == bus.project().song)

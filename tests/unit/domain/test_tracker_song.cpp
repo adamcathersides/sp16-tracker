@@ -197,7 +197,8 @@ TEST_CASE("trk song: placeOf — the order position, pattern and row at a song r
     CHECK(domain::trk::patternRows(s, 9) == 64);
 }
 
-TEST_CASE("trk song: a pattern's NAME (cut to 16 characters) and COLOUR (−1 / 0–15) for ARRANGER (Developer 2026-12-11)",
+TEST_CASE("trk song: a pattern's NAME (cut to 16 characters) and COLOUR (−1 / 0xRRGGBB) for ARRANGER (Developer 2026-12-11, "
+          "RGB from the picker 2026-12-12)",
           "[domain][trk]")
 {
     edit::CommandBus bus;
@@ -212,9 +213,12 @@ TEST_CASE("trk song: a pattern's NAME (cut to 16 characters) and COLOUR (−1 / 
     CHECK(bus.project().song.patterns[2].name == "Chorus");
 
     CHECK(bus.project().song.patterns[2].colour == -1);
-    REQUIRE(domain::trk::setPatternColour(bus, 2, 4));
-    CHECK(bus.project().song.patterns[2].colour == 4);
-    CHECK_FALSE(domain::trk::setPatternColour(bus, 2, 16));
+    REQUIRE(domain::trk::setPatternColour(bus, 2, 0x3A7FD0));
+    CHECK(bus.project().song.patterns[2].colour == 0x3A7FD0);
+    CHECK_FALSE(domain::trk::setPatternColour(bus, 2, 0x3A7FD0)); // nothing changed
+    REQUIRE(domain::trk::setPatternColour(bus, 2, 0)); // black is a colour, not "none"
+    REQUIRE(domain::trk::setPatternColour(bus, 2, model::trk::kColourMax));
+    CHECK_FALSE(domain::trk::setPatternColour(bus, 2, model::trk::kColourMax + 1));
     CHECK_FALSE(domain::trk::setPatternColour(bus, 2, -2));
     CHECK_FALSE(domain::trk::setPatternColour(bus, model::trk::kMaxPatterns, 1));
     REQUIRE(domain::trk::setPatternColour(bus, 2, -1));

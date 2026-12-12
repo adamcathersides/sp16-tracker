@@ -12,7 +12,8 @@
 // MODE (Developer 2026-12-11: "switch between LIVE and ARRANGEMENT"): the header's chip shows ARRANGEMENT / LIVE; a
 // tap on it or SELECT push switches — to LIVE looping the pattern the arrangement plays now (stopped: the one TRACKER
 // edits), back to ARRANGEMENT where the looping pattern ends (stopped: at once). ARRANGER's MODE does the same.
-// The STEP lamps: the playing pattern white, the queued one blinking, patterns with notes amber dim. Reads the views
+// The STEP lamps: the playing pattern white, the queued one blinking, patterns with notes dim in their ARRANGER
+// COLOUR (amber without one; Developer 2026-12-12). Reads the views
 // "tracker" (names, kinds, kit, the live / queued patterns) and "arranger" (the mode, the arrangement's pattern).
 #include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
@@ -279,7 +280,7 @@ private:
             host_->values().set(key, 0, static_cast<float>(value));
     }
     // The STEP / BAR lamps (SurfaceHost reads them on JAM): the patterns of the bank — playing white, queued
-    // blinking, with notes amber dim.
+    // blinking, with notes dim in their COLOUR (amber without one).
     void publishSlots() const
     {
         auto& st = host_->state();
@@ -289,6 +290,7 @@ private:
         st.screenStepLoaded = v.patternUsed;
         st.screenStepPlugins = 0;
         st.screenStepQueued = v.liveQueued;
+        st.screenStepColours = v.patternColour; // patterns with notes light dim in their COLOUR (Developer 2026-12-12)
     }
 
     ScreenHost* host_ = nullptr;

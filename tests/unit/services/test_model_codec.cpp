@@ -271,7 +271,7 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     p->song.patterns.resize(2);
     p->song.patterns[1].rows = 256;
     p->song.patterns[1].name = "Chorus"; // ARRANGER (Developer 2026-12-11)
-    p->song.patterns[1].colour = 4;
+    p->song.patterns[1].colour = 0x3A7FD0; // 0xRRGGBB (the picker; tag 5)
     model::TrkCell c;
     c.track = 15;
     c.column = 2;
@@ -288,6 +288,26 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     fromCbor(cbor::decode(bytes).value(), *back, report, "project");
     CHECK(report.warnings.empty());
     CHECK(back->song == p->song);
+}
+
+TEST_CASE("model codec: a pattern COLOUR saved by 0.1.4–0.1.7 (tag 4, a 0–15 index) loads as no colour, the project "
+          "intact (Developer 2026-12-12)",
+          "[services][codec][trk]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->song.patterns.resize(2);
+    p->song.patterns[1].name = "Chorus";
+    p->song.patterns[1].rows = 32;
+    p->song.patterns[1].unknown.fields.emplace_back(4, cbor::encode(cbor::Value(9))); // as the old build wrote it
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    REQUIRE(back->song.patterns.size() == 2);
+    CHECK(back->song.patterns[1].colour == -1);
+    CHECK(back->song.patterns[1].name == "Chorus");
+    CHECK(back->song.patterns[1].rows == 32);
+    CHECK(report.unknownFields == 1); // kept as it was, not an error
 }
 
 TEST_CASE("model codec: an instrument's freesp16 sound (fork, P1 one pool) round-trips", "[services][codec][trk]")

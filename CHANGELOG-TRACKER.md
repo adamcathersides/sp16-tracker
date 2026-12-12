@@ -5,6 +5,27 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.8]
+
+### Added
+- **Pattern colour picker** (ARRANGER: tap the **COLOUR** button in the right-hand panel): any colour from a hue ×
+  saturation field and a brightness bar (touch, or knobs HUE · SAT · BRIGHT), the new colour beside the old one, and
+  a **RECENT** row of the last 8 colours picked, kept across projects (SELECT turn / tap; SELECT push = OK). NONE
+  removes the colour. Knob 6 still steps through the 16 track colours.
+- **LIVE's STEP keys show pattern colours**: a pattern holding notes lights dim in its colour (amber without one);
+  playing stays white, queued blinks white.
+
+### Changed
+- ARRANGER's list shows each position's pattern as its number alone (`03`, not `PAT 03`); the names line up closer.
+- Pattern names are drawn in the normal text colour, with a swatch of the pattern's colour beside them (so any colour
+  stays readable).
+- Pattern colours set with 0.1.4–0.1.7 (the 16-colour index) are not read any more: those patterns load with no
+  colour; the rest of the project loads as before.
+
+### Fixed
+- TRACKER: the toast shown when SHIFT + the last knob picks the pattern named the next pattern (`PATTERN 02` while
+  the knob showed `01`).
+
 ## [0.1.7]
 
 ### Added

@@ -9,6 +9,7 @@
 #include "gui/widgets/ChannelStrip.h"
 #include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
+#include "gui/theme/Theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -855,6 +856,31 @@ TEST_CASE("snapshot.tracker: OFF — SELECT push writes the note stop on an empt
     fx.shell->dispatch(shiftOff, fx.now);
 }
 
+TEST_CASE("snapshot.tracker: SHIFT + VIEW knob — the toast names the pattern selected, as the knob does "
+          "(Developer 2026-12-12: toast said PATTERN 02 while the knob said 01)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.songPattern = 0;
+    fx.views["tracker"] = &v;
+    fx.onCommand = [](const gui::UiCommand& c) { // the app: trk.pattern changes the view before the screen reads it
+        if (c.id == "trk.pattern")
+            v.songPattern = c.a;
+    };
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.pattern 1 "));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PATTERN 01"));
+    CHECK_FALSE(has(t, "PATTERN 02"));
+}
+
 TEST_CASE("snapshot.tracker: MUTE — a tap mutes / unmutes the cursor's track, held + pad n track n (Developer 2026-12-08)",
           "[snapshot][tracker]")
 {
@@ -999,7 +1025,7 @@ TEST_CASE("snapshot.arranger: the song's order list — positions and their patt
     tap(L::slotD.x + L::slotD.w / 2, L::slotD.y + L::slotD.h / 2);
     REQUIRE(fx.shell->current().id == "track.arranger");
     auto t = texts(fx.settle());
-    CHECK(has(t, "PAT 03"));
+    CHECK(has(t, "03"));            // the list: the pattern's number, no "PAT" (Developer 2026-12-12)
     CHECK(has(t, "07 / 32"));      // the playing position counts its rows
     CHECK(has(t, "EDIT"));         // the pattern TRACKER edits
     CHECK(has(t, "ARRANGER"));     // its menu button
@@ -1042,7 +1068,7 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
     a.pattern[0] = 0, a.pattern[1] = 3;
     a.rows[0] = 64, a.rows[1] = 32;
     a.hasNotes[0] = 1, a.hasNotes[1] = 1;
-    a.colour[1] = 4;
+    a.colour[1] = 0x3A7FD0; // a colour from the picker (0xRRGGBB, Developer 2026-12-12)
     std::snprintf(a.name[1].data(), a.name[1].size(), "Chorus");
     fx.views["arranger"] = &a;
     static gui::screens::TrackerView v;
@@ -1058,10 +1084,10 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
     CHECK(has(t, "COLOUR"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/arranger-named.ppm");
 
-    // COLOUR (knob 6) on the cursor's pattern: position 00 plays PAT 00 (no colour) → colour 01.
+    // COLOUR (knob 6) on the cursor's pattern: position 00 plays PAT 00 (no colour) → track colour 01, as 0xRRGGBB.
     fx.sent.clear();
     fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
-    CHECK(sentStartsWith(fx, "arr.colour 0 0"));
+    CHECK(sentStartsWith(fx, "arr.colour 0 " + std::to_string(gui::theme::trackColour(1) & 0x00FFFFFFu) + " 0"));
     // NAME (rail 5): the keyboard dialog; OK names the cursor's pattern.
     fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now); // position 01 (PAT 03)
     namespace L = gui::layout;
@@ -1093,10 +1119,83 @@ TEST_CASE("snapshot.arranger: pattern NAME (keyboard) and COLOUR (knob 6) on the
 
     // TRACKER's footer: the pattern edited with its name.
     v.songPattern = 3;
-    v.songPatternColour = 4;
+    v.songPatternColour = 0x3A7FD0;
     std::snprintf(v.songPatternName.data(), v.songPatternName.size(), "Chorus");
     REQUIRE(fx.shell->open("track.tracker"));
     CHECK(has(texts(fx.settle()), "PAT 03  Chorus"));
+}
+
+TEST_CASE("snapshot.arranger: the COLOUR button opens the colour picker — any colour, RECENT colours, OK / NONE / "
+          "CANCEL (Developer 2026-12-12)",
+          "[snapshot][tracker][arranger]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::ArrangerView a;
+    a = {};
+    a.count = 2;
+    a.implicit = false;
+    a.pattern[0] = 0, a.pattern[1] = 3;
+    a.rows[0] = 64, a.rows[1] = 32;
+    a.hasNotes[0] = 1, a.hasNotes[1] = 1;
+    a.colour[1] = 0x3A7FD0;
+    std::snprintf(a.name[1].data(), a.name[1].size(), "Chorus");
+    a.recent = {0xFF8000, 0x20C060, 0xC02080};
+    a.recentCount = 3;
+    fx.views["arranger"] = &a;
+    namespace L = gui::layout;
+    auto tap = [&](float x, float y) {
+        const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+            fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+        fx.settle();
+    };
+    const float buttonX = 776 + 70, buttonY = L::contentTop + 56; // the info panel's COLOUR button
+    REQUIRE(fx.shell->open("track.arranger"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now); // position 01 (PAT 03)
+    fx.settle();
+    tap(buttonX, buttonY);
+    REQUIRE(fx.shell->current().id == "track.patternColour");
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PATTERN COLOUR"));
+    CHECK(has(t, "PATTERN 03"));
+    CHECK(has(t, "#3A7FD0")); // starts on the pattern's colour
+    CHECK(has(t, "WAS"));
+    CHECK(has(t, "RECENT"));
+    CHECK(has(t, "HUE"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/pattern-colour.ppm");
+
+    // The knobs: HUE 5° per detent (SHIFT: 1°).
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob1, 2}, fx.now);
+    CHECK_FALSE(has(texts(fx.settle()), "#3A7FD0"));
+    // SELECT turn: the recent colours, newest first; push = OK (from the picker: c = 1), back to ARRANGER.
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now);
+    CHECK(has(texts(fx.settle()), "#FF8000"));
+    fx.sent.clear();
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sentStartsWith(fx, "arr.colour 3 " + std::to_string(0xFF8000) + " 1"));
+    CHECK(fx.shell->current().id == "track.arranger");
+
+    // Back on ARRANGER the cursor stays on the pattern coloured (position 01); a tap on a RECENT swatch, then OK.
+    CHECK(has(texts(fx.settle()), "POSITION 01  \xC2\xB7  PATTERN 03"));
+    tap(buttonX, buttonY);
+    REQUIRE(fx.shell->current().id == "track.patternColour");
+    tap(340 + 68 + 28, L::contentTop + 360 + 28); // RECENT 2
+    CHECK(has(texts(fx.settle()), "#20C060"));
+    fx.sent.clear();
+    tap(L::railItemOf(0, 3).x + 20, L::railItemOf(0, 3).y + 20); // OK
+    CHECK(sentStartsWith(fx, "arr.colour 3 " + std::to_string(0x20C060) + " 1"));
+    // NONE clears it; CANCEL (and BACK) send nothing.
+    tap(buttonX, buttonY);
+    fx.sent.clear();
+    tap(L::railItemOf(1, 3).x + 20, L::railItemOf(1, 3).y + 20);
+    CHECK(sentStartsWith(fx, "arr.colour 3 -1 0"));
+    CHECK(fx.shell->current().id == "track.arranger");
+    tap(buttonX, buttonY);
+    fx.sent.clear();
+    tap(L::railItemOf(2, 3).x + 20, L::railItemOf(2, 3).y + 20);
+    CHECK(fx.sent.empty());
+    CHECK(fx.shell->current().id == "track.arranger");
 }
 
 TEST_CASE("snapshot.tracker: the track box names the cursor's track in its colour (no sample badges); a tap opens its "

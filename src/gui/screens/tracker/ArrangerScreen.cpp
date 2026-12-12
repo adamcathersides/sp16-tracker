@@ -1,9 +1,9 @@
 // ARRANGER (fork, tracker-first DESIGN-v2 §2c): the song's order list — which pattern each
 // song position plays. Reached from the context bar's POS · PAT · ROW readout and the ARRANGER menu button.
 //
-// The list: one row per position — POS, the pattern's COLOUR swatch, the pattern (PAT, decimal 00–255), its NAME, its
-// length, "empty" when it holds no notes; the playing position marked ▶ (its row counting), the cursor highlighted,
-// the pattern TRACKER edits marked EDIT. An empty order list shows one position: the pattern TRACKER edits, looped —
+// The list: one row per position — POS, the pattern's COLOUR swatch, the pattern (decimal 00–255; no "PAT", Developer
+// 2026-12-12), its NAME, its length, "empty" when it holds no notes; the playing position marked ▶ (its row
+// counting), the cursor highlighted, the pattern TRACKER edits marked EDIT. An empty order list shows one position: the pattern TRACKER edits, looped —
 // the first edit here makes it the song's position 00.
 // SELECT turn = the cursor; SELECT push (or a tap on the cursor's row) = edit that position's pattern on TRACKER.
 // Rail: NEW (a new empty pattern after the cursor, the same length) · CLONE (a copy as a new pattern, after) · REPEAT
@@ -12,7 +12,9 @@
 // pattern loops; LIVE's STEP keys queue others) — the switch happens where the playing pattern ends (stopped: at once).
 // Knobs: POSITION · PATTERN (which pattern the position plays) · ROWS (its length, 1–256; SHIFT: one row, else a beat)
 // · LPB (the song's lines per beat) · MOVE (the position up / down the list) · COLOUR (the pattern's: none, 1–16 =
-// the track colours). NAME and COLOUR belong to the pattern: every position playing it shows them.
+// the track colours). The COLOUR button in the info panel (tap) opens the colour picker (PatternColourScreen.cpp: any
+// colour, recent colours; Developer 2026-12-12). NAME and COLOUR belong to the pattern: every position playing it
+// shows them.
 // Data: view "arranger" (ArrangerView.h); commands arr.* and trk.pattern (app/views/track/Tracker.cpp).
 #include "gui/screens/tracker/ArrangerView.h"
 
@@ -45,7 +47,7 @@ using Kind = hal::ControlEvent::Kind;
 
 constexpr RectF kArea {224, L::contentTop, 1040, L::contentH};
 constexpr RectF kList {224, L::contentTop, 520, L::contentH};
-constexpr float kHeadH = 28, kRowH = 26, kInfoX = 776, kRowsX = 360;
+constexpr float kHeadH = 28, kRowH = 26, kInfoX = 776, kRowsX = 360, kNameX = 128;
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 128; // the LIVE lines and a 16-character name (UTF-8: up to 64 bytes)
 constexpr int kMaxPattern = 255, kMaxRows = 256, kMaxLpb = 32;
@@ -53,7 +55,8 @@ constexpr int kMaxPattern = 255, kMaxRows = 256, kMaxLpb = 32;
 constexpr int kOpNew = 0, kOpClone = 1, kOpRepeat = 2, kOpDelete = 3, kOpUp = 4, kOpDown = 5;
 constexpr int kRailNew = 0, kRailClone = 1, kRailRepeat = 2, kRailDelete = 3, kRailName = 4, kRailMode = 5;
 constexpr int kKnobPos = 0, kKnobPattern = 1, kKnobRows = 2, kKnobLpb = 3, kKnobMove = 4, kKnobColour = 5;
-constexpr int kColours = core::kTracks; // the track colours (theme::trackColour)
+constexpr int kColours = core::kTracks; // knob 6 steps through the track colours (theme::trackColour)
+constexpr RectF kColourButton {kInfoX, L::contentTop + 26 + 30 - 18, 140, 36}; // the info panel's COLOUR button
 constexpr int kNameMax = 16;   // = domain::trk::kPatternNameMax (characters)
 constexpr std::string_view kKnobKeys[kKnobs] = {"arr.position", "arr.patternNo", "arr.rowsNo", "arr.lpbNo", "arr.move", "arr.colourNo"};
 
@@ -75,8 +78,15 @@ class ArrangerBody final : public Widget, public StripOwner, public RailOwner
 public:
     explicit ArrangerBody(const BodyArgs& a) noexcept : host_(a.host)
     {
-        // Start on the playing position, else the first one that plays the pattern TRACKER edits.
+        // Back from the colour picker: where the cursor was. Else start on the playing position, else the first one
+        // that plays the pattern TRACKER edits.
         const auto& v = view();
+        if (host_ != nullptr && host_->state().arrangerReturn >= 0)
+        {
+            cursor_ = host_->state().arrangerReturn;
+            host_->state().arrangerReturn = -1;
+            return;
+        }
         cursor_ = v.playingPos >= 0 ? v.playingPos : 0;
         if (v.playingPos < 0)
             for (int i = 0; i < v.count; ++i)
@@ -129,14 +139,14 @@ public:
             dl.text(kList.x + 12, yc, Align::Left, TextStyleId::Body, plays ? p.play : i == cur ? p.accent : p.text2, text);
             const int colour = v.colour[static_cast<std::size_t>(i)];
             if (colour >= 0) // the pattern's COLOUR: a swatch before its number
-                dl.fill({kList.x + 76, y + 5, 8, kRowH - 10}, theme::trackColour(colour + 1), tk::radiusXs);
-            std::snprintf(text, sizeof text, "PAT %02d", pat);
+                dl.fill({kList.x + 76, y + 5, 8, kRowH - 10}, theme::patternColour(colour), tk::radiusXs);
+            std::snprintf(text, sizeof text, "%02d", pat);
             dl.text(kList.x + 92, yc, Align::Left, TextStyleId::Body, v.hasNotes[static_cast<std::size_t>(i)] ? p.text1 : p.text3, text);
             const auto& name = v.name[static_cast<std::size_t>(i)];
             if (name[0] != 0)
-                dl.text(kList.x + 168, yc, Align::Left, TextStyleId::Body, colour >= 0 ? theme::trackColour(colour + 1) : p.text1, name.data());
+                dl.text(kList.x + kNameX, yc, Align::Left, TextStyleId::Body, p.text1, name.data());
             else if (! v.hasNotes[static_cast<std::size_t>(i)])
-                dl.text(kList.x + 168, yc, Align::Left, TextStyleId::Caption, p.text3, "empty");
+                dl.text(kList.x + kNameX, yc, Align::Left, TextStyleId::Caption, p.text3, "empty");
             if (plays && v.playRow >= 0)
                 std::snprintf(text, sizeof text, "%02d / %d", v.playRow, v.rows[static_cast<std::size_t>(i)]);
             else
@@ -154,11 +164,18 @@ public:
         {
             const int colour = v.colour[static_cast<std::size_t>(cur)];
             const auto& name = v.name[static_cast<std::size_t>(cur)];
+            // The COLOUR button: the pattern's colour (or none); a tap opens the colour picker.
+            const RectF b = kColourButton;
+            dl.fill(b, p.surface2, tk::radiusS);
+            dl.stroke(b, p.border, 1, tk::radiusS);
             if (colour >= 0)
-                dl.fill({kInfoX, y - 9, 18, 18}, theme::trackColour(colour + 1), tk::radiusXs);
-            dl.text(kInfoX + (colour >= 0 ? 28 : 0), y, Align::Left, TextStyleId::Body, name[0] != 0 ? p.text1 : p.text3,
-                    name[0] != 0 ? name.data() : "no name  (NAME on the rail, COLOUR on knob 6)");
-            y += 30;
+                dl.fill({b.x + 8, b.y + 8, 20, b.h - 16}, theme::patternColour(colour), tk::radiusXs);
+            else
+                dl.stroke({b.x + 8, b.y + 8, 20, b.h - 16}, p.text3, 1, tk::radiusXs);
+            dl.text(b.x + 38, b.y + b.h / 2, Align::Left, TextStyleId::Label, p.text1, "COLOUR");
+            dl.text(b.x + b.w + 14, y, Align::Left, TextStyleId::Body, name[0] != 0 ? p.text1 : p.text3,
+                    name[0] != 0 ? name.data() : "no name  (NAME on the rail)");
+            y += 40; // below the COLOUR button
         }
         std::snprintf(text, sizeof text, "%d rows  \xC2\xB7  LPB %d  \xC2\xB7  %d positions", v.rows[static_cast<std::size_t>(cur)], v.lpb, v.count);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
@@ -179,7 +196,7 @@ public:
             "CLONE: a copy of this pattern, as a new pattern",
             "REPEAT: this pattern again (the same pattern)",
             "DELETE: remove the position (the pattern stays)",
-            "NAME / COLOUR knob: the pattern's name and colour",
+            "NAME / COLOUR: the pattern's name and colour",
             "MODE: ARRANGEMENT \xE2\x86\x94 LIVE (loops this pattern)",
             "Knobs: PATTERN changes it, ROWS its length,",
             "MOVE shifts the position up / down",
@@ -210,6 +227,11 @@ public:
         if (touch::isTouch(e) && e.value == touch::kDown)
         {
             const float x = touch::x(e), y = touch::y(e);
+            if (contains(kColourButton, x, y))
+            {
+                openColourPicker();
+                return true;
+            }
             if (! contains(kList, x, y) || y < kList.y + kHeadH)
                 return false;
             const int i = firstShown() + static_cast<int>((y - kList.y - kHeadH) / kRowH);
@@ -282,9 +304,11 @@ public:
         case kKnobMove: c.value = 0; len = std::snprintf(text.data(), text.size(), "\xE2\x96\xB2\xE2\x96\xBC"); break; // ▲▼
         case kKnobColour:
         {
-            const int colour = v.colour[static_cast<std::size_t>(cur)];
-            c.value = static_cast<float>(colour);
-            len = colour < 0 ? std::snprintf(text.data(), text.size(), "NONE") : std::snprintf(text.data(), text.size(), "%02d", colour + 1);
+            const int k = paletteIndex(v.colour[static_cast<std::size_t>(cur)]);
+            c.value = static_cast<float>(std::max(k, -1));
+            len = v.colour[static_cast<std::size_t>(cur)] < 0 ? std::snprintf(text.data(), text.size(), "NONE")
+                  : k >= 0 ? std::snprintf(text.data(), text.size(), "%02d", k + 1)
+                           : std::snprintf(text.data(), text.size(), "OWN"); // a colour from the picker
             break;
         }
         default: c.disabled = true; return;
@@ -313,14 +337,35 @@ public:
             for (int i = 0; i < std::abs(detents); ++i)
                 op(detents > 0 ? kOpDown : kOpUp, std::clamp(cursor() + (detents > 0 ? 1 : -1), 0, std::max(0, v.count - 1)), nullptr);
             return true;
-        case kKnobColour:
-            host_->command({"arr.colour", patternAt(cur), std::clamp(v.colour[static_cast<std::size_t>(cur)] + detents, -1, kColours - 1), 0});
+        case kKnobColour: // NONE, then the 16 track colours (a picked colour of its own: from NONE)
+        {
+            const int k = std::clamp(std::max(paletteIndex(v.colour[static_cast<std::size_t>(cur)]), -1) + detents, -1, kColours - 1);
+            host_->command({"arr.colour", patternAt(cur), k < 0 ? -1 : static_cast<int>(theme::trackColour(k + 1) & 0x00FFFFFFu), 0});
             return true;
+        }
         default: return false;
         }
     }
 
 private:
+    // A COLOUR's track colour index 0–15 (knob 6), −1 = none, −2 = a colour of its own (the picker).
+    static int paletteIndex(int rgb)
+    {
+        if (rgb < 0)
+            return -1;
+        for (int k = 0; k < kColours; ++k)
+            if (static_cast<std::uint32_t>(rgb) == (theme::trackColour(k + 1) & 0x00FFFFFFu))
+                return k;
+        return -2;
+    }
+    void openColourPicker()
+    {
+        auto& st = host_->state();
+        st.colourPattern = patternAt(cursor());
+        st.colourStart = view().colour[static_cast<std::size_t>(cursor())];
+        st.arrangerReturn = cursor();
+        host_->open("track.patternColour");
+    }
     // An order edit at the cursor; on success the cursor goes to `next` (where domain::trk::editOrder leaves it).
     void op(int what, int next, const char* toast)
     {

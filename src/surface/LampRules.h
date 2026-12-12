@@ -71,6 +71,18 @@ constexpr std::uint32_t ledColour(int colourIndex) noexcept
     return kLedColours[static_cast<std::size_t>(colourIndex) % kLedColours.size()];
 }
 
+// Any 0xRRGGBB colour (a pattern's COLOUR from the picker; fork) on an RGB LED: its hue at full saturation and full
+// level, as kLedColours are (pastel and dark colours wash out or vanish on the LEDs); greys light white.
+constexpr std::uint32_t ledFromRgb(std::uint32_t rgb) noexcept
+{
+    const std::uint32_t r = rgb >> 16 & 0xFFu, g = rgb >> 8 & 0xFFu, b = rgb & 0xFFu;
+    const std::uint32_t mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (mx - mn < 24u) // (nearly) grey
+        return 0xFFFFFFu;
+    const auto full = [mx, mn](std::uint32_t c) { return (c - mn) * 255u / (mx - mn); };
+    return full(r) << 16 | full(g) << 8 | full(b);
+}
+
 inline constexpr double kBlinkSlowHz = 2.0, kBlinkFastHz = 6.0; // UI-150
 inline constexpr double kFlashMs = 1000.0;                      // UI-151: back to the base colour in about 1 s
 inline constexpr double kPulseMs = 1500.0;                      // a soloed pad's breath (own)

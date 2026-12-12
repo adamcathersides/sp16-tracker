@@ -330,11 +330,23 @@ TEST_CASE("app: ARRANGER — arr.* edit the order list; POS · PAT · ROW and FO
     CHECK(a->count == 1);
     CHECK(a->pattern[0] == 2);
     REQUIRE(router.command({"arr.rows", 2, 8, 0})); // pattern 02: 8 rows (2 beats)
-    REQUIRE(router.command({"arr.colour", 2, 4, 0})); // COLOUR 05 (Developer 2026-12-11)
+    REQUIRE(router.command({"arr.colour", 2, 0x3A7FD0, 0})); // COLOUR from the knob: not a recent colour
+    a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
+    CHECK(a->recentCount == 0);
+    // From the picker (c = 1, Developer 2026-12-12): first in the RECENT row, no duplicates, newest first.
+    REQUIRE(router.command({"arr.colour", 2, 0x102030, 1}));
+    REQUIRE(router.command({"arr.colour", 2, 0xFF8000, 1}));
+    REQUIRE(router.command({"arr.colour", 2, 0x102030, 1}));
     REQUIRE(a->setName);
     a->setName(2, "Verse"); // NAME
     a = static_cast<const gui::screens::ArrangerView*>(router.view("arranger"));
-    CHECK(a->colour[0] == 4);
+    CHECK(a->colour[0] == 0x102030);
+    REQUIRE(a->recentCount == 2);
+    CHECK(a->recent[0] == 0x102030);
+    CHECK(a->recent[1] == 0xFF8000);
+    CHECK(settings.list("arranger.recentColours") == std::vector<std::string> {"102030", "FF8000"});
+    CHECK(static_cast<const gui::screens::TrackerView*>(router.view("tracker"))->songPatternColour == 0x102030);
+    CHECK(static_cast<const gui::screens::TrackerView*>(router.view("tracker"))->patternColour[2] == 0x102030);
     CHECK(std::string(a->name[0].data()) == "Verse");
     CHECK(std::string(static_cast<const gui::screens::TrackerView*>(router.view("tracker"))->songPatternName.data()) == "Verse");
     REQUIRE(router.command({"arr.op", 2, 0, 0}));   // REPEAT

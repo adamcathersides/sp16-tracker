@@ -10,6 +10,7 @@
 #include "params/Params.h"
 #include "snapshot/Snapshot.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -110,6 +111,8 @@ struct ShellFixture
     std::map<std::string, const void*, std::less<>> views; // demo view structs by name (the screens' fixtures)
     // Fork: the commands the screens sent ("id a b c"); the handler still answers false (no domain), as before.
     std::vector<std::string> sent;
+    // Fork: an optional stand-in for the domain, run on each command (e.g. update a demo view as the app would).
+    std::function<void(const gui::UiCommand&)> onCommand;
 
     ShellFixture()
     {
@@ -125,6 +128,8 @@ struct ShellFixture
         cfg.commands = [this](const gui::UiCommand& c) {
             sent.push_back(std::string(c.id) + " " + std::to_string(c.a) + " " + std::to_string(c.b) + " " +
                            std::to_string(c.c));
+            if (onCommand)
+                onCommand(c);
             return false;
         };
         cfg.views = [this](std::string_view n) -> const void* {

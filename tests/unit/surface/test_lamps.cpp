@@ -289,6 +289,32 @@ TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork
     CHECK(f[sp16::Control::Step3].mode != LampMode::On);
 }
 
+TEST_CASE("lamp frame: LIVE's patterns light dim in their COLOUR; playing / queued stay white (Developer 2026-12-12)")
+{
+    Rig r;
+    r.shell.slots.page = 0;
+    r.shell.slots.selected = 2; // playing
+    r.shell.slots.queued = 3;
+    r.shell.slots.loaded = 0b11111;
+    r.shell.slots.colours[0] = 0x3A7FD0; // a muted blue from the picker: its hue at full level
+    r.shell.slots.colours[1] = 0x808080; // grey: white
+    r.shell.slots.colours[2] = 0xFF0000; // playing: white whatever its colour
+    r.shell.slots.colours[3] = 0x00FF00; // queued: blinks white
+    r.shell.slots.colours[5] = 0xFF00FF; // no notes
+    // pattern 04: no colour → amber
+    auto f = r.frame();
+    CHECK(f[sp16::Control::Step1].mode == LampMode::Dim);
+    CHECK(f[sp16::Control::Step1].rgb == surface::ledFromRgb(0x3A7FD0));
+    CHECK(surface::ledFromRgb(0x3A7FD0) == 0x0075FFu);
+    CHECK(f[sp16::Control::Step2].rgb == 0xFFFFFFu);
+    CHECK(f[sp16::Control::Step3].mode == LampMode::On);
+    CHECK(f[sp16::Control::Step3].rgb == lampcolour::white);
+    CHECK(f[sp16::Control::Step4].mode == LampMode::BlinkFast);
+    CHECK(f[sp16::Control::Step4].rgb == lampcolour::white);
+    CHECK(f[sp16::Control::Step5].rgb == lampcolour::amber);
+    CHECK(f[sp16::Control::Step6].mode == LampMode::Off); // no notes: off even with a colour
+}
+
 TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTERN mode")
 {
     Rig r;
