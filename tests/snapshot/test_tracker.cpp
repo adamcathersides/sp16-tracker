@@ -1229,3 +1229,52 @@ TEST_CASE("snapshot.tracker: the track box names the cursor's track in its colou
     fx.settle();
     CHECK(fx.shell->current().id == "channel.menu");
 }
+
+TEST_CASE("snapshot.tracker: a tap on the strip's tab swaps to the PATTERN knob page — PATTERN · ROWS · LPB · COLOUR "
+          "(Developer 2026-12-12: rows and LPB on the pattern screen)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.songPattern = 3;
+    v.lpb = 4;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "TRACKER  1/2"));
+    CHECK(has(t, "NOTE"));
+    auto tapTab = [&] {
+        namespace L = gui::layout;
+        const auto lx = static_cast<std::int16_t>(std::lround(40 / gui::touch::kToCanvas));
+        const auto ly = static_cast<std::int16_t>(std::lround((L::stripY + 12) / gui::touch::kToCanvas));
+        for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        {
+            hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+            fx.shell->dispatch(e, fx.now);
+        }
+        return texts(fx.settle());
+    };
+    t = tapTab();
+    CHECK(has(t, "PATTERN  2/2"));
+    CHECK(has(t, "ROWS"));
+    CHECK(has(t, "LPB"));
+    CHECK(has(t, "32")); // the pattern's rows
+    CHECK(has(t, "NONE")); // no colour
+    // Knob 2 = ROWS: a beat (LPB rows) per detent; SHIFT: one row. Knob 3 = LPB.
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, 1}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.rows 3 36 "));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob2, -1}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.rows 3 31 "));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, 2}, fx.now);
+    CHECK(sentStartsWith(fx, "arr.lpb 6 "));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob1, 1}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.pattern 4 "));
+    // Again: back to the notes page.
+    t = tapTab();
+    CHECK(has(t, "TRACKER  1/2"));
+    CHECK(has(t, "NOTE"));
+}

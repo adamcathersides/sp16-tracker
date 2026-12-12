@@ -34,6 +34,21 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
 
 NOTE, VEL, insert / delete and the slice only change the pattern with **EDIT on**.
 
+### Knob page 2: PATTERN
+
+**Tap the strip's tab** (bottom left, `TRACKER  1/2`) to switch the knobs to the pattern's settings
+(`PATTERN  2/2`); tap it again to go back.
+
+| Knob | Turn | SHIFT + turn |
+|---|---|---|
+| 1 **PATTERN** | The pattern being edited (00–255) | |
+| 2 **ROWS** | The pattern's length, 1–256: one beat (LPB rows) per detent | One row |
+| 3 **LPB** | The song's lines per beat (1–32) | |
+| 4 **COLOUR** | The pattern's colour: NONE or one of the 16 track colours (any colour: ARRANGER's colour picker) | |
+
+Making a pattern shorter deletes the notes past its new end (undo brings them back). The page resets to the notes
+page when you leave the screen.
+
 ## Other controls
 
 | Control | Action |
@@ -130,8 +145,8 @@ when you leave the screen and across restarts.
 ## Patterns
 
 **SHIFT + knob 6** picks the pattern you edit (00–255). If the song has an order list, what plays depends on the
-ARRANGER; while the order list is empty, the edited pattern loops. Pattern length and LPB are set in the
-[ARRANGER](arranger.md).
+ARRANGER; while the order list is empty, the edited pattern loops. The pattern's length, the LPB and the colour are
+on [knob page 2](#knob-page-2-pattern), and also in the [ARRANGER](arranger.md).
 
 ## Slices from the pads
 

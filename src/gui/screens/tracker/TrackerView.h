@@ -85,6 +85,7 @@ struct TrackerView
         return c;
     }();
     int songPattern = 0;   // the song pattern shown
+    int lpb = 4;           // the song's lines per beat (TRACKER's PATTERN knob page)
     int songPatternColour = -1;                // its COLOUR (ARRANGER; −1 = none, else 0xRRGGBB)
     std::array<char, 68> songPatternName {};   // its NAME (ARRANGER; empty = none)
 };

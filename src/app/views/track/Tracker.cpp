@@ -359,6 +359,7 @@ struct TrackerPart
         const model::TrkPattern* pat = pi < static_cast<int>(p.song.patterns.size()) ? &p.song.patterns[static_cast<std::size_t>(pi)] : nullptr;
         view.songMode = true;
         view.songPattern = pi;
+        view.lpb = p.song.lpb;
         view.songPatternColour = pat != nullptr ? std::clamp(pat->colour, -1, model::trk::kColourMax) : -1; // ARRANGER's COLOUR / NAME
         std::snprintf(view.songPatternName.data(), view.songPatternName.size(), "%s", pat != nullptr ? pat->name.c_str() : "");
         view.patternUsed = 0; // P3c (JAM): the patterns that hold notes (the STEP lamps)

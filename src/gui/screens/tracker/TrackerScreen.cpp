@@ -35,6 +35,8 @@
 // track (the notes below move down / up; Developer 2026-12-08). SELECT push: an empty cell gets OFF (the note stop),
 // anything else is cleared. MUTE: a tap mutes / unmutes the cursor's track, MUTE held + pad n = track n (Developer
 // 2026-12-08: the MUTE key no longer writes OFF).
+// Knob page 2 (Developer 2026-12-12): a tap on the strip's tab (TRACKER 1/2 ↔ PATTERN 2/2) swaps the knobs to PATTERN ·
+// ROWS · LPB · COLOUR of the edited pattern (as ARRANGER's knobs; arr.rows / arr.lpb / arr.colour, trk.pattern).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -126,6 +128,27 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
 const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRK\xC2\xB7INS", 1, 16),
                                    makeColumn("NOTE", 0, 119),      makeColumn("VEL", 1, 127),
                                    makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW\xC2\xB7PAT", 0, kDensities - 1)};
+
+// Knob page 2, PATTERN (Developer 2026-12-12: "the number of pattern rows and LPB on the pattern screen"): a tap on the
+// strip's tab swaps pages. PATTERN (the one edited) · ROWS (its length; a beat per detent, SHIFT: one row) · LPB (the
+// song's) · COLOUR (NONE + the 16 track colours, as ARRANGER's knob 6); the other columns stay empty.
+constexpr int kPageKnobs = 4, kKnobPattern = 0, kKnobRows = 1, kKnobLpb = 2, kKnobColour = 3;
+constexpr int kMaxRowsN = 256, kMaxLpb = 32, kColours = core::kTracks;
+constexpr std::string_view kPageKeys[kPageKnobs] = {"trk.pagePattern", "trk.pageRows", "trk.pageLpb", "trk.pageColour"};
+const ColumnSpec kPageSpecs[kPageKnobs] = {makeColumn("PATTERN", 0, kMaxPattern), makeColumn("ROWS", 1, kMaxRowsN),
+                                           makeColumn("LPB", 1, kMaxLpb), makeColumn("COLOUR", -1, kColours - 1)};
+constexpr std::string_view kTabNotes = "TRACKER  1/2", kTabPattern = "PATTERN  2/2";
+constexpr StripSpec kPatternStrip {kTabPattern, {kPageKeys[0], kPageKeys[1], kPageKeys[2], kPageKeys[3], {}, {}}, 0};
+// A COLOUR's track colour index 0–15, −1 = none, −2 = a colour of its own (the picker).
+int paletteIndex(int rgb)
+{
+    if (rgb < 0)
+        return -1;
+    for (int k = 0; k < kColours; ++k)
+        if (static_cast<std::uint32_t>(rgb) == (theme::trackColour(k + 1) & 0x00FFFFFFu))
+            return k;
+    return -2;
+}
 
 class TrackerBody final : public Widget, public StripOwner
 {
@@ -587,12 +610,28 @@ public:
         for (int i = 0; i < kKnobs; ++i)
             if (key == kKnobKeys[i])
                 return &kSpecs[i];
+        for (int i = 0; i < kPageKnobs; ++i)
+            if (key == kPageKeys[i])
+                return &kPageSpecs[i];
         return nullptr;
+    }
+    bool stripTabTap() override
+    {
+        if (host_ == nullptr)
+            return false;
+        page_ = page_ == 0 ? 1 : 0;
+        host_->bindStrip(page_ == 1 ? &kPatternStrip : nullptr);
+        return true;
     }
     void stripColumn(int column, ParamColumnModel& c) const override
     {
         if (column < 0 || column >= kKnobs)
             return;
+        if (page_ == 1)
+        {
+            patternColumn(column, c);
+            return;
+        }
         const auto& cell = view().cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(row_)];
         const bool has = cell.kind == TrackerCellKind::Full || cell.kind == TrackerCellKind::Half;
         auto& text = text_[static_cast<std::size_t>(column)];
@@ -644,6 +683,8 @@ public:
     {
         if (host_ == nullptr)
             return false;
+        if (page_ == 1)
+            return patternTurn(column, detents, fine);
         const auto& v = view();
         const auto& tv = v.tracks[static_cast<std::size_t>(track_)];
         const auto& cell = v.cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(row_)];
@@ -736,6 +777,58 @@ public:
     }
 
 private:
+    // Knob page 2 (PATTERN): the edited pattern's number, length, colour and the song's LPB.
+    void patternColumn(int column, ParamColumnModel& c) const
+    {
+        const auto& v = view();
+        auto& text = text_[static_cast<std::size_t>(column)];
+        int len = 0;
+        switch (column)
+        {
+        case kKnobPattern: c.value = static_cast<float>(v.songPattern); len = std::snprintf(text.data(), text.size(), "%02d", v.songPattern); break;
+        case kKnobRows: c.value = static_cast<float>(rows()); len = std::snprintf(text.data(), text.size(), "%d", rows()); break;
+        case kKnobLpb: c.value = static_cast<float>(v.lpb); len = std::snprintf(text.data(), text.size(), "%d", v.lpb); break;
+        case kKnobColour:
+        {
+            const int k = paletteIndex(v.songPatternColour);
+            c.value = static_cast<float>(std::max(k, -1));
+            len = v.songPatternColour < 0 ? std::snprintf(text.data(), text.size(), "NONE")
+                  : k >= 0                ? std::snprintf(text.data(), text.size(), "%02d", k + 1)
+                                          : std::snprintf(text.data(), text.size(), "OWN"); // picked in ARRANGER
+            break;
+        }
+        default: c.disabled = true; return;
+        }
+        c.disabled = false;
+        c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(kTextChars) - 1)));
+    }
+    bool patternTurn(int column, int detents, bool fine)
+    {
+        const auto& v = view();
+        switch (column)
+        {
+        case kKnobPattern:
+        {
+            const int pattern = std::clamp(v.songPattern + detents, 0, kMaxPattern);
+            host_->command({"trk.pattern", pattern, 0, 0});
+            return true;
+        }
+        case kKnobRows: // a beat (LPB rows) per detent; SHIFT: one row
+        {
+            const int step = fine ? 1 : std::max(1, v.lpb);
+            host_->command({"arr.rows", v.songPattern, std::clamp(rows() + detents * step, 1, kMaxRowsN), 0});
+            return true;
+        }
+        case kKnobLpb: host_->command({"arr.lpb", std::clamp(v.lpb + detents, 1, kMaxLpb), 0, 0}); return true;
+        case kKnobColour:
+        {
+            const int k = std::clamp(std::max(paletteIndex(v.songPatternColour), -1) + detents, -1, kColours - 1);
+            host_->command({"arr.colour", v.songPattern, k < 0 ? -1 : static_cast<int>(theme::trackColour(k + 1) & 0x00FFFFFFu), 0});
+            return true;
+        }
+        default: return false;
+        }
+    }
     void moveRow(int by)
     {
         const int n = rows();
@@ -966,6 +1059,7 @@ private:
     bool marking_ = false;
     int markTrack_ = 0, markRow_ = 0;
     int octave_ = 4, editStep_ = 1, lastNote_ = 60;
+    int page_ = 0; // the knob page: 0 = TRACKER (notes), 1 = PATTERN (tap the strip's tab)
     Density density_ = Density::Auto;
     struct Held
     {
@@ -992,7 +1086,7 @@ void registerTracker(ScreenRegistry& screens, BodyRegistry& bodies)
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = {},
                             .bodyComponent = "Tracker",
-                            .strip = {"TRACKER",
+                            .strip = {kTabNotes,
                                       {"trk.row", "trk.track", "trk.note", "trk.velocity", "trk.octave", "trk.view"},
                                       1u << 3}});
 }
