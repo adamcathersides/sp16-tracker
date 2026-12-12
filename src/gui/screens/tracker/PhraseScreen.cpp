@@ -7,10 +7,13 @@
 // plays the phrase transposed by (the note − BASE): write the line at C-4 and trigger it with F-4, G-4 … to follow
 // a progression.
 //
-// Panel: REC = EDIT (as in the TRACKER). SELECT turn = line, SELECT push = a new phrase (when it has none),
-// SHIFT + SELECT push = clear the line (EDIT); pads = notes (pad 1 = C of OCTAVE; heard on the selected track,
-// written in EDIT, the cursor moves one line), SHIFT + pad = OFF; BAR 1–4 = lines 0 / 16 / 32 / 48.
-// Knobs: LINE · PHRASE · NOTE | LINES (SHIFT: LOOP on/off) · LPB · BASE.
+// Panel (0.3.0: the same controls as TRACKER): REC = EDIT. SELECT turn = line, SELECT push = a new phrase (when it
+// has none), else OFF on an empty line / clear it (EDIT); SHIFT + SELECT push = field NOTE ↔ VEL; pads = notes
+// (pad 1 = C of OCTAVE; heard on the selected track, written in EDIT, the cursor moves EDIT STEP lines), SHIFT + pad =
+// OFF; BAR 1–4 = lines 0 / 16 / 32 / 48. OCTAVE and EDIT STEP are TRACKER's settings.
+// Knobs: LINE · PHRASE · NOTE (on VEL: the velocity; the cursor stays; below the lowest note = OFF; SHIFT: insert /
+// delete a line) | LINES (SHIFT: LOOP on/off) · LPB · BASE. Keyboard: as TRACKER (Delete clears, Insert / Backspace
+// insert / delete lines, ← → fields, edit step, octave, ` OFF).
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "gui/screens/tracker/RowDirection.h"
@@ -46,6 +49,8 @@ constexpr int kKnobLine = 0, kKnobPhrase = 1, kKnobNote = 2, kKnobLines = 3, kKn
 constexpr std::string_view kKnobKeys[kKnobs] = {"phr.line", "phr.phrase", "phr.note", "phr.lines", "phr.lpb", "phr.base"};
 constexpr int kPropLines = 0, kPropLpb = 1, kPropLoop = 2, kPropBase = 3; // trk.phraseProps
 constexpr int kMaxLpb = 16, kMaxNote = 119;
+constexpr int kFieldNote = 0, kFieldVel = 1;
+constexpr std::string_view kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep"; // shared with TRACKER
 
 constexpr std::string_view kNoteNames[12] = {"C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"};
 int formatNote(int note, char* buf, std::size_t n) noexcept
@@ -69,6 +74,7 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
 }
 const ColumnSpec kSpecs[kKnobs] = {makeColumn("LINE", 0, 63),  makeColumn("PHRASE", -1, 15), makeColumn("NOTE", 0, 119),
                                    makeColumn("LINES", 1, 64), makeColumn("LPB", 1, 16),      makeColumn("BASE", 0, 119)};
+const ColumnSpec kVelSpec = makeColumn("VEL", 1, 127); // knob 3 on the VEL field (0.3.0)
 
 class PhraseBody final : public Widget, public StripOwner
 {
@@ -156,6 +162,9 @@ public:
             const int note = v.note[static_cast<std::size_t>(r)];
             char nt[8];
             formatNote(note, nt, sizeof nt);
+            if (r == row_) // the cursor's field
+                dl.fill({kList.x + (field_ == kFieldNote ? 56.0f : 104.0f), y + 2, field_ == kFieldNote ? 40.0f : 26.0f, kRowH - 4},
+                        theme::withOpacity(edit_ ? p.rec : p.accent, 0.35f), tk::radiusXs);
             dl.text(kList.x + 60, yc, Align::Left, TextStyleId::Caption, note == PhraseView::kNoNote ? p.text3 : p.text1, nt);
             char vel[8];
             if (note >= 0)
@@ -181,8 +190,10 @@ public:
         {
             if (v.instrument >= 0 && v.phrase < 0)
                 host_->command({"trk.phraseNew", v.instrument, 0, 0});
-            else if (shift && needEdit())
-                writeLine(-1, 0); // clear
+            else if (shift) // as TRACKER: SHIFT moves the field, the plain push deletes
+                field_ = field_ == kFieldNote ? kFieldVel : kFieldNote;
+            else
+                offOrClear();
             return true;
         }
         if (e.control == sp16::Control::Rec)
@@ -232,6 +243,12 @@ public:
         }
         if (sp16::isPad(e.control) || sp16::isStep(e.control))
             return true;
+        if (e.kind == Kind::Press && e.control == sp16::Control::ExtClear) // Delete: clear the line
+        {
+            if (needEdit() && v.phrase >= 0)
+                writeLine(-1, 0, false);
+            return true;
+        }
         return keyboardKey(e, v);
     }
 
@@ -275,9 +292,32 @@ public:
         case C::ExtPageDown: moveRow(16); return true;
         case C::ExtTop: row_ = 0; return true;
         case C::ExtBottom: row_ = std::max(0, v.lines - 1); return true;
+        case C::ExtFieldLeft:
+        case C::ExtFieldRight: field_ = field_ == kFieldNote ? kFieldVel : kFieldNote; return true;
         case C::ExtOctaveDown:
         case C::ExtOctaveUp:
-            octave_ = std::clamp(octave_ + (e.control == C::ExtOctaveUp ? 1 : -1), 0, 8);
+        {
+            octave_ = std::clamp(setting(kSetOctave, octave_) + (e.control == C::ExtOctaveUp ? 1 : -1), 0, 8);
+            store(kSetOctave, octave_);
+            char text[kTextChars];
+            std::snprintf(text, sizeof text, "OCTAVE %d", octave_);
+            host_->showToast(text);
+            return true;
+        }
+        case C::ExtStepDown:
+        case C::ExtStepUp:
+        {
+            const int step = std::clamp(setting(kSetEditStep, 1) + (e.control == C::ExtStepUp ? 1 : -1), 0, 16);
+            store(kSetEditStep, step);
+            char text[kTextChars];
+            std::snprintf(text, sizeof text, "EDIT STEP %d", step);
+            host_->showToast(text);
+            return true;
+        }
+        case C::ExtInsertRow:
+        case C::ExtDeleteRow:
+            if (needEdit())
+                shiftLines(e.control == C::ExtInsertRow);
             return true;
         case C::ExtNoteOff:
             if (needEdit() && v.phrase >= 0)
@@ -309,7 +349,20 @@ public:
             len = v.playing >= 0 ? std::snprintf(text.data(), text.size(), "%02d", v.playing + 1)
                                  : std::snprintf(text.data(), text.size(), "OFF");
             break;
-        case kKnobNote: len = formatNote(v.note[static_cast<std::size_t>(row_ & (PhraseView::kMaxLines - 1))], text.data(), text.size()); break;
+        case kKnobNote:
+        {
+            const int line = row_ & (PhraseView::kMaxLines - 1);
+            if (field_ == kFieldVel)
+            {
+                c.spec = &kVelSpec;
+                const int n = v.note[static_cast<std::size_t>(line)];
+                len = n >= 0 ? std::snprintf(text.data(), text.size(), "%d", v.velocity[static_cast<std::size_t>(line)])
+                             : std::snprintf(text.data(), text.size(), "--");
+            }
+            else
+                len = formatNote(v.note[static_cast<std::size_t>(line)], text.data(), text.size());
+            break;
+        }
         case kKnobLines:
             len = std::snprintf(text.data(), text.size(), "%d%s", v.lines, v.loop ? " LOOP" : "");
             break;
@@ -343,12 +396,29 @@ public:
                 host_->command({"trk.phraseFocus", v.instrument, next, 0});
             return true;
         }
-        case kKnobNote:
+        case kKnobNote: // 0.3.0: the cursor stays (it moved a line per turn)
         {
             if (! needEdit())
                 return true;
-            const int cur = v.note[static_cast<std::size_t>(row_ & (PhraseView::kMaxLines - 1))];
-            writeLine(std::clamp((cur >= 0 ? cur : lastNote_) + detents, 0, kMaxNote), 0);
+            const int line = row_ & (PhraseView::kMaxLines - 1);
+            const int cur = v.note[static_cast<std::size_t>(line)];
+            if (field_ == kFieldVel) // VEL: 4 per detent (SHIFT: 1), only on a note
+            {
+                if (cur >= 0)
+                    writeLine(cur, std::clamp(v.velocity[static_cast<std::size_t>(line)] + detents * (fine ? 1 : 4), 1, 127), false);
+                return true;
+            }
+            if (fine) // SHIFT: insert (right) / delete (left) lines at the cursor, as TRACKER's cells
+            {
+                for (int i = 0; i < std::abs(detents); ++i)
+                    shiftLines(detents > 0);
+                host_->showToast(detents > 0 ? "INSERT" : "DELETE");
+                return true;
+            }
+            // As TRACKER: below the lowest note = OFF.
+            const int at = cur >= 0 ? cur : cur == PhraseView::kNoteOff ? -1 : lastNote_;
+            const int pos = std::clamp(at + detents, -1, kMaxNote);
+            writeLine(pos < 0 ? static_cast<int>(PhraseView::kNoteOff) : pos, 0, false);
             return true;
         }
         case kKnobLines:
@@ -380,8 +450,32 @@ private:
             host_->showToast("EDIT is off (REC)");
         return edit_;
     }
-    // note: MIDI note, PhraseView::kNoteOff, or −1 = clear; velocity 0 = keep. The cursor then moves one line.
-    void writeLine(int note, int velocity)
+    // OFF on an empty line, else clear it (as TRACKER's push); the cursor moves EDIT STEP lines after an OFF.
+    void offOrClear()
+    {
+        const auto& v = view();
+        if (v.phrase < 0 || ! needEdit())
+            return;
+        const int n = v.note[static_cast<std::size_t>(row_ & (PhraseView::kMaxLines - 1))];
+        if (n == PhraseView::kNoNote)
+            writeLine(PhraseView::kNoteOff, 0);
+        else
+            writeLine(-1, 0, false);
+    }
+    void shiftLines(bool insert)
+    {
+        const auto& v = view();
+        if (v.instrument >= 0 && v.phrase >= 0)
+            host_->command({"trk.phraseShift", v.instrument, v.phrase | row_ << 8, insert ? 1 : 0});
+    }
+    void store(std::string_view key, int value)
+    {
+        if (host_ != nullptr && host_->values().spec(key) != nullptr)
+            host_->values().set(key, 0, static_cast<float>(value));
+    }
+    // note: MIDI note, PhraseView::kNoteOff, or −1 = clear; velocity 0 = keep. With `advance`, the cursor then moves
+    // EDIT STEP lines (TRACKER's setting).
+    void writeLine(int note, int velocity, bool advance = true)
     {
         const auto& v = view();
         if (v.instrument < 0 || v.phrase < 0)
@@ -390,7 +484,8 @@ private:
         host_->command({"trk.phraseLine", v.instrument, v.phrase | row_ << 8, code | velocity << 8});
         if (note >= 0)
             lastNote_ = note;
-        moveRow(1);
+        if (advance)
+            moveRow(setting(kSetEditStep, 1));
     }
     int setting(std::string_view key, int fallback) const
     {
@@ -405,6 +500,7 @@ private:
     };
     ScreenHost* host_;
     int instrument_ = -1, octave_ = 4, lastNote_ = 60;
+    int field_ = kFieldNote; // 0.3.0: NOTE / VEL, as TRACKER's fields
     struct KeyHeld
     {
         int track = 0, note = -1;

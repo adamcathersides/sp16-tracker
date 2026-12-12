@@ -553,6 +553,10 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trackerSetPhraseLine(part->sh.bus(), c.a, c.b & 0xFF, (c.b >> 8) & 0xFF,
                                             n == -2 ? model::kPhraseNoteOff : n, (c.c >> 8) & 0x7F);
     });
+    // trk.phraseShift (0.3.0): a = instrument, b = phrase | line << 8, c = 1 insert an empty line / 0 delete the line.
+    r.addCommand("trk.phraseShift", [part](const gui::UiCommand& c) {
+        return domain::trackerShiftPhraseLines(part->sh.bus(), c.a, c.b & 0xFF, (c.b >> 8) & 0xFF, c.c != 0);
+    });
     // trk.phraseProps: a = instrument, b = phrase, c = property << 8 | value (0 LINES, 1 LPB, 2 LOOP, 3 BASE).
     r.addCommand("trk.phraseProps", [part](const gui::UiCommand& c) {
         const int what = (c.c >> 8) & 0xFF, value = c.c & 0xFF;
@@ -619,6 +623,7 @@ void registerTracker(UiRouter& r, Shared& sh)
         return part->writeSongCell(cell);
     });
     // trk.audition: a = track, b = MIDI note (bits 0–7) | instrument (bits 8–15, as trk.note: 0 = the track's own
+// (c bits 16–23, 0.3.0: the phrase — 0 plain, 1 the instrument's, k + 2 its phrase k)
     // sound), c = velocity 1–127 (0 = release): the note heard as a MIDI keyboard would play it on that track (key 60
     // = no transpose) with that instrument, so a pad entering a note also sounds it.
     r.addCommand("trk.audition", [part](const gui::UiCommand& c) {
@@ -632,6 +637,11 @@ void registerTracker(UiRouter& r, Shared& sh)
         n.instrument = static_cast<std::int16_t>(instrument >= 0 ? instrument : -1);
         n.velocity = static_cast<std::uint8_t>(std::clamp(c.c & 0xFF, 0, 127));
         n.slice = static_cast<std::int16_t>(((c.c >> 8) & 0xFF) - 1); // SLICE pads: that slice
+        // 0.3.0: bits 16–23 = the phrase: 0 a plain note, 1 the instrument's own phrase, k + 2 its phrase k (Zxx).
+        const int phrase = (c.c >> 16) & 0xFF;
+        n.phrase = phrase == 0   ? engine::notes::LiveNote::kNoPhrase
+                   : phrase == 1 ? engine::notes::LiveNote::kInstrumentPhrase
+                                 : static_cast<std::int8_t>(std::min(phrase - 2, 15));
         n.channel = n.track;
         n.port = kAuditionPort; // apart from the MIDI ports' held notes
         return part->sh.ctx.engine->bridge().postNote(n);

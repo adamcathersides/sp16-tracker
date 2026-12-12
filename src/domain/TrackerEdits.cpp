@@ -719,6 +719,27 @@ bool trackerSetPhraseLine(edit::CommandBus& bus, int instrument, int phrase, int
     return commitInstruments(bus, std::move(next), "PHRASE LINE");
 }
 
+bool trackerShiftPhraseLines(edit::CommandBus& bus, int instrument, int phrase, int line, bool insert)
+{
+    auto next = bus.project().instruments;
+    auto* p = phraseIn(next, instrument, phrase);
+    if (p == nullptr || line < 0 || line >= p->lines)
+        return false;
+    p->rows.resize(static_cast<std::size_t>(p->lines));
+    const auto at = p->rows.begin() + line;
+    if (insert) // the lines below move down; the last one falls off the end
+    {
+        p->rows.back() = model::PhraseRow {};
+        std::rotate(at, p->rows.end() - 1, p->rows.end());
+    }
+    else // the lines below move up; an empty line comes in at the end
+    {
+        *at = model::PhraseRow {};
+        std::rotate(at, at + 1, p->rows.end());
+    }
+    return commitInstruments(bus, std::move(next), insert ? "INSERT LINE" : "DELETE LINE");
+}
+
 bool trackerSetPhraseProps(edit::CommandBus& bus, int instrument, int phrase, int lines, int lpb, int loop, int baseNote)
 {
     auto next = bus.project().instruments;

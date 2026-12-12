@@ -67,9 +67,11 @@ nav_order: 13
 |---|---|
 | REC | EDIT |
 | Pads / SHIFT + pad | Note / OFF |
-| SELECT turn / SHIFT + push | Line / clear line |
+| SELECT turn / push | Line / OFF on an empty line, else clear it |
+| SHIFT + SELECT push | Field NOTE ↔ VEL |
 | BAR 1–4 | Lines 0 / 16 / 32 / 48 |
-| Knobs | LINE · PHRASE · NOTE · LINES (SHIFT: LOOP) · LPB · BASE |
+| Knobs | LINE · PHRASE · NOTE (VEL field: velocity; the cursor stays; SHIFT: insert / delete line) · LINES (SHIFT: LOOP) · LPB · BASE |
+| Keyboard | As TRACKER: Delete clears, Insert / Backspace lines, ← → fields, edit step, octave |
 
 ## Cell display
 

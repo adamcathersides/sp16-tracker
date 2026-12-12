@@ -53,7 +53,7 @@ The INS field (`01`–`64`) picks the pool slot. An empty INS (`..`) repeats the
 
 Each cell has an FX column (shown in the FULL view): a command letter and a value, `00`–`FF`. Put the cursor on it
 (**SHIFT + SELECT** push until the FX field is highlighted, or tap it): **knob 3** picks the command (`--`, `S`,
-`W`), **knob 4** its value (4 per detent, SHIFT one at a time; turning the value of an empty FX writes a `W`).
+`W`, `Z`), **knob 4** its value (4 per detent, SHIFT one at a time; turning the value of an empty FX writes a `W`).
 **SELECT** push on the FX field clears it.
 
 ## `Wxx` — send amount
@@ -89,6 +89,22 @@ row  BREAK
 16   C-4 .. 68 S03     … from slice 3
 24   C-4 .. 68 S05
 32   D-4 .. 68 S02     slice 2, a tone higher
+```
+
+## `Zxx` — pick a phrase
+
+Without a `Z`, a note plays its instrument's **playing phrase** (the PHRASE knob; OFF = a plain hit). `Zxx` changes
+that for one note: **`Z00`** = a plain hit (no phrase), **`Z01`–`Z16`** = that phrase of the instrument (numbered as
+on the PHRASE screen, in decimal). A `Z` naming a phrase the instrument does not have plays a plain hit.
+
+- Enter it on the FX field: knob 3 = `Z`, knob 4 = the phrase (one per detent; the field reads `HIT` for `Z00`).
+- On the TRACKER the pads and note keys audition what the cell will play: its `Zxx`, else the instrument's phrase.
+
+```
+row  LEAD
+00   C-4 03 7F .. ...    the instrument's phrase (an arpeggio)
+08   C-4 .. 7F .. Z00    a plain hit
+16   F-4 .. 7F .. Z02    its phrase 2, a fourth up
 ```
 
 ## Micro timing

@@ -30,6 +30,8 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     instruments_ = std::make_unique<lib::TrackSamples>(*pool_, roots); // fork (tracker)
     instrumentPaths_.assign(static_cast<std::size_t>(model::kTrackerInstruments), std::string {});
     phrasesSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::Phrase {0, 0, false, 0, {}, {}});
+    phraseAllSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments * model::kPhrasesPerInstrument),
+                          model::Phrase {0, 0, false, 0, {}, {}});
     poolSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
     poolWant_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
     instrumentSlices_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::SliceSettings {});
@@ -102,6 +104,37 @@ void SampleHost::attach(EngineHost& engine)
         });
 }
 
+// Fork: one phrase as the engine's PhraseImage (scene 0 = the instrument's playing phrase, k + 1 = its phrase k),
+// sent only when it differs from `sent`.
+bool SampleHost::sendPhrase(int i, int scene, const model::Phrase* ph, model::Phrase& sent)
+{
+    const model::Phrase none {0, 0, false, 0, {}, {}};
+    if ((ph != nullptr ? *ph : none) == sent)
+        return true;
+    std::unique_ptr<engine::seq::PhraseImage> img;
+    if (ph != nullptr)
+    {
+        img = std::make_unique<engine::seq::PhraseImage>();
+        img->lines = std::clamp(ph->lines, 1, engine::seq::PhraseImage::kMaxLines);
+        img->lpb = std::clamp(ph->lpb, 1, 16);
+        img->loop = ph->loop;
+        img->baseNote = ph->baseNote;
+        for (int l = 0; l < img->lines && l < static_cast<int>(ph->rows.size()); ++l)
+        {
+            img->note[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].note;
+            img->velocity[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].velocity;
+        }
+    }
+    const bool ok = img != nullptr
+                        ? engine_->bridge().install(engine::bridge::InstallKind::Phrase, scene, i, std::move(img))
+                        : engine_->bridge().installRaw(engine::bridge::InstallKind::Phrase, scene, i, nullptr, nullptr);
+    if (ok)
+        sent = ph != nullptr ? *ph : none;
+    else
+        DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its phrase waits for a re-sync", i);
+    return ok;
+}
+
 void SampleHost::syncInstruments(const model::Project& project)
 {
     // Phrases (fork): each instrument's playing phrase as the engine's PhraseImage, sent when it changed.
@@ -115,31 +148,20 @@ void SampleHost::syncInstruments(const model::Project& project)
                 if (inst.phrase >= 0 && inst.phrase < static_cast<int>(inst.phrases.size()) && ! inst.sample().empty())
                     ph = &inst.phrases[static_cast<std::size_t>(inst.phrase)];
             }
-            auto& sent = phrasesSent_[static_cast<std::size_t>(i)];
-            const model::Phrase none {0, 0, false, 0, {}, {}};
-            if ((ph != nullptr ? *ph : none) == sent)
-                continue;
-            std::unique_ptr<engine::seq::PhraseImage> img;
-            if (ph != nullptr)
+            sendPhrase(i, 0, ph, phrasesSent_[static_cast<std::size_t>(i)]);
+            // Fork 0.3.0 (Zxx): every phrase of the instrument, Z01–Z16 (scene k + 1 = phrase k).
+            for (int k = 0; k < model::kPhrasesPerInstrument; ++k)
             {
-                img = std::make_unique<engine::seq::PhraseImage>();
-                img->lines = std::clamp(ph->lines, 1, engine::seq::PhraseImage::kMaxLines);
-                img->lpb = std::clamp(ph->lpb, 1, 16);
-                img->loop = ph->loop;
-                img->baseNote = ph->baseNote;
-                for (int l = 0; l < img->lines && l < static_cast<int>(ph->rows.size()); ++l)
+                const model::Phrase* pk = nullptr;
+                if (i < static_cast<int>(project.instruments.size()))
                 {
-                    img->note[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].note;
-                    img->velocity[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].velocity;
+                    const auto& inst = project.instruments[static_cast<std::size_t>(i)];
+                    if (k < static_cast<int>(inst.phrases.size()) && ! inst.sample().empty())
+                        pk = &inst.phrases[static_cast<std::size_t>(k)];
                 }
+                sendPhrase(i, k + 1, pk,
+                           phraseAllSent_[static_cast<std::size_t>(i * model::kPhrasesPerInstrument + k)]);
             }
-            const bool ok = img != nullptr
-                                ? engine_->bridge().install(engine::bridge::InstallKind::Phrase, 0, i, std::move(img))
-                                : engine_->bridge().installRaw(engine::bridge::InstallKind::Phrase, 0, i, nullptr, nullptr);
-            if (ok)
-                sent = ph != nullptr ? *ph : none;
-            else
-                DECK_LOG_WARN("samples", "instrument %02X: the engine's queue is full, its phrase waits for a re-sync", i);
         }
     // Playback settings (fork; P1 one pool: freesp16's playback / envelope / slices), sent when changed.
     for (int i = 0; i < model::kTrackerInstruments; ++i)

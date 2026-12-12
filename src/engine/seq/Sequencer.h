@@ -85,8 +85,44 @@ public:
             return;
         auto& slot = phrases_[static_cast<std::size_t>(instrument)];
         phrasePlayer_.retarget(slot, image);
+        tracker_.phrases().retarget(slot, image); // fork 0.3.0: the song's running phrases too (were left on the old)
         slot = image;
     }
+    // Fork 0.3.0 (Zxx): phrase k of instrument i, index i × 16 + k (null = none).
+    void installPhraseAll(int index, const PhraseImage* image) noexcept
+    {
+        if (index < 0 || index >= seq::kPhraseAll)
+            return;
+        auto& slot = phraseAll_[static_cast<std::size_t>(index)];
+        phrasePlayer_.retarget(slot, image);
+        tracker_.phrases().retarget(slot, image);
+        slot = image;
+    }
+    // Fork 0.3.0: the tracker's audition of a phrase (live, transport running or not; its own clock at the tempo).
+    // True = the phrase started on n.track (the note itself is not played); false = no such phrase.
+    bool auditionPhrase(const notes::LiveNote& n) noexcept
+    {
+        if (n.instrument < 0 || n.instrument >= kPhraseInstruments || n.phrase == notes::LiveNote::kNoPhrase)
+            return false;
+        const PhraseImage* img = n.phrase == notes::LiveNote::kInstrumentPhrase
+                                     ? phrases_[static_cast<std::size_t>(n.instrument)]
+                                     : phraseAll_[static_cast<std::size_t>(n.instrument * kPhrasesPerInstrument +
+                                                                           (n.phrase & (kPhrasesPerInstrument - 1)))];
+        if (img == nullptr)
+            return false;
+        auditionPlayer_.start(n.track & (kTracks - 1), img, n.instrument, n.key, n.velocity, auditionPpq_);
+        return true;
+    }
+    // Ends the audition phrase on track t (its last note released at the next block).
+    void auditionStop(int t) noexcept
+    {
+        t &= kTracks - 1;
+        if (! auditionPlayer_.running(t))
+            return;
+        auditionPlayer_.stop(t);
+        auditionOff_ |= 1u << t;
+    }
+    bool auditioning(int t) const noexcept { return auditionPlayer_.running(t & (kTracks - 1)); }
     const PhraseImage* phrase(int instrument) const noexcept
     {
         return instrument >= 0 && instrument < kPhraseInstruments ? phrases_[static_cast<std::size_t>(instrument)] : nullptr;
@@ -180,7 +216,11 @@ private:
     // Fork (tracker): true when the step's On started a phrase (then it is not pushed itself).
     bool startPhrase(const notes::NoteEvent& e, double at) noexcept;
     std::array<const PhraseImage*, kPhraseInstruments> phrases_ {};
+    std::array<const PhraseImage*, seq::kPhraseAll> phraseAll_ {}; // fork 0.3.0
     PhrasePlayer phrasePlayer_ {};
+    PhrasePlayer auditionPlayer_ {}; // fork 0.3.0: the tracker's phrase audition
+    double auditionPpq_ = 0.0;       // its free-running clock
+    std::uint32_t auditionOff_ = 0;  // tracks whose audition phrase stopped: an AllOff next block
     TrackerPlayer tracker_ {};
     bool trackerStart_ = true;
     std::uint32_t stopChoke_ = 0; // tracks STOP still has to choke (pushStopChokes)

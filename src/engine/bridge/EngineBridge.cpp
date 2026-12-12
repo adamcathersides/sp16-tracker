@@ -73,6 +73,11 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
         engine_.sequencer().installPhrase(i, nullptr);
         drop(phrases_[static_cast<std::size_t>(i)]);
     }
+    for (int i = 0; i < seq::kPhraseAll; ++i)
+    {
+        engine_.sequencer().installPhraseAll(i, nullptr);
+        drop(phraseAll_[static_cast<std::size_t>(i)]);
+    }
     for (int i = 0; i < Engine::kPoolInstruments; ++i) // fork, tracker-first M3
     {
         engine_.setPoolPlugin(i, nullptr);
@@ -209,6 +214,18 @@ bool EngineBridge::sendInstrumentFx(int slot, int type) // rt-ok: message thread
     return install(InstallKind::FxInstance, kInstrumentFxSlot + slot, type, std::move(e));
 }
 
+// Fork 0.3.0: a live note on its way to the router; the tracker's phrase audition first. A release or a plain note
+// on the track ends its audition phrase; a note asking for a phrase starts it instead of sounding itself.
+bool EngineBridge::pushLive(Engine& e, const notes::LiveNote& n) noexcept // rt-ok: audio thread, no allocation
+{
+    auto& s = e.sequencer();
+    if (n.velocity > 0 && n.phrase != notes::LiveNote::kNoPhrase && s.auditionPhrase(n))
+        return true;
+    if (n.pad < 0 && s.auditioning(n.track))
+        s.auditionStop(n.track);
+    return e.router().pushLive(n);
+}
+
 bool EngineBridge::postNote(const notes::LiveNote& n) noexcept
 {
     if (notes_.push(n))
@@ -272,7 +289,7 @@ void EngineBridge::drain(Engine& e) noexcept
     if (hasPendingNote_)
     {
         pendingNote_.recordFrames = e.heardOffset(pendingNote_.timeNs);
-        if (! e.router().pushLive(pendingNote_))
+        if (! pushLive(e, pendingNote_))
             deferred_.fetch_add(1, std::memory_order_relaxed);
         else
             hasPendingNote_ = false;
@@ -283,7 +300,7 @@ void EngineBridge::drain(Engine& e) noexcept
         while (notes_.pop(n))
         {
             n.recordFrames = e.heardOffset(n.timeNs);
-            if (! e.router().pushLive(n))
+            if (! pushLive(e, n))
             {
                 pendingNote_ = n;
                 hasPendingNote_ = true;
@@ -432,6 +449,20 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
         }
         case InstallKind::Phrase: // fork (tracker)
         {
+            if (s > 0) // fork 0.3.0 (Zxx): scene k + 1 = phrase k of instrument i (the all-phrases table)
+            {
+                if (i < 0 || i >= seq::kPhraseInstruments || s > seq::kPhrasesPerInstrument)
+                {
+                    if (m.object != nullptr)
+                        retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
+                    return true;
+                }
+                const int k = i * seq::kPhrasesPerInstrument + (s - 1);
+                if (! swapHeld(phraseAll_[static_cast<std::size_t>(k)], m))
+                    return false;
+                e.sequencer().installPhraseAll(k, static_cast<const seq::PhraseImage*>(m.object));
+                return true;
+            }
             if (i < 0 || i >= seq::kPhraseInstruments)
             {
                 if (m.object != nullptr)

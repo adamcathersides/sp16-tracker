@@ -59,6 +59,10 @@ struct LiveNote
     std::uint8_t track = 0, velocity = 0, key = 60, channel = 0, port = 0;
     std::int16_t instrument = -1;
     std::int16_t slice = -1; // fork: the tracker's audition of one slice (Sxx), −1 = none
+    // Fork 0.3.0: the tracker's audition plays a phrase (Sequencer::auditionPhrase): kNoPhrase = a plain note,
+    // kInstrumentPhrase = the instrument's own phrase, 0–15 = its phrase k (Zxx).
+    static constexpr std::int8_t kNoPhrase = -1, kInstrumentPhrase = -2;
+    std::int8_t phrase = kNoPhrase;
     std::int32_t recordFrames = 0;
     std::int64_t timeNs = 0;
 };

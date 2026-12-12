@@ -5,6 +5,25 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.3.0]
+
+### Added
+- **`Zxx` — pick a phrase per note**: without a `Z` a note plays its instrument's phrase (as before); `Z00` = a plain
+  hit, `Z01`–`Z16` = that phrase of the instrument. On the FX field: knob 3 = `Z`, knob 4 = the phrase.
+- **Hear phrases on the TRACKER**: pads and note keys audition what the cell will play — its `Zxx`, else the
+  instrument's phrase — with the transport running or stopped; releasing stops it.
+- PHRASE: insert / delete a line (SHIFT + NOTE knob, Insert / Backspace), a VEL field (SHIFT + SELECT push).
+
+### Changed
+- PHRASE has the TRACKER's controls: SELECT push = OFF on an empty line, else clear; SHIFT + SELECT push = field NOTE
+  ↔ VEL; note entry moves EDIT STEP lines and uses TRACKER's octave; the keyboard works as on the TRACKER.
+
+### Fixed
+- PHRASE: turning the NOTE knob jumped to the next line on every detent — the cursor now stays.
+- PHRASE: the Delete key did nothing — it clears the line.
+- Editing a phrase while the song plays now changes the phrase you hear (the song kept the old version until the
+  next note).
+
 ## [0.2.2]
 
 ### Added

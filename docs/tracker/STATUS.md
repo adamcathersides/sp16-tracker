@@ -688,3 +688,19 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   it to a range; LOOP on a looped position again = loop off; shown as a bracket on the list and in the context bar.
   (4) ARRANGER JUMP while playing: SHIFT + SELECT push / SHIFT + tap on a row jumps IMMEDIATELY (next row tick) to
   that position's row 0; stopped = moves the start point.
+- 0.3.0 phrases (branch feat/phrases-arranger-loop; this commit): Zxx (SongEvent.phrase; the all-phrases table:
+  InstallKind::Phrase scene k + 1 = phrase k of instrument `index`, EngineBridge phraseAll_, Sequencer::installPhraseAll,
+  TrackerPlayer::setPhraseAll; SampleHost::sendPhrase sends every phrase that changed; TRACKER FX command list
+  -- S W Z, Z shown decimal, knob 4 one phrase per detent 00–16, `HIT` for Z00). Phrase audition on TRACKER:
+  trk.audition c bits 16–23 (0 plain, 1 the instrument's, k + 2 phrase k; TrackerBody::phraseBits = the cell's Zxx
+  else 1) → LiveNote.phrase → EngineBridge::pushLive → Sequencer::auditionPhrase (auditionPlayer_, its own clock at
+  the tempo, plays while stopped); a release / plain note on the track → auditionStop (an AllOff next block).
+  Other screens' keyboard notes stay plain. Fix: Sequencer::installPhrase retargets the song's running phrases too.
+  PHRASE = TRACKER's controls: NOTE knob keeps the line (it moved one per detent), below the lowest note = OFF;
+  SELECT push OFF / clear, SHIFT + push NOTE ↔ VEL field (knob 3 = VEL there, 4 per detent); Delete (ExtClear) clears;
+  Insert / Backspace + SHIFT + NOTE = trk.phraseShift (domain::trackerShiftPhraseLines, std::rotate); EDIT STEP and
+  OCTAVE = tracker.editStep / tracker.octave. SP16_TRACKER_VERSION 0.3.0; CHANGELOG [0.3.0]; manual instruments.md,
+  commands.md (Zxx), reference.md, tracker.md. Tests: engine 434 (Zxx, audition), domain (line shifts), app 158,
+  snapshot 143 (1 expected; tracker audition strings carry the phrase bits; new PHRASE controls case); lints ok.
+  Not heard / not on the unit. In parallel (agents, own worktrees): feat/logo, feat/arranger-loop — merge both into
+  this branch, then full ctest + linux-release, then the 0.3.0 PR (Developer's go-ahead).

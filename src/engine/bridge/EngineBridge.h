@@ -108,6 +108,7 @@ public:
     std::uint64_t engineBlock() const noexcept { return block_.load(std::memory_order_acquire); }
 
 private:
+    bool pushLive(Engine&, const notes::LiveNote&) noexcept; // fork 0.3.0: the phrase audition, then the router
     struct Held
     {
         const void* object = nullptr;
@@ -136,6 +137,7 @@ private:
     bool hasPendingNote_ = false;
     std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
     std::array<Held, seq::kPhraseInstruments> phrases_ {}; // fork (tracker)
+    std::array<Held, seq::kPhraseAll> phraseAll_ {};       // fork 0.3.0 (Zxx)
     Held song_ {}; // fork (tracker-first)
     Held songNext_ {};            // fork, P3c: the queued image (until it starts: then it is song_)
     std::uint32_t songSwaps_ = 0; // the sequencer's songSwaps() last seen

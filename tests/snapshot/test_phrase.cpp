@@ -121,6 +121,55 @@ TEST_CASE("snapshot.phrase: lines, EDIT entry, OFF, the PHRASE knob; frame artif
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/phrase.ppm");
 }
 
+TEST_CASE("snapshot.phrase: TRACKER's controls (0.3.0) — NOTE knob keeps the line, push OFF / clear, Delete, fields, lines",
+          "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &arpView();
+    REQUIRE(fx.shell->open("track.phrase"));
+    fx.settle();
+    press(fx, sp16::Control::Rec); // EDIT
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob3;
+    turn.value = 2; // NOTE C-4 → D-4 on line 0, twice: the cursor stays on line 0
+    fx.shell->dispatch(turn, fx.now);
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(std::count(fx.sent.begin(), fx.sent.end(), "trk.phraseLine 2 0 " + std::to_string(62 + 2)) == 2);
+    press(fx, sp16::Control::SelectorPush); // a note there: cleared, the cursor stays
+    CHECK(sent(fx, "trk.phraseLine 2 0 1"));
+    fx.sent.clear();
+    hal::ControlEvent sel;
+    sel.kind = hal::ControlEvent::Kind::Turn;
+    sel.control = sp16::Control::Selector;
+    sel.value = 1; // line 1: empty → OFF
+    fx.shell->dispatch(sel, fx.now);
+    press(fx, sp16::Control::SelectorPush);
+    CHECK(sent(fx, "trk.phraseLine 2 " + std::to_string(0 | 1 << 8) + " 0"));
+    // Now on line 2 (E-4): Delete clears it.
+    press(fx, sp16::Control::ExtClear);
+    CHECK(sent(fx, "trk.phraseLine 2 " + std::to_string(0 | 2 << 8) + " 1"));
+    // SHIFT + NOTE: insert / delete a line at the cursor.
+    turn.value = 1;
+    hal::ControlEvent sh;
+    sh.kind = hal::ControlEvent::Kind::Press;
+    sh.control = sp16::Control::Shift;
+    fx.shell->dispatch(sh, fx.now);
+    fx.shell->dispatch(turn, fx.now);
+    sh.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(sh, fx.now);
+    CHECK(sent(fx, "trk.phraseShift 2 " + std::to_string(0 | 2 << 8) + " 1"));
+    press(fx, sp16::Control::ExtDeleteRow);
+    CHECK(sent(fx, "trk.phraseShift 2 " + std::to_string(0 | 2 << 8) + " 0"));
+    // SHIFT + push: the VEL field; NOTE knob then edits line 4's (G-4) velocity, 4 per detent.
+    sel.value = 2;
+    fx.shell->dispatch(sel, fx.now);
+    press(fx, sp16::Control::SelectorPush, 0, true);
+    turn.value = -1;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseLine 2 " + std::to_string(0 | 4 << 8) + " " + std::to_string((67 + 2) | 123 << 8)));
+}
+
 TEST_CASE("snapshot.phrase: SHIFT + STEP 13 in the TRACKER opens INSTRUMENT", "[snapshot][phrase]")
 {
     snapshot::ShellFixture fx;

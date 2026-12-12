@@ -78,8 +78,9 @@ Last updated: 2026-12-12, 0.3.0 in progress (phrases, logo, ARRANGER loop + jump
 ## Next step
 0.3.0 on branch feat/phrases-arranger-loop: PHRASES fixes + Zxx + phrase audition, a new LOGO everywhere, ARRANGER
 LOOP (rail LOOP / SHIFT + LOOP), ARRANGER JUMP (SHIFT + push, immediate). Decisions + progress: STATUS "0.3.0 PLAN"
-(last entries) — no questions open. Order: phrases (engine Zxx first) → loop → jump → logo. Raise
-SP16_TRACKER_VERSION to 0.3.0 on the branch. 0.2.2 RELEASED (keyboard: Developer says it feels good on the unit).
+(last entries) — no questions open. PHRASES DONE (committed). Logo on branch feat/logo and ARRANGER loop + jump on
+feat/arranger-loop were done by agents in worktrees (.claude/worktrees/): merge both here, full ctest + linux-release,
+then ask Developer to merge the 0.3.0 PR. Version already 0.3.0. 0.2.2 RELEASED (keyboard: Developer says it feels good on the unit).
 Ask Developer how 0.2.x feels on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab,
 web input (CPU, latency), ROW DIRECTION. Open: ENTRY VEL for LIVE's pads? Wxx vs the mixer's SEND knob (pattern wins)
 OK? A second FX column? More commands (FX knobs, XY)?

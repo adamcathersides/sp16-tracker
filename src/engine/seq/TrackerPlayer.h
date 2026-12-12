@@ -44,6 +44,9 @@ struct SongEvent
     std::uint8_t velocity = 127;
     std::int8_t delay = 0;        // 1/24 row
     std::int16_t slice = -1;      // Sxx: play from slice xx (0-based) of the instrument's table, −1 = none
+    std::int8_t phrase = -1;      // Zxx (fork 0.3.0): −1 = the instrument's phrase (PHRASE screen), −2 = Z00 plain
+                                  // hit, 0–15 = Z01–Z16 = that phrase of the instrument
+    static constexpr std::int8_t kPhraseDefault = -1, kPhraseNone = -2;
     // Controls that hold until changed (Developer 2026-12-12); an event may carry only these (note −1):
     std::int16_t level = -1;      // VOL: the track's instrument level 0–128 (128 = unity), −1 = no change
     std::int16_t send = -1;       // Wxx: the track's SEND AMOUNT 0–127, −1 = no change
@@ -139,6 +142,8 @@ public:
     int send(int track) const noexcept { return send_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
     // The phrases of the instruments (the sequencer's table: Sequencer::phrase(i)).
     void setPhraseTable(const PhraseImage* const* table, int size) noexcept { phraseTable_ = table, phraseSize_ = size; }
+    // Fork 0.3.0: every phrase of every instrument (Zxx), kPhraseAll entries: instrument × 16 + phrase.
+    void setPhraseAll(const PhraseImage* const* table) noexcept { phraseAll_ = table; }
     PhrasePlayer& phrases() noexcept { return phrases_; }
     // The song row playing at `ppq` (looped), −1 when there is no song.
     std::int32_t rowAt(double ppq) const noexcept
@@ -236,9 +241,11 @@ private:
             sink.push(n);
             return;
         }
-        const PhraseImage* phrase = e.instrument >= 0 && e.instrument < phraseSize_ && phraseTable_ != nullptr
-                                        ? phraseTable_[e.instrument]
-                                        : nullptr;
+        const PhraseImage* phrase = nullptr;
+        if (e.instrument >= 0 && e.phrase == SongEvent::kPhraseDefault)
+            phrase = e.instrument < phraseSize_ && phraseTable_ != nullptr ? phraseTable_[e.instrument] : nullptr;
+        else if (e.instrument >= 0 && e.phrase >= 0 && e.instrument < kPhraseInstruments && phraseAll_ != nullptr)
+            phrase = phraseAll_[e.instrument * kPhrasesPerInstrument + (e.phrase & (kPhrasesPerInstrument - 1))];
         if (phrase != nullptr)
         {
             phrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, at);
@@ -272,6 +279,7 @@ private:
     double startPpq_ = 0.0;
     const PhraseImage* const* phraseTable_ = nullptr;
     int phraseSize_ = 0;
+    const PhraseImage* const* phraseAll_ = nullptr;
     PhrasePlayer phrases_ {};
 };
 } // namespace engine::seq

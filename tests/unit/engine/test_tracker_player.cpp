@@ -132,6 +132,40 @@ TEST_CASE("tracker player: an instrument with a phrase plays the phrase, transpo
     CHECK(s.events[1].semitones == 12); // 67 − 60 + 5
 }
 
+TEST_CASE("tracker player: Zxx — no Z = the instrument's phrase, Z00 = a plain hit, Z02 = its phrase 2", "[engine][trkplay]")
+{
+    engine::seq::PhraseImage def, second;
+    def.lines = second.lines = 2;
+    def.lpb = second.lpb = 8;
+    def.note[0] = 60, def.note[1] = 67;       // the instrument's phrase: +0, +7
+    second.note[0] = 60, second.note[1] = 72; // its phrase 2: +0, +12
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseAll> all {};
+    table[9] = &def;
+    all[9 * engine::seq::kPhrasesPerInstrument + 0] = &def;
+    all[9 * engine::seq::kPhrasesPerInstrument + 1] = &second;
+    model::TrackerSong song;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 4;
+    auto z00 = cell(0, 1, 60, 9);
+    z00.fx1 = {'Z', 0x00};
+    auto z02 = cell(0, 2, 60, 9);
+    z02.fx1 = {'Z', 0x02};
+    song.patterns[0].cells = {cell(0, 0, 60, 9), z00, z02};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    tp.setPhraseAll(all.data());
+    tp.install(img.get());
+    tp.start(0.0);
+    std::vector<int> ons;
+    for (const auto& e : run(tp, 0.75).events) // rows 0–2
+        if (e.kind == NoteKind::On)
+            ons.push_back(e.semitones);
+    CHECK(ons == std::vector<int> {0, 7, 0, 0, 12}); // phrase · plain hit · phrase 2
+}
+
 TEST_CASE("tracker player: an empty song is silent", "[engine][trkplay]")
 {
     model::TrackerSong song;
