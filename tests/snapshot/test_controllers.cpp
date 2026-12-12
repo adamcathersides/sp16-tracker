@@ -41,7 +41,7 @@ sc::KeyboardMapView defaultKeys()
     };
     sc::KeyboardMapView v;
     for (const auto& k : keys)
-        v.rows.push_back({sp16::nameOf(k.control), std::string(k.key)});
+        v.rows.push_back({std::string(sp16::nameOf(k.control)), std::string(k.key)});
     return v;
 }
 } // namespace

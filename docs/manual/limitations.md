@@ -20,8 +20,9 @@ This firmware is young. Here is what to expect.
 - **Commands:** only `Sxx`, OFF, CUT and volume so far. FX automation from the pattern and the usual tracker effects
   are planned.
 - **One voice per track:** a new note on a track cuts the last. More note columns per track are planned.
-- **No undo on the SP-16.** Undo and redo exist only as keyboard shortcuts in the [desktop version](desktop.md)
-  (Super + Z); the unit has no panel control for them yet.
+- **Undo on the SP-16** needs a keyboard: a [USB keyboard](panel.md#a-usb-keyboard-on-the-sp-16) on the unit (Ctrl +
+  Z), or the web display's UNDO button; the panel has no undo control yet. A USB keyboard on the unit has been
+  tested only with the desktop's key handling, not yet on the hardware.
 - **ARRANGER:** no loop-a-range of positions yet, no per-position track mutes.
 - **LIVE:** queued patterns always switch at the pattern's end (no bar or beat quantise); holding two STEP keys does
   not loop a range; a live take cannot yet be written back into the order list. The pads don't write into the song

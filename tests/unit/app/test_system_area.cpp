@@ -175,7 +175,7 @@ TEST_CASE("SystemArea: KEYBOARD MAP from the platform's key bindings; CONTROLLER
     f.context.keys = &keys;
     auto v = map();
     REQUIRE(v.rows.size() == 2);
-    CHECK(v.rows[0].control == "pad.1");
+    CHECK(v.rows[0].control == "PAD 1"); // readable labels (0.2.2)
     CHECK(v.rows[0].key == "K");
     CHECK(v.changed == 1);
     CHECK(v.capturing == -1);

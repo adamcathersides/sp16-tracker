@@ -52,7 +52,7 @@ if(TARGET deck_platform_sp16_io)
     deck_unit_tests(platform_sp16 DEPS deck::platform_sp16_io)
 endif()
 if(TARGET deck_platform_pi5_io)
-    deck_unit_tests(platform_pi5 DEPS deck::platform_pi5_io)
+    deck_unit_tests(platform_pi5 DEPS deck::platform_pi5_io deck::platform_shared_linux)
 endif()
 if(DECK_PLATFORM STREQUAL "linux")
     # libjack and libdbus (loaded with dlopen) keep allocations of their own for the process's life (libjack's

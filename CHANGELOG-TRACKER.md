@@ -5,6 +5,24 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.2]
+
+### Added
+- **A classic tracker keyboard**, everywhere (the desktop, the web display, a USB keyboard on the SP-16): two octaves
+  of note keys (Z = C of OCT, Q = an octave up) that play and, in EDIT, write notes; ↑ ↓ rows, PgUp / PgDn 16 rows,
+  Home / End, ← → fields, Tab / Shift + Tab tracks, Esc EDIT, Space PLAY / STOP, ` OFF, Insert / Backspace rows,
+  Numpad / * octave, Ctrl + ↑ ↓ edit step, Ctrl + ← → instrument, Ctrl + Z / C / V undo / copy / paste, Ctrl + B / H
+  BACK / HOME. On other screens the note keys play the selected instrument, ← → pick a knob and ↑ ↓ turn it.
+- **Every key can be changed** on KEYBOARD MAP (UTILITY › SYSTEM), including the arrows and keys with Ctrl / Shift;
+  the web display uses your map too.
+- **USB computer keyboard on the SP-16**: plug one in (with the stick, through a USB hub); plug in and out while
+  running. Keyboards the unit's system has no driver for (e.g. ones that report as an Apple keyboard) are read
+  directly. `keyboard=0` in `sp16-tracker.conf` turns it off.
+
+### Changed
+- The keyboard is no longer laid out like the panel (pads on 1–4 / Q–R / A–F / Z–V, STEP keys on 5–= / T–]): those
+  keys are notes now. Old KEYBOARD MAP changes are dropped.
+
 ## [0.2.1]
 
 ### Added

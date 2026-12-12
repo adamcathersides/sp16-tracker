@@ -1,16 +1,19 @@
-// The computer keyboard → logical controls (03-ui/control-surface.md §2.3, UI-120…122): the default map of UI-120
-// (US key positions), fixed pad velocity 100 with `ext.accent` held = 127 (UI-121), auto-repeat ignored for pads and
-// buttons (UI-121), the text-popup mode where only Esc and Return keep their meaning (UI-122). Device-independent and
+// The computer keyboard → logical controls. Fork 0.2.2 (Developer 2026-12-12: "the note keys need to be exactly like a
+// traditional tracker", "allow all of these keys to be customizable"): the default map is a classic tracker keyboard
+// (kDefaultBindings below) — two octaves of note keys (Z = C of OCT, Q = an octave up), the cursor on the arrows /
+// PgUp / PgDn / Home / End / Tab, Esc = EDIT (REC), Space = PLAY / STOP, Ctrl / Cmd shortcuts — every binding a key
+// with modifiers (Ctrl and Cmd count as one), all remappable (KeyBindings). Auto-repeat reaches the cursor keys and is
+// ignored for notes, pads and other buttons; Alt + row up / down is SHIFT + it (fine); the text-popup mode keeps only
+// Esc and Return (UI-122). Originally freesp16's panel-style map (UI-120…122). Device-independent and
 // toolkit-independent (keys are KeyCode values); the X11 and Wayland input readers feed it. Ported from v1
 // platform/host/input/KeyMap (no longer a JUCE listener). The user's remapping (KEYBOARD MAP) plugs in through
 // KeyResolver, implemented above the platform; pad hits reach the engine through the panel (QueuedPanel::inject).
 //
 // Details the spec leaves open (our choices):
-//  - Option + ↑/↓ (fine) is sent as a Turn wrapped in Shift Press/Release (SHIFT + knob = fine, UI-111), because
+//  - Alt + a repeatable key (row up / down …) is sent wrapped in Shift Press/Release (SHIFT + it = fine), because
 //    ControlEvent has no fine flag; nothing is wrapped while Shift is physically held.
-//  - The focused column (←/→, Control + 1…6) starts at 1 and stays within 1…6.
-//  - ⌘S/⌘O/⌘N are menu-bar commands, not controls: unmapped here (⌘4 = PROJECT reaches SAVE / OPEN / CREATE NEW).
-//  - `;` / `'` = ext.nudgeDown / ext.nudgeUp, held (SYN-005; UI-120 gives NUDGE no key).
+//  - Shift is the panel's SHIFT: a binding with Shift (Shift + Tab) wins over the same key without it, else Shift +
+//    key = SHIFT + the key's control (Shift + Esc = SHIFT + REC = FOLLOW).
 //  - Typed text in the text mode is the window's (ui::Shell::typeText); ControlEvent has no Text kind.
 #pragma once
 
@@ -27,6 +30,7 @@ enum KeyCode : int
 {
     kKeyF1 = 0x10001, // … kKeyF1 + 11 = F12
     kKeyLeft = 0x10020, kKeyRight, kKeyUp, kKeyDown, kKeyReturn, kKeyEscape, kKeyHome, kKeyDelete, kKeyBackspace,
+    kKeyPageUp, kKeyPageDown, kKeyEnd, kKeyInsert, kKeyTab, kKeyKpDivide, kKeyKpMultiply, // fork 0.2.2
 };
 enum KeyModifier : unsigned { kModShift = 1, kModCtrl = 2, kModAlt = 4, kModCmd = 8 };
 
@@ -41,8 +45,21 @@ public:
     virtual hal::Control resolve(int code, unsigned mods, hal::Control fallback) = 0;
 };
 
-// A plain key's control in the default map (UI-120; no modifiers), hal::kNoControl = unmapped.
-hal::Control defaultControl(int code) noexcept;
+// One default binding: a key with modifiers (kModCtrl covers Cmd; kModShift only where it is part of the binding).
+struct Binding
+{
+    hal::Control control;
+    int code;
+    unsigned mods = 0;
+};
+// The default map, in KEYBOARD MAP's order; a control may have more than one key (its first is its row's).
+const std::vector<Binding>& defaultBindings();
+// The default control of a key with modifiers (hal::kNoControl = unmapped). Shift is tried as part of the binding first.
+hal::Control defaultControl(int code, unsigned mods = 0) noexcept;
+// The modifiers a binding compares (Cmd folded into Ctrl, Alt dropped: Alt means fine).
+unsigned bindingMods(unsigned mods) noexcept;
+// Keys that repeat while held (the cursor, octave, edit step, instrument).
+bool repeats(hal::Control c) noexcept;
 
 class KeyMap
 {
@@ -57,7 +74,6 @@ public:
 
     void setFixedVelocity(int v) noexcept { velocity_ = v < 1 ? 1 : (v > 127 ? 127 : v); }
     void setTextMode(bool on) noexcept { textMode_ = on; }
-    int focusedColumn() const noexcept { return column_; }
     // The remap layer (UI-120 "all keys remappable"); null = the plain default map.
     void setResolver(KeyResolver* resolver) noexcept { resolver_ = resolver; }
 
@@ -68,12 +84,11 @@ private:
         hal::Control control;
     };
     void press(int code, hal::Control c, std::int16_t value, std::int64_t t, std::vector<hal::ControlEvent>& out);
-    void turn(hal::Control c, int detents, bool fine, std::int64_t t, std::vector<hal::ControlEvent>& out);
 
     std::array<Held, 32> held_ {};
     int heldCount_ = 0;
     bool shift_ = false, accent_ = false, textMode_ = false;
-    int velocity_ = 100, column_ = 1;
+    int velocity_ = 100;
     KeyResolver* resolver_ = nullptr;
 };
 } // namespace deck::sp16::keyboard

@@ -87,4 +87,16 @@ The lit BAR key is the page.
 ## On the desktop
 
 The [desktop version](desktop.md) maps every panel control to the computer keyboard and adds copy, paste, undo and
-redo shortcuts. The SP-16 itself does not read a computer keyboard.
+redo shortcuts.
+
+## A USB keyboard on the SP-16
+
+You can plug a USB computer keyboard into the SP-16 and use it as a classic tracker keyboard (the
+[keys](desktop.md#keys): two octaves of notes on Z…/ and Q…], the cursor on the arrows, Esc EDIT, Space PLAY / STOP,
+Ctrl + Z undo, Ctrl + C / V copy / paste …). Any USB keyboard works, including ones the unit's system has no driver
+for (they are read directly). The unit has one USB port for the
+stick, so plug the stick and the keyboard into a small **USB hub**. The keyboard can be plugged in and out while the
+tracker runs (it is found within two seconds). Change the keys on **UTILITY › SYSTEM › KEYBOARD MAP** (shown while a keyboard is connected).
+
+The app's log names the keyboard
+(`USB keyboard: 1 connected`). The keyboard is off with `keyboard=0` in `sp16-tracker.conf`.

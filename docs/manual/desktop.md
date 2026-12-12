@@ -9,8 +9,8 @@ The same app runs natively on a Linux PC (x86-64) in a window: the same screens,
 the SP-16. It is handy for writing songs away from the unit, for trying the firmware without a stick, and for
 development. The screenshots in this manual are exactly what the window shows.
 
-The computer keyboard stands in for the panel and the mouse for the touch screen. (The SP-16 itself does not read a
-computer keyboard: the keys below are desktop-only.)
+The computer keyboard stands in for the panel and the mouse for the touch screen. The same keys work on the SP-16
+with a [USB keyboard](panel.md#a-usb-keyboard-on-the-sp-16) and in the [web display](network.md).
 
 ## Build and run
 
@@ -43,60 +43,60 @@ run both from the same account without a backup.
 
 ## Keys
 
-The keyboard is laid out like the panel. The default map (change it on the **KEYBOARD MAP** page in UTILITY):
+The computer keyboard is a **classic tracker keyboard**. The same keys work in the desktop version, on the SP-16 with a
+[USB keyboard](panel.md#a-usb-keyboard-on-the-sp-16) and in the [web display](network.md). Every key can be changed
+on **UTILITY › SYSTEM › KEYBOARD MAP** (a key with Ctrl and / or Shift too); the defaults:
 
-### Pads and STEP keys
+### Notes
 
 ```
- 1  2  3  4      pads 13–16          5 6 7 8 9 0 - =    STEP 1–8
- Q  W  E  R      pads  9–12          T Y U I O P [ ]    STEP 9–16
- A  S  D  F      pads  5–8
- Z  X  C  V      pads  1–4
+  2 3   5 6 7   9 0   =          C# D#  F# G# A#  C# D#  F#   (the octave above)
+ Q W E R T Y U I O P [ ]        C  D  E  F  G  A  B  C  D  E  F  G
+  S D   G H J   L ;              C# D#  F# G# A#  C# D#       (OCT)
+ Z X C V B N M , . /            C  D  E  F  G  A  B  C  D  E
 ```
 
-Pads play at a fixed velocity; hold **K** (ACCENT) for full velocity.
+**Z** is C of the octave (OCT), **Q** (and **,**) the C above it. On TRACKER and PHRASE a note key plays the selected
+instrument and, with EDIT on, writes the note at the cursor (as the pads do); on any other screen it just plays it on
+the selected track. Notes have a fixed velocity of 100, or the instrument's [ENTRY VEL](instruments.md#amp-envelope).
 
-### Transport and navigation
+### Cursor and editing (TRACKER, PHRASE)
 
-| Key | Panel control |
+| Key | Action |
 |---|---|
-| **Space** | PLAY |
-| **B** | STOP |
-| **G** | REC (EDIT on the TRACKER; Shift + G = FOLLOW) |
-| **Shift** | SHIFT |
-| **Esc** | BACK |
-| **Home** or **`** | HOME (TRACKER ↔ LIVE) |
+| **↑** / **↓** | Row up / down (**Alt** or **Shift**: a beat) |
+| **PgUp** / **PgDn** | 16 rows up / down |
+| **Home** / **End** | First / last row |
+| **←** / **→** | Field left / right: NOTE VEL VOL FX, across the tracks |
+| **Tab** / **Shift + Tab** | Next / previous track |
+| **Esc** | EDIT on / off (REC; **Shift + Esc** = FOLLOW) |
+| **Space** | PLAY / STOP |
+| **`** (left of 1) | Note OFF |
+| **Delete** | Clear the cell (or the marked block) |
+| **Insert** / **Backspace** | Insert / delete a row on the cursor's track |
+| **Numpad /** / **Numpad \*** (or **F9** / **F10**) | Octave down / up |
+| **Ctrl + ↑** / **Ctrl + ↓** | EDIT STEP up / down |
+| **Ctrl + ←** / **Ctrl + →** | Previous / next instrument |
 | **Return** | SELECT push |
-| **,** / **.** | SELECT turn left / right |
-| **Delete**, **Backspace** | CLEAR (the TRACKER: the cell or the block) |
-| **N** / **M** / **J** | TAP / CUE / ERASE |
-| **;** / **'** | NUDGE down / up (held) |
+| **Shift** | SHIFT |
 
-### Knobs
+On screens without a cursor (MIXER, LIVE, UTILITY …): **← →** pick a knob (the toast says which), **↑ ↓** turn it,
+**PgUp / PgDn** turn SELECT (lists), **Return** pushes it.
 
-The six knobs are reached one at a time: **←** / **→** (or **Ctrl + 1–6**) pick the knob, **↑** / **↓** turn it.
-On the TRACKER's ROW knob ↑ moves down the rows by default; set **UTILITY › PADS & STRIP › ROW DIRECTION** to
-**CW = UP** to make ↑ move up the page (it also flips the unit's ROW knob and SELECT).
-**Alt + ↑ / ↓** turns it as SHIFT + knob does on the panel (fine steps, or the knob's SHIFT function — on the TRACKER
-e.g. a beat on ROW, the instrument on TRK·INS). Knob 1 is picked at start, so ↑ ↓ move through the TRACKER's rows.
+### Other keys
 
-### Function keys
-
-| Key | Panel control |
+| Key | Action |
 |---|---|
+| **Ctrl + Z** / **Ctrl + Shift + Z** | Undo / redo |
+| **Ctrl + C** / **Ctrl + V** | Copy / paste (the TRACKER's block) |
+| **Ctrl + 1 / 2 / 3 / 4** | MIXER / BROWSE / UTILITY / PROJECT |
+| **Ctrl + B** / **Ctrl + H** | BACK / HOME (TRACKER ↔ LIVE) |
 | **F1–F4** | BAR 1–4 |
 | **F5** / **F6** / **F7** / **F8** | Pad modes TRACK / MUTE / SLICE / SCALE |
-| **F9** | SCENE (opens / closes the POOL panel) |
-| **F10** | PATTERN |
-| **F11** / **F12** | Touch strip MODE / HOLD |
+| **F11** | SCENE (opens / closes the POOL panel) |
+| **F12** | PATTERN |
 
-### Super-key shortcuts (the Windows key)
-
-| Keys | Action |
-|---|---|
-| **Super + C** / **Super + V** | Copy / paste (the TRACKER's block) |
-| **Super + Z** / **Super + Shift + Z** | Undo / redo |
-| **Super + 1 / 2 / 3 / 4** | MIXER / BROWSE / UTILITY / PROJECT |
+On a Mac or with the Super (Windows) key, **Cmd / Super** works as **Ctrl** in these shortcuts.
 
 ## Mouse
 

@@ -10,6 +10,7 @@
 #include "app/views/Areas.h"
 #include "deck/base/Log.h"
 #include "deck/boards/sp16/Controls.h"
+#include "deck/hal/Platform.h"
 #include "deck/render/GlesRenderer.h"
 #include "domain/TrackerEdits.h"
 #include "edit/CommandBus.h"
@@ -309,6 +310,20 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         for (const auto& in : web_->takeInput())
         {
             webInput = true;
+            if (in.kind == web::WebInput::Kind::Key || in.kind == web::WebInput::Kind::ReleaseKeys)
+            {
+                webEvents_.clear();
+                const auto t = base::os::monotonicNs();
+                if (in.kind == web::WebInput::Kind::ReleaseKeys)
+                    webKeys_.releaseAll(t, webEvents_);
+                else if (in.code == 0)
+                    webKeys_.modifiers(in.mods, t, webEvents_);
+                else
+                    webKeys_.key(in.code, in.mods, in.down, in.repeat, t, webEvents_);
+                for (const auto& e : webEvents_)
+                    control(e, nowMs);
+                continue;
+            }
             if (in.kind == web::WebInput::Kind::Touch)
             {
                 hal::TouchEvent t;
@@ -405,6 +420,9 @@ bool GuiHost::writeScreenshot(const std::string& path) const // rt-ok: message t
 void GuiHost::setWebDisplay(web::WebServer* w)
 {
     web_ = w;
+    // The browser's keys go through the same key map as a keyboard on the unit / desktop, with the user's KEYBOARD MAP.
+    auto* bindings = context_.platform != nullptr ? context_.platform->keyBindings() : nullptr;
+    webKeys_.setResolver(dynamic_cast<sp16::keyboard::KeyResolver*>(bindings));
     if (w == nullptr)
     {
         surface_->setLampSink(nullptr);

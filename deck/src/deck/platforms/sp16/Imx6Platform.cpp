@@ -103,8 +103,19 @@ Imx6Platform::Imx6Platform(const hal::PlatformSettings& settings, io::Unit unit)
       audio_(map_, settings, unit_, &phonesLevel_, &audioLive_), storage_(settings), display_(settings),
       panel_(makePanel(settings, map_, tuning_, unit_, phonesLevel_, audioLive_)),
       strip_(makeStrip(settings, map_, tuning_)), power_(panel_.get(), &display_),
-      touch_(panel_.get(), display_, storage_.paths().config)
+      touch_(panel_.get(), display_, storage_.paths().config), unitPanel_(panel_.get())
 {
+    // A USB computer keyboard (0.2.2): the SP-16's key map (the DJS-1000 has its own controls, no map).
+    // Not under X (the emulator on a desktop: the desktop's own keyboards are not the unit's).
+    if (unit_ == io::Unit::Sp16 && panel_ != nullptr && ! display_.onX11() && shared::settingBool(settings, "keyboard", true))
+    {
+        keyMap_.setResolver(&keys_);
+        input_ = std::make_unique<shared::linux_input::EvdevInput>(shared::setting(settings, "input_dir", "/dev/input"),
+                                                                   board().screenWidth, board().screenHeight);
+        keyboards_ = input_->keyboards();
+        if (keyboards_ > 0)
+            DECK_LOG_INFO("input", "USB keyboard: %d found", keyboards_);
+    }
     // brightness=<0…1>: the backlight at start; without it the system's level stays.
     if (const auto b = shared::setting(settings, "brightness"); ! b.empty())
         display_.setBacklight(static_cast<float>(std::strtod(b.c_str(), nullptr)));
@@ -120,11 +131,59 @@ Imx6Platform::~Imx6Platform()
     tuning_.restore();
 }
 
+bool Imx6Platform::pumpEvents()
+{
+    if (input_ == nullptr)
+        return true;
+    const std::int64_t now = base::os::monotonicNs();
+    if (now - scannedNs_ >= 2'000'000'000LL) // hot-plugging: a keyboard plugged in or out while running
+    {
+        scannedNs_ = now;
+        if (input_->rescan() && input_->keyboards() != keyboards_)
+        {
+            keyboards_ = input_->keyboards();
+            DECK_LOG_INFO("input", "USB keyboard: %d connected", keyboards_);
+            if (mods_ != 0) // a modifier held on a keyboard that went: let go of it
+            {
+                mods_ = 0;
+                events_.clear();
+                keyMap_.modifiers(mods_, now, events_);
+                for (const auto& e : events_)
+                    unitPanel_.inject(e);
+            }
+        }
+    }
+    touches_.clear();
+    keysIn_.clear();
+    events_.clear();
+    input_->pump(now, touches_, keysIn_); // touches: the unit's own touch screen comes over the panel link
+    for (const auto& k : keysIn_)
+    {
+        if (k.power)
+            continue; // the unit's POWER key is the panel's
+        if (k.mods != mods_)
+        {
+            mods_ = k.mods;
+            keyMap_.modifiers(mods_, now, events_);
+        }
+        if (k.code != 0)
+            keyMap_.key(k.code, mods_, k.down, k.repeat, now, events_);
+    }
+    for (auto e : events_)
+    {
+        e.source = hal::kSourceKeyboard;
+        unitPanel_.inject(e);
+    }
+    return true;
+}
+
 std::string Imx6Platform::describe() const
 {
     return "sp16 (i.MX6Q, " + std::string(board().name) + "): " + audio_.describe() + "; display " +
            display_.describe() + "; panel " + (panel_ ? panel_->describe() : std::string("off")) + "; strip " +
-           (strip_ ? io::kStripDevice : "off") + "; " + touch_.note() + "; data " + storage_.paths().data;
+           (strip_ ? io::kStripDevice : "off") + "; " + touch_.note() + "; keyboard " +
+           (input_ == nullptr ? std::string("off") : std::to_string(input_->keyboards())) + "; data " +
+           storage_.paths().data;
 }
 
 hal::Capabilities Imx6Platform::caps() const noexcept
@@ -141,6 +200,7 @@ hal::Capabilities Imx6Platform::caps() const noexcept
     c.backlight = display_.hasBacklight();
     c.safeEject = true;
     c.network = true;
+    c.keyboard = input_ != nullptr && input_->hasKeyboard();
     return c;
 }
 

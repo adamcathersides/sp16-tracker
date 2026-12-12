@@ -1104,8 +1104,8 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
                 body_->handle(e, ctx);
             return;
         }
-        if (body_)
-            body_->handle(e, ctx);
+        if (! (body_ && body_->handle(e, ctx)))
+            keyboardFallback(e, ctx);
         return;
     case Kind::Turn:
         if (sp16::isKnob(e.control))
@@ -1130,9 +1130,92 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
             handleTouch(e, ctx);
         return;
     default:
-        if (body_)
-            body_->handle(e, ctx);
+        if (! (body_ && body_->handle(e, ctx)) && e.kind == Kind::Release && sp16::isNoteKey(e.control))
+            keyboardFallback(e, ctx);
         return;
+    }
+}
+
+void Shell::keyboardFallback(const hal::ControlEvent& e, UiContext& ctx)
+{
+    namespace C = sp16::Control;
+    auto setting = [&](std::string_view key, int fallback) {
+        return values_ != nullptr && values_->spec(key) != nullptr ? static_cast<int>(std::lround(values_->get(key, 0)))
+                                                                   : fallback;
+    };
+    auto store = [&](std::string_view key, int v) {
+        if (values_ != nullptr && values_->spec(key) != nullptr)
+            values_->set(key, 0, static_cast<float>(v));
+    };
+    char text[32];
+    if (sp16::isNoteKey(e.control)) // the selected instrument on the selected track, as a MIDI keyboard would play it
+    {
+        auto& h = keyNotes_[static_cast<std::size_t>(sp16::noteKeySemitone(e.control))];
+        if (e.kind == Kind::Release)
+        {
+            if (h.note >= 0)
+                command({"trk.audition", h.track, h.note, 0});
+            h = {};
+            return;
+        }
+        const int track = std::clamp(state_.selectedTrack - 1, 0, core::kTracks - 1);
+        const int note = std::clamp(setting("tracker.octave", 4) * 12 + 12 + sp16::noteKeySemitone(e.control), 0, 119);
+        const int instrument = setting(kSlotSetting, 0);
+        h = {track, note};
+        command({"trk.audition", track, note | (instrument + 2) << 8, std::clamp<int>(e.value, 1, 127)});
+        return;
+    }
+    if (e.kind != Kind::Press)
+        return;
+    switch (e.control)
+    {
+    case C::ExtRowUp:
+    case C::ExtRowDown:
+        updateStripModel(nowMs_);
+        turnEncoder(keyboardKnob_ - 1, e.control == C::ExtRowUp ? 1 : -1, nowMs_);
+        return;
+    case C::ExtFieldLeft:
+    case C::ExtFieldRight:
+        keyboardKnob_ = std::clamp(keyboardKnob_ + (e.control == C::ExtFieldRight ? 1 : -1), 1, core::kKnobs);
+        std::snprintf(text, sizeof text, "KNOB %d", keyboardKnob_);
+        showToast(text);
+        return;
+    case C::ExtPageUp:
+    case C::ExtPageDown:
+    {
+        const int v = e.control == C::ExtPageDown ? 1 : -1;
+        hal::ControlEvent sel {Kind::Turn, C::Selector, static_cast<std::int16_t>(v), e.source, e.timeNs};
+        if (focus_.focused >= 0 || ! (body_ && body_->handle(sel, ctx)))
+            moveRailFocus(v);
+        return;
+    }
+    case C::ExtTrackPrev:
+    case C::ExtTrackNext:
+        selectTrack(std::clamp(state_.selectedTrack + (e.control == C::ExtTrackNext ? 1 : -1), 1, core::kTracks));
+        return;
+    case C::ExtOctaveDown:
+    case C::ExtOctaveUp:
+        store("tracker.octave", std::clamp(setting("tracker.octave", 4) + (e.control == C::ExtOctaveUp ? 1 : -1), 0, 8));
+        std::snprintf(text, sizeof text, "OCTAVE %d", setting("tracker.octave", 4));
+        showToast(text);
+        return;
+    case C::ExtStepDown:
+    case C::ExtStepUp:
+        store("tracker.editStep", std::clamp(setting("tracker.editStep", 1) + (e.control == C::ExtStepUp ? 1 : -1), 0, 16));
+        std::snprintf(text, sizeof text, "EDIT STEP %d", setting("tracker.editStep", 1));
+        showToast(text);
+        return;
+    case C::ExtInsPrev:
+    case C::ExtInsNext:
+    {
+        const int slot = std::clamp(setting(kSlotSetting, 0) + (e.control == C::ExtInsNext ? 1 : -1), 0, kSlotsPerPage * kSlotPages - 1);
+        store(kSlotSetting, slot);
+        store(kSlotPageSetting, slot / kSlotsPerPage);
+        std::snprintf(text, sizeof text, "INS %02d", slot + 1);
+        showToast(text);
+        return;
+    }
+    default: return;
     }
 }
 

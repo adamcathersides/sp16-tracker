@@ -641,3 +641,33 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   no evdev. Unknown: the unit's kernel (3.0.101) USB HID / evdev support — check the probe report's config.gz on the
   stick (CONFIG_USB_HID, CONFIG_HID_GENERIC, CONFIG_INPUT_EVDEV) or over SSH (/proc/bus/input/devices with a
   keyboard in).
+- 0.2.1 RELEASED (PR #11, 2026-12-12).
+- 0.2.2 (branch feat/unit-keyboard; PR to main — see CLAUDE.md "Next step"):
+  efa5e342 USB keyboard on the unit: deck's evdev reader moved pi5/io → platforms/shared/linux/input (namespace
+  shared::linux_input; pi5_io needs the GPIO v2 uAPI the unit's toolchain lacks) + EvdevInput::rescan (hot-plug, every
+  2 s from Imx6Platform::pumpEvents); Imx6Platform (SP-16 only, not under X, keyboard=0 off): UnitPanel = the panel
+  link + the keyboard's events; keyBindings() → KEYBOARD MAP.
+  Found on the unit (SSH 2026-12-12): the kernel (3.0.101) has USB_HID / HID / INPUT_EVDEV / EHCI, no OTG whitelist,
+  a hub works (stick on 1-1.2), but the Developer's Varmilo keyboard reports Apple's ids (05ac:024f) and the kernel has
+  no HID_APPLE: hid devices without a driver, no /dev/input/event*. Hence usbfs: EvdevInput reads USB boot keyboards
+  (class 3/1/1) whose HID devices have no driver (detach usbhid, claim, SET_PROTOCOL boot, SET_IDLE 0, interrupt URBs,
+  decodeBootReport + hidUsageKey, key repeat 400 / 40 ms). Verified on the unit: "keyboard 1" in the log, the
+  interface on usbfs; keys reached the app ("its getting there").
+  e5b79f5c classic tracker keyboard (Developer: "exactly like a traditional tracker", "all keys customizable",
+  everywhere, notes on every screen): Controls ext.note.1–32, ext.rowUp/rowDown/pageUp/pageDown/top/bottom/
+  fieldLeft/fieldRight/trackPrev/trackNext/octaveDown/octaveUp/stepDown/stepUp/insPrev/insNext/insertRow/deleteRow/
+  noteOff/playStop (keyboard-only, appended to the X-macro). KeyMap: defaultBindings() (key + Ctrl / Shift; Cmd =
+  Ctrl; Shift-bindings win, else Shift = panel SHIFT), repeats(), Alt = fine (SHIFT wrap). KeyBindings: chords
+  (code | mods << 24), any key bindable, Esc cancels; old overrides dropped (pads no longer have keys). New key
+  codes kKeyPageUp … kKeyKpMultiply (X11, evdev, HID). App: TrackerBody::keyboardKey, PhraseBody::keyboardKey,
+  Shell::keyboardFallback (other screens: notes audition, ← → knob 1–6 + toast, ↑ ↓ turn it, PgUp / PgDn SELECT,
+  octave / step / instrument / track), InputRouter ExtPlayStop toggle, web page sends raw keys (k / x lines) →
+  GuiHost::webKeys_ (KeyMap with the platform's KEYBOARD MAP as resolver), KEYBOARD MAP labels (Controllers.cpp
+  keyRowLabel). Defaults: notes Z…/ (S D G H J L ;) and Q…] (2 3 5 6 7 9 0 =), ↑↓ rows, PgUp/PgDn 16, Home/End,
+  ←→ fields, Tab / Shift+Tab, Esc EDIT, Space PLAY/STOP, ` OFF, Delete clear, Insert / Backspace rows, Num / * and
+  F9 / F10 octave, Ctrl+↑↓ edit step, Ctrl+←→ instrument, Return SELECT push, Ctrl+B BACK, Ctrl+H HOME, Ctrl+C/V/Z,
+  Ctrl+Shift+Z, Ctrl+1–4 screens, F1–F4 BAR, F5–F8 pad modes, F11 SCENE (POOL), F12 PATTERN.
+  Tests: deck keyboard tests (not in the app's ctest: compiled standalone, 149 + 42 assertions pass), snapshot
+  [keyboard], app (web key lines, labels), surface, gui; lints ok. Not yet tried on the unit with the new layout.
+  Deck's own test suites (deck/tests) are NOT built by the app's CMake — run them standalone (see the commit) or add
+  them to the build (open item).

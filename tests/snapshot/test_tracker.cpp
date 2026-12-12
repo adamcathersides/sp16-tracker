@@ -1388,3 +1388,58 @@ TEST_CASE("snapshot.tracker: ROW DIRECTION CW = UP — the ROW knob and SELECT m
     fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(1), 100}, fx.now);
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(2 | (0 + 2) << 8) + " "));
 }
+
+TEST_CASE("snapshot.tracker: the tracker keyboard — note keys over two octaves write and sound, the cursor keys move, "
+          "` writes OFF, octave / edit step keys (0.2.2, Developer 2026-12-12)",
+          "[snapshot][tracker][keyboard]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.tracks[0].noteMax = v.tracks[1].noteMax = 119; // song tracks: every note
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    using K = hal::ControlEvent::Kind;
+    auto key = [&](hal::Control c, int value = 100) {
+        fx.shell->dispatch({K::Press, c, static_cast<std::int16_t>(value)}, fx.now);
+        fx.shell->dispatch({K::Release, c, 0}, fx.now);
+        fx.settle();
+    };
+    constexpr int ins = (0 + 2) << 8;
+    fx.shell->dispatch({K::Press, sp16::Control::Rec, 0}, fx.now); // EDIT on (Esc on the keyboard)
+    key(sp16::Control::ExtNote1); // Z: C of OCT 4 = 60 at row 0
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | ins) + " " + std::to_string(60 | 100 << 8)));
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | ins) + " 100"));
+    key(sp16::Control::ExtNote32); // ]: 31 semitones up = 91, on row 1 (EDIT STEP 1)
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(1 | ins) + " " + std::to_string(91 | 100 << 8)));
+    key(sp16::Control::ExtRowUp); // back to row 1… then up: row 1
+    key(sp16::Control::ExtNoteOff); // ` = OFF at row 1
+    CHECK(sentStartsWith(fx, "trk.off 0 1 0"));
+    key(sp16::Control::ExtPageDown); // 16 rows down: 18 (row 2 after OFF + 16)
+    key(sp16::Control::ExtTrackNext); // track 02
+    CHECK(fx.shell->state().selectedTrack == 2);
+    key(sp16::Control::ExtOctaveUp);
+    CHECK(fx.values.get("tracker.octave", 0) == 5.0f);
+    key(sp16::Control::ExtStepUp);
+    CHECK(fx.values.get("tracker.editStep", 0) == 2.0f);
+    key(sp16::Control::ExtNote1); // C of OCT 5 = 72, on track 2, row 18
+    CHECK(sentStartsWith(fx, "trk.note 1 " + std::to_string(18 | ins) + " " + std::to_string(72 | 100 << 8)));
+}
+
+TEST_CASE("snapshot.shell: on a screen without a cursor the note keys play the selected instrument, ← → pick a knob "
+          "(0.2.2)",
+          "[snapshot][keyboard]")
+{
+    snapshot::ShellFixture fx;
+    REQUIRE(fx.shell->open("mixer"));
+    fx.settle();
+    using K = hal::ControlEvent::Kind;
+    fx.shell->dispatch({K::Press, sp16::Control::ExtNote5, 90}, fx.now); // C: E of OCT 4 = 64
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(64 | (0 + 2) << 8) + " 90"));
+    fx.shell->dispatch({K::Release, sp16::Control::ExtNote5, 0}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.audition 0 64 0"));
+    fx.shell->dispatch({K::Press, sp16::Control::ExtFieldRight, 0}, fx.now);
+    CHECK(has(texts(fx.settle()), "KNOB 2"));
+}

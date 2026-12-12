@@ -57,7 +57,7 @@ struct KeyboardMapView
 {
     struct Row
     {
-        std::string_view control; // the logical control's name (sp16::nameOf: "pad.1")
+        std::string control;      // the logical control's label ("NOTE C#", "ROW UP", "BAR 1"; 0.2.2)
         std::string key;          // its key ("Z", "F1", "⌘C", "—")
     };
     std::vector<Row> rows; // one per logical control with a key, the default bindings' order (UI-120)

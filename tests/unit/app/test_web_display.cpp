@@ -262,3 +262,20 @@ TEST_CASE("web display: a browser's text message becomes input for the GUI; lamp
     CHECK(msg.find("L pad.1:ff0000") != std::string::npos);
     server.stop();
 }
+
+TEST_CASE("web display: key lines carry a computer key for the app's key map; x lets go of all (0.2.2)")
+{
+    w::WebInput in;
+    REQUIRE(w::parseInput("k 122 2 1 0", in)); // Ctrl + Z down
+    CHECK(in.kind == w::WebInput::Kind::Key);
+    CHECK(in.code == 'z');
+    CHECK(in.mods == 2u);
+    CHECK(in.down);
+    CHECK_FALSE(in.repeat);
+    REQUIRE(w::parseInput("k 0 1 1 0", in)); // Shift alone
+    CHECK(in.code == 0);
+    CHECK(in.mods == 1u);
+    REQUIRE(w::parseInput("x", in));
+    CHECK(in.kind == w::WebInput::Kind::ReleaseKeys);
+    CHECK_FALSE(w::parseInput("k 122 2", in));
+}

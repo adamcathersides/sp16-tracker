@@ -220,6 +220,15 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
         if (press)
             perf_.stop();
         return;
+    case sp16::Control::ExtPlayStop: // fork 0.2.2: the tracker keyboard's Space
+        if (press)
+        {
+            if (perf_.playing())
+                perf_.stop();
+            else
+                perf_.play();
+        }
+        return;
     case sp16::Control::Rec:
         if ((cap & kCaptureRec) != 0)
             shell_.forward(e, nowMs); // the sampler's REC

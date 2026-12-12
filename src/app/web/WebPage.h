@@ -39,7 +39,6 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
   .knob { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .knob .dial { width: 44px; height: 44px; border-radius: 50%; background: #333; border: 2px solid #555;
                 touch-action: none; cursor: ns-resize; }
-  .knob.sel .dial { border-color: #aaa; }
   .knob .row { display: flex; gap: 3px; }
   .knob .row button { width: 24px; height: 22px; }
   .knob span { font-size: 11px; }
@@ -209,9 +208,8 @@ const steps = document.getElementById("steps");
 for (let n = 1; n <= 16; ++n) button(steps, `step.${n}`, String(n)); // lint-ok: the page's JavaScript (control names / the panel's sizes)
 const bars = document.getElementById("bars");
 for (let n = 1; n <= 4; ++n) button(bars, `bar.${n}`, `BAR ${n}`);
-// Knobs: drag up / down (12 px a detent), the wheel, or ‹ ›. The arrow keys turn the selected one.
+// Knobs: drag up / down (12 px a detent), the wheel, or ‹ ›.
 const knobs = document.getElementById("knobs");
-let selKnob = 1;
 function knob(control, label) {
   const k = document.createElement("div");
   k.className = "knob";
@@ -241,14 +239,8 @@ function knob(control, label) {
   knobs.appendChild(k);
   return k;
 }
-const knobEls = [];
-for (let n = 1; n <= 6; ++n) knobEls.push(knob(`enc.${n}`, `KNOB ${n}`)); // lint-ok: the page's JavaScript (control names / the panel's sizes)
+for (let n = 1; n <= 6; ++n) knob(`enc.${n}`, `KNOB ${n}`); // lint-ok: the page's JavaScript (control names / the panel's sizes)
 knob("sel", "SELECT");
-function selectKnob(n) {
-  selKnob = n;
-  knobEls.forEach((k, i) => k.classList.toggle("sel", i + 1 === n));
-}
-selectKnob(1);
 
 // Lamps: "L name:rrggbb …" from the unit.
 function lamps(text) {
@@ -266,69 +258,37 @@ function lamps(text) {
   }
 }
 
-// The computer keyboard: the desktop app's key map (docs/manual/desktop.md).
-const KEYS = {
-  "1": "pad.13", "2": "pad.14", "3": "pad.15", "4": "pad.16", "q": "pad.9", "w": "pad.10", "e": "pad.11", "r": "pad.12",
-  "a": "pad.5", "s": "pad.6", "d": "pad.7", "f": "pad.8", "z": "pad.1", "x": "pad.2", "c": "pad.3", "v": "pad.4",
-  "5": "step.1", "6": "step.2", "7": "step.3", "8": "step.4", "9": "step.5", "0": "step.6", "-": "step.7", "=": "step.8",
-  "t": "step.9", "y": "step.10", "u": "step.11", "i": "step.12", "o": "step.13", "p": "step.14", "[": "step.15",
-  "]": "step.16", " ": "play", "b": "stop", "g": "rec", "n": "ext.tap", "m": "ext.cue", "j": "ext.erase", // lint-ok: the page's JavaScript (control names / the panel's sizes)
-  "k": "ext.accent", ";": "ext.nudgeDown", "'": "ext.nudgeUp", "`": "home", "Home": "home", "Escape": "back", // lint-ok: the page's JavaScript (control names / the panel's sizes)
-  "Enter": "sel.push", "Delete": "ext.clear", "Backspace": "ext.clear", // lint-ok: the page's JavaScript (control names / the panel's sizes)
-  "F1": "bar.1", "F2": "bar.2", "F3": "bar.3", "F4": "bar.4", "F5": "padmode.track", "F6": "padmode.mute",
-  "F7": "padmode.slice", "F8": "padmode.scale", "F9": "scene", "F10": "pattern", "F11": "strip.mode", "F12": "strip.hold",
-};
-const CMD = { "c": "ext.copy", "v": "ext.paste", "z": "ext.undo", "1": "ext.mixer", "2": "ext.browse", "3": "ext.utility", // lint-ok: the page's JavaScript (control names / the panel's sizes)
-              "4": "ext.project" }; // lint-ok: the page's JavaScript (control names / the panel's sizes)
-const heldKeys = {};
-function keyName(e) {
-  if (e.key.length === 1) {
-    // e.code keeps the key's place whatever Shift does to its character
-    if (e.code.startsWith("Key")) return e.code.slice(3).toLowerCase();
-    if (e.code.startsWith("Digit")) return e.code.slice(5);
-    const map = { Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'",
-                  Backquote: "`", Comma: ",", Period: ".", Space: " " };
-    return map[e.code] || e.key.toLowerCase();
-  }
-  return e.key;
+// The computer keyboard (0.2.2): raw keys to the app, whose key map (KEYBOARD MAP, the classic tracker layout by
+// default) turns them into controls — the same keys as a keyboard on the unit or the desktop. Codes: deck
+// keyboard/KeyMap.h (printable keys = their lower-case ASCII at the key's place; the named keys below).
+const NAMED = { ArrowLeft: 0x10020, ArrowRight: 0x10021, ArrowUp: 0x10022, ArrowDown: 0x10023, Enter: 0x10024,
+                NumpadEnter: 0x10024, Escape: 0x10025, Home: 0x10026, Delete: 0x10027, Backspace: 0x10028,
+                PageUp: 0x10029, PageDown: 0x1002A, End: 0x1002B, Insert: 0x1002C, Tab: 0x1002D,
+                NumpadDivide: 0x1002E, NumpadMultiply: 0x1002F, Space: 32 }; // lint-ok: the page's key codes
+const PUNCT = { Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'",
+                Backquote: "`", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
+function keyCode(e) {
+  if (NAMED[e.code] !== undefined) return NAMED[e.code];
+  const f = /^F([0-9]+)$/.exec(e.code);
+  if (f && Number(f[1]) >= 1 && Number(f[1]) <= 12) return 0x10001 + Number(f[1]) - 1; // lint-ok: F1–F12
+  if (e.code.startsWith("Key")) return e.code.charCodeAt(3) + 32; // the letter's place, lower case
+  if (e.code.startsWith("Digit")) return e.code.charCodeAt(5);
+  if (PUNCT[e.code]) return PUNCT[e.code].charCodeAt(0);
+  return 0;
 }
-window.addEventListener("keydown", (e) => {
-  const k = keyName(e);
-  if (e.key === "Shift") { if (!e.repeat) press("shift"); e.preventDefault(); return; }
-  if (e.ctrlKey || e.metaKey) {
-    if (k === "z" && e.shiftKey) { press("ext.redo"); release("ext.redo"); e.preventDefault(); return; } // lint-ok: the page's JavaScript (control names / the panel's sizes)
-    // Ctrl + 1–6 picks the knob; Cmd (Super) + 1–4 = MIXER / BROWSE / UTILITY / PROJECT, as on the desktop.
-    if (e.ctrlKey && !e.metaKey && k.length === 1 && k >= "1" && k <= "6") { selectKnob(Number(k)); e.preventDefault(); return; }
-    if (!e.metaKey && k.length === 1 && k >= "1" && k <= "9") return;
-    if (CMD[k]) { if (!e.repeat) { press(CMD[k]); release(CMD[k]); } e.preventDefault(); }
-    return;
-  }
-  if (k === "ArrowLeft" || k === "ArrowRight") { selectKnob(Math.min(6, Math.max(1, selKnob + (k === "ArrowLeft" ? -1 : 1)))); e.preventDefault(); return; }
-  if (k === "ArrowUp" || k === "ArrowDown") {
-    const d = k === "ArrowUp" ? 1 : -1;
-    if (e.altKey) press("shift");
-    turn(`enc.${selKnob}`, d);
-    if (e.altKey) release("shift");
-    e.preventDefault();
-    return;
-  }
-  if (k === "," || k === ".") { turn("sel", k === "," ? -1 : 1); e.preventDefault(); return; }
-  const c = KEYS[k];
-  if (!c) return;
+const MODIFIER_KEYS = ["Shift", "Control", "Alt", "Meta"];
+function mods(e) { return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0); }
+function keyEvent(e, down) {
+  if (MODIFIER_KEYS.includes(e.key)) { send(`k 0 ${mods(e)} ${down ? 1 : 0} 0`); return; }
+  const code = keyCode(e);
+  if (!code) return;
+  if (e.ctrlKey && !e.altKey && (e.key === "r" || e.key === "R" || e.key === "l" || e.key === "L")) return; // reload / address bar stay the browser's
   e.preventDefault();
-  if (e.repeat || heldKeys[k]) return;
-  heldKeys[k] = c;
-  press(c, c.startsWith("pad.") ? 100 : 0);
-});
-window.addEventListener("keyup", (e) => {
-  const k = keyName(e);
-  if (e.key === "Shift") { release("shift"); return; }
-  const c = heldKeys[k];
-  if (c) { delete heldKeys[k]; release(c); }
-});
-window.addEventListener("blur", () => { // nothing stays held when the page loses focus
-  for (const k of Object.keys(heldKeys)) { release(heldKeys[k]); delete heldKeys[k]; }
-});
+  send(`k ${code} ${mods(e)} ${down ? 1 : 0} ${e.repeat ? 1 : 0}`);
+}
+window.addEventListener("keydown", (e) => keyEvent(e, true));
+window.addEventListener("keyup", (e) => keyEvent(e, false));
+window.addEventListener("blur", () => send("x")); // nothing stays held when the page loses focus
 
 document.getElementById("toggle").addEventListener("click", () => {
   panel.classList.toggle("hidden");
