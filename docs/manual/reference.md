@@ -40,6 +40,7 @@ nav_order: 13
 | STEP 13 | Select slot | INSTRUMENT page |
 | STEP 15 / 16 | Select slot | Insert / delete row |
 | Tap selected track header | CHANNEL menu | |
+| Strip tab (tap) | Knob page 2: PATTERN · ROWS · LPB · COLOUR · WAVEFORM (track waveforms OFF / SMALL / LARGE) · METER (beside them) | |
 | Slot A (top left) | PROJECT | |
 
 ## LIVE

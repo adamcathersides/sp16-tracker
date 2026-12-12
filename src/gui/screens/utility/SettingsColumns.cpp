@@ -99,6 +99,8 @@ constexpr std::string_view kBpmPolicy[] = {"APPLY", "ASK", "IGNORE"};           
 constexpr std::string_view kAutosave[] = {"OFF", "1 min", "5 min"};                             // PRJ-030
 constexpr std::string_view kTheme[] = {"DARK", "LIGHT"};
 constexpr std::string_view kRowDirection[] = {"CW = DOWN", "CW = UP"}; // fork 0.2.1: tracker.rowDirection                                        // UID-051
+constexpr std::string_view kScope[] = {"OFF", "SMALL", "LARGE"}; // fork: tracker.scope (TRACKER's track scopes)
+constexpr std::string_view kScopeLine[] = {"FINE", "THIN", "MEDIUM", "THICK"}; // fork: tracker.scopeLine
 constexpr std::string_view kSwitchMode[] = {"RESTART", "CONTINUE"};                             // SCN-025
 constexpr std::string_view kSongEnd[] = {"STOP", "LOOP"};                                       // ARR-005
 constexpr std::string_view kApplyTo[] = {"HELD PADS", "SELECTED TRACK", "ALL TRACKS"};          // RIB-002
@@ -108,6 +110,8 @@ constexpr std::string_view kPairs[] = {"OFF", "1/2", "3/4", "5/6", "7/8", "9/10"
 
 #define APP_LABELS(name, array) constexpr Labels name {array, static_cast<int>(std::size(array))};
 APP_LABELS(lOffOn, kOffOn)
+APP_LABELS(lScope, kScope)
+APP_LABELS(lScopeLine, kScopeLine)
 APP_LABELS(lRowDirection, kRowDirection)
 APP_LABELS(lEnable, kEnable)
 APP_LABELS(lNetMode, kNetMode)
@@ -245,6 +249,10 @@ constexpr Setting kSettings[] = {
     integer("tracker.follow", "TRACKER FOLLOW", 0, 1, 1),
     // 0.2.1: which way the ROW knob / SELECT move the rows (gui/screens/tracker/RowDirection.h)
     choice("tracker.rowDirection", "ROW DIRECTION", lRowDirection, 0),
+    // fork: TRACKER's track waveforms ("scopes" in the code) under the headers (OFF / SMALL / LARGE; knob page 2, the keyboard, UTILITY › DISPLAY)
+    choice("tracker.scope", "WAVEFORM", lScope, 0),
+    choice("tracker.scopeLine", "WAVEFORM LINE", lScopeLine, 1),
+    choice("tracker.scopeMeter", "WAVEFORM METER", lOffOn, 0), // a level meter beside each waveform (as the MIXER's) // the trace's thickness (Developer: a setting; THIN)
     integer("tracker.currentInstrument", "TRACKER INSTRUMENT", 0, 127, 0), // P1 one pool: always a slot (01)
     integer("tracker.slotPage", "TRACKER SLOT PAGE", 0, 3, 0),
     integer("tracker.livePattern", "TRACKER LIVE PATTERN", -1, 255, -1), // fork, P3c: JAM's queue (−1 = the song)

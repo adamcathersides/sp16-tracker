@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-12, 0.3.0 in progress (phrases, logo, ARRANGER loop + jump; STATUS "0.3.0 PLAN"); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-12, 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,13 +76,26 @@ Last updated: 2026-12-12, 0.3.0 in progress (phrases, logo, ARRANGER loop + jump
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-0.3.0 = phrases + logo (branch feat/phrases-arranger-loop; Developer approved releasing it): full ctest +
-linux-release, then PR to main, merge, watch release v0.3.0. Then 0.4.0 = ARRANGER LOOP (rail LOOP / SHIFT + LOOP) +
-JUMP (SHIFT + push, immediate), built by an agent on feat/arranger-loop (worktree .claude/worktrees/): a new branch
-from main, merge feat/arranger-loop into it (conflicts with the phrase engine changes in TrackerPlayer / SongBuilder /
-Sequencer expected), SP16_TRACKER_VERSION 0.4.0, CHANGELOG [0.4.0] (move its entries out of [0.3.0]), full ctest,
-release with Developer's go-ahead. Decisions: STATUS "0.3.0 PLAN" and "RELEASE SPLIT". The phrases-only SP-16 build
-(6877130a) is on the unit's stick (0.2.2 in backup/): ask Developer how phrases feel.
+0.5.0 TRACK WAVEFORMS (branch feat/track-scopes, merged with Developer's go-ahead "lets release it", 2026-12-12):
+per-track waveform lane under TRACKER's headers + optional lane meters (STATUS last entry). Tried on the unit by
+Developer before the merge. Ask Developer: does the GUI stay responsive with LARGE + METER (CPU unmeasured)?
+Builds go to the stick over SSH (backup/ first) — see the auto-memory note, never in the repo.
+The handoff branch docs/handoff-0.4.0 went in with this release (feat/track-scopes was cut from it).
+RELEASED 0.4.0 (PR #14, 2026-12-12): ARRANGER LOOP (rail LOOP; SHIFT + LOOP stretches; LOOP inside = off; bracket +
+context-bar tag; saved, TrackerSong.loopStart / loopEnd) and JUMP (SHIFT + SELECT push / SHIFT + row tap: playing =
+next row; stopped = the START point, which stays until changed — Developer). NAME moved to the info panel.
+RELEASED 0.3.0 (PR #13): phrases (Zxx, TRACKER phrase audition, PHRASE = TRACKER's controls, more than one phrase:
+PHRASE knob past the last = NEW / SHIFT + PHRASE rail), the logo (splash, ABOUT, boot icon, web, README, manual).
+This branch (docs/handoff-0.4.0, NOT merged: a merge releases): these notes. Merge it with the next real change.
+FIRST ask Developer how 0.4.0 feels on the unit (its SP-16 build 218f1434 is on the stick; 0.3.0 in backup/): LOOP,
+JUMP, START, NAME's new place; phrases (new phrases, Zxx, audition) and the logo / splash.
+Open, small: docs/manual/img/arranger.png still shows NAME on the rail — re-run scripts/manual-shots.sh (renders all
+shots; needs the linux-gcc snapshot build). The ARRANGER rail is touch-only now (SHIFT + push = JUMP) — OK for
+Developer? The splash shows after loading, not during (earlier = renderer before the project loads) — ask. 0.4.0 was
+released on CI only (Developer: no local full ctest this time). Agent worktrees in .claude/worktrees/ (logo, arranger)
+are merged: remove them with `git worktree remove` when Developer agrees; their branches feat/logo,
+feat/arranger-loop, feat/arranger-0.4.0, feat/phrases-arranger-loop are merged (delete local + origin).
+Parallel work tip (2026-12-12): agents in worktrees build with -j1 each while the main session uses -j2 (≈3.8 GB).
 Ask Developer how 0.2.x feels on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab,
 web input (CPU, latency), ROW DIRECTION. Open: ENTRY VEL for LIVE's pads? Wxx vs the mixer's SEND knob (pattern wins)
 OK? A second FX column? More commands (FX knobs, XY)?

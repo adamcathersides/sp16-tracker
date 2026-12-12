@@ -171,6 +171,21 @@ struct UiFeed
 };
 static_assert(std::is_trivially_copyable_v<UiFeed>);
 
+// Fork (TRACKER scopes, Developer 2026-12-12): each track's output as heard in the mix (post-fader, after its FX), the
+// mean of L and R every kDecimate-th frame, the newest kPoints points oldest first as int8 (±127 = ±1.0, clipped).
+// Filled only while someone wants it (Engine::setScopes); a silent or fully muted track's points are 0. Published
+// with the UI feed, through its own SeqLock (a 4 KB copy only while scopes are on).
+struct TrackScopes
+{
+    static constexpr int kPoints = 256;  // × kDecimate frames ≈ 21 ms at 48 kHz
+    static constexpr int kDecimate = 4;
+    std::array<std::array<std::int8_t, kPoints>, kTracks> wave {};
+    std::uint64_t serial = 0; // + 1 per publish (0 = never published)
+};
+static_assert(std::is_trivially_copyable_v<TrackScopes>);
+static_assert(kBlockFrames % TrackScopes::kDecimate == 0 &&
+              TrackScopes::kPoints % (kBlockFrames / TrackScopes::kDecimate) == 0);
+
 class Engine
 {
 public:
@@ -314,6 +329,10 @@ public:
 
     // ---- the UI feed (any thread) ----
     UiFeed uiFeed() const noexcept { return feed_.load(); }
+    // Fork: the track scopes (TrackScopes). setScopes(true) starts filling them from the next block. [any thread]
+    void setScopes(bool on) noexcept { scopesOn_.store(on, std::memory_order_relaxed); }
+    bool scopesOn() const noexcept { return scopesOn_.load(std::memory_order_relaxed); }
+    TrackScopes trackScopes() const noexcept { return scopes_.load(); }
 
     // ---- the input tap (AUDIO INPUT BPM: domain/InputBpm; AUDIO IN sync: app/AudioBeatSync) ----
     // AUDIO IN SOURCE (an input code, model/InputCodes.h; UTILITY › SYNC, not the sampler's SOURCE; a mono code is
@@ -337,6 +356,14 @@ private:
     UiFeed feedAcc_ {};
     mix::PeakHold peakHold_ {};
     int feedFrames_ = 0; // frames accumulated into feedAcc_ since the last publish
+    // Fork: the track scopes' ring (audio thread) and what was published from it.
+    void accumulateScopes() noexcept;
+    std::atomic<bool> scopesOn_ {false};
+    bool scopesFilled_ = false; // the ring holds points (cleared once after the scopes go off)
+    std::array<std::array<std::int8_t, TrackScopes::kPoints>, kTracks> scopeRing_ {};
+    int scopeHead_ = 0; // the next point written (the oldest point)
+    TrackScopes scopeAcc_ {};
+    base::rt::SeqLock<TrackScopes> scopes_ {};
     std::unique_ptr<core::capture::CaptureRing> inputTap_;
     std::atomic<int> inputTapUsers_ {0};
     std::atomic<int> inputTapSource_ {0}; // LINE IN

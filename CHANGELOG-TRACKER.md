@@ -5,6 +5,17 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.5.0]
+
+### Added
+- **Track waveforms** on the TRACKER: a lane under the column headers shows each track's output as a waveform in the
+  track's colour (after its FX and fader; muted / silent = flat), triggered on a rising zero crossing so held notes
+  stand still. **OFF / SMALL / LARGE** (SMALL costs the pattern one row, LARGE two) from knob page 2's new **WAVEFORM**
+  knob, **Ctrl + O** on a keyboard (remappable: WAVEFORM) or **UTILITY › DISPLAY › WAVEFORM**. The engine
+  collects them only while the TRACKER shows them. The web display mirrors them. **UTILITY › DISPLAY › WAVEFORM LINE**
+  sets the trace's thickness (FINE / THIN / MEDIUM / THICK). Knob 6 **METER** (or UTILITY › DISPLAY › WAVEFORM METER)
+  adds a level meter beside each waveform, in the MIXER's colours.
+
 ## [0.4.0]
 
 ### Added

@@ -66,6 +66,7 @@ std::vector<Binding> makeDefaults()
         {C::ExtNoteOff, '`'},
         {C::ExtClear, kKeyDelete},
         {C::ExtPlayStop, ' '},
+        {C::ExtScope, 'o', kModCtrl}, // TRACKER's track scopes OFF / SMALL / LARGE
         {C::Rec, kKeyEscape},
         {C::SelectorPush, kKeyReturn},
         {C::Back, 'b', kModCtrl},

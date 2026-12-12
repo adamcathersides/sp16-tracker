@@ -212,6 +212,9 @@ constexpr RowSpec kDisplayRows[] = {
     {kValue, "UI SCALE", "ui.scale"},
     {kValue, "AMP ENV AUTO ZOOM", "ui.envAutoZoom"},
     {kValue, "DSP USAGE", "ui.showDsp"},
+    {kValue, "WAVEFORM", "tracker.scope"}, // fork: TRACKER's track waveforms (OFF / SMALL / LARGE)
+    {kValue, "WAVEFORM LINE", "tracker.scopeLine"},
+    {kValue, "WAVEFORM METER", "tracker.scopeMeter"}, // fork: a level meter beside each waveform (OFF / ON) // fork: their line, FINE / THIN / MEDIUM / THICK
     {kAction, "TOUCH PANEL CALIBRATION", {}, "utility.touchCalibration", "needs:touchCalibration"},
 };
 constexpr SectionSpec kDisplay[] = {{{}, kDisplayRows}};

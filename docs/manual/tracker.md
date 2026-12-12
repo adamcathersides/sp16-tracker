@@ -14,6 +14,8 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
 - **Column headers** — track number and name (`01 KICK`) over a strip in the **track's colour**. The cursor's track
   is drawn in its colour, matching the track box at the top right; a muted track reads `MUTE` and is dimmed. Tap the
   header of the selected track (or the track box) to open its [CHANNEL menu](mixer.md#the-channel-menu).
+- **Track waveforms** (optional) — a small oscilloscope under each header: the track's output as you hear it (after its
+  FX and fader), in the track's colour. See [Track waveforms](#track-waveforms).
 - **Row numbers** on the left, decimal. The first row of each beat is brighter, and a line marks each bar.
 - **Cells** — `NOTE INS VEL VOL` and, in the FULL view, the FX column. See [Concepts](concepts.md#cells).
 - **The cursor band** — the row being edited (or, while playing with FOLLOW on, the row being played). The cursor's
@@ -45,6 +47,8 @@ NOTE, VEL, insert / delete and the slice only change the pattern with **EDIT on*
 | 2 **ROWS** | The pattern's length, 1–256: one beat (LPB rows) per detent | One row |
 | 3 **LPB** | The song's lines per beat (1–32) | |
 | 4 **COLOUR** | The pattern's colour: NONE or one of the 16 track colours (any colour: ARRANGER's colour picker) | |
+| 5 **WAVEFORM** | The [track waveforms](#track-waveforms): OFF, SMALL or LARGE | |
+| 6 **METER** | A level meter beside each waveform: OFF / ON | |
 
 Making a pattern shorter deletes the notes past its new end (undo brings them back). The page resets to the notes
 page when you leave the screen.
@@ -142,6 +146,25 @@ Knob 6 sets how much of each cell is shown. **AUTO** picks the widest view in wh
 
 The cursor's track is always shown in full, so you can edit in any view. The view, octave and edit step are kept
 when you leave the screen and across restarts.
+
+## Track waveforms
+
+![Track waveforms](img/tracker-waveforms.png)
+
+A lane under the column headers shows each track's **output** as a waveform, in the track's colour: what that track
+adds to the mix, after its instrument's FX, its own FX1 / FX2 and its fader. A muted or silent track is a flat line.
+The picture starts at a rising zero crossing, so a held note stands still, and quiet tracks are scaled up (up to 4×)
+so their shape stays readable.
+
+Turn it on with **knob 5 WAVEFORM** on [knob page 2](#knob-page-2-pattern), **Ctrl + O** on a keyboard (cycles OFF ›
+SMALL › LARGE), or **UTILITY › DISPLAY › WAVEFORM**. **SMALL** costs the pattern one row, **LARGE** two. The
+setting is kept across restarts. The engine only collects the waveforms while the TRACKER shows them.
+**UTILITY › DISPLAY › WAVEFORM LINE** sets the trace's thickness: FINE, THIN (default), MEDIUM or THICK.
+
+**Knob 6 METER** on knob page 2 (or **UTILITY › DISPLAY › WAVEFORM METER**) adds a level meter at the right of each
+waveform: the track's left and right level, as on the [MIXER](mixer.md), in the same colours (amber from −6 dB, red
+from −1 dB) with a peak line. In the narrow views, where a waveform would be too small, the lane shows the meter
+alone. The meter shows only while the waveform lane is on.
 
 ## Patterns
 

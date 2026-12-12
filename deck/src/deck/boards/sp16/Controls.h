@@ -192,6 +192,7 @@ namespace deck::sp16
     X(ExtDeleteRow, "ext.deleteRow", Button, None, 0, 0, false) \
     X(ExtNoteOff, "ext.noteOff", Button, None, 0, 0, false) \
     X(ExtPlayStop, "ext.playStop", Button, None, 0, 0, false) \
+    X(ExtScope, "ext.scope", Button, None, 0, 0, false) \
 // clang-format on
 
 namespace detail
