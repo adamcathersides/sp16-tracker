@@ -278,7 +278,7 @@ public:
         case kRailPhrase:
             if (plugin(cursor_))
                 return true;
-            if (phrases(cursor_) == 0)
+            if (phrases(cursor_) == 0 || host_->state().shift) // 0.3.0: SHIFT = always a new phrase
                 newPhrase();
             else
                 editPhrase();
@@ -304,7 +304,11 @@ public:
         switch (index)
         {
         case kRailLoad: s.disabled = false; break;
-        case kRailPhrase: s.disabled = ! u; break;
+        case kRailPhrase: // SHIFT: NEW (another phrase, up to 16)
+            s.disabled = ! u || (host_->state().shift && phrases(cursor_) >= TrackerView::kPhrasesPerInstrument);
+            if (u && host_->state().shift)
+                s.value = "NEW";
+            break;
         case kRailKnobs: s.value = kPageNames[page_]; break;
         case kRailPlayback:
         case kRailAmpEnv: s.disabled = ! u; break;
@@ -479,6 +483,11 @@ private:
     {
         if (! used(cursor_))
             return;
+        if (phrases(cursor_) >= TrackerView::kPhrasesPerInstrument)
+        {
+            host_->showToast("16 PHRASES: THE MOST AN INSTRUMENT HOLDS");
+            return;
+        }
         if (host_->command({"trk.phraseNew", cursor_, 0, 0}))
             host_->open("track.phrase");
     }

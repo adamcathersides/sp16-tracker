@@ -738,3 +738,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   reference.md. Tests: engine [trkplay] (loop, cue, jump, re-anchor, queue with a loop) 436 all pass, domain 109,
   app 159 (arr.loop / arr.jump e2e), snapshot 143 (1 expected), codec round-trip; lints ok. Not on the unit / not
   heard. Manual screenshots not re-rendered (img/arranger.png shows the old rail with NAME).
+- 0.3.0 held for a gap Developer found ("how can I create a new phrase?"): only an instrument's FIRST phrase could be
+  made. Now PHRASE's PHRASE knob past the last phrase shows NEW (PhraseBody::newPending_), one more detent right =
+  trk.phraseNew (toast NEW PHRASE nn, max 16); INSTRUMENT: SHIFT + the PHRASE rail = a new phrase (rail value NEW
+  while SHIFT is held). Snapshot test; manual instruments.md; CHANGELOG [0.3.0]. Merge this into feat/arranger-0.4.0
+  too.
