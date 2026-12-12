@@ -2,7 +2,8 @@
 // and (0.2.0, Developer 2026-12-12: "full editing on the web gui") sends input back as WebProtocol.h's input lines —
 // touch / mouse on the screen, the computer keyboard (the desktop app's key map, docs/manual/desktop.md), and an
 // on-page panel (pads, STEP / BAR, the six knobs, SELECT, transport and the other keys) lit by the unit's lamps.
-// One file, no external resources (the unit has no internet, and the page must load from it alone).
+// One file, no external resources (the unit has no internet, and the page must load from it alone); the logo and
+// favicon (0.3.0) come from the same server (/logo.svg, /favicon.svg: WebLogo.h).
 #pragma once
 
 #include <string_view>
@@ -14,14 +15,16 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>SP-16 tracker</title>
+<title>SP16 TRACKER</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #bbb; font-family: system-ui, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; overflow: hidden; user-select: none;
          -webkit-user-select: none; touch-action: none; }
   #top { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   canvas { display: block; background: #000; touch-action: none; }
-  #state { position: fixed; left: 12px; top: 8px; font-size: 13px; opacity: .8; pointer-events: none; }
+  #brand { position: fixed; left: 12px; top: 6px; height: 20px; pointer-events: none; }
+  #state { position: fixed; left: 136px; top: 8px; font-size: 13px; opacity: .8; pointer-events: none; }
   #toggle { position: fixed; right: 10px; top: 6px; }
   button { font: 600 12px system-ui, sans-serif; color: #ddd; background: #222; border: 1px solid #444;
            border-radius: 6px; padding: 0; touch-action: none; cursor: pointer; }
@@ -48,6 +51,7 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
 </head>
 <body>
 <div id="top"><canvas id="screen"></canvas></div>
+<img id="brand" src="/logo.svg" alt="SP16 TRACKER">
 <div id="state">connecting…</div>
 <button id="toggle" style="width:64px;height:24px">PANEL</button>
 <div id="panel">

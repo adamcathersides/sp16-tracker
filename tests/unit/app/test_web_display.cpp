@@ -144,6 +144,15 @@ TEST_CASE("web display: the server serves the page, upgrades /ws and sends publi
         const auto reply = page.read([](const std::string& s) { return s.find("</html>") != std::string::npos; });
         CHECK(reply.rfind("HTTP/1.1 200 OK", 0) == 0);
         CHECK(reply.find("<canvas") != std::string::npos);
+        CHECK(reply.find("/favicon.svg") != std::string::npos);
+    }
+    for (const char* path : {"/favicon.svg", "/logo.svg"}) // 0.3.0: the logo
+    {
+        Peer logo(server.port());
+        logo.send(std::string("GET ") + path + " HTTP/1.1\r\nHost: unit\r\n\r\n");
+        const auto reply = logo.read([](const std::string& s) { return s.find("</svg>") != std::string::npos; });
+        CHECK(reply.rfind("HTTP/1.1 200 OK", 0) == 0);
+        CHECK(reply.find("image/svg+xml") != std::string::npos);
     }
     {
         Peer missing(server.port());

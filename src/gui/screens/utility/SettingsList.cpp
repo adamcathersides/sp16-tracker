@@ -43,6 +43,7 @@
 #include "gui/screens/utility/UtilityView.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/ListRow.h"
+#include "gui/widgets/Logo.h"
 #include "gui/widgets/Scrollbar.h"
 
 #include <algorithm>
@@ -752,6 +753,26 @@ public:
         sm.visible = static_cast<float>(shown);
         sm.first = static_cast<float>(first_);
         Scrollbar::draw(dl, ctx, {1256, 204, 4, kListBottom - 4 - 204}, sm);
+        if (page_ == "utility.info")
+            drawAbout(dl, ctx, y);
+    }
+
+    // ABOUT (fork 0.3.0, was INFORMATION): the logo, the version and the credits below the rows (from `top`).
+    void drawAbout(DrawList& dl, const UiContext& ctx, float top) const
+    {
+        const auto& p = ctx.palette;
+        constexpr float kUnit = 6;
+        const auto e = logo::extent(logo::Part::Full, kUnit);
+        const float y = top + 40;
+        logo::draw(dl, kX + (kW - e.w) / 2, y, kUnit, logo::Part::Full);
+        const auto* v = view();
+        about_.format("Version %s", v != nullptr && ! v->version.empty() ? v->version.c_str() : "—");
+        const float cx = kX + kW / 2;
+        dl.text(cx, y + e.h + 40, Align::Centre, TextStyleId::Title, p.text1, about_.view());
+        dl.text(cx, y + e.h + 72, Align::Centre, TextStyleId::Body, p.text2,
+                "A tracker for the SP-16, built on freesp16. AGPL-3.0.");
+        dl.text(cx, y + e.h + 100, Align::Centre, TextStyleId::Caption, p.text3,
+                "github.com/adamcathersides/sp16-tracker");
     }
 
     bool handle(const hal::ControlEvent& e, UiContext&) override
@@ -1471,6 +1492,7 @@ private:
     mutable std::string drawnLive_;
     mutable char text_[kMaxShown][kTextN] {};
     mutable FixedText<48> note_;
+    mutable FixedText<48> about_; // ABOUT's version line
 };
 
 std::unique_ptr<Widget> makeSettingsList(const ScreenSpec& s, const BodyArgs& a)

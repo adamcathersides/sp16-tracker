@@ -28,7 +28,7 @@ inline constexpr Category kCategories[] = {
     {"utility.audio", "AUDIO", "Interface, output channels", glyph::Kind::Speaker},
     {"utility.display", "DISPLAY", "Brightness, theme, scale", glyph::Kind::Display},
     {"utility.system", "SYSTEM", "Standby, autosave, library", glyph::Kind::Utility},
-    {"utility.info", "INFORMATION", "Version, disk space", glyph::Kind::Info},
+    {"utility.info", "ABOUT", "Logo, version, disk space", glyph::Kind::Info}, // fork 0.3.0: was INFORMATION
 };
 
 inline bool isCategory(std::string_view id) noexcept
