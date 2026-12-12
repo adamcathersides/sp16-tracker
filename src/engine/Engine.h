@@ -143,6 +143,7 @@ struct UiFeed
     // fork, P3c: the pattern the playing image loops (JAM's queue; −1 = the song / none) and the queued one (−2 =
     // nothing queued, −1 = the song).
     int trackerLive = -1, trackerQueued = -2;
+    int trackerCue = -1; // fork, ARRANGER JUMP: the song row the next start plays from (stopped), −1 = row 0
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)
     std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)

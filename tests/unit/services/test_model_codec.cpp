@@ -266,6 +266,8 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     p->song.lpb = 8;
     p->song.order = {0, 1, 1, 0};
     p->song.kit = {3, -1, 7}; // P3 JAM KIT
+    p->song.loopStart = 1; // ARRANGER LOOP (0.3.0, tags 7 / 8)
+    p->song.loopEnd = 2;
     p->song.tracks.resize(2);
     p->song.tracks[1].noteColumns = 3;
     p->song.patterns.resize(2);

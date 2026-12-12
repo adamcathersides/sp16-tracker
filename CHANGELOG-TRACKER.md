@@ -5,6 +5,18 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.4.0]
+
+### Added
+- **ARRANGER LOOP**: LOOP on ARRANGER's rail loops the cursor's position; **SHIFT + LOOP** stretches the loop to the
+  cursor (one position or a range); LOOP inside the loop turns it off. The list marks it with a bracket, the context
+  bar's readout shows `LOOP 02–05`. Saved with the project; LIVE mode is unaffected.
+- **ARRANGER JUMP**: **SHIFT + SELECT push** (or SHIFT + a tap on a row) jumps to that position — playing, at the next
+  row, in time; stopped, the next PLAY starts there (marked START).
+
+### Changed
+- ARRANGER: **NAME** moved from the rail to a button beside COLOUR in the info panel (the rail has LOOP).
+
 ## [0.3.0]
 
 ### Added

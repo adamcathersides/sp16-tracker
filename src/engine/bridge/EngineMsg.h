@@ -135,6 +135,8 @@ enum class ControlId : std::uint8_t
     Xy,                   // XY FX: a = fxbank::XyField, value (Option: b = effect × 8 + option)
     PadInstrument,        // fork, P3 JAM: a = pad 0–15 (KIT, PLAY / TRACK modes) or 16 (KEYS: SCALE mode), value =
                           // the pool instrument a pad note without one plays (−1 = the track's own sound)
+    SongLocate,           // fork, ARRANGER JUMP: value = song row; playing: it plays from the next row tick, stopped:
+                          // the next start begins there (seq::TrackerPlayer::locate)
     Count
 };
 

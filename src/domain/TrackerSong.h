@@ -63,6 +63,16 @@ struct SongPlace
 };
 SongPlace placeOf(const model::TrackerSong&, int row, int live, int fallback) noexcept;
 int patternRows(const model::TrackerSong&, int pattern) noexcept; // 64 for a pattern not created yet
+// The song row where order position `pos` starts (what SongBuilder plays there; 0 for an empty order list).
+int orderRow(const model::TrackerSong&, int pos) noexcept;
+
+// ---- ARRANGER LOOP (0.3.0): positions loopStart–loopEnd repeat while the arrangement plays ----
+// LOOP at `pos`: no loop, or pos outside it → the loop is pos alone; pos inside it → loop off. `extend` (SHIFT +
+// LOOP): the loop runs from its start to pos (pos before the start: from pos to its end); no loop → pos alone.
+// The order list's edits (editOrder) keep the loop on the same positions. Returns false when refused.
+bool loopAt(model::TrackerSong&, int pos, bool extend, int fallback);
+bool loopAt(edit::CommandBus&, int pos, bool extend, int fallback); // one undo step "LOOP"
+bool hasLoop(const model::TrackerSong&) noexcept;                    // a valid range on the order list
 
 // ---- BLOCK ops on a song pattern (whole tracks: every note column of the tracks in the block) ----
 struct Block

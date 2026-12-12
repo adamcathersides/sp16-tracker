@@ -149,6 +149,9 @@ public:
             tracker_.swapNow();
     }
     std::uint32_t songSwaps() const noexcept { return tracker_.swaps(); }
+    // Fork, ARRANGER JUMP: playing, song row `row` plays from the next row tick; stopped, the next start begins there.
+    void songLocate(int row) noexcept { tracker_.locate(row); }
+    int songCued() const noexcept { return tracker_.cued(); }
     const SongImage* song() const noexcept { return tracker_.image(); }
     const SongImage* queuedSong() const noexcept { return tracker_.queued(); }
     int trackerRow() const noexcept { return trackerRow_; } // the playing song row, −1 = none
