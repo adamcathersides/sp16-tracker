@@ -46,6 +46,9 @@ Last updated: 2026-12-12, after 0.1.8 (pattern colour picker + recent colours, p
   FULL `ctest -j2` in build/linux-gcc (≈ 10 min; all 1900 tests incl. the gui suite, each case in its own process, LeakSanitizer ON —
   CI does exactly this; running suites with detect_leaks=0 hid leaks and the gui suite was never run until 2026-12-09).
 - Lints: `python3 tools/lint/{check-deps,lint-specifics,rt-lint}.py`.
+- Before merging to main ALSO build linux-release (`cmake --preset linux-release -DAPP_BUILD_TESTS=OFF`, then
+  `ninja -C build/linux-release`): CI builds only Debug, and GCC -O3 -Werror warnings (format-truncation,
+  null-dereference) failed the release build twice — 0.1.6's ArrangerScreen buffer, 0.1.8's rememberColour.
 - CI (GitHub Actions, ci.yml) runs on pushes to main and on pull requests, incl. a Clang -Werror build: Clang flags
   unused constants in .cpp files that GCC does not (no clang locally) — remove dead constants when code goes.
 - Releases (Developer, 2026-12-09: "the release handled by the pipeline"): EVERY push / merge to main is released by
