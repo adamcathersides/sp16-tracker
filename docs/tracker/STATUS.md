@@ -717,3 +717,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   credits under the rows), the web display (header + /favicon.svg, /logo.svg), README (<picture> dark / light), the
   manual (logo, favicon, getting-started + img/about.png; utility.png re-rendered). Tests: snapshot 143 (1 expected:
   sampling_edit; new [logo] ABOUT + splash), app 158 (web display serves both SVGs); lints ok. Not on the unit yet.
+- RELEASE SPLIT (Developer 2026-12-12: "everything but the arranger stuff released on 0.3.0, once the arranger is
+  done release that on 0.4.0"): 0.3.0 = phrases + logo (branch feat/phrases-arranger-loop, merged with feat/logo);
+  the ARRANGER loop + jump (agent branch feat/arranger-loop) goes into a new branch from main after 0.3.0 with
+  SP16_TRACKER_VERSION 0.4.0 and its own CHANGELOG [0.4.0].

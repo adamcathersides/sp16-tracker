@@ -76,11 +76,13 @@ Last updated: 2026-12-12, 0.3.0 in progress (phrases, logo, ARRANGER loop + jump
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-0.3.0 on branch feat/phrases-arranger-loop: PHRASES fixes + Zxx + phrase audition, a new LOGO everywhere, ARRANGER
-LOOP (rail LOOP / SHIFT + LOOP), ARRANGER JUMP (SHIFT + push, immediate). Decisions + progress: STATUS "0.3.0 PLAN"
-(last entries) — no questions open. PHRASES DONE (committed). Logo on branch feat/logo and ARRANGER loop + jump on
-feat/arranger-loop were done by agents in worktrees (.claude/worktrees/): merge both here, full ctest + linux-release,
-then ask Developer to merge the 0.3.0 PR. Version already 0.3.0. 0.2.2 RELEASED (keyboard: Developer says it feels good on the unit).
+0.3.0 = phrases + logo (branch feat/phrases-arranger-loop; Developer approved releasing it): full ctest +
+linux-release, then PR to main, merge, watch release v0.3.0. Then 0.4.0 = ARRANGER LOOP (rail LOOP / SHIFT + LOOP) +
+JUMP (SHIFT + push, immediate), built by an agent on feat/arranger-loop (worktree .claude/worktrees/): a new branch
+from main, merge feat/arranger-loop into it (conflicts with the phrase engine changes in TrackerPlayer / SongBuilder /
+Sequencer expected), SP16_TRACKER_VERSION 0.4.0, CHANGELOG [0.4.0] (move its entries out of [0.3.0]), full ctest,
+release with Developer's go-ahead. Decisions: STATUS "0.3.0 PLAN" and "RELEASE SPLIT". The phrases-only SP-16 build
+(6877130a) is on the unit's stick (0.2.2 in backup/): ask Developer how phrases feel.
 Ask Developer how 0.2.x feels on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab,
 web input (CPU, latency), ROW DIRECTION. Open: ENTRY VEL for LIVE's pads? Wxx vs the mixer's SEND knob (pattern wins)
 OK? A second FX column? More commands (FX knobs, XY)?
