@@ -743,3 +743,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   trk.phraseNew (toast NEW PHRASE nn, max 16); INSTRUMENT: SHIFT + the PHRASE rail = a new phrase (rail value NEW
   while SHIFT is held). Snapshot test; manual instruments.md; CHANGELOG [0.3.0]. Merge this into feat/arranger-0.4.0
   too.
+- 0.3.0 RELEASED (PR #13, merge 8c413929): phrases + logo + the new-phrase fix. 0.4.0 RELEASED (PR #14, merge
+  cc4854cf): ARRANGER LOOP + JUMP, the START point persistent (Developer: "start point should stay until I change
+  it"; TrackerPlayer::start keeps cue_). 0.4.0 went out on the branch's green CI without a local full ctest
+  (Developer's call). On the unit: the 0.4.0 SP-16 build (218f1434). Handoff: CLAUDE.md "Next step".
