@@ -5,6 +5,14 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.3.0] — Unreleased
+
+### Added
+- **A logo**: pixel art in a pastel palette — a tile of tracker rows under a playhead bar, and "SP16 TRACKER" in a
+  dot-matrix font over a 16-step lamp row. It shows on a **start-up splash** (about a second; any key or touch skips
+  it; `splash=0` turns it off), on **UTILITY › ABOUT** (was INFORMATION) with the version, as the **boot menu's icon**,
+  on the **web display** (header and favicon), in the README and the manual. The masters are in `assets/logo/`.
+
 ## [0.2.1]
 
 ### Added

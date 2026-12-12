@@ -6,7 +6,10 @@ nav_order: 2
 # Getting started
 
 This walk-through makes a two-track beat: a kick and a break. It assumes the firmware is installed and the unit has
-started; you land on the **TRACKER**.
+started: the logo shows for about a second (any key or touch skips it), then you land on the **TRACKER**.
+**UTILITY › ABOUT** shows the logo again with the version you are running.
+
+![UTILITY › ABOUT](img/about.png)
 
 ![TRACKER at start-up](img/tracker.png)
 

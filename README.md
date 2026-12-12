@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo/sp16-tracker-light.svg">
+    <img src="assets/logo/sp16-tracker.svg" alt="SP16 TRACKER" width="534">
+  </picture>
+</p>
+
 # SP-16 Tracker
 
 A tracker-first firmware app for the Pioneer DJ TORAIZ SP-16. You write music as patterns of rows and 16 tracks,
@@ -111,6 +118,7 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 | `src/app/NetworkHost.*`, `src/app/web/` | the LINK port (DHCP / STATIC / SSH) and the web display |
 | `deck/` | the hardware / OS layer (freesp16's deck, archived upstream, maintained here) |
 | `tools/sp16-probe/` | a boot-menu app that reports the unit's system |
+| `src/gui/widgets/Logo.*`, `assets/logo/`, `tools/logo/make-logo.py` | the logo: its pixel art (drawn by the app on the start-up splash and UTILITY › ABOUT), the SVG / PNG files made from it (README, manual, web display, the boot menu's icon) |
 | `docs/manual/`, `docs/index.md` | the user manual (published with GitHub Pages) |
 | `docs/tracker/` | design notes and the development log |
 | `tests/snapshot/test_manual.cpp` | renders the manual's screenshots |
