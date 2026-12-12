@@ -50,6 +50,13 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
         row += rows;
     }
     img->totalRows = row;
+    // ARRANGER LOOP: positions loopStart–loopEnd as song rows [start, end).
+    const int positions = static_cast<int>(img->orderStart.size());
+    if (song.loopStart >= 0 && song.loopStart <= song.loopEnd && song.loopEnd < positions)
+    {
+        img->loopStart = img->orderStart[static_cast<std::size_t>(song.loopStart)];
+        img->loopEnd = song.loopEnd + 1 < positions ? img->orderStart[static_cast<std::size_t>(song.loopEnd + 1)] : row;
+    }
     std::stable_sort(img->events.begin(), img->events.end(),
                      [](const SongEvent& a, const SongEvent& b) { return a.row < b.row || (a.row == b.row && a.track < b.track); });
     // Classic tracker (Developer, 2026-12-07): a note with no instrument plays the last instrument of its track. Before the

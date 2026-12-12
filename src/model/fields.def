@@ -351,6 +351,8 @@ APP_FIELD(TrackerSong, patterns, 3, "")
 APP_FIELD(TrackerSong, order,    4, "")
 APP_FIELD(TrackerSong, tracks,   5, "")
 APP_FIELD(TrackerSong, kit,      6, "") // P3 JAM KIT
+APP_FIELD(TrackerSong, loopStart, 7, "") // ARRANGER LOOP (0.3.0): first position, −1 = none
+APP_FIELD(TrackerSong, loopEnd,   8, "") // … last position
 APP_MODEL_END(TrackerSong)
 
 APP_MODEL_STRUCT(PhraseRow) // fork (tracker)

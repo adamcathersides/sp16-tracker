@@ -590,6 +590,7 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
     {
         case ControlId::PadMode: e.router().setPadMode(static_cast<notes::PadMode>(v)); break;
         case ControlId::PadInstrument: e.router().setPadInstrument(m.a, v); break; // fork, P3 JAM
+        case ControlId::SongLocate: e.sequencer().songLocate(v); break;            // fork, ARRANGER JUMP
         case ControlId::SelectedTrack: e.router().setSelected(m.a); break;
         case ControlId::Shift: e.router().setShift(m.flag); break;
         case ControlId::Erase: e.sequencer().setErase(m.a, m.flag); break;
