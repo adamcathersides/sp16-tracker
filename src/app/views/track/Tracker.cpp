@@ -121,11 +121,14 @@ struct TrackerPart
     {
         if (sh.ctx.settings == nullptr)
             return;
-        auto colours = recentColours();
-        std::erase(colours, rgb);
-        colours.insert(colours.begin(), rgb);
-        if (static_cast<int>(colours.size()) > gui::screens::ArrangerView::kRecentColours)
-            colours.resize(gui::screens::ArrangerView::kRecentColours);
+        // The new colour first, then the others without it (built front to back: GCC -O3 flags vector::insert at
+        // begin() here as a potential null dereference, which broke the 0.1.8 release build).
+        std::vector<std::int32_t> colours;
+        colours.reserve(gui::screens::ArrangerView::kRecentColours);
+        colours.push_back(rgb);
+        for (const auto c : recentColours())
+            if (c != rgb && static_cast<int>(colours.size()) < gui::screens::ArrangerView::kRecentColours)
+                colours.push_back(c);
         std::vector<std::string> lines;
         for (const auto c : colours)
         {
