@@ -338,10 +338,22 @@ TEST_CASE("tracker player: an ARRANGER LOOP range repeats once reached; from pas
     tp2.locate(12);
     CHECK(tp2.cued() == 12);
     tp2.start(0.0);
-    CHECK(tp2.cued() == -1);
+    CHECK(tp2.cued() == 12); // the start point stays (Developer 2026-12-12)
     CHECK(tp2.rowAt(0.0) == 12);
     s = run(tp2, 6.0);
     CHECK(tracksOf(s) == std::vector<int> {3, 0, 1, 2, 1, 2});
+    tp2.stop();
+    tp2.locate(4); // playing now? no: stopped — a new start point
+    tp2.start(10.0);
+    CHECK(tp2.rowAt(10.0) == 4);
+    tp2.locate(0); // a jump while playing keeps the start point
+    tp2.stop();
+    tp2.start(20.0);
+    CHECK(tp2.rowAt(20.0) == 4);
+    tp2.stop();
+    tp2.locate(0); // stopped, position 00: back to the top
+    tp2.start(30.0);
+    CHECK(tp2.rowAt(30.0) == 0);
 
     // A loop of one position; a bad range (past the order list) plays the whole song.
     song.loopStart = song.loopEnd = 3;

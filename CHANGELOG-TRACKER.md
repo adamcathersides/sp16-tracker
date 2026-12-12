@@ -12,7 +12,7 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
   cursor (one position or a range); LOOP inside the loop turns it off. The list marks it with a bracket, the context
   bar's readout shows `LOOP 02–05`. Saved with the project; LIVE mode is unaffected.
 - **ARRANGER JUMP**: **SHIFT + SELECT push** (or SHIFT + a tap on a row) jumps to that position — playing, at the next
-  row, in time; stopped, the next PLAY starts there (marked START).
+  row, in time; stopped, it sets the start point: PLAY starts there (marked START) until you set another one.
 
 ### Changed
 - ARRANGER: **NAME** moved from the rail to a button beside COLOUR in the info panel (the rail has LOOP).

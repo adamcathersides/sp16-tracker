@@ -144,12 +144,13 @@ public:
         ++swaps_;
     }
     std::uint32_t swaps() const noexcept { return swaps_; }
-    // Where song row 0 is (PPQ): the transport's start (fork: the row locate() set while stopped, else row 0).
+    // Where song row 0 is (PPQ): the transport's start (fork: the row locate() set while stopped, else row 0; it stays
+    // the start point until the next locate() while stopped — Developer 2026-12-12).
     void start(double startPpq) noexcept
     {
         startPpq_ = startPpq;
-        startRow_ = cue_ >= 0 ? cue_ : 0;
-        cue_ = jump_ = -1;
+        startRow_ = cue_ >= 0 && image_ != nullptr && cue_ < image_->totalRows ? cue_ : 0;
+        jump_ = -1;
         running_ = true;
         lastP_ = startPpq;
         phrases_.stopAll();
@@ -162,8 +163,8 @@ public:
         phrases_.stopAll();
         resetControls();
     }
-    // Fork, ARRANGER JUMP: playing, song row `row` starts at the next row tick; stopped, the next start plays from it
-    // (once). Past the song's end = row 0.
+    // Fork, ARRANGER JUMP: playing, song row `row` starts at the next row tick (the start point stays); stopped, every
+    // start plays from it until the next locate() while stopped (row 0 = the top again). Past the song's end = row 0.
     void locate(std::int32_t row) noexcept
     {
         if (running_)
@@ -171,7 +172,7 @@ public:
         else
             cue_ = std::max(0, row);
     }
-    std::int32_t cued() const noexcept { return cue_; } // the next start's row, −1 = none (row 0)
+    std::int32_t cued() const noexcept { return cue_; } // the start point's row, −1 = none (row 0)
     // The song's held controls per track (VOL, Wxx): −1 = none (unity level; the mixer's send amount).
     int level(int track) const noexcept { return level_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
     int send(int track) const noexcept { return send_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }

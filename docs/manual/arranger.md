@@ -91,8 +91,9 @@ applies to ARRANGEMENT: LIVE mode loops its own pattern.
 
 - **Playing**: the position's first row plays from the next row — the tempo and the row timing carry on, so it stays
   in time. FOLLOW and the playhead go with it.
-- **Stopped**: the next PLAY starts from that position (marked **START** on the list). After that, PLAY starts from
-  the beginning again.
+- **Stopped**: PLAY starts from that position (marked **START** on the list) — every time, until you set another
+  start point the same way. SHIFT + push on position 00 while stopped puts it back to the top. A jump while playing
+  does not move it.
 
 Jumps work in ARRANGEMENT mode; in LIVE mode use LIVE's STEP keys.
 

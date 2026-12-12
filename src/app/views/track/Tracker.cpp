@@ -476,7 +476,7 @@ struct TrackerPart
         {
             const auto feed = sh.ctx.engine->feed();
             a.queued = feed.trackerQueued;
-            if (! feed.playing && feed.trackerCue > 0) // ARRANGER JUMP while stopped: where PLAY starts
+            if (feed.trackerCue > 0) // ARRANGER JUMP while stopped: where PLAY starts (it stays until changed)
                 a.cuePos = domain::trk::placeOf(song, feed.trackerCue, -1, edited).pos;
             if (feed.playing && feed.trackerRow >= 0 && feed.trackerLive < 0)
                 a.songPattern = domain::trk::placeOf(song, feed.trackerRow, -1, edited).pattern;

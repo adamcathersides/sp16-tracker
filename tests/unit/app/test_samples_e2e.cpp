@@ -440,7 +440,7 @@ TEST_CASE("app: ARRANGER LOOP and JUMP — arr.loop / arr.jump, the engine plays
     rig.run(8); // a row ≈ 21.5 periods at 120 BPM, LPB 4
     REQUIRE(rig.engine.feed().playing);
     CHECK(rig.engine.feed().trackerRow >= 16);
-    CHECK(rig.engine.feed().trackerCue == -1);
+    CHECK(rig.engine.feed().trackerCue == 16); // the start point stays until changed (Developer 2026-12-12)
     rig.run(8 * 22); // past row 24
     CHECK(rig.engine.feed().trackerRow >= 8);
     CHECK(rig.engine.feed().trackerRow < 16);
