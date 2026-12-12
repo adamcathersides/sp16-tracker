@@ -395,3 +395,49 @@ TEST_CASE("snapshot.instrument: KNOBS steps SAMPLE › ENVELOPE › SLICES; SLIC
     CHECK(has(t, "START")); // back to SAMPLE
     v.instrumentPlay[0] = {};
 }
+
+TEST_CASE("snapshot.phrase: a new phrase — PHRASE knob past the last (NEW, then once more), SHIFT + PHRASE rail (0.3.0)",
+          "[snapshot][phrase]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::PhraseView v;
+    v = arpView();
+    v.playing = 1; // the last of its 2 phrases
+    v.phrase = 1;
+    fx.views["tracker.phrase"] = &v;
+    REQUIRE(fx.shell->open("track.phrase"));
+    fx.settle();
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob2;
+    turn.value = 1;
+    fx.shell->dispatch(turn, fx.now); // past the last: NEW, nothing made yet
+    CHECK_FALSE(sent(fx, "trk.phraseNew"));
+    CHECK(has(texts(fx.settle()), "NEW"));
+    fx.shell->dispatch(turn, fx.now); // once more: the new phrase
+    CHECK(sent(fx, "trk.phraseNew 2"));
+    fx.sent.clear();
+    turn.value = -1; // back: no NEW pending, the phrase before
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseSelect 2 0"));
+
+    // INSTRUMENT: SHIFT + the PHRASE rail makes another phrase for an instrument that has some (a tap edits one).
+    namespace L = gui::layout;
+    fx.views["tracker"] = &instrumentsView(); // Bass: 2 phrases
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    fx.sent.clear();
+    hal::ControlEvent sh;
+    sh.kind = hal::ControlEvent::Kind::Press;
+    sh.control = sp16::Control::Shift;
+    fx.shell->dispatch(sh, fx.now);
+    const auto r = L::railItemOf(1, 5);
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0,
+                            static_cast<std::int16_t>(std::lround((r.x + 20) / gui::touch::kToCanvas)),
+                            static_cast<std::int16_t>(std::lround((r.y + 20) / gui::touch::kToCanvas))},
+                           fx.now);
+    sh.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(sh, fx.now);
+    CHECK(sent(fx, "trk.phraseNew 0"));
+}

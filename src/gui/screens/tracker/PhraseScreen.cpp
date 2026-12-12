@@ -50,6 +50,7 @@ constexpr std::string_view kKnobKeys[kKnobs] = {"phr.line", "phr.phrase", "phr.n
 constexpr int kPropLines = 0, kPropLpb = 1, kPropLoop = 2, kPropBase = 3; // trk.phraseProps
 constexpr int kMaxLpb = 16, kMaxNote = 119;
 constexpr int kFieldNote = 0, kFieldVel = 1;
+constexpr int kMaxPhrases = 16; // model::kPhrasesPerInstrument
 constexpr std::string_view kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep"; // shared with TRACKER
 
 constexpr std::string_view kNoteNames[12] = {"C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"};
@@ -346,8 +347,9 @@ public:
         {
         case kKnobLine: len = std::snprintf(text.data(), text.size(), "%02d", row_); break;
         case kKnobPhrase:
-            len = v.playing >= 0 ? std::snprintf(text.data(), text.size(), "%02d", v.playing + 1)
-                                 : std::snprintf(text.data(), text.size(), "OFF");
+            len = newPending_      ? std::snprintf(text.data(), text.size(), "NEW")
+                  : v.playing >= 0 ? std::snprintf(text.data(), text.size(), "%02d", v.playing + 1)
+                                   : std::snprintf(text.data(), text.size(), "OFF");
             break;
         case kKnobNote:
         {
@@ -390,6 +392,25 @@ public:
         {
         case kKnobPhrase: // the phrase the instrument plays (and that is edited here); below 01 = OFF
         {
+            // 0.3.0: past the last phrase the knob shows NEW; one more detent right makes a new phrase.
+            if (detents > 0 && v.phraseCount < kMaxPhrases && (newPending_ || v.playing >= v.phraseCount - 1))
+            {
+                if (! newPending_)
+                {
+                    newPending_ = true;
+                    host_->showToast("TURN AGAIN FOR A NEW PHRASE");
+                    return true;
+                }
+                newPending_ = false;
+                if (host_->command({"trk.phraseNew", v.instrument, 0, 0}))
+                {
+                    char text[kTextChars];
+                    std::snprintf(text, sizeof text, "NEW PHRASE %02d", v.phraseCount + 1);
+                    host_->showToast(text);
+                }
+                return true;
+            }
+            newPending_ = false;
             const int next = std::clamp(v.playing + detents, -1, v.phraseCount - 1);
             host_->command({"trk.phraseSelect", v.instrument, next, 0});
             if (next >= 0)
@@ -501,6 +522,7 @@ private:
     ScreenHost* host_;
     int instrument_ = -1, octave_ = 4, lastNote_ = 60;
     int field_ = kFieldNote; // 0.3.0: NOTE / VEL, as TRACKER's fields
+    mutable bool newPending_ = false; // 0.3.0: the PHRASE knob is past the last phrase (NEW)
     struct KeyHeld
     {
         int track = 0, note = -1;

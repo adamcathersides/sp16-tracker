@@ -17,6 +17,8 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 - **Hear phrases on the TRACKER**: pads and note keys audition what the cell will play — its `Zxx`, else the
   instrument's phrase — with the transport running or stopped; releasing stops it.
 - PHRASE: insert / delete a line (SHIFT + NOTE knob, Insert / Backspace), a VEL field (SHIFT + SELECT push).
+- **More than one phrase per instrument** (up to 16; before, only the first could be made): turn PHRASE's PHRASE knob
+  past the last phrase (it shows NEW) and once more, or SHIFT + the PHRASE rail button on INSTRUMENT.
 
 ### Changed
 - PHRASE has the TRACKER's controls: SELECT push = OFF on an empty line, else clear; SHIFT + SELECT push = field NOTE

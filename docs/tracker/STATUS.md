@@ -721,3 +721,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   done release that on 0.4.0"): 0.3.0 = phrases + logo (branch feat/phrases-arranger-loop, merged with feat/logo);
   the ARRANGER loop + jump (agent branch feat/arranger-loop) goes into a new branch from main after 0.3.0 with
   SP16_TRACKER_VERSION 0.4.0 and its own CHANGELOG [0.4.0].
+- 0.3.0 held for a gap Developer found ("how can I create a new phrase?"): only an instrument's FIRST phrase could be
+  made. Now PHRASE's PHRASE knob past the last phrase shows NEW (PhraseBody::newPending_), one more detent right =
+  trk.phraseNew (toast NEW PHRASE nn, max 16); INSTRUMENT: SHIFT + the PHRASE rail = a new phrase (rail value NEW
+  while SHIFT is held). Snapshot test; manual instruments.md; CHANGELOG [0.3.0]. Merge this into feat/arranger-0.4.0
+  too.
