@@ -30,6 +30,8 @@ and just like freesp16 it runs from a USB stick without changing anything on the
 - **Tracks are mixer channels**: volume, pan, sends, mute / solo, two insert effects each; freesp16's mixer, send and
   master effects, XY FX, touch strip and analog filter.
 - **Sampling** and **live sampling** straight into the selected instrument slot.
+- **Network** on the LINK port (DHCP or a static address), an **SSH server** for debug access, and a first **web
+  display**: the screen live in a browser ([manual](https://adamcathersides.github.io/sp16-tracker/manual/network.html)).
 
 Removed compared with freesp16: the step sequencer, scenes, parameter locks, the motion lanes, and the import /
 export of stock SP-16 projects (it does not open projects made with the instrument's own software).
@@ -106,6 +108,9 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 | `src/gui/screens/tracker/` | TRACKER, LIVE, ARRANGER, INSTRUMENT, PHRASE screens |
 | `src/gui/popups/PoolPanel.cpp` | the POOL panel |
 | `src/app/views/track/Tracker.cpp` | the screens' data and commands |
+| `src/app/NetworkHost.*`, `src/app/web/` | the LINK port (DHCP / STATIC / SSH) and the web display |
+| `deck/` | the hardware / OS layer (freesp16's deck, archived upstream, maintained here) |
+| `tools/sp16-probe/` | a boot-menu app that reports the unit's system |
 | `docs/manual/`, `docs/index.md` | the user manual (published with GitHub Pages) |
 | `docs/tracker/` | design notes and the development log |
 | `tests/snapshot/test_manual.cpp` | renders the manual's screenshots |

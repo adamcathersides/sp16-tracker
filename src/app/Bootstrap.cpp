@@ -398,6 +398,16 @@ int run(hal::PlatformSettings settings)
         network = std::make_unique<NetworkHost>(&utility, np);
     }
     web::WebServer webDisplay; // declared before the GUI, which publishes to it (stopped after it)
+    // WEB DISPLAY: UTILITY › SYSTEM › NETWORK (web.display ON / OFF, web.fps 5–30). web_port=<port> in the settings
+    // (command line, or sp16-tracker.conf on the unit) turns it on as well and picks the port (default 8080);
+    // web_fps=<n> overrides FRAME RATE.
+    const std::string webPortSetting = get(settings, "web_port");
+    const auto webPort = static_cast<std::uint16_t>(
+        webPortSetting.empty() ? 8080 : std::strtoul(webPortSetting.c_str(), nullptr, 10));
+    const std::string webFpsSetting = get(settings, "web_fps");
+    std::string webError;     // why the last start failed ("" = none)
+    bool webWanted = false;   // on at the last look (a failed start is tried again when turned on again)
+    double webReadAtMs = -1e18;
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -418,19 +428,11 @@ int run(hal::PlatformSettings settings)
         if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
             context.fxPresetsFolder = (std::filesystem::path(root) / "Presets" / "FX").string();
         context.analogLoop = audio ? audio->analogLoop() : nullptr;
-        gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
-        // WEB DISPLAY (docs/tracker/WEB-DISPLAY.md, first step: a read-only mirror): web_port=<port> starts it.
-        if (const auto port = get(settings, "web_port"); ! port.empty())
+        context.webDisplay = [&webDisplay, &webError]
         {
-            web::WebServer::Options wo;
-            wo.port = static_cast<std::uint16_t>(std::strtoul(port.c_str(), nullptr, 10));
-            if (const auto fps = get(settings, "web_fps"); ! fps.empty())
-                wo.maxFps = std::max(1, std::atoi(fps.c_str()));
-            if (auto r = webDisplay.start(wo); ! r)
-                DECK_LOG_WARN("web", "%s (%s)", r.error().message.c_str(), r.error().detail.c_str());
-            else
-                gui->setWebDisplay(&webDisplay);
-        }
+            return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError};
+        };
+        gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });
@@ -669,6 +671,39 @@ int run(hal::PlatformSettings settings)
             utilitySync.frame();
             if (network)
                 network->frame(nowMs);
+            // WEB DISPLAY follows its UTILITY rows (twice a second).
+            if (gui && nowMs - webReadAtMs >= 500.0)
+            {
+                webReadAtMs = nowMs;
+                const bool want = ! webPortSetting.empty() || utility.get("web.display", 0) > 0.5f;
+                webDisplay.setMaxFps(! webFpsSetting.empty() ? std::atoi(webFpsSetting.c_str())
+                                                             : static_cast<int>(std::lround(utility.get("web.fps", 0))));
+                if (want && ! webWanted && ! webDisplay.running())
+                {
+                    web::WebServer::Options wo;
+                    wo.port = webPort;
+                    wo.maxFps = webDisplay.maxFps();
+                    if (auto r = webDisplay.start(wo); ! r)
+                    {
+                        webError = r.error().detail.empty() ? r.error().message : r.error().detail;
+                        DECK_LOG_WARN("web", "%s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+                    }
+                    else
+                    {
+                        webError.clear();
+                        gui->setWebDisplay(&webDisplay);
+                    }
+                }
+                else if (! want && webDisplay.running())
+                {
+                    gui->setWebDisplay(nullptr);
+                    webDisplay.stop();
+                    DECK_LOG_INFO("web", "WEB DISPLAY off");
+                }
+                if (! want)
+                    webError.clear();
+                webWanted = want;
+            }
             if (plugins)
             {
                 const auto f = engine->feed();

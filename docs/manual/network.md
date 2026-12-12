@@ -1,13 +1,13 @@
 ---
-title: Network and SSH
+title: Network, SSH and web display
 nav_order: 12
 ---
 
-# Network and SSH (the LINK port)
+# Network, SSH and web display (the LINK port)
 
 The **LINK** port on the back of the SP-16 is an Ethernet port. The tracker sets it up by itself (DHCP, the
-default) or with an address you give it (STATIC), and it can run an **SSH server** for debug access: a shell on the
-unit from a computer on the same network.
+default) or with an address you give it (STATIC), and it can run an **SSH server** for debug access (a shell on the
+unit from a computer on the same network) and a **web display** (the screen in a browser).
 
 The settings are in **UTILITY › SYSTEM › NETWORK** (SHIFT + HOME, then SYSTEM). They are on the SP-16 only: the
 desktop app leaves the computer's network alone.
@@ -72,3 +72,37 @@ What is where on the unit: the root file system, `/etc` and `/tmp` are in RAM (g
 
 If the SSH row says FAILED (it shows the last line of the reason), or a login is refused, the server's own messages are
 on the stick in `sp16-tracker-data/sp16-tracker/ssh/ssh.log`.
+
+## Web display: the screen in a browser
+
+The tracker can show its screen live in a web browser on any computer, tablet or phone on the same network.
+This is a first version: you can **watch, not play** — touch, keys and the panel in the browser come later.
+
+![The TRACKER screen in a browser](img/web-display.png)
+
+1. Turn it on in **UTILITY › SYSTEM › NETWORK**: **WEB DISPLAY ON**.
+2. The **WEB** row then shows the address to open, e.g. `http://192.168.1.20:8080/` (and how many browsers are
+   watching). Open it in a browser on the same network. The page fits the screen to the window and reconnects by
+   itself when the tracker restarts.
+3. **FRAME RATE** sets how often the page follows the screen: **5–30 fps** (default 15). Higher is smoother but
+   costs the unit more work and network traffic; the unit only sends a frame when the screen changed.
+
+| Row | |
+|---|---|
+| **WEB DISPLAY** | **OFF** (default) / **ON** |
+| **FRAME RATE** | 5–30 fps, the most frames a second each browser gets |
+| **WEB** | `http://<address>:8080/`, `OFF`, or `FAILED: …` (e.g. the port is taken) |
+
+The app's settings file on the stick, `sp16-tracker.conf` (next to `sp16-tracker`), can also turn it on and choose
+the port: a line `web_port=8080` (`web_fps=20` overrides FRAME RATE).
+
+- **What it shows**: everything on the screen. The text uses the browser's own font, so it looks close to the
+  unit's but not identical; a plug-in's own graphics show as a grey box.
+- **Several browsers** may watch at once (up to 8).
+- **Security**: there is no password. Anyone on the same network who knows the address can watch the screen while
+  it is on, so only turn it on on a network you trust.
+- **Performance**: the unit sends a frame only when the screen changes, at most FRAME RATE a second. If you hear
+  clicks or dropouts with a browser open, lower FRAME RATE or close the page, and tell us (an issue on GitHub, see
+  [Limitations](limitations.md)).
+
+The desktop app has the same rows (UTILITY › SYSTEM), then `http://localhost:8080/`: handy for trying it.

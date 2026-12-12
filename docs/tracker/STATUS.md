@@ -538,13 +538,13 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   gui is visible and usable"): docs/tracker/WEB-DISPLAY.md — stream the DrawList (Fill / Stroke / Text / Image) over a
   WebSocket to a Canvas2D client with the same glyph atlas; input back as touch / keys / an on-page panel; first step
   a read-only mirror. Its own branch later.
-- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave 192.168.1.106). Fixed on the way:
+- SSH on the unit (2026-12-11): the server runs (dropbear 0.52; DHCP gave <unit address>). Fixed on the way:
   9b73fafc the unit's dropbearmulti only picks its program by argv[0] (`dropbearmulti dropbear` printed its list:
   "FAILED: 'scp' - secure copy") → symlinks in /root/.ssh/bin; a6a2b9d3 "/root must be owned by user or root, and not
   writable by others" (ssh.log on the stick) → chmod go-w on root's home. Clients need KexAlgorithms
   +diffie-hellman-group1-sha1, HostKeyAlgorithms +ssh-rsa, PubkeyAcceptedAlgorithms ssh-rsa (manual network.md).
-  VERIFIED on the unit (a6a2b9d3): ssh root@192.168.1.106 logs in (key only); our udhcpc holds the lease ("Lease of
-  192.168.1.106 obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
+  VERIFIED on the unit (a6a2b9d3): ssh root@<unit address> logs in (key only); our udhcpc holds the lease ("Lease of
+  <unit address> obtained, lease time 86400", status bound), default route + resolv.conf from net.sh, the boot menu's
   169.254.16.16 kept. Not yet tried on the unit: STATIC, OFF, a lease renewal, the web display.
 - WEB DISPLAY first step (now on `feat/network-web`; Developer 2026-12-11:
   "start building the web-display"): app/web/WebServer (HTTP + WebSocket, own thread, poll loop, newest frame wins,
@@ -571,3 +571,13 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   in deck/: want*_ flags from open(), each secondary stream tried 3 × (5 ms apart), one still missing → up to 5 later
   full restarts 2 s apart (run()), AudioStats::auxLost counted and in the "stopped after" line. Not yet on the unit.
   Unknown: what caused the xrun (SSH key making / sessions / the web display streaming?) — log_file=1 to see it live.
+- 0.1.6 RELEASED (PR #6, merge 40bd0a1b; branch CI green, release CI skipped as the tree was tested): everything above.
+  Old branches deleted (feat/network-investigation, feat/web-display, chore/binary-name, feat/network-web; their
+  changes checked line by line in main first). 0.1.7 (branch docs/web-display): the manual's web display section +
+  screenshot (docs/manual/img/web-display.png, from headless Chrome on the desktop app), README, Limitations.
+- WEB DISPLAY settings (Developer, 2026-12-11: "set a max frame rate for the web gui in the options? up to 30fps"):
+  UTILITY › SYSTEM › NETWORK rows WEB DISPLAY (web.display OFF / ON), FRAME RATE (web.fps 5–30, default 15) and a WEB
+  info row (address + watchers, or FAILED: reason) on every platform; Bootstrap starts / stops the server from them
+  twice a second (web_port in the settings still forces it on and picks the port, web_fps overrides);
+  WebServer::setMaxFps (live, clamped 1–60); AppContext::webDisplay feeds UtilityView::webStatus. Tests: app 3006,
+  snapshot (1 expected; row lists), gui; desktop run with the setting alone served the page.

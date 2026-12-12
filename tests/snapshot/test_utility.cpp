@@ -205,7 +205,7 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
           "TOUCH PANEL CALIBRATION"}},
         {"utility.system",
          {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
-          "NETWORK", "STATUS", "SSH SERVER", "SSH"}}, // fork: NETWORK (DHCP: no address rows)
+          "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB"}}, // fork: NETWORK (DHCP)
         {"utility.info", {"Version No.", "DISK SPACE"}},
     };
     for (const auto& [page, labels] : pages)
@@ -222,13 +222,15 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     const u::UtilityView desktop {}; // no backlight, standby or touch panel
     CHECK(u::rowLabels("utility.display", values, &desktop) ==
           List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE"});
-    // fork: NETWORK's STATIC addresses while it is STATIC; the desktop has no NETWORK section (its own network).
+    // fork: NETWORK's STATIC addresses while it is STATIC; the desktop keeps its own network: only WEB DISPLAY's rows.
     values.set("net.mode", 0, 1);
     CHECK(u::rowLabels("utility.system", values, &view) ==
           List {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
-                "NETWORK", "STATUS", "ADDRESS", "NETMASK", "GATEWAY", "DNS", "SSH SERVER", "SSH"});
+                "NETWORK", "STATUS", "ADDRESS", "NETMASK", "GATEWAY", "DNS", "SSH SERVER", "SSH", "WEB DISPLAY",
+                "FRAME RATE", "WEB"});
     CHECK(u::rowLabels("utility.system", values, &desktop) ==
-          List {"RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS"});
+          List {"RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS", "WEB DISPLAY",
+                "FRAME RATE", "WEB"});
 }
 
 TEST_CASE("snapshot.utility: a preference edits live, BACK restores it and stays on the page", "[snapshot]")

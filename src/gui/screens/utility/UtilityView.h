@@ -56,5 +56,6 @@ struct UtilityView
     std::string netStatus, sshStatus;                         // "DHCP 192.168.1.20", "ON root@192.168.1.20", ...
     std::string netAddress, netNetmask, netGateway, netDns;   // the STATIC text preferences
     std::function<void(std::string_view key, std::string_view text)> setNetText; // "net.address" ... (null: none)
+    std::string webStatus; // WEB DISPLAY: "OFF", "http://192.168.1.20:8080/  (1 watching)", "FAILED: …"
 };
 } // namespace gui::screens::utility

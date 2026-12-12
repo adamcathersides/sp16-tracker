@@ -221,7 +221,8 @@ constexpr RowSpec kSystemRows[] = {
     {kValue, "SIXTEEN EXTENSIONS", "ext.enabled"}, // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
 };
 // fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only: UtilityView::network).
-// ADDRESS / NETMASK / GATEWAY / DNS are listed while NETWORK is STATIC (push: the keyboard).
+// ADDRESS / NETMASK / GATEWAY / DNS are listed while NETWORK is STATIC (push: the keyboard). The WEB DISPLAY rows
+// are on every platform (app/web/WebServer).
 constexpr RowSpec kNetworkRows[] = {
     {kValue, "NETWORK", "net.mode"},
     {kInfo, "STATUS", {}, {}, "net.status"},
@@ -231,6 +232,10 @@ constexpr RowSpec kNetworkRows[] = {
     {kAction, "DNS", {}, "action:net.dns", "net.dns"},
     {kValue, "SSH SERVER", "net.ssh"},
     {kInfo, "SSH", {}, {}, "net.sshStatus"},
+    // The web display: the desktop app's too (web.*, not net.*).
+    {kValue, "WEB DISPLAY", "web.display"},
+    {kValue, "FRAME RATE", "web.fps"},
+    {kInfo, "WEB", {}, {}, "web.status"},
 };
 constexpr SectionSpec kSystem[] = {{{}, kSystemRows}, {"NETWORK", kNetworkRows}};
 
@@ -1078,6 +1083,8 @@ private:
             return put(std::string_view(source).substr(1));
         if (source == "version")
             return put(v != nullptr ? std::string_view(v->version) : std::string_view());
+        if (source == "web.status")
+            return put(v != nullptr ? std::string_view(v->webStatus) : std::string_view());
         if (startsWith(source, "net.") && v != nullptr)
         {
             const std::string* text = source == "net.status"      ? &v->netStatus

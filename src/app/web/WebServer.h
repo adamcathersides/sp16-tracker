@@ -12,6 +12,7 @@
 #include "deck/base/Result.h"
 #include "deck/render/DrawList.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -43,6 +44,9 @@ public:
     bool running() const noexcept { return thread_.joinable(); }
     std::uint16_t port() const noexcept { return port_; }
     int clients() const noexcept { return clients_.load(std::memory_order_relaxed); }
+    // The most frames a second each browser gets (UTILITY's FRAME RATE; clamped to 1–60), from the next frame on.
+    void setMaxFps(int fps) noexcept { maxFps_.store(std::clamp(fps, 1, 60), std::memory_order_relaxed); }
+    int maxFps() const noexcept { return maxFps_.load(std::memory_order_relaxed); }
 
     // Message thread, after the GUI built a frame: encoded here (only while someone watches), sent by the thread.
     void publish(const deck::render::DrawList& list);
@@ -60,6 +64,7 @@ private:
     std::atomic<bool> stopping_ {false};
     std::atomic<int> clients_ {0};
     std::atomic<bool> frameRequest_ {false};
+    std::atomic<int> maxFps_ {15};
     std::vector<std::uint8_t> scratch_; // message thread: the encoding buffer
     std::mutex mutex_;                  // guards frame_ / frameSeq_
     std::shared_ptr<const std::vector<std::uint8_t>> frame_;
