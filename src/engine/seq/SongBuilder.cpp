@@ -27,18 +27,24 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
         const int rows = std::clamp(p.rows, 1, model::trk::kMaxRows);
         for (const auto& c : p.cells)
         {
-            if (c.row >= rows || c.note == model::trk::kNoteNone)
-                continue; // only notes, OFF and CUT play (volume / FX alone: B3)
+            if (c.row >= rows)
+                continue;
             SongEvent e;
-            e.row = row + c.row;
-            e.track = static_cast<std::uint8_t>(c.track & (core::kTracks - 1));
-            e.note = c.note;
-            e.instrument = c.instrument;
-            e.velocity = static_cast<std::uint8_t>(c.volume < 0 ? 127 : std::clamp(c.volume * 127 / 128, 1, 127));
-            e.delay = c.delay;
             for (const auto& f : {c.fx1, c.fx2})
                 if (f.command == 'S') // Sxx: play from slice xx (tracker sample offset)
                     e.slice = f.param;
+                else if (f.command == 'W') // Wxx: the track's SEND AMOUNT, 00–FF over 0–127, held
+                    e.send = static_cast<std::int16_t>((f.param * 127 + 127) / 255);
+            if (c.level >= 0) // VOL: the track's instrument level, held
+                e.level = static_cast<std::int16_t>(std::clamp<int>(c.level, 0, 128));
+            if (c.note == model::trk::kNoteNone && e.level < 0 && e.send < 0)
+                continue; // nothing that plays (an INS / VEL / delay alone)
+            e.row = row + c.row;
+            e.track = static_cast<std::uint8_t>(c.track & (core::kTracks - 1));
+            e.note = c.note;
+            e.instrument = c.note == model::trk::kNoteNone ? std::int16_t {-1} : c.instrument;
+            e.velocity = static_cast<std::uint8_t>(c.velocity < 0 ? 127 : std::clamp(c.velocity * 127 / 128, 1, 127));
+            e.delay = c.delay;
             img->events.push_back(e); // rt-ok: message thread (buildSong)
         }
         row += rows;

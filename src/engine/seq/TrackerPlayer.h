@@ -44,6 +44,9 @@ struct SongEvent
     std::uint8_t velocity = 127;
     std::int8_t delay = 0;        // 1/24 row
     std::int16_t slice = -1;      // Sxx: play from slice xx (0-based) of the instrument's table, −1 = none
+    // Controls that hold until changed (Developer 2026-12-12); an event may carry only these (note −1):
+    std::int16_t level = -1;      // VOL: the track's instrument level 0–128 (128 = unity), −1 = no change
+    std::int16_t send = -1;       // Wxx: the track's SEND AMOUNT 0–127, −1 = no change
     std::uint32_t locks = 0;      // index into SongImage::lockSets (the INSTRUMENT lock), or kNoLocks
     static constexpr std::uint32_t kNoLocks = 0xFFFFFFFFu;
 };
@@ -124,8 +127,16 @@ public:
     {
         startPpq_ = startPpq;
         phrases_.stopAll();
+        resetControls();
     }
-    void stop() noexcept { phrases_.stopAll(); }
+    void stop() noexcept
+    {
+        phrases_.stopAll();
+        resetControls();
+    }
+    // The song's held controls per track (VOL, Wxx): −1 = none (unity level; the mixer's send amount).
+    int level(int track) const noexcept { return level_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
+    int send(int track) const noexcept { return send_[static_cast<std::size_t>(track & (core::kTracks - 1))]; }
     // The phrases of the instruments (the sequencer's table: Sequencer::phrase(i)).
     void setPhraseTable(const PhraseImage* const* table, int size) noexcept { phraseTable_ = table, phraseSize_ = size; }
     PhrasePlayer& phrases() noexcept { return phrases_; }
@@ -208,6 +219,12 @@ private:
     template <class Sink>
     void emit(const SongImage& img, const SongEvent& e, double at, int frame, Sink& sink) noexcept
     {
+        if (e.level >= 0) // held from this event on (block rate; the level stage ramps)
+            level_[e.track & (core::kTracks - 1)] = e.level;
+        if (e.send >= 0)
+            send_[e.track & (core::kTracks - 1)] = e.send;
+        if (e.note == -1)
+            return; // controls only
         notes::NoteEvent n {};
         n.track = e.track;
         n.frame = static_cast<std::uint8_t>(frame);
@@ -237,8 +254,20 @@ private:
         sink.push(n);
     }
 
+    void resetControls() noexcept
+    {
+        level_.fill(-1);
+        send_.fill(-1);
+    }
+
     const SongImage* image_ = nullptr;
     const SongImage* next_ = nullptr; // fork, P3c: queued
+    std::array<std::int16_t, core::kTracks> level_ = [] {
+        std::array<std::int16_t, core::kTracks> a {};
+        a.fill(-1);
+        return a;
+    }();
+    std::array<std::int16_t, core::kTracks> send_ = level_;
     std::uint32_t swaps_ = 0;
     double startPpq_ = 0.0;
     const PhraseImage* const* phraseTable_ = nullptr;

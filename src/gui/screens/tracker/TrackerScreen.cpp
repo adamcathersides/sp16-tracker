@@ -73,18 +73,24 @@ constexpr std::string_view kDensityNames[kDensities] = {"AUTO", "FULL", "WIDE", 
 // Geometry (canvas lpx).
 constexpr RectF kArea {16, L::contentTop, 1248, L::contentH};
 constexpr float kHeadH = 28, kRowH = 20, kGutterW = 40, kFootH = 26; // kFootH: the current instrument's line
-constexpr float kNoteW = 34, kInsW = 20, kVelW = 22, kFxW = 56, kMoreW = 24, kFieldGap = 4;
+constexpr float kNoteW = 34, kInsW = 20, kVelW = 22, kVolW = 22, kFxW = 36, kFieldGap = 4;
 constexpr float kVelX = kNoteW + kFieldGap + kInsW + kFieldGap; // VEL's offset in a column (after NOTE, INS)
+constexpr float kVolX = kVelX + kVelW + kFieldGap;              // VOL's (0.2.0)
+constexpr float kFxX = kVolX + kVolW + kFieldGap;               // the FX column's (fx1: Sxx, Wxx)
 // Column width per density (index = Density): fields + the gap after the column.
 constexpr float kColW[kDensities] = {0,
-                                     kVelX + kVelW + kFieldGap + kFxW + 10,   // FULL: NOTE INS VEL FX
-                                     kVelX + kVelW + kFieldGap + kMoreW + 10, // WIDE: NOTE INS VEL +n
-                                     kNoteW + kFieldGap + kInsW + 10,         // MEDIUM: NOTE INS
+                                     kFxX + kFxW + 10, // FULL: NOTE INS VEL VOL FX
+                                     kFxX + 10,        // WIDE: NOTE INS VEL VOL
+                                     kNoteW + kFieldGap + kInsW + 10, // MEDIUM: NOTE INS
                                      kNoteW + 8,
                                      14};
 constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (above the middle, for editing)
 
-constexpr int kColNote = 0, kColVel = 1;
+// The cursor's field (SHIFT + SELECT push cycles them; a tap picks one): knob 3 / 4 edit it.
+constexpr int kColNote = 0, kColVel = 1, kColVol = 2, kColFx = 3, kCols = 4;
+// The FX column's commands (knob 3 on the FX field): none, S = play from slice, W = SEND AMOUNT (held; 0.2.0).
+constexpr char kFxCommands[] = {0, 'S', 'W'};
+constexpr int kFxCommandCount = static_cast<int>(sizeof kFxCommands);
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
                            kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument",
@@ -128,6 +134,9 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
 const ColumnSpec kSpecs[kKnobs] = {makeColumn("ROW", 0, 63),        makeColumn("TRK\xC2\xB7INS", 1, 16),
                                    makeColumn("NOTE", 0, 119),      makeColumn("VEL", 1, 127),
                                    makeColumn("OCT\xC2\xB7STEP", 0, 8), makeColumn("VIEW\xC2\xB7PAT", 0, kDensities - 1)};
+// Knobs 3 / 4 on the VOL and FX fields.
+const ColumnSpec kVolSpec = makeColumn("VOL", -1, 128), kCmdSpec = makeColumn("FX CMD", 0, kFxCommandCount - 1),
+                 kFxValueSpec = makeColumn("FX VALUE", 0, 255);
 
 // Knob page 2, PATTERN (Developer 2026-12-12: "the number of pattern rows and LPB on the pattern screen"): a tap on the
 // strip's tab swaps pages. PATTERN (the one edited) · ROWS (its length; a beat per detent, SHIFT: one row) · LPB (the
@@ -401,8 +410,9 @@ public:
         const float dim = tv.muted || past ? 0.45f : 1.0f;
         if (cursor)
         {
-            const float cx = col_ == kColNote ? x - 2 : x + kVelX - 2;
-            const float cw = col_ == kColNote ? kNoteW + 4 : kVelW + 4;
+            constexpr float kFieldX[kCols] = {0, kVelX, kVolX, kFxX}, kFieldW[kCols] = {kNoteW, kVelW, kVolW, kFxW};
+            const float cx = x + kFieldX[col_] - 2;
+            const float cw = kFieldW[col_] + 4;
             dl.fill({cx, yc - kRowH / 2 + 1, cw, kRowH - 2}, p.accentWeak, tk::radiusXs);
         }
         const bool has = c.kind == TrackerCellKind::Full || c.kind == TrackerCellKind::Half;
@@ -415,8 +425,9 @@ public:
         }
         if (d == Density::Rain)
         {
-            const std::uint32_t col = has ? p.text1 : c.locks > 0 ? p.warn : p.text3;
-            dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(col, dim), has ? "#" : c.locks > 0 ? "+" : "\xC2\xB7");
+            const bool more = c.locks > 0 || c.level >= 0 || c.fxCommand != 0;
+            const std::uint32_t col = has ? p.text1 : more ? p.warn : p.text3;
+            dl.text(x, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(col, dim), has ? "#" : more ? "+" : "\xC2\xB7");
             return;
         }
         char note[8];
@@ -441,19 +452,26 @@ public:
             std::snprintf(vel, sizeof vel, "..");
         const float vx = x + kVelX;
         dl.text(vx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(has ? p.play : p.text3, dim), vel);
-        const float fx = vx + kVelW + kFieldGap;
+        // VOL (0.2.0): the track's instrument level from this row on, 00–80 hex.
+        char vol[8];
+        if (c.level >= 0)
+            std::snprintf(vol, sizeof vol, "%02X", c.level);
+        else
+            std::snprintf(vol, sizeof vol, "..");
+        dl.text(x + kVolX, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(c.level >= 0 ? p.accent : p.text3, dim), vol);
+        if (d != Density::Full)
+            return;
         char fxText[kTextChars];
-        if (c.slice >= 0) // slices shown 01-based, as everywhere
+        if (c.fxCommand == 'S' && c.slice >= 0) // slices shown 01-based, as everywhere
             std::snprintf(fxText, sizeof fxText, "S%02d", c.slice + 1);
-        else if (c.locks == 0)
-            std::snprintf(fxText, sizeof fxText, d == Density::Full ? "......" : "..");
-        else if (d == Density::Wide)
-            std::snprintf(fxText, sizeof fxText, "+%d", static_cast<int>(c.locks));
-        else // FULL: L<slot><value>, then +n more
-            std::snprintf(fxText, sizeof fxText, c.locks > 1 ? "L%02d%03d+" : "L%02d%03d", static_cast<int>(c.fxSlot),
-                          std::clamp(static_cast<int>(std::lround(c.fxValue)), -99, 999));
-        dl.text(fx, yc, Align::Left, TextStyleId::Caption, theme::withOpacity(c.locks > 0 ? p.warn : p.text3, dim),
-                fxText);
+        else if (c.fxCommand != 0)
+            std::snprintf(fxText, sizeof fxText, "%c%02X", c.fxCommand, c.fxParam);
+        else if (c.locks > 0) // step mode leftovers: L<slot>, +n more
+            std::snprintf(fxText, sizeof fxText, c.locks > 1 ? "L%02d+" : "L%02d", static_cast<int>(c.fxSlot));
+        else
+            std::snprintf(fxText, sizeof fxText, "...");
+        dl.text(x + kFxX, yc, Align::Left, TextStyleId::Caption,
+                theme::withOpacity(c.fxCommand != 0 || c.locks > 0 ? p.warn : p.text3, dim), fxText);
     }
 
     bool dirty(double) const override { return host_ != nullptr && host_->state().playing; }
@@ -473,8 +491,8 @@ public:
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
-            if (shift) // Developer 2026-12-11: the plain push deletes, SHIFT swaps the column
-                col_ = col_ == kColNote ? kColVel : kColNote;
+            if (shift) // Developer 2026-12-11: the plain push deletes, SHIFT moves the field: NOTE → VEL → VOL → FX
+                col_ = (col_ + 1) % kCols;
             else
                 offOrClear();
             return true;
@@ -641,10 +659,35 @@ public:
         switch (column)
         {
         case kKnobNote:
+            if (col_ == kColFx) // FX CMD: none, S, W
+            {
+                c.spec = &kCmdSpec;
+                c.value = static_cast<float>(fxCommandIndex(cell.fxCommand));
+                len = cell.fxCommand != 0 ? std::snprintf(text.data(), text.size(), "%c", cell.fxCommand)
+                                          : std::snprintf(text.data(), text.size(), "--");
+                break;
+            }
             c.value = static_cast<float>(has ? cell.note : 0);
             len = formatNote(has ? cell.note : -1, text.data(), static_cast<int>(text.size()));
             break;
         case kKnobVel:
+            if (col_ == kColVol)
+            {
+                c.spec = &kVolSpec;
+                c.value = static_cast<float>(cell.level);
+                len = cell.level >= 0 ? std::snprintf(text.data(), text.size(), "%02X", cell.level)
+                                      : std::snprintf(text.data(), text.size(), "--");
+                break;
+            }
+            if (col_ == kColFx)
+            {
+                c.spec = &kFxValueSpec;
+                c.value = static_cast<float>(cell.fxParam);
+                len = cell.fxCommand == 0  ? std::snprintf(text.data(), text.size(), "--")
+                      : cell.fxCommand == 'S' ? std::snprintf(text.data(), text.size(), "%02d", cell.fxParam + 1) // slices 01-based
+                                              : std::snprintf(text.data(), text.size(), "%02X", cell.fxParam);
+                break;
+            }
             c.value = static_cast<float>(has ? cell.velocity : 0);
             len = has ? std::snprintf(text.data(), text.size(), "%d", cell.velocity)
                       : std::snprintf(text.data(), text.size(), "--");
@@ -697,6 +740,13 @@ public:
         {
             if (! needEdit())
                 return true;
+            if (col_ == kColFx) // FX CMD: none, S, W (the value kept)
+            {
+                const int k = std::clamp(fxCommandIndex(cell.fxCommand) + (detents > 0 ? 1 : -1), 0, kFxCommandCount - 1);
+                const int command = static_cast<unsigned char>(kFxCommands[k]);
+                host_->command({"trk.fx", track_, row_, command == 0 ? 0 : command << 8 | cell.fxParam});
+                return true;
+            }
             if (fine) // SHIFT: insert (right) / delete (left) cells at the cursor on its track; the notes below follow
             {
                 for (int i = 0; i < std::abs(detents); ++i)
@@ -720,6 +770,26 @@ public:
             return true;
         }
         case kKnobVel: // SHIFT: SLICE (Sxx, play from that slice; below 01 = none)
+            if (col_ == kColVol) // VOL 00–80: 4 per detent (SHIFT: 1), below 00 = none; from none: 80
+            {
+                if (needEdit())
+                {
+                    const int from = cell.level >= 0 ? cell.level : detents > 0 ? 128 - detents * (fine ? 1 : 4) : 128;
+                    const int level = std::clamp(from + detents * (fine ? 1 : 4), -1, 128);
+                    host_->command({"trk.level", track_, row_, level});
+                }
+                return true;
+            }
+            if (col_ == kColFx) // FX VALUE 00–FF: 4 per detent (SHIFT: 1); a cell without a command gets W
+            {
+                if (needEdit())
+                {
+                    const int command = cell.fxCommand != 0 ? static_cast<unsigned char>(cell.fxCommand) : 'W';
+                    const int value = std::clamp((cell.fxCommand != 0 ? cell.fxParam : 0) + detents * (fine ? 1 : 4), 0, 255);
+                    host_->command({"trk.fx", track_, row_, command << 8 | value});
+                }
+                return true;
+            }
             if (has && needEdit())
             {
                 if (fine)
@@ -779,6 +849,13 @@ public:
     }
 
 private:
+    static int fxCommandIndex(char command)
+    {
+        for (int k = 0; k < kFxCommandCount; ++k)
+            if (kFxCommands[k] == command)
+                return k;
+        return 0;
+    }
     // Knob page 2 (PATTERN): the edited pattern's number, length, colour and the song's LPB.
     void patternColumn(int column, ParamColumnModel& c) const
     {
@@ -977,7 +1054,18 @@ private:
         if (! needEdit())
             return;
         const auto& c = view().cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(targetRow())];
-        const bool empty = c.kind == TrackerCellKind::Empty && c.note > -2 && c.locks == 0;
+        // On the VOL / FX field: clear that field only (0.2.0).
+        if (! marking_ && col_ == kColVol && c.level >= 0)
+        {
+            host_->command({"trk.level", track_, targetRow(), -1});
+            return;
+        }
+        if (! marking_ && col_ == kColFx && c.fxCommand != 0)
+        {
+            host_->command({"trk.fx", track_, targetRow(), 0});
+            return;
+        }
+        const bool empty = c.kind == TrackerCellKind::Empty && c.note > -2 && c.locks == 0 && c.level < 0 && c.fxCommand == 0;
         if (empty && ! marking_)
             enterOff(false);
         else
@@ -1037,7 +1125,8 @@ private:
                     return true;
                 }
                 selectTrack(t);
-                col_ = t == track_ && x >= cx + kVelX - 2 ? kColVel : kColNote;
+                const float fx = x - cx;
+                col_ = t != track_ ? kColNote : fx >= kFxX - 2 ? kColFx : fx >= kVolX - 2 ? kColVol : fx >= kVelX - 2 ? kColVel : kColNote;
                 break;
             }
             cx += w;

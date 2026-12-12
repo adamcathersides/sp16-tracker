@@ -12,6 +12,16 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
   the pattern being edited; tap again to go back. The pattern's length and LPB no longer need the ARRANGER.
 - **ENTRY VEL** per instrument (AMP ENVELOPE knob 6): PADS = how hard the pad was hit (as before), or a fixed
   velocity 1–127 that every note entered with that instrument gets, on TRACKER and PHRASE.
+- **VEL and VOL are separate columns**: VEL is how hard a note is played (as the old VOL column); the new **VOL**
+  (`00`–`80`) sets the level of the instrument playing on the track from that row on, with or without a note, and
+  holds until the next VOL — fades and swells without touching the mixer fader. Resets to full on PLAY / STOP.
+- **`Wxx` — send amount automation** in the FX column: the track's SEND AMOUNT from that row on (`00`–`FF` over the
+  mixer's 0–127), held until the next `Wxx`; back to the mixer's value on STOP.
+- TRACKER: **SHIFT + SELECT push** moves the cursor through the fields NOTE → VEL → VOL → FX (a tap picks one); knob 4
+  edits the field (VEL / VOL / FX value), knob 3 the FX command; **SELECT push** on VOL / FX clears that field.
+
+### Changed
+- Projects from 0.1.x keep their notes' volumes as VEL.
 
 ## [0.1.8]
 

@@ -16,14 +16,61 @@ What a cell can do beyond "play this note".
 
 `^^^` stops the track's note at once. Turn the NOTE knob one step past OFF.
 
-## Volume
+## Velocity (VEL)
 
-The VOL field (`01`–`7F`, hexadecimal) sets the note's volume. Pads write their velocity; the **VEL** knob changes it.
-An empty VOL plays at full volume.
+The VEL field (`01`–`7F`, hexadecimal) is how hard the note is played. Pads write their velocity (or the
+instrument's **ENTRY VEL**, see [Instruments](instruments.md#amp-envelope)); knob 4 changes it. An empty VEL plays at
+full velocity. It only acts on the note in its own cell.
+
+## Volume (VOL)
+
+The VOL field (`00`–`80`, hexadecimal; `80` = full) sets the **level of the instrument playing on the track** from
+that row on — not the mixer fader. It holds until the next VOL on that track, also across notes, and can sit on a row
+without a note, so you can fade or swell a note while it rings:
+
+```
+row  PAD
+00   C-4 03 7F 80 ...    full
+04   --- .. .. 60 ...    the same note, quieter
+08   --- .. .. 40 ...
+12   --- .. .. 20 ...
+16   E-4 .. 7F .. ...    a new note: still at 20 (VOL holds)
+20   --- .. .. 80 ...    back to full
+```
+
+Every track starts at full level when the song starts, and goes back to it on STOP. VOL acts on the track's sound
+before the instrument's FX1 / FX2 and the track's own FX.
+
+Put the cursor on the VOL field (**SHIFT + SELECT** push, or tap it) and turn knob 4: 4 per detent, SHIFT + knob 4
+one at a time. Turning left from `00` removes it (`..`); turning an empty VOL starts at `80`. **SELECT** push on the
+VOL field clears it.
 
 ## Instrument
 
 The INS field (`01`–`64`) picks the pool slot. An empty INS (`..`) repeats the track's last instrument.
+
+## The FX column
+
+Each cell has an FX column (shown in the FULL view): a command letter and a value, `00`–`FF`. Put the cursor on it
+(**SHIFT + SELECT** push until the FX field is highlighted, or tap it): **knob 3** picks the command (`--`, `S`,
+`W`), **knob 4** its value (4 per detent, SHIFT one at a time; turning the value of an empty FX writes a `W`).
+**SELECT** push on the FX field clears it.
+
+## `Wxx` — send amount
+
+`Wxx` sets the track's **SEND AMOUNT** (how much of the track goes to the send FX) from that row on: `00` = none,
+`FF` = full (the mixer's 0–127). It holds until the next `Wxx` on that track and can sit on a row without a note. When
+the song stops, the track's send goes back to the mixer's setting. While a `Wxx` holds, the mixer's SEND knob does not
+change what you hear (the pattern wins; the touch strip still wins over the pattern).
+
+```
+row  SNARE
+00   D-4 02 7F .. W00    dry
+16   D-4 .. 7F .. W00
+24   D-4 .. 7F .. W80    half to the send (a reverb on the send FX)
+28   --- .. .. .. WFF    all of it for the tail
+32   D-4 .. 7F .. W00    dry again
+```
 
 ## `Sxx` — play from a slice
 
@@ -31,8 +78,8 @@ The INS field (`01`–`64`) picks the pool slot. An empty INS (`..`) repeats the
 start of the sample. The note keeps its pitch, so a sliced break or vocal can be played from any slice at any pitch.
 It works whether or not the instrument uses SLICED notes.
 
-- Enter it with **SHIFT + knob 4** on the TRACKER (below `S01` = none), or with the **SLICE** pad mode: pad n writes
-  `C-4` + the matching `Sxx`.
+- Enter it with **SHIFT + knob 4** on the VEL field of the TRACKER (below `S01` = none), on the FX field (knob 3 =
+  `S`, knob 4 = the slice), or with the **SLICE** pad mode: pad n writes `C-4` + the matching `Sxx`.
 - It shows in the FULL view's command column (`S03`).
 
 ```
@@ -52,4 +99,4 @@ recorded.
 ## Planned
 
 More commands are designed but not built yet: automation of the track and instrument FX knobs and of the XY FX pad
-from the command columns, plus the usual tracker effects. See [Limitations](limitations.md).
+from the command column, plus the usual tracker effects. One FX column is shown and edited per cell. See [Limitations](limitations.md).

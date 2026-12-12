@@ -662,6 +662,7 @@ void Engine::stepModulation() noexcept
     motion_.process(ctx_, b.timing, matrix_);
     ribbon_.publish(matrix_);
     seq::applyFxLocks(router_, fx_);
+    applySongControls();
     matrix_.applyBlock(fx_, modSink_);
     instMatrix_.applyBlock(instFx_, modSink_); // fork: instrument LFOs → their FX lanes / the playing voice
 }
@@ -718,6 +719,12 @@ void Engine::stepTracks() noexcept
             lane.next = hooks_.insert[static_cast<std::size_t>(t)];
             hooks_.insert[static_cast<std::size_t>(t)] = &lane;
         }
+    for (int t = 0; t < kTracks; ++t) // fork (0.2.0): the song's VOL first, before the instrument lane
+        if (auto& level = levelInserts_[static_cast<std::size_t>(t)]; level.active())
+        {
+            level.next = hooks_.insert[static_cast<std::size_t>(t)];
+            hooks_.insert[static_cast<std::size_t>(t)] = &level;
+        }
     // Tracks on a direct output leave the main bus (faded) for it (step 12).
     mixer_.setMainExcluded(outputs_.directTracks());
     // The analog filter (step 9 to 13): its ports this block, its track point around that track's inserts.
@@ -732,6 +739,27 @@ void Engine::stepTracks() noexcept
     hooks_.xyFx = &xyFx_;
     slots_.setKeepAlive(afs_.keepAliveMask());
     slots_.process(b, hooks_);
+}
+
+// Fork (0.2.0): the song's held controls — VOL → the level stage's target, Wxx → SEND AMOUNT (an Override of the
+// Song source while it holds; cleared when the song lets go: STOP, a new start).
+void Engine::applySongControls() noexcept
+{
+    for (int t = 0; t < kTracks; ++t)
+    {
+        const auto ti = static_cast<std::size_t>(t);
+        const int level = sequencer_.songLevel(t);
+        levelInserts_[ti].target = level < 0 ? 1.0f : static_cast<float>(level) / 128.0f;
+        const int send = sequencer_.songSend(t);
+        if (send == songSendApplied_[ti])
+            continue;
+        if (send < 0)
+            matrix_.clear(t, params::ParamId::SendAmount, mod::ModSource::Song);
+        else
+            matrix_.set(t, params::ParamId::SendAmount, mod::ModSource::Song, mod::ModKind::Override,
+                        static_cast<float>(send) / 127.0f);
+        songSendApplied_[ti] = static_cast<std::int16_t>(send);
+    }
 }
 
 void Engine::stepSend() noexcept { mixer_.processSend(*b_, hooks_); }

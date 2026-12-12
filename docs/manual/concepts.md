@@ -37,8 +37,9 @@ Each cell (one row of one track) can hold:
 | Note | `C-4`, `D#5`, `---` | The pitch, C-0 to B-9. `---` = empty |
 | Note stop | `OFF` / `^^^` | **OFF** releases the note (its envelope's release plays); **CUT** stops it at once |
 | Instrument | `01`–`64`, `..` | Which pool slot plays the note. `..` = the track's last instrument |
-| Volume | `7F`, `40`, `..` | The note's volume, hexadecimal 01–7F |
-| Command | `S03` … | An effect command; today: `Sxx` play from slice xx (see [Pattern commands](commands.md)) |
+| Velocity (VEL) | `7F`, `40`, `..` | How hard the note is played, hexadecimal 01–7F |
+| Volume (VOL) | `80`, `40`, `..` | The track's instrument level from this row on, 00–80; holds until the next VOL |
+| Command (FX) | `S03`, `W80` … | An effect command: `Sxx` play from slice xx, `Wxx` send amount (see [Pattern commands](commands.md)) |
 
 **Classic tracker instruments:** an empty instrument field repeats the last instrument named on that track. Before the
 first named one, the track uses the instrument it ends the song with (the song loops); a track that never names one

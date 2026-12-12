@@ -121,11 +121,14 @@ struct TrackerPart
     {
         if (sh.ctx.settings == nullptr)
             return;
-        auto colours = recentColours();
-        std::erase(colours, rgb);
-        colours.insert(colours.begin(), rgb);
-        if (static_cast<int>(colours.size()) > gui::screens::ArrangerView::kRecentColours)
-            colours.resize(gui::screens::ArrangerView::kRecentColours);
+        // The new colour first, then the others without it (built front to back: GCC -O3 flags vector::insert at
+        // begin() here as a potential null dereference, which broke the 0.1.8 release build).
+        std::vector<std::int32_t> colours;
+        colours.reserve(gui::screens::ArrangerView::kRecentColours);
+        colours.push_back(rgb);
+        for (const auto c : recentColours())
+            if (c != rgb && static_cast<int>(colours.size()) < gui::screens::ArrangerView::kRecentColours)
+                colours.push_back(c);
         std::vector<std::string> lines;
         for (const auto c : colours)
         {
@@ -347,7 +350,7 @@ struct TrackerPart
         if (instrument != domain::kNoInstrument)
             c.instrument = static_cast<std::int16_t>(instrument < 0 ? model::trk::kNone : std::min(instrument, 127));
         if (velocity > 0)
-            c.volume = static_cast<std::int16_t>(velocity >= 127 ? model::trk::kNone : velocity * 128 / 127);
+            c.velocity = static_cast<std::int16_t>(velocity >= 127 ? model::trk::kNone : velocity * 128 / 127);
         if (delay != domain::kNoOffset)
             c.delay = static_cast<std::int8_t>(std::clamp(delay, -domain::kMaxOffset, domain::kMaxOffset));
         return writeSongCell(c);
@@ -392,8 +395,11 @@ struct TrackerPart
                 v.kind = c.note >= 0 ? TrackerCellKind::Full : TrackerCellKind::Empty;
                 v.note = c.note;
                 v.instrument = static_cast<std::int8_t>(c.instrument < 0 ? -1 : std::min<int>(c.instrument, 127));
-                v.velocity = static_cast<std::uint8_t>(c.volume < 0 ? 127 : std::clamp(c.volume * 127 / 128, 1, 127));
+                v.velocity = static_cast<std::uint8_t>(c.velocity < 0 ? 127 : std::clamp(c.velocity * 127 / 128, 1, 127));
                 v.slice = static_cast<std::int16_t>(c.fx1.command == 'S' ? c.fx1.param : -1);
+                v.level = static_cast<std::int16_t>(c.level < 0 ? -1 : std::min<int>(c.level, 128)); // VOL
+                v.fxCommand = static_cast<char>(c.fx1.command); // the FX column (fx1)
+                v.fxParam = c.fx1.param;
             }
         // The playhead: the engine's song row in this pattern (an empty order list loops the edited pattern).
         view.playStep = 0;
@@ -570,7 +576,7 @@ void registerTracker(UiRouter& r, Shared& sh)
         auto cell = part->songCell(c.a, c.b & 0xFF);
         cell.note = static_cast<std::int8_t>(c.c == 1 ? model::trk::kNoteCut : model::trk::kNoteOff);
         cell.instrument = model::trk::kNone;
-        cell.volume = model::trk::kNone;
+        cell.velocity = model::trk::kNone;
         cell.delay = 0;
         return part->writeSongCell(cell);
     });
@@ -586,7 +592,22 @@ void registerTracker(UiRouter& r, Shared& sh)
         auto cell = part->songCell(c.a, c.b);
         if (cell.note < 0)
             return false;
-        cell.volume = static_cast<std::int16_t>(c.c >= 127 ? model::trk::kNone : std::clamp(c.c, 1, 127) * 128 / 127);
+        cell.velocity = static_cast<std::int16_t>(c.c >= 127 ? model::trk::kNone : std::clamp(c.c, 1, 127) * 128 / 127);
+        return part->writeSongCell(cell);
+    });
+    // trk.level: a = track, b = row, c = VOL 0–128 (−1 = none): the track's instrument level from this row on (any
+    // cell, with or without a note; Developer 2026-12-12).
+    r.addCommand("trk.level", [part](const gui::UiCommand& c) {
+        auto cell = part->songCell(c.a, c.b);
+        cell.level = static_cast<std::int16_t>(c.c < 0 ? model::trk::kNone : std::min(c.c, 128));
+        return part->writeSongCell(cell);
+    });
+    // trk.fx: a = track, b = row, c = command << 8 | value (command 0 = clear): the FX column (fx1), any cell —
+    // S = play from slice, W = SEND AMOUNT (held).
+    r.addCommand("trk.fx", [part](const gui::UiCommand& c) {
+        auto cell = part->songCell(c.a, c.b);
+        const int command = (c.c >> 8) & 0xFF;
+        cell.fx1 = command == 0 ? model::TrkFx {} : model::TrkFx {static_cast<std::uint8_t>(command), static_cast<std::uint8_t>(c.c & 0xFF)};
         return part->writeSongCell(cell);
     });
     // trk.slice: a = track, b = row, c = slice 0–255 (−1 = none): fx1 = Sxx, the note plays from that slice.

@@ -40,12 +40,15 @@ struct TrkCell
     std::uint16_t row = 0;
     std::int8_t note = trk::kNoteNone;       // MIDI 0–119, kNoteOff, kNoteCut, kNoteNone
     std::int16_t instrument = trk::kNone;    // 0–127, kNone
-    std::int16_t volume = trk::kNone;        // 0–128, kNone
+    std::int16_t velocity = trk::kNone;      // VEL: the note's start velocity 0–128, kNone (= full)
+    std::int16_t level = trk::kNone;         // VOL (Developer 2026-12-12): the track's instrument level 0–128 from this row
+                                             // on (holds until the next VOL; with or without a note), kNone
     TrkFx fx1 {}, fx2 {};
     std::int8_t delay = 0;                   // micro timing, 1/24 row (−23…+23): live recording
     bool empty() const noexcept
     {
-        return note == trk::kNoteNone && instrument == trk::kNone && volume == trk::kNone && fx1.command == 0 &&
+        return note == trk::kNoteNone && instrument == trk::kNone && velocity == trk::kNone && level == trk::kNone &&
+               fx1.command == 0 &&
                fx2.command == 0;
     }
     friend bool operator== (const TrkCell&, const TrkCell&) = default;

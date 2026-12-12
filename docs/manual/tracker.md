@@ -15,7 +15,7 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
   is drawn in its colour, matching the track box at the top right; a muted track reads `MUTE` and is dimmed. Tap the
   header of the selected track (or the track box) to open its [CHANNEL menu](mixer.md#the-channel-menu).
 - **Row numbers** on the left, decimal. The first row of each beat is brighter, and a line marks each bar.
-- **Cells** — `NOTE INS VOL` and, in the wider views, the command column. See [Concepts](concepts.md#cells).
+- **Cells** — `NOTE INS VEL VOL` and, in the FULL view, the FX column. See [Concepts](concepts.md#cells).
 - **The cursor band** — the row being edited (or, while playing with FOLLOW on, the row being played). The cursor's
   own track is always drawn in full, even in the narrow views.
 - **Footer** — left: the selected instrument (`INS 01 · SMP · Kick 909`; `PLUG` for a plug-in; an empty slot
@@ -27,8 +27,8 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
 |---|---|---|
 | 1 **ROW** | Move the cursor one row | Move one beat (4 rows) |
 | 2 **TRK·INS** | Move the cursor to another track | Select the instrument (01–64) |
-| 3 **NOTE** | Change the cell's note by a semitone. Below the track's lowest note: **OFF**, then **CUT** | Right: **insert** an empty cell at the cursor (the notes below move down). Left: **delete** the cell (the notes below move up) |
-| 4 **VEL** | The cell's volume (4 per detent) | The cell's **slice** command `Sxx` (below 01 = none) |
+| 3 **NOTE** (FX field: **FX CMD**) | Change the cell's note by a semitone (on the FX field: the command `--` / `S` / `W`). Below the track's lowest note: **OFF**, then **CUT** | Right: **insert** an empty cell at the cursor (the notes below move down). Left: **delete** the cell (the notes below move up) |
+| 4 **VEL** (VOL field: **VOL**, FX field: **FX VALUE**) | The cell's velocity (4 per detent); on the VOL field its VOL, on the FX field the command's value | On VEL: the cell's **slice** command `Sxx` (below 01 = none). On VOL / FX: one at a time |
 | 5 **OCT·STEP** | The pads' octave (0–8) | The **EDIT STEP** (0–16): how far the cursor jumps after a note |
 | 6 **VIEW·PAT** | The view density (below) | The pattern being edited (00–255) |
 
@@ -55,8 +55,8 @@ page when you leave the screen.
 |---|---|
 | **SELECT** turn | Move the cursor one row |
 | **SHIFT + SELECT** turn | Move the cursor to another track |
-| **SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it |
-| **SHIFT + SELECT** push | Switch the knob focus between the NOTE and VOL fields |
+| **SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it. On the VOL / FX field: clear just that field |
+| **SHIFT + SELECT** push | Move the cursor to the next field: NOTE → VEL → VOL → FX (a tap on a field picks it too) |
 | **REC** | **EDIT** on / off (red border, `EDIT ON`, the REC lamp lit) |
 | **SHIFT + REC** | **FOLLOW** on / off |
 | **Pads** | Play the selected instrument; with EDIT on, also write the note at the cursor |
@@ -76,11 +76,11 @@ page when you leave the screen.
 2. Put the cursor on the track and row (knobs 1 and 2, or SELECT).
 3. Press **REC** for EDIT.
 4. Hit a pad. Pad 1 = **C** of the octave on knob 5, pad 2 = C#, … pad 16 = D# an octave up. The note, the selected
-   instrument and the pad's velocity (as volume) are written; the cursor jumps **EDIT STEP** rows down. The note
+   instrument and the pad's velocity (VEL; or the instrument's ENTRY VEL) are written; the cursor jumps **EDIT STEP** rows down. The note
    sounds as long as you hold the pad.
 
 With EDIT STEP 0 the cursor stays put, so you can try notes on one cell. Use the NOTE knob to correct a pitch and the
-VEL knob to correct a volume.
+VEL knob to correct a velocity. For the level of a ringing note use the [VOL field](commands.md#volume-vol).
 
 ## Stopping notes: OFF and CUT
 
@@ -133,8 +133,8 @@ Knob 6 sets how much of each cell is shown. **AUTO** picks the widest view in wh
 
 | View | Shows per track | |
 |---|---|---|
-| **FULL** | NOTE INS VOL CMD | ![FULL](img/tracker-full.png) |
-| **WIDE** | NOTE INS VOL and a marker for more | |
+| **FULL** | NOTE INS VEL VOL FX | ![FULL](img/tracker-full.png) |
+| **WIDE** | NOTE INS VEL VOL | |
 | **MEDIUM** | NOTE INS | |
 | **COMPACT** | NOTE | ![COMPACT](img/tracker-compact.png) |
 | **RAIN** | one glyph per cell: an overview of the pattern | ![RAIN](img/tracker-rain.png) |

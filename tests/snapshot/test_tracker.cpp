@@ -115,7 +115,9 @@ TEST_CASE("snapshot.tracker: the TRACKER screen shows the pattern as tracker row
     CHECK(has(t, "RAIN\xC2\xB7STEP"));
 }
 
-TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow", "[snapshot][tracker]")
+TEST_CASE("snapshot.tracker: FULL shows a step's first lock slot and that more follow (step-mode leftovers; the FX "
+          "column shows the cell's command first, 0.2.0)",
+          "[snapshot][tracker]")
 {
     snapshot::ShellFixture fx;
     fx.views["tracker"] = &demoView();
@@ -127,7 +129,7 @@ TEST_CASE("snapshot.tracker: FULL shows a step's first lock and that more follow
     e.value = 2;
     fx.shell->dispatch(e, fx.now);
     const auto t = texts(fx.settle());
-    CHECK(has(t, "L05-20+"));
+    CHECK(has(t, "L05+"));
     CHECK(has(t, "03"));
 }
 
@@ -1301,4 +1303,50 @@ TEST_CASE("snapshot.tracker: an instrument's ENTRY VEL replaces the pad's veloci
     v.instrumentPlay[0].entryVelocity = 0;
     fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(6), 40}, fx.now);
     CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(65 | ins) + " 40") != s.end());
+}
+
+TEST_CASE("snapshot.tracker: SHIFT + SELECT push moves the field NOTE → VEL → VOL → FX; knob 4 writes VOL on any "
+          "cell, knob 3 / 4 the FX command (Wxx = SEND AMOUNT) and its value; push clears the field "
+          "(Developer 2026-12-12)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    v.cells[0][1].level = 0x40; // a VOL alone on row 1
+    v.cells[0][1].fxCommand = 'W';
+    v.cells[0][1].fxParam = 0x80;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "40")); // the VOL shown on a row without a note
+    CHECK(has(t, "W80"));
+    auto push = [&](bool shift) {
+        if (shift)
+            fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0}, fx.now);
+        fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::SelectorPush, 0}, fx.now);
+        if (shift)
+            fx.shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::Shift, 0}, fx.now);
+        return texts(fx.settle());
+    };
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Rec, 0}, fx.now); // EDIT on
+    push(true);           // VEL
+    t = push(true);       // VOL
+    CHECK(has(t, "VOL"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob4, -1}, fx.now); // row 0 has no VOL: from 80
+    CHECK(sentStartsWith(fx, "trk.level 0 0 124"));
+    t = push(true);       // FX
+    CHECK(has(t, "FX CMD"));
+    CHECK(has(t, "FX VALUE"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob4, 2}, fx.now); // no command: W
+    CHECK(sentStartsWith(fx, "trk.fx 0 0 " + std::to_string('W' << 8 | 8)));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob3, 1}, fx.now); // none → S
+    CHECK(sentStartsWith(fx, "trk.fx 0 0 " + std::to_string('S' << 8)));
+    // Row 1: SELECT push on the FX field clears the FX only.
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob1, 1}, fx.now);
+    push(false);
+    CHECK(sentStartsWith(fx, "trk.fx 0 1 0"));
+    t = push(true);       // back to NOTE
+    CHECK(has(t, "NOTE"));
 }

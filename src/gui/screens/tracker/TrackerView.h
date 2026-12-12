@@ -23,6 +23,9 @@ struct TrackerCellView
     std::uint8_t fxSlot = 0xFF; // the first of those locks (model LockSlot index), 0xFF = none
     float fxValue = 0;          // … and its value (the parameter's unit)
     std::int16_t slice = -1;    // Sxx (song cell fx1): the note plays from slice xx (0-based), −1 = none
+    std::int16_t level = -1;    // VOL 0–128 (the track's instrument level from this row on), −1 = none
+    char fxCommand = 0;         // the FX column (song cell fx1): 'S' slice, 'W' send amount, 0 = none
+    std::uint8_t fxParam = 0;   // … its value 00–FF
 };
 
 struct TrackerTrackView

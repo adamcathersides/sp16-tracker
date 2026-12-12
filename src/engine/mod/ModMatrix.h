@@ -5,6 +5,7 @@
 //   Lfo        the track LFO (engine/mod/LfoStage), Offset = lfoOut · depth/127 (FX-084, LFO-003/006)
 //   PitchBend  incoming MIDI pitch bend on the strip's PITCH range (RIB-007), Offset on playback.pitch
 //   Motion     the motion player's lanes (freesp16 extra), Override
+//   Song       fork: the tracker song's commands (Wxx: SEND AMOUNT), Override, held until changed / STOP
 //   Ribbon     the touch strip: USER1/2 items = Override, PITCH = Offset on playback.pitch (RIB-002/004)
 // (v1's Transpose source is gone: the router applies transpose to the notes.)
 // Values are normalised to the destination's ParamSpec range (ParamSpec::normalised): an Offset is a signed fraction
@@ -45,6 +46,7 @@ enum class ModSource : std::uint8_t // ascending Override priority: the live str
     Lfo,
     PitchBend,
     Motion,
+    Song, // fork (0.2.0): the tracker song's held controls (Wxx = SEND AMOUNT), Override
     Ribbon,
     Count
 };

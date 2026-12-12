@@ -116,6 +116,9 @@ public:
     const SongImage* song() const noexcept { return tracker_.image(); }
     const SongImage* queuedSong() const noexcept { return tracker_.queued(); }
     int trackerRow() const noexcept { return trackerRow_; } // the playing song row, −1 = none
+    // The song's held controls (VOL, Wxx) of a track, −1 = none (TrackerPlayer::level / send).
+    int songLevel(int track) const noexcept { return trackerMode() ? tracker_.level(track) : -1; }
+    int songSend(int track) const noexcept { return trackerMode() ? tracker_.send(track) : -1; }
 
     void install(int scene, int pattern, const PatternData* p) noexcept
     {
