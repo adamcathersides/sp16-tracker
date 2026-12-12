@@ -158,7 +158,7 @@ selected one's settings.
 
 ![INSTRUMENT](img/instrument.png)
 
-- Rail: **LOAD**, **PHRASE** (new, else edit), **PLAYBACK**, **AMP ENV**, **KNOBS** (which knob page: SAMPLE ›
+- Rail: **LOAD**, **PHRASE** (new, else edit the playing one; **SHIFT + PHRASE** = another new phrase), **PLAYBACK**, **AMP ENV**, **KNOBS** (which knob page: SAMPLE ›
   ENVELOPE › SLICES).
 - SAMPLE knobs: INSTRUMENT, PHRASE, START, END, LOOP, PITCH (SHIFT: cents). SLICES knobs: INSTRUMENT, SLICES (SLICED
   notes on / off).
@@ -168,14 +168,24 @@ selected one's settings.
 A **phrase** is a short pattern that lives inside an instrument: one column of notes, up to **64 lines**, up to
 **16 phrases per instrument**. When an instrument has a playing phrase, a note on it in the pattern **plays the
 phrase**, transposed by (the note − BASE). Write an arpeggio once at C-4, then trigger it with F-4, G-4 … to follow a
-chord progression.
+chord progression. A note can pick another of the instrument's phrases, or none, with
+[`Zxx`](commands.md#zxx--pick-a-phrase). On the TRACKER you **hear the phrase** as you enter or play a note (with
+EDIT on or off, the transport running or stopped); releasing the pad or key stops it.
 
 ![PHRASE](img/phrase.png)
 
 On the **PHRASE** screen:
 
-- **REC** = EDIT, as on TRACKER. **Pads** enter notes (pad 1 = C of the octave) and move one line down;
-  **SHIFT + pad** writes OFF; **SHIFT + SELECT push** clears the line.
-- **SELECT** turn = line; **BAR 1–4** jump to lines 0 / 16 / 32 / 48.
-- Knobs: **LINE**, **PHRASE** (which phrase plays; below 01 = OFF, notes play the plain sample), **NOTE**, **LINES**
-  (the phrase length; SHIFT: LOOP on / off), **LPB**, **BASE**.
+The controls are the TRACKER's:
+
+- **REC** = EDIT. **Pads** (and the keyboard's note keys) enter notes (pad 1 = C of the octave) and move **EDIT
+  STEP** lines down (TRACKER's setting, as is the octave); **SHIFT + pad** writes OFF.
+- **SELECT** turn = line. **SELECT push** writes OFF on an empty line, else clears it; **SHIFT + SELECT push** moves
+  the cursor between the **NOTE** and **VEL** fields. **BAR 1–4** jump to lines 0 / 16 / 32 / 48.
+- Knobs: **LINE**, **PHRASE** (which phrase plays; below 01 = OFF, notes play the plain sample; past the last one it
+  shows **NEW** — turn once more for a new phrase), **NOTE** (the line's
+  note — the cursor stays on the line; below the lowest note = OFF; on the VEL field: the velocity, 4 per detent,
+  SHIFT one; **SHIFT + NOTE** right inserts an empty line at the cursor, left deletes the line), **LINES** (the
+  phrase length; SHIFT: LOOP on / off), **LPB**, **BASE**.
+- Keyboard: as on the TRACKER — **Delete** clears the line, **Insert** / **Backspace** insert / delete a line, **← →**
+  fields, edit step, octave, **`** OFF.

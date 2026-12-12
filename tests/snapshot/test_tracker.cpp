@@ -207,7 +207,7 @@ TEST_CASE("snapshot.tracker: a pad writes the note and sounds it until released"
     REQUIRE(s.size() >= 3);
     constexpr int ins = (0 + 2) << 8; // P1 one pool: instrument 01 is current from the start, INSTR = (0 + 2) << 8 in b
     CHECK(std::find(s.begin(), s.end(), "trk.note 0 " + std::to_string(ins) + " " + std::to_string(64 | 100 << 8)) != s.end());
-    const auto on = std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " 100");
+    const auto on = std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " " + std::to_string(100 | 1 << 16));
     const auto off = std::find(s.begin(), s.end(), "trk.audition 0 64 0"); // a release names the note only
     CHECK(on != s.end());
     CHECK(off != s.end());
@@ -296,7 +296,7 @@ TEST_CASE("snapshot.tracker: EDIT off, pads only sound; REC turns EDIT on (red b
     REQUIRE(fx.shell->open("track.tracker"));
     fx.settle();
     press(fx, sp16::pad(1), 90);
-    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | 2 << 8) + " 90")); // P1 one pool: instrument 01 is current from the start, INSTR = (0 + 2) << 8 in b
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | 2 << 8) + " " + std::to_string(90 | 1 << 16))); // P1 one pool: instrument 01 is current from the start, INSTR = (0 + 2) << 8 in b
     CHECK_FALSE(sentStartsWith(fx, "trk.note"));
     CHECK_FALSE(has(texts(fx.settle()), "EDIT"));
 
@@ -473,7 +473,7 @@ TEST_CASE("snapshot.tracker: INS column, the current instrument on new notes; SH
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | (5 + 2) << 8) + " "));
     // The pad sounds the current instrument too (trk.audition: b = note | (instrument + 2) << 8).
     const int note = static_cast<int>(fx.values.get("tracker.octave", 0)) * 12 + 12;
-    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(note | (5 + 2) << 8) + " 100"));
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(note | (5 + 2) << 8) + " " + std::to_string(100 | 1 << 16)));
 
     press(fx, sp16::step(14), 0, true); // SHIFT + STEP 14: free since P1 one pool (FROM TRACK is gone)
     CHECK_FALSE(sentStartsWith(fx, "trk.instFromTrack"));
@@ -1313,11 +1313,11 @@ TEST_CASE("snapshot.tracker: an instrument's ENTRY VEL replaces the pad's veloci
     constexpr int ins = (0 + 2) << 8;
     const auto& s = fx.sent;
     CHECK(std::find(s.begin(), s.end(), "trk.note 0 " + std::to_string(ins) + " " + std::to_string(64 | 127 << 8)) != s.end());
-    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " 127") != s.end());
+    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(64 | ins) + " " + std::to_string(127 | 1 << 16)) != s.end());
     // PADS (0): the pad's velocity again.
     v.instrumentPlay[0].entryVelocity = 0;
     fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(6), 40}, fx.now);
-    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(65 | ins) + " 40") != s.end());
+    CHECK(std::find(s.begin(), s.end(), "trk.audition 0 " + std::to_string(65 | ins) + " " + std::to_string(40 | 1 << 16)) != s.end());
 }
 
 TEST_CASE("snapshot.tracker: SHIFT + SELECT push moves the field NOTE → VEL → VOL → FX; knob 4 writes VOL on any "
@@ -1411,7 +1411,7 @@ TEST_CASE("snapshot.tracker: the tracker keyboard — note keys over two octaves
     fx.shell->dispatch({K::Press, sp16::Control::Rec, 0}, fx.now); // EDIT on (Esc on the keyboard)
     key(sp16::Control::ExtNote1); // Z: C of OCT 4 = 60 at row 0
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(0 | ins) + " " + std::to_string(60 | 100 << 8)));
-    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | ins) + " 100"));
+    CHECK(sentStartsWith(fx, "trk.audition 0 " + std::to_string(60 | ins) + " " + std::to_string(100 | 1 << 16)));
     key(sp16::Control::ExtNote32); // ]: 31 semitones up = 91, on row 1 (EDIT STEP 1)
     CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(1 | ins) + " " + std::to_string(91 | 100 << 8)));
     key(sp16::Control::ExtRowUp); // back to row 1… then up: row 1

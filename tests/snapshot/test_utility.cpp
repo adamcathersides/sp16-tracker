@@ -10,6 +10,7 @@
 #include "gui/core/Touch.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "gui/screens/utility/UtilityView.h"
+#include "gui/widgets/Logo.h"
 
 #include <string>
 #include <utility>
@@ -315,4 +316,63 @@ TEST_CASE("snapshot.utility: EXPERIMENTAL tags AUDIO IN sync, an external AUDIO 
     CHECK(tags(fx) == 1);
     fx.values.set("midi.syncSource", 0, 2); // PRO DJ LINK
     CHECK(tags(fx) == 0);
+}
+
+// ---- fork 0.3.0: the logo on ABOUT (was INFORMATION) and the start-up splash ----
+namespace
+{
+int countColour(const gui::DrawList& dl, std::uint32_t argb)
+{
+    int n = 0;
+    for (const auto& c : dl.commands())
+        if (c.op == gui::DrawCmd::Op::Fill && c.argb == argb)
+            ++n;
+    return n;
+}
+bool hasText(const gui::DrawList& dl, std::string_view text)
+{
+    for (const auto& c : dl.commands())
+        if (c.op == gui::DrawCmd::Op::Text && dl.textOf(c) == text)
+            return true;
+    return false;
+}
+constexpr std::uint32_t kPeach = 0xFFFFB4A2u, kCream = 0xFFF6F1E7u, kMint = 0xFFA8E6CFu;
+} // namespace
+
+TEST_CASE("snapshot.utility: ABOUT shows the logo, the version and the credits", "[snapshot][logo]")
+{
+    gui::screens::utility::UtilityView view;
+    view.version = "0.3.0";
+    gui::screens::utility::forgetUtilityFocus();
+    snapshot::ShellFixture fx;
+    fx.views[std::string(gui::screens::utility::kUtilityView)] = &view;
+    REQUIRE(fx.shell->open("utility.info"));
+    fx.settle();
+    CHECK(hasText(fx.dl, "ABOUT"));
+    CHECK(hasText(fx.dl, "Version 0.3.0"));
+    // "SP16" in peach dots (and the icon's playhead cells), "TRACKER" in cream; mint: the icon's two instrument
+    // fields and the wordmark's playing step lamp.
+    CHECK(countColour(fx.dl, kPeach) > 50);
+    CHECK(countColour(fx.dl, kCream) > 100);
+    CHECK(countColour(fx.dl, kMint) == 3);
+    snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/utility-about.ppm");
+}
+
+TEST_CASE("snapshot.utility: the start-up splash covers the canvas and fades", "[snapshot][logo]")
+{
+    gui::DrawList dl;
+    gui::logo::drawSplash(dl, "Version 0.3.0");
+    REQUIRE(! dl.commands().empty());
+    const auto& first = dl.commands().front();
+    CHECK(first.rect.w == 1280);
+    CHECK(first.rect.h == 768);
+    CHECK((first.argb >> 24) == 0xFFu);
+    CHECK(hasText(dl, "Version 0.3.0"));
+    const auto img = snapshot::render(dl);
+    snapshot::writePpm(img, std::string(APP_ARTIFACT_DIR) + "/splash.ppm");
+    // The full logo (89 × 16 units of 10 lpx) centred at x 195, y 280: the icon tile's ink left of the playhead bar.
+    CHECK(img.px[static_cast<std::size_t>(360 * 1280 + 200)] == 0x1E1F2Eu);
+    gui::DrawList faded;
+    gui::logo::drawSplash(faded, "Version 0.3.0", 0.5f);
+    CHECK((faded.commands().front().argb >> 24) == 0x80u);
 }

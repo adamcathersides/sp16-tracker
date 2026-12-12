@@ -671,3 +671,58 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   [keyboard], app (web key lines, labels), surface, gui; lints ok. Not yet tried on the unit with the new layout.
   Deck's own test suites (deck/tests) are NOT built by the app's CMake — run them standalone (see the commit) or add
   them to the build (open item).
+- 0.2.2 RELEASED (PR #12 merged 2026-12-12; branch CI green + local linux-release ok). Developer: "the keyboard feels
+  good" on the unit.
+- 0.3.0 PLAN (branch feat/phrases-arranger-loop, cut from 44a9c2d2; Developer 2026-12-12, answers recorded here so a
+  new chat needs no re-asking):
+  (1) PHRASES: same control as TRACKER on the PHRASE screen (Delete was broken; the NOTE knob jumps to the next cell
+  on a pick — should not); hear the phrase on TRACKER as you enter a note (audition phrase player in the engine);
+  per-note choice = "instrument default + Zxx override": no Z = the instrument's phrase (as now), Z00 = a plain hit,
+  Z01–Z16 = that phrase of the instrument. Engine side written (uncommitted at first: SongEvent.phrase, the
+  all-phrases table InstallKind::Phrase index ≥ 128, SongBuilder 'Z'); also fixed: a phrase edit now reaches the
+  song's running phrases (TrackerPlayer's PhrasePlayer was not retargeted).
+  (2) LOGO: new, modern, stylish, reminiscent of trackers / 8-bit music tech; everywhere: start-up splash, UTILITY ›
+  ABOUT (logo + version), boot menu icon, web display page (header + favicon), README, manual / Pages (favicon),
+  docs and repo.
+  (3) ARRANGER LOOP: rail LOOP = loop the cursor's position (one pattern); SHIFT + LOOP at another position extends
+  it to a range; LOOP on a looped position again = loop off; shown as a bracket on the list and in the context bar.
+  (4) ARRANGER JUMP while playing: SHIFT + SELECT push / SHIFT + tap on a row jumps IMMEDIATELY (next row tick) to
+  that position's row 0; stopped = moves the start point.
+- 0.3.0 phrases (branch feat/phrases-arranger-loop; this commit): Zxx (SongEvent.phrase; the all-phrases table:
+  InstallKind::Phrase scene k + 1 = phrase k of instrument `index`, EngineBridge phraseAll_, Sequencer::installPhraseAll,
+  TrackerPlayer::setPhraseAll; SampleHost::sendPhrase sends every phrase that changed; TRACKER FX command list
+  -- S W Z, Z shown decimal, knob 4 one phrase per detent 00–16, `HIT` for Z00). Phrase audition on TRACKER:
+  trk.audition c bits 16–23 (0 plain, 1 the instrument's, k + 2 phrase k; TrackerBody::phraseBits = the cell's Zxx
+  else 1) → LiveNote.phrase → EngineBridge::pushLive → Sequencer::auditionPhrase (auditionPlayer_, its own clock at
+  the tempo, plays while stopped); a release / plain note on the track → auditionStop (an AllOff next block).
+  Other screens' keyboard notes stay plain. Fix: Sequencer::installPhrase retargets the song's running phrases too.
+  PHRASE = TRACKER's controls: NOTE knob keeps the line (it moved one per detent), below the lowest note = OFF;
+  SELECT push OFF / clear, SHIFT + push NOTE ↔ VEL field (knob 3 = VEL there, 4 per detent); Delete (ExtClear) clears;
+  Insert / Backspace + SHIFT + NOTE = trk.phraseShift (domain::trackerShiftPhraseLines, std::rotate); EDIT STEP and
+  OCTAVE = tracker.editStep / tracker.octave. SP16_TRACKER_VERSION 0.3.0; CHANGELOG [0.3.0]; manual instruments.md,
+  commands.md (Zxx), reference.md, tracker.md. Tests: engine 434 (Zxx, audition), domain (line shifts), app 158,
+  snapshot 143 (1 expected; tracker audition strings carry the phrase bits; new PHRASE controls case); lints ok.
+  Not heard / not on the unit. In parallel (agents, own worktrees): feat/logo, feat/arranger-loop — merge both into
+  this branch, then full ctest + linux-release, then the 0.3.0 PR (Developer's go-ahead).
+- LOGO (0.3.0, branch feat/logo; Developer: "modern and stylish but reminiscent of trackers and older 8-bit music
+  tech", "a modern pastel palette"): pixel art on a unit grid — icon 16 × 16 (dark ink tile, five tracker rows of note ·
+  instrument · volume · fx fields, the middle one under a peach playhead bar) and wordmark 69 × 10 ("SP16" peach,
+  "TRACKER" cream, 5 × 7 dot-matrix, over a 16-step lamp row: beats lavender, the playing step mint). Single source:
+  the rows in src/gui/widgets/Logo.cpp (drawn as rounded rectangles: crisp at any size, replayed by the web display);
+  tools/logo/make-logo.py parses them and writes assets/logo/*.svg (dark, light, mono, icon, favicon) + png/,
+  resources/icons/app-icon.png (the boot menu's app-info icon via deck_app_info, shrunk to 128; the AppDir icon),
+  docs/assets/images/logo.png + favicon (just-the-docs `logo` / `favicon_ico`), src/app/web/WebLogo.h. Shown on: a
+  start-up splash (GuiHost::setSplash, 1.2 s from the FIRST frame — i.e. after the document / audio start, not during
+  it; any key / touch skips; splash=0, splash_ms), UTILITY › ABOUT (the INFORMATION tile renamed; logo + version +
+  credits under the rows), the web display (header + /favicon.svg, /logo.svg), README (<picture> dark / light), the
+  manual (logo, favicon, getting-started + img/about.png; utility.png re-rendered). Tests: snapshot 143 (1 expected:
+  sampling_edit; new [logo] ABOUT + splash), app 158 (web display serves both SVGs); lints ok. Not on the unit yet.
+- RELEASE SPLIT (Developer 2026-12-12: "everything but the arranger stuff released on 0.3.0, once the arranger is
+  done release that on 0.4.0"): 0.3.0 = phrases + logo (branch feat/phrases-arranger-loop, merged with feat/logo);
+  the ARRANGER loop + jump (agent branch feat/arranger-loop) goes into a new branch from main after 0.3.0 with
+  SP16_TRACKER_VERSION 0.4.0 and its own CHANGELOG [0.4.0].
+- 0.3.0 held for a gap Developer found ("how can I create a new phrase?"): only an instrument's FIRST phrase could be
+  made. Now PHRASE's PHRASE knob past the last phrase shows NEW (PhraseBody::newPending_), one more detent right =
+  trk.phraseNew (toast NEW PHRASE nn, max 16); INSTRUMENT: SHIFT + the PHRASE rail = a new phrase (rail value NEW
+  while SHIFT is held). Snapshot test; manual instruments.md; CHANGELOG [0.3.0]. Merge this into feat/arranger-0.4.0
+  too.

@@ -33,6 +33,9 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
             for (const auto& f : {c.fx1, c.fx2})
                 if (f.command == 'S') // Sxx: play from slice xx (tracker sample offset)
                     e.slice = f.param;
+                else if (f.command == 'Z') // Zxx (0.3.0): Z00 = a plain hit, Z01–Z16 = that phrase of the instrument
+                    e.phrase = f.param == 0 ? SongEvent::kPhraseNone
+                                            : static_cast<std::int8_t>(std::min<int>(f.param, 16) - 1);
                 else if (f.command == 'W') // Wxx: the track's SEND AMOUNT, 00–FF over 0–127, held
                     e.send = static_cast<std::int16_t>((f.param * 127 + 127) / 255);
             if (c.level >= 0) // VOL: the track's instrument level, held

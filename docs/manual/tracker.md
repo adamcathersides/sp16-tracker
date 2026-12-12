@@ -27,7 +27,7 @@ The TRACKER is the home screen: the pattern being edited, 16 tracks across, rows
 |---|---|---|
 | 1 **ROW** | Move the cursor one row | Move one beat (4 rows) |
 | 2 **TRK·INS** | Move the cursor to another track | Select the instrument (01–64) |
-| 3 **NOTE** (FX field: **FX CMD**) | Change the cell's note by a semitone (on the FX field: the command `--` / `S` / `W`). Below the track's lowest note: **OFF**, then **CUT** | Right: **insert** an empty cell at the cursor (the notes below move down). Left: **delete** the cell (the notes below move up) |
+| 3 **NOTE** (FX field: **FX CMD**) | Change the cell's note by a semitone (on the FX field: the command `--` / `S` / `W` / `Z`). Below the track's lowest note: **OFF**, then **CUT** | Right: **insert** an empty cell at the cursor (the notes below move down). Left: **delete** the cell (the notes below move up) |
 | 4 **VEL** (VOL field: **VOL**, FX field: **FX VALUE**) | The cell's velocity (4 per detent); on the VOL field its VOL, on the FX field the command's value | On VEL: the cell's **slice** command `Sxx` (below 01 = none). On VOL / FX: one at a time |
 | 5 **OCT·STEP** | The pads' octave (0–8) | The **EDIT STEP** (0–16): how far the cursor jumps after a note |
 | 6 **VIEW·PAT** | The view density (below) | The pattern being edited (00–255) |

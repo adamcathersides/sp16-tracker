@@ -235,6 +235,24 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
     const int frames = ctx.frames > 0 ? ctx.frames : kBlockFrames;
     blockStart_ = clock_;
     clock_ += frames;
+    { // Fork 0.3.0: the tracker's phrase audition, on its own clock at the tempo (plays while stopped too).
+        const double appf = ctx.bpm / (60.0 * sampleRate_);
+        const double a0 = auditionPpq_, a1 = a0 + frames * appf;
+        for (int t = 0; t < kTracks && auditionOff_ != 0; ++t)
+            if ((auditionOff_ & (1u << t)) != 0)
+            {
+                notes::NoteEvent off {};
+                off.track = static_cast<std::uint8_t>(t);
+                off.kind = notes::NoteKind::AllOff;
+                off.source = notes::NoteSource::Sequencer;
+                if (router.push(off))
+                    auditionOff_ &= ~(1u << t);
+                else
+                    break;
+            }
+        auditionPlayer_.process(a0, a1, appf, router);
+        auditionPpq_ = a1;
+    }
     const Where now = follow(ctx, timing);
     // The run before a pattern switch, for hits heard before it and taken after it (onLiveHit).
     if (ctx.startedThisBlock || ! ctx.playing)
@@ -294,6 +312,7 @@ void Sequencer::collect(const BlockContext& ctx, const BlockBuffers::Timing& tim
         if (trackerStart_ || ctx.startedThisBlock)
         {
             tracker_.setPhraseTable(phrases_.data(), kPhraseInstruments);
+            tracker_.setPhraseAll(phraseAll_.data());
             tracker_.start(p0);
             trackerStart_ = false;
             stopChoke_ = 0; // playing again: a STOP choke the router refused is dropped

@@ -161,7 +161,8 @@ enum class InstallKind : std::uint8_t
     Preview,     // voice::SampleBuffer for the BROWSE preview voice (LIB-011): a retained reference, null = stop
     FxPlugin,    // fxbank::FxPlugin of (scene, index = FX slot): a PLUGIN slot's hosted effect (plan §10.2)
     PoolSample,  // fork (tracker): voice::SampleBuffer of (index = pool instrument): a retained reference the engine adopts
-    Phrase,      // fork (tracker): seq::PhraseImage of (index = instrument), null = its phrases off
+    Phrase,      // fork (tracker): seq::PhraseImage of (index = instrument), null = its phrases off;
+                 // fork 0.3.0 (Zxx): scene k + 1 = phrase k of instrument `index` (the all-phrases table)
     Song,        // fork (tracker-first): seq::SongImage, null = the step sequencer (tracker mode off)
     SongNext,    // fork, P3c: seq::SongImage queued: it starts where the playing one's pass ends (at once if stopped)
     PoolSettings, // fork (tracker-first M2): voice::PoolSettings of (index = pool instrument), copied then retired

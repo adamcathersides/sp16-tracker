@@ -22,6 +22,8 @@
 namespace engine::seq
 {
 inline constexpr int kPhraseInstruments = 128; // instruments that can hold a phrase (INSTR 00–7F)
+inline constexpr int kPhrasesPerInstrument = 16; // fork 0.3.0: every phrase of an instrument (Zxx picks one)
+inline constexpr int kPhraseAll = kPhraseInstruments * kPhrasesPerInstrument; // the all-phrases table: i × 16 + k
 
 struct PhraseImage
 {

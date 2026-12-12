@@ -60,6 +60,10 @@ public:
     std::uint64_t framesDrawn() const noexcept { return drawn_; }
     // WEB DISPLAY (app/web/WebServer.h): every drawn frame is also published there (null: none).
     void setWebDisplay(web::WebServer* w); // input from it, frames and lamps to it (null = none)
+    // The start-up splash (fork 0.3.0): the logo and `version` over the first `ms` of frames, fading out; any key or
+    // touch ends it early (and still does its job). 0 = none (the default).
+    void setSplash(double ms, std::string version);
+    bool splashShowing() const noexcept { return splashOn_; }
     // The last drawn canvas as a binary PPM (screenshot=<file> at quit; the console's "shot").
     bool writeScreenshot(const std::string& path) const;
 
@@ -107,5 +111,9 @@ private:
     hal::Control swallowControl_ = hal::kNoControl; // the press that woke the screen, until its release
     std::uint64_t drawn_ = 0;
     bool atlasFailed_ = false;
+    double splashMs_ = 0, splashEndMs_ = -1; // the splash's length; its end, set by the first frame
+    std::string splashVersion_;
+    bool splashOn_ = false; // the last frame drew it
+    void endSplashSoon(double nowMs) noexcept;
 };
 } // namespace app

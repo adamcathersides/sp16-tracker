@@ -94,7 +94,8 @@ constexpr float kCursorBand = 0.4f; // the cursor row's place in the rows area (
 // The cursor's field (SHIFT + SELECT push cycles them; a tap picks one): knob 3 / 4 edit it.
 constexpr int kColNote = 0, kColVel = 1, kColVol = 2, kColFx = 3, kCols = 4;
 // The FX column's commands (knob 3 on the FX field): none, S = play from slice, W = SEND AMOUNT (held; 0.2.0).
-constexpr char kFxCommands[] = {0, 'S', 'W'};
+constexpr char kFxCommands[] = {0, 'S', 'W', 'Z'}; // Z (0.3.0): Z00 plain hit, Z01–Z16 = that phrase
+constexpr int kPhraseMax = 16;                         // Zxx: the instrument's phrases, decimal
 constexpr int kFxCommandCount = static_cast<int>(sizeof kFxCommands);
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
@@ -469,6 +470,8 @@ public:
         char fxText[kTextChars];
         if (c.fxCommand == 'S' && c.slice >= 0) // slices shown 01-based, as everywhere
             std::snprintf(fxText, sizeof fxText, "S%02d", c.slice + 1);
+        else if (c.fxCommand == 'Z') // phrases in decimal, as on PHRASE
+            std::snprintf(fxText, sizeof fxText, "Z%02d", c.fxParam);
         else if (c.fxCommand != 0)
             std::snprintf(fxText, sizeof fxText, "%c%02X", c.fxCommand, c.fxParam);
         else if (c.locks > 0) // step mode leftovers: L<slot>, +n more
@@ -613,10 +616,11 @@ public:
             const bool slicePads = host_->state().padMode == kPadModeSlice;
             const int slice = slicePads ? std::clamp(view().instrumentPlay[static_cast<std::size_t>(instrument_)].area * 16 + pad, 0, 126) : -1;
             const int key = slicePads ? kSliceNote : octave_ * 12 + 12 + pad;
+            const int phrase = slicePads ? 0 : phraseBits(); // the cell's Zxx, read before the cursor moves
             const int note = edit_ ? enterNote(key, velocity, slice) : clampNote(key);
             release(pad); // a press without its release (focus lost): end that note first
             held_[static_cast<std::size_t>(pad)] = {track_, note};
-            host_->command({"trk.audition", track_, note | instrumentBits(), velocity | (slice + 1) << 8});
+            host_->command({"trk.audition", track_, note | instrumentBits(), velocity | (slice + 1) << 8 | phrase << 16});
             return true;
         }
         if (sp16::isPad(e.control) && e.kind == Kind::Release)
@@ -692,6 +696,8 @@ public:
                 c.value = static_cast<float>(cell.fxParam);
                 len = cell.fxCommand == 0  ? std::snprintf(text.data(), text.size(), "--")
                       : cell.fxCommand == 'S' ? std::snprintf(text.data(), text.size(), "%02d", cell.fxParam + 1) // slices 01-based
+                      : cell.fxCommand == 'Z' ? (cell.fxParam == 0 ? std::snprintf(text.data(), text.size(), "HIT")
+                                                                   : std::snprintf(text.data(), text.size(), "PHR %02d", cell.fxParam))
                                               : std::snprintf(text.data(), text.size(), "%02X", cell.fxParam);
                 break;
             }
@@ -747,11 +753,12 @@ public:
         {
             if (! needEdit())
                 return true;
-            if (col_ == kColFx) // FX CMD: none, S, W (the value kept)
+            if (col_ == kColFx) // FX CMD: none, S, W, Z (the value kept; Z clamps it to 16)
             {
                 const int k = std::clamp(fxCommandIndex(cell.fxCommand) + (detents > 0 ? 1 : -1), 0, kFxCommandCount - 1);
                 const int command = static_cast<unsigned char>(kFxCommands[k]);
-                host_->command({"trk.fx", track_, row_, command == 0 ? 0 : command << 8 | cell.fxParam});
+                const int param = command == 'Z' ? std::min<int>(cell.fxParam, kPhraseMax) : cell.fxParam;
+                host_->command({"trk.fx", track_, row_, command == 0 ? 0 : command << 8 | param});
                 return true;
             }
             if (fine) // SHIFT: insert (right) / delete (left) cells at the cursor on its track; the notes below follow
@@ -792,7 +799,9 @@ public:
                 if (needEdit())
                 {
                     const int command = cell.fxCommand != 0 ? static_cast<unsigned char>(cell.fxCommand) : 'W';
-                    const int value = std::clamp((cell.fxCommand != 0 ? cell.fxParam : 0) + detents * (fine ? 1 : 4), 0, 255);
+                    const int value = command == 'Z' // Zxx: one phrase per detent, 00–16
+                                          ? std::clamp(cell.fxParam + detents, 0, kPhraseMax)
+                                          : std::clamp((cell.fxCommand != 0 ? cell.fxParam : 0) + detents * (fine ? 1 : 4), 0, 255);
                     host_->command({"trk.fx", track_, row_, command << 8 | value});
                 }
                 return true;
@@ -877,9 +886,10 @@ private:
             const int fixed = view().instrumentPlay[static_cast<std::size_t>(instrument_)].entryVelocity;
             const int velocity = fixed > 0 ? std::min(fixed, 127) : std::clamp<int>(e.value, 1, 127);
             const int key = octave_ * 12 + 12 + k;
+            const int phrase = phraseBits(); // the cell's Zxx, read before the cursor moves
             const int note = edit_ ? enterNote(key, velocity) : clampNote(key);
             keyHeld_[static_cast<std::size_t>(k)] = {track_, note};
-            host_->command({"trk.audition", track_, note | instrumentBits(), velocity});
+            host_->command({"trk.audition", track_, note | instrumentBits(), velocity | phrase << 16});
             return true;
         }
         if (e.kind != Kind::Press)
@@ -1045,6 +1055,15 @@ private:
     }
     // A note's INSTR (trk.note's b bits 8–15): the current instrument, or 0 (leave the step's) without one.
     int instrumentBits() const { return instrument_ >= 0 ? (instrument_ + 2) << 8 : 0; }
+    // 0.3.0: which phrase the audition plays (trk.audition c bits 16–23): the cell's Zxx (Z00 = 0 a plain note,
+    // Znn = nn + 1 its phrase nn), else 1 = the instrument's own phrase — as the song will play it.
+    int phraseBits() const
+    {
+        const auto& c = view().cells[static_cast<std::size_t>(track_)][static_cast<std::size_t>(targetRow())];
+        if (c.fxCommand == 'Z')
+            return c.fxParam == 0 ? 0 : std::min<int>(c.fxParam, kPhraseMax) + 1;
+        return 1;
+    }
     // STEP: picks the slot; the selected slot's STEP again opens it — an empty slot LOAD INSTRUMENT (BROWSE into it),
     // one holding an instrument its INSTRUMENT page.
     void selectSlot(int slot)

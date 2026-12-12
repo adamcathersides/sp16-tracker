@@ -10,6 +10,9 @@ relative_links:
   enabled: true
   collections: false
 color_scheme: dark
+# The logo (tools/logo/make-logo.py writes these from the app's own art, src/gui/widgets/Logo.cpp).
+logo: "/assets/images/logo.png"
+favicon_ico: "/favicon.ico"
 search_enabled: true
 aux_links:
   "freesp16 (upstream)": "https://github.com/freesp16/freesp16"

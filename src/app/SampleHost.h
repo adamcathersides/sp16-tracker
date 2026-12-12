@@ -72,6 +72,8 @@ private:
     std::unique_ptr<services::library::TrackSamples> instruments_; // fork (tracker)
     std::vector<std::string> instrumentPaths_; // fork: the path last asked for per instrument (a sync asks once)
     std::vector<model::Phrase> phrasesSent_; // fork: the phrase last installed per instrument (lines 0 = none)
+    std::vector<model::Phrase> phraseAllSent_; // fork 0.3.0 (Zxx): every phrase, instrument × 16 + k (lines 0 = none)
+    bool sendPhrase(int instrument, int scene, const model::Phrase* phrase, model::Phrase& sent);
     std::vector<engine::voice::PoolSettings> poolSent_; // fork, tracker-first M2: the settings last installed
     // P1 one pool: per instrument, its settings (as the last sync saw them, no slice table) and its slice settings,
     // so a sample that finishes loading gets the table for its length.

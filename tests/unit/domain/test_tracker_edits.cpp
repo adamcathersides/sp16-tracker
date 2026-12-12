@@ -328,6 +328,21 @@ TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain]
     CHECK(inst().phrases[0].rows[3].note == model::kPhraseNoteOff);
     CHECK_FALSE(domain::trackerSetPhraseLine(bus, 0, 0, 16, 60)); // past its 16 lines
 
+    // 0.3.0: insert / delete a line at line 2 (E-4 there, OFF on 3).
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 2, true));
+    CHECK(inst().phrases[0].rows[2].note == model::kPhraseNoNote);
+    CHECK(inst().phrases[0].rows[3].note == 64);
+    CHECK(inst().phrases[0].rows[4].note == model::kPhraseNoteOff);
+    CHECK(inst().phrases[0].rows.size() == 16);
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 0, false));
+    CHECK(inst().phrases[0].rows[2].note == 64);
+    CHECK(inst().phrases[0].rows[3].note == model::kPhraseNoteOff);
+    CHECK(inst().phrases[0].rows[15].note == model::kPhraseNoNote);
+    CHECK_FALSE(domain::trackerShiftPhraseLines(bus, 0, 0, 16, true));
+    bus.undo();
+    bus.undo();
+    CHECK(inst().phrases[0].rows[2].note == 64); // back as before the two shifts
+
     REQUIRE(domain::trackerSetPhraseProps(bus, 0, 0, 8, 8, 0, 48));
     CHECK(inst().phrases[0].lines == 8);
     CHECK(inst().phrases[0].rows.size() == 8);
