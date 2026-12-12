@@ -4,7 +4,7 @@
 #include "deck/boards/sp16/keyboard/KeyMap.h"
 #include "deck/platforms/pi5/boards/Pi5Board.h"
 #include "deck/platforms/pi5/display/KmsModes.h"
-#include "deck/platforms/pi5/io/Evdev.h"
+#include "deck/platforms/shared/linux/input/Evdev.h"
 #include "deck/platforms/pi5/io/GpioButtons.h"
 #include "deck/platforms/pi5/io/UartMidi.h"
 
@@ -18,6 +18,7 @@
 #include <vector>
 
 using namespace deck::platform::pi5;
+using namespace deck::platform::shared::linux_input;
 namespace hal = deck::hal;
 
 namespace

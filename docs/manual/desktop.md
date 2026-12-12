@@ -9,8 +9,8 @@ The same app runs natively on a Linux PC (x86-64) in a window: the same screens,
 the SP-16. It is handy for writing songs away from the unit, for trying the firmware without a stick, and for
 development. The screenshots in this manual are exactly what the window shows.
 
-The computer keyboard stands in for the panel and the mouse for the touch screen. (The SP-16 itself does not read a
-computer keyboard: the keys below are desktop-only.)
+The computer keyboard stands in for the panel and the mouse for the touch screen. The same keys work on the SP-16
+with a [USB keyboard](panel.md#a-usb-keyboard-on-the-sp-16) and in the [web display](network.md).
 
 ## Build and run
 

@@ -1,4 +1,4 @@
-#include "deck/platforms/pi5/io/Evdev.h"
+#include "deck/platforms/shared/linux/input/Evdev.h"
 
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -9,7 +9,7 @@
 #include <cstring>
 #include <filesystem>
 
-namespace deck::platform::pi5
+namespace deck::platform::shared::linux_input
 {
 using namespace sp16::keyboard;
 
@@ -188,58 +188,110 @@ AxisRange axis(int fd, int code)
 } // namespace
 
 EvdevInput::EvdevInput(std::string dir, int screenWidth, int screenHeight)
+    : dir_(std::move(dir)), screenWidth_(screenWidth), screenHeight_(screenHeight)
 {
     std::error_code ec;
     std::vector<std::string> paths;
-    for (const auto& entry : std::filesystem::directory_iterator(dir, ec))
+    for (const auto& entry : std::filesystem::directory_iterator(dir_, ec))
         if (entry.path().filename().string().starts_with("event"))
             paths.push_back(entry.path().string());
     std::sort(paths.begin(), paths.end());
-    constexpr int perLong = static_cast<int>(sizeof(unsigned long) * 8);
     int unreadable = 0, lastError = 0;
     for (const auto& path : paths)
-    {
-        const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd < 0)
-        {
-            ++unreadable;
-            lastError = errno;
-            continue;
-        }
-        unsigned long evBits[(EV_MAX + perLong) / perLong] {};
-        unsigned long keyBits[(KEY_MAX + perLong) / perLong] {};
-        unsigned long absBits[(ABS_MAX + perLong) / perLong] {};
-        ::ioctl(fd, EVIOCGBIT(0, sizeof evBits), evBits);
-        ::ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keyBits), keyBits);
-        ::ioctl(fd, EVIOCGBIT(EV_ABS, sizeof absBits), absBits);
-        const bool touch =
-            testBit(evBits, EV_ABS) &&
-            (testBit(absBits, ABS_MT_POSITION_X) || (testBit(absBits, ABS_X) && testBit(keyBits, BTN_TOUCH)));
-        const bool keyboard = testBit(evBits, EV_KEY) && testBit(keyBits, KEY_A) && testBit(keyBits, KEY_SPACE);
-        const bool power = testBit(evBits, EV_KEY) && testBit(keyBits, KEY_POWER);
-        if (! touch && ! keyboard && ! power)
-        {
-            ::close(fd);
-            continue;
-        }
-        Device d;
-        d.fd = fd;
-        d.path = path;
-        d.touch = touch;
-        if (touch)
-        {
-            const bool mt = testBit(absBits, ABS_MT_POSITION_X);
-            d.decoder.setAxes(axis(fd, mt ? ABS_MT_POSITION_X : ABS_X), axis(fd, mt ? ABS_MT_POSITION_Y : ABS_Y),
-                              screenWidth, screenHeight);
-            ++touchDevices_;
-        }
-        if (keyboard)
-            ++keyboards_;
-        devices_.push_back(std::move(d));
-    }
+        open(path, unreadable, lastError);
+    count();
     if (unreadable > 0)
         note_ = std::to_string(unreadable) + " input device(s) not readable: " + std::strerror(lastError) +
                 (lastError == EACCES ? " (add the user to the \"input\" group)" : "");
+}
+
+bool EvdevInput::open(const std::string& path, int& unreadable, int& lastError)
+{
+    constexpr int perLong = static_cast<int>(sizeof(unsigned long) * 8);
+    const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+    {
+        ++unreadable;
+        lastError = errno;
+        return false;
+    }
+    unsigned long evBits[(EV_MAX + perLong) / perLong] {};
+    unsigned long keyBits[(KEY_MAX + perLong) / perLong] {};
+    unsigned long absBits[(ABS_MAX + perLong) / perLong] {};
+    ::ioctl(fd, EVIOCGBIT(0, sizeof evBits), evBits);
+    ::ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keyBits), keyBits);
+    ::ioctl(fd, EVIOCGBIT(EV_ABS, sizeof absBits), absBits);
+    const bool touch =
+        testBit(evBits, EV_ABS) &&
+        (testBit(absBits, ABS_MT_POSITION_X) || (testBit(absBits, ABS_X) && testBit(keyBits, BTN_TOUCH)));
+    const bool keyboard = testBit(evBits, EV_KEY) && testBit(keyBits, KEY_A) && testBit(keyBits, KEY_SPACE);
+    const bool power = testBit(evBits, EV_KEY) && testBit(keyBits, KEY_POWER);
+    if (! touch && ! keyboard && ! power)
+    {
+        ::close(fd);
+        return false;
+    }
+    Device d;
+    d.fd = fd;
+    d.path = path;
+    d.touch = touch;
+    d.keyboard = keyboard;
+    if (touch)
+    {
+        const bool mt = testBit(absBits, ABS_MT_POSITION_X);
+        d.decoder.setAxes(axis(fd, mt ? ABS_MT_POSITION_X : ABS_X), axis(fd, mt ? ABS_MT_POSITION_Y : ABS_Y),
+                          screenWidth_, screenHeight_);
+    }
+    devices_.push_back(std::move(d));
+    return true;
+}
+
+void EvdevInput::count() noexcept
+{
+    touchDevices_ = keyboards_ = 0;
+    for (const auto& d : devices_)
+        if (d.fd >= 0)
+        {
+            touchDevices_ += d.touch ? 1 : 0;
+            keyboards_ += d.keyboard ? 1 : 0;
+        }
+}
+
+bool EvdevInput::rescan()
+{
+    bool changed = false;
+    // Forget the devices that went (a read saw ENODEV, or the node is gone).
+    std::error_code ec;
+    for (auto& d : devices_)
+        if (d.fd >= 0 && ! std::filesystem::exists(d.path, ec))
+        {
+            ::close(d.fd);
+            d.fd = -1;
+        }
+    const auto before = devices_.size();
+    std::erase_if(devices_, [](const Device& d) { return d.fd < 0; });
+    changed = devices_.size() != before;
+    // Open the new ones.
+    std::vector<std::string> paths;
+    for (const auto& entry : std::filesystem::directory_iterator(dir_, ec))
+        if (entry.path().filename().string().starts_with("event"))
+            paths.push_back(entry.path().string());
+    std::sort(paths.begin(), paths.end());
+    int unreadable = 0, lastError = 0;
+    for (const auto& path : paths)
+        if (std::none_of(devices_.begin(), devices_.end(), [&](const Device& d) { return d.path == path; }) &&
+            std::find(ignored_.begin(), ignored_.end(), path) == ignored_.end())
+        {
+            if (open(path, unreadable, lastError))
+                changed = true;
+            else
+                ignored_.push_back(path); // not one of ours (or unreadable): not asked again until it goes
+        }
+    std::erase_if(ignored_, [&](const std::string& p) { return std::find(paths.begin(), paths.end(), p) == paths.end(); });
+    count();
+    if (changed)
+        mods_ = 0; // a keyboard that went may have held a modifier
+    return changed;
 }
 
 EvdevInput::~EvdevInput()
@@ -290,4 +342,4 @@ void EvdevInput::pump(std::int64_t nowNs, std::vector<hal::TouchEvent>& touches,
         }
     }
 }
-} // namespace deck::platform::pi5
+} // namespace deck::platform::shared::linux_input

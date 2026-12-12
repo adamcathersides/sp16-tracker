@@ -1,4 +1,5 @@
-// Linux input devices (evdev) on the Pi 5: the touch screen (the official DSI touch display, USB touch screens),
+// Linux input devices (evdev), shared by the Pi 5 and the SP-16 (a USB keyboard on the unit's USB host port, 0.2.2;
+// moved here from platforms/pi5/io): on the Pi 5 the touch screen (the official DSI touch display, USB touch screens),
 // keyboards (the SP-16 surface emulated by sp16::keyboard::KeyMap, as on the desktop) and the power button.
 //
 //   EvdevDecoder   pure: struct input_event in, touch points and keys out (multi-touch protocol B with slots, single
@@ -20,7 +21,7 @@
 #include <string>
 #include <vector>
 
-namespace deck::platform::pi5
+namespace deck::platform::shared::linux_input
 {
 int evdevKeyCode(int key) noexcept;
 unsigned evdevModifier(int key) noexcept;
@@ -79,10 +80,14 @@ public:
     EvdevInput(const EvdevInput&) = delete;
     EvdevInput& operator= (const EvdevInput&) = delete;
 
+    // Opens the matching devices that appeared below the directory since the last scan and forgets the ones that went
+    // (unplugged): hot-plugging, for a platform that calls it every few seconds. True = the devices changed. [UI thread]
+    bool rescan();
     // Reads what is waiting on every device. [UI thread]
     void pump(std::int64_t nowNs, std::vector<hal::TouchEvent>& touches, std::vector<EvdevKey>& keys);
     bool hasTouch() const noexcept { return touchDevices_ > 0; }
     bool hasKeyboard() const noexcept { return keyboards_ > 0; }
+    int keyboards() const noexcept { return keyboards_; }
     const std::string& note() const noexcept { return note_; }
 
 private:
@@ -91,11 +96,17 @@ private:
         int fd = -1;
         std::string path;
         EvdevDecoder decoder;
-        bool touch = false;
+        bool touch = false, keyboard = false;
     };
+    // Opens `path` when it is a touch screen, a keyboard or a power button (false: not one, or not readable).
+    bool open(const std::string& path, int& unreadable, int& lastError);
+    void count() noexcept;
+    std::string dir_;
+    int screenWidth_ = 800, screenHeight_ = 480;
     std::vector<Device> devices_;
+    std::vector<std::string> ignored_; // event nodes that are none of ours (rescan skips them while they exist)
     unsigned mods_ = 0;
     int touchDevices_ = 0, keyboards_ = 0;
     std::string note_;
 };
-} // namespace deck::platform::pi5
+} // namespace deck::platform::shared::linux_input

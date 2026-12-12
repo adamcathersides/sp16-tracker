@@ -5,6 +5,13 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.2]
+
+### Added
+- **USB computer keyboard on the SP-16**: plug one in (with the stick, through a USB hub) and use the desktop key map
+  — pads, STEP keys, transport, knobs, undo / redo, copy / paste. Plug in and out while running; KEYBOARD MAP in
+  UTILITY changes the keys. `keyboard=0` in `sp16-tracker.conf` turns it off.
+
 ## [0.2.1]
 
 ### Added
