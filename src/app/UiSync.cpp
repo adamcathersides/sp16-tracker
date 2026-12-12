@@ -94,7 +94,15 @@ void syncSongPlace(gui::UiState& st, const model::Project& p, const engine::UiFe
     const int edited = std::clamp(static_cast<int>(settings.get("tracker.pattern", 0)), 0, model::trk::kMaxPatterns - 1);
     const bool playing = feed != nullptr && feed->playing && feed->trackerRow >= 0;
     const auto place = domain::trk::placeOf(p.song, playing ? feed->trackerRow : -1, live >= 0 ? live : -1, edited);
+    // ARRANGER LOOP (0.3.0): "LOOP 02–05" in place of the caption (the arrangement's: not while LIVE loops a pattern).
+    const bool loop = live < 0 && domain::trk::hasLoop(p.song);
     st.positionCaption = "POS \xC2\xB7 PAT \xC2\xB7 ROW";
+    if (! loop)
+        st.positionTag.set({});
+    else if (p.song.loopStart == p.song.loopEnd)
+        st.positionTag.format("LOOP %02d", p.song.loopStart);
+    else
+        st.positionTag.format("LOOP %02d\xE2\x80\x93%02d", p.song.loopStart, p.song.loopEnd); // –
     if (place.pattern < 0)
         st.position.format("--\xC2\xB7%02d\xC2\xB7--", edited);
     else if (place.pos < 0) // a JAM live loop

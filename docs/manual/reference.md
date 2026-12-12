@@ -57,7 +57,10 @@ nav_order: 13
 | Control | Action |
 |---|---|
 | SELECT turn / push | Position / edit its pattern |
-| Rail | NEW · CLONE · REPEAT · DELETE · NAME · MODE (ARRANGEMENT ↔ LIVE) |
+| SHIFT + SELECT push / SHIFT + tap a row | JUMP there (playing: at the next row; stopped: PLAY starts there) |
+| Rail | NEW · CLONE · REPEAT · DELETE · LOOP · MODE (ARRANGEMENT ↔ LIVE) |
+| LOOP / SHIFT + LOOP | Loop the cursor's position / extend the loop to it; LOOP inside the loop = off |
+| NAME button (tap) | The pattern's name (on-screen keyboard) |
 | Knobs | POSITION · PATTERN · ROWS (SHIFT: 1 row) · LPB · MOVE · COLOUR |
 | COLOUR button (tap) | The colour picker: field + BRIGHT bar (touch), knobs HUE · SAT · BRIGHT, RECENT (SELECT turn / tap), OK (SELECT push) · NONE · CANCEL |
 

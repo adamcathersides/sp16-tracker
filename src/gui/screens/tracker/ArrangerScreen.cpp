@@ -6,10 +6,14 @@
 // counting), the cursor highlighted, the pattern TRACKER edits marked EDIT. An empty order list shows one position: the pattern TRACKER edits, looped —
 // the first edit here makes it the song's position 00.
 // SELECT turn = the cursor; SELECT push (or a tap on the cursor's row) = edit that position's pattern on TRACKER.
+// JUMP (0.3.0): SHIFT + SELECT push (or SHIFT + a tap on a row) = playing, that position's row 0 plays from the next
+// row; stopped, PLAY starts there (marked START). Not in LIVE mode.
 // Rail: NEW (a new empty pattern after the cursor, the same length) · CLONE (a copy as a new pattern, after) · REPEAT
-// (the same pattern again, after) · DELETE (the position; its pattern stays; the last one stays) · NAME (the pattern's
-// name, on-screen keyboard) · MODE (Developer 2026-12-11): ARRANGEMENT (the order list plays) ↔ LIVE (the cursor's
-// pattern loops; LIVE's STEP keys queue others) — the switch happens where the playing pattern ends (stopped: at once).
+// (the same pattern again, after) · DELETE (the position; its pattern stays; the last one stays) · LOOP (0.3.0: the
+// cursor's position repeats; SHIFT + LOOP extends the loop to the cursor; LOOP inside the loop = off; a bracket on the
+// list, "LOOP 02–05" on the context bar) · MODE (Developer 2026-12-11): ARRANGEMENT (the order list plays) ↔ LIVE (the
+// cursor's pattern loops; LIVE's STEP keys queue others) — the switch happens where the playing pattern ends (stopped:
+// at once). NAME (the pattern's name, on-screen keyboard) is the info panel's button beside COLOUR.
 // Knobs: POSITION · PATTERN (which pattern the position plays) · ROWS (its length, 1–256; SHIFT: one row, else a beat)
 // · LPB (the song's lines per beat) · MOVE (the position up / down the list) · COLOUR (the pattern's: none, 1–16 =
 // the track colours). The COLOUR button in the info panel (tap) opens the colour picker (PatternColourScreen.cpp: any
@@ -54,10 +58,12 @@ constexpr std::size_t kTextChars = 128; // the LIVE lines and a 16-character nam
 constexpr int kMaxPattern = 255, kMaxRows = 256, kMaxLpb = 32;
 // domain::trk::OrderOp
 constexpr int kOpNew = 0, kOpClone = 1, kOpRepeat = 2, kOpDelete = 3, kOpUp = 4, kOpDown = 5;
-constexpr int kRailNew = 0, kRailClone = 1, kRailRepeat = 2, kRailDelete = 3, kRailName = 4, kRailMode = 5;
+constexpr int kRailNew = 0, kRailClone = 1, kRailRepeat = 2, kRailDelete = 3, kRailLoop = 4, kRailMode = 5;
 constexpr int kKnobPos = 0, kKnobPattern = 1, kKnobRows = 2, kKnobLpb = 3, kKnobMove = 4, kKnobColour = 5;
 constexpr int kColours = core::kTracks; // knob 6 steps through the track colours (theme::trackColour)
 constexpr RectF kColourButton {kInfoX, L::contentTop + 26 + 30 - 18, 140, 36}; // the info panel's COLOUR button
+constexpr RectF kNameButton {kInfoX + 150, kColourButton.y, 324, 36};           // … and NAME (with the name)
+constexpr float kLoopX = kList.x + kList.w - 10; // the LOOP bracket on the list's right edge
 constexpr int kNameMax = 16;   // = domain::trk::kPatternNameMax (characters)
 constexpr std::string_view kKnobKeys[kKnobs] = {"arr.position", "arr.patternNo", "arr.rowsNo", "arr.lpbNo", "arr.move", "arr.colourNo"};
 
@@ -154,7 +160,18 @@ public:
                 std::snprintf(text, sizeof text, "%d", v.rows[static_cast<std::size_t>(i)]);
             dl.text(kList.x + kRowsX, yc, Align::Left, TextStyleId::Body, plays ? p.play : p.text2, text);
             if (pat == v.editedPattern)
-                dl.text(kList.x + kList.w - 16, yc, Align::Right, TextStyleId::Caption, p.accent, "EDIT");
+                dl.text(kList.x + kList.w - 22, yc, Align::Right, TextStyleId::Caption, p.accent, "EDIT");
+            if (i == v.cuePos) // JUMP while stopped: PLAY starts here
+                dl.text(kList.x + kList.w - 64, yc, Align::Right, TextStyleId::Caption, p.play, "START");
+            if (i >= v.loopStart && i <= v.loopEnd && v.loopStart >= 0) // the LOOP bracket
+            {
+                const float top = i == v.loopStart ? y + 4 : y, bottom = i == v.loopEnd ? y + kRowH - 4 : y + kRowH;
+                dl.fill({kLoopX, top, 3, bottom - top}, p.mod, 0);
+                if (i == v.loopStart)
+                    dl.fill({kLoopX - 6, top, 9, 3}, p.mod, 0);
+                if (i == v.loopEnd)
+                    dl.fill({kLoopX - 6, bottom - 3, 9, 3}, p.mod, 0);
+            }
         }
 
         // The cursor's position.
@@ -174,15 +191,23 @@ public:
             else
                 dl.stroke({b.x + 8, b.y + 8, 20, b.h - 16}, p.text3, 1, tk::radiusXs);
             dl.text(b.x + 38, b.y + b.h / 2, Align::Left, TextStyleId::Label, p.text1, "COLOUR");
-            dl.text(b.x + b.w + 14, y, Align::Left, TextStyleId::Body, name[0] != 0 ? p.text1 : p.text3,
-                    name[0] != 0 ? name.data() : "no name  (NAME on the rail)");
-            y += 40; // below the COLOUR button
+            // The NAME button (0.3.0: moved from the rail for LOOP): the pattern's name; a tap opens the keyboard.
+            const RectF nb = kNameButton;
+            dl.fill(nb, p.surface2, tk::radiusS);
+            dl.stroke(nb, p.border, 1, tk::radiusS);
+            dl.text(nb.x + 12, nb.y + nb.h / 2, Align::Left, TextStyleId::Label, p.text1, "NAME");
+            dl.text(nb.x + 76, nb.y + nb.h / 2, Align::Left, TextStyleId::Body, name[0] != 0 ? p.text1 : p.text3,
+                    name[0] != 0 ? name.data() : "none");
+            y += 40; // below the buttons
         }
         std::snprintf(text, sizeof text, "%d rows  \xC2\xB7  LPB %d  \xC2\xB7  %d positions", v.rows[static_cast<std::size_t>(cur)], v.lpb, v.count);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         y += 28;
         modeLine(v, text, sizeof text);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, v.live >= 0 ? p.warn : p.play, text);
+        y += 24;
+        loopLine(v, text, sizeof text);
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, v.loopStart >= 0 ? p.mod : p.text3, text);
         y += 24;
         if (v.implicit)
         {
@@ -197,7 +222,8 @@ public:
             "CLONE: a copy of this pattern, as a new pattern",
             "REPEAT: this pattern again (the same pattern)",
             "DELETE: remove the position (the pattern stays)",
-            "NAME / COLOUR: the pattern's name and colour",
+            "LOOP: repeat this position (SHIFT + LOOP: up to here)",
+            "SHIFT + SELECT push: jump here (stopped: start here)",
             "MODE: ARRANGEMENT \xE2\x86\x94 LIVE (loops this pattern)",
             "Knobs: PATTERN changes it, ROWS its length,",
             "MOVE shifts the position up / down",
@@ -222,7 +248,10 @@ public:
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
-            edit();
+            if (host_->state().shift)
+                jump(cursor());
+            else
+                edit();
             return true;
         }
         if (touch::isTouch(e) && e.value == touch::kDown)
@@ -233,12 +262,22 @@ public:
                 openColourPicker();
                 return true;
             }
+            if (contains(kNameButton, x, y))
+            {
+                askName();
+                return true;
+            }
             if (! contains(kList, x, y) || y < kList.y + kHeadH)
                 return false;
             const int i = firstShown() + static_cast<int>((y - kList.y - kHeadH) / kRowH);
             if (i < view().count)
             {
-                if (i == cursor()) // a tap on the cursor's row: edit it
+                if (host_->state().shift) // SHIFT + a tap: JUMP there
+                {
+                    cursor_ = i;
+                    jump(i);
+                }
+                else if (i == cursor()) // a tap on the cursor's row: edit it
                     edit();
                 else
                     cursor_ = i;
@@ -263,18 +302,33 @@ public:
             else
                 op(kOpDelete, std::min(cur, view().count - 2), "POSITION DELETED");
             return true;
-        case kRailName: askName(); return true;
+        case kRailLoop: loop(cur); return true;
         case kRailMode: toggleMode(); return true;
         default: return false;
         }
     }
     bool railTapKeepsBodyFocus() const override { return true; } // SELECT stays on the positions after a tap
+    bool ownsShiftPush() const override { return true; }         // SHIFT + SELECT push = JUMP (0.3.0)
     void railState(int index, const RailItemSpec&, RailItemState& s) const override
     {
         if (index == kRailDelete)
             s.disabled = view().count <= 1;
         if (index == kRailMode)
             s.value = view().live >= 0 ? "LIVE" : "ARRANGEMENT";
+        if (index == kRailLoop)
+        {
+            const auto& v = view();
+            if (v.loopStart < 0)
+                s.value = "OFF";
+            else
+            {
+                if (v.loopStart == v.loopEnd)
+                    std::snprintf(loopText_.data(), loopText_.size(), "%02d", v.loopStart);
+                else
+                    std::snprintf(loopText_.data(), loopText_.size(), "%02d\xE2\x80\x93%02d", v.loopStart, v.loopEnd);
+                s.value = loopText_.data();
+            }
+        }
     }
 
     // --- knobs ---
@@ -394,6 +448,49 @@ private:
         else
             std::snprintf(text, size, "MODE  ARRANGEMENT%s", next);
     }
+    // The LOOP line: the positions that repeat, or how to set them.
+    static void loopLine(const ArrangerView& v, char* text, std::size_t size)
+    {
+        if (v.loopStart < 0)
+            std::snprintf(text, size, "LOOP  OFF");
+        else if (v.loopStart == v.loopEnd)
+            std::snprintf(text, size, "LOOP  %02d  (this position repeats)", v.loopStart);
+        else
+            std::snprintf(text, size, "LOOP  %02d\xE2\x80\x93%02d  (these positions repeat)", v.loopStart, v.loopEnd);
+    }
+    // LOOP (0.3.0): the cursor's position loops; SHIFT: the loop reaches to it; inside the loop: off (arr.loop).
+    void loop(int pos)
+    {
+        const auto& v = view();
+        const bool extend = host_->state().shift && v.loopStart >= 0;
+        const bool off = ! extend && v.loopStart >= 0 && pos >= v.loopStart && pos <= v.loopEnd;
+        if (! host_->command({"arr.loop", pos, extend ? 1 : 0, 0}))
+            return;
+        char text[48];
+        const int from = extend ? std::min(v.loopStart, pos) : pos;
+        const int to = extend ? (pos < v.loopStart ? v.loopEnd : pos) : pos;
+        if (off)
+            std::snprintf(text, sizeof text, "LOOP OFF");
+        else if (from == to)
+            std::snprintf(text, sizeof text, "LOOP %02d", from);
+        else
+            std::snprintf(text, sizeof text, "LOOP %02d\xE2\x80\x93%02d", from, to);
+        host_->showToast(text);
+    }
+    // JUMP (0.3.0, SHIFT + SELECT push / SHIFT + tap): playing, `pos` plays from the next row; stopped, PLAY starts there.
+    void jump(int pos)
+    {
+        if (view().live >= 0)
+        {
+            host_->showToast("JUMP plays in ARRANGEMENT mode");
+            return;
+        }
+        if (! host_->command({"arr.jump", pos, 0, 0}))
+            return;
+        char text[40];
+        std::snprintf(text, sizeof text, host_->state().playing ? "JUMP  %02d" : "START  %02d", pos);
+        host_->showToast(text);
+    }
     // MODE: ARRANGEMENT → LIVE looping the cursor's pattern; LIVE → ARRANGEMENT. Where the playing pattern ends.
     void toggleMode()
     {
@@ -441,6 +538,7 @@ private:
     ScreenHost* host_;
     int cursor_ = 0;
     mutable std::array<std::array<char, 16>, kKnobs> text_ {};
+    mutable std::array<char, 16> loopText_ {}; // the LOOP rail item's value
 };
 
 std::unique_ptr<Widget> makeArrangerBody(const ScreenSpec&, const BodyArgs& a)
@@ -452,7 +550,7 @@ constexpr RailItemSpec kArrangerRail[] = {{RailItemSpec::Kind::Button, "NEW"},
                                           {RailItemSpec::Kind::Button, "CLONE"},
                                           {RailItemSpec::Kind::Button, "REPEAT"},
                                           {RailItemSpec::Kind::Button, "DELETE"},
-                                          {RailItemSpec::Kind::Button, "NAME"},
+                                          {RailItemSpec::Kind::Option, "LOOP"},
                                           {RailItemSpec::Kind::Option, "MODE"}};
 } // namespace
 

@@ -641,3 +641,20 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   no evdev. Unknown: the unit's kernel (3.0.101) USB HID / evdev support — check the probe report's config.gz on the
   stick (CONFIG_USB_HID, CONFIG_HID_GENERIC, CONFIG_INPUT_EVDEV) or over SSH (/proc/bus/input/devices with a
   keyboard in).
+- 0.3.0 ARRANGER LOOP + JUMP (branch feat/arranger-loop; Developer's decisions, DESIGN-v2 §2c "loop a range"):
+  model TrackerSong.loopStart / loopEnd (order positions, inclusive, −1 = none; tags 7 / 8). Engine: SongBuilder →
+  SongImage::loopStart / loopEnd (rows, [start, end)); TrackerPlayer keeps an anchor (startRow_ at startPpq_) and walks
+  runs of rows (Path: from the anchor, [song wrap], then the loop range or the whole song repeating) — rowAt / collect /
+  the P3c queue boundary (end of a run) all use it; a new image while playing re-anchors at the playing row (loop /
+  LPB changes go on from there); locate(row): playing = jump at the next row tick, stopped = cue for the next start
+  (once). ControlId::SongLocate (appended), Sequencer::songLocate / songCued, UiFeed.trackerCue. Playing from outside
+  the loop: plays on (wrapping at the song's end) until it enters it. App: arr.loop (a = pos, b = 1 SHIFT extend;
+  domain::trk::loopAt: LOOP = that position, LOOP inside = off, SHIFT = from the loop's start to pos / from pos to its
+  end; editOrder keeps the loop on its positions), arr.jump (a = pos; refused in LIVE), domain::trk::orderRow /
+  hasLoop; songToPlay drops the loop for LIVE / implicit loops. UI: ARRANGER rail NEW · CLONE · REPEAT · DELETE · LOOP
+  (value OFF / 02–05) · MODE; NAME moved to an info-panel button beside COLOUR; list bracket (mod colour) + START
+  marker (stopped cue); LOOP info line; SHIFT + SELECT push / SHIFT + tap a row = JUMP (ownsShiftPush); context bar:
+  UiState::positionTag "LOOP 02–05" replaces the POS · PAT · ROW caption. Manual arranger.md (Loop, Jump) +
+  reference.md. Tests: engine [trkplay] (loop, cue, jump, re-anchor, queue with a loop) 436 all pass, domain 109,
+  app 159 (arr.loop / arr.jump e2e), snapshot 143 (1 expected), codec round-trip; lints ok. Not on the unit / not
+  heard. Manual screenshots not re-rendered (img/arranger.png shows the old rail with NAME).

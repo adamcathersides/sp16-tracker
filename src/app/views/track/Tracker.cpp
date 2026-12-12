@@ -147,6 +147,7 @@ struct TrackerPart
             if (static_cast<int>(song.patterns.size()) <= loop)
                 song.patterns.resize(static_cast<std::size_t>(loop + 1));
             song.order = {loop};
+            song.loopStart = song.loopEnd = -1; // the ARRANGER LOOP is the arrangement's
         }
         return song;
     }
@@ -467,10 +468,16 @@ struct TrackerPart
         a.live = livePattern();
         a.queued = -2;
         a.songPattern = edited;
+        const bool loop = ! a.implicit && domain::trk::hasLoop(song);
+        a.loopStart = loop ? song.loopStart : -1;
+        a.loopEnd = loop ? song.loopEnd : -1;
+        a.cuePos = -1;
         if (sh.ctx.engine != nullptr)
         {
             const auto feed = sh.ctx.engine->feed();
             a.queued = feed.trackerQueued;
+            if (! feed.playing && feed.trackerCue > 0) // ARRANGER JUMP while stopped: where PLAY starts
+                a.cuePos = domain::trk::placeOf(song, feed.trackerCue, -1, edited).pos;
             if (feed.playing && feed.trackerRow >= 0 && feed.trackerLive < 0)
                 a.songPattern = domain::trk::placeOf(song, feed.trackerRow, -1, edited).pattern;
             if (feed.playing && feed.trackerRow >= 0)
@@ -509,6 +516,20 @@ void registerTracker(UiRouter& r, Shared& sh)
         return domain::trk::setPatternRows(part->sh.bus(), std::clamp(c.a, 0, model::trk::kMaxPatterns - 1), c.b);
     });
     r.addCommand("arr.lpb", [part](const gui::UiCommand& c) { return domain::trk::setLpb(part->sh.bus(), c.a); });
+    // arr.loop (0.3.0): a = the position, b = 1: SHIFT (extend the loop to it). domain::trk::loopAt.
+    r.addCommand("arr.loop", [part](const gui::UiCommand& c) {
+        return domain::trk::loopAt(part->sh.bus(), c.a, c.b == 1, part->editedPattern());
+    });
+    // arr.jump (0.3.0): a = the position. Playing (ARRANGEMENT): its row 0 plays from the next row tick; stopped: PLAY
+    // starts there. Refused in LIVE mode (a pattern loops) and without an engine.
+    r.addCommand("arr.jump", [part](const gui::UiCommand& c) {
+        const auto& song = part->sh.project().song;
+        const int positions = song.order.empty() ? 1 : static_cast<int>(song.order.size());
+        if (part->sh.ctx.engine == nullptr || part->livePattern() >= 0 || c.a < 0 || c.a >= positions)
+            return false;
+        return part->sh.ctx.engine->bridge().control(engine::bridge::ControlId::SongLocate,
+                                                     static_cast<float>(domain::trk::orderRow(song, c.a)));
+    });
     // arr.colour: a = the pattern, b = its COLOUR (−1 = none, else 0xRRGGBB), c = 1: picked in the colour picker (it
     // goes first in the recent colours; knob turns do not). NAME: the view's setName (text).
     r.addCommand("arr.colour", [part](const gui::UiCommand& c) {
