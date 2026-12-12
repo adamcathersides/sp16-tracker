@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-12, after 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-12, 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,7 +76,12 @@ Last updated: 2026-12-12, after 0.1.8 (pattern colour picker + recent colours, p
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-RELEASED 0.1.8 (2026-12-12; STATUS last entry): pattern COLOUR picker (ARRANGER's COLOUR button → PATTERN COLOUR:
+0.2.0 (branch feat/next-release, PR to main; merging releases v0.2.0): the five features of Developer's 2026-12-12 list
+(STATUS last entry). After it: put the SP-16 build on the stick (Developer asked; eject it after). Ask Developer how
+they feel on the unit: VOL fades, Wxx, ENTRY VEL, the knob page tab, web input (CPU on the unit, latency, the panel).
+Open points to ask: ENTRY VEL for LIVE's pads too? While a Wxx holds, the mixer's SEND knob does nothing (pattern wins)
+— OK? One FX column shown (fx1) — a second? More commands (FX knobs 1k / 2k, XY) next?
+RELEASED 0.1.8 (2026-12-12, after a release-build fix PR #9): pattern COLOUR picker (ARRANGER's COLOUR button → PATTERN COLOUR:
 any colour + RECENT row), colours on LIVE's STEP lamps (idle patterns only), ARRANGER list shows "03" not "PAT 03",
 fix: TRACKER's SHIFT + VIEW toast named the next pattern. Old 0.1.4–0.1.7 pattern colours load as none (tag 4 retired).
 0.1.7 released before it (web display rows + docs).
