@@ -747,7 +747,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   cc4854cf): ARRANGER LOOP + JUMP, the START point persistent (Developer: "start point should stay until I change
   it"; TrackerPlayer::start keeps cue_). 0.4.0 went out on the branch's green CI without a local full ctest
   (Developer's call). On the unit: the 0.4.0 SP-16 build (218f1434). Handoff: CLAUDE.md "Next step".
-- 0.5.0 TRACK WAVEFORMS (branch feat/track-scopes; Developer 2026-12-12: "classic trackers had a waveform per track …
+- d285a506 0.5.0 TRACK WAVEFORMS (branch feat/track-scopes; Developer 2026-12-12: "classic trackers had a waveform per track …
   at the top of each track … toggled"; chose: track output post-fader, OFF / SMALL / LARGE, knob page 2 + key +
   UTILITY; then "smoother", "slightly thinner", "make it a setting", "call it waveform", "optionally a VU meter too,
   like the ones in the mixer"). Engine: engine::TrackScopes (Engine.h; 16 × 256 int8 points, (L + R) / 2 of each
