@@ -54,7 +54,8 @@ page when you leave the screen.
 | Control | Action |
 |---|---|
 | **SELECT** turn | Move the cursor one row |
-| **SHIFT + SELECT** turn | Move the cursor to another track |
+| **SELECT** / knob 1 direction | **UTILITY › PADS & STRIP › ROW DIRECTION**: **CW = DOWN** (default: clockwise moves down the rows) or **CW = UP**. Also PHRASE's lines and ARRANGER's positions, and the ↑ ↓ keys on the web display and the desktop |
+| **SHIFT + SELECT** turn | Move the cursor field by field across the tracks: NOTE → VEL → VOL → FX, then the next track's NOTE (left: back). Knob 2 jumps whole tracks |
 | **SELECT** push | On an empty cell: write **OFF**. On a cell holding anything: **clear** it. On the VOL / FX field: clear just that field |
 | **SHIFT + SELECT** push | Move the cursor to the next field: NOTE → VEL → VOL → FX (a tap on a field picks it too) |
 | **REC** | **EDIT** on / off (red border, `EDIT ON`, the REC lamp lit) |

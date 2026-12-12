@@ -13,6 +13,7 @@
 // Knobs: LINE · PHRASE · NOTE | LINES (SHIFT: LOOP on/off) · LPB · BASE.
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
+#include "gui/screens/tracker/RowDirection.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
@@ -173,7 +174,7 @@ public:
         const auto& v = view();
         if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
-            moveRow(e.value);
+            moveRow(e.value * rowDirection(host_));
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
@@ -275,7 +276,7 @@ public:
         const auto& v = view();
         if (column == kKnobLine)
         {
-            moveRow(detents);
+            moveRow(detents * rowDirection(host_));
             return true;
         }
         if (v.instrument < 0 || v.phrase < 0)

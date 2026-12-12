@@ -24,7 +24,7 @@ inline constexpr Category kCategories[] = {
     {"utility.playback", "PLAYBACK", "Quantize, song, metronome", glyph::Kind::Play},
     {"utility.sync", "SYNC", "Clock source, Pro DJ Link", glyph::Kind::Sync},
     {"utility.midi", "MIDI", "In, out, ports, controllers", glyph::Kind::Midi},
-    {"utility.pads", "PADS & STRIP", "Velocity, touch strip", glyph::Kind::Pads},
+    {"utility.pads", "PADS & STRIP", "Velocity, touch strip, knobs", glyph::Kind::Pads},
     {"utility.audio", "AUDIO", "Interface, output channels", glyph::Kind::Speaker},
     {"utility.display", "DISPLAY", "Brightness, theme, scale", glyph::Kind::Display},
     {"utility.system", "SYSTEM", "Standby, autosave, library", glyph::Kind::Utility},

@@ -110,7 +110,7 @@ the port: a line `web_port=8080` (`web_fps=20` overrides FRAME RATE).
     **COPY**, **PASTE**, **CLEAR**.
   - The buttons light like the unit's lamps (pads, STEP, BAR, transport, pad modes).
 - **The keyboard**: the [desktop app's key map](desktop.md#keys) (pads on 1–4 / Q–R / A–F / Z–V, STEP keys on 5–= /
-  T–], Space = PLAY, G = REC, Enter = SELECT push, ← → pick a knob, ↑ ↓ turn it, Alt + ↑ ↓ = SHIFT + turn,
+  T–], Space = PLAY, G = REC, Enter = SELECT push, ← → pick a knob, ↑ ↓ turn it (ROW DIRECTION below), Alt + ↑ ↓ = SHIFT + turn,
   Ctrl + Z = undo, Ctrl + Shift + Z = redo, Ctrl + C / V = copy / paste, F1–F4 = BAR 1–4). Click the page first so
   it has the keyboard.
 

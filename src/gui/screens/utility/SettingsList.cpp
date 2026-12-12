@@ -199,7 +199,10 @@ constexpr RowSpec kStripRows[] = {
     {kValue, "PITCH RANGE", "settings.pitchRange"},
     {kValue, "STRIP ACTS ON", "ribbon.applyTo"},
 };
-constexpr SectionSpec kPads[] = {{"PADS", kPadRows}, {"TOUCH STRIP", kStripRows}};
+constexpr RowSpec kKnobRows[] = {
+    {kValue, "ROW DIRECTION", "tracker.rowDirection"}, // fork 0.2.1: CW = DOWN / CW = UP (TRACKER, PHRASE, ARRANGER)
+};
+constexpr SectionSpec kPads[] = {{"PADS", kPadRows}, {"TOUCH STRIP", kStripRows}, {"KNOBS", kKnobRows}};
 
 constexpr RowSpec kDisplayRows[] = {
     {kValue, "LCD BRIGHTNESS", "system.lcdBrightness", {}, "needs:backlight"},

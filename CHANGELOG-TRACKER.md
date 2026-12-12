@@ -5,6 +5,18 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.1]
+
+### Added
+- **ROW DIRECTION** (UTILITY › PADS & STRIP › KNOBS): **CW = DOWN** (as before) or **CW = UP** — which way the ROW
+  knob and SELECT move through TRACKER's rows, PHRASE's lines and ARRANGER's positions. With CW = UP the ↑ key on the
+  web display and the desktop moves up the page.
+
+### Changed
+- TRACKER: **SHIFT + SELECT turn** moves the cursor field by field across the tracks — NOTE → VEL → VOL → FX, then
+  the next track's NOTE (left: back) — so VOL and the FX column are one turn away. Knob 2 still jumps whole tracks;
+  SHIFT + SELECT push still steps the fields of the track.
+
 ## [0.2.0]
 
 ### Added

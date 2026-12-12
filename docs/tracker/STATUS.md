@@ -628,3 +628,16 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   Tests: engine (VOL / Wxx hold), app (trk.level / trk.fx, web input, VOL e2e: a playing note at half level after
   VOL 40), snapshot (knob page, ENTRY VEL, fields; 7 + 8 popup goldens and AMP ENVELOPE re-recorded), services codec,
   domain, model; lints ok. Not heard / not on the unit yet; web input's CPU on the unit unmeasured.
+- 0.2.0 RELEASED (PR #10, 2026-12-12; full ctest 1926 with LeakSanitizer, linux-release + SP-16 builds checked first).
+  SP-16 build on Developer's stick (0.2.0 in its backup/).
+- 0.2.1 (branch feat/cursor-fields; Developer 2026-12-12): 00740d18 SHIFT + SELECT turn moves the cursor field by field
+  across the tracks (TrackerBody::moveField: NOTE VEL VOL FX, then the next track; knob 2 still jumps tracks);
+  884fdb39 ROW DIRECTION (setting tracker.rowDirection, UTILITY › PADS & STRIP › KNOBS: CW = DOWN / CW = UP;
+  gui/screens/tracker/RowDirection.h) for TRACKER's ROW knob + SELECT, PHRASE's LINE knob + SELECT, ARRANGER's
+  POSITION knob + SELECT — the web display's / desktop's ↑ ↓ turn the selected knob, so CW = UP makes ↑ go up.
+  Tests: snapshot (fields across tracks, CW = UP), utility row list; linux-release + SP-16 builds ok.
+- Asked by Developer (2026-12-12): a USB computer keyboard plugged into the unit. deck has an evdev keyboard reader +
+  the desktop key map for pi5 (deck/platforms/pi5/io/Evdev.cpp); the sp16 platform reads its panel / touch over SPI,
+  no evdev. Unknown: the unit's kernel (3.0.101) USB HID / evdev support — check the probe report's config.gz on the
+  stick (CONFIG_USB_HID, CONFIG_HID_GENERIC, CONFIG_INPUT_EVDEV) or over SSH (/proc/bus/input/devices with a
+  keyboard in).
