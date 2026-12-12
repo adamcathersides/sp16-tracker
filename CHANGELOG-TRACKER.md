@@ -7,6 +7,11 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 
 ## [0.2.1]
 
+### Added
+- **ROW DIRECTION** (UTILITY › PADS & STRIP › KNOBS): **CW = DOWN** (as before) or **CW = UP** — which way the ROW
+  knob and SELECT move through TRACKER's rows, PHRASE's lines and ARRANGER's positions. With CW = UP the ↑ key on the
+  web display and the desktop moves up the page.
+
 ### Changed
 - TRACKER: **SHIFT + SELECT turn** moves the cursor field by field across the tracks — NOTE → VEL → VOL → FX, then
   the next track's NOTE (left: back) — so VOL and the FX column are one turn away. Knob 2 still jumps whole tracks;

@@ -17,6 +17,7 @@
 // shows them.
 // Data: view "arranger" (ArrangerView.h); commands arr.* and trk.pattern (app/views/track/Tracker.cpp).
 #include "gui/screens/tracker/ArrangerView.h"
+#include "gui/screens/tracker/RowDirection.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
@@ -216,7 +217,7 @@ public:
             return false;
         if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
-            cursor_ = std::clamp(cursor() + e.value, 0, std::max(0, view().count - 1));
+            cursor_ = std::clamp(cursor() + e.value * rowDirection(host_), 0, std::max(0, view().count - 1));
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
@@ -324,7 +325,7 @@ public:
         const int cur = cursor();
         switch (column)
         {
-        case kKnobPos: cursor_ = std::clamp(cur + detents, 0, std::max(0, v.count - 1)); return true;
+        case kKnobPos: cursor_ = std::clamp(cur + detents * rowDirection(host_), 0, std::max(0, v.count - 1)); return true;
         case kKnobPattern: host_->command({"arr.pattern", cur, std::clamp(patternAt(cur) + detents, 0, kMaxPattern), 0}); return true;
         case kKnobRows: // a beat (LPB rows) per detent; SHIFT: one row
         {

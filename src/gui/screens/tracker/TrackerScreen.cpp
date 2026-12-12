@@ -39,6 +39,7 @@
 // ROWS · LPB · COLOUR of the edited pattern (as ARRANGER's knobs; arr.rows / arr.lpb / arr.colour, trk.pattern).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
 #include "gui/screens/tracker/TrackerView.h"
+#include "gui/screens/tracker/RowDirection.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
@@ -486,7 +487,7 @@ public:
             if (shift) // 0.2.1 (Developer 2026-12-12): across every field, NOTE → VEL → VOL → FX → the next track's NOTE
                 moveField(e.value);
             else
-                moveRow(e.value);
+                moveRow(e.value * rowDirection(host_));
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
@@ -840,8 +841,8 @@ public:
             density_ = static_cast<Density>(std::clamp(static_cast<int>(density_) + detents, 0, kDensities - 1));
             store(kSetView, static_cast<int>(density_));
             return true;
-        case kKnobRow: // SHIFT: a beat
-            moveRow(detents * (fine ? 4 : 1));
+        case kKnobRow: // SHIFT: a beat; ROW DIRECTION picks which way is down
+            moveRow(detents * (fine ? 4 : 1) * rowDirection(host_));
             return true;
         default:
             return false;

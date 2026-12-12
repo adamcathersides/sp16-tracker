@@ -1365,3 +1365,26 @@ TEST_CASE("snapshot.tracker: SHIFT + SELECT push moves the field NOTE → VEL �
     t = push(true);       // back to NOTE
     CHECK(has(t, "NOTE"));
 }
+
+TEST_CASE("snapshot.tracker: ROW DIRECTION CW = UP — the ROW knob and SELECT move up the rows on a clockwise turn "
+          "(0.2.1, Developer 2026-12-12: up should go up the page)",
+          "[snapshot][tracker]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker"] = &demoView();
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    auto turn = [&](hal::Control c, int v) {
+        fx.shell->dispatch({hal::ControlEvent::Kind::Turn, c, static_cast<std::int16_t>(v)}, fx.now);
+        return texts(fx.settle());
+    };
+    turn(sp16::Control::Knob1, 5); // CW = DOWN (default): row 05
+    REQUIRE(fx.values.spec("tracker.rowDirection") != nullptr);
+    fx.values.set("tracker.rowDirection", 0, 1.0f); // CW = UP
+    turn(sp16::Control::Knob1, 2);                  // up two rows: 03
+    turn(sp16::Control::Selector, 1);               // and one more: 02
+    // Where a pad writes tells the row: EDIT on, pad 1 → trk.note on row 02 (b = row | INS bits).
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::Rec, 0}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::pad(1), 100}, fx.now);
+    CHECK(sentStartsWith(fx, "trk.note 0 " + std::to_string(2 | (0 + 2) << 8) + " "));
+}

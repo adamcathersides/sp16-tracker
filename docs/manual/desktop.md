@@ -75,6 +75,8 @@ Pads play at a fixed velocity; hold **K** (ACCENT) for full velocity.
 ### Knobs
 
 The six knobs are reached one at a time: **←** / **→** (or **Ctrl + 1–6**) pick the knob, **↑** / **↓** turn it.
+On the TRACKER's ROW knob ↑ moves down the rows by default; set **UTILITY › PADS & STRIP › ROW DIRECTION** to
+**CW = UP** to make ↑ move up the page (it also flips the unit's ROW knob and SELECT).
 **Alt + ↑ / ↓** turns it as SHIFT + knob does on the panel (fine steps, or the knob's SHIFT function — on the TRACKER
 e.g. a beat on ROW, the instrument on TRK·INS). Knob 1 is picked at start, so ↑ ↓ move through the TRACKER's rows.
 
