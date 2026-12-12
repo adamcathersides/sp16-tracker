@@ -278,7 +278,8 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     c.row = 255;
     c.note = model::trk::kNoteOff;
     c.instrument = 127;
-    c.volume = 64;
+    c.velocity = 64;
+    c.level = 32; // VOL (0.2.0, tag 10)
     c.fx1 = {'A', 0x0F};
     c.delay = -7;
     p->song.patterns[1].cells.push_back(c);

@@ -390,3 +390,55 @@ TEST_CASE("app: ARRANGER — arr.* edit the order list; POS · PAT · ROW and FO
     app::syncSongPlace(st, rig.bus.project(), &feed, settings);
     CHECK(settings.get("tracker.pattern", 0) == 2.0f);
 }
+
+// 0.2.0 (Developer 2026-12-12): VOL — the level of what the track plays, held from its row on (with or without a note),
+// not the mixer fader; back to full when the song stops.
+TEST_CASE("app: a song's VOL changes the level of the playing note and holds; STOP lets go", "[trk]")
+{
+    const auto lib = fs::path(APP_ARTIFACT_DIR) / "app" / "samples-e2e-vol";
+    fs::remove_all(lib);
+    fs::create_directories(lib / "Samples");
+    writeTone(lib / "Samples" / "tone.wav", 44100 * 4); // long enough to ring through the rows
+
+    Rig rig(lib);
+    auto project = std::make_unique<model::Project>(rig.bus.project());
+    model::SampleRef ref {"sha256:tone", "$Lib/Samples/tone.wav", "tone", {}};
+    project->samples.push_back(ref);
+    project->instruments.resize(1);
+    project->instruments[0].playback.sample = ref.id;
+    model::TrkCell note;
+    note.track = 2;
+    note.row = 0;
+    note.note = 60;
+    note.instrument = 0;
+    model::TrkCell half; // row 4 (0.5 s at 120 BPM, LPB 4): VOL 40 = half, no note
+    half.track = 2;
+    half.row = 4;
+    half.level = 0x40;
+    project->song.patterns.resize(1);
+    project->song.patterns[0].rows = 64;
+    project->song.patterns[0].cells = {note, half};
+    project->song.order = {0};
+    rig.engine.sync().installProject(*project);
+    rig.samples.syncInstruments(*project);
+    for (int i = 0; i < 2000 && (rig.samples.instruments().current(core::SceneIndex(0), core::TrackIndex(0)) == nullptr ||
+                                  rig.samples.instruments().loading(core::SceneIndex(0), core::TrackIndex(0)));
+         ++i)
+    {
+        rig.samples.workers().drain();
+        rig.run(1);
+    }
+    REQUIRE(rig.samples.instruments().current(core::SceneIndex(0), core::TrackIndex(0)) != nullptr);
+    REQUIRE(rig.engine.bridge().install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(project->song)));
+    rig.run(8);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    rig.run(20);                      // the attack
+    const float full = rig.run(40);   // rows 0–3 (≈ 0.23 s): full level
+    rig.run(30);                      // past row 4 (86 periods = 0.5 s)
+    const float after = rig.run(40);  // VOL 40 holds
+    REQUIRE(full > 0.01f);
+    CHECK(after == Catch::Approx(full * 0.5f).epsilon(0.1));
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Stop, 1));
+    rig.run(16);
+    CHECK(rig.run(8) < 1e-6f);
+}

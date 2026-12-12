@@ -377,5 +377,11 @@ APP_PARAM(TrackerInstrument, APP_ON(Track, Track, trackerInstrument, trackerInst
     .key = "tracker.instrument", .label = "INSTRUMENT", .shortLabel = "INSTR", .group = "TRACKER",
     .type = ParamType::Integer, .minValue = -1, .maxValue = 127, .defaultValue = -1, .specialValue = -1, .specialLabel = "--",
     .flags = kLockable, .scope = ParamScope::Track, .lockSlot = model::LockSlot::Instrument)
+// fork (Developer 2026-12-12): an instrument's ENTRY VEL (AMP ENVELOPE knob 6): the velocity of the notes entered with it,
+// PADS = how hard the pad was hit
+APP_PARAM(EnvEntryVelocity, APP_ON(Track, AmpEnvelope, entryVelocity, ampEnv.entryVelocity),
+    .key = "env.entryVelocity", .label = "ENTRY VEL", .shortLabel = "ENTRYVEL", .group = "AMP ENV",
+    .type = ParamType::Integer, .minValue = 0, .maxValue = 127, .defaultValue = 0, .specialValue = 0, .specialLabel = "PADS",
+    .scope = ParamScope::Track)
 
 // clang-format on

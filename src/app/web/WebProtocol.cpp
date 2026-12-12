@@ -1,5 +1,7 @@
 #include "app/web/WebProtocol.h"
 
+#include "deck/boards/sp16/Controls.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -255,6 +257,93 @@ void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, s
         const auto n = static_cast<std::uint16_t>(std::min<std::size_t>(text.size(), 0xFFFF));
         put16(out, n);
         out.insert(out.end(), text.begin(), text.begin() + n);
+    }
+}
+namespace
+{
+bool number(std::string_view& rest, int& out)
+{
+    while (! rest.empty() && rest.front() == ' ')
+        rest.remove_prefix(1);
+    if (rest.empty())
+        return false;
+    bool neg = false;
+    if (rest.front() == '-' || rest.front() == '+')
+    {
+        neg = rest.front() == '-';
+        rest.remove_prefix(1);
+    }
+    long v = 0;
+    std::size_t i = 0;
+    for (; i < rest.size() && rest[i] >= '0' && rest[i] <= '9' && i < 7; ++i)
+        v = v * 10 + (rest[i] - '0');
+    if (i == 0)
+        return false;
+    rest.remove_prefix(i);
+    out = static_cast<int>(neg ? -v : v);
+    return true;
+}
+std::string_view word(std::string_view& rest)
+{
+    while (! rest.empty() && rest.front() == ' ')
+        rest.remove_prefix(1);
+    const auto end = rest.find(' ');
+    const auto w = rest.substr(0, end);
+    rest.remove_prefix(end == std::string_view::npos ? rest.size() : end);
+    return w;
+}
+} // namespace
+
+bool parseInput(std::string_view line, WebInput& out)
+{
+    while (! line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' '))
+        line.remove_suffix(1);
+    if (line.size() < 3 || line[1] != ' ')
+        return false;
+    const char op = line[0];
+    std::string_view rest = line.substr(2);
+    out = {};
+    if (op == 'd' || op == 'm' || op == 'u')
+    {
+        int x = 0, y = 0;
+        if (! number(rest, x) || ! number(rest, y))
+            return false;
+        out.kind = WebInput::Kind::Touch;
+        out.touch = op;
+        out.x = std::clamp(x, 0, 4095);
+        out.y = std::clamp(y, 0, 4095);
+        return true;
+    }
+    const auto name = word(rest);
+    const auto c = deck::sp16::controlFromName(name);
+    if (! c || name.empty())
+        return false;
+    int value = 0;
+    using K = hal::ControlEvent::Kind;
+    out.kind = WebInput::Kind::Control;
+    out.control.control = *c;
+    out.control.source = hal::kSourceVirtual;
+    switch (op)
+    {
+    case 'p':
+        out.control.kind = K::Press;
+        if (number(rest, value))
+            out.control.value = static_cast<std::int16_t>(std::clamp(value, 0, 127));
+        return true;
+    case 'r': out.control.kind = K::Release; return true;
+    case 't':
+        if (! number(rest, value))
+            return false;
+        out.control.kind = K::Turn;
+        out.control.value = static_cast<std::int16_t>(std::clamp(value, -64, 64));
+        return value != 0;
+    case 'v':
+        if (! number(rest, value))
+            return false;
+        out.control.kind = K::Value;
+        out.control.value = static_cast<std::int16_t>(std::clamp(value, 0, 1023));
+        return true;
+    default: return false;
     }
 }
 } // namespace app::web

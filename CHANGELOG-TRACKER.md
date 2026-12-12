@@ -5,6 +5,29 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.2.0]
+
+### Added
+- **TRACKER knob page 2, PATTERN**: tap the knob strip's tab (`TRACKER  1/2`) for PATTERN · ROWS · LPB · COLOUR of
+  the pattern being edited; tap again to go back. The pattern's length and LPB no longer need the ARRANGER.
+- **ENTRY VEL** per instrument (AMP ENVELOPE knob 6): PADS = how hard the pad was hit (as before), or a fixed
+  velocity 1–127 that every note entered with that instrument gets, on TRACKER and PHRASE.
+- **VEL and VOL are separate columns**: VEL is how hard a note is played (as the old VOL column); the new **VOL**
+  (`00`–`80`) sets the level of the instrument playing on the track from that row on, with or without a note, and
+  holds until the next VOL — fades and swells without touching the mixer fader. Resets to full on PLAY / STOP.
+- **`Wxx` — send amount automation** in the FX column: the track's SEND AMOUNT from that row on (`00`–`FF` over the
+  mixer's 0–127), held until the next `Wxx`; back to the mixer's value on STOP.
+- TRACKER: **SHIFT + SELECT push** moves the cursor through the fields NOTE → VEL → VOL → FX (a tap picks one); knob 4
+  edits the field (VEL / VOL / FX value), knob 3 the FX command; **SELECT push** on VOL / FX clears that field.
+
+- **Web display: full editing from the browser** — touch / click the screen, the computer keyboard (the desktop
+  app's key map), and a panel under the screen: pads (velocity by where you hit), STEP 1–16, BAR 1–4, knobs 1–6 and
+  SELECT (drag, wheel or ‹ ›), SHIFT, HOME, BACK, transport, pad modes, and MIXER / BROWSE / UTILITY / PROJECT /
+  UNDO / REDO / COPY / PASTE / CLEAR. The panel's buttons light like the unit's lamps. PANEL hides it.
+
+### Changed
+- Projects from 0.1.x keep their notes' volumes as VEL.
+
 ## [0.1.8]
 
 ### Added

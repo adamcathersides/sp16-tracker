@@ -23,6 +23,9 @@ struct TrackerCellView
     std::uint8_t fxSlot = 0xFF; // the first of those locks (model LockSlot index), 0xFF = none
     float fxValue = 0;          // … and its value (the parameter's unit)
     std::int16_t slice = -1;    // Sxx (song cell fx1): the note plays from slice xx (0-based), −1 = none
+    std::int16_t level = -1;    // VOL 0–128 (the track's instrument level from this row on), −1 = none
+    char fxCommand = 0;         // the FX column (song cell fx1): 'S' slice, 'W' send amount, 0 = none
+    std::uint8_t fxParam = 0;   // … its value 00–FF
 };
 
 struct TrackerTrackView
@@ -62,6 +65,7 @@ struct TrackerView
         int slices = 0; // M2.3: 0 = off
         int area = 0;   // P3 JAM: SET SLICE's AREA (SLICE pads play 16 · area + pad)
         int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
+        int entryVelocity = 0; // ENTRY VEL (AMP ENVELOPE knob 6): 0 = the pad's velocity, else every entered note's
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
     // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).
@@ -85,6 +89,7 @@ struct TrackerView
         return c;
     }();
     int songPattern = 0;   // the song pattern shown
+    int lpb = 4;           // the song's lines per beat (TRACKER's PATTERN knob page)
     int songPatternColour = -1;                // its COLOUR (ARRANGER; −1 = none, else 0xRRGGBB)
     std::array<char, 68> songPatternName {};   // its NAME (ARRANGER; empty = none)
 };

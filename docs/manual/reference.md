@@ -28,11 +28,11 @@ nav_order: 13
 | Knob 1 ROW | Row | Beat |
 | Knob 2 TRK·INS | Track | Instrument |
 | Knob 3 NOTE | Note, below lowest: OFF, CUT | Insert (→) / delete (←) cell |
-| Knob 4 VEL | Volume | `Sxx` slice |
+| Knob 4 VEL / VOL / FX VALUE | Velocity / VOL / the command's value (by field) | `Sxx` slice (VEL field) |
 | Knob 5 OCT·STEP | Octave | Edit step |
 | Knob 6 VIEW·PAT | View density | Pattern |
 | SELECT turn | Row | Track |
-| SELECT push | OFF (empty cell) / clear | NOTE ↔ VOL focus |
+| SELECT push | OFF (empty cell) / clear (the VOL / FX field: that field) | Next field: NOTE → VEL → VOL → FX |
 | REC | EDIT | FOLLOW |
 | Pads | Play; in EDIT write | |
 | MUTE | Mute cursor's track; held + pad n: track n | |

@@ -19,8 +19,11 @@
 #include "gui/core/Touch.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/screens/Screens.h"
+#include "deck/os/Time.h"
+#include "surface/LampRules.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -300,7 +303,30 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     if (context_.settings != nullptr)
         syncSongPlace(state, bus_.project(), live ? &feed : nullptr, *context_.settings);
     syncPadInstruments(state.pool >= 0, state.pool);
-    const bool input = surface_->frame(nowMs, live ? &feed : nullptr);
+    // WEB DISPLAY's input (0.2.0): touches go to the screen, keys / pads / knobs as the panel's would.
+    bool webInput = false;
+    if (web_ != nullptr)
+        for (const auto& in : web_->takeInput())
+        {
+            webInput = true;
+            if (in.kind == web::WebInput::Kind::Touch)
+            {
+                hal::TouchEvent t;
+                t.kind = in.touch == 'd' ? hal::TouchEvent::Kind::Down : in.touch == 'm' ? hal::TouchEvent::Kind::Move
+                                                                                     : hal::TouchEvent::Kind::Up;
+                t.x = static_cast<int>(std::lround(static_cast<float>(in.x) / gui::touch::kToCanvas));
+                t.y = static_cast<int>(std::lround(static_cast<float>(in.y) / gui::touch::kToCanvas));
+                t.timeNs = base::os::monotonicNs();
+                touch(t, nowMs);
+            }
+            else
+            {
+                auto e = in.control;
+                e.timeNs = base::os::monotonicNs();
+                control(e, nowMs);
+            }
+        }
+    const bool input = surface_->frame(nowMs, live ? &feed : nullptr) || webInput;
     router_.frame(nowMs);
     if (context_.power != nullptr)
         context_.power->frame(nowMs, live ? &feed : nullptr);
@@ -376,4 +402,35 @@ bool GuiHost::writeScreenshot(const std::string& path) const // rt-ok: message t
     }
     return std::fclose(f) == 0 && ok;
 }
+void GuiHost::setWebDisplay(web::WebServer* w)
+{
+    web_ = w;
+    if (w == nullptr)
+    {
+        surface_->setLampSink(nullptr);
+        return;
+    }
+    // The page's panel lights as the unit's (0.2.0): the lamps the page draws, resolved (blink / pulse / level), at most
+    // 15 times a second, sent only when they change.
+    surface_->setLampSink([this, last = -1e12](const surface::LampFrame& f, double nowMs) mutable {
+        if (web_ == nullptr || nowMs - last < 1000.0 / 15.0)
+            return;
+        last = nowMs;
+        std::string text = "L";
+        char item[48];
+        for (std::size_t i = 0; i < sp16::kControlCount; ++i)
+        {
+            const auto& info = sp16::kControls[i];
+            if (info.lamp == hal::LampKind::None || ! info.reference)
+                continue;
+            const auto out = surface::resolve(f.lamps[i], nowMs);
+            const auto scale = [&](std::uint32_t c) { return (c * out.level + 127) / 255; };
+            const std::uint32_t rgb = scale((out.rgb >> 16) & 0xFF) << 16 | scale((out.rgb >> 8) & 0xFF) << 8 | scale(out.rgb & 0xFF);
+            std::snprintf(item, sizeof item, " %.*s:%06x", static_cast<int>(info.name.size()), info.name.data(), rgb);
+            text += item;
+        }
+        web_->publishLamps(std::move(text));
+    });
+}
 } // namespace app
+

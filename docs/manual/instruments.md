@@ -114,6 +114,10 @@ There are three ways to use slices:
 The instrument's own envelope: **VELOCITY**, **ATTACK**, **HOLD**, **RELEASE**, **TRIGGER MODE**; rail **SETTING**
 (curves, retrigger, bypass) and **SYNC**. It plays on whichever track the note is on.
 
+Knob 6, **ENTRY VEL**, is the velocity notes get when you enter or record them with this instrument (TRACKER and
+PHRASE pads). **PADS** (the default) uses how hard the pad was hit; any value 1–127 is used for every note instead
+(127: always full velocity). You can still change a single note's VEL afterwards.
+
 ### FX1 and FX2
 
 ![An instrument's FX1](img/fx1.png)

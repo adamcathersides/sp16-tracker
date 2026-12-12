@@ -13,7 +13,7 @@ project(freesp16 VERSION 0.5.0 LANGUAGES C CXX)
 # SP-16 Tracker (this fork): its own release version, separate from freesp16's (the project() version above, which
 # stays upstream's so merges from freesp16 stay clean). It names the release series: every merge to main is released,
 # the first as this version, later ones with the patch bumped (scripts/tracker-next-version.sh, release.yml).
-set(SP16_TRACKER_VERSION 0.1.0)
+set(SP16_TRACKER_VERSION 0.2.0)
 set(SP16_TRACKER_APP_ID io.github.adamcathersides.sp16tracker)
 
 set(CMAKE_CXX_STANDARD 20)

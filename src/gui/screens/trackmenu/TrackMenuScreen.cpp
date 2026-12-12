@@ -86,7 +86,7 @@ constexpr StripSpec kPlaybackStrip {"PLAYBACK",
                                     {"playback.pitch", "playback.start", "playback.loopStart", "playback.length",
                                      "playback.loop", "track.triggerMode"}};
 constexpr StripSpec kAmpStrip {"AMP ENVELOPE",
-                               {"env.velocity", "env.attack", "env.hold", "env.release", "track.triggerMode", ""}};
+                               {"env.velocity", "env.attack", "env.hold", "env.release", "track.triggerMode", "env.entryVelocity"}};
 constexpr StripSpec kLfoStrip {"LFO", {"lfo.speed", "lfo.depth", "lfo.phase", "", "", ""}},
     kSeqStrip {"SEQUENCE", {"seq.trackLength", "", "", "", "", ""}}, // knob 1: TRACK LENGTH
     kNoteStrip {"NOTE", {}}, kCc1Strip {"CC1", {}}, kCc2Strip {"CC2", {}}, kMixerStrip {"MIXER", {}};

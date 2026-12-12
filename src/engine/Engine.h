@@ -398,6 +398,35 @@ private:
         }
     };
     std::array<LaneInsert, kTracks> laneInserts_ {};
+    // Fork (0.2.0, Developer 2026-12-12): the song's VOL — the level of what a track plays, before the instrument's FX
+    // and the track's inserts (not the mixer fader); a 1-block linear ramp to each new level.
+    struct LevelInsert final : mix::BusInsert
+    {
+        float gain = 1.0f, target = 1.0f;
+        mix::BusInsert* next = nullptr;
+        bool active() const noexcept { return gain != 1.0f || target != 1.0f; }
+        void process(float* l, float* r) noexcept override
+        {
+            const float step = (target - gain) / static_cast<float>(kBlockFrames);
+            float g = gain;
+            for (int i = 0; i < kBlockFrames; ++i)
+            {
+                g += step;
+                l[i] *= g;
+                r[i] *= g;
+            }
+            gain = target;
+            if (next != nullptr)
+                next->process(l, r);
+        }
+    };
+    std::array<LevelInsert, kTracks> levelInserts_ {};
+    std::array<std::int16_t, kTracks> songSendApplied_ = [] {
+        std::array<std::int16_t, kTracks> a {};
+        a.fill(-1);
+        return a;
+    }();
+    void applySongControls() noexcept;
     void loadInstrumentFx(int track, int instrument) noexcept;
     mix::Xfader xfader_; // XFADER
     fxbank::XyFx xyFx_; // XY FX

@@ -28,7 +28,7 @@ model::TrkCell cell(int track, int row, int note, int instrument = -1, int volum
     c.row = static_cast<std::uint16_t>(row);
     c.note = static_cast<std::int8_t>(note);
     c.instrument = static_cast<std::int16_t>(instrument);
-    c.volume = static_cast<std::int16_t>(volume);
+    c.velocity = static_cast<std::int16_t>(volume);
     return c;
 }
 // Blocks of 1/16 quarter (64 frames each) from 0 to `until`.
@@ -212,4 +212,46 @@ TEST_CASE("tracker player: a queued image starts where the playing one's pass en
     tp.swapNow();
     CHECK(tp.image() == a.get());
     CHECK(tp.swaps() == 2);
+}
+
+TEST_CASE("tracker player: VOL and Wxx hold per track until changed, with or without a note; STOP lets go "
+          "(Developer 2026-12-12)",
+          "[engine][trkplay]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    auto vol = cell(2, 0, 60);
+    vol.level = 64; // a note with VOL
+    auto volOnly = cell(2, 2, model::trk::kNoteNone);
+    volOnly.level = 32; // VOL alone: no note
+    auto send = cell(3, 1, model::trk::kNoteNone);
+    send.fx1 = {'W', 0xFF};
+    auto sendHalf = cell(3, 3, model::trk::kNoteNone);
+    sendHalf.fx2 = {'W', 0x80};
+    song.patterns[0].cells = {vol, send, volOnly, sendHalf};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.install(img.get());
+    tp.start(0.0);
+    CHECK(tp.level(2) == -1);
+    auto s = run(tp, 0.25); // row 0
+    CHECK(tp.level(2) == 64);
+    CHECK(tp.send(3) == -1);
+    REQUIRE(s.events.size() == 1); // the note
+    s = run(tp, 0.5); // rows 0–1 again from the start: the controls stay as set
+    CHECK(tp.send(3) == 127); // FF → 127
+    engine::seq::TrackerPlayer tp2;
+    tp2.install(img.get());
+    tp2.start(0.0);
+    s = run(tp2, 1.0); // rows 0–3
+    CHECK(s.events.size() == 1); // VOL / Wxx alone play no note
+    CHECK(tp2.level(2) == 32);
+    CHECK(tp2.level(0) == -1); // other tracks untouched
+    CHECK(tp2.send(3) == 64); // 80 → 64
+    tp2.stop();
+    CHECK(tp2.level(2) == -1);
+    CHECK(tp2.send(3) == -1);
 }

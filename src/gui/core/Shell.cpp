@@ -930,6 +930,13 @@ void Shell::handleTouch(const hal::ControlEvent& e, UiContext& ctx)
         showCautions();
         return;
     }
+    // The strip's tab: a screen with knob pages turns the page (TRACKER, Developer 2026-12-12).
+    if (y >= L::stripY && y < L::stripY + L::tabH && x < L::tabW && stripOwner_ != nullptr && ! popupStrip_ &&
+        stripOwner_->stripTabTap())
+    {
+        changedSinceFrame_ = true;
+        return;
+    }
     if (y >= L::stripY)
     {
         touchOwner_ = TouchOwner::Strip;

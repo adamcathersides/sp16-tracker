@@ -58,7 +58,7 @@ public:
     AppContext& context() noexcept { return context_; }
     std::uint64_t framesDrawn() const noexcept { return drawn_; }
     // WEB DISPLAY (app/web/WebServer.h): every drawn frame is also published there (null: none).
-    void setWebDisplay(web::WebServer* w) noexcept { web_ = w; }
+    void setWebDisplay(web::WebServer* w); // input from it, frames and lamps to it (null = none)
     // The last drawn canvas as a binary PPM (screenshot=<file> at quit; the console's "shot").
     bool writeScreenshot(const std::string& path) const;
 

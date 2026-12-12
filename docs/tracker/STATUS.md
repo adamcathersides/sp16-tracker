@@ -603,3 +603,28 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (colour picker section + img/pattern-colour.png), live.md lamps, reference.md. CHANGELOG [0.1.8].
   Tests: full ctest (see the commit), lints ok. Not yet tried on the unit by Developer (a pre-merge SP-16 build of
   the picker is on the stick).
+- 0.1.8 release run FAILED (2026-12-12, PR #8 merge bc451207): the desktop job's GCC -O3 -Werror=null-dereference on
+  vector::insert(begin()) in TrackerPart::rememberColour (CI builds Debug only). fix/release-build (PR #9): the
+  recent colours built front to back; reproduced + verified with a local linux-release build of main + the fix.
+  CLAUDE.md: build linux-release before merging to main.
+- 0.2.0 (branch feat/next-release, cut from the 0.1.8 branch; SP16_TRACKER_VERSION 0.2.0; Developer 2026-12-12's five
+  requests; CHANGELOG [0.2.0]):
+  (5) 9c2e9e30 TRACKER knob page 2: a tap on the strip's tab (StripOwner::stripTabTap; TRACKER 1/2 ↔ PATTERN 2/2) =
+  PATTERN · ROWS · LPB · COLOUR (arr.rows / arr.lpb / arr.colour, trk.pattern); TrackerView.lpb.
+  (2) 3d7a712e ENTRY VEL: AmpEnvelope::entryVelocity (fork tag 100), param env.entryVelocity on AMP ENVELOPE knob 6
+  (PADS = 0); TRACKER / PHRASE pads write + audition it (TrackerView InstrumentPlay.entryVelocity). LIVE pads (engine
+  path) still use the pad's velocity.
+  (3)+(4) 991cc5be VEL / VOL / Wxx: TrkCell volume → velocity (tag 6 kept), level = VOL 0–128 (tag 10); SongEvent
+  level / send (note −1 = controls only); TrackerPlayer holds level_ / send_ per track (reset at start / stop);
+  Sequencer::songLevel / songSend; Engine::applySongControls → LevelInsert per track (first in the insert chain,
+  before the instrument lane; 1-block ramp) and ModSource::Song (new, below Ribbon) Override on SendAmount; Wxx 00–FF
+  → 0–127. TRACKER fields NOTE · VEL · VOL · FX (SHIFT + SELECT push cycles, tap picks; knob 3 = FX CMD on FX, knob 4
+  = VEL / VOL / FX VALUE; SELECT push clears the VOL / FX field); trk.level, trk.fx (fx1). One FX column shown.
+  (1) c6eeb8e0 web input: WebProtocol input lines (p / r / t / v <control> [n], d / m / u <x> <y> canvas lpx),
+  WebServer::takeInput / publishLamps, GuiHost::setWebDisplay (lamp sink → "L name:rrggbb …" at ≤ 15 Hz),
+  SurfaceHost::setLampSink; page: touch on the canvas, the desktop key map, panel (pads with velocity by height,
+  STEP, BAR, knobs + SELECT, SHIFT latch, keys) lit by the lamps, PANEL toggle. Tried with the desktop app over a
+  WebSocket client (REC, pad → C-4, knobs, touch → PROJECT, lamps) and in headless Chrome (screenshot in the manual).
+  Tests: engine (VOL / Wxx hold), app (trk.level / trk.fx, web input, VOL e2e: a playing note at half level after
+  VOL 40), snapshot (knob page, ENTRY VEL, fields; 7 + 8 popup goldens and AMP ENVELOPE re-recorded), services codec,
+  domain, model; lints ok. Not heard / not on the unit yet; web input's CPU on the unit unmeasured.

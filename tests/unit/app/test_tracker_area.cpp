@@ -128,7 +128,7 @@ TEST_CASE("app tracker: song mode — the view and the edits are the song patter
     REQUIRE(c != nullptr);
     CHECK(c->note == 72);
     CHECK(c->instrument == 5);
-    CHECK(c->volume == 64 * 128 / 127);
+    CHECK(c->velocity == 64 * 128 / 127);
     CHECK(a.view().cells[9][10].instrument == 5);
 }
 
@@ -223,4 +223,28 @@ TEST_CASE("app tracker: trk.insParam edits an instrument's playback settings; th
     CHECK(play.loop);
     CHECK(play.transpose == 7);
     CHECK(a.view().instrumentPlay[5].volume == 127);
+}
+
+TEST_CASE("app tracker: trk.level writes VOL and trk.fx the FX column on any cell, with or without a note; the view "
+          "shows them (0.2.0)",
+          "[app][tracker][trk]")
+{
+    Area a;
+    REQUIRE(a.cmd("trk.pattern", 0));
+    REQUIRE(a.cmd("trk.level", 2, 5, 64)); // a VOL alone on track 3, row 5
+    REQUIRE(a.cmd("trk.fx", 2, 5, 'W' << 8 | 0x80));
+    const auto* c = domain::trk::cellAt(a.bus.project().song.patterns[0], 2, 0, 5);
+    REQUIRE(c != nullptr);
+    CHECK(c->note == model::trk::kNoteNone);
+    CHECK(c->level == 64);
+    CHECK(c->fx1.command == 'W');
+    CHECK(c->fx1.param == 0x80);
+    CHECK(a.view().cells[2][5].level == 64);
+    CHECK(a.view().cells[2][5].fxCommand == 'W');
+    CHECK(a.view().cells[2][5].fxParam == 0x80);
+    REQUIRE(a.cmd("trk.level", 2, 5, 200));
+    CHECK(domain::trk::cellAt(a.bus.project().song.patterns[0], 2, 0, 5)->level == 128); // clamped to 80 hex
+    REQUIRE(a.cmd("trk.level", 2, 5, -1));
+    REQUIRE(a.cmd("trk.fx", 2, 5, 0));
+    CHECK(domain::trk::cellAt(a.bus.project().song.patterns[0], 2, 0, 5) == nullptr); // nothing left: no cell
 }

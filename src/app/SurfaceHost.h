@@ -45,6 +45,8 @@ class UnitSection;
 class SurfaceHost
 {
 public:
+    // WEB DISPLAY's panel (0.2.0): gets each lamp frame (also where the platform has no panel lamps); null = none.
+    void setLampSink(std::function<void(const surface::LampFrame&, double nowMs)> sink) { lampSink_ = std::move(sink); }
     SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* engine, SettingsValues* settings,
                 hal::Platform* platform);
     ~SurfaceHost();
@@ -76,6 +78,7 @@ private:
     surface::InputRouter router_;
     std::unique_ptr<UnitSection> unitSection_; // the controls only this unit has (app/units; null: none)
     double settingsReadMs_ = -1e12, lampsMs_ = -1e12;
+    std::function<void(const surface::LampFrame&, double)> lampSink_;
     bool changed_ = true;
 };
 } // namespace app
