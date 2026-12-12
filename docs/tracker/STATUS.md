@@ -671,3 +671,20 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   [keyboard], app (web key lines, labels), surface, gui; lints ok. Not yet tried on the unit with the new layout.
   Deck's own test suites (deck/tests) are NOT built by the app's CMake — run them standalone (see the commit) or add
   them to the build (open item).
+- 0.2.2 RELEASED (PR #12 merged 2026-12-12; branch CI green + local linux-release ok). Developer: "the keyboard feels
+  good" on the unit.
+- 0.3.0 PLAN (branch feat/phrases-arranger-loop, cut from 44a9c2d2; Developer 2026-12-12, answers recorded here so a
+  new chat needs no re-asking):
+  (1) PHRASES: same control as TRACKER on the PHRASE screen (Delete was broken; the NOTE knob jumps to the next cell
+  on a pick — should not); hear the phrase on TRACKER as you enter a note (audition phrase player in the engine);
+  per-note choice = "instrument default + Zxx override": no Z = the instrument's phrase (as now), Z00 = a plain hit,
+  Z01–Z16 = that phrase of the instrument. Engine side written (uncommitted at first: SongEvent.phrase, the
+  all-phrases table InstallKind::Phrase index ≥ 128, SongBuilder 'Z'); also fixed: a phrase edit now reaches the
+  song's running phrases (TrackerPlayer's PhrasePlayer was not retargeted).
+  (2) LOGO: new, modern, stylish, reminiscent of trackers / 8-bit music tech; everywhere: start-up splash, UTILITY ›
+  ABOUT (logo + version), boot menu icon, web display page (header + favicon), README, manual / Pages (favicon),
+  docs and repo.
+  (3) ARRANGER LOOP: rail LOOP = loop the cursor's position (one pattern); SHIFT + LOOP at another position extends
+  it to a range; LOOP on a looped position again = loop off; shown as a bracket on the list and in the context bar.
+  (4) ARRANGER JUMP while playing: SHIFT + SELECT push / SHIFT + tap on a row jumps IMMEDIATELY (next row tick) to
+  that position's row 0; stopped = moves the start point.
