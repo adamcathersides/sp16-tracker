@@ -433,6 +433,9 @@ int run(hal::PlatformSettings settings)
             return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError};
         };
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
+        // fork 0.3.0: the logo over the first second (splash=0: none; splash_ms=<ms> its length).
+        if (get(settings, "splash", "1") != "0")
+            gui->setSplash(getNumber(settings, "splash_ms", 1200.0), std::string("Version ") + APP_VERSION);
         const auto now = [] { return static_cast<double>(base::os::monotonicNs()) / 1e6; };
         if (extAudio)
             extAudio->setNotice([&gui](const std::string& text) { gui->shell().showToast(text); });

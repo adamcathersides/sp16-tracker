@@ -704,3 +704,16 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   snapshot 143 (1 expected; tracker audition strings carry the phrase bits; new PHRASE controls case); lints ok.
   Not heard / not on the unit. In parallel (agents, own worktrees): feat/logo, feat/arranger-loop — merge both into
   this branch, then full ctest + linux-release, then the 0.3.0 PR (Developer's go-ahead).
+- LOGO (0.3.0, branch feat/logo; Developer: "modern and stylish but reminiscent of trackers and older 8-bit music
+  tech", "a modern pastel palette"): pixel art on a unit grid — icon 16 × 16 (dark ink tile, five tracker rows of note ·
+  instrument · volume · fx fields, the middle one under a peach playhead bar) and wordmark 69 × 10 ("SP16" peach,
+  "TRACKER" cream, 5 × 7 dot-matrix, over a 16-step lamp row: beats lavender, the playing step mint). Single source:
+  the rows in src/gui/widgets/Logo.cpp (drawn as rounded rectangles: crisp at any size, replayed by the web display);
+  tools/logo/make-logo.py parses them and writes assets/logo/*.svg (dark, light, mono, icon, favicon) + png/,
+  resources/icons/app-icon.png (the boot menu's app-info icon via deck_app_info, shrunk to 128; the AppDir icon),
+  docs/assets/images/logo.png + favicon (just-the-docs `logo` / `favicon_ico`), src/app/web/WebLogo.h. Shown on: a
+  start-up splash (GuiHost::setSplash, 1.2 s from the FIRST frame — i.e. after the document / audio start, not during
+  it; any key / touch skips; splash=0, splash_ms), UTILITY › ABOUT (the INFORMATION tile renamed; logo + version +
+  credits under the rows), the web display (header + /favicon.svg, /logo.svg), README (<picture> dark / light), the
+  manual (logo, favicon, getting-started + img/about.png; utility.png re-rendered). Tests: snapshot 143 (1 expected:
+  sampling_edit; new [logo] ABOUT + splash), app 158 (web display serves both SVGs); lints ok. Not on the unit yet.

@@ -118,6 +118,7 @@ Settings are `key=value` lines in `~/.config/freesp16/freesp16.conf`, environmen
 | `audio_inputs` | input channels to open (0 on a desktop by default: set it to sample from the sound card) |
 | `plugins` | `0` = no CLAP plug-ins |
 | `resume` | `0` = start with a new project instead of the last one |
+| `splash` | `0` = no logo at start-up (`splash_ms` sets how long it shows, default 1200) |
 
 Audio goes through ALSA's `default` device (PipeWire and PulseAudio work through it) or JACK. MIDI ports are listed
 with `--list_midi=1`.

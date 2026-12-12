@@ -20,6 +20,7 @@
 #include "gui/core/Touch.h"
 #include "gui/popups/InputSourcesView.h"
 #include "gui/screens/Screens.h"
+#include "gui/widgets/Logo.h"
 #include "deck/os/Time.h"
 #include "surface/LampRules.h"
 
@@ -167,8 +168,23 @@ bool GuiHost::admit(const hal::ControlEvent& e, double nowMs)
     return true;
 }
 
+void GuiHost::setSplash(double ms, std::string version)
+{
+    splashMs_ = std::max(0.0, ms);
+    splashEndMs_ = -1;
+    splashVersion_ = std::move(version);
+}
+
+void GuiHost::endSplashSoon(double nowMs) noexcept
+{
+    constexpr double kFadeMs = 150;
+    if (splashOn_)
+        splashEndMs_ = std::min(splashEndMs_, nowMs + kFadeMs);
+}
+
 void GuiHost::control(const hal::ControlEvent& e, double nowMs)
 {
+    endSplashSoon(nowMs);
     if (! admit(e, nowMs))
         return;
     surface_->control(e, nowMs); // the physical UI decides what reaches the engine and the shell
@@ -176,6 +192,7 @@ void GuiHost::control(const hal::ControlEvent& e, double nowMs)
 
 void GuiHost::touch(const hal::TouchEvent& t, double nowMs)
 {
+    endSplashSoon(nowMs);
     hal::ControlEvent e;
     e.kind = hal::ControlEvent::Kind::Touch;
     e.control = sp16::Control::Screen;
@@ -352,7 +369,15 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
     const bool unblank = ! blank && blanked_;
     const bool moving = live && feed.playing;
     const bool webWants = web_ != nullptr && web_->takeFrameRequest(); // a browser just connected
-    if (! blank && ! unblank && ! shell_->dirty(nowMs) && ! moving && ! input && ! webWants && drawn_ > 0)
+    // The start-up splash: from the first frame for splashMs_, the last 300 ms fading out.
+    if (splashMs_ > 0 && splashEndMs_ < 0)
+        splashEndMs_ = nowMs + splashMs_;
+    const bool splash = splashMs_ > 0 && nowMs < splashEndMs_;
+    const bool splashGone = splashOn_ && ! splash; // one full frame to take it off
+    if (splashMs_ > 0 && ! splash)
+        splashMs_ = 0;
+    if (! blank && ! unblank && ! shell_->dirty(nowMs) && ! moving && ! input && ! webWants && ! splash &&
+        ! splashGone && drawn_ > 0)
         return false;
     std::string error;
     if (! ensureRenderer(surface, error))
@@ -367,9 +392,16 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         dl_.fill({0, 0, 1280, 768}, 0xFF000000u); // lint-ok: the canvas
     else
         shell_->frame(dl_, nowMs);
+    if (splash && ! blank)
+    {
+        constexpr double kFadeMs = 300;
+        gui::logo::drawSplash(dl_, splashVersion_,
+                              static_cast<float>(std::clamp((splashEndMs_ - nowMs) / kFadeMs, 0.0, 1.0)));
+    }
+    splashOn_ = splash && ! blank;
     if (web_ != nullptr)
         web_->publish(dl_);
-    if (unblank)
+    if (unblank || splashGone)
         renderer_->invalidate();
     blanked_ = blank;
     if (presenter_ != nullptr)

@@ -3,6 +3,8 @@ title: Home
 nav_order: 1
 ---
 
+![SP16 TRACKER](assets/images/logo.png)
+
 # SP-16 Tracker — user manual
 
 The SP-16 Tracker turns the Pioneer TORAIZ SP-16 into a **tracker-first instrument** while keeping the parts that make the SP-16 a groovebox: the pads, mutes, the touch strip, the

@@ -1,5 +1,6 @@
 #include "app/web/WebServer.h"
 
+#include "app/web/WebLogo.h"
 #include "app/web/WebPage.h"
 #include "app/web/WebProtocol.h"
 #include "deck/base/Log.h"
@@ -264,6 +265,12 @@ void WebServer::loop()
                     else if (req && req->method == "GET" && (req->path == "/" || req->path == "/index.html"))
                     {
                         reply = httpResponse(200, "OK", "text/html; charset=utf-8", kPage);
+                        c.closing = true;
+                    }
+                    else if (req && req->method == "GET" && (req->path == "/favicon.svg" || req->path == "/logo.svg"))
+                    { // fork 0.3.0: the logo (WebLogo.h)
+                        reply = httpResponse(200, "OK", "image/svg+xml",
+                                             req->path == "/logo.svg" ? kLogoSvg : kFaviconSvg);
                         c.closing = true;
                     }
                     else

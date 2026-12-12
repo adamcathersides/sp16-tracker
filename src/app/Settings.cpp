@@ -23,6 +23,7 @@ const char* usage() noexcept
            "  console=1             developer console on standard input (type help)\n"
            "  render=soft|gles2     the renderer (default soft)\n"
            "  gui=0                 no GUI (a plain frame; the engine and the document still run)\n"
+           "  splash=0              no logo at start-up (splash_ms=<ms>: how long it shows, default 1200)\n"
            "  screenshot=<file>     write the last GUI frame (PPM) at quit\n"
            "  resources=<dir>       where atlas/ is (default: next to or above the program)\n"
            "  realtime=off          no real-time scheduling\n"

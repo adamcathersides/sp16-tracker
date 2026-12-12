@@ -8,6 +8,10 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 ## [0.3.0]
 
 ### Added
+- **A logo**: pixel art in a pastel palette — a tile of tracker rows under a playhead bar, and "SP16 TRACKER" in a
+  dot-matrix font over a 16-step lamp row. It shows on a **start-up splash** (about a second; any key or touch skips
+  it; `splash=0` turns it off), on **UTILITY › ABOUT** (was INFORMATION) with the version, as the **boot menu's icon**,
+  on the **web display** (header and favicon), in the README and the manual. The masters are in `assets/logo/`.
 - **`Zxx` — pick a phrase per note**: without a `Z` a note plays its instrument's phrase (as before); `Z00` = a plain
   hit, `Z01`–`Z16` = that phrase of the instrument. On the FX field: knob 3 = `Z`, knob 4 = the phrase.
 - **Hear phrases on the TRACKER**: pads and note keys audition what the cell will play — its `Zxx`, else the

@@ -9,6 +9,7 @@
 #include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
+#include "gui/screens/utility/UtilityView.h"
 
 #include <cmath>
 #include <cstdio>
@@ -354,4 +355,14 @@ TEST_CASE("manual: other pages", "[.manual]")
     for (const auto& pg : global)
         if (fx.shell->open(pg[0]))
             shot(fx, pg[1]);
+    // 0.3.0: UTILITY › ABOUT with the logo.
+    static const gui::screens::utility::UtilityView about = []
+    {
+        gui::screens::utility::UtilityView info;
+        info.version = "0.3.0";
+        return info;
+    }();
+    fx.views[std::string(gui::screens::utility::kUtilityView)] = &about;
+    if (fx.shell->open("utility.info"))
+        shot(fx, "about");
 }
