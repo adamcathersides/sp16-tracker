@@ -10,10 +10,52 @@
 #include "gui/screens/controllers/ControllersView.h"
 
 #include <algorithm>
+#include <cctype>
 #include <memory>
+#include <string>
+#include <utility>
 
 namespace app
 {
+namespace
+{
+// KEYBOARD MAP's row labels (0.2.2): the tracker keyboard's controls by what they do.
+std::string keyRowLabel(hal::Control c)
+{
+    if (sp16::isNoteKey(c))
+    {
+        constexpr const char* names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+        const int s = sp16::noteKeySemitone(c);
+        std::string out = std::string("NOTE ") + names[s % 12];
+        if (s >= 12)
+            out += " +" + std::to_string(s / 12);
+        return out;
+    }
+    namespace C = sp16::Control;
+    static constexpr std::pair<hal::Control, std::string_view> kLabels[] = {
+        {C::ExtRowUp, "ROW UP"}, {C::ExtRowDown, "ROW DOWN"}, {C::ExtPageUp, "PAGE UP (16 ROWS)"},
+        {C::ExtPageDown, "PAGE DOWN (16 ROWS)"}, {C::ExtTop, "FIRST ROW"}, {C::ExtBottom, "LAST ROW"},
+        {C::ExtFieldLeft, "FIELD LEFT"}, {C::ExtFieldRight, "FIELD RIGHT"}, {C::ExtTrackPrev, "PREVIOUS TRACK"},
+        {C::ExtTrackNext, "NEXT TRACK"}, {C::ExtOctaveDown, "OCTAVE DOWN"}, {C::ExtOctaveUp, "OCTAVE UP"},
+        {C::ExtStepDown, "EDIT STEP DOWN"}, {C::ExtStepUp, "EDIT STEP UP"}, {C::ExtInsPrev, "PREVIOUS INSTRUMENT"},
+        {C::ExtInsNext, "NEXT INSTRUMENT"}, {C::ExtInsertRow, "INSERT ROW"}, {C::ExtDeleteRow, "DELETE ROW"},
+        {C::ExtNoteOff, "NOTE OFF"}, {C::ExtPlayStop, "PLAY / STOP"}, {C::Rec, "REC (EDIT)"},
+        {C::SelectorPush, "SELECT PUSH"}, {C::Back, "BACK"}, {C::Home, "HOME"}, {C::ExtCopy, "COPY"},
+        {C::ExtPaste, "PASTE"}, {C::ExtUndo, "UNDO"}, {C::ExtRedo, "REDO"}, {C::ExtClear, "CLEAR"},
+        {C::ExtMixer, "MIXER"}, {C::ExtBrowse, "BROWSE"}, {C::ExtUtility, "UTILITY"}, {C::ExtProject, "PROJECT"},
+        {C::Scene, "SCENE (POOL)"}, {C::Pattern, "PATTERN"}, {C::PadModeTrack, "PAD MODE TRACK"},
+        {C::PadModeMute, "PAD MODE MUTE"}, {C::PadModeSlice, "PAD MODE SLICE"}, {C::PadModeScale, "PAD MODE SCALE"}};
+    for (const auto& [control, label] : kLabels)
+        if (control == c)
+            return std::string(label);
+    const auto name = sp16::nameOf(c);
+    std::string out(name); // bar.1 → BAR 1
+    for (auto& ch : out)
+        ch = ch == '.' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    return out;
+}
+} // namespace
+
 namespace
 {
 namespace cv = gui::screens::controllers;
@@ -150,7 +192,7 @@ public:
         {
             if (r.control == capturing)
                 v.capturing = static_cast<int>(v.rows.size());
-            v.rows.push_back({sp16::nameOf(r.control), r.key});
+            v.rows.push_back({keyRowLabel(r.control), r.key});
             v.changed += r.changed ? 1 : 0;
         }
         return &v;

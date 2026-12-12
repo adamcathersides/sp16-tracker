@@ -1,16 +1,34 @@
 #include "deck/platforms/shared/linux/input/Evdev.h"
 
 #include <fcntl.h>
+#include <linux/usbdevice_fs.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 
 namespace deck::platform::shared::linux_input
 {
+// A USB boot keyboard read through usbfs (EvdevInput::scanBootKeyboards).
+struct EvdevInput::BootKeyboard
+{
+    int fd = -1;
+    std::string name; // the interface's sysfs name ("1-1.3:1.0")
+    int interface = 0;
+    std::unique_ptr<usbdevfs_urb> urb = std::make_unique<usbdevfs_urb>(); // its own allocation: a flexible array ends it
+    std::uint8_t buffer[8] {};
+    std::uint8_t previous[8] {};
+    bool submitted = false;
+    int repeatKey = 0; // the last key pressed and still held (evdev code), 0 = none
+    std::int64_t repeatAtNs = 0;
+};
+
 using namespace sp16::keyboard;
 
 int evdevKeyCode(int key) noexcept
@@ -50,7 +68,13 @@ int evdevKeyCode(int key) noexcept
     case KEY_COMMA: return ',';
     case KEY_DOT: return '.';
     case KEY_SLASH: return '/';
-    case KEY_TAB: return '\t';
+    case KEY_TAB: return kKeyTab;
+    case KEY_PAGEUP: return kKeyPageUp; // fork 0.2.2: the tracker keyboard's keys
+    case KEY_PAGEDOWN: return kKeyPageDown;
+    case KEY_END: return kKeyEnd;
+    case KEY_INSERT: return kKeyInsert;
+    case KEY_KPSLASH: return kKeyKpDivide;
+    case KEY_KPASTERISK: return kKeyKpMultiply;
     default: return 0;
     }
 }
@@ -69,6 +93,85 @@ unsigned evdevModifier(int key) noexcept
     case KEY_RIGHTMETA: return kModCmd;
     default: return 0;
     }
+}
+
+int hidUsageKey(int usage) noexcept
+{
+    if (usage >= 0x04 && usage <= 0x1D) // a–z
+    {
+        constexpr int letters[] = {KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J, KEY_K, KEY_L, KEY_M,
+                                   KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R, KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z};
+        return letters[usage - 0x04];
+    }
+    if (usage >= 0x1E && usage <= 0x27) // 1–9, 0
+    {
+        constexpr int digits[] = {KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0};
+        return digits[usage - 0x1E];
+    }
+    if (usage >= 0x3A && usage <= 0x45) // F1–F12
+        return usage <= 0x43 ? KEY_F1 + (usage - 0x3A) : usage == 0x44 ? KEY_F11 : KEY_F12;
+    switch (usage)
+    {
+    case 0x28: return KEY_ENTER;
+    case 0x29: return KEY_ESC;
+    case 0x2A: return KEY_BACKSPACE;
+    case 0x2B: return KEY_TAB;
+    case 0x2C: return KEY_SPACE;
+    case 0x2D: return KEY_MINUS;
+    case 0x2E: return KEY_EQUAL;
+    case 0x2F: return KEY_LEFTBRACE;
+    case 0x30: return KEY_RIGHTBRACE;
+    case 0x31: return KEY_BACKSLASH;
+    case 0x33: return KEY_SEMICOLON;
+    case 0x34: return KEY_APOSTROPHE;
+    case 0x35: return KEY_GRAVE;
+    case 0x36: return KEY_COMMA;
+    case 0x37: return KEY_DOT;
+    case 0x38: return KEY_SLASH;
+    case 0x49: return KEY_INSERT;
+    case 0x4A: return KEY_HOME;
+    case 0x4B: return KEY_PAGEUP;
+    case 0x4D: return KEY_END;
+    case 0x4E: return KEY_PAGEDOWN;
+    case 0x54: return KEY_KPSLASH;
+    case 0x55: return KEY_KPASTERISK;
+    case 0x4C: return KEY_DELETE;
+    case 0x4F: return KEY_RIGHT;
+    case 0x50: return KEY_LEFT;
+    case 0x51: return KEY_DOWN;
+    case 0x52: return KEY_UP;
+    case 0x58: return KEY_KPENTER;
+    default: return 0;
+    }
+}
+
+void decodeBootReport(const std::uint8_t (&previous)[8], const std::uint8_t (&current)[8], std::vector<KeyChange>& out)
+{
+    for (int i = 2; i < 8; ++i)
+        if (current[i] == 0x01) // ErrorRollOver: too many keys held, the report says nothing about them
+            return;
+    constexpr int mods[8] = {KEY_LEFTCTRL,  KEY_LEFTSHIFT,  KEY_LEFTALT,  KEY_LEFTMETA,
+                             KEY_RIGHTCTRL, KEY_RIGHTSHIFT, KEY_RIGHTALT, KEY_RIGHTMETA};
+    auto held = [](const std::uint8_t (&r)[8], std::uint8_t usage) {
+        for (int i = 2; i < 8; ++i)
+            if (r[i] == usage)
+                return true;
+        return false;
+    };
+    for (int b = 0; b < 8; ++b) // modifiers released
+        if ((previous[0] >> b & 1) != 0 && (current[0] >> b & 1) == 0)
+            out.push_back({mods[b], false});
+    for (int i = 2; i < 8; ++i) // keys released
+        if (previous[i] > 0x03 && ! held(current, previous[i]))
+            if (const int k = hidUsageKey(previous[i]); k != 0)
+                out.push_back({k, false});
+    for (int b = 0; b < 8; ++b) // modifiers pressed
+        if ((previous[0] >> b & 1) == 0 && (current[0] >> b & 1) != 0)
+            out.push_back({mods[b], true});
+    for (int i = 2; i < 8; ++i) // keys pressed
+        if (current[i] > 0x03 && ! held(previous, current[i]))
+            if (const int k = hidUsageKey(current[i]); k != 0)
+                out.push_back({k, true});
 }
 
 void EvdevDecoder::setAxes(AxisRange x, AxisRange y, int screenWidth, int screenHeight) noexcept
@@ -199,6 +302,7 @@ EvdevInput::EvdevInput(std::string dir, int screenWidth, int screenHeight)
     int unreadable = 0, lastError = 0;
     for (const auto& path : paths)
         open(path, unreadable, lastError);
+    scanBootKeyboards();
     count();
     if (unreadable > 0)
         note_ = std::to_string(unreadable) + " input device(s) not readable: " + std::strerror(lastError) +
@@ -255,6 +359,8 @@ void EvdevInput::count() noexcept
             touchDevices_ += d.touch ? 1 : 0;
             keyboards_ += d.keyboard ? 1 : 0;
         }
+    for (const auto& b : boot_)
+        keyboards_ += b->fd >= 0 ? 1 : 0;
 }
 
 bool EvdevInput::rescan()
@@ -288,6 +394,12 @@ bool EvdevInput::rescan()
                 ignored_.push_back(path); // not one of ours (or unreadable): not asked again until it goes
         }
     std::erase_if(ignored_, [&](const std::string& p) { return std::find(paths.begin(), paths.end(), p) == paths.end(); });
+    const auto bootBefore = boot_.size();
+    std::erase_if(boot_, [](const auto& b) { return b->fd < 0; }); // unplugged
+    changed = changed || boot_.size() != bootBefore;
+    const auto bootKept = boot_.size();
+    scanBootKeyboards();
+    changed = changed || boot_.size() != bootKept;
     count();
     if (changed)
         mods_ = 0; // a keyboard that went may have held a modifier
@@ -296,6 +408,8 @@ bool EvdevInput::rescan()
 
 EvdevInput::~EvdevInput()
 {
+    for (auto& b : boot_)
+        closeBoot(*b);
     for (auto& d : devices_)
         if (d.fd >= 0)
             ::close(d.fd);
@@ -327,18 +441,198 @@ void EvdevInput::pump(std::int64_t nowNs, std::vector<hal::TouchEvent>& touches,
                     d.decoder.feed(e, nowNs, touches);
                 if (e.type != EV_KEY || e.code == BTN_TOUCH)
                     continue;
-                const unsigned m = evdevModifier(e.code);
-                if (m != 0)
-                    mods_ = e.value != 0 ? (mods_ | m) : (mods_ & ~m);
-                EvdevKey k;
-                k.code = evdevKeyCode(e.code);
-                k.mods = mods_;
-                k.down = e.value != 0;
-                k.repeat = e.value == 2;
-                k.power = e.code == KEY_POWER;
-                if (k.code != 0 || k.power || m != 0) // a modifier alone: code 0, the new mods
-                    keys.push_back(k);
+                key(e.code, e.value, keys);
             }
+        }
+    }
+    pumpBoot(nowNs, keys);
+}
+
+void EvdevInput::key(int code, int value, std::vector<EvdevKey>& keys)
+{
+    const unsigned m = evdevModifier(code);
+    if (m != 0)
+        mods_ = value != 0 ? (mods_ | m) : (mods_ & ~m);
+    EvdevKey k;
+    k.code = evdevKeyCode(code);
+    k.mods = mods_;
+    k.down = value != 0;
+    k.repeat = value == 2;
+    k.power = code == KEY_POWER;
+    if (k.code != 0 || k.power || m != 0) // a modifier alone: code 0, the new mods
+        keys.push_back(k);
+}
+
+// ---- USB boot keyboards without a kernel driver, through usbfs ----
+namespace
+{
+std::string readLine(const std::filesystem::path& p)
+{
+    std::ifstream f(p);
+    std::string s;
+    std::getline(f, s);
+    return s;
+}
+int readHex(const std::filesystem::path& p)
+{
+    return static_cast<int>(std::strtol(readLine(p).c_str(), nullptr, 16));
+}
+// A HID interface's driver, by the hid devices below it: true when one of them is bound (evdev then has it).
+bool hidBound(const std::filesystem::path& iface)
+{
+    std::error_code ec;
+    for (const auto& e : std::filesystem::directory_iterator(iface, ec))
+        if (e.path().filename().string().find(':') != std::string::npos && std::filesystem::exists(e.path() / "driver", ec))
+            return true;
+    return false;
+}
+constexpr std::int64_t kRepeatDelayNs = 400'000'000, kRepeatEveryNs = 40'000'000;
+} // namespace
+
+void EvdevInput::scanBootKeyboards()
+{
+    std::error_code ec;
+    for (const auto& e : std::filesystem::directory_iterator(usbSysfs_, ec))
+    {
+        const std::string name = e.path().filename().string();
+        const auto colon = name.find(':');
+        if (colon == std::string::npos) // a device, not an interface
+            continue;
+        if (readHex(e.path() / "bInterfaceClass") != 3 || readHex(e.path() / "bInterfaceSubClass") != 1 ||
+            readHex(e.path() / "bInterfaceProtocol") != 1)
+            continue; // not a boot keyboard
+        if (std::any_of(boot_.begin(), boot_.end(), [&](const auto& b) { return b->name == name; }))
+            continue;
+        if (hidBound(e.path()))
+            continue; // the kernel's HID driver has it: an evdev device
+        // The interrupt IN endpoint.
+        int endpoint = -1;
+        for (const auto& ep : std::filesystem::directory_iterator(e.path(), ec))
+            if (ep.path().filename().string().starts_with("ep_") && readHex(ep.path() / "bmAttributes") == 3 &&
+                (readHex(ep.path() / "bEndpointAddress") & 0x80) != 0)
+                endpoint = readHex(ep.path() / "bEndpointAddress");
+        if (endpoint < 0)
+            continue;
+        const auto device = e.path().parent_path() / name.substr(0, colon);
+        const int bus = std::atoi(readLine(device / "busnum").c_str()), dev = std::atoi(readLine(device / "devnum").c_str());
+        char node[64];
+        std::snprintf(node, sizeof node, "%s/%03d/%03d", usbDev_.c_str(), bus, dev);
+        auto b = std::make_unique<BootKeyboard>();
+        b->name = name;
+        b->interface = readHex(e.path() / "bInterfaceNumber");
+        b->fd = ::open(node, O_RDWR | O_CLOEXEC);
+        if (b->fd < 0)
+        {
+            note_ = std::string("USB keyboard ") + node + ": " + std::strerror(errno);
+            continue;
+        }
+        usbdevfs_ioctl detach {};
+        detach.ifno = b->interface;
+        detach.ioctl_code = USBDEVFS_DISCONNECT;
+        ::ioctl(b->fd, USBDEVFS_IOCTL, &detach); // usbhid holds the interface (with no HID driver above it)
+        unsigned int iface = static_cast<unsigned int>(b->interface);
+        if (::ioctl(b->fd, USBDEVFS_CLAIMINTERFACE, &iface) != 0)
+        {
+            note_ = "USB keyboard " + name + ": cannot claim it (" + std::strerror(errno) + ")";
+            ::close(b->fd);
+            continue;
+        }
+        usbdevfs_ctrltransfer ctrl {};
+        ctrl.bRequestType = 0x21; // class, interface, host to device
+        ctrl.wIndex = static_cast<std::uint16_t>(b->interface);
+        ctrl.timeout = 200;
+        ctrl.bRequest = 0x0B; // SET_PROTOCOL: boot
+        ctrl.wValue = 0;
+        ::ioctl(b->fd, USBDEVFS_CONTROL, &ctrl);
+        ctrl.bRequest = 0x0A; // SET_IDLE: report only on changes
+        ::ioctl(b->fd, USBDEVFS_CONTROL, &ctrl);
+        b->urb->type = USBDEVFS_URB_TYPE_INTERRUPT;
+        b->urb->endpoint = static_cast<unsigned char>(endpoint);
+        b->urb->buffer = b->buffer;
+        b->urb->buffer_length = sizeof b->buffer;
+        b->submitted = ::ioctl(b->fd, USBDEVFS_SUBMITURB, b->urb.get()) == 0;
+        if (! b->submitted)
+        {
+            closeBoot(*b);
+            continue;
+        }
+        boot_.push_back(std::move(b));
+    }
+}
+
+void EvdevInput::closeBoot(BootKeyboard& b) noexcept
+{
+    if (b.fd < 0)
+        return;
+    if (b.submitted)
+    {
+        ::ioctl(b.fd, USBDEVFS_DISCARDURB, b.urb.get());
+        void* done = nullptr;
+        ::ioctl(b.fd, USBDEVFS_REAPURBNDELAY, &done);
+    }
+    unsigned int iface = static_cast<unsigned int>(b.interface);
+    ::ioctl(b.fd, USBDEVFS_RELEASEINTERFACE, &iface);
+    usbdevfs_ioctl attach {};
+    attach.ifno = b.interface;
+    attach.ioctl_code = USBDEVFS_CONNECT; // usbhid back
+    ::ioctl(b.fd, USBDEVFS_IOCTL, &attach);
+    ::close(b.fd);
+    b.fd = -1;
+    b.submitted = false;
+}
+
+void EvdevInput::pumpBoot(std::int64_t nowNs, std::vector<EvdevKey>& keys)
+{
+    std::vector<KeyChange> changes;
+    for (auto& bp : boot_)
+    {
+        auto& b = *bp;
+        while (b.fd >= 0)
+        {
+            void* done = nullptr;
+            if (::ioctl(b.fd, USBDEVFS_REAPURBNDELAY, &done) != 0)
+            {
+                if (errno == ENODEV || errno == ESHUTDOWN) // unplugged
+                {
+                    b.submitted = false;
+                    ::close(b.fd);
+                    b.fd = -1;
+                }
+                break;
+            }
+            b.submitted = false;
+            if (b.urb->status == 0 && b.urb->actual_length >= 3)
+            {
+                std::uint8_t current[8] {};
+                std::memcpy(current, b.buffer, static_cast<std::size_t>(std::min(b.urb->actual_length, 8)));
+                changes.clear();
+                decodeBootReport(b.previous, current, changes);
+                std::memcpy(b.previous, current, sizeof current);
+                for (const auto& c : changes)
+                {
+                    key(c.code, c.down ? 1 : 0, keys);
+                    if (c.down && evdevModifier(c.code) == 0)
+                        b.repeatKey = c.code, b.repeatAtNs = nowNs + kRepeatDelayNs;
+                    else if (! c.down && c.code == b.repeatKey)
+                        b.repeatKey = 0;
+                }
+            }
+            else if (b.urb->status == -ENODEV || b.urb->status == -ESHUTDOWN)
+            {
+                ::close(b.fd);
+                b.fd = -1;
+                break;
+            }
+            b.urb->actual_length = 0;
+            b.submitted = ::ioctl(b.fd, USBDEVFS_SUBMITURB, b.urb.get()) == 0;
+            if (! b.submitted)
+                break;
+        }
+        // Key repeat (the kernel makes it for evdev keyboards, not for these).
+        if (b.fd >= 0 && b.repeatKey != 0 && nowNs >= b.repeatAtNs)
+        {
+            key(b.repeatKey, 2, keys);
+            b.repeatAtNs = nowNs + kRepeatEveryNs;
         }
     }
 }

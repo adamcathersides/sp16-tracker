@@ -138,6 +138,60 @@ namespace deck::sp16
     X(FxLevel, "fx.level", Absolute, None, 1023, 0, false) \
     X(LiveSampling, "livesampling", Button, Mono, 0, 0, false) \
     X(PhonesLevel, "phones.level", Absolute, None, 1023, 0, false) \
+    /* fork 0.2.2: the tracker keyboard (keyboard/KeyMap.h) — 32 note keys (semitones from C of OCT) and the */ \
+    /* cursor / edit keys; computer-keyboard only (no panel control), each remappable on KEYBOARD MAP          */ \
+    X(ExtNote1, "ext.note.1", Button, None, 0, 0, false) \
+    X(ExtNote2, "ext.note.2", Button, None, 0, 0, false) \
+    X(ExtNote3, "ext.note.3", Button, None, 0, 0, false) \
+    X(ExtNote4, "ext.note.4", Button, None, 0, 0, false) \
+    X(ExtNote5, "ext.note.5", Button, None, 0, 0, false) \
+    X(ExtNote6, "ext.note.6", Button, None, 0, 0, false) \
+    X(ExtNote7, "ext.note.7", Button, None, 0, 0, false) \
+    X(ExtNote8, "ext.note.8", Button, None, 0, 0, false) \
+    X(ExtNote9, "ext.note.9", Button, None, 0, 0, false) \
+    X(ExtNote10, "ext.note.10", Button, None, 0, 0, false) \
+    X(ExtNote11, "ext.note.11", Button, None, 0, 0, false) \
+    X(ExtNote12, "ext.note.12", Button, None, 0, 0, false) \
+    X(ExtNote13, "ext.note.13", Button, None, 0, 0, false) \
+    X(ExtNote14, "ext.note.14", Button, None, 0, 0, false) \
+    X(ExtNote15, "ext.note.15", Button, None, 0, 0, false) \
+    X(ExtNote16, "ext.note.16", Button, None, 0, 0, false) \
+    X(ExtNote17, "ext.note.17", Button, None, 0, 0, false) \
+    X(ExtNote18, "ext.note.18", Button, None, 0, 0, false) \
+    X(ExtNote19, "ext.note.19", Button, None, 0, 0, false) \
+    X(ExtNote20, "ext.note.20", Button, None, 0, 0, false) \
+    X(ExtNote21, "ext.note.21", Button, None, 0, 0, false) \
+    X(ExtNote22, "ext.note.22", Button, None, 0, 0, false) \
+    X(ExtNote23, "ext.note.23", Button, None, 0, 0, false) \
+    X(ExtNote24, "ext.note.24", Button, None, 0, 0, false) \
+    X(ExtNote25, "ext.note.25", Button, None, 0, 0, false) \
+    X(ExtNote26, "ext.note.26", Button, None, 0, 0, false) \
+    X(ExtNote27, "ext.note.27", Button, None, 0, 0, false) \
+    X(ExtNote28, "ext.note.28", Button, None, 0, 0, false) \
+    X(ExtNote29, "ext.note.29", Button, None, 0, 0, false) \
+    X(ExtNote30, "ext.note.30", Button, None, 0, 0, false) \
+    X(ExtNote31, "ext.note.31", Button, None, 0, 0, false) \
+    X(ExtNote32, "ext.note.32", Button, None, 0, 0, false) \
+    X(ExtRowUp, "ext.rowUp", Button, None, 0, 0, false) \
+    X(ExtRowDown, "ext.rowDown", Button, None, 0, 0, false) \
+    X(ExtPageUp, "ext.pageUp", Button, None, 0, 0, false) \
+    X(ExtPageDown, "ext.pageDown", Button, None, 0, 0, false) \
+    X(ExtTop, "ext.top", Button, None, 0, 0, false) \
+    X(ExtBottom, "ext.bottom", Button, None, 0, 0, false) \
+    X(ExtFieldLeft, "ext.fieldLeft", Button, None, 0, 0, false) \
+    X(ExtFieldRight, "ext.fieldRight", Button, None, 0, 0, false) \
+    X(ExtTrackPrev, "ext.trackPrev", Button, None, 0, 0, false) \
+    X(ExtTrackNext, "ext.trackNext", Button, None, 0, 0, false) \
+    X(ExtOctaveDown, "ext.octaveDown", Button, None, 0, 0, false) \
+    X(ExtOctaveUp, "ext.octaveUp", Button, None, 0, 0, false) \
+    X(ExtStepDown, "ext.stepDown", Button, None, 0, 0, false) \
+    X(ExtStepUp, "ext.stepUp", Button, None, 0, 0, false) \
+    X(ExtInsPrev, "ext.insPrev", Button, None, 0, 0, false) \
+    X(ExtInsNext, "ext.insNext", Button, None, 0, 0, false) \
+    X(ExtInsertRow, "ext.insertRow", Button, None, 0, 0, false) \
+    X(ExtDeleteRow, "ext.deleteRow", Button, None, 0, 0, false) \
+    X(ExtNoteOff, "ext.noteOff", Button, None, 0, 0, false) \
+    X(ExtPlayStop, "ext.playStop", Button, None, 0, 0, false) \
 // clang-format on
 
 namespace detail
@@ -202,6 +256,9 @@ inline constexpr int kKnobCount = static_cast<int>(Control::Knob6) - static_cast
 constexpr bool isPad(hal::Control c) noexcept { return c >= Control::Pad1 && c <= Control::Pad16; }
 constexpr bool isStep(hal::Control c) noexcept { return c >= Control::Step1 && c <= Control::Step16; }
 constexpr bool isKnob(hal::Control c) noexcept { return c >= Control::Knob1 && c <= Control::Knob6; }
+// Fork 0.2.2: a tracker keyboard note key, and its semitone above C of the octave (0–31).
+constexpr bool isNoteKey(hal::Control c) noexcept { return c >= Control::ExtNote1 && c <= Control::ExtNote32; }
+constexpr int noteKeySemitone(hal::Control c) noexcept { return static_cast<int>(c) - static_cast<int>(Control::ExtNote1); }
 // 1-based index within its group (pad.5 → 5), 0 for single controls.
 constexpr int indexOf(hal::Control c) noexcept
 {

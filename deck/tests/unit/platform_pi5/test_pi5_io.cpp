@@ -194,3 +194,55 @@ TEST_CASE("pi5 uart midi: 31,250 baud raw on a serial line, bytes both ways; a f
     CHECK(t > 0);
     ::close(master);
 }
+
+TEST_CASE("usb boot keyboard: reports become presses and releases (modifiers, keys, rollover), HID usages evdev keys")
+{
+    CHECK(hidUsageKey(0x04) == KEY_A);
+    CHECK(hidUsageKey(0x1D) == KEY_Z);
+    CHECK(hidUsageKey(0x1E) == KEY_1);
+    CHECK(hidUsageKey(0x27) == KEY_0);
+    CHECK(hidUsageKey(0x2C) == KEY_SPACE);
+    CHECK(hidUsageKey(0x3A) == KEY_F1);
+    CHECK(hidUsageKey(0x45) == KEY_F12);
+    CHECK(hidUsageKey(0x52) == KEY_UP);
+    CHECK(hidUsageKey(0x51) == KEY_DOWN);
+    CHECK(hidUsageKey(0x99) == 0);
+
+    std::vector<KeyChange> out;
+    const std::uint8_t none[8] {};
+    const std::uint8_t z[8] {0, 0, 0x1D}; // Z (pad 1)
+    decodeBootReport(none, z, out);
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].code == KEY_Z);
+    CHECK(out[0].down);
+    // Left Ctrl + Z added to Z held: only Ctrl is new.
+    out.clear();
+    const std::uint8_t ctrlZ[8] {0x01, 0, 0x1D};
+    decodeBootReport(z, ctrlZ, out);
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].code == KEY_LEFTCTRL);
+    CHECK(out[0].down);
+    // Both let go: releases (the modifier first).
+    out.clear();
+    decodeBootReport(ctrlZ, none, out);
+    REQUIRE(out.size() == 2);
+    CHECK(out[0].code == KEY_LEFTCTRL);
+    CHECK_FALSE(out[0].down);
+    CHECK(out[1].code == KEY_Z);
+    CHECK_FALSE(out[1].down);
+    // Two keys, one released, another pressed in the same report: release before press.
+    out.clear();
+    const std::uint8_t xc[8] {0, 0, 0x1B, 0x06}; // X, C
+    const std::uint8_t cv[8] {0, 0, 0x06, 0x19}; // C, V
+    decodeBootReport(xc, cv, out);
+    REQUIRE(out.size() == 2);
+    CHECK(out[0].code == KEY_X);
+    CHECK_FALSE(out[0].down);
+    CHECK(out[1].code == KEY_V);
+    CHECK(out[1].down);
+    // Too many keys (ErrorRollOver): nothing changes.
+    out.clear();
+    const std::uint8_t rollover[8] {0, 0, 1, 1, 1, 1, 1, 1};
+    decodeBootReport(cv, rollover, out);
+    CHECK(out.empty());
+}

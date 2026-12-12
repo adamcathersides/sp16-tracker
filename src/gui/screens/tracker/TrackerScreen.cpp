@@ -35,6 +35,10 @@
 // track (the notes below move down / up; Developer 2026-12-08). SELECT push: an empty cell gets OFF (the note stop),
 // anything else is cleared. MUTE: a tap mutes / unmutes the cursor's track, MUTE held + pad n = track n (Developer
 // 2026-12-08: the MUTE key no longer writes OFF).
+// Computer keyboard (0.2.2, deck keyboard/KeyMap.h, remappable on KEYBOARD MAP): a classic tracker keyboard — note
+// keys over two octaves from C of OCT (Z…/ and Q…]), ↑ ↓ rows (SHIFT / Alt: a beat), PgUp / PgDn 16 rows, Home / End
+// top / bottom, ← → fields, Tab / Shift + Tab tracks, NUM / * octave, Ctrl + ↑ ↓ EDIT STEP, Ctrl + ← → the
+// instrument, Insert / Backspace insert / delete a row, ` OFF, Esc EDIT, Space PLAY / STOP.
 // Knob page 2 (Developer 2026-12-12): a tap on the strip's tab (TRACKER 1/2 ↔ PATTERN 2/2) swaps the knobs to PATTERN ·
 // ROWS · LPB · COLOUR of the edited pattern (as ARRANGER's knobs; arr.rows / arr.lpb / arr.colour, trk.pattern).
 // ROW is first so the desktop's ↑ ↓ (which turn the selected knob, column 1 at start) move through the rows.
@@ -591,6 +595,8 @@ public:
                 paste();
             return true;
         }
+        if (keyboardKey(e))
+            return true;
         if (sp16::isPad(e.control) && e.kind == Kind::Press && muteHeld_)
         {
             mutedWhileHeld_ = true;
@@ -850,6 +856,87 @@ public:
     }
 
 private:
+    // Fork 0.2.2: the tracker keyboard's keys (deck keyboard/KeyMap.h; remappable on KEYBOARD MAP). Notes play and
+    // (EDIT) write as the pads do, over two octaves from C of OCT; the cursor keys move the cursor directly.
+    bool keyboardKey(const hal::ControlEvent& e)
+    {
+        namespace C = sp16::Control;
+        if (sp16::isNoteKey(e.control))
+        {
+            const int k = sp16::noteKeySemitone(e.control);
+            if (e.kind == Kind::Release)
+            {
+                auto& h = keyHeld_[static_cast<std::size_t>(k)];
+                if (h.note >= 0)
+                    host_->command({"trk.audition", h.track, h.note, 0});
+                h = {};
+                return true;
+            }
+            if (e.kind != Kind::Press)
+                return true;
+            const int fixed = view().instrumentPlay[static_cast<std::size_t>(instrument_)].entryVelocity;
+            const int velocity = fixed > 0 ? std::min(fixed, 127) : std::clamp<int>(e.value, 1, 127);
+            const int key = octave_ * 12 + 12 + k;
+            const int note = edit_ ? enterNote(key, velocity) : clampNote(key);
+            keyHeld_[static_cast<std::size_t>(k)] = {track_, note};
+            host_->command({"trk.audition", track_, note | instrumentBits(), velocity});
+            return true;
+        }
+        if (e.kind != Kind::Press)
+            return e.control >= C::ExtRowUp && e.control <= C::ExtPlayStop && e.control != C::ExtPlayStop;
+        const bool shift = host_->state().shift;
+        switch (e.control)
+        {
+        case C::ExtRowUp: moveRow(shift ? -4 : -1); return true;
+        case C::ExtRowDown: moveRow(shift ? 4 : 1); return true;
+        case C::ExtPageUp: row_ = std::max(0, row_ - 16); return true;
+        case C::ExtPageDown: row_ = std::min(rows() - 1, row_ + 16); return true;
+        case C::ExtTop: row_ = 0; return true;
+        case C::ExtBottom: row_ = rows() - 1; return true;
+        case C::ExtFieldLeft: moveField(-1); return true;
+        case C::ExtFieldRight: moveField(1); return true;
+        case C::ExtTrackPrev: selectTrack(track_ - 1); return true;
+        case C::ExtTrackNext: selectTrack(track_ + 1); return true;
+        case C::ExtOctaveDown:
+        case C::ExtOctaveUp:
+        {
+            octave_ = std::clamp(octave_ + (e.control == C::ExtOctaveUp ? 1 : -1), 0, 8);
+            store(kSetOctave, octave_);
+            char text[kTextChars];
+            std::snprintf(text, sizeof text, "OCTAVE %d", octave_);
+            host_->showToast(text);
+            return true;
+        }
+        case C::ExtStepDown:
+        case C::ExtStepUp:
+        {
+            editStep_ = std::clamp(editStep_ + (e.control == C::ExtStepUp ? 1 : -1), 0, 16);
+            store(kSetEditStep, editStep_);
+            char text[kTextChars];
+            std::snprintf(text, sizeof text, "EDIT STEP %d", editStep_);
+            host_->showToast(text);
+            return true;
+        }
+        case C::ExtInsPrev:
+        case C::ExtInsNext:
+            instrument_ = std::clamp(instrument_ + (e.control == C::ExtInsNext ? 1 : -1), 0, kMaxInstrument);
+            store(kSetInstrument, instrument_);
+            slotPage_ = instrument_ / kSlotsPerPage;
+            store(kSetSlotPage, slotPage_);
+            showInstrument();
+            return true;
+        case C::ExtInsertRow:
+        case C::ExtDeleteRow:
+            if (needEdit())
+                host_->command({e.control == C::ExtInsertRow ? "trk.insertRow" : "trk.deleteRow", track_, row_, 0});
+            return true;
+        case C::ExtNoteOff:
+            if (needEdit())
+                enterOff(false);
+            return true;
+        default: return false;
+        }
+    }
     static int fxCommandIndex(char command)
     {
         for (int k = 0; k < kFxCommandCount; ++k)
@@ -1166,6 +1253,7 @@ private:
         int track = 0, note = -1; // the note a pad's press auditions, −1 = none
     };
     std::array<Held, core::kPads> held_ {};
+    std::array<Held, 32> keyHeld_ {}; // the tracker keyboard's 32 note keys
     mutable int first_ = 0; // the first track shown (scrolled to keep the cursor's track in view)
     mutable std::array<std::array<char, kTextChars>, kKnobs> text_ {};
 };

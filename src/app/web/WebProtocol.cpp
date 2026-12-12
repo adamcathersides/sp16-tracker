@@ -298,9 +298,29 @@ bool parseInput(std::string_view line, WebInput& out)
 {
     while (! line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' '))
         line.remove_suffix(1);
+    if (line == "x")
+    {
+        out = {};
+        out.kind = WebInput::Kind::ReleaseKeys;
+        return true;
+    }
     if (line.size() < 3 || line[1] != ' ')
         return false;
     const char op = line[0];
+    if (op == 'k')
+    {
+        std::string_view r = line.substr(2);
+        int code = 0, mods = 0, down = 0, repeat = 0;
+        if (! number(r, code) || ! number(r, mods) || ! number(r, down) || ! number(r, repeat) || code < 0 || code > 0x1FFFFF)
+            return false;
+        out = {};
+        out.kind = WebInput::Kind::Key;
+        out.code = code;
+        out.mods = static_cast<unsigned>(std::clamp(mods, 0, 15)); // Shift 1, Ctrl 2, Alt 4, Cmd 8
+        out.down = down != 0;
+        out.repeat = repeat != 0;
+        return true;
+    }
     std::string_view rest = line.substr(2);
     out = {};
     if (op == 'd' || op == 'm' || op == 'u')

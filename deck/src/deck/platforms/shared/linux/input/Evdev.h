@@ -7,7 +7,11 @@
 //   evdevKeyCode   an evdev KEY_* code → the keyboard map's code (KeyMap.h: lower-case ASCII, kKeyF1 …), 0 = none
 //   evdevModifier  KEY_LEFTSHIFT … → kModShift …, 0 for other keys
 //   EvdevInput     every /dev/input/event* that is a touch screen, a keyboard or has KEY_POWER, read without blocking
-//                  from pump() (the UI thread)
+//                  from pump() (the UI thread); and every USB boot keyboard the kernel left without a HID driver (on the
+//                  SP-16's 3.0 kernel: keyboards with Apple's vendor id, whose driver it lacks), read through usbfs
+//                  (/dev/bus/usb: the interface detached from usbhid, claimed, set to the boot protocol, 8-byte
+//                  reports from its interrupt endpoint) with key repeat made here (400 ms, then every 40 ms)
+//   decodeBootReport  pure: two boot keyboard reports → the evdev KEY_* codes pressed / released (tested)
 #pragma once
 
 #include "deck/boards/sp16/keyboard/KeyMap.h"
@@ -18,6 +22,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -25,6 +30,16 @@ namespace deck::platform::shared::linux_input
 {
 int evdevKeyCode(int key) noexcept;
 unsigned evdevModifier(int key) noexcept;
+// A HID keyboard usage (USB HID Usage Tables, page 7) → the evdev KEY_* code, 0 = none we map.
+int hidUsageKey(int usage) noexcept;
+// The keys that changed between two 8-byte boot keyboard reports (byte 0 the modifier bits, bytes 2–7 the keys held):
+// {KEY_* code, down}, releases first. A report of "too many keys" (usage 1) changes nothing.
+struct KeyChange
+{
+    int code = 0;
+    bool down = false;
+};
+void decodeBootReport(const std::uint8_t (&previous)[8], const std::uint8_t (&current)[8], std::vector<KeyChange>& out);
 
 struct AxisRange
 {
@@ -100,6 +115,15 @@ private:
     };
     // Opens `path` when it is a touch screen, a keyboard or a power button (false: not one, or not readable).
     bool open(const std::string& path, int& unreadable, int& lastError);
+    // A key's event (evdev code, value 0 up / 1 down / 2 repeat) → `keys`, the modifiers kept.
+    void key(int code, int value, std::vector<EvdevKey>& keys);
+    // USB boot keyboards without a kernel driver (usbfs).
+    struct BootKeyboard;
+    void scanBootKeyboards();
+    void closeBoot(BootKeyboard& b) noexcept;
+    void pumpBoot(std::int64_t nowNs, std::vector<EvdevKey>& keys);
+    std::vector<std::unique_ptr<BootKeyboard>> boot_; // stable addresses: a submitted URB points into its keyboard
+    std::string usbSysfs_ = "/sys/bus/usb/devices", usbDev_ = "/dev/bus/usb";
     void count() noexcept;
     std::string dir_;
     int screenWidth_ = 800, screenHeight_ = 480;
