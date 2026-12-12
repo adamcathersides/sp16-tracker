@@ -1,6 +1,9 @@
 # Web display — design note
 
-Status: idea / design note, 2026-12-11 (Developer: "host the app over the ethernet so the user can load a webpage and
+Status: step 1 (read-only mirror) in 0.1.6–0.1.8; step 2 (input: touch, keyboard, the on-page panel with lamps) in
+0.2.0 — app/web/WebProtocol.h's input lines (text messages), WebServer::takeInput / publishLamps, GuiHost feeds them
+as the panel's events (touch → GuiHost::touch, controls → GuiHost::control) and SurfaceHost's lamp sink sends the
+lamps (15 Hz, when changed). Not yet: the glyph atlas in the browser, PIN. Originally a design note, 2026-12-11 (Developer: "host the app over the ethernet so the user can load a webpage and
 the GUI is visible and usable"). Nothing built yet; its own branch later, after the network work
 (`feat/network-investigation`: DHCP / STATIC / SSH, app/NetworkHost) is merged.
 

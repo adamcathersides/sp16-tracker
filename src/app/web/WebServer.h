@@ -3,13 +3,15 @@
 // a WebSocket that receives the GUI's frames (WebProtocol.h). The GUI publishes each frame it draws; the server sends
 // each client the newest one, at most maxFps per second, and a slow client skips frames (never queues them).
 //
-// Plain HTTP on the LAN: anyone who reaches the port sees the screen (no input yet). Off unless the app is started
-// with web_port=<port> (Bootstrap).
+// Plain HTTP on the LAN: anyone who reaches the port sees the screen and can play it (0.2.0: touch, keys and the
+// page's panel come back as input, WebProtocol.h's input lines; the panel's lamps go out as a text message). Off
+// unless UTILITY › SYSTEM › NETWORK › WEB DISPLAY is ON (or web_port=<port>, Bootstrap).
 //
 // The sockets are POSIX calls in WebServer.cpp (deck's os layer has UDP only; TCP belongs there in the end).
 #pragma once
 
 #include "deck/base/Result.h"
+#include "app/web/WebProtocol.h"
 #include "deck/render/DrawList.h"
 
 #include <algorithm>
@@ -52,6 +54,11 @@ public:
     void publish(const deck::render::DrawList& list);
     // True once after a browser connected: the GUI draws a frame even when nothing changed (it would wait otherwise).
     bool takeFrameRequest() noexcept { return frameRequest_.exchange(false, std::memory_order_relaxed); }
+    // Message thread: the browsers' input since the last call (in arrival order; at most kMaxInput are kept).
+    std::vector<WebInput> takeInput();
+    // Message thread: the panel's lamps as the page's text message ("L name:rrggbb …"); sent when it changes.
+    void publishLamps(std::string text);
+    static constexpr std::size_t kMaxInput = 512;
 
 private:
     void loop();
@@ -69,5 +76,9 @@ private:
     std::mutex mutex_;                  // guards frame_ / frameSeq_
     std::shared_ptr<const std::vector<std::uint8_t>> frame_;
     std::uint64_t frameSeq_ = 0;
+    std::shared_ptr<const std::string> lamps_; // guarded by mutex_ too
+    std::uint64_t lampSeq_ = 0;
+    std::mutex inputMutex_;
+    std::vector<WebInput> input_;
 };
 } // namespace app::web

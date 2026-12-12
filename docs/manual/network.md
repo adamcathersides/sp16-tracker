@@ -75,10 +75,11 @@ on the stick in `sp16-tracker-data/sp16-tracker/ssh/ssh.log`.
 
 ## Web display: the screen in a browser
 
-The tracker can show its screen live in a web browser on any computer, tablet or phone on the same network.
-This is a first version: you can **watch, not play** — touch, keys and the panel in the browser come later.
+The tracker can show its screen live in a web browser on any computer, tablet or phone on the same network, and
+you can **play and edit from the browser**: touch the screen, use the computer keyboard, or the panel under the
+screen.
 
-![The TRACKER screen in a browser](img/web-display.png)
+![The TRACKER screen in a browser, with the panel under it](img/web-display.png)
 
 1. Turn it on in **UTILITY › SYSTEM › NETWORK**: **WEB DISPLAY ON**.
 2. The **WEB** row then shows the address to open, e.g. `http://192.168.1.20:8080/` (and how many browsers are
@@ -96,11 +97,30 @@ This is a first version: you can **watch, not play** — touch, keys and the pan
 The app's settings file on the stick, `sp16-tracker.conf` (next to `sp16-tracker`), can also turn it on and choose
 the port: a line `web_port=8080` (`web_fps=20` overrides FRAME RATE).
 
+### Playing from the browser
+
+- **The screen**: click or touch it as you would the unit's touch screen (one finger at a time; dragging works).
+- **The panel** under the screen (the **PANEL** button, top right, hides / shows it; the page remembers):
+  - the 16 **pads** (pad 1 bottom left, as on the unit). The higher on a pad you hit, the harder the hit (velocity);
+  - **STEP 1–16** and **BAR 1–4**;
+  - **knobs 1–6** and **SELECT**: drag a knob up / down, use the mouse wheel over it, or its **‹ ›** buttons;
+  - **SHIFT** (a tap holds it until the next tap, so it works with a mouse), **HOME**, **BACK**, **SEL PUSH**,
+    **PLAY**, **STOP**, **REC**, **SCENE**, **PATTERN**, the pad modes **TRACK / MUTE / SLICE / SCALE**, and the
+    keys the unit only has on a keyboard: **MIXER**, **BROWSE**, **UTILITY**, **PROJECT**, **UNDO**, **REDO**,
+    **COPY**, **PASTE**, **CLEAR**.
+  - The buttons light like the unit's lamps (pads, STEP, BAR, transport, pad modes).
+- **The keyboard**: the [desktop app's key map](desktop.md#keys) (pads on 1–4 / Q–R / A–F / Z–V, STEP keys on 5–= /
+  T–], Space = PLAY, G = REC, Enter = SELECT push, ← → pick a knob, ↑ ↓ turn it, Alt + ↑ ↓ = SHIFT + turn,
+  Ctrl + Z = undo, Ctrl + Shift + Z = redo, Ctrl + C / V = copy / paste, F1–F4 = BAR 1–4). Click the page first so
+  it has the keyboard.
+
+The browser and the unit's own panel work at the same time; several browsers can play at once.
+
 - **What it shows**: everything on the screen. The text uses the browser's own font, so it looks close to the
   unit's but not identical; a plug-in's own graphics show as a grey box.
 - **Several browsers** may watch at once (up to 8).
-- **Security**: there is no password. Anyone on the same network who knows the address can watch the screen while
-  it is on, so only turn it on on a network you trust.
+- **Security**: there is no password. Anyone on the same network who knows the address can watch **and play** the
+  unit while it is on (load, change and delete things too), so only turn it on on a network you trust.
 - **Performance**: the unit sends a frame only when the screen changes, at most FRAME RATE a second. If you hear
   clicks or dropouts with a browser open, lower FRAME RATE or close the page, and tell us (an issue on GitHub, see
   [Limitations](limitations.md)).

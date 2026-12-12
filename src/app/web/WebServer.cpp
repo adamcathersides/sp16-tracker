@@ -36,7 +36,7 @@ struct Client
     std::vector<std::uint8_t> in;
     std::vector<std::uint8_t> out;
     std::size_t sent = 0;
-    std::uint64_t frameSeq = 0;
+    std::uint64_t frameSeq = 0, lampSeq = 0;
     std::int64_t lastFrameNs = 0;
 
     bool pending() const noexcept { return sent < out.size(); }
@@ -127,6 +127,29 @@ void WebServer::publish(const deck::render::DrawList& list)
     [[maybe_unused]] const auto r = ::write(wake_[1], &b, 1);
 }
 
+std::vector<WebInput> WebServer::takeInput()
+{
+    std::vector<WebInput> out;
+    std::lock_guard<std::mutex> lock(inputMutex_);
+    out.swap(input_);
+    return out;
+}
+
+void WebServer::publishLamps(std::string text)
+{
+    if (! running() || clients_.load(std::memory_order_relaxed) == 0)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (lamps_ && *lamps_ == text)
+            return;
+        lamps_ = std::make_shared<const std::string>(std::move(text));
+        ++lampSeq_;
+    }
+    const char b = 'l';
+    [[maybe_unused]] const auto r = ::write(wake_[1], &b, 1);
+}
+
 void WebServer::loop()
 {
     std::vector<Client> clients;
@@ -136,12 +159,23 @@ void WebServer::loop()
         const std::int64_t minGapNs = 1'000'000'000LL / std::max(1, maxFps_.load(std::memory_order_relaxed));
         // The newest frame, and whether a client is due one.
         std::shared_ptr<const std::vector<std::uint8_t>> frame;
-        std::uint64_t seq = 0;
+        std::shared_ptr<const std::string> lamps;
+        std::uint64_t seq = 0, lampSeq = 0;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             frame = frame_;
             seq = frameSeq_;
+            lamps = lamps_;
+            lampSeq = lampSeq_;
         }
+        for (auto& c : clients) // the lamps: a small text message, whenever they changed
+            if (c.websocket && ! c.closing && lamps && c.lampSeq != lampSeq)
+            {
+                const auto header = frameHeader(1, lamps->size());
+                c.queue(header.data(), header.size());
+                c.queue(lamps->data(), lamps->size());
+                c.lampSeq = lampSeq;
+            }
         const std::int64_t now = base::os::monotonicNs();
         int timeoutMs = 1000;
         for (auto& c : clients)
@@ -267,7 +301,21 @@ void WebServer::loop()
                         c.queue(h.data(), h.size());
                         c.queue(payload.data(), payload.size());
                     }
-                    // text / binary: input, a later step
+                    else if (opcode == 1) // text: input lines (WebProtocol.h)
+                    {
+                        const std::string_view text(reinterpret_cast<const char*>(payload.data()), payload.size());
+                        std::lock_guard<std::mutex> lock(inputMutex_);
+                        std::size_t at = 0;
+                        while (at < text.size())
+                        {
+                            const auto end = std::min(text.find('\n', at), text.size());
+                            WebInput in;
+                            if (input_.size() < kMaxInput && parseInput(text.substr(at, end - at), in))
+                                input_.push_back(in);
+                            at = end + 1;
+                        }
+                        frameRequest_.store(true, std::memory_order_relaxed); // show the result at once
+                    }
                 }
             if (! drop && c.pending())
             {

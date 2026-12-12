@@ -8,6 +8,7 @@
 //   An Image command goes as a Fill of its rect in a neutral grey for now (its pixels: a later version).
 #pragma once
 
+#include "deck/hal/Controls.h"
 #include "deck/render/DrawList.h"
 
 #include <array>
@@ -48,4 +49,20 @@ long readClientFrame(const std::uint8_t* in, std::size_t size, std::uint8_t& opc
 
 // The frame message of `list` (appended to `out`, which is cleared first).
 void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out);
+
+// Input (0.2.0, Developer 2026-12-12: "full editing on the web gui"): the browser sends text messages, one event per
+// line —
+//   p <control> <value>    press (a pad's velocity 1–127; keys 0)       r <control>      release
+//   t <control> <detents>  turn an encoder (knobs, SELECT)              v <control> <n>  an absolute value
+//   d|m|u <x> <y>          touch down / move / up at canvas lpx (0–1280 × 0–768)
+// <control> = the SP-16 control's name (deck/boards/sp16/Controls.h: pad.1, step.3, enc.1, sel, sel.push, shift …).
+struct WebInput
+{
+    enum class Kind : std::uint8_t { Control, Touch } kind = Kind::Control;
+    hal::ControlEvent control {};
+    char touch = 'd'; // d, m, u
+    int x = 0, y = 0; // canvas lpx
+};
+// One line; false = not an input line (unknown control, bad numbers): ignored.
+bool parseInput(std::string_view line, WebInput& out);
 } // namespace app::web

@@ -2,6 +2,7 @@
 // frame encoding, and the server end to end on loopback — the page, the upgrade, a published frame arriving.
 #include "app/web/WebProtocol.h"
 #include "app/web/WebServer.h"
+#include "deck/boards/sp16/Controls.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -184,4 +185,80 @@ TEST_CASE("web display: the server serves the page, upgrades /ws and sends publi
 
     server.stop();
     CHECK_FALSE(server.running());
+}
+
+TEST_CASE("web display: input lines — controls by name, turns, touches; bad lines are ignored (0.2.0)")
+{
+    w::WebInput in;
+    REQUIRE(w::parseInput("p pad.5 100", in));
+    CHECK(in.kind == w::WebInput::Kind::Control);
+    CHECK(in.control.control == sp16::pad(5));
+    CHECK(in.control.kind == hal::ControlEvent::Kind::Press);
+    CHECK(in.control.value == 100);
+    REQUIRE(w::parseInput("r shift", in));
+    CHECK(in.control.control == sp16::Control::Shift);
+    CHECK(in.control.kind == hal::ControlEvent::Kind::Release);
+    REQUIRE(w::parseInput("t enc.3 -2", in));
+    CHECK(in.control.control == sp16::knob(3));
+    CHECK(in.control.kind == hal::ControlEvent::Kind::Turn);
+    CHECK(in.control.value == -2);
+    REQUIRE(w::parseInput("p sel.push", in));
+    CHECK(in.control.control == sp16::Control::SelectorPush);
+    CHECK(in.control.value == 0);
+    REQUIRE(w::parseInput("d 640 384", in));
+    CHECK(in.kind == w::WebInput::Kind::Touch);
+    CHECK(in.touch == 'd');
+    CHECK(in.x == 640);
+    CHECK(in.y == 384);
+    REQUIRE(w::parseInput("p pad.1 900\n", in));
+    CHECK(in.control.value == 127); // clamped
+    CHECK_FALSE(w::parseInput("p nothing.here 1", in));
+    CHECK_FALSE(w::parseInput("t enc.1 0", in)); // no turn
+    CHECK_FALSE(w::parseInput("t enc.1", in));
+    CHECK_FALSE(w::parseInput("x pad.1", in));
+    CHECK_FALSE(w::parseInput("d 1", in));
+    CHECK_FALSE(w::parseInput("", in));
+}
+
+TEST_CASE("web display: a browser's text message becomes input for the GUI; lamps go out as a text message (0.2.0)")
+{
+    w::WebServer server;
+    w::WebServer::Options o;
+    o.port = 0;
+    REQUIRE(server.start(o));
+    Peer ws(server.port());
+    ws.send("GET /ws HTTP/1.1\r\nHost: unit\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+    ws.read([](const std::string& s) { return s.find("\r\n\r\n") != std::string::npos; });
+    for (int i = 0; i < 100 && server.clients() == 0; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    REQUIRE(server.clients() == 1);
+    // A masked text frame (clients always mask): two lines.
+    const std::string text = "p step.3\nt enc.1 1";
+    const std::uint8_t mask[4] = {1, 2, 3, 4};
+    std::string frame;
+    frame += static_cast<char>(0x81);
+    frame += static_cast<char>(0x80 | text.size());
+    frame.append(reinterpret_cast<const char*>(mask), 4);
+    for (std::size_t i = 0; i < text.size(); ++i)
+        frame += static_cast<char>(text[i] ^ mask[i % 4]);
+    ws.send(frame);
+    std::vector<w::WebInput> got;
+    for (int i = 0; i < 200 && got.size() < 2; ++i)
+    {
+        auto more = server.takeInput();
+        got.insert(got.end(), more.begin(), more.end());
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(got.size() == 2);
+    CHECK(got[0].control.control == sp16::step(3));
+    CHECK(got[1].control.control == sp16::knob(1));
+    CHECK(got[1].control.value == 1);
+
+    server.publishLamps("L pad.1:ff0000");
+    const auto msg = ws.read([](const std::string& s) { return s.find("ff0000") != std::string::npos; });
+    REQUIRE(msg.size() >= 2);
+    CHECK(static_cast<std::uint8_t>(msg[0]) == 0x81); // FIN + text
+    CHECK(msg.find("L pad.1:ff0000") != std::string::npos);
+    server.stop();
 }

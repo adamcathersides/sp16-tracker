@@ -20,6 +20,11 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 - TRACKER: **SHIFT + SELECT push** moves the cursor through the fields NOTE → VEL → VOL → FX (a tap picks one); knob 4
   edits the field (VEL / VOL / FX value), knob 3 the FX command; **SELECT push** on VOL / FX clears that field.
 
+- **Web display: full editing from the browser** — touch / click the screen, the computer keyboard (the desktop
+  app's key map), and a panel under the screen: pads (velocity by where you hit), STEP 1–16, BAR 1–4, knobs 1–6 and
+  SELECT (drag, wheel or ‹ ›), SHIFT, HOME, BACK, transport, pad modes, and MIXER / BROWSE / UTILITY / PROJECT /
+  UNDO / REDO / COPY / PASTE / CLEAR. The panel's buttons light like the unit's lamps. PANEL hides it.
+
 ### Changed
 - Projects from 0.1.x keep their notes' volumes as VEL.
 

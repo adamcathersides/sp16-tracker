@@ -272,7 +272,8 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
 void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
 {
     auto* panel = platform_ != nullptr ? platform_->panel() : nullptr;
-    if (panel == nullptr || ! panel->caps().lamps || nowMs - lampsMs_ < kLampFrameMs)
+    const bool panelLamps = panel != nullptr && panel->caps().lamps;
+    if ((! panelLamps && ! lampSink_) || nowMs - lampsMs_ < kLampFrameMs)
         return;
     lampsMs_ = nowMs;
     surface::LampFeed lf;
@@ -296,6 +297,9 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
     router_.lamps(f, lf, nowMs);
     if (unitSection_)
         unitSection_->lamps(f);
-    surface::apply(f, nowMs, router_.options().brightness, *panel);
+    if (lampSink_)
+        lampSink_(f, nowMs);
+    if (panelLamps)
+        surface::apply(f, nowMs, router_.options().brightness, *panel);
 }
 } // namespace app
