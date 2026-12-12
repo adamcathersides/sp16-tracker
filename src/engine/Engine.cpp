@@ -488,6 +488,41 @@ void Engine::accumulateFeed() noexcept
             feedAcc_.peak[k][c] = std::max(feedAcc_.peak[k][c], m.peak[k][c]);
     feedAcc_.clip |= m.clip;
     feedFrames_ += kBlockFrames;
+    accumulateScopes();
+}
+
+void Engine::accumulateScopes() noexcept
+{
+    constexpr int kStep = TrackScopes::kDecimate;
+    constexpr int kNew = kBlockFrames / kStep;
+    if (! scopesOn())
+    {
+        if (scopesFilled_) // a later start begins flat, not with an old picture
+        {
+            for (auto& r : scopeRing_)
+                r.fill(0);
+            scopesFilled_ = false;
+        }
+        return;
+    }
+    scopesFilled_ = true;
+    const std::uint16_t out = mixer_.stripOutputMask();
+    for (int t = 0; t < kTracks; ++t)
+    {
+        auto* dst = scopeRing_[static_cast<std::size_t>(t)].data() + scopeHead_;
+        if (((out >> t) & 1u) == 0)
+        {
+            std::memset(dst, 0, kNew);
+            continue;
+        }
+        const auto& blk = b_->track[static_cast<std::size_t>(t)];
+        for (int i = 0; i < kNew; ++i)
+        {
+            const float x = std::clamp(0.5f * (blk.l[i * kStep] + blk.r[i * kStep]), -1.0f, 1.0f);
+            dst[i] = static_cast<std::int8_t>(std::lrint(x * 127.0f));
+        }
+    }
+    scopeHead_ = (scopeHead_ + kNew) % TrackScopes::kPoints;
 }
 
 void Engine::publishFeed() noexcept
@@ -555,6 +590,20 @@ void Engine::publishFeed() noexcept
         for (int c = 0; c < 2; ++c)
             feedAcc_.peakHold[k][c] = peakHold_.value(k, c);
     feed_.store(feedAcc_);
+    if (scopesFilled_) // fork: the track scopes, the ring oldest point first
+    {
+        const auto head = static_cast<std::size_t>(scopeHead_);
+        constexpr auto kP = static_cast<std::size_t>(TrackScopes::kPoints);
+        for (int t = 0; t < kTracks; ++t)
+        {
+            const auto& r = scopeRing_[static_cast<std::size_t>(t)];
+            auto& w = scopeAcc_.wave[static_cast<std::size_t>(t)];
+            std::memcpy(w.data(), r.data() + head, kP - head);
+            std::memcpy(w.data() + (kP - head), r.data(), head);
+        }
+        ++scopeAcc_.serial;
+        scopes_.store(scopeAcc_);
+    }
     feedAcc_.clip = 0;
     for (auto& k : feedAcc_.peak)
         k[0] = k[1] = 0.0f;

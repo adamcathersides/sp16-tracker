@@ -91,6 +91,7 @@ On screens without a cursor (MIXER, LIVE, UTILITY …): **← →** pick a knob 
 | **Ctrl + C** / **Ctrl + V** | Copy / paste (the TRACKER's block) |
 | **Ctrl + 1 / 2 / 3 / 4** | MIXER / BROWSE / UTILITY / PROJECT |
 | **Ctrl + B** / **Ctrl + H** | BACK / HOME (TRACKER ↔ LIVE) |
+| **Ctrl + O** | Track waveforms OFF › SMALL › LARGE (TRACKER) |
 | **F1–F4** | BAR 1–4 |
 | **F5** / **F6** / **F7** / **F8** | Pad modes TRACK / MUTE / SLICE / SCALE |
 | **F11** | SCENE (opens / closes the POOL panel) |

@@ -203,7 +203,7 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
           "HEADPHONES", "AFS SEND", "AFS RETURN"}},
         {"utility.display",
          {"LCD BRIGHTNESS", "SCREEN SAVER", "THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE",
-          "TOUCH PANEL CALIBRATION"}},
+          "WAVEFORM", "WAVEFORM LINE", "WAVEFORM METER", "TOUCH PANEL CALIBRATION"}},
         {"utility.system",
          {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
           "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB"}}, // fork: NETWORK (DHCP)
@@ -222,7 +222,7 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
           List {"SYNC SOURCE SELECT", "AUDIO IN SOURCE", "AUDIO IN OFFSET", "LINK SETTING"});
     const u::UtilityView desktop {}; // no backlight, standby or touch panel
     CHECK(u::rowLabels("utility.display", values, &desktop) ==
-          List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE"});
+          List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE", "WAVEFORM", "WAVEFORM LINE", "WAVEFORM METER"});
     // fork: NETWORK's STATIC addresses while it is STATIC; the desktop keeps its own network: only WEB DISPLAY's rows.
     values.set("net.mode", 0, 1);
     CHECK(u::rowLabels("utility.system", values, &view) ==

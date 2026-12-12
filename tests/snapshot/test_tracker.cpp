@@ -1532,3 +1532,84 @@ TEST_CASE("snapshot.shell: on a screen without a cursor the note keys play the s
     fx.shell->dispatch({K::Press, sp16::Control::ExtFieldRight, 0}, fx.now);
     CHECK(has(texts(fx.settle()), "KNOB 2"));
 }
+
+TEST_CASE("snapshot.tracker: track scopes under the headers — knob page 2 WAVEFORM, the keyboard's Ctrl+O, each track's "
+          "output in its colour (Developer 2026-12-12)",
+          "[snapshot][tracker][scope]")
+{
+    namespace L = gui::layout;
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    v.songMode = true;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    // Track 01 sounds a tone (half scale), track 02 is silent.
+    auto& sc = fx.shell->feeds().scopesToFill();
+    for (int i = 0; i < gui::ScopeSnapshot::kPoints; ++i)
+        sc.wave[0][static_cast<std::size_t>(i)] = static_cast<std::int8_t>(std::lround(63.0 * std::sin(i * 0.3)));
+    fx.shell->feeds().setScopesLive(true);
+    const auto own = gui::theme::trackColour(1);
+    const float laneTop = L::contentTop + 28; // under the 28 lpx header
+    auto traceFills = [&](const gui::DrawList& dl, float laneH) {
+        int n = 0;
+        float lo = 1e9f, hi = -1e9f;
+        for (const auto& c : dl.commands())
+            if (c.op == gui::DrawCmd::Op::Fill && c.argb == own && c.rect.y >= laneTop && c.rect.y < laneTop + laneH)
+            {
+                ++n;
+                lo = std::min(lo, c.rect.y);
+                hi = std::max(hi, c.rect.y + c.rect.h);
+            }
+        return std::pair {n, hi - lo};
+    };
+    auto first = fx.settle();
+    CHECK(traceFills(first, 40).first == 0); // OFF by default: no lane
+    const auto tOff = texts(first);
+    const auto rowsOff = std::count(tOff.begin(), tOff.end(), std::string("12"));
+
+    // Knob page 2, knob 5 = WAVEFORM: OFF › SMALL › LARGE.
+    const auto lx = static_cast<std::int16_t>(std::lround(40 / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround((L::stripY + 12) / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+    auto t = texts(fx.settle());
+    CHECK(has(t, "WAVEFORM"));
+    CHECK(has(t, "OFF"));
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob5, 1}, fx.now);
+    const auto& small = fx.settle();
+    t = texts(small);
+    CHECK(has(t, "SMALL"));
+    const auto [nSmall, spanSmall] = traceFills(small, 20);
+    CHECK(nSmall > 20);       // the cursor's FULL column: one 2 lpx column per step
+    CHECK(spanSmall > 10.0f); // a half-scale tone fills the lane (scaled up to its peak)
+    CHECK(spanSmall <= 18.0f);
+    snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-scope-small.ppm");
+
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob5, 1}, fx.now);
+    const auto& large = fx.settle();
+    CHECK(has(texts(large), "LARGE"));
+    CHECK(traceFills(large, 40).second > 30.0f);
+    snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-scope-large.ppm");
+
+    // Knob 6 = METER: a level meter beside each waveform (the MIXER's levels); track 01 at −6 dBFS.
+    gui::MeterSnapshot m;
+    m.trackPeak[0] = {0.5f, 0.5f};
+    fx.shell->feeds().supply(m, gui::PlayheadSnapshot {});
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, 1}, fx.now);
+    const auto& metered = fx.settle();
+    CHECK(has(texts(metered), "METER"));
+    CHECK(has(texts(metered), "ON"));
+    CHECK(traceFills(metered, 40).first > 20); // the waveform stays, narrower
+    snapshot::writePpm(snapshot::render(fx.dl), std::string(APP_ARTIFACT_DIR) + "/tracker-scope-meter.ppm");
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Knob6, -1}, fx.now);
+    CHECK(has(texts(fx.settle()), "OFF"));
+
+    // The lane takes rows from the pattern; the keyboard's WAVEFORM control steps on (LARGE › OFF).
+    fx.shell->dispatch({hal::ControlEvent::Kind::Press, sp16::Control::ExtScope, 0}, fx.now);
+    fx.shell->dispatch({hal::ControlEvent::Kind::Release, sp16::Control::ExtScope, 0}, fx.now);
+    const auto& off = fx.settle();
+    CHECK(traceFills(off, 40).first == 0);
+    const auto tBack = texts(off);
+    CHECK(std::count(tBack.begin(), tBack.end(), std::string("12")) == rowsOff);
+}

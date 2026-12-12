@@ -32,6 +32,13 @@ struct PlayheadSnapshot
     PlayheadSnapshot() { trackPosition.fill(-1.0f); }
 };
 
+// Fork (TRACKER scopes): each track's output, oldest point first, int8 (±127 = ±1.0); engine::TrackScopes' copy.
+struct ScopeSnapshot
+{
+    static constexpr int kPoints = 256;
+    std::array<std::array<std::int8_t, kPoints>, core::kTracks> wave {};
+};
+
 class EngineFeeds
 {
 public:
@@ -45,6 +52,14 @@ public:
         live_ = true;
     }
     void reset() noexcept { *this = EngineFeeds {}; }
+    // Fork: the track scopes (supplied only while a screen shows them; scopesLive() false = none this frame).
+    ScopeSnapshot& scopesToFill() noexcept { return scopes_; }
+    void setScopesLive(bool live) noexcept { scopesLive_ = live; }
+    bool scopesLive() const noexcept { return scopesLive_; }
+    const std::array<std::int8_t, ScopeSnapshot::kPoints>& scope(int track0) const noexcept
+    {
+        return scopes_.wave[static_cast<std::size_t>(track0 & (core::kTracks - 1))];
+    }
 
     // Once per frame (a second call with the same nowMs does nothing). `state` may be null.
     void poll(double nowMs, const UiState* state) noexcept;
@@ -74,6 +89,8 @@ public:
 
 private:
     MeterSnapshot supplied_ {};
+    ScopeSnapshot scopes_ {};
+    bool scopesLive_ = false;
     PlayheadSnapshot suppliedPlayhead_ {}, playhead_ {};
     bool live_ = false;
     double lastPollMs_ = -1e18;

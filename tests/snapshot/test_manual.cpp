@@ -11,6 +11,7 @@
 #include "gui/screens/tracker/TrackerView.h"
 #include "gui/screens/utility/UtilityView.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -191,6 +192,45 @@ TEST_CASE("manual: TRACKER", "[.manual]")
     v.tracks[2].muted = true;
     fx.shell->state().tracks[2].muted = true;
     shot(fx, "tracker-mute");
+    v.tracks[2].muted = false;
+    fx.shell->state().tracks[2].muted = false;
+
+    // Track scopes, LARGE, playing: a waveform per sounding track (made up here: no audio in the snapshot tests).
+    fx.values.set("tracker.scope", 0, 2.0f);
+    fx.values.set("tracker.scopeMeter", 0, 1.0f);
+    {
+        gui::MeterSnapshot m; // levels to match the waveforms below
+        const float lv[] = {0.8f, 0.45f, 0.2f, 0.5f, 0.3f, 0.35f};
+        for (int t = 0; t < 6; ++t)
+            m.trackPeak[static_cast<std::size_t>(t)] = {lv[t], lv[t] * 0.9f};
+        fx.shell->feeds().supply(m, gui::PlayheadSnapshot {});
+    }
+    auto& sc = fx.shell->feeds().scopesToFill();
+    std::uint32_t noise = 12345;
+    for (int i = 0; i < gui::ScopeSnapshot::kPoints; ++i)
+    {
+        const double x = i;
+        noise = noise * 1664525u + 1013904223u;
+        const double n = static_cast<double>(noise >> 8) / static_cast<double>(1u << 24) * 2.0 - 1.0;
+        const auto put8 = [&](int t, double y) {
+            sc.wave[static_cast<std::size_t>(t)][static_cast<std::size_t>(i)] =
+                static_cast<std::int8_t>(std::lround(std::clamp(y, -1.0, 1.0) * 127.0));
+        };
+        put8(0, 0.9 * std::sin(x * 0.06) * std::exp(-x / 400.0));                  // kick: a low decaying sine
+        put8(1, 0.5 * n * std::exp(-x / 300.0) + 0.2 * std::sin(x * 0.25));      // snare: noise + body
+        put8(2, 0.25 * n);                                                        // hats
+        put8(3, 0.6 * (std::fmod(x * 0.035, 1.0) * 2.0 - 1.0));                   // bass: a saw
+        put8(4, std::sin(x * 0.12) >= 0 ? 0.35 : -0.35);                          // lead: a square
+        put8(5, 0.4 * std::sin(x * 0.09) + 0.2 * std::sin(x * 0.27));            // pad
+    }
+    fx.shell->feeds().setScopesLive(true);
+    v.playStep = 9;
+    fx.shell->state().playing = true;
+    shot(fx, "tracker-waveforms");
+    v.playStep = 0;
+    fx.shell->state().playing = false;
+    fx.values.set("tracker.scope", 0, 0.0f);
+    fx.values.set("tracker.scopeMeter", 0, 0.0f);
 }
 
 TEST_CASE("manual: POOL", "[.manual]")

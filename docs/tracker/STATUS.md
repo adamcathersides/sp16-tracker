@@ -747,3 +747,25 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   cc4854cf): ARRANGER LOOP + JUMP, the START point persistent (Developer: "start point should stay until I change
   it"; TrackerPlayer::start keeps cue_). 0.4.0 went out on the branch's green CI without a local full ctest
   (Developer's call). On the unit: the 0.4.0 SP-16 build (218f1434). Handoff: CLAUDE.md "Next step".
+- 0.5.0 TRACK WAVEFORMS (branch feat/track-scopes; Developer 2026-12-12: "classic trackers had a waveform per track …
+  at the top of each track … toggled"; chose: track output post-fader, OFF / SMALL / LARGE, knob page 2 + key +
+  UTILITY; then "smoother", "slightly thinner", "make it a setting", "call it waveform", "optionally a VU meter too,
+  like the ones in the mixer"). Engine: engine::TrackScopes (Engine.h; 16 × 256 int8 points, (L + R) / 2 of each
+  track's post-fader block (BlockBuffers::track, Mixer::stripOutputMask) every 4th frame ≈ 21 ms) filled in
+  accumulateScopes() only while Engine::setScopes(true), published per period through its own SeqLock (scopes_);
+  the ring is cleared once when they go off. App: GuiHost::frame turns them on while setting tracker.scope > 0 AND
+  TRACKER is the screen, copies them into gui::EngineFeeds (ScopeSnapshot, scopesToFill / setScopesLive / scope(t)).
+  GUI (TrackerScreen): a lane under the headers (headH() = kHeadH + 0 / 20 / 40; visibleRows() follows), drawScope:
+  128 of the points from the latest rising zero crossing, gain up to ×4 (peak floor 32), one 1.6 lpx column per unit
+  pixel, interpolated ends + the line's thickness (tracker.scopeLine FINE / THIN / MEDIUM / THICK, half widths
+  0.5 / 0.7 / 1.0 / 1.4 lpx); muted 35 %; flat when silent. drawLaneMeter (tracker.scopeMeter): two 4 lpx bars from
+  EngineFeeds::track (the MIXER's levels), −48 … +3 dB, the mixer's zones + peak line; narrow columns (RAIN, COMPACT)
+  show the meter alone. Knob page 2: knob 5 WAVEFORM, knob 6 METER (toasts); keyboard Control ext.scope (appended to
+  the X-macro, default Ctrl + O, label WAVEFORM) cycles; UTILITY › DISPLAY rows WAVEFORM / WAVEFORM LINE / WAVEFORM
+  METER. dirty(): also while stopped if any lane meter moves or a waveform is not flat. User-facing name = WAVEFORM
+  (code / setting keys keep "scope"). Manual tracker.md "Track waveforms" (+ img/tracker-waveforms.png), reference,
+  desktop keys; CHANGELOG [0.5.0]; SP16_TRACKER_VERSION 0.5.0.
+  Tests: engine [scope] (only the sounding track, both signs, fader flattens, nothing published while off), snapshot
+  [scope] (knobs 5 / 6, Ctrl + O, lane sizes, the meter), utility row lists; full ctest + linux-release before merge.
+  VERIFIED on the unit by Developer (pre-merge SP-16 builds over SSH): "looks great", "much smoother", "this is great".
+  Not measured: the GUI's CPU with LARGE + METER on the unit (the lane redraws each frame).

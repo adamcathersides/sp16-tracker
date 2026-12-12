@@ -46,6 +46,8 @@
 #include "gui/screens/tracker/RowDirection.h"
 
 #include "deck/boards/sp16/Controls.h"
+#include "gui/core/Feeds.h"
+#include "gui/widgets/Meter.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -100,7 +102,22 @@ constexpr int kFxCommandCount = static_cast<int>(sizeof kFxCommands);
 // The settings that keep VIEW, OCTAVE and EDIT STEP (utility/SettingsColumns.cpp).
 constexpr std::string_view kSetView = "tracker.view", kSetOctave = "tracker.octave", kSetEditStep = "tracker.editStep",
                            kSetFollow = "tracker.follow", kSetInstrument = "tracker.currentInstrument",
-                           kSetSlotPage = "tracker.slotPage";
+                           kSetSlotPage = "tracker.slotPage", kSetScope = "tracker.scope",
+                           kSetScopeLine = "tracker.scopeLine", kSetScopeMeter = "tracker.scopeMeter";
+// Track waveforms ("scopes" in the code; Developer 2026-12-12): a lane under the headers, each track's output in its colour; OFF / SMALL / LARGE.
+constexpr int kScopeSizes = 3;
+constexpr float kScopeH[kScopeSizes] = {0, 20, 40};
+constexpr std::string_view kScopeNames[kScopeSizes] = {"OFF", "SMALL", "LARGE"};
+// WAVEFORM LINE (UTILITY › DISPLAY): half the trace's thickness in lpx — FINE ≈ 0.6, THIN ≈ 0.9 (default), MEDIUM ≈ 1.25,
+// THICK ≈ 1.75 px on the unit (its 800 px show the 1280 lpx canvas).
+constexpr float kScopeHalfLine[] = {0.5f, 0.7f, 1.0f, 1.4f};
+constexpr int kScopeLines = static_cast<int>(std::size(kScopeHalfLine));
+// The lane's level meter (Developer: "optionally a VU meter too, like the ones in the mixer"): two bars (L, R) right
+// of the waveform in the mixer's zones and peak line, on a scale fitted to the lane (−48 dB … +3 dB).
+constexpr float kLaneBarW = 4, kLaneBarGap = 2, kLaneMeterW = 2 * kLaneBarW + kLaneBarGap, kLaneMeterGap = 3;
+constexpr float kLaneFloorDb = -48.0f, kLaneTopDb = 3.0f;
+constexpr float kLaneMinWaveW = 16; // lpx: a narrower waveform beside the meter is left out
+constexpr int kScopeShown = 128; // points drawn (of gui::ScopeSnapshot::kPoints): ≈ 10 ms, triggered on a rising zero
 constexpr int kSlotsPerPage = core::kTracks, kSlotPages = 4; // STEP 1–16 × BAR 1–4
 constexpr int kKnobs = core::kKnobs;
 constexpr int kDeleteKey = core::kTracks, kInsertKey = kDeleteKey - 1, kFreeKey = kInsertKey - 1 /* SHIFT + STEP 14: free */, kPhraseKey = kFreeKey - 1; // SHIFT + STEP 13–16
@@ -147,13 +164,16 @@ const ColumnSpec kVolSpec = makeColumn("VOL", -1, 128), kCmdSpec = makeColumn("F
 // Knob page 2, PATTERN (Developer 2026-12-12: "the number of pattern rows and LPB on the pattern screen"): a tap on the
 // strip's tab swaps pages. PATTERN (the one edited) · ROWS (its length; a beat per detent, SHIFT: one row) · LPB (the
 // song's) · COLOUR (NONE + the 16 track colours, as ARRANGER's knob 6); the other columns stay empty.
-constexpr int kPageKnobs = 4, kKnobPattern = 0, kKnobRows = 1, kKnobLpb = 2, kKnobColour = 3;
+constexpr int kPageKnobs = 6, kKnobPattern = 0, kKnobRows = 1, kKnobLpb = 2, kKnobColour = 3, kKnobScope = 4,
+              kKnobMeter = 5;
 constexpr int kMaxRowsN = 256, kMaxLpb = 32, kColours = core::kTracks;
-constexpr std::string_view kPageKeys[kPageKnobs] = {"trk.pagePattern", "trk.pageRows", "trk.pageLpb", "trk.pageColour"};
+constexpr std::string_view kPageKeys[kPageKnobs] = {"trk.pagePattern", "trk.pageRows", "trk.pageLpb", "trk.pageColour",
+                                                    "trk.pageScope", "trk.pageMeter"};
 const ColumnSpec kPageSpecs[kPageKnobs] = {makeColumn("PATTERN", 0, kMaxPattern), makeColumn("ROWS", 1, kMaxRowsN),
-                                           makeColumn("LPB", 1, kMaxLpb), makeColumn("COLOUR", -1, kColours - 1)};
+                                           makeColumn("LPB", 1, kMaxLpb), makeColumn("COLOUR", -1, kColours - 1),
+                                           makeColumn("WAVEFORM", 0, kScopeSizes - 1), makeColumn("METER", 0, 1)};
 constexpr std::string_view kTabNotes = "TRACKER  1/2", kTabPattern = "PATTERN  2/2";
-constexpr StripSpec kPatternStrip {kTabPattern, {kPageKeys[0], kPageKeys[1], kPageKeys[2], kPageKeys[3], {}, {}}, 0};
+constexpr StripSpec kPatternStrip {kTabPattern, {kPageKeys[0], kPageKeys[1], kPageKeys[2], kPageKeys[3], kPageKeys[4], kPageKeys[5]}, 0};
 // A COLOUR's track colour index 0–15, −1 = none, −2 = a colour of its own (the picker).
 int paletteIndex(int rgb)
 {
@@ -224,7 +244,11 @@ public:
 
     // Rows the area holds, and the first one shown: the band sits at kCursorBand of the area and the list scrolls
     // under it, except at the pattern's ends, where the band moves instead (no empty rows above row 0).
-    static int visibleRows() { return static_cast<int>((kArea.h - kHeadH - kFootH - 4) / kRowH); }
+    int scopeSize() const { return std::clamp(setting(kSetScope, 0), 0, kScopeSizes - 1); }
+    float scopeH() const { return kScopeH[scopeSize()]; }
+    bool meterOn() const { return setting(kSetScopeMeter, 0) != 0; }
+    float headH() const { return kHeadH + scopeH(); } // the headers + the scope lane
+    int visibleRows() const { return static_cast<int>((kArea.h - headH() - kFootH - 4) / kRowH); }
     int firstRowShown(int centre) const
     {
         const int shown = visibleRows();
@@ -319,10 +343,14 @@ public:
                                                       : theme::trackColour(t + 1, true);
             dl.fill({cx, kArea.y + kHeadH - 4, stripW, t == track_ ? 3.0f : 2.0f}, strip);
         }
-        dl.fill({kArea.x + 4, kArea.y + kHeadH - 1, kArea.w - 8, 1}, p.border);
+        if (scopeH() > 0)
+            for (int t = first; t < last; ++t)
+                drawScope(dl, ctx, t, {colX[static_cast<std::size_t>(t)], kArea.y + kHeadH + 1, widthOf(t) - 8, scopeH() - 3},
+                          v.tracks[static_cast<std::size_t>(t)].muted);
+        dl.fill({kArea.x + 4, kArea.y + headH() - 1, kArea.w - 8, 1}, p.border);
 
         // Rows: the band at kCursorBand of the rows area; rows above and below scroll past it.
-        const float top = kArea.y + kHeadH;
+        const float top = kArea.y + headH();
         const int centre = bandRow();
         const int firstRow = firstRowShown(centre);
         const bool isPlaying = playing();
@@ -482,7 +510,27 @@ public:
                 theme::withOpacity(c.fxCommand != 0 || c.locks > 0 ? p.warn : p.text3, dim), fxText);
     }
 
-    bool dirty(double) const override { return host_ != nullptr && host_->state().playing; }
+    bool dirty(double) const override
+    {
+        if (host_ == nullptr)
+            return false;
+        if (host_->state().playing)
+            return true;
+        // Stopped with the waveform lane on: while anything in it still moves (an audition, a tail, a falling meter).
+        if (scopeSize() == 0)
+            return false;
+        const auto& f = host_->feeds();
+        for (int t = 0; t < core::kTracks; ++t)
+        {
+            if (meterOn() && Meter::moving(f.track(t + 1)))
+                return true;
+            if (f.scopesLive())
+                for (const auto x : f.scope(t))
+                    if (x != 0)
+                        return true;
+        }
+        return false;
+    }
 
     bool handle(const hal::ControlEvent& e, UiContext&) override
     {
@@ -944,6 +992,7 @@ private:
             if (needEdit())
                 enterOff(false);
             return true;
+        case C::ExtScope: setScope((scopeSize() + 1) % kScopeSizes); return true; // OFF › SMALL › LARGE
         default: return false;
         }
     }
@@ -974,10 +1023,132 @@ private:
                                           : std::snprintf(text.data(), text.size(), "OWN"); // picked in ARRANGER
             break;
         }
+        case kKnobMeter:
+            c.value = meterOn() ? 1.0f : 0.0f;
+            len = std::snprintf(text.data(), text.size(), "%s", meterOn() ? "ON" : "OFF");
+            break;
+        case kKnobScope:
+        {
+            const int k = scopeSize();
+            c.value = static_cast<float>(k);
+            len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(kScopeNames[k].size()), kScopeNames[k].data());
+            break;
+        }
         default: c.disabled = true; return;
         }
         c.disabled = false;
         c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(kTextChars) - 1)));
+    }
+    void setScope(int size)
+    {
+        size = std::clamp(size, 0, kScopeSizes - 1);
+        store(kSetScope, size);
+        char t[32];
+        std::snprintf(t, sizeof t, "WAVEFORM %.*s", static_cast<int>(kScopeNames[size].size()), kScopeNames[size].data());
+        host_->showToast(t);
+    }
+    // One track's scope in `r`: its output (gui::EngineFeeds::scope) from a rising zero crossing, kScopeShown points,
+    // scaled up to ×4 for quiet tracks; a flat line when silent, muted or the feed is not live.
+    void drawScope(DrawList& dl, const UiContext& ctx, int t, RectF r, bool muted) const
+    {
+        if (meterOn())
+        {
+            // The meter at the right; a column too narrow for a useful waveform (RAIN, COMPACT) shows the meter only.
+            const float mw = std::min(kLaneMeterW, r.w);
+            drawLaneMeter(dl, ctx, t, {r.x + r.w - mw, r.y, mw, r.h}, muted);
+            r.w -= mw + kLaneMeterGap;
+            if (r.w < kLaneMinWaveW)
+                return;
+        }
+        const auto& p = ctx.palette;
+        dl.fill(r, theme::withOpacity(p.text3, 0.10f), tk::radiusXs);
+        const std::uint32_t colour = theme::withOpacity(theme::trackColour(t + 1), muted ? 0.35f : 1.0f);
+        const float mid = r.y + r.h / 2;
+        const bool live = host_ != nullptr && host_->feeds().scopesLive();
+        if (! live || r.w < 4)
+        {
+            dl.fill({r.x, mid, r.w, 1}, colour);
+            return;
+        }
+        const auto& w = host_->feeds().scope(t);
+        constexpr int kN = gui::ScopeSnapshot::kPoints;
+        // The newest window, moved back to the latest rising zero crossing before it (a steady picture of a tone).
+        int start = kN - kScopeShown;
+        for (int i = kN - kScopeShown; i > 0; --i)
+            if (w[static_cast<std::size_t>(i - 1)] < 0 && w[static_cast<std::size_t>(i)] >= 0)
+            {
+                start = i;
+                break;
+            }
+        int peak = 0;
+        for (int i = start; i < start + kScopeShown; ++i)
+            peak = std::max(peak, std::abs(static_cast<int>(w[static_cast<std::size_t>(i)])));
+        if (peak == 0)
+        {
+            dl.fill({r.x, mid, r.w, 1}, colour);
+            return;
+        }
+        const float half = r.h / 2 - 1;
+        const float gain = half / static_cast<float>(std::max(peak, 32)); // full height from −12 dB, louder clips not
+        // The trace as a line of even thickness: one column per screen pixel of the unit (its 800 px show the 1280 lpx
+        // canvas), each spanning the waveform between its edges — read between the points (linear), with every point
+        // inside — widened by the line's thickness; the renderers' edge coverage smooths the fractional ends.
+        constexpr float kStep = 1.6f;
+        const float halfLine = kScopeHalfLine[std::clamp(setting(kSetScopeLine, 1), 0, kScopeLines - 1)];
+        constexpr float kLast = static_cast<float>(kScopeShown - 1);
+        auto yAt = [&](float pos) {
+            const int i = std::min(static_cast<int>(pos), kScopeShown - 2);
+            const float f = pos - static_cast<float>(i);
+            const float a0 = w[static_cast<std::size_t>(start + i)], a1 = w[static_cast<std::size_t>(start + i + 1)];
+            return mid - (a0 + (a1 - a0) * f) * gain;
+        };
+        const int cols = std::max(1, static_cast<int>(r.w / kStep));
+        const float step = r.w / static_cast<float>(cols);
+        for (int c = 0; c < cols; ++c)
+        {
+            const float p0 = kLast * static_cast<float>(c) / static_cast<float>(cols);
+            const float p1 = kLast * static_cast<float>(c + 1) / static_cast<float>(cols);
+            float lo = std::min(yAt(p0), yAt(p1)), hi = std::max(yAt(p0), yAt(p1));
+            for (int i = static_cast<int>(p0) + 1; static_cast<float>(i) < p1; ++i)
+            {
+                const float y = yAt(static_cast<float>(i));
+                lo = std::min(lo, y);
+                hi = std::max(hi, y);
+            }
+            dl.fill({r.x + static_cast<float>(c) * step, lo - halfLine, step, hi - lo + 2 * halfLine}, colour);
+        }
+    }
+    // The lane's level meter: the track's post-fader level (EngineFeeds, as the MIXER's), L and R, in the mixer's
+    // zones (meter-low, -mid from −6 dB, -high from −1 dB) with its peak line; dimmed while muted.
+    void drawLaneMeter(DrawList& dl, const UiContext& ctx, int t, RectF r, bool muted) const
+    {
+        const auto& p = ctx.palette;
+        const auto& l = host_->feeds().track(t + 1);
+        const float op = muted ? 0.4f : 1.0f;
+        auto yOf = [&](float db) {
+            const float k = (std::clamp(db, kLaneFloorDb, kLaneTopDb) - kLaneFloorDb) / (kLaneTopDb - kLaneFloorDb);
+            return r.y + r.h - k * r.h;
+        };
+        const float bw = std::min(kLaneBarW, (r.w - kLaneBarGap) / 2);
+        const float yMid = yOf(-6.0f), yHigh = yOf(-1.0f), bottom = r.y + r.h;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            const float bx = r.x + static_cast<float>(ch) * (bw + kLaneBarGap);
+            dl.fill({bx, r.y, bw, r.h}, p.surface3, 1);
+            const float db = l.db[ch];
+            if (db > kLaneFloorDb)
+            {
+                const float y = yOf(db);
+                const float lowTop = std::max(y, yMid);
+                dl.fill({bx, lowTop, bw, bottom - lowTop}, theme::withOpacity(p.meterLow, op));
+                if (y < yMid)
+                    dl.fill({bx, std::max(y, yHigh), bw, yMid - std::max(y, yHigh)}, theme::withOpacity(p.meterMid, op));
+                if (y < yHigh)
+                    dl.fill({bx, y, bw, yHigh - y}, theme::withOpacity(p.meterHigh, op));
+            }
+            if (l.peakDb[ch] > kLaneFloorDb)
+                dl.fill({bx, yOf(l.peakDb[ch]) - 0.5f, bw, 1.5f}, theme::withOpacity(p.text1, op));
+        }
     }
     bool patternTurn(int column, int detents, bool fine)
     {
@@ -997,6 +1168,11 @@ private:
             return true;
         }
         case kKnobLpb: host_->command({"arr.lpb", std::clamp(v.lpb + detents, 1, kMaxLpb), 0, 0}); return true;
+        case kKnobScope: setScope(scopeSize() + (detents > 0 ? 1 : -1)); return true;
+        case kKnobMeter:
+            store(kSetScopeMeter, detents > 0 ? 1 : 0);
+            host_->showToast(detents > 0 ? "METER ON" : "METER OFF");
+            return true;
         case kKnobColour:
         {
             const int k = std::clamp(std::max(paletteIndex(v.songPatternColour), -1) + detents, -1, kColours - 1);
@@ -1225,8 +1401,8 @@ private:
         if (! contains(kArea, x, y))
             return false;
         // A tap on a header picks the track (on the selected one: its CHANNEL menu — name, FX1 / FX2, mixer); a tap in
-        // the rows picks the row relative to the band.
-        const float top = kArea.y + kHeadH;
+        // the rows picks the row relative to the band (the scope lane counts as the header).
+        const float top = kArea.y + headH();
         const Density dens = density();
         float cx = kArea.x + kGutterW + 4;
         for (int t = first_; t < core::kTracks; ++t)

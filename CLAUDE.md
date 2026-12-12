@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-12, 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-12, 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,6 +76,11 @@ Last updated: 2026-12-12, 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released 
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+0.5.0 TRACK WAVEFORMS (branch feat/track-scopes, merged with Developer's go-ahead "lets release it", 2026-12-12):
+per-track waveform lane under TRACKER's headers + optional lane meters (STATUS last entry). Tried on the unit by
+Developer before the merge. Ask Developer: does the GUI stay responsive with LARGE + METER (CPU unmeasured)?
+Builds go to the stick over SSH (backup/ first) — see the auto-memory note, never in the repo.
+The handoff branch docs/handoff-0.4.0 went in with this release (feat/track-scopes was cut from it).
 RELEASED 0.4.0 (PR #14, 2026-12-12): ARRANGER LOOP (rail LOOP; SHIFT + LOOP stretches; LOOP inside = off; bracket +
 context-bar tag; saved, TrackerSong.loopStart / loopEnd) and JUMP (SHIFT + SELECT push / SHIFT + row tap: playing =
 next row; stopped = the START point, which stays until changed — Developer). NAME moved to the info panel.

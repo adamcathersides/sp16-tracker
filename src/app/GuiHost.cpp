@@ -284,6 +284,21 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         engine_->collect();
         feed = engine_->feed();
         supplyFeeds(shell_->feeds(), feed);
+        // Fork (TRACKER scopes, setting tracker.scope): the engine fills them only while TRACKER shows them.
+        const bool scopes = context_.settings != nullptr && context_.settings->get("tracker.scope", 0) >= 0.5f &&
+                            shell_->current().id == "track.tracker";
+        engine_->engine().setScopes(scopes);
+        auto& feeds = shell_->feeds();
+        if (scopes)
+        {
+            const auto s = engine_->engine().trackScopes();
+            static_assert(gui::ScopeSnapshot::kPoints == engine::TrackScopes::kPoints);
+            for (std::size_t t = 0; t < s.wave.size(); ++t)
+                feeds.scopesToFill().wave[t] = s.wave[t];
+            feeds.setScopesLive(s.serial != 0);
+        }
+        else
+            feeds.setScopesLive(false);
     }
     fillUiState(state, bus_.project(), live ? &feed : nullptr,
                 static_cast<const gui::popups::InputSourcesView*>(router_.view(gui::popups::kInputSourcesView)));
