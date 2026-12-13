@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-13, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-13 (handoff after 0.7.1 went on the unit), 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,18 +76,19 @@ Last updated: 2026-12-13, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via 
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-0.7.1 NEW MANUAL (branch docs/manual-v2, merged with Developer's go-ahead "lets get it released"; STATUS last entry):
-the manual is now site/ (Starlight). Edit pages in site/src/content/docs (rules: site/WRITING.md; map:
+0.7.1 NEW MANUAL RELEASED (2026-12-13, main = 171e6407; release run 49150381795 + pages run 49150381826 green; the
+manual is live). The unit runs v0.7.1 (md5 checked, restarted with ctl.sh; 0.7.0 in the stick's backup/).
+This branch (docs/handoff-0.7.1, NOT merged: a merge releases) holds these notes + the home page's tab title fix
+(site index.mdx: title Home, hero.title SP-16 Tracker; was "SP-16 Tracker | SP-16 Tracker"). Merge it with the
+next real change.
+The manual is site/ (Starlight). Edit pages in site/src/content/docs (rules: site/WRITING.md; map:
 site/astro.config.mjs sidebar), preview `cd site && npm install && npm run dev`; after UI changes run
 scripts/manual-shots.sh (screenshots + the annotated panel / screen SVGs). docs/ keeps only the developer notes.
 ASK Developer: read through the guides on the unit and say what is unclear; check the AMP ENVELOPE SETTING wording
 (bypass?) and the INSTRUMENT page's ENVELOPE knob page (flagged by the writers). Then the 0.7.0 questions below.
-0.7.0 MERGED 2026-12-13 (main = c9ad9c68, fast-forward of spike/webrtc, Developer: "yes"; release run 49146967642
-was queued when the chat ended — CHECK it: `gh run list --workflow release.yml -L 1`, `gh release view v0.7.0`; if it
-failed, fix on a branch). 0.7.0 = WEB AUDIO (LISTEN on the web display page plays MAIN over WebRTC, picture synced;
-docs/tracker/WEBRTC.md), the web page's own top bar (logo / controls centred / status), UTILITY › SYSTEM › RESTART /
-BOOT MENU (app/BootMenuSession: /tmp/bootmenu/request). The unit runs c9ad9c68's SP-16 build (0.6.1 in backup/).
-This branch (docs/handoff-0.7.0, NOT merged: a merge releases) holds these notes — merge it with the next change.
+0.7.0 RELEASED (2026-12-13): WEB AUDIO (LISTEN on the web display page plays MAIN over WebRTC, picture synced;
+docs/tracker/WEBRTC.md), the web page's own top bar, UTILITY › SYSTEM › RESTART / BOOT MENU
+(app/BootMenuSession: /tmp/bootmenu/request).
 ASK Developer: did UTILITY › SYSTEM › RESTART / BOOT MENU work on the unit (not tried in-app yet)? Browser audio on
 other browsers / a phone? Ideas left: the web panel overflows a phone's width; sender CPU (≈ +17 % of a core while
 listening: wake every 5 ms, bigger messages); the unit's mix clipped at 0 dBFS in recordings.

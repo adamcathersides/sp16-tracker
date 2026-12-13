@@ -891,3 +891,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   Web display: a MANUAL link beside PANEL (WebPage.h). Not yet checked by Developer: the four step-by-step guides
   and the reference pages in detail; the AMP ENVELOPE SETTING "bypass" wording and the INSTRUMENT page's ENVELOPE
   knob page (old fields?) were flagged by the writers for a check on the unit.
+- 0.7.1 RELEASED (2026-12-13, main 171e6407; release run 49150381795: CI + both builds + v0.7.1 published; pages run
+  49150381826: the manual live, old /manual/*.html URLs redirect). On the unit: v0.7.1 over SSH (0.7.0 in backup/),
+  md5 of the stick file = the running copy, restarted with ctl.sh (no power cycle); the unit's web page has the MANUAL
+  link. Branches docs/manual-v2 and docs/handoff-0.7.0 deleted. Handoff branch docs/handoff-0.7.1 (unmerged) also
+  fixes the home page's tab title ("Home | SP-16 Tracker"; site build checked).
