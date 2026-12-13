@@ -269,6 +269,8 @@ constexpr Setting kSettings[] = {
     // fork: the web display (app/web/WebServer; web_port=<port> in the settings also turns it on, and picks the port)
     choice("web.display", "WEB DISPLAY", lOffOn, 0, Kind::Bool),
     integer("web.fps", "FRAME RATE", 5, 30, 15, &formatFps, 5, 1),
+    // fork 0.7.0: the web display's browsers may hear MAIN (LISTEN on the page; app/web/WebRtcAudio)
+    choice("web.audio", "WEB AUDIO", lOffOn, 1, Kind::Bool),
     // fork 0.6.0: NETWORK AUDIO — RTP streams of MAIN (+ the tracks) to stream.dest (app/stream/AudioStreamer)
     choice("stream.on", "NETWORK AUDIO", lOffOn, 0, Kind::Bool),
     choice("stream.channels", "CHANNELS", lStreamChannels, 0),

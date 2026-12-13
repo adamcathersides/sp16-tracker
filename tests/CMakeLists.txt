@@ -116,6 +116,14 @@ app_target_defaults(tests_snapshot)
 catch_discover_tests(tests_snapshot TEST_PREFIX "snapshot: " DISCOVERY_MODE ${APP_DISCOVERY_MODE}
                      PROPERTIES LABELS "snapshot")
 app_unit_tests(app DEPS app::app)
+if(TARGET tests_app) # WEB AUDIO's end-to-end test plays the browser with libdatachannel (0.7.0)
+    if(APP_WEBRTC)
+        target_link_libraries(tests_app PRIVATE datachannel-static)
+        target_compile_definitions(tests_app PRIVATE APP_WEBRTC=1)
+    else()
+        target_compile_definitions(tests_app PRIVATE APP_WEBRTC=0)
+    endif()
+endif()
 if(TARGET tests_app AND TARGET clap_probe_tool)
     # app/PluginHost mounts the CLAP test plug-ins through the scanner's probe (an instrument, the effects; the SDK's
     # example synth: remote controls and a screen; the org.sixteen.screen/1 fixture: a knob bank; for the PLUGIN page).

@@ -78,6 +78,7 @@ struct AppContext
         std::uint16_t port = 0;
         int watching = 0;
         std::string error; // why it did not start ("" = it did, or it is off)
+        int listening = 0; // WEB AUDIO: browsers hearing MAIN (0.7.0)
     };
     std::function<WebDisplayInfo()> webDisplay;
     // NETWORK AUDIO's state for UTILITY (null: none, tests; app/stream/AudioStreamer).

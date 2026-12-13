@@ -4,6 +4,10 @@
 // on-page panel (pads, STEP / BAR, the six knobs, SELECT, transport and the other keys) lit by the unit's lamps.
 // One file, no external resources (the unit has no internet, and the page must load from it alone); the logo and
 // favicon (0.3.0) come from the same server (/logo.svg, /favicon.svg: WebLogo.h).
+// WEB AUDIO (0.7.0): LISTEN plays MAIN — WebRTC set up over the same WebSocket ("rtc …" lines, WebRtcAudio.h), the
+// audio on an unreliable data channel, each block scheduled on the audio clock with an adaptive lead (AudioWorklet is
+// not offered on plain-http pages); while listening, each screen frame
+// waits until the sound of the engine frame it shows comes out of the speakers (the frame message's heard frame).
 #pragma once
 
 #include <string_view>
@@ -26,6 +30,9 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
   #brand { position: fixed; left: 12px; top: 6px; height: 20px; pointer-events: none; }
   #state { position: fixed; left: 136px; top: 8px; font-size: 13px; opacity: .8; pointer-events: none; }
   #toggle { position: fixed; right: 10px; top: 6px; }
+  #listen { position: fixed; right: 84px; top: 6px; width: 72px; height: 24px; }
+  #listen.on { background: #2f5d3a; border-color: #4a8; }
+  #vol { position: fixed; right: 166px; top: 9px; width: 90px; }
   button { font: 600 12px system-ui, sans-serif; color: #ddd; background: #222; border: 1px solid #444;
            border-radius: 6px; padding: 0; touch-action: none; cursor: pointer; }
   button.held { outline: 2px solid #fff; }
@@ -53,6 +60,8 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
 <img id="brand" src="/logo.svg" alt="SP16 TRACKER">
 <div id="state">connecting…</div>
 <button id="toggle" style="width:64px;height:24px">PANEL</button>
+<button id="listen" title="Hear MAIN in this browser (WEB AUDIO)">LISTEN</button>
+<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="Volume">
 <div id="panel">
   <div class="grid pads" id="pads"></div>
   <div class="grid keys" id="keys"></div>
@@ -103,11 +112,11 @@ function path(x, y, w, h, r) {
 
 function draw(buf) {
   const v = new DataView(buf);
-  if (v.getUint8(0) !== 0x46 || v.getUint8(1) !== 1) return;
+  if (v.getUint8(0) !== 0x46 || v.getUint8(1) !== 2) return;
   const w = v.getUint16(2, true), h = v.getUint16(4, true);
   if (w !== canvasW || h !== canvasH) { canvasW = w; canvasH = h; last = buf; fit(); return; }
   const n = v.getUint32(6, true);
-  let at = 10;
+  let at = 18;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvasW, canvasH);
   for (let i = 0; i < n; ++i) {
@@ -301,19 +310,183 @@ document.getElementById("toggle").addEventListener("click", () => {
 });
 try { if (localStorage.getItem("sp16.panel") === "0") panel.classList.add("hidden"); } catch (_) {}
 
+
+// ---- WEB AUDIO (0.7.0): MAIN over WebRTC, played by an AudioWorklet; the picture waits for its sound ----
+const RATE = 44100;
+const listenBtn = document.getElementById("listen"), vol = document.getElementById("vol");
+let actx = null, gain = null, pc = null, listening = false, audioNote = "";
+let rep = null;            // set once blocks play
+const waiting = [];        // screen frames waiting for their sound: {buf, heard, at}
+let delayMs = 0;           // how long the last frame waited (the readout)
+try { const v = localStorage.getItem("sp16.volume"); if (v !== null) vol.value = v; } catch (_) {}
+vol.addEventListener("input", () => {
+  if (gain) gain.gain.value = Number(vol.value);
+  try { localStorage.setItem("sp16.volume", vol.value); } catch (_) {}
+});
+
+// The player: each message becomes an AudioBuffer started at an exact time on the audio clock (AudioWorklet is
+// only offered on secure pages, and this page is plain http on the LAN). The blocks follow each other sample-exact;
+// a lost block's slot stays silent (the frame stamps place every block); the start lead is the buffer (15 ms, + 10 ms
+// after a dropout, − 2 ms after a calm 10 s); the unit's clock drift is followed by a tiny playback-rate trim.
+let lead = 0.015, calmSince = 0, drops = 0;
+let anchor = null;         // the last block scheduled: {frame, time, rate} (engine frame `frame` starts at `time`)
+const MIN_LEAD = 0.008, MAX_LEAD = 0.2;
+
+function playBlock(frame, pcm) {
+  if (!actx) return;
+  const n = pcm.length >> 1, now = actx.currentTime;
+  let time;
+  if (anchor) {
+    const gap = frame - (anchor.frame + anchor.frames);
+    if (gap < 0) return;                                      // late or twice: already played over
+    time = anchor.time + (anchor.frames + gap) / (RATE * anchor.rate);
+  }
+  if (!anchor || time < now + 0.002 || frame - anchor.frame > RATE * 2) {
+    if (anchor) {                                             // ran dry (or a long gap): start again, a bigger buffer
+      ++drops; lead = Math.min(MAX_LEAD, lead + 0.01); calmSince = now;
+    }
+    time = now + lead;
+  }
+  // Drift: keep the lead near its target by playing up to 0.2 % faster or slower (inaudible).
+  const ahead = time - now;
+  const rate = Math.min(1.002, Math.max(0.998, 1 + (ahead - lead) * 0.05));
+  if (now - calmSince > 10 && lead > MIN_LEAD) { lead = Math.max(MIN_LEAD, lead - 0.002); calmSince = now; }
+  const buf = actx.createBuffer(2, n, RATE);
+  const l = buf.getChannelData(0), r = buf.getChannelData(1);
+  for (let i = 0; i < n; ++i) { l[i] = pcm[2 * i] / 32768; r[i] = pcm[2 * i + 1] / 32768; }
+  const src = actx.createBufferSource();
+  src.buffer = buf; src.playbackRate.value = rate; src.connect(gain);
+  src.start(time);
+  anchor = { frame, frames: n, time, rate };
+  rep = { started: true };
+}
+
+// The engine frame coming out of the speakers now (−1: not known yet).
+function heardNow() {
+  if (!actx || !anchor) return -1;
+  const ts = actx.getOutputTimestamp ? actx.getOutputTimestamp() : null;
+  const audible = ts && ts.contextTime > 0 ? ts.contextTime : actx.currentTime - (actx.outputLatency || 0);
+  return anchor.frame + (audible - anchor.time) * RATE * anchor.rate;
+}
+
+async function startListening() {
+  if (listening) return;
+  listening = true;
+  listenBtn.textContent = "STOP"; listenBtn.classList.add("on");
+  audioNote = "audio: connecting…";
+  try {
+    actx = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
+    gain = actx.createGain(); gain.gain.value = Number(vol.value);
+    gain.connect(actx.destination);
+    anchor = null; lead = 0.015; drops = 0; calmSince = actx.currentTime;
+    await actx.resume();
+    send("rtc listen");
+  } catch (err) { stopListening("audio: " + err); }
+}
+
+function stopListening(note) {
+  if (!listening) return;
+  listening = false;
+  send("rtc stop");
+  if (pc) { pc.close(); pc = null; }
+  if (actx) { actx.close(); actx = null; gain = null; }
+  rep = null; anchor = null;
+  listenBtn.textContent = "LISTEN"; listenBtn.classList.remove("on");
+  audioNote = note || "";
+  if (waiting.length) { draw(waiting[waiting.length - 1].buf); last = waiting[waiting.length - 1].buf; waiting.length = 0; }
+}
+
+listenBtn.addEventListener("click", () => { if (listening) stopListening(); else startListening(); });
+// ?listen=1: start at once (tests; a normal browser still wants a click before it plays sound).
+if (new URLSearchParams(location.search).get("listen")) setTimeout(startListening, 1000);
+
+async function onOffer(sdp) {
+  if (!listening) return;
+  if (pc) pc.close();
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.onconnectionstatechange = () => {
+    if (pc && pc.connectionState === "failed") stopListening("audio: the connection failed");
+  };
+  pc.ondatachannel = (e) => {
+    const dc = e.channel;
+    dc.binaryType = "arraybuffer";
+    dc.onopen = () => { audioNote = "audio: on"; };
+    dc.onmessage = (m) => {
+      const v = new DataView(m.data);
+      if (m.data.byteLength < 16 || v.getUint8(0) !== 0x41 || v.getUint8(1) !== 1 || !actx) return; // lint-ok: the audio message's 16-byte header
+      const frames = v.getUint16(2, true);
+      const frame = v.getUint32(8, true) + v.getUint32(12, true) * 4294967296;
+      playBlock(frame, new Int16Array(m.data, 16, frames * 2));
+    };
+  };
+  await pc.setRemoteDescription({ type: "offer", sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await new Promise((done) => {          // the answer with every candidate in it (the unit does not trickle)
+    if (pc.iceGatheringState === "complete") return done();
+    pc.onicegatheringstatechange = () => { if (pc && pc.iceGatheringState === "complete") done(); };
+    setTimeout(done, 1500);
+  });
+  if (pc) send("rtc answer\n" + pc.localDescription.sdp);
+}
+
+function onSignal(text) {
+  if (text.startsWith("rtc offer\n")) onOffer(text.slice(10)).catch((err) => stopListening("audio: " + err));
+  else if (text.startsWith("rtc off")) stopListening("audio: " + (text.slice(8) || "off"));
+}
+
+// A screen frame: drawn now, or (listening) when its sound plays.
+function frameIn(buf) {
+  const v = new DataView(buf);
+  const heard = v.byteLength >= 18 && v.getUint8(1) === 2
+    ? v.getUint32(10, true) + v.getInt32(14, true) * 4294967296 : -1;
+  if (listening && heard >= 0 && heardNow() >= 0) { waiting.push({ buf, heard, at: performance.now() }); return; }
+  last = buf; draw(buf); delayMs = 0;
+}
+(function pump() {
+  if (waiting.length) {
+    const now = heardNow(), t = performance.now();
+    let pick = -1;
+    for (let i = 0; i < waiting.length; ++i)
+      if (now < 0 || waiting[i].heard <= now + 0.01 * RATE || t - waiting[i].at > 1000) pick = i;
+    if (pick >= 0) {
+      const f = waiting[pick];
+      delayMs = t - f.at; last = f.buf; draw(f.buf);
+      waiting.splice(0, pick + 1);
+    }
+  }
+  requestAnimationFrame(pump);
+})();
+
+setInterval(() => {
+  if (!listening || !anchor || !actx) return;
+  const out = ((actx.outputLatency || 0) + (actx.baseLatency || 0)) * 1000;
+  audioNote = `audio: buffer ${Math.round(lead * 1000)} ms · out ${Math.round(out)} ms · ` +
+              `drops ${drops} · picture +${Math.round(delayMs)} ms`;
+}, 500);
+setInterval(() => { if (listening && rep) send("rtc stats " + audioNote.replace(/^audio: /, "")); }, 5000);
+
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => { state.textContent = "live"; };
   ws.onmessage = (e) => {
-    if (typeof e.data === "string") { if (e.data.startsWith("L")) lamps(e.data); return; }
-    last = e.data;
-    draw(e.data);
+    if (typeof e.data === "string") {
+      if (e.data.startsWith("L")) lamps(e.data);
+      else if (e.data.startsWith("rtc ")) onSignal(e.data);
+      return;
+    }
+    frameIn(e.data);
     ++frames;
     const now = performance.now();
-    if (now - fpsAt > 1000) { state.textContent = `live · ${frames} fps`; frames = 0; fpsAt = now; }
+    if (now - fpsAt > 1000) {
+      state.textContent = `live · ${frames} fps` + (audioNote ? ` · ${audioNote}` : "");
+      frames = 0; fpsAt = now;
+    }
   };
-  ws.onclose = () => { state.textContent = "disconnected — retrying…"; setTimeout(connect, 1000); };
+  ws.onclose = () => {
+    stopListening("");
+    state.textContent = "disconnected — retrying…"; setTimeout(connect, 1000);
+  };
 }
 
 window.addEventListener("resize", fit);

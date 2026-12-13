@@ -132,6 +132,8 @@ std::optional<Request> parseRequest(std::string_view head)
     Request r;
     r.method = std::string(first.substr(0, sp1));
     r.path = std::string(first.substr(sp1 + 1, sp2 - sp1 - 1));
+    if (const auto q = r.path.find('?'); q != std::string::npos) // the page's options (?listen=1): not the path
+        r.path.resize(q);
     std::size_t at = lineEnd + 2;
     while (at < head.size())
     {
@@ -228,17 +230,20 @@ long readClientFrame(const std::uint8_t* in, std::size_t size, std::uint8_t& opc
     return static_cast<long>(at + n);
 }
 
-void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out)
+void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out,
+                 std::int64_t heardFrame)
 {
     using Op = deck::render::DrawCmd::Op;
     out.clear();
     const auto cmds = list.commands();
-    out.reserve(12 + cmds.size() * 40);
+    out.reserve(kFrameHeaderBytes + cmds.size() * 40);
     put8(out, 'F');
-    put8(out, 1);
+    put8(out, 2);
     put16(out, static_cast<std::uint16_t>(canvasW));
     put16(out, static_cast<std::uint16_t>(canvasH));
     put32(out, static_cast<std::uint32_t>(cmds.size()));
+    put32(out, static_cast<std::uint32_t>(static_cast<std::uint64_t>(heardFrame) & 0xFFFFFFFFu));
+    put32(out, static_cast<std::uint32_t>(static_cast<std::uint64_t>(heardFrame) >> 32));
     for (const auto& c : cmds)
     {
         const bool image = c.op == Op::Image;
@@ -365,5 +370,44 @@ bool parseInput(std::string_view line, WebInput& out)
         return true;
     default: return false;
     }
+}
+void encodeAudio(std::uint32_t sequence, std::int64_t engineFrame, const float* left, const float* right, int frames,
+                 std::vector<std::uint8_t>& out)
+{
+    out.clear();
+    out.reserve(kAudioHeaderBytes + static_cast<std::size_t>(frames) * 4);
+    put8(out, 'A');
+    put8(out, 1);
+    put16(out, static_cast<std::uint16_t>(frames));
+    put32(out, sequence);
+    put32(out, static_cast<std::uint32_t>(static_cast<std::uint64_t>(engineFrame) & 0xFFFFFFFFu));
+    put32(out, static_cast<std::uint32_t>(static_cast<std::uint64_t>(engineFrame) >> 32));
+    const auto s16 = [](float x) noexcept {
+        x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
+        const float v = x * 32767.0f;
+        return static_cast<std::uint16_t>(static_cast<std::int16_t>(v < 0.0f ? v - 0.5f : v + 0.5f));
+    };
+    for (int i = 0; i < frames; ++i)
+    {
+        put16(out, s16(left[i]));
+        put16(out, s16(right[i]));
+    }
+}
+
+bool decodeAudio(const std::uint8_t* d, std::size_t size, AudioMessage& out) noexcept
+{
+    if (size < kAudioHeaderBytes || d[0] != 'A' || d[1] != 1)
+        return false;
+    const auto u32 = [d](std::size_t at) noexcept {
+        return static_cast<std::uint32_t>(d[at]) | static_cast<std::uint32_t>(d[at + 1]) << 8 |
+               static_cast<std::uint32_t>(d[at + 2]) << 16 | static_cast<std::uint32_t>(d[at + 3]) << 24;
+    };
+    out.frames = d[2] | d[3] << 8;
+    if (size != kAudioHeaderBytes + static_cast<std::size_t>(out.frames) * 4)
+        return false;
+    out.sequence = u32(4);
+    out.engineFrame = static_cast<std::int64_t>(static_cast<std::uint64_t>(u32(8)) | static_cast<std::uint64_t>(u32(12)) << 32);
+    out.pcm = d + kAudioHeaderBytes;
+    return true;
 }
 } // namespace app::web

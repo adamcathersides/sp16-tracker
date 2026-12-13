@@ -336,6 +336,8 @@ public:
     TrackScopes trackScopes() const noexcept { return scopes_.load(); }
     // Fork (NETWORK AUDIO): MAIN and the tracks' outputs for the network stream (taps/StreamTap.h). [its consumer]
     StreamTap& streamTap() noexcept { return *streamTap_; }
+    // Fork 0.7.0 (web display audio): a second tap of its own, MAIN only, for the browsers (app/web/WebRtcAudio).
+    StreamTap& browserTap() noexcept { return *browserTap_; }
 
     // ---- the input tap (AUDIO INPUT BPM: domain/InputBpm; AUDIO IN sync: app/AudioBeatSync) ----
     // AUDIO IN SOURCE (an input code, model/InputCodes.h; UTILITY › SYNC, not the sampler's SOURCE; a mono code is
@@ -368,7 +370,9 @@ private:
     TrackScopes scopeAcc_ {};
     base::rt::SeqLock<TrackScopes> scopes_ {};
     std::unique_ptr<StreamTap> streamTap_;
-    void writeStreamTap() noexcept;
+    std::unique_ptr<StreamTap> browserTap_;
+    void writeStreamTaps() noexcept;
+    void writeTap(StreamTap& tap) noexcept;
     std::unique_ptr<core::capture::CaptureRing> inputTap_;
     std::atomic<int> inputTapUsers_ {0};
     std::atomic<int> inputTapSource_ {0}; // LINE IN

@@ -114,7 +114,12 @@ public:
             v.webStatus = ! w.error.empty() ? "FAILED: " + w.error
                           : ! w.on        ? std::string("OFF")
                                           : "http://" + address + ":" + std::to_string(w.port) + "/" +
-                                     (w.watching > 0 ? "  (" + std::to_string(w.watching) + " watching)" : "");
+                                     (w.watching > 0 ? "  (" + std::to_string(w.watching) + " watching" +
+                                                           (w.listening > 0 ? ", " + std::to_string(w.listening) +
+                                                                                  " listening"
+                                                                            : std::string()) +
+                                                           ")"
+                                                     : "");
         }
         // NETWORK AUDIO (every platform).
         v.streamStatus.clear();

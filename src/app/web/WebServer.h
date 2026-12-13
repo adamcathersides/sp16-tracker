@@ -20,6 +20,8 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <thread>
 #include <vector>
 
@@ -51,7 +53,21 @@ public:
     int maxFps() const noexcept { return maxFps_.load(std::memory_order_relaxed); }
 
     // Message thread, after the GUI built a frame: encoded here (only while someone watches), sent by the thread.
-    void publish(const deck::render::DrawList& list);
+    // heardFrame: the engine frame being heard when it was built (−1 = unknown; the browser audio's sync).
+    void publish(const deck::render::DrawList& list, std::int64_t heardFrame = -1);
+
+    // Browser audio (0.7.0): the "rtc …" text messages (WebProtocol.h) go to a signal sink instead of the input, on
+    // the server's thread, with the browser's connection id; a connection that ends is reported too. Set it before
+    // start() (null: those messages get "rtc off unavailable").
+    struct SignalSink
+    {
+        virtual ~SignalSink() = default;
+        virtual void onSignal(std::uint64_t client, std::string_view message) = 0;
+        virtual void onClientGone(std::uint64_t client) = 0;
+    };
+    void setSignalSink(SignalSink* sink) noexcept { sink_ = sink; }
+    // Any thread: a text message to one browser (dropped when it is gone).
+    void sendText(std::uint64_t client, std::string text);
     // True once after a browser connected: the GUI draws a frame even when nothing changed (it would wait otherwise).
     bool takeFrameRequest() noexcept { return frameRequest_.exchange(false, std::memory_order_relaxed); }
     // Message thread: the browsers' input since the last call (in arrival order; at most kMaxInput are kept).
@@ -80,5 +96,8 @@ private:
     std::uint64_t lampSeq_ = 0;
     std::mutex inputMutex_;
     std::vector<WebInput> input_;
+    SignalSink* sink_ = nullptr;
+    std::mutex outboxMutex_;
+    std::vector<std::pair<std::uint64_t, std::string>> outbox_;
 };
 } // namespace app::web

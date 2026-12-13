@@ -5,7 +5,7 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp En
                       ModelParamSource.cpp SampleHost.cpp SettingsValues.cpp SurfaceHost.cpp UiRouter.cpp UiSync.cpp
                       MidiHost.cpp AudioBeatSync.cpp AudioHost.cpp UtilitySync.cpp PluginHost.cpp PluginPresets.cpp FxPresetSource.cpp
                       ControllerHost.cpp ControllerProfiles.cpp
-                      PowerHost.cpp NetworkHost.cpp TouchCalibrate.cpp web/WebProtocol.cpp web/WebServer.cpp stream/RtpProtocol.cpp stream/AudioStreamer.cpp SampleVolumes.cpp
+                      PowerHost.cpp NetworkHost.cpp TouchCalibrate.cpp web/WebProtocol.cpp web/WebServer.cpp web/WebRtcAudio.cpp stream/RtpProtocol.cpp stream/AudioStreamer.cpp SampleVolumes.cpp
                       views/FrameArea.cpp views/SystemArea.cpp views/TrackArea.cpp views/system/Controllers.cpp
                       views/frame/ProjectViews.cpp views/frame/RenderViews.cpp
                       views/frame/XfaderViews.cpp views/frame/XyFxViews.cpp
@@ -15,6 +15,13 @@ app_module(app SOURCES Settings.cpp Bootstrap.cpp Document.cpp DevConsole.cpp En
                       views/track/PluginPage.cpp views/track/PluginFx.cpp
            DEPS deck::platform deck::bootmenu deck::runtime app::services app::edit app::params app::domain app::surface app::gui app::engine
                 app::midi app::sync app::audio app::plugin)
+# fork 0.7.0: WEB AUDIO (web/WebRtcAudio.cpp) over WebRTC — libdatachannel on the vendored Mbed TLS (APP_WEBRTC).
+if(APP_WEBRTC)
+    target_link_libraries(app_app PRIVATE datachannel-static)
+    target_compile_definitions(app_app PRIVATE APP_WEBRTC=1)
+else()
+    target_compile_definitions(app_app PRIVATE APP_WEBRTC=0)
+endif()
 # The release version (project() in the top CMakeLists.txt): UTILITY › INFORMATION › Version No. and the start-up log.
 target_compile_definitions(app_app PRIVATE APP_VERSION="${SP16_TRACKER_VERSION}") # fork: the SP-16 Tracker version
 add_executable(sp16-tracker Main.cpp)

@@ -414,8 +414,8 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
                               static_cast<float>(std::clamp((splashEndMs_ - nowMs) / kFadeMs, 0.0, 1.0)));
     }
     splashOn_ = splash && ! blank;
-    if (web_ != nullptr)
-        web_->publish(dl_);
+    if (web_ != nullptr) // 0.7.0: stamped with the engine frame being heard now (the browser audio's sync)
+        web_->publish(dl_, live ? static_cast<std::int64_t>(feed.blocks) * engine::kBlockFrames - feed.leadFrames : -1);
     if (unblank || splashGone)
         renderer_->invalidate();
     blanked_ = blank;

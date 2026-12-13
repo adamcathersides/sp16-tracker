@@ -32,6 +32,7 @@ void setNonBlocking(int fd)
 struct Client
 {
     int fd = -1;
+    std::uint64_t id = 0; // for the browser audio's signalling
     bool websocket = false;
     bool closing = false; // close once `out` is sent
     std::vector<std::uint8_t> in;
@@ -113,11 +114,11 @@ void WebServer::stop() noexcept
     clients_.store(0);
 }
 
-void WebServer::publish(const deck::render::DrawList& list)
+void WebServer::publish(const deck::render::DrawList& list, std::int64_t heardFrame)
 {
     if (! running() || clients_.load(std::memory_order_relaxed) == 0)
         return;
-    encodeFrame(list, options_.canvasW, options_.canvasH, scratch_);
+    encodeFrame(list, options_.canvasW, options_.canvasH, scratch_, heardFrame);
     auto frame = std::make_shared<const std::vector<std::uint8_t>>(scratch_);
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -151,12 +152,37 @@ void WebServer::publishLamps(std::string text)
     [[maybe_unused]] const auto r = ::write(wake_[1], &b, 1);
 }
 
+void WebServer::sendText(std::uint64_t client, std::string text)
+{
+    {
+        std::lock_guard<std::mutex> lock(outboxMutex_);
+        outbox_.emplace_back(client, std::move(text));
+    }
+    const char b = 's';
+    [[maybe_unused]] const auto r = ::write(wake_[1], &b, 1);
+}
+
 void WebServer::loop()
 {
     std::vector<Client> clients;
     std::vector<pollfd> fds;
+    std::uint64_t nextId = 1;
+    std::vector<std::pair<std::uint64_t, std::string>> outbox;
     while (! stopping_.load())
     {
+        {
+            std::lock_guard<std::mutex> lock(outboxMutex_);
+            outbox.swap(outbox_);
+        }
+        for (auto& [id, text] : outbox) // the browser audio's signalling, to one browser each
+            for (auto& c : clients)
+                if (c.id == id && c.websocket && ! c.closing)
+                {
+                    const auto header = frameHeader(1, text.size());
+                    c.queue(header.data(), header.size());
+                    c.queue(text.data(), text.size());
+                }
+        outbox.clear();
         const std::int64_t minGapNs = 1'000'000'000LL / std::max(1, maxFps_.load(std::memory_order_relaxed));
         // The newest frame, and whether a client is due one.
         std::shared_ptr<const std::vector<std::uint8_t>> frame;
@@ -227,6 +253,7 @@ void WebServer::loop()
                 ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
                 Client c;
                 c.fd = fd;
+                c.id = nextId++;
                 clients.push_back(std::move(c));
             }
 
@@ -308,6 +335,20 @@ void WebServer::loop()
                         c.queue(h.data(), h.size());
                         c.queue(payload.data(), payload.size());
                     }
+                    else if (opcode == 1 && isSignal(std::string_view(reinterpret_cast<const char*>(payload.data()),
+                                                                       payload.size())))
+                    {
+                        const std::string_view text(reinterpret_cast<const char*>(payload.data()), payload.size());
+                        if (sink_ != nullptr)
+                            sink_->onSignal(c.id, text);
+                        else
+                        {
+                            static constexpr std::string_view kOff = "rtc off unavailable";
+                            const auto h = frameHeader(1, kOff.size());
+                            c.queue(h.data(), h.size());
+                            c.queue(kOff.data(), kOff.size());
+                        }
+                    }
                     else if (opcode == 1) // text: input lines (WebProtocol.h)
                     {
                         const std::string_view text(reinterpret_cast<const char*>(payload.data()), payload.size());
@@ -338,6 +379,8 @@ void WebServer::loop()
             {
                 ::close(c.fd);
                 c.fd = -1;
+                if (c.websocket && sink_ != nullptr)
+                    sink_->onClientGone(c.id);
             }
         }
         std::erase_if(clients, [](const Client& c) { return c.fd < 0; });
@@ -347,6 +390,10 @@ void WebServer::loop()
         clients_.store(watching, std::memory_order_relaxed);
     }
     for (auto& c : clients)
+    {
         ::close(c.fd);
+        if (c.websocket && sink_ != nullptr)
+            sink_->onClientGone(c.id);
+    }
 }
 } // namespace app::web

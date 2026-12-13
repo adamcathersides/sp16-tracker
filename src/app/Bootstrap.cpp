@@ -7,6 +7,7 @@
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
 #include "app/stream/AudioStreamer.h"
+#include "app/web/WebRtcAudio.h"
 #include "app/web/WebServer.h"
 #include "app/MidiHost.h"
 #include "app/NetworkHost.h"
@@ -400,6 +401,9 @@ int run(hal::PlatformSettings settings)
         network = std::make_unique<NetworkHost>(&utility, np);
     }
     web::WebServer webDisplay; // declared before the GUI, which publishes to it (stopped after it)
+    // WEB AUDIO (0.7.0): MAIN to the web display's browsers over WebRTC (exists while the web display runs; its
+    // signalling comes through webDisplay, so it is made before the server starts and goes after it stopped).
+    std::unique_ptr<web::WebRtcAudio> webAudio;
     // WEB DISPLAY: UTILITY › SYSTEM › NETWORK (web.display ON / OFF, web.fps 5–30). web_port=<port> in the settings
     // (command line, or sp16-tracker.conf on the unit) turns it on as well and picks the port (default 8080);
     // web_fps=<n> overrides FRAME RATE.
@@ -449,9 +453,10 @@ int run(hal::PlatformSettings settings)
         if (const auto& root = paths.shared.empty() ? paths.data : paths.shared; ! root.empty())
             context.fxPresetsFolder = (std::filesystem::path(root) / "Presets" / "FX").string();
         context.analogLoop = audio ? audio->analogLoop() : nullptr;
-        context.webDisplay = [&webDisplay, &webError]
+        context.webDisplay = [&webDisplay, &webError, &webAudio]
         {
-            return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError};
+            return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError,
+                                               webAudio ? webAudio->status().listening : 0};
         };
         context.audioStream = [&audioStream, &streamError, &streamMbps]
         {
@@ -714,10 +719,16 @@ int run(hal::PlatformSettings settings)
                     web::WebServer::Options wo;
                     wo.port = webPort;
                     wo.maxFps = webDisplay.maxFps();
+                    webAudio = std::make_unique<web::WebRtcAudio>(
+                        engine->engine().browserTap(),
+                        [&webDisplay](std::uint64_t client, std::string text) { webDisplay.sendText(client, std::move(text)); });
+                    webDisplay.setSignalSink(webAudio.get());
                     if (auto r = webDisplay.start(wo); ! r)
                     {
                         webError = r.error().detail.empty() ? r.error().message : r.error().detail;
                         DECK_LOG_WARN("web", "%s (%s)", r.error().message.c_str(), r.error().detail.c_str());
+                        webDisplay.setSignalSink(nullptr);
+                        webAudio.reset();
                     }
                     else
                     {
@@ -729,8 +740,12 @@ int run(hal::PlatformSettings settings)
                 {
                     gui->setWebDisplay(nullptr);
                     webDisplay.stop();
+                    webDisplay.setSignalSink(nullptr);
+                    webAudio.reset();
                     DECK_LOG_INFO("web", "WEB DISPLAY off");
                 }
+                if (webAudio)
+                    webAudio->setEnabled(utility.get("web.audio", 0) > 0.5f);
                 if (! want)
                     webError.clear();
                 webWanted = want;
@@ -846,6 +861,9 @@ int run(hal::PlatformSettings settings)
     else
         scratchBus->setApplyHook({});
     audioStream.stop(); // its thread reads the engine's StreamTap (announces the streams' end too)
+    webDisplay.stop();  // its thread calls WEB AUDIO; WEB AUDIO's reads the engine's browser tap
+    webDisplay.setSignalSink(nullptr);
+    webAudio.reset();
     engine.reset();
     const char* why = result.signal != 0    ? "signal"
                       : result.windowClosed ? "window closed"

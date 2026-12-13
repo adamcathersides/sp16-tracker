@@ -34,6 +34,30 @@ include(cmake/Flags.cmake) # app_target_defaults(), app_module()
 
 add_subdirectory(third_party/zlib) # stock project import/export
 add_subdirectory(third_party/clap) # PLUGIN tracks (header-only)
+# fork 0.7.0: the web display's browser audio over WebRTC (docs/tracker/WEBRTC.md): libdatachannel (data channels
+# only) on the vendored Mbed TLS. Foreign code: its own flags, no warnings.
+option(APP_WEBRTC "Web display: MAIN to the browser over WebRTC (libdatachannel + Mbed TLS)" ON)
+if(APP_WEBRTC)
+    add_subdirectory(third_party/mbedtls)
+    add_library(MbedTLS::MbedTLS ALIAS app_mbedtls) # libdatachannel uses this target when it exists
+    set(USE_MBEDTLS ON CACHE BOOL "" FORCE)
+    set(USE_NICE OFF CACHE BOOL "" FORCE)
+    set(NO_MEDIA ON CACHE BOOL "" FORCE)
+    set(NO_WEBSOCKET ON CACHE BOOL "" FORCE)
+    set(NO_EXAMPLES ON CACHE BOOL "" FORCE)
+    set(NO_TESTS ON CACHE BOOL "" FORCE)
+    set(PREFER_SYSTEM_LIB OFF CACHE BOOL "" FORCE)
+    set(sctp_werror OFF CACHE BOOL "" FORCE)
+    set(sctp_build_programs OFF CACHE BOOL "" FORCE)
+    set(JUICE_NO_TESTS ON CACHE BOOL "" FORCE)
+    add_subdirectory(third_party/libdatachannel EXCLUDE_FROM_ALL)
+    foreach(t datachannel-static juice-static usrsctp)
+        if(TARGET ${t})
+            target_compile_options(${t} PRIVATE -w)
+        endif()
+    endforeach()
+    set_property(TARGET datachannel-static PROPERTY SYSTEM TRUE) # its headers: system headers for our -Werror code
+endif()
 add_subdirectory(src)
 add_subdirectory(tools)
 

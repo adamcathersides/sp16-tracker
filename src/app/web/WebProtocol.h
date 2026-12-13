@@ -2,7 +2,8 @@
 // and the binary encoding of a frame's DrawList. Pure functions (no sockets), message thread or the server's thread.
 //
 // Frame message (one WebSocket binary message, little-endian):
-//   u8 'F', u8 version (1), u16 canvas width, u16 canvas height, u32 command count, then per command:
+//   u8 'F', u8 version (2), u16 canvas width, u16 canvas height, u32 command count, i64 the engine frame the picture
+//   shows (its heard playhead; −1 = unknown: 0.7.0, for the browser audio's sync), then per command:
 //   u8 op (0 Fill, 1 Stroke, 2 Text, 3 Image), u8 align (0 Left, 1 Centre, 2 Right), u8 style (TextStyleId), u8 0,
 //   f32 x, y, w, h, radius, strokeWidth, u32 argb (0xAARRGGBB), u16 text length, the UTF-8 text bytes.
 //   An Image command goes as a Fill of its rect in a neutral grey for now (its pixels: a later version).
@@ -47,8 +48,32 @@ std::vector<std::uint8_t> frameHeader(std::uint8_t opcode, std::size_t payloadSi
 // and `payload` are set when a whole message was there. -1: a protocol error (close the connection).
 long readClientFrame(const std::uint8_t* in, std::size_t size, std::uint8_t& opcode, std::vector<std::uint8_t>& payload);
 
-// The frame message of `list` (appended to `out`, which is cleared first).
-void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out);
+// The frame message of `list` (appended to `out`, which is cleared first). heardFrame: the engine frame being heard
+// when the GUI built it (−1 = unknown).
+void encodeFrame(const deck::render::DrawList& list, int canvasW, int canvasH, std::vector<std::uint8_t>& out,
+                 std::int64_t heardFrame = -1);
+inline constexpr std::size_t kFrameHeaderBytes = 18;
+
+// Browser audio (0.7.0, WebRtcAudio.h): one data-channel message, little-endian:
+//   u8 'A', u8 version (1), u16 frame count n, u32 sequence number, i64 the engine frame of the first sample,
+//   then n frames of s16 left, s16 right (MAIN at 44.1 kHz).
+inline constexpr std::size_t kAudioHeaderBytes = 16;
+void encodeAudio(std::uint32_t sequence, std::int64_t engineFrame, const float* left, const float* right, int frames,
+                 std::vector<std::uint8_t>& out);
+struct AudioMessage
+{
+    std::uint32_t sequence = 0;
+    std::int64_t engineFrame = 0;
+    int frames = 0;
+    const std::uint8_t* pcm = nullptr; // frames × 2 s16 (little-endian, interleaved)
+};
+// false: not an audio message (too short, wrong tag / version, the size does not match the frame count).
+bool decodeAudio(const std::uint8_t* data, std::size_t size, AudioMessage& out) noexcept;
+
+// Browser audio's signalling over the web display's WebSocket (text messages starting "rtc "; they are not input
+// lines): page → unit "rtc listen", "rtc answer\n<SDP>", "rtc stop", "rtc stats <text>"; unit → page
+// "rtc offer\n<SDP>", "rtc off <reason>" (WEB AUDIO is off, too many listeners, it failed).
+inline bool isSignal(std::string_view message) noexcept { return message.rfind("rtc ", 0) == 0; }
 
 // Input (0.2.0, Developer 2026-12-12: "full editing on the web gui"): the browser sends text messages, one event per
 // line —

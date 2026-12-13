@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstring>
 #include <functional>
+#include <mutex>
 #include <netinet/in.h>
 #include <poll.h>
 #include <string>
@@ -92,6 +93,9 @@ TEST_CASE("web display: requests, frame headers and a client's masked frame")
     CHECK(r->upgrade == "websocket");
     CHECK(r->websocketKey == "abc==");
     CHECK_FALSE(w::parseRequest("nonsense"));
+    const auto q = w::parseRequest("GET /?listen=1 HTTP/1.1\r\nHost: x\r\n\r\n"); // 0.7.0: a query is not the path
+    REQUIRE(q);
+    CHECK(q->path == "/");
 
     CHECK(w::frameHeader(2, 5) == std::vector<std::uint8_t> {0x82, 5});
     CHECK(w::frameHeader(2, 300) == std::vector<std::uint8_t> {0x82, 126, 1, 44});
@@ -115,17 +119,23 @@ TEST_CASE("web display: a DrawList encodes as the page reads it")
     dl.fill({10, 20, 30, 40}, 0xFF112233u, 4);
     dl.text(100, 50, deck::render::Align::Centre, deck::render::TextStyleId::Title, 0xFFFFFFFFu, "TRACKER");
     std::vector<std::uint8_t> out;
-    w::encodeFrame(dl, 1280, 768, out); // lint-ok: the canvas
-    REQUIRE(out.size() == 10 + 34 + 34 + 7);
+    w::encodeFrame(dl, 1280, 768, out, 0x123456789LL); // lint-ok: the canvas
+    REQUIRE(out.size() == 18 + 34 + 34 + 7);
     CHECK(out[0] == 'F');
-    CHECK(out[1] == 1);
+    CHECK(out[1] == 2);
     CHECK((out[2] | out[3] << 8) == 1280);
     CHECK((out[6] | out[7] << 8) == 2); // two commands
+    std::int64_t heard = 0;
+    std::memcpy(&heard, &out[10], 8);
+    CHECK(heard == 0x123456789LL); // the engine frame the picture shows (browser audio sync)
     float x = 0;
-    std::memcpy(&x, &out[10 + 4], 4);
+    std::memcpy(&x, &out[18 + 4], 4);
     CHECK(x == 10.0f);
-    CHECK(out[10 + 34] == 2);     // Text
-    CHECK(out[10 + 34 + 1] == 1); // Centre
+    CHECK(out[18 + 34] == 2);     // Text
+    CHECK(out[18 + 34 + 1] == 1); // Centre
+    w::encodeFrame(dl, 1280, 768, out); // lint-ok: the canvas
+    std::memcpy(&heard, &out[10], 8);
+    CHECK(heard == -1); // unknown
     CHECK(std::string(out.end() - 7, out.end()) == "TRACKER");
 }
 
@@ -177,10 +187,10 @@ TEST_CASE("web display: the server serves the page, upgrades /ws and sends publi
     dl.fill({0, 0, 1280, 768}, 0xFF000000u); // lint-ok: the canvas
     dl.text(640, 384, deck::render::Align::Centre, deck::render::TextStyleId::Display, 0xFFFFFFFFu, "HELLO");
     server.publish(dl);
-    const auto msg = ws.read([](const std::string& s) { return s.size() >= 2 + 10 + 34 * 2 + 5; });
-    REQUIRE(msg.size() >= 2 + 10 + 34 * 2 + 5);
+    const auto msg = ws.read([](const std::string& s) { return s.size() >= 2 + 18 + 34 * 2 + 5; });
+    REQUIRE(msg.size() >= 2 + 18 + 34 * 2 + 5);
     CHECK(static_cast<std::uint8_t>(msg[0]) == 0x82); // FIN + binary
-    CHECK(static_cast<std::uint8_t>(msg[1]) == 10 + 34 * 2 + 5);
+    CHECK(static_cast<std::uint8_t>(msg[1]) == 18 + 34 * 2 + 5); // the 0.7.0 header (heard frame)
     CHECK(msg[2] == 'F');
     CHECK(msg.substr(msg.size() - 5) == "HELLO");
 
@@ -287,4 +297,81 @@ TEST_CASE("web display: key lines carry a computer key for the app's key map; x 
     REQUIRE(w::parseInput("x", in));
     CHECK(in.kind == w::WebInput::Kind::ReleaseKeys);
     CHECK_FALSE(w::parseInput("k 122 2", in));
+}
+
+TEST_CASE("web display: \"rtc\" messages go to the signal sink, not the input; text back to one browser (0.7.0)")
+{
+    struct Sink : w::WebServer::SignalSink
+    {
+        std::mutex m;
+        std::vector<std::pair<std::uint64_t, std::string>> got;
+        std::vector<std::uint64_t> gone;
+        void onSignal(std::uint64_t client, std::string_view message) override
+        {
+            std::lock_guard<std::mutex> lock(m);
+            got.emplace_back(client, std::string(message));
+        }
+        void onClientGone(std::uint64_t client) override
+        {
+            std::lock_guard<std::mutex> lock(m);
+            gone.push_back(client);
+        }
+    } sink;
+    w::WebServer server;
+    server.setSignalSink(&sink);
+    w::WebServer::Options o;
+    o.port = 0;
+    REQUIRE(server.start(o));
+    std::uint64_t id = 0;
+    {
+        Peer ws(server.port());
+        ws.send("GET /ws HTTP/1.1\r\nHost: unit\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+        ws.read([](const std::string& s) { return s.find("\r\n\r\n") != std::string::npos; });
+        const std::string text = "rtc listen";
+        const std::uint8_t mask[4] = {9, 8, 7, 6};
+        std::string frame;
+        frame += static_cast<char>(0x81);
+        frame += static_cast<char>(0x80 | text.size());
+        frame.append(reinterpret_cast<const char*>(mask), 4);
+        for (std::size_t i = 0; i < text.size(); ++i)
+            frame += static_cast<char>(text[i] ^ mask[i % 4]);
+        ws.send(frame);
+        for (int i = 0; i < 200; ++i)
+        {
+            {
+                std::lock_guard<std::mutex> lock(sink.m);
+                if (! sink.got.empty())
+                    break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        {
+            std::lock_guard<std::mutex> lock(sink.m);
+            REQUIRE(sink.got.size() == 1);
+            CHECK(sink.got[0].second == "rtc listen");
+            id = sink.got[0].first;
+        }
+        CHECK(server.takeInput().empty()); // not an input line
+        server.sendText(id, "rtc offer\nv=0");
+        server.sendText(id + 100, "rtc offer\nnobody"); // another (absent) browser: dropped
+        const auto msg = ws.read([](const std::string& s) { return s.find("v=0") != std::string::npos; });
+        CHECK(msg.find("rtc offer\nv=0") != std::string::npos);
+        CHECK(msg.find("nobody") == std::string::npos);
+    }
+    for (int i = 0; i < 200; ++i) // the browser went: reported
+    {
+        {
+            std::lock_guard<std::mutex> lock(sink.m);
+            if (! sink.gone.empty())
+                break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    {
+        std::lock_guard<std::mutex> lock(sink.m);
+        REQUIRE(sink.gone.size() == 1);
+        CHECK(sink.gone[0] == id);
+    }
+    server.stop();
 }

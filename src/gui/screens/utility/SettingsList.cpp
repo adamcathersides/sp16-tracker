@@ -242,6 +242,7 @@ constexpr RowSpec kNetworkRows[] = {
     // The web display: the desktop app's too (web.*, not net.*).
     {kValue, "WEB DISPLAY", "web.display"},
     {kValue, "FRAME RATE", "web.fps"},
+    {kValue, "WEB AUDIO", "web.audio"}, // 0.7.0: LISTEN on the page plays MAIN (WebRTC)
     {kInfo, "WEB", {}, {}, "web.status"},
 };
 constexpr SectionSpec kSystem[] = {{{}, kSystemRows}, {"NETWORK", kNetworkRows}};

@@ -18,6 +18,7 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
     b_ = std::make_unique<BlockBuffers>();                    // rt-ok: constructor
     inputTap_ = std::make_unique<core::capture::CaptureRing>(); // rt-ok: constructor
     streamTap_ = std::make_unique<StreamTap>();                 // rt-ok: constructor
+    browserTap_ = std::make_unique<StreamTap>();                // rt-ok: constructor
     inputTap_->allocate(kInputTapFrames);                       // rt-ok: constructor (no memory: no tap, never a reading)
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
@@ -847,13 +848,20 @@ void Engine::stepTaps() noexcept
             std::memcpy((*outBlock_)[static_cast<std::size_t>(c)].data(), p, sizeof(float) * kBlockFrames);
     }
     sampling_.capture(ctx_, b, outputs_.resampleTap(0), outputs_.resampleTap(1), transport_.startFrame());
-    writeStreamTap();
+    writeStreamTaps();
+}
+
+// Fork (NETWORK AUDIO, web display audio): each tap that is on gets this block.
+void Engine::writeStreamTaps() noexcept
+{
+    writeTap(*streamTap_);
+    writeTap(*browserTap_);
 }
 
 // Fork (NETWORK AUDIO): the master bus (MAIN before its volume pot) and each track's post-fader output.
-void Engine::writeStreamTap() noexcept
+void Engine::writeTap(StreamTap& tap) noexcept
 {
-    StreamBlock* s = streamTap_->beginWrite();
+    StreamBlock* s = tap.beginWrite();
     if (s == nullptr)
         return;
     s->frame = static_cast<std::int64_t>(ctx_.blockIndex) * kBlockFrames;
@@ -863,7 +871,7 @@ void Engine::writeStreamTap() noexcept
     // listening on headphones: MAIN streamed silence).
     std::memcpy(s->ch[0].data(), b_->master.l, kBytes);
     std::memcpy(s->ch[1].data(), b_->master.r, kBytes);
-    s->tracks = streamTap_->wantsTracks();
+    s->tracks = tap.wantsTracks();
     if (s->tracks)
     {
         const std::uint16_t out = mixer_.stripOutputMask();
@@ -882,6 +890,6 @@ void Engine::writeStreamTap() noexcept
             std::memcpy(r.data(), blk.r, kBytes);
         }
     }
-    streamTap_->commit();
+    tap.commit();
 }
 } // namespace engine
