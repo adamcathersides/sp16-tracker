@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-12, 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-13, 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,14 +76,17 @@ Last updated: 2026-12-12, 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/tra
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-IN PROGRESS 0.6.0 NETWORK AUDIO (branch feat/network-audio, pushed, NOT merged; STATUS last entry): plain RTP L24
-44.1 kHz + SAP, MAIN or MAIN + TRACKS (5 streams), UTILITY › SYSTEM › NETWORK rows; receiving = PipeWire's
-module-rtp-sap with create-stream media.class = "Audio/Source", sess.latency.msec = 10 (manual network.md).
-Verified on the desktop with PipeWire; the SP-16 build is on the stick. ASK Developer: does it arrive from the unit
-(SEND TO = the computer's address)? Any dropouts / DROPPED count? The unit's CPU with MAIN + TRACKS (top over SSH:
-the stream thread)? Then measure latency, full ctest + linux-release, and merge (= release 0.6.0) on their go-ahead.
-Unit clock facts (no 48 kHz without hardware, no hardware PTP) are in STATUS: full AES67 / Dante would need a
-resampler + software PTP.
+RELEASED 0.6.0 NETWORK AUDIO (branch feat/network-audio fast-forwarded into main, 2026-12-13; Developer: "lets get all
+this released, document all the pipewire stuff"; STATUS last entries): plain RTP L24 44.1 kHz + SAP, MAIN (the master
+before the MAIN OUT pot) or MAIN + TRACKS (5 streams), UTILITY › SYSTEM › NETWORK rows; manual chapter
+docs/manual/network-audio.md (all the PipeWire set-up, latency, troubleshooting). Receiving = PipeWire module-rtp-sap,
+create-stream media.class "Audio/Source", rtp.destination.ip "0.0.0.0" (needed by PipeWire 1.6: it connect()s a
+unicast source.ip), sess.latency.msec 15–30. Verified from the unit to the laptop (PipeWire 1.0.5) and the studio PC
+(1.6.2, Ubuntu Studio, forced quantum now 256, sess.latency 15). Unit CPU with MAIN + TRACKS: the stream thread ≈ 21 %
+of a core. ASK Developer: does recording / monitoring on the studio PC work for them (clicks at 256 / 15 ms)? The
+unit's mix peaked at 0 dBFS (clipping) in every recording. Next candidates: sendmmsg to cut the sender's CPU, a
+measured latency, Mac / Windows receivers, real AES67 (48 kHz resampler + software PTP).
+Unit clock facts (no 48 kHz without hardware, no hardware PTP) are in STATUS.
 0.5.0 TRACK WAVEFORMS (branch feat/track-scopes, merged with Developer's go-ahead "lets release it", 2026-12-12):
 per-track waveform lane under TRACKER's headers + optional lane meters (STATUS last entry). Tried on the unit by
 Developer before the merge. Ask Developer: does the GUI stay responsive with LARGE + METER (CPU unmeasured)?

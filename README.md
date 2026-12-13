@@ -39,7 +39,8 @@ and just like freesp16 it runs from a USB stick without changing anything on the
 - **Sampling** and **live sampling** straight into the selected instrument slot.
 - **Network** on the LINK port (DHCP or a static address), an **SSH server** for debug access, a **web display**
   (the screen live in a browser) and **network audio**: MAIN and every track as uncompressed 24-bit RTP streams that
-  PipeWire on Linux picks up by itself ([manual](https://adamcathersides.github.io/sp16-tracker/manual/network.html)).
+  PipeWire on Linux picks up by itself ([network](https://adamcathersides.github.io/sp16-tracker/manual/network.html),
+  [network audio](https://adamcathersides.github.io/sp16-tracker/manual/network-audio.html)).
 
 Removed compared with freesp16: the step sequencer, scenes, parameter locks, the motion lanes, and the import /
 export of stock SP-16 projects (it does not open projects made with the instrument's own software).

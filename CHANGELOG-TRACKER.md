@@ -13,8 +13,9 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
   **MAIN** (stereo) alone, or **MAIN + TRACKS**: also the 16 tracks' outputs (after their FX and faders) as four
   8-channel streams (tracks 1–4, 5–8, 9–12, 13–16, each L R) for recording them separately. UTILITY › SYSTEM ›
   NETWORK: **NETWORK AUDIO** OFF / ON, **SEND TO** (the receiving computer's address), **CHANNELS**, and a **STREAM**
-  status line. Receiving with PipeWire: [the manual](docs/manual/network.md#network-audio). Not AES67: no PTP clock
-  (the receiver follows the unit's clock).
+  status line. Receiving with PipeWire (1.0 and 1.6 tried): [the manual](https://adamcathersides.github.io/sp16-tracker/manual/network-audio.html).
+  MAIN is the master before the MAIN OUT volume knob (a line feed). Not strict AES67: no PTP clock (the receiver
+  follows the unit's clock), so no Dante.
 
 ## [0.5.0]
 

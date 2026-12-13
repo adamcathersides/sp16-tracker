@@ -805,14 +805,28 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   carried audio — MAIN came from the device's MAIN port, which OutputRouterStage scales by the MAIN OUT pot (down while
   Developer listens on headphones). Fix: the tap takes b.master (after master FX and the analog filter, before the pot
   and trim). New SP-16 build on the stick (previous in backup/sp16-tracker-0.6.0-pre1).
-  MUSIC-PC (Developer's wired desktop, PipeWire 1.6.2, 2026-12-13): the sources appeared but recorded digital silence
+  STUDIO PC (Developer's wired desktop, PipeWire 1.6.2, 2026-12-13): the sources appeared but recorded digital silence
   although the packets carried audio (tcpdump decode: MAIN peaks ≈ −4 dBFS). Cause, read in PipeWire 1.6.2's
   module-rtp-source.c make_socket(): a unicast source.ip is bound as INADDR_ANY and then connect()ed to
   source.ip:source.port, so only packets FROM that address / port are accepted; module-rtp-sap fills source.ip from
   the SDP c= line (= the receiving computer itself) → every packet dropped (Udp:NoPorts). 1.0.5 bound to the address
   and took any sender. Fix (receiver config, both versions checked): create-stream rtp.destination.ip = "0.0.0.0" (the
   rule's props are applied before session_load_source builds source.ip from rtp.destination.ip). Also: the SDP now
-  says a=mediaclk:sender (no PTP; "direct=0" claimed a reference clock), manual: sess.latency.msec 30 (music-pc's
-  graph quantum 1024 > a 10 ms target). The receiver configs on the laptop and music-pc are in place (music-pc:
+  says a=mediaclk:sender (no PTP; "direct=0" claimed a reference clock), manual: sess.latency.msec 30 (the studio PC's
+  graph quantum 1024 > a 10 ms target). The receiver configs on the laptop and the studio PC are in place (studio PC:
   40 ms; ufw rules for 5004–5012 / 9875 added there but ufw is inactive). Levels from the unit were at full scale
   (MAIN 0.0 dBFS, track 1 −0.4 dBFS): clipping on the unit's mix, not the stream.
+  PRE-MERGE (2026-12-13): full ctest 1952 / 1953 — the one failure was a LeakSanitizer leak in the new engine
+  [stream] test (the sample buffer not freed; fixed as test_track_scopes does). linux-release built clean (also after
+  the last changes). Found on the unit: the SDP origin was 169.254.16.16 (the stream started 25 s after boot, before
+  the DHCP lease) — pickOrigin now takes a link-local address only when nothing else is up, and every SAP round looks
+  again (a changed address = a new SDP version). Docs: new manual chapter docs/manual/network-audio.md (set-up, the
+  receiver config line by line, lower latency incl. Ubuntu Studio's forced quantum, recording / listening,
+  troubleshooting, technical details) + img/network-audio.png (test_manual); network.md points to it; nav_order of
+  reference / limitations +1; limitations, README, index, CHANGELOG.
+  Studio PC latency (Developer chose 256): Ubuntu Studio forces clock.force-quantum from
+  ~/.config/pipewire/jack.conf.d/ubuntustudio.conf node.latency at login (ubuntustudio-pwconfig-start →
+  `ubuntustudio-audio-config startup`); set 256/48000 there (backup ubuntustudio.conf.bak-1024), applied now, SP-16
+  sess.latency.msec = 15: 60 s recording, no under / overruns in the log. Per-source low latency (sess.latency.msec 8)
+  cannot beat a forced quantum: the source then plays silence ("Delay to device (1024) is higher than the target").
+  The studio PC's PipeWire has no RT priority ("could not set nice-level") — Developer may add the audio group.

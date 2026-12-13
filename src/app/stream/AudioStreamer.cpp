@@ -26,6 +26,7 @@ struct Stream
     std::uint16_t sequence = 0;
     std::uint32_t ssrc = 0;
     std::vector<std::uint8_t> packet;
+    SessionInfo info;
     std::string sdp;
     std::uint16_t hash = 0;
 };
@@ -40,13 +41,14 @@ std::uint32_t mix32(std::uint64_t x) noexcept // splitmix64's finaliser, folded
 }
 
 // The address the receiving end reaches this sender at: the interface on the destination's subnet, else the first
-// one that is up (loopback for a loopback destination).
+// one that is up — a link-local 169.254.x.x one (the boot menu's eth0:16 alias) only when there is nothing else, as
+// the DHCP address may not be there yet when the streams start (loopback for a loopback destination).
 std::array<std::uint8_t, 4> pickOrigin(const std::array<std::uint8_t, 4>& dest)
 {
     if (dest[0] == 127)
         return {127, 0, 0, 1};
-    std::array<std::uint8_t, 4> first {};
-    bool haveFirst = false;
+    std::array<std::uint8_t, 4> first {}, linkLocal {};
+    bool haveFirst = false, haveLinkLocal = false;
     for (const auto& i : os::networkInterfaces())
     {
         if (! i.up || i.loopback || i.address == os::Ipv4::any())
@@ -56,13 +58,19 @@ std::array<std::uint8_t, 4> pickOrigin(const std::array<std::uint8_t, 4>& dest)
             same = same && (i.address.octets[k] & i.netmask.octets[k]) == (dest[k] & i.netmask.octets[k]);
         if (same && ! isMulticast(dest))
             return i.address.octets;
-        if (! haveFirst)
+        if (i.address.octets[0] == 169 && i.address.octets[1] == 254)
+        {
+            if (! haveLinkLocal)
+                linkLocal = i.address.octets;
+            haveLinkLocal = true;
+        }
+        else if (! haveFirst)
         {
             first = i.address.octets;
             haveFirst = true;
         }
     }
-    return haveFirst ? first : std::array<std::uint8_t, 4> {127, 0, 0, 1};
+    return haveFirst ? first : haveLinkLocal ? linkLocal : std::array<std::uint8_t, 4> {127, 0, 0, 1};
 }
 
 std::string dotted(const std::array<std::uint8_t, 4>& a)
@@ -173,6 +181,7 @@ void AudioStreamer::loop()
         info.channelNames = std::move(channelNames);
         s.sdp = sessionDescription(info);
         s.hash = static_cast<std::uint16_t>(mix32(info.sessionId));
+        s.info = std::move(info);
         rt.streams.push_back(std::move(s));
     };
     addStream(0, 2, 0, o.name + " MAIN", {"FL", "FR"});
@@ -189,6 +198,19 @@ void AudioStreamer::loop()
         }
 
     const auto sendSap = [&](bool deletion) {
+        // The sender's address may have changed (a DHCP lease after the start): announce the new one (a new version).
+        if (! deletion && o.origin.empty())
+            if (const auto now = pickOrigin(dest); now != origin)
+            {
+                DECK_LOG_INFO("stream", "NETWORK AUDIO: announced from %s now", dotted(now).c_str());
+                origin = now;
+                for (auto& s : rt.streams)
+                {
+                    s.info.origin = dotted(origin);
+                    ++s.info.version;
+                    s.sdp = sessionDescription(s.info);
+                }
+            }
         for (const auto& s : rt.streams)
         {
             const auto p = sapPacket(origin, s.hash, s.sdp, deletion);

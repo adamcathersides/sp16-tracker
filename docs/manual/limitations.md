@@ -1,6 +1,6 @@
 ---
 title: Limitations
-nav_order: 14
+nav_order: 15
 ---
 
 # Limitations
@@ -14,6 +14,9 @@ This firmware is young. Here is what to expect.
 - CPU and memory use on the unit with many instrument effects and plug-ins have not been stress-tested.
 - The [web display](network.md#web-display-the-screen-in-a-browser) has been tried with the desktop app; its load on
   the unit is not measured yet. STATIC and OFF network modes have not been tried on the unit (DHCP and SSH have).
+- [Network audio](network-audio.md) has been received from the unit with PipeWire 1.0 and 1.6; its latency is an
+  estimate, not measured yet. Multicast SEND TO, receivers other than PipeWire, and Mac / Windows are untried. It is
+  not strict AES67 (no PTP clock, 44.1 kHz only), so Dante equipment cannot receive it.
 
 ## Missing or partial
 

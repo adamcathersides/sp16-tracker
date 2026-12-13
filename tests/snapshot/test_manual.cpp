@@ -405,4 +405,26 @@ TEST_CASE("manual: other pages", "[.manual]")
     fx.views[std::string(gui::screens::utility::kUtilityView)] = &about;
     if (fx.shell->open("utility.info"))
         shot(fx, "about");
+    // 0.6.0: UTILITY › SYSTEM › NETWORK with NETWORK AUDIO streaming MAIN + TRACKS (the rows at the page's end).
+    static const gui::screens::utility::UtilityView net = []
+    {
+        gui::screens::utility::UtilityView nv;
+        nv.network = true;
+        nv.netStatus = "DHCP 192.168.1.50";
+        nv.sshStatus = "OFF";
+        nv.webStatus = "OFF";
+        nv.streamDest = "192.168.1.20";
+        nv.streamStatus = "5 STREAMS TO 192.168.1.20:5004  38.2 Mbit/s";
+        return nv;
+    }();
+    fx.views[std::string(gui::screens::utility::kUtilityView)] = &net;
+    fx.values.set("stream.on", 0, 1.0f);
+    fx.values.set("stream.channels", 0, 1.0f);
+    REQUIRE(fx.shell->open("track.tracker")); // the breadcrumb: TRACKER › UTILITY › SYSTEM, not via ABOUT
+    fx.settle();
+    if (fx.shell->open("utility") && fx.shell->open("utility.system"))
+    {
+        turn(fx, sp16::Control::Selector, 30); // down to the last row (STREAM)
+        shot(fx, "network-audio");
+    }
 }

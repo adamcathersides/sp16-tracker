@@ -97,4 +97,7 @@ TEST_CASE("stream tap: MAIN and the tracks' outputs, only while on", "[stream]")
     tap.setOn(false, false);
     run(4);
     CHECK(tap.front() == nullptr);
+    b.reset();
+    e.reset();
+    dsp::freeSampleBuffer(buf);
 }
