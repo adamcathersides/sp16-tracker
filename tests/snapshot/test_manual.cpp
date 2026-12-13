@@ -405,7 +405,7 @@ TEST_CASE("manual: other pages", "[.manual]")
     fx.views[std::string(gui::screens::utility::kUtilityView)] = &about;
     if (fx.shell->open("utility.info"))
         shot(fx, "about");
-    // 0.6.0: UTILITY › SYSTEM › NETWORK with NETWORK AUDIO streaming MAIN + TRACKS (the rows at the page's end).
+    // 0.6.1: UTILITY › AUDIO with NETWORK AUDIO streaming MAIN + TRACKS (the section at the page's end).
     static const gui::screens::utility::UtilityView net = []
     {
         gui::screens::utility::UtilityView nv;
@@ -420,9 +420,9 @@ TEST_CASE("manual: other pages", "[.manual]")
     fx.views[std::string(gui::screens::utility::kUtilityView)] = &net;
     fx.values.set("stream.on", 0, 1.0f);
     fx.values.set("stream.channels", 0, 1.0f);
-    REQUIRE(fx.shell->open("track.tracker")); // the breadcrumb: TRACKER › UTILITY › SYSTEM, not via ABOUT
+    REQUIRE(fx.shell->open("track.tracker")); // the breadcrumb: TRACKER › UTILITY › AUDIO, not via ABOUT
     fx.settle();
-    if (fx.shell->open("utility") && fx.shell->open("utility.system"))
+    if (fx.shell->open("utility") && fx.shell->open("utility.audio"))
     {
         turn(fx, sp16::Control::Selector, 30); // down to the last row (STREAM)
         shot(fx, "network-audio");

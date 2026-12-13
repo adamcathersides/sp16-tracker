@@ -410,7 +410,7 @@ int run(hal::PlatformSettings settings)
     std::string webError;     // why the last start failed ("" = none)
     bool webWanted = false;   // on at the last look (a failed start is tried again when turned on again)
     double webReadAtMs = -1e18;
-    // NETWORK AUDIO (fork 0.6.0): UTILITY › SYSTEM › NETWORK (stream.on, stream.dest, stream.channels). Settings:
+    // NETWORK AUDIO (fork 0.6.0): UTILITY › AUDIO › NETWORK AUDIO (stream.on, stream.dest, stream.channels). Settings:
     // stream_port=<port> (MAIN's, default 5004), stream_frames=<n> (frames per packet, default 48), stream_sap=0
     // (no announcements), stream_ttl=<hops> (multicast, default 32).
     stream::AudioStreamer audioStream(engine->engine().streamTap());

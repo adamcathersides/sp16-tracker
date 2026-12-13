@@ -243,11 +243,6 @@ constexpr RowSpec kNetworkRows[] = {
     {kValue, "WEB DISPLAY", "web.display"},
     {kValue, "FRAME RATE", "web.fps"},
     {kInfo, "WEB", {}, {}, "web.status"},
-    // NETWORK AUDIO (0.6.0, every platform): RTP to the receiving computer (app/stream/AudioStreamer).
-    {kValue, "NETWORK AUDIO", "stream.on"},
-    {kAction, "SEND TO", {}, "action:stream.dest", "stream.dest"},
-    {kValue, "CHANNELS", "stream.channels"},
-    {kInfo, "STREAM", {}, {}, "stream.status"},
 };
 constexpr SectionSpec kSystem[] = {{{}, kSystemRows}, {"NETWORK", kNetworkRows}};
 
@@ -293,7 +288,16 @@ constexpr RowSpec kPorts[] = {
 };
 constexpr SectionSpec kOutputMap[] = {{{}, kPorts}};
 // AUDIO: the AUDIO DEVICE and OUTPUT CHANNEL MAP rows on one page (both pages stay for a direct open).
-constexpr SectionSpec kAudio[] = {{"DEVICE", kDevice}, {"OUTPUT CHANNEL MAP", kPorts}};
+// fork 0.6.0: NETWORK AUDIO — RTP to the receiving computer (app/stream/AudioStreamer); every platform. On the AUDIO
+// page since 0.6.1 (it was under SYSTEM › NETWORK).
+constexpr RowSpec kNetworkAudio[] = {
+    {kValue, "NETWORK AUDIO", "stream.on"},
+    {kAction, "SEND TO", {}, "action:stream.dest", "stream.dest"},
+    {kValue, "CHANNELS", "stream.channels"},
+    {kInfo, "STREAM", {}, {}, "stream.status"},
+};
+constexpr SectionSpec kAudio[] = {
+    {"DEVICE", kDevice}, {"OUTPUT CHANNEL MAP", kPorts}, {"NETWORK AUDIO", kNetworkAudio}};
 
 std::span<const SectionSpec> categorySections(std::string_view page) noexcept
 {

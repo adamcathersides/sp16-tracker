@@ -830,3 +830,10 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   sess.latency.msec = 15: 60 s recording, no under / overruns in the log. Per-source low latency (sess.latency.msec 8)
   cannot beat a forced quantum: the source then plays silence ("Delay to device (1024) is higher than the target").
   The studio PC's PipeWire has no RT priority ("could not set nice-level") — Developer may add the audio group.
+- 0.6.0 RELEASED (2026-12-13, main fast-forwarded to 6e8ac587 after the branch CI passed; release run: CI skipped, SP-16
+  + desktop builds, v0.6.0 published; branch deleted).
+- 0.6.1 (branch feat/network-audio-in-audio; Developer: "Put the network audio settings in the audio section", "release
+  when done"): the NETWORK AUDIO rows (stream.on, SEND TO, CHANNELS, STREAM) moved from SYSTEM › NETWORK to their own
+  section NETWORK AUDIO on UTILITY › AUDIO (after OUTPUT CHANNEL MAP; SettingsList kNetworkAudio). Same keys, so saved
+  settings are kept. Snapshot row lists, the manual screenshot (now opened from UTILITY › AUDIO), network-audio.md,
+  CHANGELOG [0.6.1]. Full ctest + linux-release before the merge.

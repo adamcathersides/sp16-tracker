@@ -10,7 +10,7 @@
 // Its own thread (normal priority, never the audio thread): every millisecond it takes the blocks the engine wrote
 // into its StreamTap, packs them and sends each packet as soon as it is full. The audio thread only copies floats.
 //
-// Started / stopped by Bootstrap from UTILITY › SYSTEM › NETWORK (stream.*). Message thread calls only.
+// Started / stopped by Bootstrap from UTILITY › AUDIO › NETWORK AUDIO (stream.*). Message thread calls only.
 #pragma once
 
 #include "deck/base/Result.h"

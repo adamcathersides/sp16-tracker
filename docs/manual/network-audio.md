@@ -15,7 +15,7 @@ stereo stream and, if you want, **every track's output** separately, ready to re
 - **Low latency**: an estimated 8–15 ms from the SP-16 to the computer's output (not yet measured on the unit) —
   about what its analog outputs through an audio interface would give.
 
-![UTILITY › SYSTEM › NETWORK with NETWORK AUDIO on](img/network-audio.png)
+![UTILITY › AUDIO with NETWORK AUDIO on](img/network-audio.png)
 
 ## What is sent
 
@@ -35,7 +35,7 @@ stereo stream and, if you want, **every track's output** separately, ready to re
 
 ## On the SP-16
 
-**UTILITY › SYSTEM › NETWORK** (SHIFT + HOME, then SYSTEM; the rows are at the end of the page):
+**UTILITY › AUDIO › NETWORK AUDIO** (SHIFT + HOME, then AUDIO; the section is at the end of the page):
 
 | Row | |
 |---|---|
@@ -145,7 +145,7 @@ Programs using JACK may change the buffer for everyone when you change theirs (U
 | The source's settings | `pw-dump \| grep -A40 '"SP-16 MAIN"'` | `node.latency` (half of `sess.latency.msec`), `rtp.source.ip` (should be `0.0.0.0`), `audio.rate` 44100. |
 | The log | `journalctl --user -u pipewire -f` | `Delay to device … higher than the target buffer size`: raise `sess.latency.msec`. `receiver read underrun` now and then while nothing is coming in is normal; many while the SP-16 plays: packets are lost (Wi-Fi?) or the buffer is too small. |
 
-The **desktop app** sends the same streams (UTILITY › SYSTEM › NETWORK, or start it with
+The **desktop app** sends the same streams (UTILITY › AUDIO › NETWORK AUDIO, or start it with
 `stream_to=127.0.0.1 stream_tracks=1`): set up and check the receiving side on the computer before trying the SP-16.
 
 ## Recording and listening

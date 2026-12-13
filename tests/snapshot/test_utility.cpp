@@ -200,14 +200,13 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
         {"utility.audio",
          {"AUDIO INTERFACE", "HYBRID", "DEVICE", "SAMPLE RATE", "BUFFER SIZE", "INPUT CHANNELS", "FILTER",
           "PARITY MODE", "INPUT LATENCY", "STRETCH ENGINE", "MAIN", "ASSIGN 3/4", "ASSIGN 5/6", "ASSIGN 7/8",
-          "HEADPHONES", "AFS SEND", "AFS RETURN"}},
+          "HEADPHONES", "AFS SEND", "AFS RETURN", "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"}},
         {"utility.display",
          {"LCD BRIGHTNESS", "SCREEN SAVER", "THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE",
           "WAVEFORM", "WAVEFORM LINE", "WAVEFORM METER", "TOUCH PANEL CALIBRATION"}},
         {"utility.system",
          {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
-          "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB",
-          "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"}}, // fork: NETWORK (DHCP)
+          "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB"}}, // fork: NETWORK (DHCP)
         {"utility.info", {"Version No.", "DISK SPACE"}},
     };
     for (const auto& [page, labels] : pages)
@@ -229,10 +228,10 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     CHECK(u::rowLabels("utility.system", values, &view) ==
           List {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
                 "NETWORK", "STATUS", "ADDRESS", "NETMASK", "GATEWAY", "DNS", "SSH SERVER", "SSH", "WEB DISPLAY",
-                "FRAME RATE", "WEB", "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"});
+                "FRAME RATE", "WEB"});
     CHECK(u::rowLabels("utility.system", values, &desktop) ==
           List {"RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS", "WEB DISPLAY",
-                "FRAME RATE", "WEB", "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"});
+                "FRAME RATE", "WEB"});
 }
 
 TEST_CASE("snapshot.utility: a preference edits live, BACK restores it and stays on the page", "[snapshot]")
