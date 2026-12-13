@@ -146,6 +146,8 @@ TEST_CASE("audio stream: the session description and its SAP packet", "[stream]"
     CHECK(sdp.find("a=rtpmap:96 L24/44100/2\r\n") != std::string::npos);
     CHECK(sdp.find("a=ptime:1.088\r\n") != std::string::npos);
     CHECK(sdp.find("i=2 channels: FL, FR\r\n") != std::string::npos);
+    CHECK(sdp.find("a=mediaclk:sender\r\n") != std::string::npos); // no PTP: not "direct" (PipeWire 1.6 went silent)
+    CHECK(sdp.find("mediaclk:direct") == std::string::npos);
     i.destination = "239.69.1.1";
     i.multicast = true;
     CHECK(s::sessionDescription(i).find("c=IN IP4 239.69.1.1/32\r\n") != std::string::npos);
@@ -314,11 +316,17 @@ TEST_CASE("audio stream: a sine for a real receiver", "[.pipewire]")
 {
     const char* to = std::getenv("STREAM_TO");
     const char* secs = std::getenv("STREAM_SECONDS");
+    const char* port = std::getenv("STREAM_PORT");
+    const char* name = std::getenv("STREAM_NAME");
     engine::StreamTap tap;
     s::AudioStreamer streamer(tap);
     s::AudioStreamer::Options o;
     o.destination = to != nullptr ? to : "127.0.0.1";
     o.tracks = true;
+    if (port != nullptr)
+        o.port = static_cast<std::uint16_t>(std::atoi(port));
+    if (name != nullptr)
+        o.name = name;
     REQUIRE(streamer.start(o));
     REQUIRE(waitOn(tap));
     const double seconds = secs != nullptr ? std::atof(secs) : 20.0;

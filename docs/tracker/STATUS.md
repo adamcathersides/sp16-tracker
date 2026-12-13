@@ -805,3 +805,14 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   carried audio — MAIN came from the device's MAIN port, which OutputRouterStage scales by the MAIN OUT pot (down while
   Developer listens on headphones). Fix: the tap takes b.master (after master FX and the analog filter, before the pot
   and trim). New SP-16 build on the stick (previous in backup/sp16-tracker-0.6.0-pre1).
+  MUSIC-PC (Developer's wired desktop, PipeWire 1.6.2, 2026-12-13): the sources appeared but recorded digital silence
+  although the packets carried audio (tcpdump decode: MAIN peaks ≈ −4 dBFS). Cause, read in PipeWire 1.6.2's
+  module-rtp-source.c make_socket(): a unicast source.ip is bound as INADDR_ANY and then connect()ed to
+  source.ip:source.port, so only packets FROM that address / port are accepted; module-rtp-sap fills source.ip from
+  the SDP c= line (= the receiving computer itself) → every packet dropped (Udp:NoPorts). 1.0.5 bound to the address
+  and took any sender. Fix (receiver config, both versions checked): create-stream rtp.destination.ip = "0.0.0.0" (the
+  rule's props are applied before session_load_source builds source.ip from rtp.destination.ip). Also: the SDP now
+  says a=mediaclk:sender (no PTP; "direct=0" claimed a reference clock), manual: sess.latency.msec 30 (music-pc's
+  graph quantum 1024 > a 10 ms target). The receiver configs on the laptop and music-pc are in place (music-pc:
+  40 ms; ufw rules for 5004–5012 / 9875 added there but ufw is inactive). Levels from the unit were at full scale
+  (MAIN 0.0 dBFS, track 1 −0.4 dBFS): clipping on the unit's mix, not the stream.

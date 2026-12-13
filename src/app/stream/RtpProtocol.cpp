@@ -66,7 +66,9 @@ std::string sessionDescription(const SessionInfo& s)
          std::to_string(s.channels) + "\r\n";
     d += std::string("a=ptime:") + ptime + "\r\n";
     d += "a=framecount:" + std::to_string(s.framesPerPacket) + "\r\n";
-    d += "a=mediaclk:direct=0\r\n";
+    // The media clock is the sender's own (no PTP). Not "direct=0": newer PipeWire (1.6) then places packets by the
+    // reference clock's absolute time, and with our free-running timestamps every packet missed its buffer (silence).
+    d += "a=mediaclk:sender\r\n";
     return d;
 }
 

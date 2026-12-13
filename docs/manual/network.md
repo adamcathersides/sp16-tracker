@@ -167,7 +167,8 @@ themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sourc
              actions = { create-stream = {
                  media.class = "Audio/Source"
                  node.virtual = false
-                 sess.latency.msec = 10
+                 sess.latency.msec = 30
+                 rtp.destination.ip = "0.0.0.0"
              } } }
          ]
        }
@@ -179,7 +180,8 @@ themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sourc
 4. Within about 5 seconds (the SP-16 announces its streams every 5 s) the sources **SP-16 MAIN**,
    **SP-16 TRACKS 1-4** … appear. Pick them as inputs in your recording software (through PipeWire, or its JACK
    layer: `pw-jack <program>`), connect them with a patchbay (qpwgraph, Helvum), or record from a terminal:
-   `pw-record --target "SP-16 MAIN" take.wav`.
+   `pw-record --target "SP-16 MAIN" take.wav` (an 8-channel TRACKS source: add `--channels 8`; some
+   `pw-record` versions cannot write 8-channel WAV, use `take.w64` or `--raw`).
 5. To **listen** on the computer, connect a source to its speakers, e.g. with a patchbay (qpwgraph, Helvum) or
    `pw-link "SP-16 MAIN:receive_FL" <speaker>:playback_FL` (and FR; `pw-link -i` lists the speakers' ports). In the
    TRACKS sources, `receive_AUX0` / `AUX1` are the first track's L / R, `AUX2` / `AUX3` the second's, and so on.
@@ -187,8 +189,14 @@ themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sourc
 Notes:
 - **`media.class = "Audio/Source"`** makes them inputs (like a microphone) for recording. Without it PipeWire
   treats them as playback streams and plays them on the computer's speakers.
-- **`sess.latency.msec`** is the receiving buffer: 10 ms on a quiet wired network; raise it (20–40) if you hear
-  dropouts. PipeWire's own default is 100 ms.
+- **`rtp.destination.ip = "0.0.0.0"`** lets each source take the packets from any sender. It is needed with
+  PipeWire 1.6 and later: there a source set up from an announcement only accepts packets sent *from* the announced
+  address — the computer's own, so everything the SP-16 sends is dropped and the sources record silence. Harmless
+  with older versions (checked with 1.0.5 and 1.6.2).
+- **`sess.latency.msec`** is the receiving buffer. It should be larger than PipeWire's own buffer (often 1024 samples
+  ≈ 21 ms; the log then says "Delay to device … is higher than the target buffer size"): 30 ms is safe. With
+  recording software running PipeWire at a small buffer, 10 ms works on a quiet wired network. PipeWire's own
+  default is 100 ms.
 - **Firewall**: allow UDP **5004–5012** (audio) and **9875** (the announcements) in, e.g.
   `sudo ufw allow 5004:5012/udp` and `sudo ufw allow 9875/udp`.
 - **Without the announcements** (or for other receivers): each stream is RTP payload type 96, `L24/44100`,
