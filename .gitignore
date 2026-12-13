@@ -19,4 +19,7 @@ sessions/
 __pycache__/
 *.pyc
 compile_commands.json
-.idea/webrtc-work/
+.idea/
+/webrtc-work/
+.claude/worktrees/
+.claude/settings.local.json

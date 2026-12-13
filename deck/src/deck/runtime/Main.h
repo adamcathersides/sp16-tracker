@@ -3,7 +3,7 @@
 //   int run(std::span<const char* const> args) { … }   // the command line without the program's name
 //   DECK_MAIN(run)
 //
-// On sp16, linux, pi5 and headless it expands to main(). Platforms whose system owns the entry point (macOS, Windows,
+// On sp16, linux and headless it expands to main(). Platforms whose system owns the entry point (macOS, Windows,
 // Android, not built yet) will run their event loop on the main thread and call `run` from it, so an app that pumps
 // its events through hal::Platform::pumpEvents() on the thread `run` is called on needs no change there.
 #pragma once

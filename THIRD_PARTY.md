@@ -27,7 +27,7 @@ statically linked LGPL) needs a commercial licence from its owner first. Add a r
 | QEMU user mode (`qemu-arm`) | Debian bookworm `qemu-user` (toolchain image only) | GPLv2 | toolchain image | runs the armel unit tests and a boot in the armel check (`scripts/armel-check.sh`); a build tool, never linked or shipped |
 | FreeType | 2.13.3 (build tool only: `tools/gen/gen_atlas.py`) | FreeType License (BSD-style) or GPLv2 | developer system / toolchain image | rasterising the glyph atlas at build time; not linked into the app |
 | fdlibm `logf` / `log10f` / `powf` (float versions, as in glibc ≤ 2.27) | the public algorithm (Sun Microsystems 1993, float conversion by Ian Lance Taylor, Cygnus Support), ported in C++ from the research's MIT transliteration `tools/fx/fdlibm_powf.py` at `8901c97` | fdlibm notice (permissive: use, copy, modify, distribute with the notice kept), kept in the file | `src/dsp/kernels/filter_fdlibm.h` → linked | exact glide step counts of the Filter and 2-band EQ, and the EQ's parity-maths frequency law (FX-054) |
-| Design tokens and mockups | Sixteen spec, `07-ui-design/tokens.json`, `mockups/*.svg` (pinned copies listed with their SHA-256 in `resources/design/SPEC_VERSION`) | AGPL-3.0-only or commercial, like this repository (the spec is the project's own design document) | `resources/design/` | theme generation, snapshot test |
+| Design tokens | Sixteen spec, `07-ui-design/tokens.json` (pinned copy with its SHA-256 in `resources/design/SPEC_VERSION`) | AGPL-3.0-only or commercial, like this repository (the spec is the project's own design document) | `resources/design/` | theme generation |
 
 Planned: Ableton Link (GPLv2+, or Ableton's proprietary licence; commercially licensed builds need the latter).
 

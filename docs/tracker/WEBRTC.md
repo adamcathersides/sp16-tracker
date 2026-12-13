@@ -1,6 +1,6 @@
 # WebRTC audio for the web display — spike results and plan
 
-Status: 2026-12-13 — spike done (tools/webrtc-spike/), then **integrated (0.7.0, branch `spike/webrtc`)** and tried on
+Status: 2026-12-13 — spike done (tools/webrtc-spike/, removed 0.8.0 — see commit 7261266b), then **integrated (0.7.0, branch `spike/webrtc`)** and tried on
 the unit by Developer: "clean", "seems in sync"; Chrome on Wi-Fi: buffer 22 ms, output 30 ms, 3 dropouts.
 
 ## Goal
@@ -87,4 +87,4 @@ are usually lower — the page should read `AudioContext.outputLatency` and incl
 8. Tests: the PCM framing and jitter buffer logic in unit tests; an end-to-end with headless Chrome (desktop app);
    manual; measured latency and CPU on the unit.
 
-Rebuild the spike: `tools/webrtc-spike/build-unit.sh [work dir]` (fetches the sources; needs the toolchain image).
+The spike's sources (server, page, unit build script) are in commit 7261266b; removed from the tree in 0.8.0.

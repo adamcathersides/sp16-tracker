@@ -3,7 +3,6 @@
 #   DECK_PLATFORM = sp16       the TORAIZ SP-16 (armel, glibc 2.13; toolchains/sp16/sp16-armel.cmake)
 #                   linux      the Linux desktop (x86-64, aarch64, armv7hf)
 #                   headless   tests and CI: virtual clock, offline audio, offscreen display
-#                   pi5        Raspberry Pi 5 without a desktop: DRM/KMS, evdev, GPIO buttons, UART MIDI
 #                   planned: macos | windows | android
 #   empty = from the target system (Linux → linux; the sp16 toolchain file sets sp16)
 #
@@ -26,30 +25,21 @@ if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 endif()
 
-set(DECK_PLATFORM "" CACHE STRING "Target platform: sp16 | linux | headless | pi5 (planned: macos | windows | android)")
-set_property(CACHE DECK_PLATFORM PROPERTY STRINGS sp16 linux headless pi5)
+set(DECK_PLATFORM "" CACHE STRING "Target platform: sp16 | linux | headless")
+set_property(CACHE DECK_PLATFORM PROPERTY STRINGS sp16 linux headless)
 option(DECK_BUILD_TESTS "Build deck's tests" ${PROJECT_IS_TOP_LEVEL})
-option(DECK_BUILD_EXAMPLES "Build deck's examples" ${PROJECT_IS_TOP_LEVEL})
 option(DECK_RT_CHECKS "Abort on allocation from a real-time thread (debug allocator hook)" OFF)
 option(DECK_SANITIZERS "Build deck with ASan + UBSan (host only)" OFF)
 option(DECK_WERROR "Treat warnings as errors in deck's own targets" ${PROJECT_IS_TOP_LEVEL})
-option(DECK_INSTALL "Install the headers, libraries and the CMake package" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/DeckPlatform.cmake) # resolves DECK_PLATFORM, sets DECK_OS and DECK_ARCH
 include(cmake/DeckFlags.cmake)    # deck_target_defaults(), deck_module(), the generated deck/Config.h
-include(cmake/DeckApp.cmake)      # deck_app_info(), deck_deliverable(): helpers for the apps
+include(cmake/DeckApp.cmake)      # deck_app_info(), deck_deliverable(): helpers for the app
 
 add_subdirectory(src)
-if(DECK_BUILD_EXAMPLES)
-    add_subdirectory(examples)
-endif()
 
 if(DECK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(third_party/catch2)
     add_subdirectory(tests)
-endif()
-
-if(DECK_INSTALL)
-    include(cmake/DeckInstall.cmake)
 endif()

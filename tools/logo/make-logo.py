@@ -7,7 +7,7 @@ rows). Writes the SVG masters and, with rsvg-convert on the PATH, the PNGs:
   assets/logo/sp16-tracker-mono.svg     one colour (currentColor; dim parts at 40 %), for print / embossing
   assets/logo/sp16-tracker-icon.svg     the square icon
   assets/logo/png/…                     PNG renders of the above (icon 16–512, logos at 4× and 8×)
-  resources/icons/app-icon.png          512 × 512 icon: the boot menu's app-info note (shrunk to 128) and the AppDir
+  resources/icons/app-icon.png          512 × 512 icon: the boot menu's app-info note (shrunk to 128)
   site/public/favicon.svg, site/src/assets/logo/logo-{dark,light}.svg               the manual (site/, GitHub Pages)
   src/app/web/WebLogo.h                 the web display's favicon and header logo (SVG strings)
 

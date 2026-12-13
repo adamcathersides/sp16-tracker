@@ -1,4 +1,4 @@
-// TRACKER (fork: freesp16-tracker DESIGN.md §5). A tracker view of the current pattern: rows down (one per step),
+// TRACKER (fork: DESIGN-v2.md). A tracker view of the current pattern: rows down (one per step),
 // the 16 tracks across, a fixed cursor band the rows scroll through (the playing row while playing).
 // Commands in Commands.md, data from the "tracker" view (TrackerView.h).
 //

@@ -38,7 +38,7 @@ endif()
 # deck/Config.h: every macro defined 0 or 1, so `#if DECK_OS_linux` reads the same everywhere and -Wundef catches a
 # file that forgot the include.
 set(DECK_GENERATED_DIR ${PROJECT_BINARY_DIR}/generated)
-foreach(p sp16 linux headless pi5 macos windows android)
+foreach(p sp16 linux headless macos windows android)
     set(DECK_IS_PLATFORM_${p} 0)
 endforeach()
 set(DECK_IS_PLATFORM_${DECK_PLATFORM} 1)

@@ -391,7 +391,7 @@ TEST_CASE("manual: other pages", "[.manual]")
     fx.shell->state().fxInstrument = -1;
     REQUIRE(fx.shell->open("track.tracker"));
     fx.settle();
-    const char* global[][2] = {{"mixer", "mixer"}, {"xyfx", "xyfx"}, {"project", "project"}, {"utility", "utility"}};
+    const char* global[][2] = {{"mixer", "mixer"}, {"xyfx", "xyfx"}, {"project", "project"}};
     for (const auto& pg : global)
         if (fx.shell->open(pg[0]))
             shot(fx, pg[1]);

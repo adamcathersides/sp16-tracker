@@ -1,5 +1,4 @@
-// Linux input devices (evdev), shared by the Pi 5 and the SP-16 (a USB keyboard on the unit's USB host port, 0.2.2;
-// moved here from platforms/pi5/io): on the Pi 5 the touch screen (the official DSI touch display, USB touch screens),
+// Linux input devices (evdev) for the SP-16 (a USB keyboard on the unit's USB host port, 0.2.2): touch screens,
 // keyboards (the SP-16 surface emulated by sp16::keyboard::KeyMap, as on the desktop) and the power button.
 //
 //   EvdevDecoder   pure: struct input_event in, touch points and keys out (multi-touch protocol B with slots, single

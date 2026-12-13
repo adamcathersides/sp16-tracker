@@ -40,4 +40,4 @@ if(DECK_LTO)
 endif()
 
 # deck builds its SP-16 platform with this toolchain unless told otherwise (headless tests under qemu, for instance).
-set(DECK_PLATFORM sp16 CACHE STRING "Target platform: sp16 | linux | headless (planned: pi5 | macos | windows | android)")
+set(DECK_PLATFORM sp16 CACHE STRING "Target platform: sp16 | linux | headless (planned: macos | windows | android)")

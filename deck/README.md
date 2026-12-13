@@ -14,31 +14,14 @@ kept) and is what freesp16 and [app-template](https://github.com/freesp16/app-te
 | `sp16` | the TORAIZ SP-16: AK4458/AK4452 codecs, the analog filter loop, the panel over SPI, the touch strip, DIN MIDI, USB-B gadget, fb0 + Vivante GLES2; the same build drives the DJS-1000 (detected at start-up) | implemented |
 | `linux` | the Linux desktop: ALSA, JACK, X11 or Wayland, EGL GLES2, the SP-16 surface on the computer keyboard | implemented |
 | `headless` | tests and CI: virtual clock, null / offline / file audio, loopback MIDI, offscreen display, a scripted panel | implemented |
-| `pi5` | Raspberry Pi 5 without a desktop: the Linux audio and MIDI, DRM/KMS, evdev touch and keys, GPIO buttons, UART DIN MIDI ([src/deck/platforms/pi5](src/deck/platforms/pi5/README.md)) | implemented, hardware-untested |
 | `macos`, `windows`, `android` | CoreAudio, ASIO / WASAPI, AAudio … | planned |
 
 Empty `DECK_PLATFORM` = from the target system; the SP-16 toolchain file selects `sp16`.
 
 ## Use it from an app
 
-```cmake
-include(FetchContent)
-FetchContent_Declare(deck
-    GIT_REPOSITORY https://github.com/freesp16/deck.git
-    GIT_TAG        main             # a release tag once v0.1.0 is out
-    FIND_PACKAGE_ARGS 0.1 CONFIG)   # an installed deck wins over the download
-FetchContent_MakeAvailable(deck)
-
-deck_add_app(my_app NAME "My App" VERSION 1.0.0 ID org.example.myapp ICON resources/icon.png
-             SOURCES src/Main.cpp)   # links deck::platform, deck::board, deck::runtime
-```
-
-`deck_add_app()` also makes what the platform ships: on the SP-16 the boot menu's app-info note and
-`deliverables/<build>/my_app` (stripped in Release); on `linux` a `my_app_appdir` target (an AppDir, and an AppImage
-when `appimagetool` is installed); on `pi5` a `my_app_deb` target (a .deb with a systemd unit that starts the app full
-screen at boot once enabled). An existing executable gets the same with `deck_package_app()`.
-
-Work on deck and an app together with `-DFETCHCONTENT_SOURCE_DIR_DECK=/path/to/deck`.
+deck lives inside the sp16-tracker repo (a subtree of freesp16/deck, whose upstream is archived). The app takes it
+through `cmake/Deck.cmake` and uses `deck_app_info()` / `deck_deliverable()` from `cmake/DeckApp.cmake`:
 
 ```cpp
 #include "deck/hal/Platform.h"
@@ -54,10 +37,6 @@ int run(std::span<const char* const> args)
 }
 DECK_MAIN(run)
 ```
-
-[`examples/minimal`](examples/minimal/Main.cpp) is a complete app: settings, platform, board, test tone, the frame
-loop. `scripts/consumer-check.sh [platform]` builds it as an app would, through FetchContent and through
-`find_package()` of an installed deck.
 
 ## Layout
 
@@ -75,7 +54,7 @@ loop. `scripts/consumer-check.sh [platform]` builds it as an app would, through 
 | `src/deck/platforms/<platform>` | `deck::platform` | the selected backend; `src/deck/platforms/shared` holds what several backends use |
 | `src/deck/platforms/headless` | `deck::platform_headless` | built in every configuration: tests create it next to the real platform |
 | `toolchains/sp16` | | the armel cross toolchain (Docker image), `sp16-armel.cmake`, the glibc check |
-| `cmake/DeckApp.cmake`, `cmake/package` | | `deck_add_app()`, `deck_package_app()`, `deck_app_info()`, `deck_deliverable()` |
+| `cmake/DeckApp.cmake` | | `deck_app_info()`, `deck_deliverable()` |
 
 All the library code is under `src/deck/`: each module keeps its headers next to its sources, and `src/` is the
 one include root, so deck, its tests and the apps write `#include "deck/hal/Platform.h"` and a backend's own headers
@@ -88,13 +67,12 @@ Namespaces follow: `deck::base` (with `deck::base::os`), `deck::hal`, `deck::sp1
 ## Build and test deck itself
 
 ```bash
-cmake --preset linux-gcc && cmake --build --preset linux-gcc && ctest --preset linux-gcc
-cmake --preset headless && cmake --build --preset headless && ctest --preset headless
-scripts/sp16-build.sh       # the SP-16 build in the toolchain image, glibc ≤ 2.13 check
-scripts/armel-check.sh      # the tests on the unit's ABI under qemu-arm
-scripts/consumer-check.sh   # the example built as an app: FetchContent and find_package()
-python3 tools/lint/check-deck.py
+cmake -S deck -B build/deck -G Ninja -DDECK_PLATFORM=linux && ninja -C build/deck && ctest --test-dir build/deck
+cmake -S deck -B build/deck-headless -G Ninja -DDECK_PLATFORM=headless && ninja -C build/deck-headless
+python3 deck/tools/lint/check-deck.py
 ```
+
+(from the repo root; the app's own build does not build deck's tests.)
 
 `ctest -L contract` runs the hal contract suite (`tests/contract`) on the build's platform; real devices are opt-in:
 `DECK_CONTRACT_AUDIO=1` (the default sound card), `DECK_CONTRACT_DISPLAY=x11|offscreen|…`. Each platform's state is

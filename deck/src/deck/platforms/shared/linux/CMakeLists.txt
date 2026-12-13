@@ -1,4 +1,4 @@
-# platforms/shared/linux: Linux pieces shared by platforms/linux, platforms/sp16 and platforms/pi5 (ALSA, X11, netlink,
+# platforms/shared/linux: Linux pieces shared by platforms/linux, platforms/sp16 (ALSA, X11, netlink,
 # evdev input). OS headers allowed.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)

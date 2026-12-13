@@ -104,9 +104,9 @@ struct SampleRef // a sample of the pool: tracks refer to it by id
     friend bool operator== (const SampleRef&, const SampleRef&) = default;
 };
 
-// Fork (tracker, DESIGN.md §3.1): an instrument of the project's pool, played by a tracker step's INSTR (00–7F).
+// Fork (tracker, DESIGN-v2.md): an instrument of the project's pool, played by a tracker step's INSTR (00–7F).
 // B2: a sample of the pool, played whole; the instrument's own playback settings and plug-in / MIDI kinds come later.
-// Fork (tracker, DESIGN.md §6a): a phrase of an instrument: a one-track mini pattern that a
+// Fork (tracker, DESIGN-v2.md appendix A2): a phrase of an instrument: a one-track mini pattern that a
 // note on the instrument plays instead of a single hit, transposed by the note (key tracking: Transpose).
 inline constexpr int kPhraseNoNote = -1, kPhraseNoteOff = -2;
 struct PhraseRow

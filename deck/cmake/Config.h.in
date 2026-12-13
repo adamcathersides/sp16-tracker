@@ -11,7 +11,6 @@
 #define DECK_PLATFORM_sp16 @DECK_IS_PLATFORM_sp16@
 #define DECK_PLATFORM_linux @DECK_IS_PLATFORM_linux@
 #define DECK_PLATFORM_headless @DECK_IS_PLATFORM_headless@
-#define DECK_PLATFORM_pi5 @DECK_IS_PLATFORM_pi5@
 #define DECK_PLATFORM_macos @DECK_IS_PLATFORM_macos@
 #define DECK_PLATFORM_windows @DECK_IS_PLATFORM_windows@
 #define DECK_PLATFORM_android @DECK_IS_PLATFORM_android@

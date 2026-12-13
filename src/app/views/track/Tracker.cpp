@@ -1,4 +1,4 @@
-// TRACKER (fork: freesp16-tracker DESIGN.md §5; gui/screens/tracker/Commands.md): view "tracker" (every track's cells
+// TRACKER (fork: DESIGN-v2.md; gui/screens/tracker/Commands.md): view "tracker" (every track's cells
 // of the current pattern as tracker rows, the playing row) and the commands trk.note, trk.velocity, trk.clear over
 // domain/TrackerEdits.
 #include "app/views/track/TrackShared.h"
@@ -548,7 +548,7 @@ void registerTracker(UiRouter& r, Shared& sh)
             part->sh.ctx.settings->set("tracker.pattern", 0, static_cast<float>(part->localPattern));
         return true;
     });
-    // ---- phrases (fork, DESIGN.md §6a) ----
+    // ---- phrases (fork, DESIGN-v2.md appendix A2) ----
     // trk.phraseFocus: a = instrument, b = phrase (−1 = its playing one): what "tracker.phrase" shows.
     r.addCommand("trk.phraseFocus", [part](const gui::UiCommand& c) {
         part->focusInstrument = c.a;

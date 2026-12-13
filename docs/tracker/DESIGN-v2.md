@@ -1,7 +1,7 @@
 # Tracker-first SP-16 — design v2
 
-Status: draft v0.1, 2026-12-06. Supersedes DESIGN.md (option B, "tracker inside freesp16") for this branch; the
-`tracker` branch keeps that version working.
+Status: draft v0.1, 2026-12-06. Supersedes the first design (option B, "tracker inside freesp16", removed in 0.8.0 — its effect-command and phrase
+sections are kept in the appendix below; the code of that version is the tag `archive/tracker`).
 
 ## 1. Direction
 The SP-16 becomes a tracker first that keeps the groovebox's performance features. freesp16's
@@ -104,7 +104,7 @@ engine, effects, mixer, CLAP host, MIDI, sync, sampling, library and UI framewor
 - Plugin instruments: one CLAP instance per plugin instrument; notes from any track reach it. Audio: first cut routes
   the instance's output through one track strip (the instrument's "output track"); per-note track routing later.
 - MIDI instruments: notes out on the instrument's port / channel (USB host devices included).
-- Effect commands (first set as DESIGN.md §3.3) applied in the player / voice.
+- Effect commands (first set: appendix A1) applied in the player / voice.
 - Voices: 1 per track (classic mono channel) first; note columns later add voices per track.
 
 ## 5. UI
@@ -155,3 +155,41 @@ Re-planned 2026-12-08 (§2a), in this order, each step tested + pushed:
     REPEAT (the same pattern again after) · DELETE (the position; the pattern stays) · MOVE ▲ / ▼.
   - Loop a range of positions: later in this step or next.
   - Later: the pattern matrix (per-track mutes per position), pattern names.
+
+## Appendix — from the first design (option B, 2026-12-06)
+
+Kept for reference when DESIGN.md was removed (0.8.0). Model and storage details refer to the old step model.
+
+### A1. Effect commands (first set)
+Tick-based, ticks/row = SPEED (default 6), rows/beat = LPB (default 4).
+Storage: `Project.trackerSpeed`, `Project.trackerLpb` (new tags) + `Pattern.trackerSpeed`, `Pattern.trackerLpb`
+as optional overrides (absent = project value). `Fxx` changes speed/tempo while playing only (not stored).
+LPB changes how many rows make a beat, i.e. the step length relative to the project BPM.
+`0xy` arpeggio · `1xx`/`2xx` slide up/down · `3xx` portamento · `4xy` vibrato · `Axy` volume slide ·
+`Cxx` set volume · `9xx` sample offset (→ Start) · `Exx` note delay (→ offset/ticks) · `Qxy` retrig (→ existing retrigger) ·
+`Sxx` note cut · `Pxx` pan · `Fxx` tempo/speed · `Bxx` jump to pattern in chain · `Dxx` pattern break.
+Commands that map onto existing engine features (offset, retrig, start, pan, volume) reuse them.
+
+### A2. Phrases
+
+Depends on B2 (instrument pool). Phase **P** after B3.
+- Model: `Instrument.phrases` (≤ 32 on the SP-16 for memory), each a single-track mini pattern:
+  `lines` (1–256), `lpb`, `shuffle`, `loop` + `loopStart/loopEnd`, `keyTracking` (None / Transpose / Offset),
+  `baseNote`, rows of {note, velocity, fx1, fx2}. `Instrument.phraseMode`: Off / Program (Zxx picks the phrase) /
+  Keymap (key ranges → phrase, no overlap).
+- Pattern commands: `Zxx` select phrase, `Bxx` backwards/forwards, `Sxx` start from line xx.
+- Engine: a real-time `PhrasePlayer` per track: a note-on for an instrument with an active phrase starts the phrase;
+  it emits the phrase's notes through the track's normal note path at the phrase's LPB (own clock, tempo-synced),
+  transposed by key tracking; the next note on the track (or note-off / cut) stops it. Fixed-size, no allocation.
+- UI: PHRASE editor = the tracker screen in single-track mode on the selected instrument's phrase (same EDIT/FOLLOW,
+  densities, block ops); "create phrase from block".
+- Not planned: phrase scripting.
+
+#### Decisions (2026-12-06 19:30, user)
+- Phrases live on **instruments**, not tracks. Up to 64 rows per phrase. Instrument pool kept as-is.
+- Phrases come **next**, before B3 effect commands.
+- First cut: per instrument up to 16 phrases; mode Off / Program (the instrument's selected phrase plays; `Zxx`
+  later switches it); key tracking Transpose around a base note (default C-4) — the triggering note transposes the
+  phrase, so a line follows a progression; loop on/off; own LPB. Keymap mode and Offset tracking later.
+- A phrase's notes play the instrument's own sample through the triggering track (envelope, FX, mixer), pitched
+  by phrase note − base + the triggering note.

@@ -1,4 +1,4 @@
-// TRACKER (fork: freesp16-tracker, DESIGN.md §3.2 / §5): the tracker screen's edits over the existing pattern model.
+// TRACKER (fork: freesp16-tracker, DESIGN-v2.md): the tracker screen's edits over the existing pattern model.
 //
 // A tracker row is a pattern step. Its NOTE is the step's trigger plus the note lock of the track's kind:
 //   - Sample / Thru tracks: the PITCH lock (semitones, −24…+24) around a root of C-4 (MIDI 60): note = 60 + pitch;
@@ -150,7 +150,7 @@ int trackerClearBlock(model::Pattern&, TrackerBlock);
 bool trackerPaste(edit::CommandBus&, TrackPattern at, int row, const TrackerClip&);   // at.track: the first track
 int trackerClearBlock(edit::CommandBus&, TrackPattern at, TrackerBlock);              // at.track ignored
 
-// ---- phrases (fork, DESIGN.md §6a): instrument `instrument`'s phrase `phrase`; one undo step each ----
+// ---- phrases (fork, DESIGN-v2.md appendix A2): instrument `instrument`'s phrase `phrase`; one undo step each ----
 // A new phrase (16 empty lines, LPB 4, loop, base C-4) at the end of the instrument's list; returns its index (−1 when
 // the instrument is empty or already holds kPhrasesPerInstrument). It becomes the instrument's playing phrase.
 int trackerAddPhrase(edit::CommandBus&, int instrument);

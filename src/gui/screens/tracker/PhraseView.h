@@ -1,4 +1,4 @@
-// The PHRASE screen's data (view "tracker.phrase"; fork: DESIGN.md §6a): the phrase being edited — the instrument and
+// The PHRASE screen's data (view "tracker.phrase"; fork: DESIGN-v2.md appendix A2): the phrase being edited — the instrument and
 // phrase chosen with trk.phraseFocus — its properties and lines. Filled by app/views/track/Tracker.cpp.
 #pragma once
 

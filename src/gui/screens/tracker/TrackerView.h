@@ -1,4 +1,4 @@
-// The TRACKER screen's pattern data (view "tracker"; fork: freesp16-tracker DESIGN.md §5): every track's cells of the
+// The TRACKER screen's pattern data (view "tracker"; fork: DESIGN-v2.md): every track's cells of the
 // current scene / pattern as tracker rows, and the playing row. Filled by app/views/track/Tracker.cpp. Null: an empty
 // 16-row pattern, nothing playing.
 #pragma once

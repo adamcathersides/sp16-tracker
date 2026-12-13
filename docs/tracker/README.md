@@ -1,10 +1,13 @@
-# Tracker mode (fork of freesp16)
+# Developer notes (sp16-tracker)
 
-A tracker workflow for freesp16 on the Pioneer TORAIZ SP-16. Personal fork, AGPL-3.0 like upstream.
+The user manual is the Starlight site in `site/` (published to GitHub Pages). This folder holds the notes for
+working on the code:
 
-- DESIGN.md — the design (option B: tracker features on freesp16's model; phases B1 … B4, phrases).
-- STATUS.md — progress log: what each commit did, what was verified, known gaps.
+- STATUS.md — the progress log: what each change did, what was verified, known gaps.
+- DESIGN-v2.md — the tracker-first design (decisions, model, engine, UI) and the plan it was built in.
+- CLEANUP.md — the dead-code clean-up (what was removed, what is left).
+- WEB-DISPLAY.md — the web display (DrawList over a WebSocket, input, lamps).
+- WEBRTC.md — browser audio over WebRTC (findings, integration).
 
-Upstream: https://github.com/freesp16/freesp16 (remote `upstream`). The SP-16 build needs a deck checkout next to this
-one (`../deck`, commit 8d3297f) and the `sp16-toolchain:v2-gcc13` Docker image (`docker build -t
-sp16-toolchain:v2-gcc13 ../deck/toolchains/sp16`); see the top-level README for the build commands.
+Build and test commands: the top-level README and CLAUDE.md. deck (the hardware / OS layer) is in `deck/`; the SP-16
+build uses the `sp16-toolchain:v2-gcc13` Docker image (`scripts/unit-build.sh`).
