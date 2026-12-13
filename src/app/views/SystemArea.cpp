@@ -175,6 +175,7 @@ public:
         fillLibrary(v, now);
         v.selectedLocation = selectedLocation_;
         fillNetwork(v);
+        v.leaveApp = ctx_.leaveApp;
         if (! v.addLocation && ctx_.settings != nullptr)
             v.addLocation = [this](std::string_view folder) { addLocation(folder); };
         return &v;

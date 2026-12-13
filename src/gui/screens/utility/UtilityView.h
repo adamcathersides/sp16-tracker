@@ -58,6 +58,8 @@ struct UtilityView
     std::function<void(std::string_view key, std::string_view text)> setNetText; // "net.address" ... (null: none)
     std::string streamDest;   // NETWORK AUDIO's SEND TO (the text preference stream.dest)
     std::string streamStatus; // NETWORK AUDIO: "OFF", "2 STREAMS TO 192.168.1.20  2.9 Mbit/s", "FAILED: …"
+    // fork 0.7.0: RESTART / BOOT MENU (the boot menu started the app; null = not offered). menu = false: start again.
+    std::function<void(bool menu)> leaveApp;
     std::string webStatus; // WEB DISPLAY: "OFF", "http://192.168.1.20:8080/  (1 watching)", "FAILED: …"
 };
 } // namespace gui::screens::utility

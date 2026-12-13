@@ -226,6 +226,10 @@ constexpr RowSpec kSystemRows[] = {
     {kAction, "LIBRARY LOCATIONS", {}, "utility.library", "library.count"},
     {kAction, "KEYBOARD MAP", {}, "utility.keyboardMap", "needs:keyboard"},
     {kValue, "SIXTEEN EXTENSIONS", "ext.enabled"}, // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
+    // fork 0.7.0: through the boot menu (only when it started the app): start again (a new build on the stick too) /
+    // back to the menu. Both ask first, then save and quit as usual.
+    {kAction, "RESTART", {}, "action:app.restart", "needs:bootMenu"},
+    {kAction, "BOOT MENU", {}, "action:app.menu", "needs:bootMenu"},
 };
 // fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only: UtilityView::network).
 // ADDRESS / NETMASK / GATEWAY / DNS are listed while NETWORK is STATIC (push: the keyboard). The WEB DISPLAY rows
@@ -493,6 +497,8 @@ void addSections(std::span<const SectionSpec> sections, std::vector<SettingsRow>
                 continue; // SCREEN SAVER: the unit's (a desktop has its own)
             if (spec.info == "needs:standby" && (view == nullptr || ! view->standby))
                 continue; // AUTO STANDBY: only where the platform has a standby (the unit)
+            if (spec.info == "needs:bootMenu" && (view == nullptr || ! view->leaveApp))
+                continue; // RESTART / BOOT MENU: only when the boot menu started the app
             if (spec.info == "needs:touchCalibration" && (view == nullptr || ! view->touchCalibration))
                 continue; // TOUCH PANEL CALIBRATION: the unit's touch panel (a desktop pointer needs none)
             if (startsWith(spec.info, "audio.usb.") && (view == nullptr || view->interfaceState.empty()))
@@ -1464,6 +1470,24 @@ private:
     // Actions ask the popup layer (their questions are its popups) and the domain (Commands.md).
     void runAction(const SettingsRow& row)
     {
+        if (row.action == "app.restart" || row.action == "app.menu") // fork 0.7.0: asks first
+        {
+            const bool menu = row.action == "app.menu";
+            MessageRequest m;
+            m.icon = glyph::Kind::Info;
+            m.title = menu ? "BOOT MENU" : "RESTART";
+            m.lines = {menu ? "Save and go back to the boot menu?" : "Save and start the tracker again?",
+                       menu ? "Start the tracker again from the menu." : "A new version on the stick starts too.",
+                       "The screen stays dark for a few seconds."};
+            m.buttons = {{"CANCEL", ButtonStyle::Plain}, {menu ? "BOOT MENU" : "RESTART", ButtonStyle::Primary}};
+            m.onResult = [h = host_, menu](int button) {
+                const auto* uv = h->viewAs<UtilityView>(kUtilityView);
+                if (button == 1 && uv != nullptr && uv->leaveApp)
+                    uv->leaveApp(menu);
+            };
+            host_->showMessage(std::move(m));
+            return;
+        }
         if (row.action == "reset.midiIn" || row.action == "reset.midiOut") // SET-002: asks first
         {
             host_->open(row.action == "reset.midiIn" ? "utility.channelMapReset.in" : "utility.channelMapReset.out");

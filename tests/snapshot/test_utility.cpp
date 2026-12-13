@@ -12,6 +12,7 @@
 #include "gui/screens/utility/UtilityView.h"
 #include "gui/widgets/Logo.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -220,6 +221,16 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     values.set("midi.syncSource", 0, 3); // AUDIO IN
     CHECK(u::rowLabels("utility.sync", values, &view) ==
           List {"SYNC SOURCE SELECT", "AUDIO IN SOURCE", "AUDIO IN OFFSET", "LINK SETTING"});
+    // fork 0.7.0: RESTART / BOOT MENU only when the boot menu started the app.
+    {
+        u::UtilityView fromMenu = view;
+        fromMenu.leaveApp = [](bool) {};
+        const auto rows = u::rowLabels("utility.system", values, &fromMenu);
+        CHECK(std::find(rows.begin(), rows.end(), "RESTART") != rows.end());
+        CHECK(std::find(rows.begin(), rows.end(), "BOOT MENU") != rows.end());
+        const auto without = u::rowLabels("utility.system", values, &view);
+        CHECK(std::find(without.begin(), without.end(), "RESTART") == without.end());
+    }
     const u::UtilityView desktop {}; // no backlight, standby or touch panel
     CHECK(u::rowLabels("utility.display", values, &desktop) ==
           List {"THEME", "UI SCALE", "AMP ENV AUTO ZOOM", "DSP USAGE", "WAVEFORM", "WAVEFORM LINE", "WAVEFORM METER"});

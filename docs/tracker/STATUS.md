@@ -860,3 +860,9 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   (logo left, controls centred, status right, cut with … ; phones: status on a second row), the listening status
   shortened ("audio 22+30 ms · 3 drops · picture +55 ms", the long form as a tooltip). img/web-display.png re-shot.
   Still open (not asked): the panel under the screen overflows a phone's width.
+  RESTART / BOOT MENU (Developer: "reboot the app without a powercycle, maybe a system settings menu option"; "the
+  easiest route" = into 0.7.0): the boot menu's runner (/tmp/bootmenu/run.sh) reads /tmp/bootmenu/request when the
+  app exits — "run <id>" starts it again (re-copying the binary from the stick when its size / time changed), "menu"
+  shows the menu. app/BootMenuSession (detect: BOOTMENU_APP_ID + runner.pid; request), UTILITY › SYSTEM rows RESTART
+  / BOOT MENU (needs:bootMenu, a confirm message), Bootstrap writes the request and quits as usual (it saves). For
+  deliveries over SSH: /tmp/bootmenu/ctl.sh update [ID] < BIN (installs + restarts) or ctl.sh start — no power cycle.

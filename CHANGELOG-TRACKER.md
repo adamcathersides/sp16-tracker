@@ -14,6 +14,10 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
   over WebRTC on the plain http page (nothing to install). UTILITY › SYSTEM › NETWORK › **WEB AUDIO** ON / OFF; the
   WEB row shows how many browsers listen. The network audio (RTP for PipeWire) is unchanged.
 
+- **RESTART** and **BOOT MENU** in UTILITY › SYSTEM: save and start the tracker again (a new version copied to
+  the stick starts then), or go back to the boot menu — no power cycle needed. They ask first; shown when the boot
+  menu started the tracker.
+
 ### Changed
 - The web display's page has a bar of its own above the screen: the logo left, volume / LISTEN / PANEL in the
   middle, the status right. They used to float over the screen and clash with its top row and with each other.

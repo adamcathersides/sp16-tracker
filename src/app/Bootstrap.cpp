@@ -6,6 +6,7 @@
 #include "app/EngineHost.h"
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
+#include "app/BootMenuSession.h"
 #include "app/stream/AudioStreamer.h"
 #include "app/web/WebRtcAudio.h"
 #include "app/web/WebServer.h"
@@ -433,6 +434,9 @@ int run(hal::PlatformSettings settings)
     std::optional<stream::AudioStreamer::Options> streamTried; // the options of the last start (failed or not)
     double streamReadAtMs = -1e18, streamMbps = 0.0;
     std::uint64_t streamBytes = 0;
+    // RESTART / BOOT MENU (fork 0.7.0): through the boot menu that started the app (none on the desktop).
+    const auto bootMenu = BootMenuSession::detect();
+    int leaveRequest = 0; // 1 start again, 2 the boot menu: the frame hook quits (the usual saving shutdown)
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -458,6 +462,8 @@ int run(hal::PlatformSettings settings)
             return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError,
                                                webAudio ? webAudio->status().listening : 0};
         };
+        if (bootMenu)
+            context.leaveApp = [&leaveRequest](bool menu) { leaveRequest = menu ? 2 : 1; };
         context.audioStream = [&audioStream, &streamError, &streamMbps]
         {
             const auto st = audioStream.status();
@@ -649,6 +655,15 @@ int run(hal::PlatformSettings settings)
             const double nowMs = static_cast<double>(base::os::monotonicNs()) / 1e6;
             if (auto hot = thermal.poll(nowMs, [&platform] { return platform.sensors().socTemperatureC(); }); hot && gui)
                 gui->shell().showToast(*hot);
+            // RESTART / BOOT MENU (UTILITY): the request for the boot menu's runner, then the usual quit (it saves).
+            if (leaveRequest != 0 && bootMenu)
+            {
+                if (bootMenu->request(leaveRequest == 2))
+                    loop.quit();
+                else if (gui)
+                    gui->shell().showToast("Could not ask the boot menu (see the log)");
+                leaveRequest = 0;
+            }
             // A standby: saved and checked, then quit for the boot menu; refused, the unit stays on and says why.
             if (standby.takeRequest())
             {

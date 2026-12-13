@@ -64,6 +64,8 @@ on Ubuntu 24.04).
 
 Projects, samples and settings live on the stick, in `<name>-data/`; nothing is written to the instrument's internal
 memory. Switch off with the **POWER** button: the app saves and hands back to the boot menu, which powers down.
+**UTILITY › SYSTEM › RESTART** saves and starts the app again without switching off (a new `sp16-tracker` copied to
+the stick starts then); **BOOT MENU** saves and goes back to the boot menu.
 
 Only the SP-16 is a target of this fork. freesp16 also runs on the DJS-1000; this fork has not been tried there.
 

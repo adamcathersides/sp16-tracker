@@ -66,6 +66,13 @@ Press **STOP** to stop; STOP silences every track at once, one-shot samples incl
 Tap the **PROJECT** button at the top left of the TRACKER (the document icon) and choose **SAVE** or **SAVE AS**.
 Unsaved work is also autosaved in the background.
 
+## Restarting
+
+**UTILITY › SYSTEM › RESTART** saves and starts the tracker again, without switching the SP-16 off — also the quick
+way to start a new version you copied onto the stick. **BOOT MENU** saves and goes back to the boot menu (to start
+another app, or the stock software). Both ask first. (Shown when the boot menu started the tracker, so not in the
+desktop app.)
+
 ## Where next
 
 - Learn the screen and every key: [The panel and the screen](panel.md).

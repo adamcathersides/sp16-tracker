@@ -93,6 +93,9 @@ struct AppContext
         std::string error;        // why it did not start ("" = it did, or it is off)
     };
     std::function<AudioStreamInfo()> audioStream;
+    // fork 0.7.0: leave the app through the boot menu (UTILITY › SYSTEM › RESTART / BOOT MENU): menu = false starts
+    // it again. Null: the boot menu did not start it (the desktop) — the rows are not offered.
+    std::function<void(bool menu)> leaveApp;
     PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
     std::string fxPresetsFolder;           // the built-in effects' user presets (<shared>/Presets/FX; "" = none)
     hal::AnalogLoop* analogLoop = nullptr; // the unit's analog filter board (null: a computer, tests)
