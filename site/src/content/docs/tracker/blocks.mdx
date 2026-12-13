@@ -1,0 +1,32 @@
+---
+title: Blocks
+description: Mark a rectangle of rows and tracks, then copy, cut and paste it.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A block is a rectangle of rows and tracks. Use it to copy a part from one place to another, within a pattern or
+across patterns.
+
+![TRACKER with EDIT on and a marked block highlighted](~/assets/shots/tracker-edit-block.png)
+
+## Copy, cut and paste
+
+<Steps>
+1. Put the cursor on one corner and press <kbd>SHIFT</kbd> + <kbd>BAR 1</kbd> to mark it.
+2. Move the cursor to the other corner. The block highlights as you go.
+3. Press <kbd>SHIFT</kbd> + <kbd>BAR 2</kbd> to copy, or <kbd>SHIFT</kbd> + <kbd>BAR 3</kbd> to cut.
+4. Move the cursor to where the block should start (in this pattern or another).
+5. Press <kbd>SHIFT</kbd> + <kbd>BAR 4</kbd> to paste.
+</Steps>
+
+| Control | Action |
+|---|---|
+| <kbd>SHIFT</kbd> + <kbd>BAR 1</kbd> | Mark (again: remove the mark) |
+| <kbd>SHIFT</kbd> + <kbd>BAR 2</kbd> | Copy |
+| <kbd>SHIFT</kbd> + <kbd>BAR 3</kbd> | Cut |
+| <kbd>SHIFT</kbd> + <kbd>BAR 4</kbd> | Paste at the cursor |
+
+- Each block operation is one undo step.
+- A paste is clipped at the pattern's edges.
+- To copy a whole pattern as a new one, use **CLONE** on the [ARRANGER](/sp16-tracker/arranger/).

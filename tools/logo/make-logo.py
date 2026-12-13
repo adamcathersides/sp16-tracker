@@ -8,7 +8,7 @@ rows). Writes the SVG masters and, with rsvg-convert on the PATH, the PNGs:
   assets/logo/sp16-tracker-icon.svg     the square icon
   assets/logo/png/…                     PNG renders of the above (icon 16–512, logos at 4× and 8×)
   resources/icons/app-icon.png          512 × 512 icon: the boot menu's app-info note (shrunk to 128) and the AppDir
-  docs/assets/images/logo*.png, docs/favicon.ico, docs/assets/images/favicon.svg   the manual (GitHub Pages)
+  site/public/favicon.svg, site/src/assets/logo/logo-{dark,light}.svg               the manual (site/, GitHub Pages)
   src/app/web/WebLogo.h                 the web display's favicon and header logo (SVG strings)
 
     tools/logo/make-logo.py
@@ -123,7 +123,9 @@ files = {
 # The favicon's art on whole pixels (crisp at 16 / 32 px).
 favicon = svg(ICON_SIDE, ICON_SIDE, icon(0, 0, DARK, shift=0), "SP16 TRACKER", 2)
 files["assets/logo/sp16-tracker-favicon.svg"] = favicon
-files["docs/assets/images/favicon.svg"] = favicon
+files["site/public/favicon.svg"] = favicon
+files["site/src/assets/logo/logo-dark.svg"] = files["assets/logo/sp16-tracker.svg"]
+files["site/src/assets/logo/logo-light.svg"] = files["assets/logo/sp16-tracker-light.svg"]
 for rel, text in files.items():
     p = ROOT / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -166,11 +168,4 @@ for k in (4, 8):
     png("assets/logo/sp16-tracker-light.svg", f"assets/logo/png/sp16-tracker-light@{k}x.png", FULL_W * k,
         ICON_SIDE * k)
 png("assets/logo/sp16-tracker-icon.svg", "resources/icons/app-icon.png", 512, 512)
-png("assets/logo/sp16-tracker.svg", "docs/assets/images/logo.png", FULL_W * 4, ICON_SIDE * 4)
-png("assets/logo/sp16-tracker-icon.svg", "docs/assets/images/icon-180.png", 180, 180)
-convert = shutil.which("convert")
-if convert:
-    subprocess.run([convert, str(ROOT / "assets/logo/png/sp16-tracker-icon-16.png"),
-                    str(ROOT / "assets/logo/png/sp16-tracker-icon-32.png"), str(ROOT / "docs/favicon.ico")],
-                   check=True)
 print("logo files written")

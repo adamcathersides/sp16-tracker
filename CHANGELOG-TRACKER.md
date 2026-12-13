@@ -5,6 +5,15 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.7.1]
+
+### Changed
+- **A new user manual** at the same address, https://adamcathersides.github.io/sp16-tracker/: nested sections that
+  are easier to find your way around, a step-by-step guide for each first job (your first pattern, arranging your
+  first song, using phrases, jamming live), annotated pictures of the panel and the screen, an important-links page,
+  light and dark themes in the logo's colours, and search. Old manual links still lead to the new pages.
+- The web display's page has a **MANUAL** link beside PANEL (opens the manual in a new tab).
+
 ## [0.7.0]
 
 ### Added

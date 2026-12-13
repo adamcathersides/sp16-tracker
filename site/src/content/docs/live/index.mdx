@@ -1,0 +1,49 @@
+---
+title: LIVE
+description: The performance page — pads as tiles, STEP keys as a pattern launcher, and the ARRANGEMENT / LIVE switch.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+**LIVE** is the performance page. The 16 pads show as tiles laid out like the real pads (pad 1 bottom left), and the
+STEP keys launch patterns. Press <kbd>HOME</kbd> to switch between TRACKER and LIVE. (Earlier versions called this
+page JAM.)
+
+![LIVE in KIT mode: 16 tiles, each naming its pad's instrument and track](~/assets/shots/live-kit.png)
+
+## At a glance
+
+| Control | Action |
+|---|---|
+| Pads | Play: KIT, KEYS, SLICES or MUTE, set by the pad mode keys |
+| Pad held + <kbd>STEP n</kbd> | That pad now plays slot n of the BAR page (KIT) |
+| <kbd>STEP n</kbd> | Queue pattern n of the bank (again: back to the arrangement) |
+| <kbd>BAR 1–4</kbd> | Pattern bank |
+| <kbd>SELECT</kbd> push, or tap the mode chip | Switch **ARRANGEMENT ↔ LIVE** |
+| <kbd>HOME</kbd> | Back to **TRACKER** |
+
+## ARRANGEMENT and LIVE mode
+
+The song plays in one of two modes:
+
+| Mode | What plays |
+|---|---|
+| **ARRANGEMENT** | The order list on the [ARRANGER](/sp16-tracker/arranger/), position after position. The app always starts in this mode. |
+| **LIVE** | One pattern loops until you queue another with a STEP key. |
+
+The chip at the top right of the page shows the mode: `ARRANGEMENT → LIVE`, or `LIVE · PAT 03 → ARRANGEMENT` on an
+amber background. Tap it or press <kbd>SELECT</kbd> to switch.
+
+- **ARRANGEMENT → LIVE**: the pattern the arrangement is playing keeps looping. While stopped: the pattern the
+  TRACKER edits.
+- **LIVE → ARRANGEMENT**: the arrangement plays on from where the looping pattern ends. While stopped: at once.
+
+The ARRANGER's **MODE** button does the same; there, going LIVE loops the cursor's pattern. STOP does not change
+the mode.
+
+## In this section
+
+<CardGrid>
+	<LinkCard title="Pads" href="/sp16-tracker/live/pads/" description="KIT, KEYS, SLICES and MUTE." />
+	<LinkCard title="Queueing patterns" href="/sp16-tracker/live/queueing/" description="Launch patterns from the STEP keys." />
+</CardGrid>

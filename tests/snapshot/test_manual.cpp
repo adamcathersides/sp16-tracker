@@ -1,4 +1,4 @@
-// The user manual's screenshots (docs/manual). Hidden from the normal run ([.manual]); `scripts/manual-shots.sh`
+// The user manual's screenshots (site/src/assets/shots). Hidden from the normal run ([.manual]); `scripts/manual-shots.sh`
 // runs it and converts the frames to PNG. Each case opens a screen over demo data that looks like a real song and
 // writes <MANUAL_SHOTS or artifacts/manual>/<name>.ppm. Nothing is asserted beyond the screen opening.
 #include "snapshot/Screens.h"

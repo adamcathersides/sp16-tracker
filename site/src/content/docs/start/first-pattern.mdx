@@ -1,0 +1,123 @@
+---
+title: Your first pattern
+description: Step by step, from an empty project to a kick and a break playing in a loop.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This guide makes a two-track beat: a kick drum and a drum break. It takes about ten minutes. You need the tracker
+[installed](/sp16-tracker/start/install/) and two samples on the stick: a kick and a drum break.
+
+You start on the **TRACKER**: an empty pattern with 16 tracks across and rows going down.
+
+![The empty TRACKER](~/assets/shots/tracker.png)
+
+## 1. Load a kick into slot 01
+
+Sounds live in the **pool**: 64 slots, numbered 01 to 64. The <kbd>STEP</kbd> keys pick a slot.
+
+<Steps>
+1. Press <kbd>STEP 1</kbd>.
+
+   The key lights white: slot 01 is selected. The footer under the pattern reads `INS 01`. This is the sound the
+   pads play and new notes get.
+2. Press <kbd>STEP 1</kbd> again.
+
+   The slot is empty, so **LOAD INSTRUMENT** opens. Its title reads `LOAD INTO INSTRUMENT 01`.
+3. Turn <kbd>SELECT</kbd> to move through the files. Push <kbd>SELECT</kbd> to open a folder.
+
+   Want to hear files as you scroll? Tap **PREVIEW** on the rail.
+4. Find your kick and push <kbd>SELECT</kbd> to load it.
+5. Press <kbd>BACK</kbd>.
+
+   You are back on the **TRACKER**. The footer now shows the kick's name.
+</Steps>
+
+![LOAD INSTRUMENT: a file list, with PREVIEW on the rail](~/assets/shots/load-instrument.png)
+
+## 2. Load a break into slot 02
+
+<Steps>
+1. Press <kbd>STEP 2</kbd>. It lights white.
+2. Press <kbd>STEP 2</kbd> again. **LOAD INSTRUMENT** opens for slot 02.
+3. Load your drum break the same way, then press <kbd>BACK</kbd>.
+
+   <kbd>STEP 1</kbd> now glows dim amber: amber means "this slot holds a sound".
+</Steps>
+
+## 3. Hear it
+
+<Steps>
+1. Hit pad 1. You hear the break, at its normal pitch.
+2. Hit pad 2, pad 3. The break plays a semitone higher each time.
+</Steps>
+
+Pad 1 plays **C** of the current octave (`C-4` at first), pad 2 plays C#, and so on up the 16 pads. The pads always
+play the selected slot.
+
+## 4. Write a kick on every beat
+
+<Steps>
+1. Press <kbd>STEP 1</kbd> to select the kick again.
+2. Check the cursor is on track 01. If not, turn knob 2 <kbd>TRK·INS</kbd> until it is.
+3. Press <kbd>REC</kbd>.
+
+   The pattern gets a red border and `EDIT ON` appears. You are now writing: pads put notes in the pattern.
+4. Hold <kbd>SHIFT</kbd> and turn knob 5 <kbd>OCT·STEP</kbd> until it reads `4·4`.
+
+   The second number is the **EDIT STEP**: after each note, the cursor jumps 4 rows down.
+5. Hit pad 1 four times.
+
+   Rows 00, 04, 08 and 12 now show `C-4 01`: note C-4, played by slot 01. That is a kick on every beat.
+</Steps>
+
+## 5. Add the break
+
+<Steps>
+1. Turn knob 2 <kbd>TRK·INS</kbd> one step right. The cursor moves to track 02.
+2. Turn knob 1 <kbd>ROW</kbd> (or <kbd>SELECT</kbd>) back to row 00.
+3. Press <kbd>STEP 2</kbd> to select the break.
+4. Hit pad 1.
+
+   Row 00 of track 02 shows `C-4 02`. The whole break plays from its start.
+</Steps>
+
+:::tip
+To play the break from different points, [slice it](/sp16-tracker/instruments/slices/). Then the **SLICE** pad mode
+makes each pad write a note that starts at its own slice.
+:::
+
+## 6. Play it
+
+<Steps>
+1. Press <kbd>PLAY</kbd>.
+
+   The pattern scrolls under a fixed band that shows the playing row. This is **FOLLOW**, on by default. The pattern
+   loops.
+2. Press <kbd>STOP</kbd>.
+
+   Every track goes silent at once, one-shot samples included.
+</Steps>
+
+![Playing with FOLLOW on: the playing row stays in the band](~/assets/shots/tracker-playing.png)
+
+## 7. Save it
+
+<Steps>
+1. Tap the **PROJECT** button at the top left of the **TRACKER** (the document icon).
+2. Choose **SAVE AS** and give the project a name.
+</Steps>
+
+![The PROJECT list: CREATE NEW, OPEN, SAVE, SAVE AS and more](~/assets/shots/project.png)
+
+Your work is also autosaved in the background, but a named project is easy to find again.
+
+## What you learned
+
+- The pool holds your sounds. <kbd>STEP</kbd> keys pick a slot; the selected slot's key again loads a sound into it.
+- Pads play the selected slot. With <kbd>REC</kbd> (EDIT) on, they also write notes.
+- **EDIT STEP** (<kbd>SHIFT</kbd> + knob 5) sets how far the cursor jumps after each note.
+- Knob 1 moves the cursor through rows, knob 2 across tracks.
+- <kbd>PLAY</kbd> and <kbd>STOP</kbd> play the pattern in a loop.
+
+**Next:** [Arranging your first song](/sp16-tracker/start/first-song/) — turn this pattern into a song.

@@ -1,0 +1,50 @@
+---
+title: Sampling
+description: Record a new sample straight into the selected slot — on its own with SAMPLING/EDIT, or in time with the song with LIVE SAMPLING.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A recording becomes the **selected slot's sample**. The instrument's other settings stay as they were. Use
+**SAMPLING/EDIT** to record and trim a sample, and **LIVE SAMPLING** to record in time with the song. Both open from
+the header of the [INSTRUMENT MENU](/sp16-tracker/instruments/menu/).
+
+## SAMPLING/EDIT
+
+![SAMPLING/EDIT: the recorded waveform with its selection, and the sampling knobs](~/assets/shots/sampling.png)
+
+<Steps>
+1. Select the slot to record into.
+2. Open its INSTRUMENT MENU and tap **SAMPLING/EDIT**.
+3. Press <kbd>REC</kbd>, or hit a pad, to start recording. The screen may first show what it waits for, such as
+   `WAITING FOR THRESHOLD`.
+4. Press <kbd>REC</kbd> again to stop. The take is now the slot's sample.
+</Steps>
+
+| Control | What it does |
+|---|---|
+| **REC** (rail) | Start / stop recording. |
+| **SOFT LIMITER** (rail) | Limit the input level. |
+| **EDIT** (rail) | **SAVE SELECTION**, **NORMALIZE**, **FADE IN**, **FADE OUT** on the instrument's sample. |
+| **SAVE CHANGES** (rail) | Save the selection, or save and replace. |
+| Knobs | **SOURCE**, **REC THRESHOLD**, **REC LENGTH**, **REC QUANTIZE**, **SELECTION START**, **SELECTION END**. |
+
+Leaving with an unsaved take asks what to do. **DISCARD** brings back what the slot held before.
+
+## LIVE SAMPLING
+
+![LIVE SAMPLING: the bars before and after now, with the pending take](~/assets/shots/live-sampling.png)
+
+LIVE SAMPLING records in time with the song, into the selected slot. With **LOOP AFTER REC** on, the new take starts
+playing as a loop on the recording's track as soon as it is done.
+
+| Control | What it does |
+|---|---|
+| **REC** (rail) | Arm. Recording starts at the next quantise boundary. |
+| **SOURCE** (rail) | The input to record. |
+| **SOFT LIMITER** (rail) | Limit the input level. |
+| **UNLOAD** (rail) | Take the recording out again and restore the slot. |
+| **SAVE** (rail) | Save the take to a file (**SAVE TO**). |
+| Knobs | **TRACK**, **REC LENGTH**, **LOOP AFTER REC**, **NUDGE**, **SAVE TO**, **MONITOR LEVEL**. |
+
+**UNLOAD** and **DISCARD** both restore what the slot held before.

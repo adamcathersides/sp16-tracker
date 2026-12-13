@@ -1,7 +1,7 @@
 // NETWORK AUDIO (fork, 0.6.0): the engine's output as uncompressed RTP streams on the LAN (RtpProtocol.h) — MAIN as
 // one stereo stream, and with TRACKS the 16 tracks' post-fader outputs as four 8-channel streams (tracks 1–4, 5–8,
 // 9–12, 13–16, each L R). Every stream is announced by SAP, so a computer running PipeWire's module-rtp-sap gets
-// one audio source per stream without configuring each (docs/manual/network.md).
+// one audio source per stream without configuring each (the manual: site/src/content/docs/network/audio/).
 //
 // Ports: MAIN on `port` (5004), tracks 1–4 on port + 2, 5–8 on + 4, 9–12 on + 6, 13–16 on + 8 (RTP's even ports).
 // The packets go to `destination`: the receiving computer's address (unicast: only it gets them; the safe choice on

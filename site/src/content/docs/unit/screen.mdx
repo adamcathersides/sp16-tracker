@@ -1,0 +1,40 @@
+---
+title: The screen
+description: What each area of the screen shows, and what tapping it does.
+---
+
+Every screen has the same frame: a status row at the top, a context bar of big touch buttons, the screen's own body,
+and the knob strip at the bottom. Learn it once on the **TRACKER** and you can read any page.
+
+<figure class="diagram">
+![The TRACKER screen with its areas numbered](~/assets/panel/screen-areas.svg)
+</figure>
+
+| # | Area | What it shows | Tap it to… |
+|---|---|---|---|
+| <span class="n">1</span> | Status row | Where you are (the **breadcrumb**, e.g. `TRACKER › INSTRUMENT MENU › PLAYBACK`), MIDI `IN` / `OUT` activity, `●` recording, `▶` playing | — |
+| <span class="n">2</span> | Slot A | On the TRACKER: the **PROJECT** button. Everywhere else: **BACK** | open **PROJECT** (new, open, save, render) / go back |
+| <span class="n">3</span> | BPM · QUANTIZE | The tempo and the record quantise | change the tempo and quantise |
+| <span class="n">4</span> | INS · POOL › | The selected instrument (`01 Kick 909`; a `PLUG` badge for a plug-in) | open the [POOL](/sp16-tracker/instruments/pool/) |
+| <span class="n">5</span> | POS · PAT · ROW | The song position, the playing pattern and the row. Shows `LOOP 02–05` while a loop is set | open the [ARRANGER](/sp16-tracker/arranger/) |
+| <span class="n">6</span> | Track box | The cursor's track: number, name, colour, `MUTED` while muted. On LIVE, ARRANGER, MIXER, XY FX and UTILITY this slot holds the **menu buttons** instead | open the track's [CHANNEL menu](/sp16-tracker/mixer/) |
+| <span class="n">7</span> | Track headers | Each track's name, in its colour | select the track; tap the selected one again for its CHANNEL menu |
+| <span class="n">8</span> | Body | The pattern (on other screens: that screen's content, often with a rail of buttons on the left) | move the cursor |
+| <span class="n">9</span> | Footer | The selected instrument (`INS 01 · SMP · Kick 909`), the pattern, octave and edit step | — |
+| <span class="n">10</span> | Knob strip | What knobs 1–6 do here, and their values. The tab (`TRACKER 1/2`) shows there is a second page | tap the tab to switch knob pages |
+
+## The menu buttons
+
+On the menu screens the right of the context bar holds six buttons:
+**TRACKER · ARRANGER · MIXER · XY FX · LIVE · UTILITY**. Tap one to jump straight there.
+
+## Anatomy of a cell
+
+Each row of a track is one cell. From left to right:
+
+<figure class="diagram">
+![One cell zoomed in: NOTE, INS, VEL, VOL and FX](~/assets/panel/cell.svg)
+</figure>
+
+`---` or `..` means the field is empty. [Cells](/sp16-tracker/concepts/cells/) explains each field, and
+[Views](/sp16-tracker/tracker/views/) shows how to fit more or fewer fields on the screen.

@@ -1,0 +1,63 @@
+---
+title: The pool
+description: Select an instrument slot with the STEP and BAR keys, and manage slots in the POOL panel.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+The pool holds 64 instrument slots. One is always selected: the pads play it, new notes get it, and loading fills it.
+This page shows how to pick a slot and how to manage slots in the **POOL** panel.
+
+## Selecting a slot
+
+| Control | What it does |
+|---|---|
+| <kbd>STEP 1</kbd>–<kbd>STEP 16</kbd> | Select slot 1–16 of the page. A toast confirms `INS nn`. |
+| <kbd>BAR 1</kbd>–<kbd>BAR 4</kbd> | Select the page: 01–16, 17–32, 33–48, 49–64. |
+| The selected slot's <kbd>STEP</kbd> again | Empty slot: opens **LOAD INSTRUMENT**. Loaded slot: opens its **INSTRUMENT MENU**. |
+| <kbd>SHIFT</kbd> + knob 2 <kbd>TRK·INS</kbd> (on **TRACKER**) | Step through the slots. |
+
+The STEP and BAR keys pick slots on every screen except **LIVE** and **PHRASE**, where they have their own jobs.
+
+The lamps show the pool: the selected slot's STEP key is white, slots holding an instrument are lit, and the page's BAR
+key is lit.
+
+## The POOL panel
+
+The POOL panel lists all 64 slots. It docks on the right, over any screen.
+
+![The POOL panel: slot numbers, SMP / PLUG badges, names, and LOAD · EDIT · DUP · CLEAR buttons](~/assets/shots/pool.png)
+
+Open it with <kbd>SCENE</kbd>, or tap the **INS · POOL ›** chip in the context bar. Close it with <kbd>SCENE</kbd>,
+<kbd>BACK</kbd>, the **✕**, or a tap outside the panel.
+
+Each row shows the slot number, a badge and the instrument's name:
+
+| Badge | Meaning |
+|---|---|
+| `SMP` | A sample. |
+| `PLUG` | A CLAP plug-in. |
+| `MISS` | The sample file is missing. |
+
+The header counts the slots in use (`n / 64 USED`). The selected slot is marked ✓.
+
+| Control | What it does |
+|---|---|
+| <kbd>SELECT</kbd> turn | Move the focus. |
+| <kbd>SELECT</kbd> push, or a tap on the focused row | Select that slot and close the panel. |
+| **LOAD** | Load a sample or plug-in into the focused slot ([LOAD INSTRUMENT](/sp16-tracker/instruments/loading/)). |
+| **EDIT** | Open the focused slot's [INSTRUMENT MENU](/sp16-tracker/instruments/menu/). |
+| **DUP** | Copy the instrument into the next empty slot. |
+| **CLEAR** | Empty the slot. Tap twice: the first tap asks `SURE?`. |
+
+## Copying an instrument
+
+<Steps>
+1. Press <kbd>SCENE</kbd> to open the POOL panel.
+2. Turn <kbd>SELECT</kbd> to the instrument you want to copy.
+3. Tap **DUP**. The copy goes into the next empty slot.
+</Steps>
+
+:::note
+A copied plug-in instrument runs a second instance of the plug-in.
+:::

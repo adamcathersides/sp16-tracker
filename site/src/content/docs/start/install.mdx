@@ -1,0 +1,85 @@
+---
+title: Installing
+description: Put SP-16 Tracker on a USB stick, start it from the boot menu, and update it to a new version.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+SP-16 Tracker runs from a USB stick. The community **boot menu** starts it, the same way it starts freesp16. Nothing
+is written to the SP-16's internal memory, so the stock software stays as it is.
+
+## What you need
+
+- A USB stick, formatted as **FAT32**.
+- The boot menu's `autoexec.bin`, from its
+  [latest release](https://github.com/freesp16/bootmenu/releases/latest).
+- The file `sp16-tracker`, from SP-16 Tracker's
+  [latest release](https://github.com/adamcathersides/sp16-tracker/releases/latest).
+
+:::note
+The same release page has the desktop app for Linux: `sp16-tracker-linux-x86_64`, also as
+`sp16-tracker-<version>-linux-x86_64.tar.gz` with the licences. See [Desktop app](/sp16-tracker/desktop/).
+:::
+
+## Put it on the stick
+
+<Steps>
+1. Copy `autoexec.bin` and `sp16-tracker` to the **root** of the stick (not into a folder).
+2. Switch the SP-16 on **without** the stick.
+3. Wait for the stock home screen, then plug the stick in. The boot menu appears.
+4. Turn <kbd>SELECT</kbd> to **sp16-tracker** and push <kbd>SELECT</kbd> to start it.
+</Steps>
+
+freesp16's [installation guide](https://freesp16.github.io/install/hardware/) covers the boot menu in more detail,
+with troubleshooting.
+
+:::tip
+Keep the file name `sp16-tracker`. It names the app's data folder (`sp16-tracker-data/`) and settings file
+(`sp16-tracker.conf`) on the stick, so it stays apart from a stock freesp16 on the same stick.
+:::
+
+## First start
+
+The logo shows for about a second; any key or touch skips it. Then you land on the **TRACKER**, the home screen.
+
+![The TRACKER at start-up: an empty pattern, 16 tracks across](~/assets/shots/tracker.png)
+
+To see which version you run, open **UTILITY › ABOUT** (<kbd>SHIFT</kbd> + <kbd>HOME</kbd> opens **UTILITY**). It
+shows the logo with the version.
+
+![UTILITY › ABOUT: the logo and the version number](~/assets/shots/about.png)
+
+Projects, samples and settings live on the stick, in `sp16-tracker-data/`.
+
+## Switching off
+
+Press the **POWER** button. The app saves, hands back to the boot menu, and the boot menu powers down.
+
+## Restart and boot menu
+
+Two rows in **UTILITY › SYSTEM** save your work and leave the app without switching the SP-16 off. Both ask first.
+
+| Row | What it does |
+|---|---|
+| **RESTART** | Saves and starts the tracker again |
+| **BOOT MENU** | Saves and goes back to the boot menu, to start another app or the stock software |
+
+These rows only show when the boot menu started the tracker, so not in the desktop app.
+
+## Updating to a new version
+
+<Steps>
+1. Switch the SP-16 off with **POWER** and take the stick out.
+2. Download `sp16-tracker` from the [latest release](https://github.com/adamcathersides/sp16-tracker/releases/latest).
+3. Copy it onto the stick, replacing the old file. Your `sp16-tracker-data/` folder stays as it is.
+4. Start the app from the boot menu as before.
+</Steps>
+
+:::tip
+If the new file reaches the stick while the app is running (for example over [SSH](/sp16-tracker/network/ssh/)),
+**UTILITY › SYSTEM › RESTART** starts it. No power cycle needed.
+:::
+
+What changed in each version is on the [releases page](https://github.com/adamcathersides/sp16-tracker/releases).
+
+Next: [Your first pattern](/sp16-tracker/start/first-pattern/).

@@ -1,0 +1,192 @@
+/* SP-16 Tracker manual theme: the logo's pastel palette (src/gui/widgets/Logo.cpp) on its dark ink.
+   peach #FFB4A2 · mint #A8E6CF · lavender #CDB4DB · sky #A2D2FF · cream #F6F1E7 · ink #1E1F2E */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+
+:root {
+	--sp-peach: #ffb4a2;
+	--sp-mint: #a8e6cf;
+	--sp-lavender: #cdb4db;
+	--sp-sky: #a2d2ff;
+	--sp-cream: #f6f1e7;
+	--sp-ink: #1e1f2e;
+
+	--sl-font: 'Inter Variable', system-ui, sans-serif;
+	--sl-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	--sp-font-display: 'Space Grotesk Variable', var(--sl-font);
+
+	/* dark (default) */
+	--sl-color-accent-low: #3d2a2b;
+	--sl-color-accent: #ffb4a2;
+	--sl-color-accent-high: #ffd9cf;
+	--sl-color-white: #f6f1e7;
+	--sl-color-gray-1: #e6e2ee;
+	--sl-color-gray-2: #c4c1d2;
+	--sl-color-gray-3: #9a97ad;
+	--sl-color-gray-4: #5d5b72;
+	--sl-color-gray-5: #383a50;
+	--sl-color-gray-6: #24263a;
+	--sl-color-black: #17182a;
+
+	--sp-kbd-bg: #2a2c42;
+	--sp-kbd-edge: #45475e;
+	--sp-kbd-text: #f6f1e7;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #fde3dc;
+	--sl-color-accent: #c45c44;
+	--sl-color-accent-high: #6e2c1f;
+	--sl-color-white: #1e1f2e;
+	--sl-color-gray-1: #2a2b3d;
+	--sl-color-gray-2: #45475e;
+	--sl-color-gray-3: #6b6982;
+	--sl-color-gray-4: #9a97ad;
+	--sl-color-gray-5: #d9d5e3;
+	--sl-color-gray-6: #f1ede6;
+	--sl-color-gray-7: #f8f5ef;
+	--sl-color-black: #fffdf8;
+
+	--sp-kbd-bg: #f1ede6;
+	--sp-kbd-edge: #cfccda;
+	--sp-kbd-text: #1e1f2e;
+}
+
+/* Headings in the display face. */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top,
+.hero h1 {
+	font-family: var(--sp-font-display);
+	letter-spacing: -0.01em;
+}
+
+/* A thin 16-step lamp row under the header, like the logo's. */
+header.header {
+	border-bottom: none;
+	box-shadow: 0 1px 0 var(--sl-color-gray-5);
+}
+header.header::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -3px;
+	height: 3px;
+	background: repeating-linear-gradient(
+		90deg,
+		var(--sp-lavender) 0 calc(100% / 16 * 0.85),
+		transparent calc(100% / 16 * 0.85) calc(100% / 16 * 4)
+	);
+	opacity: 0.35;
+	pointer-events: none;
+}
+
+/* Panel keys and knobs: <kbd>REC</kbd>. */
+.sl-markdown-content kbd {
+	font-family: var(--sl-font-mono);
+	font-size: 0.78em;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	padding: 0.1em 0.45em;
+	border-radius: 0.3em;
+	background: var(--sp-kbd-bg);
+	color: var(--sp-kbd-text);
+	border: 1px solid var(--sp-kbd-edge);
+	border-bottom-width: 3px;
+	white-space: nowrap;
+}
+
+/* Inline code reads like a tracker cell. */
+.sl-markdown-content :not(pre) > code {
+	color: var(--sp-mint);
+	background: var(--sl-color-gray-6);
+	border: none;
+}
+:root[data-theme='light'] .sl-markdown-content :not(pre) > code {
+	color: #2f7d5f;
+}
+
+/* Asides in the palette. */
+.starlight-aside--note {
+	--sl-color-asides-text-accent: var(--sp-sky);
+	border-color: var(--sp-sky);
+}
+.starlight-aside--tip {
+	--sl-color-asides-text-accent: var(--sp-mint);
+	border-color: var(--sp-mint);
+}
+.starlight-aside--caution {
+	--sl-color-asides-text-accent: var(--sp-peach);
+	border-color: var(--sp-peach);
+}
+:root[data-theme='light'] .starlight-aside--note { --sl-color-asides-text-accent: #2f6fae; border-color: #6fa8e0; }
+:root[data-theme='light'] .starlight-aside--tip { --sl-color-asides-text-accent: #2f7d5f; border-color: #5dbb94; }
+:root[data-theme='light'] .starlight-aside--caution { --sl-color-asides-text-accent: #a5452f; border-color: #ee8d7b; }
+
+/* Screenshots: the unit's screen, framed. */
+.sl-markdown-content img {
+	border-radius: 0.5rem;
+}
+.sl-markdown-content p > img,
+.sl-markdown-content figure img {
+	box-shadow: 0 0 0 1px var(--sl-color-gray-5), 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.sl-markdown-content figure.diagram img,
+.sl-markdown-content img.diagram {
+	box-shadow: none;
+	border-radius: 0;
+}
+.sl-markdown-content figcaption {
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+	text-align: center;
+	margin-top: 0.4rem;
+}
+
+/* Tables: control | what it does. */
+.sl-markdown-content table th {
+	font-family: var(--sp-font-display);
+	color: var(--sl-color-white);
+}
+.sl-markdown-content table td:first-child {
+	white-space: nowrap;
+}
+
+/* Callout numbers on annotated pictures: <span class="n">3</span>. */
+.sl-markdown-content .n {
+	display: inline-grid;
+	place-items: center;
+	width: 1.5em;
+	height: 1.5em;
+	border-radius: 50%;
+	background: var(--sp-peach);
+	color: var(--sp-ink);
+	font-family: var(--sp-font-display);
+	font-weight: 700;
+	font-size: 0.8em;
+	vertical-align: 0.1em;
+}
+
+/* The repo banner (src/components/RepoBanner.astro). */
+.sp-repo-banner {
+	display: flex;
+	justify-content: center;
+	gap: 0.6rem;
+	flex-wrap: wrap;
+	padding: 0.45rem 1rem;
+	font-size: var(--sl-text-sm);
+	background: linear-gradient(90deg, #2c2340, #22283c 50%, #1f3330);
+	color: var(--sp-cream);
+	text-align: center;
+}
+:root[data-theme='light'] .sp-repo-banner {
+	background: linear-gradient(90deg, #f3e6f7, #e6f0fb 50%, #e3f6ee);
+	color: var(--sp-ink);
+}
+.sp-repo-banner a {
+	color: inherit;
+	font-weight: 600;
+	text-decoration-color: var(--sp-peach);
+	text-underline-offset: 0.2em;
+}

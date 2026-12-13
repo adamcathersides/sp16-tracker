@@ -1,0 +1,50 @@
+---
+title: CPU usage considerations
+description: What the network features cost the SP-16's processor — the measured figures, what is not yet measured, and how to keep the unit light.
+---
+
+The SP-16 has **four processor cores**. The audio engine runs on a core of its own; the screen, the network
+features and everything else share the rest. This page gathers what each network feature costs, so you can choose
+what to leave on while you play.
+
+:::note[Measured, but not stress-tested]
+The figures below were measured once on the unit, with a pattern playing. They are a guide, not a guarantee. Where a
+cost has not been measured, this page says so.
+:::
+
+## The figures
+
+"% of a core" means the share of **one** of the four cores. 100 % would be one core fully busy.
+
+| What | Cost | Status |
+|---|---|---|
+| The screen (GUI), while playing | ≈ 54 % of a core | Measured |
+| The audio engine, while playing | ≈ 25 % of a core | Measured |
+| [Network audio](/sp16-tracker/network/audio/), MAIN + TRACKS (5 streams) | ≈ 21 % of a core (about 4,800 packets a second) | Measured |
+| [Listening in the browser](/sp16-tracker/network/web/listen/), one browser | ≈ +17 % of a core, only while a browser listens | Measured |
+| [Network audio](/sp16-tracker/network/audio/), MAIN only | Less than MAIN + TRACKS (one stream instead of five) | Not measured |
+| The [web display](/sp16-tracker/network/web/) itself (sending the screen) | Grows with [FRAME RATE](/sp16-tracker/network/web/frame-rate/) and the number of browsers | Not measured |
+| Track waveforms on TRACKER (LARGE + METER) | The lane redraws every frame | Not measured |
+| Many instrument effects and plug-ins | First look: "seems OK" | Not stress-tested |
+
+With MAIN + TRACKS streaming and a pattern playing, the whole unit was at about **27 % of its four cores**: plenty
+of room left.
+
+With the web display open and a pattern playing, the app used about 133 % of a core in all; one browser listening
+raised it to about 150 %.
+
+## Keep the unit light
+
+- **Turn off what you are not using.** Network audio, the web display and SSH all cost nothing when OFF.
+- **Send MAIN, not MAIN + TRACKS**, unless you are recording the tracks separately. It is one stream instead of five,
+  and about 2.3 Mbit/s instead of 36.
+- **Lower FRAME RATE** on the web display, or close browser tabs you are not watching. The unit only sends a frame
+  when the screen changes, at most FRAME RATE a second, to each browser.
+- **Stop listening** in the browser when you don't need the sound: web audio only costs while a browser listens.
+- **Watch the STREAM row**: `DROPPED n` means the unit fell behind and network audio was lost.
+
+:::caution[Clicks or dropouts on the unit's own outputs?]
+If you hear clicks with a browser open or streams running, lower FRAME RATE, close the page or turn the streams
+off, and tell us: see [Limitations](/sp16-tracker/reference/limitations/#reporting-problems). What makes the unit's
+audio drop out now and then is not fully known yet.
+:::

@@ -3,14 +3,14 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-13, 0.7.0 merged (WEB AUDIO, RESTART / BOOT MENU; release run was queued — check it); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-13, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
 
 ## Project
 - Goal: turn the Pioneer TORAIZ SP-16 into a tracker-first instrument on top of freesp16 (AGPL-3.0).
-- Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, built from `main` /docs), `upstream` = freesp16/freesp16 (fetch only: its push URL is disabled locally; local branch `upstream-main` tracks `upstream/main` to see what freesp16 adds — merge / cherry-pick into main on purpose).
+- Repo `~/git/sp16-tracker`; remotes: `origin` = public GitHub `adamcathersides/sp16-tracker` (manual on GitHub Pages: https://adamcathersides.github.io/sp16-tracker/, the Starlight site in `site/`, deployed by .github/workflows/pages.yml; Pages source = GitHub Actions), `upstream` = freesp16/freesp16 (fetch only: its push URL is disabled locally; local branch `upstream-main` tracks `upstream/main` to see what freesp16 adds — merge / cherry-pick into main on purpose).
 - Branch `main` (origin, GitHub default): the tracker app. Development happens on short-lived branches (`feat/…`, `fix/…`, `docs/…`, `chore/…`) cut from main, merged into main (fast-forward or merge) after tests, then deleted (Developer, 2026-12-09).
 - Tag `archive/tracker` (= `ea074b5a`): the old frozen `tracker` branch (tracker inside freesp16), deleted 2026-12-09.
 - History (the old `tracker-first` branch, all now in main, branch deleted 2026-12-09): last code commit `43e8f857` (SLICE pads on TRACKER write C-4 + Sxx; before it 1340af15 Sxx test, a3410512 Sxx play-from-slice, b4a50523 ARRANGER, a8307e29 Developer's notes A: STOP / OFF silence, MUTE, insert / delete, track names; before it a14b55fc P4b surface; before that 5be5051f P4b views, 03c87827 P4b screens, 431cb184 BACK fix, 185a5179 P4a tracker-only, d1109466 P3c queueing, 5f1f2a46 CHANNEL menu, 2ff29d4f instrument LFO, e0e54e6c instrument FX1 / FX2, 535fdd00 LIVE SAMPLING into the slot, e4c325b6 INSTRUMENT MENU + OFF, 5c90d339 the tracker is HOME, 361812bd P3b JAM page, 379e67d0 SCENE = POOL key, da926788 P3a+ SLICE pads, 1ca4c13f P3a JAM pads, ec55f227 P2 POOL panel + lint fix, e8df6fac P1d, 213048ab P1c, b995f3fb P1a/P1b one pool, `0acf8ba5` (fix: PLAY silent after edits; before it 0adbc975 M3b–d plugin instruments; before it 5396b1ed M3a engine, 82f4fe69 LOAD INSTRUMENT, c104e020 footer, 5b87eda1 STEP/BAR slots). Working tree clean after the docs commit that follows it. `git stash` holds the dropped one-sample-per-track WIP (do not apply).
@@ -76,6 +76,12 @@ Last updated: 2026-12-13, 0.7.0 merged (WEB AUDIO, RESTART / BOOT MENU; release 
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+0.7.1 NEW MANUAL (branch docs/manual-v2, merged with Developer's go-ahead "lets get it released"; STATUS last entry):
+the manual is now site/ (Starlight). Edit pages in site/src/content/docs (rules: site/WRITING.md; map:
+site/astro.config.mjs sidebar), preview `cd site && npm install && npm run dev`; after UI changes run
+scripts/manual-shots.sh (screenshots + the annotated panel / screen SVGs). docs/ keeps only the developer notes.
+ASK Developer: read through the guides on the unit and say what is unclear; check the AMP ENVELOPE SETTING wording
+(bypass?) and the INSTRUMENT page's ENVELOPE knob page (flagged by the writers). Then the 0.7.0 questions below.
 0.7.0 MERGED 2026-12-13 (main = c9ad9c68, fast-forward of spike/webrtc, Developer: "yes"; release run 49146967642
 was queued when the chat ended — CHECK it: `gh run list --workflow release.yml -L 1`, `gh release view v0.7.0`; if it
 failed, fix on a branch). 0.7.0 = WEB AUDIO (LISTEN on the web display page plays MAIN over WebRTC, picture synced;
@@ -113,7 +119,7 @@ PHRASE knob past the last = NEW / SHIFT + PHRASE rail), the logo (splash, ABOUT,
 This branch (docs/handoff-0.4.0, NOT merged: a merge releases): these notes. Merge it with the next real change.
 FIRST ask Developer how 0.4.0 feels on the unit (its SP-16 build 218f1434 is on the stick; 0.3.0 in backup/): LOOP,
 JUMP, START, NAME's new place; phrases (new phrases, Zxx, audition) and the logo / splash.
-Open, small: docs/manual/img/arranger.png still shows NAME on the rail — re-run scripts/manual-shots.sh (renders all
+Open, small: site/src/assets/shots/arranger.png still shows NAME on the rail — re-run scripts/manual-shots.sh (renders all
 shots; needs the linux-gcc snapshot build). The ARRANGER rail is touch-only now (SHIFT + push = JUMP) — OK for
 Developer? The splash shows after loading, not during (earlier = renderer before the project loads) — ask. 0.4.0 was
 released on CI only (Developer: no local full ctest this time). Agent worktrees in .claude/worktrees/ (logo, arranger)

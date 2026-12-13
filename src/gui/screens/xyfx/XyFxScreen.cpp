@@ -1,4 +1,4 @@
-// XY FX: a live master effect played on an X/Y pad, as on a Kaoss Pad (engine/fx/XyFx.h). Context bar
+// XY FX: a live master effect played by touch on an X/Y pad (engine/fx/XyFx.h). Context bar
 // menu (XY FX between MIXER and ARRANGER), template content+meter (the MASTER meter, as on HOME / ARRANGER):
 //   - left, the effects (the view "xyfx", XyFxView.h); a tap, or a rotary turn, picks one (its X / Y knobs back to
 //     the effect's own pair);

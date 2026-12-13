@@ -1,0 +1,72 @@
+---
+title: Listen
+description: Hear the SP-16's MAIN in the browser over WebRTC, with the picture in time with the sound.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+The web display page can **play MAIN**, so you hear the SP-16 on the computer, tablet or phone that shows its
+screen. The picture stays in time with the sound. Use it to listen and check a mix away from the unit's outputs.
+
+## Start listening
+
+<Steps>
+1. Open the [web display](/sp16-tracker/network/web/) page.
+2. Click **LISTEN** in the top bar. It turns green and reads **STOP**.
+   Browsers only play sound after a click on the page, so it never starts by itself.
+3. Set the volume with the slider beside it. The page remembers it.
+4. Click **STOP** to stop.
+</Steps>
+
+## What you hear
+
+**MAIN** as the MAIN outputs play it, before the **MAIN OUT** knob — the same signal as
+[network audio](/sp16-tracker/network/audio/)'s MAIN. It is sent at full quality, uncompressed: 16-bit, 44.1 kHz.
+
+## The status
+
+The status on the right of the top bar shows how it is going, e.g.:
+
+`audio 22+30 ms · 3 drops · picture +55 ms`
+
+| Part | Meaning |
+|---|---|
+| `audio 22+30 ms` | The page's buffer + the browser's own output delay. |
+| `3 drops` | Dropouts so far. |
+| `picture +55 ms` | How long the picture waits for its sound. |
+
+Hover over the status for the long form.
+
+## Delay
+
+On a good connection the sound arrives about **50 ms** after the SP-16's own outputs. It is two parts:
+
+- **The page's buffer** (the first number). It starts at 15 ms, grows after a dropout and shrinks again while the
+  network is calm.
+- **The browser's output delay** (the second number): 10–40 ms on wired speakers, 150 ms and more on Bluetooth
+  headphones.
+
+That is fine for listening and checking a mix, but too late to play the pads by ear.
+
+## Picture in time with the sound
+
+While you listen, the page holds each screen picture back until its sound comes out of your speakers
+(`picture +55 ms`). The playhead, the waveforms and the meters match what you hear.
+
+Touches and keys therefore show their result that much later. Stop listening to bring the picture back to
+immediate.
+
+## Dropouts
+
+A dropout is a short gap of silence where audio arrived too late. The buffer then grows a little. Wi-Fi causes most
+of them: a cable on the computer helps.
+
+## Good to know
+
+- **How it works**: the sound comes over WebRTC — a connection set up through the web display, with the audio on its
+  own channel that never waits for a late packet. It works on the plain `http://` page; there is nothing to install.
+- **Encrypted**: the audio is (WebRTC always is). The page and the screen are not.
+- **Up to 4 browsers** can listen at once.
+- **WEB AUDIO OFF** (**UTILITY › SYSTEM › NETWORK**) stops every listener and refuses LISTEN.
+- **The unit's load**: it only works on the audio while a browser listens — about a sixth of one of its four
+  processor cores. See [CPU usage](/sp16-tracker/network/cpu/).

@@ -1,0 +1,85 @@
+---
+title: ARRANGER
+description: The song's order list — positions, each playing one pattern — and how to build it.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+The **ARRANGER** is the song: the **order list** of positions, each playing one pattern. Use it to put patterns in
+order, repeat them and set their length.
+
+Open it by tapping the **POS · PAT · ROW** readout in the context bar, or with the **ARRANGER** menu button (on
+LIVE, MIXER and the other menu screens).
+
+![ARRANGER: the list of positions on the left, the info panel on the right](~/assets/shots/arranger.png)
+
+## The list
+
+Each row is one song position: `POS ▌ nn name rows`. The swatch is the pattern's colour, `nn` its number, then its
+name. An unnamed pattern with no notes reads `empty`.
+
+| Mark | Means |
+|---|---|
+| **▶** | The position playing, with its row counter (`21 / 64`) |
+| Highlighted row | The cursor |
+| **EDIT** | Every position playing the pattern the TRACKER edits |
+| Bracket on the right edge | The positions of the [loop](/sp16-tracker/arranger/loop-and-jump/#loop) |
+| **START** | The position PLAY starts from after a [jump](/sp16-tracker/arranger/loop-and-jump/#jump) while stopped |
+
+A new project has no order list. The ARRANGER shows one position: the pattern being edited, looping. The first edit
+here makes it position 00 of the song.
+
+## The info panel
+
+The panel on the right shows:
+
+- The cursor's position (`POSITION 02 · PATTERN 01`), its **COLOUR** and **NAME** buttons, its rows, the LPB and
+  the number of positions.
+- The mode: `MODE ARRANGEMENT`, or `MODE LIVE · PAT 03 loops` and what is queued next.
+- The loop: `LOOP 02–05` or `LOOP OFF`.
+- What the controls do.
+
+## Controls
+
+| Control | Action |
+|---|---|
+| <kbd>SELECT</kbd> turn | Move the cursor |
+| <kbd>SELECT</kbd> push, or tap the cursor's row | Edit the cursor's pattern on the TRACKER |
+| <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push, or <kbd>SHIFT</kbd> + tap a row | [Jump](/sp16-tracker/arranger/loop-and-jump/#jump) to that position |
+| **NEW** | Insert a new, empty pattern after the cursor (same length) |
+| **CLONE** | Insert a copy of the cursor's pattern, as a new pattern, after it |
+| **REPEAT** | Insert the same pattern again after the cursor |
+| **DELETE** | Remove the position. The pattern itself is kept, and the last position stays |
+| **LOOP** | [Loop](/sp16-tracker/arranger/loop-and-jump/#loop) the cursor's position (<kbd>SHIFT</kbd>: extend the loop) |
+| **MODE** | Switch **ARRANGEMENT ↔ LIVE** (below) |
+| **NAME** / **COLOUR** buttons (info panel) | The pattern's [name and colour](/sp16-tracker/arranger/names-and-colours/) |
+
+| Knob | Turn |
+|---|---|
+| 1 <kbd>POSITION</kbd> | Move the cursor |
+| 2 <kbd>PATTERN</kbd> | Which pattern this position plays |
+| 3 <kbd>ROWS</kbd> | The pattern's length (1–256), one beat per detent; <kbd>SHIFT</kbd>: one row |
+| 4 <kbd>LPB</kbd> | The song's lines per beat |
+| 5 <kbd>MOVE</kbd> | Move the position up or down the list |
+| 6 <kbd>COLOUR</kbd> | A quick colour: NONE or one of the 16 track colours (`OWN` = a colour from the picker) |
+
+**ROWS**, **NAME** and **COLOUR** belong to the pattern, so they change every position that plays it. CLONE copies
+the name and colour.
+
+## ARRANGEMENT and LIVE
+
+**MODE** on the rail switches between playing the order list (ARRANGEMENT) and looping one pattern (LIVE). Here,
+going LIVE loops the cursor's pattern; going back to ARRANGEMENT happens where that pattern ends. The app always
+starts in ARRANGEMENT. See [ARRANGEMENT and LIVE mode](/sp16-tracker/live/#arrangement-and-live-mode).
+
+## FOLLOW
+
+With FOLLOW on (<kbd>SHIFT</kbd> + <kbd>REC</kbd> on the TRACKER), the TRACKER shows whichever pattern the song is
+playing as it moves from position to position.
+
+## In this section
+
+<CardGrid>
+	<LinkCard title="Loop and jump" href="/sp16-tracker/arranger/loop-and-jump/" description="Loop part of the song; jump to a position." />
+	<LinkCard title="Names and colours" href="/sp16-tracker/arranger/names-and-colours/" description="Name patterns and give them colours." />
+</CardGrid>

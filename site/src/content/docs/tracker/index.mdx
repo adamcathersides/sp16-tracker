@@ -1,0 +1,60 @@
+---
+title: TRACKER
+description: The home screen — the pattern you are editing, 16 tracks across and rows down.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+The **TRACKER** is the home screen. It shows the pattern you are editing: 16 tracks across, rows down. You write
+notes here, and you see the song play here.
+
+![TRACKER: 16 track columns of notes, the cursor band across the middle, the footer with the selected instrument](~/assets/shots/tracker.png)
+
+## Reading the screen
+
+- **Column headers**: track number and name (`01 KICK`) over a strip in the track's colour. The cursor's track is
+  drawn in its colour, matching the track box at the top right. A muted track reads `MUTE` and is dimmed.
+- **Track waveforms** (optional): a small waveform of each track's output under its header. See
+  [Views and waveforms](/sp16-tracker/tracker/views/#track-waveforms).
+- **Row numbers** on the left, in decimal. Every 4th row number is brighter, and a line marks every 16th row.
+- **Cells**: `NOTE INS VEL VOL`, plus the FX column in the FULL view. See [Cells](/sp16-tracker/concepts/cells/)
+  and [Pattern commands](/sp16-tracker/tracker/commands/).
+- **The cursor band**: the row you edit (or, while playing with FOLLOW on, the row playing). The cursor's own track
+  is always drawn in full, even in the narrow views.
+- **Footer**: on the left the selected instrument (`INS 01 · SMP · Kick 909`, `PLUG` for a plug-in; an empty slot
+  says how to load one). On the right, hints and the current `OCT` and `STEP`.
+
+Tap the selected track's header (or the track box) to open its
+[CHANNEL menu](/sp16-tracker/mixer/): its FX1, FX2, mixer strip and name.
+
+## At a glance
+
+| Control | Action |
+|---|---|
+| <kbd>REC</kbd> | **EDIT** on / off: the pads and knobs write |
+| <kbd>SHIFT</kbd> + <kbd>REC</kbd> | **FOLLOW** on / off |
+| Pads | Play the selected instrument; with EDIT on, write the note |
+| <kbd>SELECT</kbd> turn | Move one row |
+| <kbd>SELECT</kbd> push | Write OFF on an empty cell, clear a full one |
+| <kbd>STEP 1–16</kbd> / <kbd>BAR 1–4</kbd> | Select the pool slot / its page |
+| <kbd>SHIFT</kbd> + <kbd>BAR 1–4</kbd> | Mark / copy / cut / paste a block |
+| <kbd>MUTE</kbd> | Mute the cursor's track |
+| <kbd>HOME</kbd> | Go to **LIVE** |
+
+## Patterns
+
+<kbd>SHIFT</kbd> + knob 6 <kbd>VIEW·PAT</kbd> picks the pattern you edit (00–255). While the song's order list is
+empty, the edited pattern loops. Once it has positions, the [ARRANGER](/sp16-tracker/arranger/) decides what plays.
+A pattern's length, LPB and colour are on [knob page 2](/sp16-tracker/tracker/knobs/#knob-page-2-pattern).
+
+## In this section
+
+<CardGrid>
+	<LinkCard title="Entering notes" href="/sp16-tracker/tracker/entering-notes/" description="Pads, octave, edit step, OFF and CUT, fields." />
+	<LinkCard title="Knobs and controls" href="/sp16-tracker/tracker/knobs/" description="Both knob pages and every key." />
+	<LinkCard title="EDIT and FOLLOW" href="/sp16-tracker/tracker/edit-and-follow/" description="Editing, following the song, live recording." />
+	<LinkCard title="Blocks" href="/sp16-tracker/tracker/blocks/" description="Mark, copy, cut and paste." />
+	<LinkCard title="Mutes" href="/sp16-tracker/tracker/mutes/" description="Mute tracks from the MUTE key." />
+	<LinkCard title="Views and waveforms" href="/sp16-tracker/tracker/views/" description="How much of each cell shows; track waveforms." />
+	<LinkCard title="Pattern commands" href="/sp16-tracker/tracker/commands/" description="OFF, CUT, VEL, VOL and the FX column." />
+</CardGrid>

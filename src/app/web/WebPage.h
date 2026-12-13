@@ -1,6 +1,6 @@
 // WEB DISPLAY's page (served at /): a canvas that replays the GUI's frames from /ws (WebProtocol.h's frame message),
 // and (0.2.0, Developer 2026-12-12: "full editing on the web gui") sends input back as WebProtocol.h's input lines —
-// touch / mouse on the screen, the computer keyboard (the desktop app's key map, docs/manual/desktop.md), and an
+// touch / mouse on the screen, the computer keyboard (the desktop key map, manual desktop/keys), and an
 // on-page panel (pads, STEP / BAR, the six knobs, SELECT, transport and the other keys) lit by the unit's lamps.
 // One file, no external resources (the unit has no internet, and the page must load from it alone); the logo and
 // favicon (0.3.0) come from the same server (/logo.svg, /favicon.svg: WebLogo.h).
@@ -46,6 +46,10 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
   button { font: 600 12px system-ui, sans-serif; color: #ddd; background: #222; border: 1px solid #444;
            border-radius: 6px; padding: 0; touch-action: none; cursor: pointer; }
   button.held { outline: 2px solid #fff; }
+  #manual { font: 600 12px system-ui, sans-serif; color: #ddd; background: #222; border: 1px solid #444;
+            border-radius: 6px; height: 24px; box-sizing: border-box; padding: 0 9px; display: inline-flex;
+            align-items: center; text-decoration: none; }
+  #manual:hover { border-color: #FFB4A2; color: #FFB4A2; }
   #panel { flex: 0 0 auto; display: grid; gap: 10px; padding: 8px 12px 12px; box-sizing: border-box; width: 100%;
            max-width: 1400px; grid-template-columns: auto auto 1fr; align-items: start; }
   #panel.hidden { display: none; }
@@ -72,6 +76,8 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
     <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="Volume">
     <button id="listen" title="Hear MAIN in this browser (WEB AUDIO)">LISTEN</button>
     <button id="toggle" style="width:64px;height:24px">PANEL</button>
+    <a id="manual" href="https://adamcathersides.github.io/sp16-tracker/" target="_blank" rel="noopener"
+       title="The user manual (opens in a new tab)">MANUAL</a>
   </div>
   <div id="state">connecting…</div>
 </div>

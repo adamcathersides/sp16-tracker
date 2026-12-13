@@ -1,0 +1,97 @@
+---
+title: Entering notes
+description: Write notes into a pattern from the pads, correct them, and stop them with OFF and CUT.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Notes go in from the pads (or a computer keyboard). Each note gets the selected instrument and a velocity, and the
+cursor moves on so you can play the next one.
+
+## Write notes from the pads
+
+<Steps>
+1. Select the instrument: <kbd>STEP</kbd> / <kbd>BAR</kbd>, <kbd>SHIFT</kbd> + knob 2 <kbd>TRK·INS</kbd>, or the
+   [POOL panel](/sp16-tracker/instruments/pool/).
+2. Put the cursor on the track and row: knobs 1 <kbd>ROW</kbd> and 2 <kbd>TRK·INS</kbd>, or <kbd>SELECT</kbd>.
+3. Press <kbd>REC</kbd> to turn **EDIT** on. The screen gets a red border and the REC lamp lights.
+4. Hit a pad. The note, the instrument and the velocity are written, and the cursor jumps **EDIT STEP** rows down.
+   The note sounds as long as you hold the pad.
+</Steps>
+
+The velocity is the pad's, or the instrument's **ENTRY VEL** when it is set (see
+[AMP ENVELOPE](/sp16-tracker/instruments/envelope/)).
+
+## Which note each pad plays
+
+| Pad | Note |
+|---|---|
+| 1 | **C** of the octave on knob 5 <kbd>OCT·STEP</kbd> (0–8) |
+| 2 | C# |
+| … | one semitone per pad |
+| 16 | D# an octave up |
+
+On a computer keyboard, the note keys cover two octaves from the same C. See
+[USB keyboard](/sp16-tracker/unit/usb-keyboard/) and [Desktop keys](/sp16-tracker/desktop/keys/).
+
+## Edit step
+
+<kbd>SHIFT</kbd> + knob 5 <kbd>OCT·STEP</kbd> sets **EDIT STEP** (0–16): how many rows the cursor jumps after a
+note. With EDIT STEP 0 the cursor stays put, so you can try notes on one cell.
+
+## Correct a note
+
+With EDIT on:
+
+| Control | Action |
+|---|---|
+| Knob 3 <kbd>NOTE</kbd> | Change the note by a semitone |
+| Knob 4 <kbd>VEL</kbd> | Change the velocity (4 per detent) |
+| <kbd>SELECT</kbd> push | Clear the cell (on an empty cell: write OFF) |
+
+For the level of a note that is already ringing, use the
+[VOL field](/sp16-tracker/tracker/commands/notes-and-volume/#volume-vol).
+
+## Stop notes: OFF and CUT
+
+A sample plays until its end, until its loop is released, or until another note arrives on the track. To stop it
+sooner:
+
+| Cell | What it does | How to write it |
+|---|---|---|
+| `OFF` | Releases the note: the envelope goes into its release | <kbd>SELECT</kbd> push on an empty cell, or turn <kbd>NOTE</kbd> below the track's lowest note |
+| `^^^` | **CUT**: stops the note at once | Turn <kbd>NOTE</kbd> one step past OFF |
+
+## Insert and delete cells
+
+<kbd>SHIFT</kbd> + knob 3 <kbd>NOTE</kbd> shifts the cursor's track only:
+
+- Turn **right** to insert an empty cell at the cursor. The notes below move down.
+- Turn **left** to delete the cell. The notes below move up.
+
+To insert or delete a whole row on the cursor's track, use <kbd>SHIFT</kbd> + <kbd>STEP 15</kbd> /
+<kbd>STEP 16</kbd>.
+
+## Fields: NOTE · VEL · VOL · FX
+
+Each cell has four fields you can put the cursor on. Knobs 3 and 4 change the field under the cursor.
+
+| Field | Knob 3 | Knob 4 |
+|---|---|---|
+| NOTE / VEL | <kbd>NOTE</kbd>: the note | <kbd>VEL</kbd>: the velocity |
+| VOL | <kbd>NOTE</kbd>: the note | <kbd>VOL</kbd>: the track's level |
+| FX | <kbd>FX CMD</kbd>: the command | <kbd>FX VALUE</kbd>: its value |
+
+To move between fields:
+
+- <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push: the next field, NOTE → VEL → VOL → FX.
+- Tap a field to pick it.
+- <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> turn: field by field across all tracks, then on to the next track's NOTE.
+
+What each field does: [Pattern commands](/sp16-tracker/tracker/commands/).
+
+## Slices from the pads
+
+With the **SLICE** pad mode on, pad n writes `C-4` with an `Sxx` command: slice 16 × AREA + n of the selected
+instrument (AREA is set on [SET SLICE](/sp16-tracker/instruments/slices/)). The pad also plays that slice. See
+[Sxx](/sp16-tracker/tracker/commands/fx-column/#sxx-play-from-a-slice).

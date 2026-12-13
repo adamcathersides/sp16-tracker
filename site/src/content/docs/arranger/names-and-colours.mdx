@@ -1,0 +1,53 @@
+---
+title: Names and colours
+description: Name a pattern and give it a colour — a quick track colour or any colour from the picker.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Names and colours help you find patterns at a glance. They belong to the pattern, so every position that plays it
+shows them.
+
+## Where they show
+
+- The ARRANGER's list and info panel.
+- The TRACKER's footer: the pattern it edits, with its name and a swatch of its colour (`▌ PAT 03  Chorus`).
+- [LIVE](/sp16-tracker/live/queueing/): a coloured pattern's STEP key lights in its colour.
+
+CLONE copies the name and colour to the new pattern.
+
+## NAME
+
+Tap the **NAME** button in the ARRANGER's info panel. An on-screen keyboard opens for the cursor's pattern: up to
+16 characters. An empty name removes it.
+
+## Quick colours
+
+Turn knob 6 <kbd>COLOUR</kbd> on the ARRANGER (or knob 4 on the TRACKER's
+[knob page 2](/sp16-tracker/tracker/knobs/#knob-page-2-pattern)). It steps through NONE and the 16 track colours.
+`OWN` means the pattern has a colour from the picker.
+
+## The colour picker
+
+For any colour, tap the **COLOUR** button in the ARRANGER's info panel. **PATTERN COLOUR** opens for the cursor's
+pattern.
+
+![PATTERN COLOUR: the hue and saturation field, the brightness bar, NEW and WAS swatches and the RECENT row](~/assets/shots/pattern-colour.png)
+
+<Steps>
+1. Touch or drag the big field: hue runs left to right, saturation from full (top) to grey (bottom).
+2. Touch the bar beside it to set the brightness.
+3. Compare **NEW** (the colour you are making) with **WAS** (the pattern's colour when the picker opened).
+4. Press **OK** or <kbd>SELECT</kbd> to set it.
+</Steps>
+
+| Control | Action |
+|---|---|
+| Knobs <kbd>HUE</kbd> · <kbd>SAT</kbd> · <kbd>BRIGHT</kbd> | Same as the field and bar (<kbd>SHIFT</kbd>: fine steps) |
+| **RECENT** row: tap, or turn <kbd>SELECT</kbd> | Pick one of the last 8 colours |
+| **OK**, or <kbd>SELECT</kbd> push | Set the colour |
+| **NONE** | Remove the colour |
+| **CANCEL**, or <kbd>BACK</kbd> | Leave it as it was |
+
+- NEW and WAS show their `#RRGGBB` value.
+- **RECENT** holds the last 8 colours picked with OK, newest first. It is kept across projects.

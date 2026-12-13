@@ -1,0 +1,12 @@
+---
+// A slim bar on every page pointing at the repository (Starlight's Banner slot, replaced).
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<div class="sp-repo-banner">
+	<span>Open source on GitHub:</span>
+	<a href="https://github.com/adamcathersides/sp16-tracker">adamcathersides/sp16-tracker</a>
+	<span aria-hidden="true">·</span>
+	<a href="https://github.com/adamcathersides/sp16-tracker/releases/latest">Latest release</a>
+	<span aria-hidden="true">·</span>
+	<a href={`${base}/start/links/`}>All links</a>
+</div>

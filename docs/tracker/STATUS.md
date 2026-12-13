@@ -869,3 +869,25 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
 - 0.7.0 MERGED (2026-12-13, Developer "yes"): main fast-forwarded to c9ad9c68 after the branch CI passed and a local
   linux-release build of the final code; release run 49146967642 queued at the handoff (check it). Branch spike/webrtc
   deleted. The handoff notes are on docs/handoff-0.7.0 (unmerged: a merge releases).
+- 0.7.0 RELEASE RUN 49146967642 passed (CI skipped, both builds, v0.7.0 published with all assets).
+- 0.7.1 NEW MANUAL (branch docs/manual-v2; Developer 2026-12-13: "revise the docs … much easier to navigate and
+  clearer … nested sections … annotated pictures of what the knobs and buttons do … the freesp16 manual's style as a
+  guide but its own vibe, the logo's colours … step-by-step guides … important links … a prominent repo link"; chose
+  Starlight (Astro), "trace" a product photo for the panel; previewed locally and approved: "looks good, lets get it
+  released"). The manual moved from docs/ (Jekyll, just-the-docs) to site/ (Starlight 0.43 / Astro 7):
+  site/astro.config.mjs = the sidebar (Start here › guides, The unit, Concepts, TRACKER › Pattern commands,
+  Instruments › INSTRUMENT MENU, LIVE, ARRANGER, Mixer, Network › SSH / Network audio (RTP) › PipeWire,
+  troubleshooting / Web display › Listen, Panel, Frame rate / CPU usage, Desktop app, Reference), 59 pages;
+  site/WRITING.md = the voice + markup rules; theme site/src/styles/sp16.css (logo palette, Space Grotesk / Inter /
+  JetBrains Mono via @fontsource, <kbd> key caps, a lamp-row line under the header), a repo banner on every page
+  (src/components/RepoBanner.astro). Pictures: tools/manual/panel-diagram.py (the panel traced from a product photo,
+  no maker logos, the real TRACKER render on its screen: overview with 17 numbered callouts + 5 labelled close-ups)
+  and tools/manual/screen-diagram.py (the screen's 10 areas, a cell's fields) → site/src/assets/panel/;
+  scripts/manual-shots.sh now writes site/src/assets/shots/ and redraws both. Old /manual/*.html URLs redirect
+  (site/public/manual/). Published by .github/workflows/pages.yml (Pages source switched to GitHub Actions);
+  tools/logo/make-logo.py writes the site's favicon + logos. Fixed on the way (writers checked the code): VEL vs VOL
+  in the old cell table, "no desktop downloads" (there are), `freesp16 --help` → sp16-tracker, row marks every 4 / 16
+  rows (not by LPB), stale limitations; two code comments named another product (XY FX) — reworded.
+  Web display: a MANUAL link beside PANEL (WebPage.h). Not yet checked by Developer: the four step-by-step guides
+  and the reference pages in detail; the AMP ENVELOPE SETTING "bypass" wording and the INSTRUMENT page's ENVELOPE
+  knob page (old fields?) were flagged by the writers for a check on the unit.

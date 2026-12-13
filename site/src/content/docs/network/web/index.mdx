@@ -1,0 +1,59 @@
+---
+title: Web display
+description: The SP-16's screen live in a web browser — watch, play, edit and listen from a computer, tablet or phone.
+---
+
+import { LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
+
+The tracker can show its screen live in a web browser on any computer, tablet or phone on the same network. You can
+also **play and edit from the browser**: touch the screen, use the computer keyboard, or the panel under the screen.
+And you can **listen** to MAIN in the browser.
+
+![The TRACKER screen in a browser: the top bar, the screen, and the panel under it](~/assets/shots/web-display.png)
+
+<CardGrid>
+  <LinkCard title="Listen" href="/sp16-tracker/network/web/listen/" description="Hear MAIN in the browser, in time with the picture." />
+  <LinkCard title="Panel" href="/sp16-tracker/network/web/panel/" description="Pads, knobs and keys on the page; touch and keyboard." />
+  <LinkCard title="Frame rate" href="/sp16-tracker/network/web/frame-rate/" description="How often the page follows the screen." />
+</CardGrid>
+
+## Turn it on
+
+<Steps>
+1. Get the unit on your network (see [Network](/sp16-tracker/network/)).
+2. Set **UTILITY › SYSTEM › NETWORK › WEB DISPLAY** to **ON**.
+3. The **WEB** row shows the address to open, e.g. `http://192.168.1.20:8080/`.
+4. Open it in a browser on the same network.
+</Steps>
+
+The page fits the screen to the window. It reconnects by itself when the tracker restarts.
+
+| Row | What it does |
+|---|---|
+| **WEB DISPLAY** | **OFF** (default) / **ON**. |
+| **FRAME RATE** | 5–30 fps (default 15): the most frames a second each browser gets. See [Frame rate](/sp16-tracker/network/web/frame-rate/). |
+| **WEB AUDIO** | **ON** (default) / **OFF**: whether browsers may [listen](/sp16-tracker/network/web/listen/). |
+| **WEB** | `http://<address>:8080/`, `OFF`, or `FAILED: …` (e.g. the port is taken). Also how many browsers use it, e.g. `(1 watching, 1 listening)`. |
+
+:::tip
+The desktop app has the same rows (**UTILITY › SYSTEM**). Open `http://localhost:8080/` to try it without the unit.
+:::
+
+## The page
+
+- **The top bar**: the logo on the left; the volume slider, **LISTEN** and **PANEL** in the middle; the status on the
+  right. On a phone the status goes to a second row.
+- **The screen**: everything the unit's screen shows. The text uses the browser's own font, so it looks close to the
+  unit's but not identical. A plug-in's own graphics show as a grey box.
+- **The panel** under the screen: pads, STEP / BAR, knobs and keys. **PANEL** hides or shows it. See
+  [Panel](/sp16-tracker/network/web/panel/).
+
+## Several browsers
+
+Up to **8** browsers can watch at once, and up to 4 of them can listen. They can all play at the same time as the
+unit's own panel.
+
+:::danger[No password]
+Anyone on the same network who knows the address can watch **and play** the unit while the web display is on. They
+can load, change and delete things too. Only turn it on on a network you trust.
+:::

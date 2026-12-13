@@ -1,4 +1,4 @@
-// XY FX: a live master effect played on an X/Y pad, as on a Kaoss Pad — one of the master-capable effects
+// XY FX: a live master effect played on an X/Y pad — one of the master-capable effects
 // (kXyFxEffects), its X and Y moving two of its knobs, between the send return + input monitor and the master fader
 // (mix::Hooks::xyFx), independent of the Master FX slot.
 //

@@ -1,0 +1,58 @@
+---
+title: Network
+description: The LINK port — getting the SP-16 on your network, and what you can do once it is there.
+---
+
+import { LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
+
+The **LINK** port on the back of the SP-16 is an Ethernet port. Plug it into your router and the tracker joins your
+network by itself. Then you can reach the unit from a computer, tablet or phone.
+
+## At a glance
+
+<CardGrid>
+  <LinkCard title="SSH" href="/sp16-tracker/network/ssh/" description="A shell on the unit from your computer, for debugging." />
+  <LinkCard title="Network audio (RTP)" href="/sp16-tracker/network/audio/" description="MAIN and every track as uncompressed audio streams to a computer." />
+  <LinkCard title="Web display" href="/sp16-tracker/network/web/" description="The screen in a browser — watch, play, edit and listen." />
+  <LinkCard title="CPU usage" href="/sp16-tracker/network/cpu/" description="What each network feature costs the unit, and how to keep it light." />
+</CardGrid>
+
+## Getting on the network
+
+<Steps>
+1. Plug a network cable into **LINK** and your router. Before or after starting the app: both work.
+2. Press <kbd>SHIFT</kbd> + <kbd>HOME</kbd>, then open **SYSTEM**. Scroll to the **NETWORK** section.
+3. Wait for **STATUS** to show the address, e.g. `DHCP 192.168.1.20`.
+</Steps>
+
+**NETWORK** is **DHCP** by default: the address comes from your router and is renewed while the app runs. Without a
+cable or router, STATUS reads `DHCP: WAITING FOR A SERVER`, and the unit keeps asking until a router answers.
+
+:::note
+These rows are on the SP-16 only. The desktop app leaves the computer's network alone. The web display rows are on
+both.
+:::
+
+## The NETWORK rows
+
+**UTILITY › SYSTEM › NETWORK**:
+
+| Row | What it does |
+|---|---|
+| **NETWORK** | **DHCP** (default): the router gives the address. **STATIC**: you type it (rows below). **OFF**: the app leaves the port as it is. |
+| **STATUS** | `DHCP 192.168.1.20` once the router answered; `DHCP: WAITING FOR A SERVER` without a cable or router. |
+| **ADDRESS** / **NETMASK** / **GATEWAY** / **DNS** | STATIC only. Push to type the address on the keyboard. GATEWAY and DNS may stay empty. |
+| **SSH SERVER** | **OFF** (default) / **ON**. See [SSH](/sp16-tracker/network/ssh/). |
+| **SSH** | `ON  ssh root@192.168.1.20`, `NO KEY` or `FAILED`. |
+| **WEB DISPLAY** | **OFF** (default) / **ON**. See [Web display](/sp16-tracker/network/web/). |
+| **FRAME RATE** | 5–30 fps (default 15). See [Frame rate](/sp16-tracker/network/web/frame-rate/). |
+| **WEB AUDIO** | **ON** (default) / **OFF**: whether browsers may [listen](/sp16-tracker/network/web/listen/). |
+| **WEB** | The web display's address, `OFF`, or `FAILED: …`. |
+
+The network audio rows are not here: they are on **UTILITY › AUDIO › NETWORK AUDIO** (see
+[Network audio](/sp16-tracker/network/audio/)).
+
+## A direct cable: 169.254.16.16
+
+The boot menu always gives the port a second, fixed address: **169.254.16.16**. Connect a cable straight from a
+computer to the unit, with no router, and reach it at that address.

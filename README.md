@@ -12,10 +12,10 @@ play instruments from a pool of 64 samples and CLAP plug-ins, chain patterns int
 It is a fork of [freesp16](https://github.com/freesp16/freesp16), the open sampler and groovebox app for the SP-16,
 and just like freesp16 it runs from a USB stick without changing anything on the instrument!
 
-![The TRACKER screen](docs/manual/img/tracker.png)
+![The TRACKER screen](site/src/assets/shots/tracker.png)
 
 **User manual: [adamcathersides.github.io/sp16-tracker](https://adamcathersides.github.io/sp16-tracker/)**
-(source in [`docs/manual`](docs/manual))
+(source in [`site/`](site), a Starlight site: `cd site && npm install && npm run dev` to preview)
 
 > **Status: experimental.** This is a personal fork under active development. Features
 > are covered by automated tests, but many have not yet been played on the hardware. Expect rough edges, and keep
@@ -39,8 +39,8 @@ and just like freesp16 it runs from a USB stick without changing anything on the
 - **Sampling** and **live sampling** straight into the selected instrument slot.
 - **Network** on the LINK port (DHCP or a static address), an **SSH server** for debug access, a **web display**
   (the screen live in a browser) and **network audio**: MAIN and every track as uncompressed 24-bit RTP streams that
-  PipeWire on Linux picks up by itself ([network](https://adamcathersides.github.io/sp16-tracker/manual/network.html),
-  [network audio](https://adamcathersides.github.io/sp16-tracker/manual/network-audio.html)).
+  PipeWire on Linux picks up by itself ([network](https://adamcathersides.github.io/sp16-tracker/network/),
+  [network audio](https://adamcathersides.github.io/sp16-tracker/network/audio/)).
 
 Removed compared with freesp16: the step sequencer, scenes, parameter locks, the motion lanes, and the import /
 export of stock SP-16 projects (it does not open projects made with the instrument's own software).
@@ -105,7 +105,7 @@ the previous release.
 The hardware build runs in a Docker cross toolchain (deck's `toolchains/sp16/Dockerfile`) and checks that the binary
 needs nothing newer than glibc 2.13. The same app also builds and runs on the Linux desktop
 (`cmake --preset linux-release && cmake --build --preset linux-release`, then `deliverables/linux-release/sp16-tracker`);
-the manual's [desktop chapter](https://adamcathersides.github.io/sp16-tracker/manual/desktop.html) has its keys,
+the manual's [desktop chapter](https://adamcathersides.github.io/sp16-tracker/desktop/) has its keys,
 mouse and settings.
 
 ## Where things are
@@ -123,9 +123,10 @@ The layout is freesp16's (see its README for the full map). This fork adds:
 | `deck/` | the hardware / OS layer (freesp16's deck, archived upstream, maintained here) |
 | `tools/sp16-probe/` | a boot-menu app that reports the unit's system |
 | `src/gui/widgets/Logo.*`, `assets/logo/`, `tools/logo/make-logo.py` | the logo: its pixel art (drawn by the app on the start-up splash and UTILITY › ABOUT), the SVG / PNG files made from it (README, manual, web display, the boot menu's icon) |
-| `docs/manual/`, `docs/index.md` | the user manual (published with GitHub Pages) |
+| `site/` | the user manual (Starlight; published to GitHub Pages by `.github/workflows/pages.yml`; how to write it: `site/WRITING.md`) |
+| `tools/manual/` | the manual's annotated panel and screen pictures (SVG) |
 | `docs/tracker/` | design notes and the development log |
-| `tests/snapshot/test_manual.cpp` | renders the manual's screenshots |
+| `tests/snapshot/test_manual.cpp` | renders the manual's screenshots (`scripts/manual-shots.sh` → `site/src/assets/shots/`) |
 
 ## Branches
 

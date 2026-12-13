@@ -1,0 +1,67 @@
+---
+title: Loading sounds
+description: LOAD INSTRUMENT — load a sample, a CLAP plug-in, a whole folder or a sliced loop into the selected slot.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Everything that loads a sound loads it into the **selected slot**. **LOAD INSTRUMENT** is the file browser for that:
+its title names the slot it loads into.
+
+![LOAD INSTRUMENT: the file list, with FILTER TYPE, PREVIEW, SETTING and PLUGIN in the rail](~/assets/shots/load-instrument.png)
+
+## Loading a sample
+
+<Steps>
+1. Press a <kbd>STEP</kbd> key (and a <kbd>BAR</kbd> key for another page) to select a slot.
+2. Press the same <kbd>STEP</kbd> key again. An empty slot opens **LOAD INSTRUMENT**.
+3. Turn <kbd>SELECT</kbd> to a folder and push to open it.
+4. Turn <kbd>SELECT</kbd> to a file and push to load it.
+</Steps>
+
+You can also open LOAD INSTRUMENT with **LOAD** in the [POOL panel](/sp16-tracker/instruments/pool/#the-pool-panel),
+or replace a loaded sample with **BROWSE** on its [INSTRUMENT MENU](/sp16-tracker/instruments/menu/).
+
+A sample loads with the whole file as its region, and with the file's own loop point if it has one.
+
+## Browser controls
+
+| Control | What it does |
+|---|---|
+| <kbd>SELECT</kbd> turn | Move through the list. |
+| <kbd>SELECT</kbd> push | Open a folder, or load the file. |
+| <kbd>BACK</kbd> | Go up a folder. At the top, leave the browser. |
+| **FILTER TYPE** (rail) | Folder view or text search. |
+| **PREVIEW** (rail) | Hear the focused file. |
+| **SETTING** (rail) | Preview settings. |
+| **PLUGIN** (rail) | Load a plug-in instead (below). |
+
+Knobs: **FILTER TYPE**, **SORT**, **PREVIEW**, **PREVIEW VOLUME**, **LOAD TO**, **INFO**.
+
+## LOAD TO: folders and sliced loops
+
+Knob 5 **LOAD TO** sets what a load does:
+
+| LOAD TO | What it does |
+|---|---|
+| **TRACK** (default) | Loads one file into the selected slot. |
+| **SLICES** | Loads the file with SLICED notes on: each note plays one slice. See [Slices](/sp16-tracker/instruments/slices/). |
+| **FOLDER → TRACKS** | Loads a whole folder into consecutive slots, starting at the selected one. |
+
+## Loading a plug-in
+
+A slot can hold a CLAP synth instead of a sample.
+
+<Steps>
+1. Select the track the plug-in should play through (knob 2 <kbd>TRK·INS</kbd> on **TRACKER**).
+2. Open **LOAD INSTRUMENT** for the slot.
+3. Tap **PLUGIN** in the rail and choose a CLAP synth.
+</Steps>
+
+The track selected at that moment becomes the plug-in's **OUTPUT TRACK**. All of the plug-in's audio goes through that
+track's channel, whichever track its notes are written on. Change it with knob 3 **OUT TRK** on the
+[INSTRUMENT page](/sp16-tracker/instruments/phrases/#the-instrument-page) (<kbd>SHIFT</kbd> + <kbd>STEP 13</kbd> on
+**TRACKER**).
+
+Each plug-in instrument is one running instance. Its state is saved with the project. Its parameters are reached from
+the **PLUGIN** card of its [INSTRUMENT MENU](/sp16-tracker/instruments/menu/#a-plug-in-instrument).

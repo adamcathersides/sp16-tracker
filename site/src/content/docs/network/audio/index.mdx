@@ -1,0 +1,95 @@
+---
+title: Network audio (RTP)
+description: Send MAIN and every track's output to a computer as uncompressed audio over the network.
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+The SP-16 can send its sound over the **LINK** port to a computer as uncompressed audio. You get **MAIN** as a
+stereo stream and, if you want, **every track's output** separately. Record them in your recording software, or just
+listen. No audio interface or extra cables are needed.
+
+![UTILITY › AUDIO with the NETWORK AUDIO section turned on](~/assets/shots/network-audio.png)
+
+## At a glance
+
+- **Uncompressed**: 24-bit, 44.1 kHz (the SP-16's own rate). Nothing is lost.
+- **Standard**: plain RTP, the transport AES67 and RAVENNA use. The SP-16 announces its streams on the network
+  (SAP), so a Linux computer with **PipeWire** picks them up by itself.
+- **Low latency**: an estimated 8–15 ms from the SP-16 to the computer's output. This is not yet measured on the
+  unit; it is about what the analog outputs through an audio interface would give.
+
+<CardGrid>
+  <LinkCard title="PipeWire config" href="/sp16-tracker/network/audio/pipewire/" description="Set up a Linux computer to receive, record and listen." />
+  <LinkCard title="Troubleshooting" href="/sp16-tracker/network/audio/troubleshooting/" description="No sources, silence, clicks — by symptom." />
+</CardGrid>
+
+## Turn it on
+
+The rows are on **UTILITY › AUDIO › NETWORK AUDIO** (<kbd>SHIFT</kbd> + <kbd>HOME</kbd>, then **AUDIO**; the
+section is at the end of the page).
+
+| Row | What it does |
+|---|---|
+| **NETWORK AUDIO** | **OFF** (default) / **ON**. |
+| **SEND TO** | The receiving computer's IPv4 address. Push to type it on the keyboard. |
+| **CHANNELS** | **MAIN** or **MAIN + TRACKS**. |
+| **STREAM** | What it is doing, e.g. `5 STREAMS TO 192.168.1.20:5004  36.1 Mbit/s`. `DROPPED n`: the unit fell behind and audio was lost. `FAILED: …`: e.g. SEND TO is empty. `OFF`. |
+
+- The settings are kept. Changing a row restarts the streams at once.
+- The network must be up first: **UTILITY › SYSTEM › NETWORK › STATUS** shows the unit's address (see
+  [Network](/sp16-tracker/network/)).
+- The **desktop app** has the same rows and sends the same streams. It is handy for setting up the receiving
+  computer before you try the SP-16.
+
+## What is sent
+
+| Stream (its name on the computer) | Channels | UDP port |
+|---|---|---|
+| **SP-16 MAIN** | MAIN L, R | 5004 |
+| **SP-16 TRACKS 1-4** | 1 L, 1 R, 2 L, 2 R, 3 L, 3 R, 4 L, 4 R | 5006 |
+| **SP-16 TRACKS 5-8** | tracks 5–8, the same way | 5008 |
+| **SP-16 TRACKS 9-12** | tracks 9–12 | 5010 |
+| **SP-16 TRACKS 13-16** | tracks 13–16 | 5012 |
+
+- **MAIN** is the master as MAIN plays it, master FX and the analog filter included, but **before the MAIN OUT
+  knob**, like a line output. Turning the knob down, or listening on headphones, does not change the stream.
+- **A track** is its output as the MIXER hears it: after its FX, fader and pan. A muted track is silent. Its sends
+  (the send FX) and the master FX are only in MAIN.
+- **Bandwidth**: MAIN alone is about 2.3 Mbit/s; MAIN + TRACKS about 36 Mbit/s. The LINK port is 100 Mbit/s.
+- The SP-16 announces its streams every 5 seconds on UDP port **9875**.
+
+## Good to know
+
+- **The SP-16 is the clock.** The streams run on the SP-16's own clock. There is no PTP network clock: the unit's
+  audio runs from a fixed 44.1 kHz crystal and cannot follow one. PipeWire follows the SP-16 by adjusting its rate
+  very slightly. You will not hear it, but the computer is not sample-locked to the unit. So this is AES67's
+  transport, not strict AES67: Dante equipment (48 kHz, PTP) will not take the streams.
+- **One computer at a time.** The SP-16 sends to one address. For several computers, set **SEND TO** to a
+  multicast group (an address from 239.0.0.0 to 239.255.255.255): every computer that wants the streams gets them.
+  Only do this on a wired network. Multicast reaches every device, and at about 36 Mbit/s it can swamp Wi-Fi access
+  points.
+- **Security**: the audio is not encrypted. Anyone on the way can listen. Use it on a network you trust.
+- **The unit's load**: MAIN + TRACKS takes about a fifth of one of the SP-16's four processor cores. See
+  [CPU usage](/sp16-tracker/network/cpu/).
+- **Mac and Windows**: no ready receiver is described here yet. Programs that receive plain RTP / AES67 streams at
+  44.1 kHz without PTP may work; tell us if you try one.
+
+## Start-up options
+
+In the unit's `sp16-tracker.conf`, or on the desktop app's command line, as `name=value`:
+
+| Option | What it does |
+|---|---|
+| `stream_to=<address>` | Turns streaming on, whatever the rows say. |
+| `stream_tracks=1` | With `stream_to`: MAIN + TRACKS. |
+| `stream_port=<port>` | MAIN's port; the tracks follow at +2, +4, +6, +8. |
+| `stream_frames=<n>` | Frames per packet (8–60). |
+| `stream_sap=0` | No announcements. |
+| `stream_ttl=<n>` | Multicast hops (default 32). |
+
+## Technical details
+
+For receivers without the announcements: each stream is RTP payload type 96, `L24` big-endian at 44.1 kHz, 2 or 8
+channels, 48 frames (about 1.09 ms) per packet. The [PipeWire page](/sp16-tracker/network/audio/pipewire/#a-fixed-source-without-the-announcements)
+has a fixed source for this case.

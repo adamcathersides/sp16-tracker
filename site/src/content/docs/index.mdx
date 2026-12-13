@@ -1,0 +1,70 @@
+---
+title: SP-16 Tracker
+description: A tracker-first firmware for the Pioneer TORAIZ SP-16, built on freesp16.
+template: splash
+hero:
+  tagline: Turn the SP-16 into a tracker — and keep the pads, the strip, the filter and the sampler.
+  image:
+    dark: ~/assets/logo/logo-dark.svg
+    light: ~/assets/logo/logo-light.svg
+  actions:
+    - text: Write your first pattern
+      link: /sp16-tracker/start/first-pattern/
+      icon: right-arrow
+    - text: Install
+      link: /sp16-tracker/start/install/
+      variant: secondary
+    - text: GitHub repository
+      link: https://github.com/adamcathersides/sp16-tracker
+      icon: github
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+![The TRACKER screen, as the unit draws it](~/assets/shots/tracker-playing.png)
+
+## The idea
+
+You write music as **patterns**: rows of time running down, **16 tracks** running across. Each cell holds a note, the
+**instrument** that plays it, a velocity, a volume and a command. Instruments live in one **pool** of 64 slots —
+samples or plug-in synths — and any track can play any of them. The **ARRANGER** chains patterns into a song. The
+**LIVE** page turns the pads into a drum kit or a keyboard and queues patterns on the fly.
+
+## Learn it step by step
+
+<CardGrid>
+	<LinkCard title="1 · Your first pattern" description="Load two sounds, write a beat, play it, save it." href="/sp16-tracker/start/first-pattern/" />
+	<LinkCard title="2 · Arranging your first song" description="More patterns, the ARRANGER, loops and jumps." href="/sp16-tracker/start/first-song/" />
+	<LinkCard title="3 · Using phrases" description="Little patterns inside an instrument, played from one note." href="/sp16-tracker/start/phrases/" />
+	<LinkCard title="4 · Jamming live" description="Pads as a kit, queue patterns, record what you play." href="/sp16-tracker/start/jam-live/" />
+</CardGrid>
+
+## Find your way
+
+<CardGrid>
+	<Card title="The unit" icon="puzzle">
+		Every [key, knob and pad](/sp16-tracker/unit/panel/), annotated, and [what the screen shows](/sp16-tracker/unit/screen/).
+	</Card>
+	<Card title="TRACKER" icon="pencil">
+		[Entering notes](/sp16-tracker/tracker/entering-notes/), [EDIT and FOLLOW](/sp16-tracker/tracker/edit-and-follow/), [blocks](/sp16-tracker/tracker/blocks/), [commands](/sp16-tracker/tracker/commands/).
+	</Card>
+	<Card title="Instruments" icon="seti:audio">
+		The [POOL](/sp16-tracker/instruments/pool/), [loading sounds](/sp16-tracker/instruments/loading/), [slices](/sp16-tracker/instruments/slices/), [phrases](/sp16-tracker/instruments/phrases/).
+	</Card>
+	<Card title="Network" icon="laptop">
+		[SSH](/sp16-tracker/network/ssh/), [audio over the network](/sp16-tracker/network/audio/), the [screen in a browser](/sp16-tracker/network/web/).
+	</Card>
+</CardGrid>
+
+:::caution[Early and experimental]
+Everything in this manual exists and is covered by automated tests, but not all of it has been played on the
+hardware yet. The screenshots are drawn by the firmware's own code from demo data, so they show exactly what the unit
+draws. See [Limitations](/sp16-tracker/reference/limitations/).
+:::
+
+## Where this comes from
+
+SP-16 Tracker is a fork of [freesp16](https://github.com/freesp16/freesp16), the open firmware for the SP-16. It
+replaces freesp16's step sequencer with a tracker, and keeps its audio engine, effects, mixer, plug-in host, MIDI,
+sync, sampling and interface. It does not read or write stock SP-16 projects. Licence: AGPL-3.0.

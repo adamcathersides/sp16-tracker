@@ -1,0 +1,77 @@
+---
+title: SSH
+description: A shell on the SP-16 from your computer, for debugging — keys, client options and what the SSH row means.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+The tracker can run an **SSH server** on the LINK port. It gives you a shell on the unit from a computer on the
+same network. Use it for debugging: reading logs, copying files, checking what the unit is doing.
+
+:::danger[Keep it off when you are not using it]
+SSH logs in as **root**. Anyone holding the private key can do anything on the unit while **SSH SERVER** is ON.
+The unit's SSH server also uses old algorithms that are weak by today's standards. Turn it on only on a network you
+trust, and turn it off afterwards.
+:::
+
+## Set it up
+
+Logins use a **key only**: there are no password logins.
+
+<Steps>
+1. On your computer, make an **RSA** key for the unit. The unit's SSH server is old and does not know newer key
+   types.
+
+   ```bash
+   ssh-keygen -t rsa -b 4096 -f ~/.ssh/sp16 -C sp16
+   ```
+
+2. Copy the **public** key `~/.ssh/sp16.pub` to the stick as
+   `sp16-tracker-data/sp16-tracker/ssh/authorized_keys`. One key per line; you can add more keys. The folder is
+   made the first time **SSH SERVER** is turned ON.
+3. On the unit, set **UTILITY › SYSTEM › SSH SERVER** to **ON**. The first start makes the unit's host key (a few
+   seconds). It is kept in the same folder, so the unit's fingerprint stays the same.
+4. Connect, using the address from the **SSH** row (see below for the options).
+</Steps>
+
+## Connecting
+
+The unit's SSH server is **dropbear 0.52**. It only speaks an old key exchange (`diffie-hellman-group1-sha1`) and
+the old `ssh-rsa` signature. Current OpenSSH turns both off, so allow them for this host:
+
+```bash
+ssh -i ~/.ssh/sp16 -o IdentitiesOnly=yes -o KexAlgorithms=+diffie-hellman-group1-sha1 \
+    -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=ssh-rsa root@192.168.1.20
+```
+
+Easier: put it once in `~/.ssh/config`, then type `ssh sp16` (and `scp file sp16:/tmp/`):
+
+```
+Host sp16
+    HostName 192.168.1.20
+    User root
+    IdentityFile ~/.ssh/sp16
+    IdentitiesOnly yes
+    KexAlgorithms +diffie-hellman-group1-sha1
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms ssh-rsa
+```
+
+## The SSH row
+
+| Shows | Meaning |
+|---|---|
+| `ON  ssh root@192.168.1.20` | Running. The address to connect to. |
+| `NO KEY` | There is no `authorized_keys` file on the stick yet (step 2). |
+| `FAILED` | The server could not start. The row shows the last line of the reason. |
+
+If the row says `FAILED`, or a login is refused, read the server's own messages on the stick:
+`sp16-tracker-data/sp16-tracker/ssh/ssh.log`.
+
+## On the unit
+
+- A session starts with a short `PATH`. Run `export PATH=/sbin:/usr/sbin:/bin:/usr/bin` to get `ifconfig`, `ip`
+  and the rest.
+- The root file system, `/etc` and `/tmp` are in RAM: they are gone at power-off.
+- The stick is `/media/usb1/sda1`; the app's data folder is `/root/data`.
+- The tools are BusyBox's.

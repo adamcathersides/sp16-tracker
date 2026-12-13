@@ -1,0 +1,56 @@
+---
+title: Pads
+description: What the pads play on LIVE — KIT, KEYS, SLICES and MUTE — and how to build a kit.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+On LIVE the pad mode keys choose what the pads play. The page's header names the mode, and each hit flashes its
+tile.
+
+| Pad mode | Header | Pads play |
+|---|---|---|
+| TRACK (or none) | **KIT** | Each pad's own kit instrument, on its own track |
+| SCALE | **KEYS** | The selected instrument, chromatically |
+| SLICE | **SLICES** | The selected instrument's slices |
+| MUTE | **MUTE** | Mute and unmute tracks |
+
+## KIT
+
+Pad n plays its **kit instrument** on **track n**. So each pad has its own channel: its colour, mute, FX and mixer
+strip. Each tile shows the instrument (`05 Amen Break`), the pad and the track. By default pad n plays slot n.
+
+![LIVE in KIT mode: each tile shows its instrument, pad and track](~/assets/shots/live-kit.png)
+
+### Change a pad's instrument
+
+<Steps>
+1. Press <kbd>BAR 1–4</kbd> for the page holding the instrument.
+2. Hold the pad.
+3. Press the instrument's <kbd>STEP</kbd> key. The pad now plays that slot.
+</Steps>
+
+The kit is saved with the project. Each change is one undo step.
+
+## KEYS
+
+The pads play the **selected instrument** chromatically on the **selected track**. The tiles show each pad's
+semitone offset from pad 1.
+
+![LIVE in KEYS mode: the tiles show semitone offsets](~/assets/shots/live-keys.png)
+
+## SLICES
+
+The pads play the selected instrument's **slices**: pad n = slice 16 × AREA + n. AREA is set on
+[SET SLICE](/sp16-tracker/instruments/slices/).
+
+![LIVE in SLICES mode: one slice per tile](~/assets/shots/live-slices.png)
+
+## MUTE
+
+With the MUTE pad mode on, the pads mute and unmute tracks.
+
+## Recording from LIVE
+
+The pads on LIVE play; they don't write. To record a performance into the pattern, use the TRACKER with EDIT,
+FOLLOW and PLAY. See [Live recording](/sp16-tracker/tracker/edit-and-follow/#live-recording).

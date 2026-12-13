@@ -1,0 +1,141 @@
+---
+title: Jamming live
+description: Step by step, play the pads as a drum kit or a keyboard on the LIVE page and launch patterns from the STEP keys.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+**LIVE** is the page for playing rather than writing. The 16 pads become a drum kit, a keyboard or a slice player,
+and the <kbd>STEP</kbd> keys launch patterns. This guide uses the instruments and patterns from the earlier guides,
+but any project works.
+
+## 1. Open LIVE
+
+<Steps>
+1. Press <kbd>HOME</kbd> on the **TRACKER**.
+
+   **LIVE** opens: 16 tiles laid out like the real pads, pad 1 at the bottom left. The header says `KIT`.
+2. Press <kbd>HOME</kbd> again to go back to the **TRACKER**. <kbd>HOME</kbd> always switches between the two.
+</Steps>
+
+![LIVE in KIT mode: one tile per pad, each naming its instrument, pad and track](~/assets/shots/live-kit.png)
+
+## 2. Play the kit
+
+In **KIT**, each pad plays its own instrument on its own track: pad 1 on track 01, pad 2 on track 02, and so on. So
+each pad has its own mixer channel, colour, mute and FX.
+
+<Steps>
+1. Hit pad 1. Its tile flashes and you hear slot 01 (your kick).
+2. Hit pad 2. You hear slot 02 (the break).
+
+   By default pad n plays slot n.
+3. To change a pad's sound, **hold the pad and press a <kbd>STEP</kbd> key**. Hold pad 4 and press
+   <kbd>STEP 1</kbd>.
+
+   Tile 4 now reads `01` and the kick's name. Pad 4 plays the kick on track 04.
+</Steps>
+
+The <kbd>STEP</kbd> key picks a slot of the current <kbd>BAR</kbd> page (<kbd>BAR 1</kbd> = 01–16). The kit is saved
+with the project, and each change is one undo step.
+
+## 3. Switch what the pads play
+
+The pad mode keys switch modes. The header names the mode.
+
+| Pad mode key | Mode | The pads play |
+|---|---|---|
+| <kbd>TRACK</kbd> (or none) | **KIT** | Pad n: its kit instrument on track n |
+| <kbd>SCALE</kbd> | **KEYS** | The selected instrument, chromatically, on the selected track. Tiles show the semitones from pad 1 |
+| <kbd>SLICE</kbd> | **SLICES** | The selected instrument's [slices](/sp16-tracker/instruments/slices/): pad n = slice 16 × AREA + n |
+| <kbd>MUTE</kbd> | **MUTE** | Each pad mutes or unmutes its track |
+
+<Steps>
+1. Press <kbd>STEP 3</kbd> to select your bass or synth from [Using phrases](/sp16-tracker/start/phrases/).
+2. Press <kbd>SCALE</kbd>. The header says `KEYS`.
+3. Play the pads like a keyboard: pad 1 is the lowest note, each pad a semitone higher.
+4. Press <kbd>TRACK</kbd> to go back to the kit.
+</Steps>
+
+![LIVE in KEYS mode: tiles show the semitone offset of each pad](~/assets/shots/live-keys.png)
+
+## 4. Launch patterns
+
+On **LIVE**, the <kbd>STEP</kbd> keys launch patterns instead of picking sounds.
+
+<Steps>
+1. Press <kbd>PLAY</kbd>. The song plays.
+2. Press <kbd>STEP 2</kbd>.
+
+   Pattern 01 is **queued**: its key blinks. It starts when the playing pattern reaches its end, then loops.
+   <kbd>STEP 1</kbd> = pattern 00, <kbd>STEP 2</kbd> = pattern 01, and so on.
+3. Wait for the switch. <kbd>STEP 2</kbd> turns white: pattern 01 is playing, looping.
+4. Press <kbd>STEP 1</kbd>. Pattern 00 takes over at the end of the pass.
+5. Press the playing pattern's <kbd>STEP</kbd> key again. The song goes back to the arrangement at the end of the
+   pass.
+</Steps>
+
+| Lamp | Means |
+|---|---|
+| White | The pattern playing |
+| Blinking | The pattern queued next |
+| Dim, in the pattern's colour | A pattern holding notes (amber if it has no colour) |
+| Off | An empty pattern |
+
+<kbd>BAR 1–4</kbd> pick the bank of 16 patterns: 00–15, 16–31, 32–47, 48–63. The footer says what plays and what is
+next, for example `PAT 00 → 02 next`.
+
+![LIVE with a pattern queued: the mode chip reads LIVE · PAT 00 → ARRANGEMENT](~/assets/shots/live-queue.png)
+
+:::note
+The switch always happens at the end of the playing pattern. There is no bar or beat setting yet.
+:::
+
+## 5. ARRANGEMENT and LIVE mode
+
+The song plays in one of two modes:
+
+- **ARRANGEMENT**: the order list in the [ARRANGER](/sp16-tracker/arranger/) plays, position after position. The app
+  always starts in this mode.
+- **LIVE**: one pattern loops until you queue another.
+
+The chip at the top right of the page shows the mode: `ARRANGEMENT → LIVE`, or `LIVE · PAT 03 → ARRANGEMENT` on
+amber.
+
+<Steps>
+1. Tap the chip, or push <kbd>SELECT</kbd>.
+
+   ARRANGEMENT → LIVE: the pattern playing now keeps looping. (Stopped: the pattern the **TRACKER** edits.)
+2. Tap the chip again.
+
+   LIVE → ARRANGEMENT: the arrangement plays on from where the looping pattern ends.
+</Steps>
+
+Queueing a pattern with a <kbd>STEP</kbd> key also switches to LIVE. <kbd>STOP</kbd> does not change the mode. The
+**ARRANGER**'s **MODE** button does the same switch; there, going LIVE loops the cursor's pattern.
+
+## 6. Record what you play
+
+The pads on **LIVE** play; they do not write. To record a performance into a pattern, use the **TRACKER**:
+
+<Steps>
+1. Press <kbd>HOME</kbd> to go to the **TRACKER**. Pick the track with knob 2 and the sound with a <kbd>STEP</kbd>
+   key.
+2. Turn on EDIT (<kbd>REC</kbd>) and check FOLLOW is on (<kbd>SHIFT</kbd> + <kbd>REC</kbd>; on by default).
+3. Press <kbd>PLAY</kbd> and play the pads.
+
+   Each hit is written on the row being played, keeping its timing inside the row. A hit a little early lands on
+   the next row, so it still falls on the beat.
+</Steps>
+
+## What you learned
+
+- <kbd>HOME</kbd> switches **TRACKER** ↔ **LIVE**.
+- **KIT**: pad n plays its own instrument on track n. Hold a pad + <kbd>STEP</kbd> to change it.
+- <kbd>SCALE</kbd> = **KEYS**, <kbd>SLICE</kbd> = **SLICES**, <kbd>MUTE</kbd> mutes tracks.
+- On **LIVE**, <kbd>STEP</kbd> keys queue patterns; the switch happens at the end of the pass.
+- The mode chip switches between ARRANGEMENT and LIVE.
+- Recording happens on the **TRACKER**, with EDIT + FOLLOW + PLAY.
+
+**Next:** learn the panel in detail in [The panel](/sp16-tracker/unit/panel/), or everything about the page in
+[LIVE](/sp16-tracker/live/).

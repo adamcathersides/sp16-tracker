@@ -1,0 +1,103 @@
+---
+title: Desktop app
+description: Run SP-16 Tracker in a window on a Linux PC — download or build it, where it keeps things, mouse and settings.
+---
+
+import { LinkCard, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+The same app runs natively on a Linux PC (x86-64), in a window. It has the same screens, engine, effects and
+projects as on the SP-16. Use it to write songs away from the unit, to try the firmware without a stick, or for
+development. The screenshots in this manual are exactly what the window shows.
+
+The computer keyboard stands in for the panel, and the mouse for the touch screen.
+
+<LinkCard title="Keys" href="/sp16-tracker/desktop/keys/" description="The full key map — the same on the desktop, a USB keyboard on the unit and the web display." />
+
+## Get it
+
+<Tabs>
+<TabItem label="Download">
+
+Every [release](https://github.com/adamcathersides/sp16-tracker/releases/latest) has the desktop app:
+`sp16-tracker-linux-x86_64` on its own, and a tarball with the licences.
+
+It is built on Ubuntu 24.04. It runs there and on Linux systems of the same age or newer, with ALSA, X11 (Xext,
+Xi) and EGL / GLES installed. On Ubuntu: `libasound2t64 libx11-6 libxext6 libxi6 libegl1 libgles2`. On older
+systems, build it yourself.
+
+```bash
+chmod +x sp16-tracker-linux-x86_64
+./sp16-tracker-linux-x86_64
+```
+
+</TabItem>
+<TabItem label="Build from source">
+
+You need CMake 3.25 or newer, Ninja, Python 3 and a C++20 compiler (GCC 13 or Clang). On Debian / Ubuntu also:
+`libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev`. For Wayland add `libwayland-dev
+libxkbcommon-dev wayland-protocols`.
+
+```bash
+git clone https://github.com/adamcathersides/sp16-tracker.git
+cd sp16-tracker
+cmake --preset linux-release && cmake --build --preset linux-release
+deliverables/linux-release/sp16-tracker
+```
+
+`linux-release` is the fast build for playing. The `linux-gcc` preset is a debug build with memory checkers,
+for development. It is slower; run it with `ASAN_OPTIONS=detect_leaks=0`.
+
+</TabItem>
+</Tabs>
+
+## Where things are kept
+
+| What | Where |
+|---|---|
+| Settings | `~/.config/freesp16/freesp16.conf` |
+| Projects, samples, preferences | `~/.local/share/freesp16/` |
+| CLAP plug-ins | `~/.local/share/freesp16/Plugins/`, then the standard CLAP paths |
+| Logs | `~/.cache/freesp16/logs/` |
+
+:::caution[Shared with freesp16]
+These are the same folders a stock freesp16 desktop build uses, but projects from the two are not compatible. Don't
+run both from the same account without a backup.
+:::
+
+## Mouse
+
+| Mouse | What it does |
+|---|---|
+| Click | A tap on the touch screen: tiles, buttons, list rows, the TRACKER's column headers. |
+| <kbd>Ctrl</kbd> + mouse wheel | Plays the touch strip. Releasing <kbd>Ctrl</kbd> lifts the finger. |
+
+## Settings
+
+Give settings in any of three ways:
+
+- `key=value` lines in `~/.config/freesp16/freesp16.conf`;
+- environment variables `FREESP16_<KEY>`, e.g. `FREESP16_WINDOW_SCALE=1.6`;
+- `--key=value` on the command line.
+
+`sp16-tracker --help` lists them all. The useful ones:
+
+| Setting | Values |
+|---|---|
+| `window_scale` | `1` (800 × 480) or `1.6` (1280 × 768). By default the largest that fits the screen. |
+| `display` | `x11`, `wayland` (the default when `WAYLAND_DISPLAY` is set) |
+| `render` | `soft` (default) or `gles2` |
+| `audio_device` | A device id from `--list_audio=1`, `jack`, or `file:<path.wav>` to record the output |
+| `audio_period` | The audio buffer in frames (default 256) |
+| `audio_inputs` | Input channels to open. 0 on a desktop by default: set it to sample from the sound card. |
+| `plugins` | `0` = no CLAP plug-ins |
+| `resume` | `0` = start with a new project instead of the last one |
+| `splash` | `0` = no logo at start-up. `splash_ms` sets how long it shows (default 1200). |
+
+Audio goes through ALSA's `default` device (PipeWire and PulseAudio work through it) or JACK. List MIDI ports with
+`--list_midi=1`.
+
+## Network features on the desktop
+
+The desktop app has the [web display](/sp16-tracker/network/web/) and [network audio](/sp16-tracker/network/audio/)
+rows too. They are handy for trying both without the unit: open `http://localhost:8080/`, or send the streams to
+`127.0.0.1`. The NETWORK and SSH rows are on the SP-16 only.

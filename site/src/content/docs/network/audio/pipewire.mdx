@@ -1,0 +1,154 @@
+---
+title: PipeWire config
+description: Receive the SP-16's network audio on a Linux computer with PipeWire — set-up, lower latency, checks, recording.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Most current Linux distributions use **PipeWire** for sound (check with `pipewire --version`). Set it up once as
+below, and the SP-16's streams appear as audio inputs — like microphones or an audio interface's inputs — whenever
+**NETWORK AUDIO** is on.
+
+:::tip
+Try the receiving side with the [desktop app](/sp16-tracker/desktop/) first: it sends the same streams. Turn on
+**UTILITY › AUDIO › NETWORK AUDIO**, or start it with `stream_to=127.0.0.1 stream_tracks=1`.
+:::
+
+## Set up the computer
+
+<Steps>
+1. **Find the computer's address**: `ip -4 addr` (e.g. `192.168.1.20`). Put it in the SP-16's **SEND TO**.
+   A **wired** connection on the computer is best, above all for MAIN + TRACKS: Wi-Fi adds dropouts and delay.
+2. **Tell PipeWire to accept the SP-16's streams.** Create the file
+   `~/.config/pipewire/pipewire.conf.d/sp16-rtp.conf` with:
+
+   ```
+   # SP-16 Tracker NETWORK AUDIO: an audio source for each stream the SP-16 announces.
+   context.modules = [
+     { name = libpipewire-module-rtp-sap
+       args = {
+         stream.rules = [
+           { matches = [ { rtp.session = "~SP-16.*" } ]
+             actions = { create-stream = {
+                 media.class = "Audio/Source"
+                 node.virtual = false
+                 sess.latency.msec = 30
+                 rtp.destination.ip = "0.0.0.0"
+             } } }
+         ]
+       }
+     }
+   ]
+   ```
+
+3. **Restart PipeWire**: `systemctl --user restart pipewire pipewire-pulse wireplumber` (or log out and in). It
+   stays set up from then on.
+4. **Open the firewall**, if the computer runs one. Let UDP **5004–5012** (the audio) and **9875** (the
+   announcements) in from your network. With ufw (`sudo ufw status` says whether it is on at all):
+
+   ```
+   sudo ufw allow from 192.168.1.0/24 to any port 5004:5012 proto udp
+   sudo ufw allow from 192.168.1.0/24 to any port 9875 proto udp
+   ```
+
+   Use your own network instead of `192.168.1.0/24`.
+5. **Turn NETWORK AUDIO on** on the SP-16. Within about 5 seconds (it announces every 5 s) the sources
+   **SP-16 MAIN**, **SP-16 TRACKS 1-4** … appear on the computer.
+</Steps>
+
+## What the lines do
+
+| Line | Why it is there |
+|---|---|
+| `media.class = "Audio/Source"` | Makes the streams inputs you can record. Without it PipeWire treats them as something to play and sends them to the speakers. |
+| `rtp.destination.ip = "0.0.0.0"` | Accepts the packets from any sender. **PipeWire 1.6 and later need it**: without it they only accept packets coming *from* the computer's own address, and the sources record silence. Older versions do not mind it (tried with 1.0.5 and 1.6.2). |
+| `sess.latency.msec = 30` | The buffer that evens out the network. 30 ms is safe. It must be larger than PipeWire's own buffer (often 1024 samples ≈ 21 ms). PipeWire's default is 100 ms. |
+
+## Lower latency
+
+The delay on the computer is mostly two buffers: PipeWire's own (its *quantum*, often 1024 samples ≈ 21 ms) and the
+SP-16 sources' `sess.latency.msec`.
+
+- **Each SP-16 source asks PipeWire for a buffer of half its `sess.latency.msec`.** PipeWire runs at the smallest
+  buffer any active source or program asks for. So lowering `sess.latency.msec` to **10–15** usually shrinks
+  PipeWire's buffer by itself while an SP-16 source is in use; it goes back afterwards.
+- When your recording software runs PipeWire with a small buffer (128 or 256), 10 ms works on a quiet wired network.
+- **A forced buffer wins.** Some set-ups fix PipeWire's buffer for the whole computer with `clock.force-quantum`
+  (Ubuntu Studio does, below; so does `pw-metadata -n settings 0 clock.force-quantum <n>`). Then
+  `sess.latency.msec` must stay larger than that buffer, or the source plays silence. Lower the forced buffer itself
+  (e.g. to 256, or your recording software's buffer size), then set `sess.latency.msec` to about 15.
+- Below about 6–8 ms nothing is gained: the SP-16 sends its audio in bursts of 5.8 ms.
+- Tried: a PCI audio card forced to 256 samples with `sess.latency.msec = 15` ran a minute with no dropouts.
+- **Real-time priority** matters at small buffers. If PipeWire's log says `could not set nice-level`, add yourself
+  to your distribution's audio group (e.g. `sudo usermod -aG audio $USER`) and log in again.
+
+## Ubuntu Studio
+
+Ubuntu Studio sets one buffer for the whole computer and keeps it. *Ubuntu Studio Audio Configuration* writes it to
+`~/.config/pipewire/jack.conf.d/ubuntustudio.conf` (`node.latency = 1024/48000`), and each login applies it as
+`clock.force-quantum`. To lower it:
+
+<Steps>
+1. In *Ubuntu Studio Audio Configuration*, set the buffer size (e.g. **256**). Or edit that line to
+   `node.latency = 256/48000` and run `ubuntustudio-audio-config startup` (it applies the file now).
+2. In `sp16-rtp.conf`, set `sess.latency.msec = 15` and restart PipeWire.
+3. Check: `pw-metadata -n settings 0 clock.force-quantum` shows the new value.
+</Steps>
+
+:::note
+Programs using JACK may change the buffer for everyone when you change theirs (Ubuntu Studio's
+`jack.global-buffer-size = true`). Keep `sess.latency.msec` above whatever they set.
+:::
+
+## Checking what PipeWire does
+
+| Question | Command | What to look for |
+|---|---|---|
+| Is the module loaded? | `pw-dump \| grep -c module-rtp-sap` | 1 or more. 0: the file is not read (its place, its name, the `.conf` ending) or has an error (`journalctl --user -u pipewire`). |
+| Are the SP-16 sources there? | `pw-cli ls Node \| grep SP-16` or `wpctl status` | `SP-16 MAIN`, `SP-16 TRACKS 1-4` … They appear up to 5 s after PipeWire starts. With NETWORK AUDIO off they go about 90 s later, or at once when it is turned off cleanly. |
+| Do packets arrive? | `cat /sys/class/net/<interface>/statistics/rx_bytes` twice, a second apart | Grows by ≈ 0.3 MB/s for MAIN, ≈ 4.8 MB/s for MAIN + TRACKS. |
+| What buffer runs? | `pw-top` | `QUANT` of the sound card; `ERR` counts dropouts. |
+| Is a buffer forced? | `pw-metadata -n settings` | `clock.force-quantum` other than 0. |
+| The source's settings | `pw-dump \| grep -A40 '"SP-16 MAIN"'` | `node.latency` (half of `sess.latency.msec`), `rtp.source.ip` (should be `0.0.0.0`), `audio.rate` 44100. |
+| The log | `journalctl --user -u pipewire -f` | `Delay to device … higher than the target buffer size`: raise `sess.latency.msec`. A `receiver read underrun` now and then while nothing comes in is normal; many while the SP-16 plays mean lost packets (Wi-Fi?) or too small a buffer. |
+
+## Recording and listening
+
+- **In recording software**: pick **SP-16 MAIN** or a **TRACKS** source as the input, like an audio interface's.
+  Programs that use JACK run on PipeWire's JACK layer: start them with `pw-jack <program>` if they do not see
+  PipeWire by themselves.
+- **Channel names**: in a TRACKS source the channels are `AUX0` … `AUX7`. `AUX0` / `AUX1` = the first track's L / R,
+  `AUX2` / `AUX3` = the second track's, and so on. MAIN's ports are `receive_FL` / `receive_FR`.
+- **With a patchbay** (qpwgraph, Helvum): each SP-16 source is a box. Drag its outputs to the speakers to listen, or
+  to a program's inputs.
+- **From a terminal**:
+
+| To | Command |
+|---|---|
+| Record MAIN | `pw-record --target "SP-16 MAIN" take.wav` |
+| Record tracks 1–4 | `pw-record --target "SP-16 TRACKS 1-4" --channels 8 tracks.w64` (some `pw-record` versions cannot write an 8-channel `.wav`; `.w64` works) |
+| Listen to MAIN | `pw-link "SP-16 MAIN:receive_FL" <speaker>:playback_FL`, and the same with `FR`. `pw-link -i` lists the speakers' ports; `pw-link -d …` disconnects. |
+
+## A fixed source without the announcements
+
+For a receiver set-up without SAP (e.g. with `stream_sap=0`), a fixed PipeWire source for MAIN (tried):
+
+```
+context.modules = [
+  { name = libpipewire-module-rtp-source
+    args = {
+      source.ip = "0.0.0.0"
+      source.port = 5004
+      sess.latency.msec = 30
+      audio.format = "S24BE"
+      audio.rate = 44100
+      audio.channels = 2
+      audio.position = [ FL FR ]
+      stream.props = { node.name = "sp16-main" node.description = "SP-16 MAIN" media.class = "Audio/Source" }
+    }
+  }
+]
+```
+
+For a TRACKS stream: its port, `audio.channels = 8` and
+`audio.position = [ AUX0 AUX1 AUX2 AUX3 AUX4 AUX5 AUX6 AUX7 ]`.

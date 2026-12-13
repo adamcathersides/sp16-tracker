@@ -1,0 +1,172 @@
+---
+title: Arranging your first song
+description: Step by step, from one pattern to a song of several patterns in the ARRANGER, with names, colours, a loop and jumps.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A song is a list of patterns played one after another. You build that list in the **ARRANGER**. This guide starts
+from the beat you made in [Your first pattern](/sp16-tracker/start/first-pattern/) and turns it into a short song.
+
+## Words you need
+
+| Word | Meaning |
+|---|---|
+| **Pattern** | A grid of rows and 16 tracks: what you write on the **TRACKER**. Numbered 00–255 |
+| **Position** | One step of the song. Each position plays one pattern |
+| **Order list** | All the positions, top to bottom: the song |
+
+A pattern can play at many positions. Change the pattern once, and every position that plays it changes.
+
+## 1. Open the ARRANGER
+
+<Steps>
+1. On the **TRACKER**, tap the **POS · PAT · ROW** readout in the bar at the top of the screen.
+
+   The **ARRANGER** opens. (On **LIVE**, **MIXER** and the other menu screens, the **ARRANGER** button does the
+   same.)
+2. Look at the list. It has one position, `00`, playing pattern `00`: the pattern you wrote.
+
+   A new project has no order list yet; the pattern you edit just loops. Your first change here makes it position 00
+   of the song.
+</Steps>
+
+![The ARRANGER: positions on the left, the cursor's details on the right, the rail of buttons at the left edge](~/assets/shots/arranger.png)
+
+## 2. Make a second pattern
+
+<Steps>
+1. Tap **CLONE** on the rail.
+
+   Position `01` appears, playing pattern `01`: a copy of pattern 00. The cursor moves onto it.
+2. Push <kbd>SELECT</kbd>.
+
+   The **TRACKER** opens on pattern 01.
+3. Change it. For example, press <kbd>REC</kbd> for EDIT, move to track 02, row 32, select the break
+   (<kbd>STEP 2</kbd>) and hit pad 1. The break now plays twice in this pattern.
+4. Tap the **POS · PAT · ROW** readout to go back to the **ARRANGER**.
+</Steps>
+
+:::tip
+**NEW** makes an empty pattern instead of a copy, with the same length. Use it when you want to start a section from
+scratch.
+:::
+
+## 3. Build the song
+
+You now have two positions: `00` plays pattern 00, `01` plays pattern 01. Add two more.
+
+<Steps>
+1. With the cursor on position `01`, tap **REPEAT**.
+
+   Position `02` appears, playing pattern `01` again. REPEAT does not copy: both positions play the same pattern.
+2. Tap **REPEAT** again. Position `03` appears, also pattern `01`.
+3. Turn knob 2 <kbd>PATTERN</kbd> to the left until position `03` plays pattern `00`.
+
+   The song is now: 00 · 01 · 01 · 00.
+</Steps>
+
+Other ways to shape the list:
+
+| Control | What it does |
+|---|---|
+| <kbd>SELECT</kbd> turn, or knob 1 <kbd>POSITION</kbd> | Move the cursor |
+| Knob 2 <kbd>PATTERN</kbd> | Which pattern the cursor's position plays |
+| Knob 5 <kbd>MOVE</kbd> | Move the position up or down the list |
+| **DELETE** | Remove the position. The pattern itself is kept, and the last position always stays |
+
+## 4. Play the song
+
+<Steps>
+1. Press <kbd>HOME</kbd> to go to the **TRACKER**.
+2. Press <kbd>PLAY</kbd>.
+
+   The song plays from position 00. With **FOLLOW** on (the default), the **TRACKER** shows whichever pattern is
+   playing, so you see it change from pattern 00 to 01.
+3. Watch the **POS · PAT · ROW** readout: it counts the position, the pattern and the row.
+4. Press <kbd>STOP</kbd>.
+</Steps>
+
+On the **ARRANGER**, **▶** marks the playing position with its row counter (`21 / 64`). **EDIT** marks every
+position that plays the pattern the **TRACKER** is editing.
+
+:::note
+FOLLOW is <kbd>SHIFT</kbd> + <kbd>REC</kbd> on the **TRACKER**. With it off, the **TRACKER** stays on the pattern you
+are editing while the song plays elsewhere.
+:::
+
+## 5. Set length and speed
+
+<Steps>
+1. Open the **ARRANGER** and put the cursor on a position.
+2. Turn knob 3 <kbd>ROWS</kbd> to change the pattern's length (1–256 rows). One detent is one beat;
+   <kbd>SHIFT</kbd> + turn moves one row.
+3. Turn knob 4 <kbd>LPB</kbd> to change the lines per beat: how many rows make one beat. At LPB 4, a row is a
+   sixteenth note.
+</Steps>
+
+ROWS belongs to the pattern, so it changes every position that plays it. LPB is the song's: it applies to all
+patterns. Making a pattern shorter deletes the notes past its new end; undo brings them back.
+
+:::tip
+The same settings are on the **TRACKER**: tap the knob strip's tab (`TRACKER  1/2`, bottom left) to get the
+**PATTERN** page — <kbd>PATTERN</kbd> · <kbd>ROWS</kbd> · <kbd>LPB</kbd> · <kbd>COLOUR</kbd>.
+:::
+
+## 6. Name and colour a pattern
+
+<Steps>
+1. Put the cursor on a position playing pattern 01.
+2. Tap **NAME** in the panel on the right. Type a name (up to 16 characters), for example `Verse`, and confirm.
+3. Tap **COLOUR** in the same panel. The **PATTERN COLOUR** picker opens.
+4. Touch or drag the big field to pick a colour (hue left to right, grey at the bottom). The bar beside it sets the
+   brightness.
+5. Tap **OK** (or push <kbd>SELECT</kbd>).
+</Steps>
+
+The name and colour show on every position playing pattern 01, in the **TRACKER**'s footer, and on **LIVE**'s
+<kbd>STEP</kbd> lamps. For a quick colour without the picker, turn knob 6 <kbd>COLOUR</kbd>: NONE or one of the 16
+track colours.
+
+![PATTERN COLOUR: the colour field, the brightness bar, and the RECENT row](~/assets/shots/pattern-colour.png)
+
+## 7. Loop a part of the song
+
+Loop the middle while you work on it.
+
+<Steps>
+1. Put the cursor on position `01` and tap **LOOP** on the rail.
+
+   Position 01 loops. A bracket marks it on the right edge of the list.
+2. Move the cursor to position `02`. Hold <kbd>SHIFT</kbd> and tap **LOOP**.
+
+   The loop now covers positions 01–02. The rail's LOOP reads `01–02`, and the top bar reads `LOOP 01–02`.
+3. Press <kbd>PLAY</kbd>. The song plays position 00, then loops 01–02.
+4. To end the loop, tap **LOOP** with the cursor on any position inside it.
+</Steps>
+
+The loop is saved with the project.
+
+## 8. Jump around
+
+<Steps>
+1. While the song plays, put the cursor on position `03`.
+2. Hold <kbd>SHIFT</kbd> and push <kbd>SELECT</kbd> (or hold <kbd>SHIFT</kbd> and tap the row).
+
+   The song jumps to position 03 at the next row, in time.
+3. Press <kbd>STOP</kbd>. Hold <kbd>SHIFT</kbd> and push <kbd>SELECT</kbd> on position `01`.
+
+   **START** marks position 01. Every <kbd>PLAY</kbd> now starts there, until you set another start point.
+4. To start from the top again, set the start point on position `00` the same way.
+</Steps>
+
+## What you learned
+
+- The **ARRANGER** is the song: positions, each playing one pattern.
+- **CLONE** copies a pattern, **NEW** makes an empty one, **REPEAT** plays the same one again.
+- Knob 2 <kbd>PATTERN</kbd> changes what a position plays; <kbd>ROWS</kbd> and <kbd>LPB</kbd> set length and speed.
+- **NAME** and **COLOUR** label a pattern everywhere.
+- **LOOP** (and <kbd>SHIFT</kbd> + **LOOP**) loops a range; <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push jumps.
+
+**Next:** [Using phrases](/sp16-tracker/start/phrases/) — let one note play a whole riff. More detail on the
+**ARRANGER**: [ARRANGER](/sp16-tracker/arranger/).

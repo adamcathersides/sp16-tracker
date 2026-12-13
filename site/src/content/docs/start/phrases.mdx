@@ -1,0 +1,137 @@
+---
+title: Using phrases
+description: Step by step, write a short riff inside an instrument and trigger it from the pattern with one note.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A **phrase** is a short line of notes stored inside an instrument. Once an instrument has one, a single note in the
+pattern plays the whole phrase, moved up or down by that note. Write an arpeggio once, then trigger it with C-4,
+F-4, G-4 to follow your chords.
+
+This guide assumes you have done [Your first pattern](/sp16-tracker/start/first-pattern/). You need one more sample:
+a short, pitched sound, such as a bass or synth note.
+
+## What a phrase is
+
+- One column of notes (with velocities), up to **64 lines** long. It loops by default.
+- It has its own speed (**LPB**) and a **BASE** note: the note that plays the phrase as written (`C-4` at first).
+- A note in the pattern plays the phrase moved by (that note − BASE). `F-4` plays it five semitones up.
+- An instrument can hold up to **16 phrases**. One of them is its **playing phrase**: the one its notes play.
+- Phrases need a sample instrument. Plug-in instruments have none.
+
+## 1. Load a sound for the phrase
+
+<Steps>
+1. On the **TRACKER**, press <kbd>STEP 3</kbd>, then <kbd>STEP 3</kbd> again.
+2. Load your bass or synth sample into slot 03, then press <kbd>BACK</kbd>.
+3. Hold <kbd>SHIFT</kbd> and turn knob 5 <kbd>OCT·STEP</kbd> until it reads `4·1`.
+
+   An EDIT STEP of 1 moves the cursor one line after each note. The phrase screen uses the same setting.
+</Steps>
+
+## 2. Create the phrase
+
+<Steps>
+1. Hold <kbd>SHIFT</kbd> and press <kbd>STEP 13</kbd>.
+
+   The **INSTRUMENT** page opens: a list of your instruments on the left, the chosen one's details on the right.
+   Slot 03 is highlighted. Under **PHRASES** it says `None yet`.
+2. Tap **PHRASE** on the rail (or push <kbd>SELECT</kbd>).
+
+   A new phrase is made and the **PHRASE** screen opens. The panel reads `PHRASE 01 / 01   PLAYS` and
+   `LINES 16   LPB 4   LOOP ON   BASE C-4`.
+</Steps>
+
+![INSTRUMENT: the instrument list, with LOAD, PHRASE, PLAYBACK and AMP ENV on the rail](~/assets/shots/instrument.png)
+
+## 3. Write the phrase
+
+<Steps>
+1. Press <kbd>REC</kbd>. The line list gets a red border: EDIT is on.
+2. Hit pad 1, then pad 5, then pad 8, then pad 13.
+
+   Lines 00–03 now read `C-4`, `E-4`, `G-4`, `C-5`: a C major arpeggio. You hear each note as you hit it.
+3. Turn knob 4 <kbd>LINES</kbd> down to `4`.
+
+   The phrase is now four lines long, so it loops the arpeggio with no gap.
+</Steps>
+
+![PHRASE: the lines on the left, the phrase's settings on the right, LINE · PHRASE · NOTE · LINES · LPB · BASE on the knobs](~/assets/shots/phrase.png)
+
+To fix a note, turn <kbd>SELECT</kbd> to its line and turn knob 3 <kbd>NOTE</kbd>. To clear a line, push
+<kbd>SELECT</kbd>. <kbd>SHIFT</kbd> + a pad writes OFF (stops the note).
+
+## 4. Play it from the pattern
+
+<Steps>
+1. Press <kbd>HOME</kbd>. You are back on the **TRACKER**, with slot 03 still selected.
+2. Turn knob 2 <kbd>TRK·INS</kbd> to track 03 and knob 1 <kbd>ROW</kbd> to row 00.
+3. Make sure EDIT is on (<kbd>REC</kbd>, red border). Set EDIT STEP back to 16 (<kbd>SHIFT</kbd> + knob 5, `4·16`).
+4. Hit pad 1.
+
+   Row 00 reads `C-4 03`, and you hear the arpeggio, not a single note. It plays as long as you hold the pad.
+5. Hit pad 6.
+
+   Row 16 reads `F-4 03`, and the arpeggio plays from F.
+6. Press <kbd>PLAY</kbd>. Each note on track 03 plays the phrase, moved to its pitch.
+</Steps>
+
+You hear the phrase on the **TRACKER** whenever you hit a pad, with EDIT on or off, playing or stopped.
+
+## 5. Choose per note with Zxx
+
+Sometimes you want a plain note, or a different phrase, on one row. The `Zxx` command does that.
+
+| In the FX field | The note plays |
+|---|---|
+| nothing | The instrument's playing phrase |
+| `Z00` (shown as `HIT`) | A plain hit, no phrase |
+| `Z01`–`Z16` | That phrase of the instrument (numbered as on **PHRASE**) |
+
+<Steps>
+1. Put the cursor on row 16 of track 03 (the `F-4` note).
+2. Push <kbd>SELECT</kbd> with <kbd>SHIFT</kbd> held, three times.
+
+   The cursor moves NOTE → VEL → VOL → FX. (A tap on a field picks it too.)
+3. Turn knob 3 <kbd>FX CMD</kbd> until it shows `Z`.
+4. Turn knob 4 <kbd>FX VALUE</kbd> to `00`. The field reads `HIT`.
+
+   Hit a pad now and you hear a plain note: the pads play what the cell will play.
+</Steps>
+
+A `Z` that names a phrase the instrument does not have plays a plain hit.
+
+```
+row  track 03
+00   C-4 03 7F .. ...    the instrument's playing phrase
+16   F-4 .. 7F .. Z00    a plain hit
+32   G-4 .. 7F .. Z02    phrase 02 (once it exists), moved up to G
+```
+
+## 6. Make more phrases
+
+An instrument can hold 16 phrases. Two ways to add one:
+
+- On **PHRASE**, turn knob 2 <kbd>PHRASE</kbd> past the last phrase. It shows **NEW**. Turn once more: a new phrase
+  is made.
+- On **INSTRUMENT**, hold <kbd>SHIFT</kbd> and tap **PHRASE** on the rail (it reads **NEW** while <kbd>SHIFT</kbd> is
+  held).
+
+:::caution
+Knob 2 <kbd>PHRASE</kbd> also sets which phrase is the **playing phrase**: the one plain notes on this instrument
+play. A new phrase becomes the playing phrase. Turn the knob below `01` to **OFF** and notes without a `Z` play the
+plain sample.
+:::
+
+## What you learned
+
+- A phrase is a short line of notes inside an instrument. **INSTRUMENT** (<kbd>SHIFT</kbd> + <kbd>STEP 13</kbd>) →
+  **PHRASE** creates one.
+- On **PHRASE**, pads write lines with EDIT on, exactly as on the **TRACKER**.
+- A note in the pattern plays the phrase moved by (note − BASE).
+- `Z00` plays a plain hit; `Z01`–`Z16` pick a phrase per note.
+- Knob 2 <kbd>PHRASE</kbd> picks the playing phrase, or makes a new one past the last.
+
+**Next:** [Jamming live](/sp16-tracker/start/jam-live/). All the phrase controls:
+[Phrases](/sp16-tracker/instruments/phrases/).
