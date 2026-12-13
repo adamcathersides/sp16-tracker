@@ -866,3 +866,6 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   shows the menu. app/BootMenuSession (detect: BOOTMENU_APP_ID + runner.pid; request), UTILITY › SYSTEM rows RESTART
   / BOOT MENU (needs:bootMenu, a confirm message), Bootstrap writes the request and quits as usual (it saves). For
   deliveries over SSH: /tmp/bootmenu/ctl.sh update [ID] < BIN (installs + restarts) or ctl.sh start — no power cycle.
+- 0.7.0 MERGED (2026-12-13, Developer "yes"): main fast-forwarded to c9ad9c68 after the branch CI passed and a local
+  linux-release build of the final code; release run 49146967642 queued at the handoff (check it). Branch spike/webrtc
+  deleted. The handoff notes are on docs/handoff-0.7.0 (unmerged: a merge releases).
