@@ -19,4 +19,4 @@ sessions/
 __pycache__/
 *.pyc
 compile_commands.json
-.idea/
+.idea/webrtc-work/

@@ -837,3 +837,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   section NETWORK AUDIO on UTILITY › AUDIO (after OUTPUT CHANNEL MAP; SettingsList kNetworkAudio). Same keys, so saved
   settings are kept. Snapshot row lists, the manual screenshot (now opened from UTILITY › AUDIO), network-audio.md,
   CHANGELOG [0.6.1]. Full ctest + linux-release before the merge.
+- 0.6.1 RELEASED (2026-12-13). Then (Developer: "Are you absolutely sure it is fixed at 44.1"): a silent timing test on
+  the unit (app stopped, a script on the stick): both codecs accept 44.1 / 48 / 88.2 / 96 kHz in ALSA, but 10 s of
+  frames take 10.03 / 10.93 / 20.03 / 21.80 s — the hardware always runs at 44.1 kHz (one 22.5792 MHz oscillator;
+  the drivers set no clock). 48 kHz only by resampling (services/library/Resampler: 40 taps, NEON).
+- WEBRTC SPIKE (branch spike/webrtc; Developer: "webrtc sound pretty ideal … lets try it out on a branch"):
+  docs/tracker/WEBRTC.md (results, findings, the integration plan) + tools/webrtc-spike/ (server, page, build script).
+  libdatachannel v0.24.9 (data channels) + mbedTLS 3.6.8 build for the unit (2.0 MB stripped, glibc ≤ 2.13, softfp);
+  unit → laptop over Wi-Fi: 0 lost of 16156, jitter p99 ≈ 3 ms, 15 ms buffer without underruns, ≈ 11 % of a core.
+  Found: no IPv6 on the unit; mbedTLS's /dev/random blocks there (urandom now); keep DataChannel shared_ptrs.
