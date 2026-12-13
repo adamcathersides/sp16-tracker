@@ -5,6 +5,26 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.8.0]
+
+A big tidy-up: code left over from freesp16's step sequencer and from features the tracker does not use is gone,
+and a few bugs it hid are fixed.
+
+### Fixed
+- **TOUCH PANEL CALIBRATION** works: its touches were refused (a bug inherited from freesp16).
+- A project last saved on another scene by an old version no longer moves the mixer and FX to that scene when it
+  opens: the tracker always uses the first scene's tracks.
+- **REC** on LIVE, the MIXER and the other pages that don't record does nothing now. It armed the old step
+  recorder, which wrote what the pads played into hidden step patterns (and the undo list).
+
+### Removed
+- UTILITY › PLAYBACK › SEQUENCE: **PATTERN QUANTIZE**, **PAD STARTS SEQUENCE**, **PATTERN SWITCH**, **SCENE BPM**
+  and **SONG END** (the step sequencer's; they did nothing in the tracker, or worked against it). A pad hit never
+  starts the transport.
+- **RETRIGGER** (the step sequencer's ratchets) is off, and MIDI CC 55 / 56 no longer change it: a track whose old
+  RETRIGGER CNT was above 1 ratcheted every song note.
+- The AppImage packaging (it was never built; the desktop release is the tarball).
+
 ## [0.7.1]
 
 ### Changed

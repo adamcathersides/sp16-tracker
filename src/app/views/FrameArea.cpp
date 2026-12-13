@@ -209,7 +209,8 @@ struct FrameState
         }
         run(sc::setCurrent(project(), feed.scene, feed.pattern));
     }
-    // A project was opened: the engine starts from its saved selection.
+    // A project was opened: the engine starts on scene 0 / pattern 0. The tracker's mixer and FX are scene 0's
+    // tracks (0.8.0: a project saved on another scene by the old step sequencer moved the mixer to that scene).
     void opened_(const edit::ChangeSet& changes)
     {
         if (changes.touches(edit::Structure::Project))
@@ -219,11 +220,10 @@ struct FrameState
     {
         if (ctx.engine == nullptr || playing())
             return;
-        const auto& s = project().settings;
         SwitchMsg m;
         m.op = SwitchOp::Request;
-        m.scene = static_cast<std::uint8_t>(s.currentScene & (core::kScenes - 1));
-        m.pattern = static_cast<std::uint8_t>(s.currentPattern & (core::kPatterns - 1));
+        m.scene = 0;
+        m.pattern = 0;
         if (ctx.engine->bridge().post(m))
         {
             requestedScene = m.scene;

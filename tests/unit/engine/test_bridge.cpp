@@ -82,7 +82,7 @@ TEST_CASE("bridge.param: dispatch to the stages", "[engine][bridge]")
     CHECK(e->lfos().params(1, 6).depth == 99);
     CHECK(applyParam(*e, ParamId::SeqRetriggerCount, trackScope(1, 6), 4.0f));
     CHECK(applyParam(*e, ParamId::SeqRetriggerSpeed, trackScope(1, 6), 3.0f));
-    CHECK(e->perf().trackRetrig(1, 6).count == 4);
+    CHECK(e->perf().trackRetrig(1, 6).count == 1); // RETRIGGER is off in the tracker (0.8.0)
     CHECK(e->perf().trackRetrig(1, 6).speedIndex == 3);
     CHECK(applyParam(*e, ParamId::SceneBpm, core::Scope::ofScene(core::SceneIndex {7}), 140.0f));
     CHECK(e->switcher().sceneBpm(7) == 140.0f);

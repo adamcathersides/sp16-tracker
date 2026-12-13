@@ -133,12 +133,12 @@ APP_PARAM(EnvBypass, APP_ON(Track, AmpEnvelope, bypass, ampEnv.bypass),
 // ---- SEQUENCE
 APP_PARAM(SeqRetriggerCount, APP_ON(Track, SequencerSettings, retriggerCount, seq.retriggerCount),
     .key = "seq.retriggerCount", .label = "RETRIGGER CNT", .shortLabel = "RTRGCNT", .group = "SEQUENCE",
-    .type = ParamType::Integer, .minValue = 1, .maxValue = 16, .defaultValue = 1, .flags = kLockable, .midiCc = 55,
+    .type = ParamType::Integer, .minValue = 1, .maxValue = 16, .defaultValue = 1, .flags = kLockable,
     .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerCount)
 APP_PARAM(SeqRetriggerSpeed, APP_ON(Track, SequencerSettings, retriggerSpeed, seq.retriggerSpeed),
     .key = "seq.retriggerSpeed", .label = "RETRIGGER SPD", .shortLabel = "RTRGSPD", .group = "SEQUENCE",
     .type = ParamType::Enum, .minValue = 0, .maxValue = 5, .defaultValue = 2, .enumLabels = kRetrigSpeedLabels, .flags = kLockable,
-    .midiCc = 56, .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerSpeed)
+    .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerSpeed)
 APP_PARAM(SeqOffset, APP_ON(Track, SequencerSettings, offset, seq.offset),
     .key = "seq.offset", .label = "OFF SET", .shortLabel = "OFFSET", .group = "SEQUENCE", .type = ParamType::Integer,
     .minValue = -24, .maxValue = 24, .flags = kLockable | kBipolar, .midiCc = 54, .scope = ParamScope::Track,

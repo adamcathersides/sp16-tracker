@@ -187,3 +187,11 @@ TEST_CASE("SystemArea: KEYBOARD MAP from the platform's key bindings; CONTROLLER
     CHECK(map().changed == 0);
     CHECK_FALSE(f.router.command({"keyboard.reset", 5}));
 }
+
+TEST_CASE("SystemArea: TOUCH PANEL CALIBRATION's commands reach it (0.8.0: they were never registered)")
+{
+    Fixture f;
+    CHECK(f.router.command({"touch.calibrationPoint", 0, 100, 120}));
+    CHECK_FALSE(f.router.command({"touch.calibrationPoint", 3, 100, 120})); // only three points
+    CHECK_FALSE(f.router.command({"touch.calibrate"}));                      // no platform / touch panel here
+}

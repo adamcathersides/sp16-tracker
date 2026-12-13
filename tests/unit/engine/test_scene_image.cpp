@@ -115,7 +115,7 @@ TEST_CASE("scene.image: install fills the per-scene tables", "[engine][scene]")
         CHECK(e->router().settings(2, t).chokeGroup == tr.chokeGroup);
         CHECK(e->router().settings(2, t).transpose == tr.transpose);
         CHECK(e->lfos().params(2, t) == tr.lfo);
-        CHECK(e->perf().trackRetrig(2, t).count == tr.retrig.count);
+        CHECK(e->perf().trackRetrig(2, t).count == 1); // RETRIGGER is off in the tracker (0.8.0)
         CHECK(e->playback(2, t).pitchCents == tr.playback.pitchCents);
         CHECK(e->envelope(2, t) == tr.env);
     }

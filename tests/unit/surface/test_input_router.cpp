@@ -281,11 +281,12 @@ TEST_CASE("transport keys drive the performer; a screen that takes REC gets it")
     CHECK(r.perf.transport() == domain::TransportState::Playing);
     r.tap(sp16::Control::Stop);
     CHECK(r.perf.transport() == domain::TransportState::Stopped);
-    r.tap(sp16::Control::Rec);
-    CHECK(r.perf.recArmed());
+    r.tap(sp16::Control::Rec); // not captured: REC does nothing (0.8.0; it armed the old step recorder)
+    CHECK_FALSE(r.perf.recArmed());
+    CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Rec));
     r.shell.capture = surface::kCaptureRec;
     r.tap(sp16::Control::Rec);
-    CHECK(r.perf.recArmed());
+    CHECK_FALSE(r.perf.recArmed());
     CHECK(r.shell.forwardedControl(sp16::Control::Rec));
     CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Play));
 }

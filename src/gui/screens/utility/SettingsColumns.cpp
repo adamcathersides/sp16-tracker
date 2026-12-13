@@ -96,14 +96,11 @@ constexpr std::string_view kMonitor[] = {"Master + Headphones", "Master", "Headp
 constexpr std::string_view kPreCount[] = {"OFF", "1 BAR", "2 BARS"};                            // SEQ-044
 constexpr std::string_view kBrightness[] = {"NORMAL", "DIMMED 1", "DIMMED 2", "DIMMED 3"};      // UI-159
 constexpr std::string_view kMutedBrightness[] = {"OFF", "FAINT", "LOW", "MEDIUM", "HIGH"};      // own: mutedPadLevel
-constexpr std::string_view kBpmPolicy[] = {"APPLY", "ASK", "IGNORE"};                           // SCN-005
 constexpr std::string_view kAutosave[] = {"OFF", "1 min", "5 min"};                             // PRJ-030
 constexpr std::string_view kTheme[] = {"DARK", "LIGHT"};
 constexpr std::string_view kRowDirection[] = {"CW = DOWN", "CW = UP"}; // fork 0.2.1: tracker.rowDirection                                        // UID-051
 constexpr std::string_view kScope[] = {"OFF", "SMALL", "LARGE"}; // fork: tracker.scope (TRACKER's track scopes)
 constexpr std::string_view kScopeLine[] = {"FINE", "THIN", "MEDIUM", "THICK"}; // fork: tracker.scopeLine
-constexpr std::string_view kSwitchMode[] = {"RESTART", "CONTINUE"};                             // SCN-025
-constexpr std::string_view kSongEnd[] = {"STOP", "LOOP"};                                       // ARR-005
 constexpr std::string_view kApplyTo[] = {"HELD PADS", "SELECTED TRACK", "ALL TRACKS"};          // RIB-002
 constexpr std::string_view kStretch[] = {"WSOLA", "PVOC", "NONE"};
 constexpr std::string_view kBuffer[] = {"64", "128", "256", "512"};
@@ -129,11 +126,8 @@ APP_LABELS(lMonitor, kMonitor)
 APP_LABELS(lPreCount, kPreCount)
 APP_LABELS(lBrightness, kBrightness)
 APP_LABELS(lMutedBrightness, kMutedBrightness)
-APP_LABELS(lBpmPolicy, kBpmPolicy)
 APP_LABELS(lAutosave, kAutosave)
 APP_LABELS(lTheme, kTheme)
-APP_LABELS(lSwitchMode, kSwitchMode)
-APP_LABELS(lSongEnd, kSongEnd)
 APP_LABELS(lApplyTo, kApplyTo)
 APP_LABELS(lStretch, kStretch)
 APP_LABELS(lBuffer, kBuffer)
@@ -237,7 +231,6 @@ constexpr Setting kSettings[] = {
     choice("system.screenSaver", "SCREEN SAVER", lOffOn, 1, Kind::Bool),
     choice("system.autoStandby", "AUTO STANDBY", lOffOn, 1, Kind::Bool),
     // ---- behaviour and display (v1 scene.cpp, project.cpp, settings.cpp, arrangement.cpp, ribbon.cpp, fx.cpp)
-    choice("scene.bpmPolicy", "SCENE BPM", lBpmPolicy, 1),
     choice("project.resume", "RESUME", lOffOn, 1, Kind::Bool),
     choice("settings.autosave", "AUTOSAVE", lAutosave, 1),
     choice("ui.theme", "THEME", lTheme, 0),
@@ -259,8 +252,6 @@ constexpr Setting kSettings[] = {
     integer("tracker.slotPage", "TRACKER SLOT PAGE", 0, 3, 0),
     integer("tracker.livePattern", "TRACKER LIVE PATTERN", -1, 255, -1), // fork, P3c: JAM's queue (−1 = the song)
     integer("tracker.pattern", "TRACKER PATTERN", 0, 255, 0), // the song pattern the PATTERN screen edits
-    choice("scene.switchMode", "SWITCH MODE", lSwitchMode, 0),
-    choice("arrangement.loop", "ARRANGEMENT END", lSongEnd, 0),
     choice("ribbon.applyTo", "STRIP ACTS ON", lApplyTo, 0),
     choice("fx.restartLfoOnPlay", "RESTART FX LFOS ON PLAY", lOffOn, 1, Kind::Bool),
     // fork: the LINK port and the SSH server for debug access (app/NetworkHost; the unit only)

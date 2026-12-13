@@ -231,9 +231,9 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
         return;
     case sp16::Control::Rec:
         if ((cap & kCaptureRec) != 0)
-            shell_.forward(e, nowMs); // the sampler's REC
-        else if (press)
-            perf_.toggleRecArm();
+            shell_.forward(e, nowMs); // TRACKER / PHRASE EDIT, the sampler's REC
+        // Elsewhere REC does nothing (0.8.0): it armed the old step recorder, which wrote pad hits into hidden
+        // step patterns. Live recording into the song from LIVE is not there yet.
         return;
     case sp16::Control::ExtUndo:
     case sp16::Control::ExtRedo:

@@ -15,7 +15,7 @@
 // MIDI PORTS: one group per port; LIBRARY LOCATIONS: one row per location) from the UtilityView. A value row binds a
 // key of the host's ParamSource (the UTILITY settings of SettingsColumns.h, or a catalogue parameter); the composite
 // SYNC SOURCE (midi.syncSource + midi.syncPort), the value lists of a parameter (MIDI OUT MODE (DIN) / (USB) of
-// midi.portMode, PATTERN QUANTIZE's STEP / BAR / PATTERN of project.patternQuantize), PITCH RANGE (ribbon.pitchTop /
+// midi.portMode), PITCH RANGE (ribbon.pitchTop /
 // ribbon.pitchBottom) and AUDIO INTERFACE (the view's options) are resolved here. A row whose key the ParamSource does
 // not know is disabled and shows "—".
 //
@@ -129,12 +129,8 @@ constexpr auto kInfo = RowSpec::Kind::Info;
 
 // The category pages (Categories.h), regrouped from v1's PROJECT SETTING / MACHINE SETTING / SYSTEM / INFORMATION
 // sections. Every v1 row is on exactly one page; a row's label drops the words its section header already says.
+// 0.8.0: PATTERN QUANTIZE, PAD STARTS SEQUENCE, PATTERN SWITCH, SCENE BPM and SONG END (the step sequencer's) are gone.
 constexpr RowSpec kSequence[] = {
-    {kValue, "PATTERN QUANTIZE", "settings.patternQuantize"},
-    {kValue, "PAD STARTS SEQUENCE", "project.padStartsSequence"},
-    {kValue, "PATTERN SWITCH", "scene.switchMode"},
-    {kValue, "SCENE BPM", "scene.bpmPolicy"},
-    {kValue, "SONG END", "arrangement.loop"},
     {kValue, "RESTART FX LFOS ON PLAY", "fx.restartLfoOnPlay"},
 };
 constexpr RowSpec kMetronome[] = {
@@ -334,9 +330,6 @@ struct ValueChoice
 constexpr ValueChoice kDinOutModes[] = {
     {0, "OUT"}, {1, "OUT+MIDI IN"}, {2, "OUT+USB IN"}, {3, "THRU (MIDI IN)"}, {4, "THRU (USB IN)"}};
 constexpr ValueChoice kUsbOutModes[] = {{0, "OUT"}, {1, "OUT+MIDI IN"}};
-// PATTERN QUANTIZE (UI-327): STEP / BAR / PATTERN of project.patternQuantize (OFF, STEP, BEAT, BAR, PATTERN); OFF and
-// BEAT show as STEP (as v1's SceneSync mapped them).
-constexpr ValueChoice kPatternQuantize[] = {{1, "STEP"}, {3, "BAR"}, {4, "PATTERN"}};
 // PITCH RANGE (RIB-002): N Bipolar Semitones, N = 1…12, 24.
 constexpr int kPitchOptions[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24};
 constexpr std::string_view kPitchRangePopup = "utility.touchStrip.pitchRange";
@@ -353,8 +346,7 @@ int legalPortMode(int port, int mode) noexcept // v1 core::midi::legalPortMode
 // turning.
 bool projectStored(std::string_view key) noexcept
 {
-    return startsWith(key, "midi.in.") || startsWith(key, "midi.out.") || startsWith(key, "project.patternQuantize") ||
-           startsWith(key, "project.padStartsSequence") || startsWith(key, "ribbon.pitch");
+    return startsWith(key, "midi.in.") || startsWith(key, "midi.out.") || startsWith(key, "ribbon.pitch");
 }
 
 // ---- rows -----------------------------------------------------------------------------------------------------------
@@ -409,17 +401,6 @@ Binding resolve(std::string_view binds, ParamSource& values)
         b.store = Binding::Store::Choice;
         b.scope = static_cast<std::uint16_t>(usb ? kUsbPort : 0); // DIN = port 1, USB = port 2
         b.choices = usb ? std::span<const ValueChoice>(kUsbOutModes) : std::span<const ValueChoice>(kDinOutModes);
-        return b;
-    }
-    if (binds == "settings.patternQuantize")
-    {
-        b.key = "project.patternQuantize";
-        b.spec = values.spec(b.key);
-        if (b.spec != nullptr)
-        {
-            b.store = Binding::Store::Choice;
-            b.choices = kPatternQuantize;
-        }
         return b;
     }
     if (binds == "settings.audioInterface")

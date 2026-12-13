@@ -579,10 +579,12 @@ TEST_CASE("A.3 CC 46-51 / 63-68: FX1 knob 1-6 / FX2 knob 1-6")
     CHECK(off.events(engine::EngineEvent::Kind::MidiParam).empty());
 }
 
-TEST_CASE("A.3 CC 54 / 55 / 56: Offset / Retrigger count / Retrigger speed")
+TEST_CASE("A.3 CC 54: Offset; CC 55 / 56 (Retrigger count / speed) are off in the tracker (0.8.0)")
 {
     using P = params::ParamId;
-    checkCcRow({{54, P::SeqOffset}, {55, P::SeqRetriggerCount}, {56, P::SeqRetriggerSpeed}});
+    checkCcRow({{54, P::SeqOffset}});
+    CHECK(params::forMidiCc(55) == nullptr);
+    CHECK(params::forMidiCc(56) == nullptr);
 }
 
 TEST_CASE("A.3 CC 60 / 61 / 62: LFO speed / depth / phase offset")

@@ -146,9 +146,10 @@ bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
         {
             if (! t.ok)
                 return false;
+            // RETRIGGER is off in the tracker (0.8.0, see Engine::installScene): the count stays 1.
             const auto r = e.perf().trackRetrig(t.scene, t.track);
             const bool count = id == ParamId::SeqRetriggerCount;
-            e.perf().setRetrig(t.scene, t.track, count ? roundi(v) : r.count, count ? r.speedIndex : roundi(v));
+            e.perf().setRetrig(t.scene, t.track, 1, count ? r.speedIndex : roundi(v));
             return true;
         }
         case ParamId::MidiLength:
@@ -214,8 +215,12 @@ bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
         case ParamId::ProjectPadQuantize: // the record QUANTIZE of live hits (SEQ-042)
             e.sequencer().setRecordQuantize(static_cast<model::QuantizeUnit>(clampTo<int>(v, 0, 4)));
             return true;
-        case ParamId::ProjectPadStartsSequence: e.sequencer().setPadStartsSequence(on(v)); return true;
-        case ParamId::ProjectPlayArrangement: e.arranger().setSongMode(on(v)); return true;
+        case ParamId::ProjectPadStartsSequence: // off in the tracker (0.8.0): a pad hit never starts the transport
+            e.sequencer().setPadStartsSequence(false);
+            return true;
+        case ParamId::ProjectPlayArrangement: // off in the tracker (0.8.0): the old arranger would switch scenes
+            e.arranger().setSongMode(false);
+            return true;
         case ParamId::RibbonPitchBottom: e.setRibbonPitch(false, roundi(v)); return true;
         case ParamId::RibbonPitchTop: e.setRibbonPitch(true, roundi(v)); return true;
 

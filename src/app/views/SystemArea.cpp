@@ -432,6 +432,7 @@ void registerSystemArea(UiRouter& router, AppContext& context)
                            "midi.resetChannels"})
         router.addCommand(id, cmd);
     router.addCommand("ribbon.", cmd);
+    router.addCommand("touch.", cmd); // TOUCH PANEL CALIBRATION (was never registered: its commands were refused)
     registerControllerPages(router, context);
 }
 } // namespace app

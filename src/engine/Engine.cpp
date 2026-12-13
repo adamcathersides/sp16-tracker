@@ -134,7 +134,9 @@ void Engine::installScene(const scene::SceneImage& im) noexcept
         router_.setTrackParam(s, t, F::Transpose, tr.transpose);
         mixer_.setStrip(s, t, tr.strip, 0);
         lfos_.setParams(s, t, tr.lfo);
-        perf_.setRetrig(s, t, tr.retrig.count, tr.retrig.speedIndex);
+        // RETRIGGER is off in the tracker (0.8.0): it ratcheted every song note of a track whose old step-sequencer
+        // RETRIGGER CNT was above 1. A pattern command may bring it back.
+        perf_.setRetrig(s, t, 1, tr.retrig.speedIndex);
         sequencer_.setGateSteps(s, t, tr.gateSteps);
         sequencer_.setTrackOffset(s, t, tr.offset24);
         const core::Scope ts = core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t});

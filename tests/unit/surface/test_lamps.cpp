@@ -251,7 +251,7 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     CHECK(f[sp16::Control::Pad2].mode == LampMode::Off);
     CHECK(f[sp16::Control::PadModeMute].mode == LampMode::Off);
     r.tap(sp16::Control::PadModeMute);
-    r.tap(sp16::Control::Rec);
+    r.perf.toggleRecArm(); // the REC key no longer arms it (0.8.0); the lamp still shows the armed state
     r.tap(sp16::Control::Play);
     f = r.frame();
     CHECK(f[sp16::Control::PadModeMute].mode == LampMode::On);

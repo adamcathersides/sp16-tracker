@@ -59,7 +59,7 @@ struct Rig
 };
 } // namespace
 
-TEST_CASE("surface in the app: pads select and mute, REC and the MUTE key reach the status row")
+TEST_CASE("surface in the app: pads select and mute, the MUTE key reaches the status row, REC on LIVE does nothing")
 {
     Rig r;
     r.tap(sp16::Control::Pad4);
@@ -70,9 +70,9 @@ TEST_CASE("surface in the app: pads select and mute, REC and the MUTE key reach 
     CHECK(r.frame()); // input since the last frame: GuiHost draws
     CHECK_FALSE(r.frame());
     CHECK(r.gui.shell().state().padMuteView == gui::UiState::PadMuteView::Mute);
-    r.tap(sp16::Control::Rec);
+    r.tap(sp16::Control::Rec); // on LIVE (the rig's page) REC does nothing (0.8.0: it armed the old step recorder)
     r.frame();
-    CHECK(r.gui.shell().state().recArmed);
+    CHECK_FALSE(r.gui.shell().state().recArmed);
 }
 
 TEST_CASE("surface in the app: UTILITY's MUTE LED BRIGHTNESS lights a muted pad at its level")
