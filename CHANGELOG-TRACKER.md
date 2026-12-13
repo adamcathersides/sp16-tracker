@@ -5,6 +5,20 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.7.0]
+
+### Added
+- **Listening in the browser** (web display): **LISTEN** on the web display's page plays **MAIN** in the browser,
+  with the screen held back to match the sound (playhead, waveforms and meters in time with what you hear). About
+  50 ms behind the unit's outputs on a good connection; an adaptive buffer covers network hiccups. The sound comes
+  over WebRTC on the plain http page (nothing to install). UTILITY › SYSTEM › NETWORK › **WEB AUDIO** ON / OFF; the
+  WEB row shows how many browsers listen. The network audio (RTP for PipeWire) is unchanged.
+
+### Changed
+- The web display's page has a bar of its own above the screen: the logo left, volume / LISTEN / PANEL in the
+  middle, the status right. They used to float over the screen and clash with its top row and with each other.
+- The firmware includes Mbed TLS and libdatachannel (WebRTC) now: the SP-16 binary is ≈ 1.4 MB larger.
+
 ## [0.6.1]
 
 ### Changed

@@ -93,7 +93,8 @@ screen.
 |---|---|
 | **WEB DISPLAY** | **OFF** (default) / **ON** |
 | **FRAME RATE** | 5–30 fps, the most frames a second each browser gets |
-| **WEB** | `http://<address>:8080/`, `OFF`, or `FAILED: …` (e.g. the port is taken) |
+| **WEB AUDIO** | **ON** (default) / **OFF**: whether browsers may listen to MAIN (below) |
+| **WEB** | `http://<address>:8080/`, `OFF`, or `FAILED: …` (e.g. the port is taken); `(1 watching, 1 listening)` |
 
 The app's settings file on the stick, `sp16-tracker.conf` (next to `sp16-tracker`), can also turn it on and choose
 the port: a line `web_port=8080` (`web_fps=20` overrides FRAME RATE).
@@ -126,6 +127,36 @@ The browser and the unit's own panel work at the same time; several browsers can
   [Limitations](limitations.md)).
 
 The desktop app has the same rows (UTILITY › SYSTEM), then `http://localhost:8080/`: handy for trying it.
+
+### Listening in the browser
+
+The page can also **play MAIN**, so you hear the SP-16 on the computer, tablet or phone that shows its screen, with
+the picture in time with the sound.
+
+1. Click **LISTEN** (top right, beside PANEL). It turns green and reads **STOP**; click it again to stop.
+   Browsers only play sound after a click on the page, so it never starts by itself.
+2. The slider beside it is the volume (the page remembers it).
+3. The status at the top right shows how it is going, e.g. `audio 22+30 ms · 3 drops · picture +55 ms`: the page's
+   buffer + the browser's output delay, dropouts so far, and how long the picture waits for its sound (hover over it
+   for the long form).
+
+What you hear is **MAIN** as the MAIN outputs play it, before the MAIN OUT knob (as [Network audio](network-audio.md)'s
+MAIN), at full quality on the way (16-bit, 44.1 kHz, uncompressed).
+
+- **Delay**: the sound arrives about 50 ms after the SP-16's own outputs on a good connection — the page's buffer
+  (it starts at 15 ms, grows after a dropout and shrinks again while the network is calm; the first number) plus
+  the browser's own output delay (the second: 10–40 ms on wired speakers, 150 ms and more on Bluetooth headphones). Fine for
+  listening and checking a mix; too late to play the pads by ear.
+- **In time with the picture**: while listening, the page holds each screen picture back until its sound comes out
+  of your speakers (*picture +55 ms*), so the playhead, the waveforms and the meters match what you hear. Touches
+  and keys therefore show their result that much later; STOP brings the picture back to immediate.
+- **Dropouts**: a short gap of silence where audio arrived too late (*drops*); the buffer then grows a little. Wi-Fi
+  causes most of them; a cable on the computer helps.
+- **How**: the sound comes over WebRTC (a connection set up through the web display, the audio on its own channel
+  that never waits for a late packet). It works on the plain `http://` page; nothing to install. It is encrypted
+  (WebRTC always is), the page and the screen are not.
+- Up to 4 browsers can listen at once. **WEB AUDIO OFF** in UTILITY stops them and refuses LISTEN.
+- The unit only works on it while a browser listens (about a sixth of one of its four processor cores).
 
 ## Network audio
 

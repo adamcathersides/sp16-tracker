@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-13, WebRTC spike on branch spike/webrtc; 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-13, 0.7.0 WEB AUDIO on branch spike/webrtc (not merged); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -76,11 +76,12 @@ Last updated: 2026-12-13, WebRTC spike on branch spike/webrtc; 0.6.1 released (N
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-IN PROGRESS: WebRTC browser audio (branch spike/webrtc, NOT merged — only notes + tools/webrtc-spike so far). Spike
-works on the unit (docs/tracker/WEBRTC.md: results, gotchas, plan). Next: vendor mbedTLS + libdatachannel under
-third_party/ (APP_WEBRTC option), signalling over the web display's WebSocket, MAIN over an unreliable data channel
-(256 frames / message), the page's LISTEN + AudioWorklet player, frame-stamp sync. Ask Developer before vendoring
-(≈ 2 MB binary growth on the unit).
+IN PROGRESS 0.7.0 WEB AUDIO (branch spike/webrtc, pushed, NOT merged = not released): MAIN to the web display's
+browsers over WebRTC (docs/tracker/WEBRTC.md, STATUS last entry). Tried on the unit by Developer: clean, in sync.
+Before merging: full ctest + linux-release + branch CI, and Developer's go-ahead (merge = release 0.7.0). Open:
+MPL-2.0 (libdatachannel, libjuice) vs THIRD_PARTY.md's permissive-only rule (it serves freesp16's commercial
+licence, which never covered the fork) — Developer to confirm; CPU ≈ +17 % of a core while listening (tune: sender
+wake 5 ms, bigger messages).
 RELEASED 0.6.1 (2026-12-13): the NETWORK AUDIO rows moved to UTILITY › AUDIO (own section after OUTPUT CHANNEL MAP).
 RELEASED 0.6.0 NETWORK AUDIO (branch feat/network-audio fast-forwarded into main, 2026-12-13; Developer: "lets get all
 this released, document all the pipewire stuff"; STATUS last entries): plain RTP L24 44.1 kHz + SAP, MAIN (the master

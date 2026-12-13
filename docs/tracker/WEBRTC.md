@@ -1,6 +1,7 @@
 # WebRTC audio for the web display — spike results and plan
 
-Status: spike done 2026-12-13 (branch `spike/webrtc`, tools/webrtc-spike/). Not integrated into the app yet.
+Status: 2026-12-13 — spike done (tools/webrtc-spike/), then **integrated (0.7.0, branch `spike/webrtc`)** and tried on
+the unit by Developer: "clean", "seems in sync"; Chrome on Wi-Fi: buffer 22 ms, output 30 ms, 3 dropouts.
 
 ## Goal
 
@@ -48,7 +49,25 @@ Found on the unit:
 Headless Chrome reported an audio output latency of 48–72 ms (its own device path); real browsers on wired speakers
 are usually lower — the page should read `AudioContext.outputLatency` and include it in the sync.
 
-## Plan (integration)
+## Integration (0.7.0) — as built
+
+- third_party/mbedtls (our CMake: library/*.c, `MBEDTLS_USER_CONFIG_FILE` = sp16/sp16_mbedtls_config.h) and
+  third_party/libdatachannel (its CMake; `MbedTLS::MbedTLS` = our target; NO_MEDIA, NO_WEBSOCKET; `-w`; its
+  include dirs SYSTEM for our -Werror code). Option APP_WEBRTC (ON). Unit binary +1.36 MB.
+- Engine::browserTap (a second StreamTap, MAIN only). app/web/WebRtcAudio (SignalSink of WebServer: "rtc listen /
+  answer / stop / stats"; unit offers; one unreliable unordered channel per browser, max 4; 256-frame PCM16
+  messages with the engine frame; a sender thread polling the tap every 2 ms). WebServer: client ids, sendText,
+  frames v2 with the heard engine frame (GuiHost: blocks × 64 − leadFrames). UTILITY › SYSTEM › NETWORK › WEB AUDIO.
+- Page: **no AudioWorklet** — browsers offer it only on secure pages (https / localhost); the unit's page is plain
+  http. Instead each block is an AudioBuffer started at an exact audio-clock time (lead 15 ms, +10 ms after a
+  dropout, −2 ms per calm 10 s, 8–200 ms; drift by a playbackRate trim ±0.2 %); heardNow() from
+  getOutputTimestamp(); screen frames wait until heardNow ≥ their heard frame (≤ 1 s).
+- Measured on the unit (pattern playing, web display open): app 133 % → 150 % of a core while one browser listens
+  (≈ 17 %). Room to save: wake the sender every 5 ms; bigger messages.
+- The desktop app on this laptop is a poor audio source (≈ 1500 xruns in 40 s on PipeWire): use the hidden test
+  tests_app "[.webaudio-live]" (a real-time sine through the real server) to check the page.
+
+## Plan (integration, as first written)
 
 1. **Vendor** mbedTLS (pruned: library + include, the two settings in a config header of ours) and libdatachannel
    (+ libjuice, usrsctp, plog) under `third_party/`, built without the app's warning flags; a CMake option

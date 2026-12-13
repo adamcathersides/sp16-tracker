@@ -27,12 +27,22 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
          -webkit-user-select: none; touch-action: none; }
   #top { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   canvas { display: block; background: #000; touch-action: none; }
-  #brand { position: fixed; left: 12px; top: 6px; height: 20px; pointer-events: none; }
-  #state { position: fixed; left: 136px; top: 8px; font-size: 13px; opacity: .8; pointer-events: none; }
-  #toggle { position: fixed; right: 10px; top: 6px; }
-  #listen { position: fixed; right: 84px; top: 6px; width: 72px; height: 24px; }
+  /* 0.7.0: a bar of its own above the screen (it overlapped the screen's top row): the logo left, the controls in
+     the middle, the status right (cut with … when the window is narrow). */
+  #bar { flex: 0 0 auto; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto 1fr;
+         align-items: center; gap: 12px; padding: 4px 12px; min-height: 32px; }
+  #brand { height: 20px; justify-self: start; pointer-events: none; }
+  #controls { display: flex; align-items: center; gap: 8px; }
+  #state { justify-self: end; min-width: 0; max-width: 100%; font-size: 12px; opacity: .8; white-space: nowrap;
+           overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  @media (max-width: 640px) { /* a phone: logo + controls, the status on a row of its own */
+    #bar { grid-template-columns: auto auto; justify-content: space-between; row-gap: 2px; }
+    #brand { height: 16px; }
+    #state { grid-column: 1 / -1; justify-self: start; }
+  }
+  #listen { width: 72px; height: 24px; }
   #listen.on { background: #2f5d3a; border-color: #4a8; }
-  #vol { position: fixed; right: 166px; top: 9px; width: 90px; }
+  #vol { width: 90px; }
   button { font: 600 12px system-ui, sans-serif; color: #ddd; background: #222; border: 1px solid #444;
            border-radius: 6px; padding: 0; touch-action: none; cursor: pointer; }
   button.held { outline: 2px solid #fff; }
@@ -56,12 +66,16 @@ inline constexpr std::string_view kPage = R"PAGE(<!doctype html>
 </style>
 </head>
 <body>
+<div id="bar">
+  <img id="brand" src="/logo.svg" alt="SP16 TRACKER">
+  <div id="controls">
+    <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="Volume">
+    <button id="listen" title="Hear MAIN in this browser (WEB AUDIO)">LISTEN</button>
+    <button id="toggle" style="width:64px;height:24px">PANEL</button>
+  </div>
+  <div id="state">connecting…</div>
+</div>
 <div id="top"><canvas id="screen"></canvas></div>
-<img id="brand" src="/logo.svg" alt="SP16 TRACKER">
-<div id="state">connecting…</div>
-<button id="toggle" style="width:64px;height:24px">PANEL</button>
-<button id="listen" title="Hear MAIN in this browser (WEB AUDIO)">LISTEN</button>
-<input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" title="Volume">
 <div id="panel">
   <div class="grid pads" id="pads"></div>
   <div class="grid keys" id="keys"></div>
@@ -460,10 +474,12 @@ function frameIn(buf) {
 setInterval(() => {
   if (!listening || !anchor || !actx) return;
   const out = ((actx.outputLatency || 0) + (actx.baseLatency || 0)) * 1000;
-  audioNote = `audio: buffer ${Math.round(lead * 1000)} ms · out ${Math.round(out)} ms · ` +
-              `drops ${drops} · picture +${Math.round(delayMs)} ms`;
+  // Short (the bar's right column): buffer + the browser's output delay, dropouts, how long the picture waits.
+  audioNote = `audio ${Math.round(lead * 1000)}+${Math.round(out)} ms · ${drops} drops · picture +${Math.round(delayMs)} ms`;
+  state.title = `audio: buffer ${Math.round(lead * 1000)} ms, the browser's output ${Math.round(out)} ms, ` +
+                `${drops} dropouts; the picture waits ${Math.round(delayMs)} ms for its sound`;
 }, 500);
-setInterval(() => { if (listening && rep) send("rtc stats " + audioNote.replace(/^audio: /, "")); }, 5000);
+setInterval(() => { if (listening && rep) send("rtc stats " + audioNote); }, 5000);
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);

@@ -846,3 +846,17 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   libdatachannel v0.24.9 (data channels) + mbedTLS 3.6.8 build for the unit (2.0 MB stripped, glibc ≤ 2.13, softfp);
   unit → laptop over Wi-Fi: 0 lost of 16156, jitter p99 ≈ 3 ms, 15 ms buffer without underruns, ≈ 11 % of a core.
   Found: no IPv6 on the unit; mbedTLS's /dev/random blocks there (urandom now); keep DataChannel shared_ptrs.
+- 0.7.0 WEB AUDIO (branch spike/webrtc; Developer: "lets give it a go … only the MAIN sent to the browser … keep the
+  original RTP pipewire stuff"): built as docs/tracker/WEBRTC.md "Integration (0.7.0)". On the unit (Developer, own
+  browser): "clean", "seems in sync", buffer 22 ms, out 30 ms, 3 dropouts; headless Chrome over Wi-Fi: buffer
+  23–25 ms, picture held +55–59 ms; CPU ≈ +17 % of a core while listening. Found: AudioWorklet needs a secure page
+  (the player schedules AudioBuffers instead); request paths kept a "?query" (404 for /?listen=1; fixed); libjuice
+  logs "UDP socket creation failed, errno=97" once (IPv6 absent) and goes on. Licences: libdatachannel / libjuice
+  are MPL-2.0 (weak copyleft) — THIRD_PARTY.md's rule for the commercial dual licence; flagged to Developer.
+  Manual: network.md "Listening in the browser"; CHANGELOG [0.7.0]; SP16_TRACKER_VERSION 0.7.0.
+  Full ctest 1957 (leaks on) + linux-release ok before the layout fix. Developer: "the sp16 logo on the web gui clashes
+  with the main text … listen, panel and volume slider clash … move them into the middle … the listen stats clash
+  too": the page's logo / status / LISTEN / volume / PANEL floated over the screen; now a bar of its own above it
+  (logo left, controls centred, status right, cut with … ; phones: status on a second row), the listening status
+  shortened ("audio 22+30 ms · 3 drops · picture +55 ms", the long form as a tooltip). img/web-display.png re-shot.
+  Still open (not asked): the panel under the screen overflows a phone's width.
