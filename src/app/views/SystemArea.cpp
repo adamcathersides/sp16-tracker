@@ -116,6 +116,28 @@ public:
                                           : "http://" + address + ":" + std::to_string(w.port) + "/" +
                                      (w.watching > 0 ? "  (" + std::to_string(w.watching) + " watching)" : "");
         }
+        // NETWORK AUDIO (every platform).
+        v.streamStatus.clear();
+        if (ctx_.audioStream)
+        {
+            const auto a = ctx_.audioStream();
+            char rate[48];
+            std::snprintf(rate, sizeof rate, "%.1f Mbit/s", a.mbps);
+            v.streamStatus = ! a.error.empty() ? "FAILED: " + a.error
+                             : ! a.on          ? std::string("OFF")
+                                               : std::to_string(a.streams) + (a.streams == 1 ? " STREAM" : " STREAMS") +
+                                         " TO " + a.destination + ":" + std::to_string(a.port) + "  " + rate +
+                                         (a.dropped > 0 ? "  DROPPED " + std::to_string(a.dropped) : std::string());
+        }
+        if (ctx_.settings != nullptr)
+        {
+            v.streamDest = ctx_.settings->text("stream.dest");
+            if (! v.setNetText)
+                v.setNetText = [this](std::string_view key, std::string_view text) {
+                    ctx_.settings->setText(key, std::string(text));
+                    utilityAt_ = 0; // shown at once
+                };
+        }
         v.network = ctx_.network != nullptr && ctx_.settings != nullptr;
         if (! v.network)
             return;
@@ -128,11 +150,6 @@ public:
         v.netNetmask = ctx_.settings->text("net.netmask");
         v.netGateway = ctx_.settings->text("net.gateway");
         v.netDns = ctx_.settings->text("net.dns");
-        if (! v.setNetText)
-            v.setNetText = [this](std::string_view key, std::string_view text) {
-                ctx_.settings->setText(key, std::string(text));
-                utilityAt_ = 0; // shown at once
-            };
     }
 
     const utility::UtilityView* utilityView()

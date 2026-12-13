@@ -206,7 +206,8 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
           "WAVEFORM", "WAVEFORM LINE", "WAVEFORM METER", "TOUCH PANEL CALIBRATION"}},
         {"utility.system",
          {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
-          "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB"}}, // fork: NETWORK (DHCP)
+          "NETWORK", "STATUS", "SSH SERVER", "SSH", "WEB DISPLAY", "FRAME RATE", "WEB",
+          "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"}}, // fork: NETWORK (DHCP)
         {"utility.info", {"Version No.", "DISK SPACE"}},
     };
     for (const auto& [page, labels] : pages)
@@ -228,10 +229,10 @@ TEST_CASE("snapshot.utility: every setting is on one category page", "[snapshot]
     CHECK(u::rowLabels("utility.system", values, &view) ==
           List {"AUTO STANDBY", "RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS",
                 "NETWORK", "STATUS", "ADDRESS", "NETMASK", "GATEWAY", "DNS", "SSH SERVER", "SSH", "WEB DISPLAY",
-                "FRAME RATE", "WEB"});
+                "FRAME RATE", "WEB", "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"});
     CHECK(u::rowLabels("utility.system", values, &desktop) ==
           List {"RESUME", "AUTOSAVE", "LIBRARY LOCATIONS", "KEYBOARD MAP", "SIXTEEN EXTENSIONS", "WEB DISPLAY",
-                "FRAME RATE", "WEB"});
+                "FRAME RATE", "WEB", "NETWORK AUDIO", "SEND TO", "CHANNELS", "STREAM"});
 }
 
 TEST_CASE("snapshot.utility: a preference edits live, BACK restores it and stays on the page", "[snapshot]")

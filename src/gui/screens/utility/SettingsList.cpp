@@ -243,6 +243,11 @@ constexpr RowSpec kNetworkRows[] = {
     {kValue, "WEB DISPLAY", "web.display"},
     {kValue, "FRAME RATE", "web.fps"},
     {kInfo, "WEB", {}, {}, "web.status"},
+    // NETWORK AUDIO (0.6.0, every platform): RTP to the receiving computer (app/stream/AudioStreamer).
+    {kValue, "NETWORK AUDIO", "stream.on"},
+    {kAction, "SEND TO", {}, "action:stream.dest", "stream.dest"},
+    {kValue, "CHANNELS", "stream.channels"},
+    {kInfo, "STREAM", {}, {}, "stream.status"},
 };
 constexpr SectionSpec kSystem[] = {{{}, kSystemRows}, {"NETWORK", kNetworkRows}};
 
@@ -1112,6 +1117,10 @@ private:
             return put(v != nullptr ? std::string_view(v->version) : std::string_view());
         if (source == "web.status")
             return put(v != nullptr ? std::string_view(v->webStatus) : std::string_view());
+        if (source == "stream.status")
+            return put(v != nullptr ? std::string_view(v->streamStatus) : std::string_view());
+        if (source == "stream.dest")
+            return put(v != nullptr ? std::string_view(v->streamDest) : std::string_view());
         if (startsWith(source, "net.") && v != nullptr)
         {
             const std::string* text = source == "net.status"      ? &v->netStatus
@@ -1420,13 +1429,17 @@ private:
             return;
         const std::string key = row.action;
         const bool optional = key == "net.gateway" || key == "net.dns";
-        const std::string& current = key == "net.address"   ? v->netAddress
+        const bool stream = key == "stream.dest"; // NETWORK AUDIO's receiving computer
+        const std::string& current = stream                 ? v->streamDest
+                                     : key == "net.address"   ? v->netAddress
                                      : key == "net.netmask" ? v->netNetmask
                                      : key == "net.gateway" ? v->netGateway
                                                             : v->netDns;
         DialogRequest r;
         r.title = row.label;
-        r.prompt = optional ? "An IPv4 address, e.g. 192.168.1.1 (empty: none)" : "An IPv4 address, e.g. 192.168.1.50";
+        r.prompt = stream     ? "The receiving computer's IPv4 address, e.g. 192.168.1.20"
+                   : optional ? "An IPv4 address, e.g. 192.168.1.1 (empty: none)"
+                              : "An IPv4 address, e.g. 192.168.1.50";
         r.text = current.empty() && key == "net.netmask" ? std::string("255.255.255.0") : current;
         r.buttons = {{"CANCEL", ButtonStyle::Plain}, {"OK", ButtonStyle::Primary}};
         r.allowEmpty = optional;
@@ -1459,7 +1472,7 @@ private:
                                               }});
             return;
         }
-        if (startsWith(row.action, "net."))
+        if (startsWith(row.action, "net.") || row.action == "stream.dest")
         {
             editNetText(row);
             return;

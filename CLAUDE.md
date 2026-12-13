@@ -76,6 +76,14 @@ Last updated: 2026-12-12, 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/tra
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+IN PROGRESS 0.6.0 NETWORK AUDIO (branch feat/network-audio, pushed, NOT merged; STATUS last entry): plain RTP L24
+44.1 kHz + SAP, MAIN or MAIN + TRACKS (5 streams), UTILITY › SYSTEM › NETWORK rows; receiving = PipeWire's
+module-rtp-sap with create-stream media.class = "Audio/Source", sess.latency.msec = 10 (manual network.md).
+Verified on the desktop with PipeWire; the SP-16 build is on the stick. ASK Developer: does it arrive from the unit
+(SEND TO = the computer's address)? Any dropouts / DROPPED count? The unit's CPU with MAIN + TRACKS (top over SSH:
+the stream thread)? Then measure latency, full ctest + linux-release, and merge (= release 0.6.0) on their go-ahead.
+Unit clock facts (no 48 kHz without hardware, no hardware PTP) are in STATUS: full AES67 / Dante would need a
+resampler + software PTP.
 0.5.0 TRACK WAVEFORMS (branch feat/track-scopes, merged with Developer's go-ahead "lets release it", 2026-12-12):
 per-track waveform lane under TRACKER's headers + optional lane meters (STATUS last entry). Tried on the unit by
 Developer before the merge. Ask Developer: does the GUI stay responsive with LARGE + METER (CPU unmeasured)?

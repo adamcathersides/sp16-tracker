@@ -5,6 +5,17 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.6.0]
+
+### Added
+- **Network audio**: the SP-16 streams uncompressed 24-bit audio over the LINK port as plain RTP (44.1 kHz, the
+  unit's own rate), announced with SAP so a Linux computer running PipeWire picks the streams up as audio sources.
+  **MAIN** (stereo) alone, or **MAIN + TRACKS**: also the 16 tracks' outputs (after their FX and faders) as four
+  8-channel streams (tracks 1–4, 5–8, 9–12, 13–16, each L R) for recording them separately. UTILITY › SYSTEM ›
+  NETWORK: **NETWORK AUDIO** OFF / ON, **SEND TO** (the receiving computer's address), **CHANNELS**, and a **STREAM**
+  status line. Receiving with PipeWire: [the manual](docs/manual/network.md#network-audio). Not AES67: no PTP clock
+  (the receiver follows the unit's clock).
+
 ## [0.5.0]
 
 ### Added

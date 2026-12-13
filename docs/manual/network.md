@@ -1,13 +1,14 @@
 ---
-title: Network, SSH and web display
+title: Network, SSH, web display and network audio
 nav_order: 12
 ---
 
-# Network, SSH and web display (the LINK port)
+# Network, SSH, web display and network audio (the LINK port)
 
 The **LINK** port on the back of the SP-16 is an Ethernet port. The tracker sets it up by itself (DHCP, the
 default) or with an address you give it (STATIC), and it can run an **SSH server** for debug access (a shell on the
-unit from a computer on the same network) and a **web display** (the screen in a browser).
+unit from a computer on the same network), a **web display** (the screen in a browser) and **network audio**
+(MAIN and the tracks as uncompressed audio streams to a computer).
 
 The settings are in **UTILITY › SYSTEM › NETWORK** (SHIFT + HOME, then SYSTEM). They are on the SP-16 only: the
 desktop app leaves the computer's network alone.
@@ -125,3 +126,85 @@ The browser and the unit's own panel work at the same time; several browsers can
   [Limitations](limitations.md)).
 
 The desktop app has the same rows (UTILITY › SYSTEM), then `http://localhost:8080/`: handy for trying it.
+
+## Network audio
+
+The SP-16 can send its audio over the LINK port as uncompressed **24-bit, 44.1 kHz** streams (plain RTP, the
+transport AES67 and RAVENNA use): **MAIN** as one stereo stream, and optionally **every track's output** (after its
+FX and fader, as the MIXER hears it) so you can record the tracks separately on a computer. The streams announce
+themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sources without setting each one up.
+
+| Row (UTILITY › SYSTEM › NETWORK) | |
+|---|---|
+| **NETWORK AUDIO** | **OFF** (default) / **ON**. |
+| **SEND TO** | The receiving computer's IPv4 address (push to type it). |
+| **CHANNELS** | **MAIN** (1 stream, ≈ 2.3 Mbit/s) or **MAIN + TRACKS** (5 streams, ≈ 36 Mbit/s). |
+| **STREAM** | `5 STREAMS TO 192.168.1.20:5004  36.1 Mbit/s`; `DROPPED n` if the unit fell behind; `FAILED: …`. |
+
+| Stream (PipeWire source) | Channels | UDP port |
+|---|---|---|
+| **SP-16 MAIN** | MAIN L, R | 5004 |
+| **SP-16 TRACKS 1-4** | 1 L, 1 R, 2 L, 2 R, 3 L, 3 R, 4 L, 4 R | 5006 |
+| **SP-16 TRACKS 5-8** | tracks 5–8, the same way | 5008 |
+| **SP-16 TRACKS 9-12** | tracks 9–12 | 5010 |
+| **SP-16 TRACKS 13-16** | tracks 13–16 | 5012 |
+
+### Receiving with PipeWire (Linux)
+
+1. Find the computer's address: `ip -4 addr` (e.g. `192.168.1.20`). Use a **wired** connection on the computer if
+   you can (MAIN + TRACKS is ≈ 36 Mbit/s; Wi-Fi adds dropouts and delay).
+2. On the SP-16: UTILITY › SYSTEM › NETWORK › **SEND TO** = that address, **CHANNELS** as you like,
+   **NETWORK AUDIO** = ON.
+3. On the computer, create `~/.config/pipewire/pipewire.conf.d/sp16-rtp.conf`:
+
+   ```
+   context.modules = [
+     { name = libpipewire-module-rtp-sap
+       args = {
+         stream.rules = [
+           { matches = [ { rtp.session = "~SP-16.*" } ]
+             actions = { create-stream = {
+                 media.class = "Audio/Source"
+                 node.virtual = false
+                 sess.latency.msec = 10
+             } } }
+         ]
+       }
+     }
+   ]
+   ```
+
+   and restart PipeWire: `systemctl --user restart pipewire`.
+4. Within about 5 seconds (the SP-16 announces its streams every 5 s) the sources **SP-16 MAIN**,
+   **SP-16 TRACKS 1-4** … appear. Pick them as inputs in your recording software (through PipeWire, or its JACK
+   layer: `pw-jack <program>`), connect them with a patchbay (qpwgraph, Helvum), or record from a terminal:
+   `pw-record --target "SP-16 MAIN" take.wav`.
+
+Notes:
+- **`media.class = "Audio/Source"`** makes them inputs (like a microphone) for recording. Without it PipeWire
+  treats them as playback streams and plays them on the computer's speakers.
+- **`sess.latency.msec`** is the receiving buffer: 10 ms on a quiet wired network; raise it (20–40) if you hear
+  dropouts. PipeWire's own default is 100 ms.
+- **Firewall**: allow UDP **5004–5012** (audio) and **9875** (the announcements) in, e.g.
+  `sudo ufw allow 5004:5012/udp` and `sudo ufw allow 9875/udp`.
+- **Without the announcements** (or for other receivers): each stream is RTP payload type 96, `L24/44100`,
+  2 or 8 channels, 48 frames (≈ 1.09 ms) per packet. PipeWire's `libpipewire-module-rtp-source` with
+  `source.ip = "0.0.0.0"`, `source.port = 5004`, `audio.format = "S24BE"`, `audio.rate = 44100`,
+  `audio.channels = 2` receives MAIN.
+
+What to expect:
+- **Latency**: an estimated 8–15 ms from the SP-16 to the computer's output with the settings above (not yet
+  measured on the unit). That is about the same
+  as the unit's own analog outputs recorded through an audio interface, as the stream leaves as soon as the engine
+  makes the sound.
+- **Clock**: the streams run on the SP-16's own clock (no PTP: it is not AES67 in the strict sense). PipeWire
+  follows it, adjusting its rate very slightly; you will not hear it, but several devices are not sample-locked.
+- **Not on Wi-Fi with multicast**: SEND TO is the computer's own address (only it receives the audio). A multicast
+  group address (239.x.x.x) also works, but on a network with Wi-Fi access points multicast at ≈ 36 Mbit/s can
+  swamp them — use it on a wired network only.
+- **Security**: the audio is not encrypted; anyone on the network path can listen.
+- **Start-up options** (the unit's `sp16-tracker.conf`, or the desktop app's command line): `stream_to=<address>`
+  turns it on without the rows (`stream_tracks=1` for MAIN + TRACKS), `stream_port=<port>` moves the ports,
+  `stream_frames=<n>` sets frames per packet, `stream_sap=0` stops the announcements.
+
+The desktop app has the same rows and sends the same streams (handy for trying the receiving side).

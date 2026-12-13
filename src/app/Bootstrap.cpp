@@ -6,6 +6,7 @@
 #include "app/EngineHost.h"
 #include "app/AudioHost.h"
 #include "app/GuiHost.h"
+#include "app/stream/AudioStreamer.h"
 #include "app/web/WebServer.h"
 #include "app/MidiHost.h"
 #include "app/NetworkHost.h"
@@ -35,6 +36,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -408,6 +410,25 @@ int run(hal::PlatformSettings settings)
     std::string webError;     // why the last start failed ("" = none)
     bool webWanted = false;   // on at the last look (a failed start is tried again when turned on again)
     double webReadAtMs = -1e18;
+    // NETWORK AUDIO (fork 0.6.0): UTILITY › SYSTEM › NETWORK (stream.on, stream.dest, stream.channels). Settings:
+    // stream_port=<port> (MAIN's, default 5004), stream_frames=<n> (frames per packet, default 48), stream_sap=0
+    // (no announcements), stream_ttl=<hops> (multicast, default 32).
+    stream::AudioStreamer audioStream(engine->engine().streamTap());
+    stream::AudioStreamer::Options streamBase;
+    if (const auto v = get(settings, "stream_port"); ! v.empty())
+        streamBase.port = static_cast<std::uint16_t>(std::strtoul(v.c_str(), nullptr, 10));
+    if (const auto v = get(settings, "stream_frames"); ! v.empty())
+        streamBase.framesPerPacket = std::atoi(v.c_str());
+    if (const auto v = get(settings, "stream_ttl"); ! v.empty())
+        streamBase.ttl = std::atoi(v.c_str());
+    streamBase.sap = get(settings, "stream_sap", "1") != "0";
+    // stream_to=<address> turns it on with that destination whatever the rows say (stream_tracks=1: MAIN + TRACKS).
+    const std::string streamTo = get(settings, "stream_to");
+    const bool streamTracksSetting = get(settings, "stream_tracks", "0") == "1";
+    std::string streamError;
+    std::optional<stream::AudioStreamer::Options> streamTried; // the options of the last start (failed or not)
+    double streamReadAtMs = -1e18, streamMbps = 0.0;
+    std::uint64_t streamBytes = 0;
     std::unique_ptr<GuiHost> gui;
     if (get(settings, "gui", "1") != "0")
     {
@@ -431,6 +452,13 @@ int run(hal::PlatformSettings settings)
         context.webDisplay = [&webDisplay, &webError]
         {
             return AppContext::WebDisplayInfo {webDisplay.running(), webDisplay.port(), webDisplay.clients(), webError};
+        };
+        context.audioStream = [&audioStream, &streamError, &streamMbps]
+        {
+            const auto st = audioStream.status();
+            return AppContext::AudioStreamInfo {st.on,         audioStream.options().destination,
+                                                audioStream.options().port, st.streams, streamMbps, st.dropped,
+                                                streamError};
         };
         gui = std::make_unique<GuiHost>(bus, engine.get(), atlasDirectory(settings), settingsFile, context);
         // fork 0.3.0: the logo over the first second (splash=0: none; splash_ms=<ms> its length).
@@ -707,6 +735,52 @@ int run(hal::PlatformSettings settings)
                     webError.clear();
                 webWanted = want;
             }
+            // NETWORK AUDIO follows its UTILITY rows (twice a second); a changed row restarts it.
+            if (nowMs - streamReadAtMs >= 500.0)
+            {
+                const double elapsed = nowMs - streamReadAtMs;
+                streamReadAtMs = nowMs;
+                std::optional<stream::AudioStreamer::Options> want;
+                if (! streamTo.empty())
+                {
+                    auto o = streamBase;
+                    o.destination = streamTo;
+                    o.tracks = streamTracksSetting;
+                    want = o;
+                }
+                else if (utility.get("stream.on", 0) > 0.5f)
+                {
+                    auto o = streamBase;
+                    o.destination = utility.text("stream.dest");
+                    o.tracks = std::lround(utility.get("stream.channels", 0)) == 1;
+                    want = o;
+                }
+                if (want != streamTried)
+                {
+                    audioStream.stop();
+                    streamError.clear();
+                    streamBytes = 0;
+                    streamMbps = 0.0;
+                    if (want)
+                    {
+                        if (want->destination.empty())
+                            streamError = "SEND TO: the receiving computer's address";
+                        else if (auto r = audioStream.start(*want); ! r)
+                        {
+                            streamError = r.error().detail.empty() ? r.error().message
+                                                                   : r.error().message + " (" + r.error().detail + ")";
+                            DECK_LOG_WARN("stream", "%s", streamError.c_str());
+                        }
+                    }
+                    streamTried = want;
+                }
+                else if (audioStream.running() && elapsed > 0.0 && elapsed < 5000.0)
+                {
+                    const auto bytes = audioStream.status().bytes;
+                    streamMbps = static_cast<double>(bytes - streamBytes) * 8.0 / (elapsed * 1000.0);
+                    streamBytes = bytes;
+                }
+            }
             if (plugins)
             {
                 const auto f = engine->feed();
@@ -771,6 +845,7 @@ int run(hal::PlatformSettings settings)
         document->bus().setApplyHook({});
     else
         scratchBus->setApplyHook({});
+    audioStream.stop(); // its thread reads the engine's StreamTap (announces the streams' end too)
     engine.reset();
     const char* why = result.signal != 0    ? "signal"
                       : result.windowClosed ? "window closed"

@@ -82,6 +82,7 @@ int formatNormalised(const void*, float v, char* buf, int n) noexcept // ribbon.
 // ---- labels (v1 catalogue wording) ----
 constexpr std::string_view kOffOn[] = {"OFF", "ON"};
 constexpr std::string_view kEnable[] = {"DISABLE", "ENABLE"};
+constexpr std::string_view kStreamChannels[] = {"MAIN", "MAIN + TRACKS"}; // fork 0.6.0: NETWORK AUDIO (stream.channels)
 constexpr std::string_view kNetMode[] = {"DHCP", "STATIC", "OFF"}; // fork: the LINK port (app/NetworkHost)                                   // ProjectSettings.cpp
 constexpr std::string_view kSyncSource[] = {"INTERNAL", "MIDI CLOCK", "PRO DJ LINK", "AUDIO IN"}; // SYN-010, A p.13; v2
 constexpr std::string_view kPdjlMaster[] = {"AUTO", "PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"}; // A p.72
@@ -115,6 +116,7 @@ APP_LABELS(lScopeLine, kScopeLine)
 APP_LABELS(lRowDirection, kRowDirection)
 APP_LABELS(lEnable, kEnable)
 APP_LABELS(lNetMode, kNetMode)
+APP_LABELS(lStreamChannels, kStreamChannels)
 APP_LABELS(lSyncSource, kSyncSource)
 APP_LABELS(lClockLoss, kClockLoss)
 APP_LABELS(lPdjlMaster, kPdjlMaster)
@@ -267,6 +269,9 @@ constexpr Setting kSettings[] = {
     // fork: the web display (app/web/WebServer; web_port=<port> in the settings also turns it on, and picks the port)
     choice("web.display", "WEB DISPLAY", lOffOn, 0, Kind::Bool),
     integer("web.fps", "FRAME RATE", 5, 30, 15, &formatFps, 5, 1),
+    // fork 0.6.0: NETWORK AUDIO — RTP streams of MAIN (+ the tracks) to stream.dest (app/stream/AudioStreamer)
+    choice("stream.on", "NETWORK AUDIO", lOffOn, 0, Kind::Bool),
+    choice("stream.channels", "CHANNELS", lStreamChannels, 0),
     choice("ext.enabled", "SIXTEEN EXTENSIONS", lOffOn, 0), // lint-ok: v1's preference key of SIXTEEN EXTENSIONS
     // ---- AUDIO DEVICE (v1 settings.cpp, sampling.cpp)
     choice("audio.hybrid", "HYBRID", lOffOn, 0),

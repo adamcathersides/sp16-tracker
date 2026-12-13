@@ -80,6 +80,18 @@ struct AppContext
         std::string error; // why it did not start ("" = it did, or it is off)
     };
     std::function<WebDisplayInfo()> webDisplay;
+    // NETWORK AUDIO's state for UTILITY (null: none, tests; app/stream/AudioStreamer).
+    struct AudioStreamInfo
+    {
+        bool on = false;
+        std::string destination; // "192.168.1.20"
+        std::uint16_t port = 0;
+        int streams = 0;
+        double mbps = 0.0;        // the RTP rate over the last second or so
+        std::uint64_t dropped = 0; // engine blocks lost since the start
+        std::string error;        // why it did not start ("" = it did, or it is off)
+    };
+    std::function<AudioStreamInfo()> audioStream;
     PluginHost* plugins = nullptr;         // PLUGIN tracks' CLAP host (null: plugins=0, tests)
     std::string fxPresetsFolder;           // the built-in effects' user presets (<shared>/Presets/FX; "" = none)
     hal::AnalogLoop* analogLoop = nullptr; // the unit's analog filter board (null: a computer, tests)

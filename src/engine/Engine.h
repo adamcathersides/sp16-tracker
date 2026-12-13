@@ -59,6 +59,7 @@
 #include "engine/seq/Sequencer.h"
 #include "engine/sources/SourceBank.h"
 #include "engine/taps/SamplingStage.h"
+#include "engine/taps/StreamTap.h"
 #include "engine/transport/TransportStage.h"
 #include "engine/voice/PoolSettings.h"
 #include "engine/voice/PreviewVoice.h"
@@ -333,6 +334,8 @@ public:
     void setScopes(bool on) noexcept { scopesOn_.store(on, std::memory_order_relaxed); }
     bool scopesOn() const noexcept { return scopesOn_.load(std::memory_order_relaxed); }
     TrackScopes trackScopes() const noexcept { return scopes_.load(); }
+    // Fork (NETWORK AUDIO): MAIN and the tracks' outputs for the network stream (taps/StreamTap.h). [its consumer]
+    StreamTap& streamTap() noexcept { return *streamTap_; }
 
     // ---- the input tap (AUDIO INPUT BPM: domain/InputBpm; AUDIO IN sync: app/AudioBeatSync) ----
     // AUDIO IN SOURCE (an input code, model/InputCodes.h; UTILITY › SYNC, not the sampler's SOURCE; a mono code is
@@ -364,6 +367,8 @@ private:
     int scopeHead_ = 0; // the next point written (the oldest point)
     TrackScopes scopeAcc_ {};
     base::rt::SeqLock<TrackScopes> scopes_ {};
+    std::unique_ptr<StreamTap> streamTap_;
+    void writeStreamTap() noexcept;
     std::unique_ptr<core::capture::CaptureRing> inputTap_;
     std::atomic<int> inputTapUsers_ {0};
     std::atomic<int> inputTapSource_ {0}; // LINE IN

@@ -769,3 +769,33 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   [scope] (knobs 5 / 6, Ctrl + O, lane sizes, the meter), utility row lists; full ctest + linux-release before merge.
   VERIFIED on the unit by Developer (pre-merge SP-16 builds over SSH): "looks great", "much smoother", "this is great".
   Not measured: the GUI's CPU with LARGE + METER on the unit (the lane redraws each frame).
+- 0.6.0 NETWORK AUDIO (branch feat/network-audio; Developer 2026-12-13: "implement uncompressed audio over IP",
+  receiver = PipeWire on Linux, plain RTP chosen over full AES67). Findings first (read-only over SSH): the unit's
+  audio clock is an external 22.5792 MHz oscillator (pll4 bypassed, fed by anaclk_1) wired to the codecs — 44.1 kHz
+  only, 48 kHz would need a hardware change; the kernel has no FEC_1588 (no hardware PTP timestamps) and no MXC_ASRC
+  driver. So: no PTP, the unit's own clock, 44.1 kHz; the receiver adapts its rate.
+  Engine: engine/taps/StreamTap.h (SPSC ring of 64 StreamBlocks ≈ 93 ms; MAIN as handed to the device + each track's
+  post-fader output, Engine::writeStreamTap at the end of stepTaps; written only while on, a full ring counts a drop).
+  App: app/stream/RtpProtocol (RTP header, L24 big-endian, SDP, SAP v1 packets, IPv4 parse) + AudioStreamer (own
+  thread, 1 ms poll of the tap, 48 frames per packet, MAIN = 2 ch on 5004, MAIN + TRACKS adds four 8-channel streams
+  on 5006–5012 (tracks 1–4 … 13–16, L R each), DSCP EF, SAP every 5 s to 224.0.0.56 (PipeWire's default) and
+  239.255.255.255, deletions on stop; a gap in the engine's frames restarts the packets with the marker bit).
+  Bootstrap follows UTILITY › SYSTEM › NETWORK rows (every platform): NETWORK AUDIO (stream.on), SEND TO (text pref
+  stream.dest, keyboard Dialog with the IPv4 check), CHANNELS (stream.channels MAIN / MAIN + TRACKS), STREAM info
+  (streams, destination, Mbit/s, DROPPED, FAILED); conf: stream_to=<addr> (+ stream_tracks=1) forces it on,
+  stream_port, stream_frames, stream_ttl, stream_sap=0. The streamer stops before the engine at shutdown (an ASan
+  use-after-free found by the first desktop run).
+  VERIFIED on this desktop with PipeWire 1.0.5 (temporary module via pw-cli, user config untouched): module-rtp-sap
+  created all five nodes by itself ("SP-16 MAIN", "SP-16 TRACKS 1-4" …, 44.1 kHz, 2 / 8 ch); with create-stream
+  media.class = "Audio/Source" they are recordable sources (without it: playback streams routed to the speakers);
+  pw-record of a 1 kHz test sine: exact level and frequency, no gaps, the track tone on the right channel; the real app
+  (gui=0 stream_to=127.0.0.1 stream_tracks=1, throwaway XDG folders) makes the nodes too. Debug desktop xruns are the
+  same with streaming off (702) and on (608) — environmental. PipeWire ignores the SDP i= channel names (no
+  positions; ports receive_FL / FR on MAIN).
+  Tests: app [stream] 6 cases (encoding, SDP / SAP, tap, loopback MAIN continuity + gap marker, five ports, bad
+  options; hidden [.pipewire] sine sender for a real receiver), engine [stream] (StreamTap from the engine), snapshot
+  utility row lists; app 166, engine 440, snapshot 150 (1 expected), gui all pass; lints ok. Manual network.md
+  "Network audio" (PipeWire steps, ports, firewall, latency estimate), README, index, CHANGELOG [0.6.0],
+  SP16_TRACKER_VERSION 0.6.0. SP-16 build on Developer's stick (0.5.0 in backup/sp16-tracker-0.5.0-pre-netaudio).
+  Not yet: tried on the unit; CPU of the sender on the unit (5 streams ≈ 4.6k packets/s; sendmmsg is an option);
+  measured latency; full ctest + linux-release before merging.

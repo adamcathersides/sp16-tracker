@@ -17,6 +17,7 @@ Engine::Engine() // rt-ok: message thread (the engine's buffers are allocated on
 {
     b_ = std::make_unique<BlockBuffers>();                    // rt-ok: constructor
     inputTap_ = std::make_unique<core::capture::CaptureRing>(); // rt-ok: constructor
+    streamTap_ = std::make_unique<StreamTap>();                 // rt-ok: constructor
     inputTap_->allocate(kInputTapFrames);                       // rt-ok: constructor (no memory: no tap, never a reading)
     inCollect_ = std::make_unique<std::array<Block, kInputs>>(); // rt-ok: constructor
     inReady_ = std::make_unique<std::array<Block, kInputs>>();   // rt-ok: constructor
@@ -846,5 +847,44 @@ void Engine::stepTaps() noexcept
             std::memcpy((*outBlock_)[static_cast<std::size_t>(c)].data(), p, sizeof(float) * kBlockFrames);
     }
     sampling_.capture(ctx_, b, outputs_.resampleTap(0), outputs_.resampleTap(1), transport_.startFrame());
+    writeStreamTap();
+}
+
+// Fork (NETWORK AUDIO): what MAIN plays (as handed to the device) and each track's post-fader output.
+void Engine::writeStreamTap() noexcept
+{
+    StreamBlock* s = streamTap_->beginWrite();
+    if (s == nullptr)
+        return;
+    s->frame = static_cast<std::int64_t>(ctx_.blockIndex) * kBlockFrames;
+    constexpr auto kBytes = sizeof(float) * kBlockFrames;
+    for (int c = 0; c < 2; ++c)
+    {
+        auto& dst = s->ch[static_cast<std::size_t>(c)];
+        if (outValid_[static_cast<std::size_t>(c)])
+            std::memcpy(dst.data(), (*outBlock_)[static_cast<std::size_t>(c)].data(), kBytes);
+        else
+            std::memset(dst.data(), 0, kBytes);
+    }
+    s->tracks = streamTap_->wantsTracks();
+    if (s->tracks)
+    {
+        const std::uint16_t out = mixer_.stripOutputMask();
+        for (int t = 0; t < kTracks; ++t)
+        {
+            auto& l = s->ch[static_cast<std::size_t>(2 + 2 * t)];
+            auto& r = s->ch[static_cast<std::size_t>(3 + 2 * t)];
+            if (((out >> t) & 1u) == 0)
+            {
+                std::memset(l.data(), 0, kBytes);
+                std::memset(r.data(), 0, kBytes);
+                continue;
+            }
+            const auto& blk = b_->track[static_cast<std::size_t>(t)];
+            std::memcpy(l.data(), blk.l, kBytes);
+            std::memcpy(r.data(), blk.r, kBytes);
+        }
+    }
+    streamTap_->commit();
 }
 } // namespace engine
