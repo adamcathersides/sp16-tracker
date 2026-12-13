@@ -130,7 +130,8 @@ The desktop app has the same rows (UTILITY › SYSTEM), then `http://localhost:8
 ## Network audio
 
 The SP-16 can send its audio over the LINK port as uncompressed **24-bit, 44.1 kHz** streams (plain RTP, the
-transport AES67 and RAVENNA use): **MAIN** as one stereo stream, and optionally **every track's output** (after its
+transport AES67 and RAVENNA use): **MAIN** as one stereo stream (the master as MAIN plays it, before the MAIN
+OUT volume knob: a line feed), and optionally **every track's output** (after its
 FX and fader, as the MIXER hears it) so you can record the tracks separately on a computer. The streams announce
 themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sources without setting each one up.
 
@@ -179,6 +180,9 @@ themselves (SAP), so a Linux computer with **PipeWire** gets them as audio sourc
    **SP-16 TRACKS 1-4** … appear. Pick them as inputs in your recording software (through PipeWire, or its JACK
    layer: `pw-jack <program>`), connect them with a patchbay (qpwgraph, Helvum), or record from a terminal:
    `pw-record --target "SP-16 MAIN" take.wav`.
+5. To **listen** on the computer, connect a source to its speakers, e.g. with a patchbay (qpwgraph, Helvum) or
+   `pw-link "SP-16 MAIN:receive_FL" <speaker>:playback_FL` (and FR; `pw-link -i` lists the speakers' ports). In the
+   TRACKS sources, `receive_AUX0` / `AUX1` are the first track's L / R, `AUX2` / `AUX3` the second's, and so on.
 
 Notes:
 - **`media.class = "Audio/Source"`** makes them inputs (like a microphone) for recording. Without it PipeWire

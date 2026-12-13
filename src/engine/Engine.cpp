@@ -850,7 +850,7 @@ void Engine::stepTaps() noexcept
     writeStreamTap();
 }
 
-// Fork (NETWORK AUDIO): what MAIN plays (as handed to the device) and each track's post-fader output.
+// Fork (NETWORK AUDIO): the master bus (MAIN before its volume pot) and each track's post-fader output.
 void Engine::writeStreamTap() noexcept
 {
     StreamBlock* s = streamTap_->beginWrite();
@@ -858,14 +858,11 @@ void Engine::writeStreamTap() noexcept
         return;
     s->frame = static_cast<std::int64_t>(ctx_.blockIndex) * kBlockFrames;
     constexpr auto kBytes = sizeof(float) * kBlockFrames;
-    for (int c = 0; c < 2; ++c)
-    {
-        auto& dst = s->ch[static_cast<std::size_t>(c)];
-        if (outValid_[static_cast<std::size_t>(c)])
-            std::memcpy(dst.data(), (*outBlock_)[static_cast<std::size_t>(c)].data(), kBytes);
-        else
-            std::memset(dst.data(), 0, kBytes);
-    }
+    // MAIN: the master bus as MAIN plays it (master FX, the analog filter on the master), before the MAIN OUT volume
+    // pot and the output trim — the stream is a line feed, not what the room hears (the unit's pot was down while
+    // listening on headphones: MAIN streamed silence).
+    std::memcpy(s->ch[0].data(), b_->master.l, kBytes);
+    std::memcpy(s->ch[1].data(), b_->master.r, kBytes);
     s->tracks = streamTap_->wantsTracks();
     if (s->tracks)
     {

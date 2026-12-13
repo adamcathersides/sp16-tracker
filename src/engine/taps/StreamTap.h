@@ -1,7 +1,7 @@
-// Fork (NETWORK AUDIO, 0.6.0): the engine's output for the network stream (app/stream/AudioStreamer) — what MAIN
-// plays and each track's output as heard in the mix (post-fader, after its FX, as the TRACKER waveforms), one engine
-// block at a time, handed to the streamer's thread through a fixed ring (no allocation, no locks, no syscalls on the
-// audio thread).
+// Fork (NETWORK AUDIO, 0.6.0): the engine's output for the network stream (app/stream/AudioStreamer) — the master
+// bus (MAIN before the MAIN OUT volume pot) and each track's output as heard in the mix (post-fader, after its FX, as
+// the TRACKER waveforms), one engine block at a time, handed to the streamer's thread through a fixed ring (no
+// allocation, no locks, no syscalls on the audio thread).
 //
 // Single producer (the audio thread, Engine::stepTaps) / single consumer (the streamer's thread). Written only while
 // the consumer has turned it on; a full ring drops the block (counted) — the consumer sees the gap in `frame`.

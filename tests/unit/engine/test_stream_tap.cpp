@@ -79,7 +79,7 @@ TEST_CASE("stream tap: MAIN and the tracks' outputs, only while on", "[stream]")
         main = std::max(main, peak(s->ch[0]));
         track2 = std::max(track2, peak(s->ch[2 + 2 * 2]));
         others = std::max({others, peak(s->ch[2 + 2 * 0]), peak(s->ch[2 + 2 * 15 + 1])});
-        if (blocks == 7) // the last block: MAIN as the device got it (the engine hands one block per call here)
+        if (blocks == 7) // the last block: MAIN as the device got it (here no pot / trim: the master bus as is)
             CHECK(s->ch[0][5] == bufs[0][5]);
         ++blocks;
         tap.pop();

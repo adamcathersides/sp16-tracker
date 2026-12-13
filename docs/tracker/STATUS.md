@@ -799,3 +799,9 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   SP16_TRACKER_VERSION 0.6.0. SP-16 build on Developer's stick (0.5.0 in backup/sp16-tracker-0.5.0-pre-netaudio).
   Not yet: tried on the unit; CPU of the sender on the unit (5 streams ≈ 4.6k packets/s; sendmmsg is an option);
   measured latency; full ctest + linux-release before merging.
+  ON THE UNIT (2026-12-13, Developer playing, streaming MAIN + TRACKS to the desktop over its Wi-Fi): five sources
+  appeared; 20 s per-thread sample: GUI 54 % of a core, audio 25 %, the stream thread 21 % (≈ 4.8k packets/s, 40 Mbit/s
+  on eth0; sendmmsg would cut the syscalls), whole unit ≈ 27 % of 4 cores. FOUND: MAIN streamed silence while tracks
+  carried audio — MAIN came from the device's MAIN port, which OutputRouterStage scales by the MAIN OUT pot (down while
+  Developer listens on headphones). Fix: the tap takes b.master (after master FX and the analog filter, before the pot
+  and trim). New SP-16 build on the stick (previous in backup/sp16-tracker-0.6.0-pre1).
