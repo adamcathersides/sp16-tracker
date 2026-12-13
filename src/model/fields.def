@@ -173,7 +173,7 @@ APP_FIELD(Track, mute,        6, "track.mute")
 APP_FIELD(Track, solo,        7, "track.solo")
 APP_FIELD(Track, muteMode,    8, "track.muteMode")
 APP_FIELD(Track, colour,      9, "track.colour")
-APP_FIELD(Track, category,   10, "")
+// tag 10 (category: the stock sample category, stock import / export only) retired: never reuse it
 APP_FIELD(Track, name,       11, "")
 APP_FIELD(Track, inputSource,12, "track.input")
 APP_FIELD(Track, thruBypass, 13, "track.thruBypass")
@@ -383,18 +383,9 @@ APP_FIELD(TrackerInstrument, insertFx,    24, "") // DESIGN-v2 §2b: the instrum
 APP_FIELD(TrackerInstrument, lfo,         25, "") // its LFO
 APP_MODEL_END(TrackerInstrument)
 
-APP_MODEL_STRUCT(ProjectOrigin)
-APP_FIELD(ProjectOrigin, format,             1, "")
-APP_FIELD(ProjectOrigin, file,               2, "")
-APP_FIELD(ProjectOrigin, contentId,          3, "")
-APP_FIELD(ProjectOrigin, sourceVersion,      4, "")
-APP_FIELD(ProjectOrigin, sourceMinorVersion, 5, "")
-APP_FIELD(ProjectOrigin, importer,           6, "")
-APP_MODEL_END(ProjectOrigin)
-
 APP_MODEL_STRUCT(Project)
 APP_FIELD(Project, settings,    1, "")
-APP_FIELD(Project, origin,      2, "")
+// tag 2 (origin: where a stock import came from) retired with the stock import: never reuse it
 APP_FIELD(Project, scenes,      3, "")
 APP_FIELD(Project, arrangement, 4, "")
 APP_FIELD(Project, ribbon,      5, "")

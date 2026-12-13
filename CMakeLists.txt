@@ -32,7 +32,6 @@ option(APP_LINUX_JACK "Linux desktop: JACK audio/MIDI backend (libjack is loaded
 include(cmake/Deck.cmake)  # deck (FetchContent): deck::base, deck::hal, deck::board, deck::platform, deck_deliverable()
 include(cmake/Flags.cmake) # app_target_defaults(), app_module()
 
-add_subdirectory(third_party/zlib) # stock project import/export
 add_subdirectory(third_party/clap) # PLUGIN tracks (header-only)
 # fork 0.7.0: the web display's browser audio over WebRTC (docs/tracker/WEBRTC.md): libdatachannel (data channels
 # only) on the vendored Mbed TLS. Foreign code: its own flags, no warnings.

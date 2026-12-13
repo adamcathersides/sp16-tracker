@@ -4,9 +4,9 @@
 // progress, supersede, missing files, stock sidecars; worker loads end to end through the completion queue.
 #include "LibraryTestAudio.h"
 
-#include "services/interop/sp16/ValueTreeCodec.h"
 #include "services/library/Decoder.h"
 #include "services/library/TrackSamples.h"
+#include "services/library/WavDat.h"
 #include "services/library/Workers.h"
 
 #include <catch_amalgamated.hpp>
@@ -450,13 +450,9 @@ TEST_CASE("lib.tracks: retryFailed loads the samples that were missing once thei
 
 TEST_CASE("lib.tracks: a stock .wav.dat sidecar gives the sample's BPM and bars", "[library][tracks]")
 {
-    using namespace services::interop::sp16;
     Fixture f;
     const auto file = writeSample(f.samples() / "loop.wav", 4410);
-    Node n;
-    n.type = "SampleAdjunctData";
-    n.props = {{"bar", Var::ofDouble(2.0)}, {"bpm", Var::ofDouble(126.5)}, {"sampleNum", Var::ofInt(4410)}};
-    const auto bytes = encodeTree(n);
+    const auto bytes = services::library::encodeWavDat({2.0, 126.5, 4410});
     std::vector<unsigned char> raw(bytes.size());
     std::memcpy(raw.data(), bytes.data(), bytes.size());
     REQUIRE(libtest::writeFile(fs::path(file.string() + ".dat"), raw));

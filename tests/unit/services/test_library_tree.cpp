@@ -3,8 +3,8 @@
 // locations, alias paths both ways, removable volumes, read-only roots.
 #include "LibraryTestAudio.h"
 
-#include "services/interop/sp16/ValueTreeCodec.h"
 #include "services/library/SampleLibrary.h"
+#include "services/library/WavDat.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -42,11 +42,7 @@ void writeSample(const fs::path& file, std::int64_t frames, int channels = 1, do
 
 void writeDat(const fs::path& sample, double bars, double bpm)
 {
-    using namespace services::interop::sp16;
-    Node n;
-    n.type = "SampleAdjunctData";
-    n.props = {{"bar", Var::ofDouble(bars)}, {"bpm", Var::ofDouble(bpm)}, {"sampleNum", Var::ofInt(0)}};
-    const auto b = encodeTree(n);
+    const auto b = services::library::encodeWavDat({bars, bpm, 0});
     std::vector<unsigned char> raw(b.size());
     std::memcpy(raw.data(), b.data(), b.size());
     REQUIRE(libtest::writeFile(fs::path(sample.string() + ".dat"), raw));

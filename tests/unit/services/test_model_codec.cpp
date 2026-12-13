@@ -76,7 +76,7 @@ std::unique_ptr<model::Project> roundTrip(const model::Project& p, DecodeReport&
     const auto bytes = cbor::encode(toCbor(p));
     auto decoded = cbor::decode(bytes);
     REQUIRE(decoded.ok());
-    auto out = model::newProject();
+    auto out = std::make_unique<model::Project>(); // the encoding is sparse against the members' defaults
     fromCbor(decoded.value(), *out, report);
     return out;
 }
@@ -311,6 +311,30 @@ TEST_CASE("model codec: a pattern COLOUR saved by 0.1.4–0.1.7 (tag 4, a 0–15
     CHECK(back->song.patterns[1].name == "Chorus");
     CHECK(back->song.patterns[1].rows == 32);
     CHECK(report.unknownFields == 1); // kept as it was, not an error
+}
+
+TEST_CASE("model codec: a project saved with the retired stock-import fields (Project tag 2 origin, Track tag 10 "
+          "category) loads intact",
+          "[services][codec]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->settings.tempo = 133.0;
+    p->scenes[0].tracks[3].name = "Kick";
+    cbor::Map origin; // as an import wrote ProjectOrigin: format, file, contentId
+    origin.emplace_back(cbor::Value(1), cbor::Value("sp16-prj"));
+    origin.emplace_back(cbor::Value(2), cbor::Value("BASIC.PRJ"));
+    origin.emplace_back(cbor::Value(3), cbor::Value("sha256:00"));
+    p->unknown.fields.emplace_back(2, cbor::encode(cbor::Value(std::move(origin))));
+    p->scenes[0].tracks[3].unknown.fields.emplace_back(10, cbor::encode(cbor::Value("Drums")));
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(report.unknownFields == 2); // kept as they were, not an error
+    CHECK(back->settings.tempo == 133.0);
+    CHECK(back->scenes[0].tracks[3].name == "Kick");
+    CHECK(*back == *p); // written back unchanged
 }
 
 TEST_CASE("model codec: an instrument's freesp16 sound (fork, P1 one pool) round-trips", "[services][codec][trk]")

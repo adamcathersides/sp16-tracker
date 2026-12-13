@@ -2,8 +2,8 @@
 #include "services/library/SampleLibrary.h"
 
 #include "deck/os/File.h"
-#include "services/interop/sp16/StockDisk.h"
 #include "services/library/AudioFile.h"
+#include "services/library/WavDat.h"
 
 #include <algorithm>
 #include <cctype>
@@ -120,8 +120,8 @@ Entry fileEntry(const fs::path& f, std::string aliasPath, bool removable, bool m
     else
         e.readable = false;
     if (maySidecar)
-        if (auto bytes = base::os::readFile(f.string() + ".dat", interop::sp16::kMaxWavDatBytes + 1))
-            if (auto dat = interop::sp16::parseWavDat(bytes.value()))
+        if (auto bytes = base::os::readFile(f.string() + ".dat", kMaxWavDatBytes + 1))
+            if (auto dat = parseWavDat(bytes.value()))
             {
                 e.bpm = std::max(0.0, dat.value().bpm);
                 e.bars = std::max(0.0, dat.value().bar);
