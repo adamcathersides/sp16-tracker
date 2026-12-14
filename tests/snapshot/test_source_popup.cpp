@@ -1,11 +1,12 @@
-// THRU SOURCE (gui/popups/SourcePopup.cpp, "track.source"): the GUI's copy of the input code space matches the
-// model's; the popup lists INTERNAL's LINE IN and the chosen USB interface by name with its channels, the rotary walks
-// devices and channels, a push chooses; TRACK MENU's SOURCE names the side, the device and the channel; the sampling
-// screens' SOURCE chip opens the same popup for sampling.source (code 3 = RESAMPLE, MASTER OUT).
+// The SOURCE picker (gui/popups/SourcePopup.cpp): the GUI's copy of the input code space matches the model's; the
+// picker lists INTERNAL's LINE IN and the chosen USB interface by name with its channels, the rotary walks devices and
+// channels, a push chooses; the sampling screens' SOURCE chip opens it for sampling.source (code 3 = RESAMPLE, MASTER
+// OUT).
 #include "snapshot/Fixture.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/popups/InputSourcesView.h"
+#include "gui/popups/SourcePicker.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "gui/screens/utility/SettingsList.h"
 #include "model/InputCodes.h"
@@ -41,6 +42,12 @@ struct SourceFixture : snapshot::ShellFixture
     }
     int source() { return static_cast<int>(std::lround(values.get("track.input", shell->state().trackScope()))); }
     void setSource(int code) { values.set("track.input", shell->state().trackScope(), static_cast<float>(code)); }
+    // The picker over track.input (any opener's request: the current code, where the choice goes).
+    bool openPicker()
+    {
+        return pp::openSourcePicker(*shell, {pp::SourceUse::Thru, source(), "SOURCE",
+                                             [this](int code) { setSource(code); }}) != nullptr;
+    }
     void send(hal::ControlEvent e)
     {
         now += 1;
@@ -113,13 +120,13 @@ TEST_CASE("source popup: the texts name the side, the channel and STEREO / MONO"
 TEST_CASE("source popup: the rotary walks INTERNAL's channels, BACK changes nothing", "[gui][popup][source]")
 {
     SourceFixture fx;
-    REQUIRE(fx.shell->open(pp::kSourcePopup));
+    REQUIRE(fx.openPicker());
     fx.settle();
     fx.turn(2); // LINE IN L/R → L → R
     fx.back();
     CHECK(fx.shell->popupDepth() == 0);
     CHECK(fx.source() == 0);
-    REQUIRE(fx.shell->open(pp::kSourcePopup));
+    REQUIRE(fx.openPicker());
     fx.settle();
     fx.turn(3); // … L+R
     fx.push();
@@ -130,7 +137,7 @@ TEST_CASE("source popup: no interface chosen says where to choose one", "[gui][p
 {
     SourceFixture fx;
     fx.inputs.lineInputs = 0;
-    REQUIRE(fx.shell->open(pp::kSourcePopup));
+    REQUIRE(fx.openPicker());
     fx.settle();
     CHECK(fx.drewText("NO INPUT ON THIS DEVICE"));
     CHECK(fx.drewText("NOT AVAILABLE"));

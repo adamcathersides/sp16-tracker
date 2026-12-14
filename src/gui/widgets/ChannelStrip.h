@@ -34,7 +34,7 @@ struct ChannelStripModel
     float pan = 0;     // −1 … +1
     float send01 = 0;  // 0 … 1
     bool mute = false, solo = false, selected = false;
-    bool hasContent = true, otherSolo = false, midi = false;
+    bool hasContent = true, otherSolo = false;
     std::uint32_t colour = 0; // pad colour (0xAARRGGBB)
     std::uint32_t colourDim = 0;
     std::string_view outAssign = "--";

@@ -20,7 +20,6 @@
 namespace
 {
 using gui::screens::TrackerCellKind;
-using gui::screens::TrackerTrackKind;
 
 const gui::screens::TrackerView& demoView()
 {
@@ -30,9 +29,8 @@ const gui::screens::TrackerView& demoView()
     for (int t = 0; t < core::kTracks; ++t)
     {
         auto& tv = v.tracks[static_cast<std::size_t>(t)];
-        tv.kind = t < 8 ? TrackerTrackKind::Sample : t < 12 ? TrackerTrackKind::Midi : TrackerTrackKind::Plugin;
-        tv.noteMin = tv.kind == TrackerTrackKind::Sample ? 36 : 0;
-        tv.noteMax = tv.kind == TrackerTrackKind::Sample ? 84 : 119;
+        tv.noteMin = t < 8 ? 36 : 0;
+        tv.noteMax = t < 8 ? 84 : 119;
     }
     v.tracks[3].muted = true;
     auto put = [&](int t, int r, int note, int vel) {

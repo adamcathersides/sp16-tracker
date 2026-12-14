@@ -14,6 +14,7 @@
 #include "deck/os/Paths.h"
 #include "deck/os/Process.h"
 #include "domain/FxEdits.h"
+#include "domain/PluginState.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/bridge/EngineBridge.h"
@@ -237,7 +238,7 @@ TEST_CASE("PluginHost: the scan runs in the background; slots wait for it")
     REQUIRE(host->scanned());
     CHECK(host->tracks().live(0, kTrack));
 }
-TEST_CASE("PluginHost: SELECT PLUGIN lists the scanned instruments; a choice mounts it on the track")
+TEST_CASE("PluginHost: LOAD PLUGIN lists the scanned instruments; a PLUGIN track's plug-in mounts")
 {
     Rig rig;
     auto host = rig.host(); // the scan runs on the first request, synchronously here
@@ -263,34 +264,26 @@ TEST_CASE("PluginHost: SELECT PLUGIN lists the scanned instruments; a choice mou
         };
         CHECK(lower(view->plugins[i - 1].name) <= lower(view->plugins[i].name)); // A→Z without case
     }
-    CHECK(view->current == -1);
-    CHECK(view->currentName.empty());
-    int synth = -1;
-    for (std::size_t i = 0; i < view->plugins.size(); ++i)
-        if (view->plugins[i].id == "test.synth.clap")
-            synth = static_cast<int>(i);
-    REQUIRE(synth >= 0);
+    bool synth = false;
+    for (const auto& plugin : view->plugins)
+        synth = synth || plugin.id == "test.synth.clap";
+    REQUIRE(synth);
 
-    // TRACK TYPE = PLUGIN (track 1, scene 1), then SELECT PLUGIN: one undo step, and the host mounts it.
+    // A PLUGIN track (track 1, scene 1; an old project's) with the synth: one undo step, and the host mounts it.
     auto p = std::make_unique<model::Project>(rig.bus.project());
     p->scenes[0].tracks[0].type = model::TrackType::Plugin;
     rig.bus.replaceProject(std::move(p));
-    REQUIRE(router.command({"plugin.select", 0, 0, synth}));
+    REQUIRE(domain::plugins::setTrackPlugin(rig.bus, 0, 0, "test.synth.clap", "Synth (CLAP notes)"));
     CHECK(rig.slot(0, 0).id == "test.synth.clap");
-    CHECK(rig.slot(0, 0).name == "Synth (CLAP notes)");
-    view = static_cast<const gui::popups::PluginSelectView*>(router.view("plugin.select"));
-    CHECK(view->current == synth);
-    CHECK(view->currentName == "Synth (CLAP notes)");
     host->frame(16, 0, -1);
     CHECK(host->tracks().mounted(0, 0));
 
-    REQUIRE(router.command({"plugin.select", 0, 0, -1})); // NONE
+    REQUIRE(domain::plugins::setTrackPlugin(rig.bus, 0, 0, {}, {})); // none
     CHECK(rig.slot(0, 0).id.empty());
     host->frame(32, 0, -1);
     CHECK_FALSE(host->tracks().mounted(0, 0));
     REQUIRE(rig.bus.undo());
     CHECK(rig.slot(0, 0).id == "test.synth.clap");
-    CHECK_FALSE(router.command({"plugin.select", 0, 0, 99}));
 }
 
 namespace
@@ -683,6 +676,7 @@ TEST_CASE("PluginHost: a plug-in that leaves its track or FX slot keeps the turn
     REQUIRE(tracks != nullptr);
     REQUIRE(effects != nullptr);
     const int midi = indexOf(tracks->plugins, "test.synth.midi"), mono = indexOf(effects->plugins, "test.mono");
+    const std::string midiId = midi >= 0 ? std::string(tracks->plugins[static_cast<std::size_t>(midi)].id) : std::string();
     REQUIRE(midi >= 0);
     REQUIRE(mono >= 0);
 
@@ -718,9 +712,10 @@ TEST_CASE("PluginHost: a plug-in that leaves its track or FX slot keeps the turn
         REQUIRE_FALSE(host->tracks().mounted(0, 0));
         REQUIRE(rig.bus.undo());
     }
-    SECTION("SELECT PLUGIN another one, then undo")
+    SECTION("another plug-in on the track (its live state kept first), then undo")
     {
-        REQUIRE(router.command({"plugin.select", 0, 0, midi}));
+        host->keepTrackState(0, 0);
+        REQUIRE(domain::plugins::setTrackPlugin(rig.bus, 0, 0, midiId, "MIDI synth"));
         frames();
         REQUIRE(host->tracks().ref(0, 0)->pluginId == "test.synth.midi");
         REQUIRE(rig.bus.undo());

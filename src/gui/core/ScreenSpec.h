@@ -28,7 +28,6 @@ enum class ContextBarKind : std::uint8_t
 {
     Menu,
     TrackContext,
-    TrackTypeBypass,
     None
 };
 struct RailItemSpec

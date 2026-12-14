@@ -364,17 +364,6 @@ void WaveformEditor::drawEditor(DrawList& dl, const UiContext& ctx, RectF r, con
         vline(dl, xl, y0, y1, 1, p.accent);
         flag(dl, ctx, xl, r.bottom() - 32, "L", p.accent, p.onAccent, true);
     }
-    // Step-hold ghosts: the locked positions as mod-outlined flags beside the base flags (playback.md "Step held").
-    static constexpr std::string_view letters[] = {"S", "L", "E"};
-    for (int k = 0; k < 3; ++k)
-        if (m.ghostMask & (1u << k))
-        {
-            const float gx = xOf(m, plot, m.lockGhosts[static_cast<std::size_t>(k)]);
-            if (! inPlot(gx))
-                continue;
-            vline(dl, gx, y0, y1, 1, theme::withOpacity(p.mod, 0.8f));
-            flag(dl, ctx, k == 2 ? gx - 24 : gx, k == 0 ? y0 : r.bottom() - 32, letters[k], p.mod, p.mod, k != 2, true);
-        }
     if (m.play >= 0)
     {
         const float px = xOf(m, plot, m.play);

@@ -300,8 +300,7 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         else
             feeds.setScopesLive(false);
     }
-    fillUiState(state, bus_.project(), live ? &feed : nullptr,
-                static_cast<const gui::popups::InputSourcesView*>(router_.view(gui::popups::kInputSourcesView)));
+    fillUiState(state, bus_.project(), live ? &feed : nullptr);
     pattern_ = state.pattern - 1;
     // P2 POOL: the context bar's INSTRUMENT chip (the selected slot, its label).
     if (context_.settings != nullptr)

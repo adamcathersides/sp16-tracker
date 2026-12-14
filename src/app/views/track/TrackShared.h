@@ -76,6 +76,6 @@ void registerPluginPage(UiRouter&, Shared&); // the PLUGIN page and a PLUGIN tra
 void registerBrowse(UiRouter&, Shared&);
 void registerSlices(UiRouter&, Shared&);
 void registerLfo(UiRouter&, Shared&);
-void registerTrackMisc(UiRouter&, Shared&); // samples, midi.outChannels
+void registerTrackMisc(UiRouter&, Shared&); // samples, track.name
 void registerSampling(UiRouter&, Shared&);
 } // namespace app::track

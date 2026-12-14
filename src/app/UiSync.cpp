@@ -5,7 +5,6 @@
 #include "dsp/GainLaw.h"
 #include "gui/core/Feeds.h"
 #include "gui/core/UiState.h"
-#include "gui/popups/InputSourcesView.h"
 #include "model/Project.h"
 
 #include <algorithm>
@@ -15,10 +14,6 @@ namespace app
 {
 namespace
 {
-constexpr std::string_view kTypes[] = {"SMPL", "THRU", "MIDI", "AS-1", "PLUG"}; // model::TrackType order
-constexpr std::string_view kStretch[] = {"OFF", "RSMPL", "M.TMP"};
-constexpr std::string_view kLoop = "\xE2\x9F\xB2", kOneShot = "\xE2\x86\x92"; // ⟲ →
-
 std::string_view fileName(std::string_view path) noexcept
 {
     if (const auto slash = path.find_last_of('/'); slash != std::string_view::npos)
@@ -27,8 +22,7 @@ std::string_view fileName(std::string_view path) noexcept
 }
 } // namespace
 
-void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed* feed,
-                 const gui::popups::InputSourcesView* inputs) noexcept
+void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed* feed) noexcept
 {
     const int current = feed != nullptr ? feed->scene : (p.settings.currentScene & (core::kScenes - 1));
     st.scene = current + 1;
@@ -41,31 +35,15 @@ void fillUiState(gui::UiState& st, const model::Project& p, const engine::UiFeed
     {
         const auto& x = scene.tracks[static_cast<std::size_t>(t)];
         auto& s = st.tracks[static_cast<std::size_t>(t)];
-        s.typeBadge = kTypes[static_cast<std::size_t>(x.type) % std::size(kTypes)];
         s.muted = x.mute || (anySolo && ! x.solo);
         s.soloed = x.solo;
-        s.missing = false;
-        if (x.type == model::TrackType::Thru) // its SOURCE: the LINE IN / USB channel(s) it passes through
-            s.missing = ! gui::popups::sourcePresent(inputs, x.inputSource);
         s.ownName = x.name; // TRACK NAME: shown instead of the sample's
-        if (x.type != model::TrackType::Sample)
-        {
-            s.hasContent = true;
-            s.name = x.name;
-            s.sampleName = {};
-            s.stretchBadge = {};
-            s.loopGlyph = {};
-            continue;
-        }
         const auto* ref = x.playback.sample.empty() ? nullptr : p.sample(x.playback.sample);
-        s.hasContent = ref != nullptr || s.loading >= 0;
+        s.hasContent = ref != nullptr;
         std::string_view name;
         if (ref != nullptr)
             name = ref->name.empty() ? fileName(ref->path) : std::string_view(ref->name);
-        s.sampleName = name;
         s.name = x.name.empty() ? name : std::string_view(x.name);
-        s.stretchBadge = kStretch[static_cast<std::size_t>(x.playback.stretch) % std::size(kStretch)];
-        s.loopGlyph = x.playback.loop ? kLoop : kOneShot;
     }
     double bpm = feed != nullptr && feed->bpm > 0 ? static_cast<double>(feed->bpm) : p.settings.tempo;
     // The followed source (midi_rt::SyncSource order): its badge, lost state and tempo (UID-630).

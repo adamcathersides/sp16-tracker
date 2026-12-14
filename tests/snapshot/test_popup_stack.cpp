@@ -160,25 +160,6 @@ TEST_CASE("popup stack: a SettingPopup edits with push, turn, push; BACK restore
     CHECK(h.shell->popupDepth() == 0);
 }
 
-TEST_CASE("popup stack: a long enum row opens the nested list (UID-914)", "[gui][shell][popup]")
-{
-    Harness h;
-    REQUIRE(h.shell->open("midi.progChange"));
-    h.frame();
-    REQUIRE(h.shell->popupDepth() == 1);
-    h.press(sp16::Control::SelectorPush); // 128 options: the nested ListPopup
-    h.frame();
-    REQUIRE(h.shell->popupDepth() == 2);
-    auto* list = dynamic_cast<gui::ListPopup*>(h.shell->topPopup());
-    REQUIRE(list != nullptr);
-    CHECK(list->focusedItem() == 0);
-    h.turn(sp16::Control::Selector, 5);
-    h.press(sp16::Control::SelectorPush);
-    h.frame();
-    CHECK(h.shell->popupDepth() == 1);
-    CHECK(h.value("midi.program") == 5.0f);
-}
-
 TEST_CASE("popup stack: a Message defaults to the affirmative button, BACK is CANCEL (UID-906)", "[gui][shell][popup]")
 {
     Harness h;
@@ -350,14 +331,14 @@ TEST_CASE("popup stack: a registered list popup writes its bound parameter; a cl
           "[gui][shell][popup]")
 {
     Harness h;
-    REQUIRE(h.shell->open("track.type"));
+    REQUIRE(h.shell->open("scale.type"));
     h.frame();
-    h.turn(sp16::Control::Selector, 2); // SAMPLE → THRU → MIDI
+    h.turn(sp16::Control::Selector, 2); // the third scale
     h.press(sp16::Control::SelectorPush);
-    CHECK(h.value("track.type") == 2.0f);
+    CHECK(h.value("scale.type") == 2.0f);
     CHECK(h.shell->popupDepth() == 0);
     // The close fade runs only without input in between (input ends every transition at once).
-    h.shell->open("track.type");
+    h.shell->open("scale.type");
     h.frame(500);
     h.shell->topPopup()->closed = true; // what a choice does, without an input event
     h.frame(10);

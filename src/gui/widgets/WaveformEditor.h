@@ -49,8 +49,6 @@ struct WaveformModel
     int gridCount = 16;
     double zoomCentre = 0.5, zoomX = 1, zoomY = 1; // window = centre ± 0.5 / zoomX of the sample
     int activeCursor = 0;                          // 0 S, 1 L, 2 E, −1 none
-    std::array<std::int64_t, 3> lockGhosts{};      // S, L, E positions locked on the held step
-    std::uint8_t ghostMask = 0;                    // bit k = ghost k shown
     int slices = 0, currentSlice = 0;              // SET SLICE: slice boxes instead of flags
     // The slice starts in frames plus the sample end (slices + 1 entries; empty = `slices` equal slices /
     // the equal `gridCount` grid). With points, PLAYBACK draws its grid at them (SLC-011) and SET SLICE draws its lines

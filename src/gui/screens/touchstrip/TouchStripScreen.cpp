@@ -199,7 +199,6 @@ public:
         c.value = v;
         format(*spec, place(place_).target, v, colText_[column], sizeof colText_[column]);
         c.valueText = colText_[column];
-        c.locked = false;
         c.disabled = false;
     }
     long long stripSteps(int column, const ColumnSpec&, bool fine) const override

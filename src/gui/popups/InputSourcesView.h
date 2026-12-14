@@ -20,7 +20,6 @@
 namespace gui::popups
 {
 inline constexpr std::string_view kInputSourcesView = "audio.inputs";
-inline constexpr std::string_view kSourcePopup = "track.source";            // THRU SOURCE
 inline constexpr std::string_view kSamplingSourcePopup = "sampling.source"; // SAMPLING SOURCE
 
 // Who takes the input: code 3 means L+R summed for a THRU track, RESAMPLE (the master, always there) for the sampler;

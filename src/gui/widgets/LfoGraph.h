@@ -3,7 +3,7 @@
 // waveform (2 lpx track colour) across the window with DEPTH / 127 of the half-height and PHASE OFFSET shifting its
 // start, the `+depth` / `−depth` caption labels, the window grid (free: 4 s with second lines; SYNC: 2 bars with beat
 // lines and `BAR n` labels at y 588), the live value (7 lpx playhead dot + 1 lpx 50 % line) while the transport runs,
-// a step's locked waveform as a mod dashed overlay, and the NONE / BYPASS states (40 % waveform, caption / badge).
+// and the NONE / BYPASS states (40 % waveform, caption / badge).
 //
 // The waveform is cached: setShape() recomputes the 497 column ends only when a parameter changed (the "992-point
 // polyline cached per parameter change" budget: one sample every 2 lpx = every canvas pixel of the 800 px panel), and
@@ -50,7 +50,6 @@ public:
     // The graph's API, with the window's cycles and the Random seed added.
     void setShape(int shape, float depth01, float phase01, bool sync, double bpm, float cycles,
                   std::uint32_t seed = 1, bool oneShot = false) noexcept;
-    void setLocked(const LfoView* locked) noexcept; // null = no overlay
     // The live value: x01 = position in the window, value = the LFO's output −1…+1 (before DEPTH).
     void setLive(float x01, float value, bool on) noexcept;
     void setStyle(std::uint32_t trackColour, int depthLabel, bool noDestination, bool bypassed) noexcept;
@@ -63,12 +62,12 @@ public:
 
 private:
     static void sample(const LfoView&, std::array<float, kColumns + 1>& out) noexcept;
-    void column(DrawList&, std::uint32_t colour, const std::array<float, kColumns + 1>& y, bool dashed) const;
+    void column(DrawList&, std::uint32_t colour, const std::array<float, kColumns + 1>& y) const;
 
-    LfoView view_{}, locked_{};
-    bool hasLocked_ = false, sync_ = false, fresh_ = false, freshLocked_ = false;
+    LfoView view_{};
+    bool sync_ = false, fresh_ = false;
     double bpm_ = 120;
-    std::array<float, kColumns + 1> y_{}, lockedY_{};
+    std::array<float, kColumns + 1> y_{};
     float liveX_ = 0, liveValue_ = 0;
     bool liveOn_ = false;
     std::uint32_t colour_ = 0xFFFFFFFF;

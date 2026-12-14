@@ -1,23 +1,19 @@
-// PLUGIN (track.plugin; freesp16 PR #16's OPEN UI page, plan §10.2; v1 ui/screens/plugin/PluginScreen.cpp): the
-// selected track's CLAP instrument in the current scene. Template full, context bar trackContext (BACK + track box),
-// parent TRACK MENU (its OPEN UI); view plugin.page (PluginView.h), commands in Commands.md.
+// INSTRUMENT PLUGIN (track.pluginInstrument; fork, tracker-first M3 — freesp16 PR #16's OPEN UI page, plan §10.2): a
+// pool PLUGIN instrument's CLAP instance (the slot in UiState::browseInstrument). Template full, context bar
+// trackContext (BACK + track box), parent INSTRUMENT; view plugin.page (PluginView.h), commands in Commands.md.
 //   - With org.sixteen.screen/2: the plug-in's canvas fills the body, 1:1 on the unit's panel (780 × 285 px at
 //     {16, 152} lpx); a touch that starts inside it, the rotary and its push go to the plug-in. The page opens the
 //     canvas while it is shown (plugin.screen); the app renders it when the plug-in asks and hands over the rectangles
-//     that changed (a DrawList image). Bypassed: the canvas dims under a BYPASSED chip.
-//   - Without: the host's parameter page — the name, the vendor, ‹ PG n/m ›, PRESETS, SELECT PLUGIN and BYPASS, six
-//     cards with the encoders' parameters (SHIFT: slots 7–8 on the first two when the page has them); the rotary steps
-//     the page, a touch on a card turns its parameter by dragging (UI-123). PRESETS opens the plug-in's presets
-//     (popup plugin.presets, PluginPresets.h).
-//   - SHIFT + push opens the PLUGIN menu (SELECT PLUGIN, PRESETS, BYPASS) on both pages: over a canvas the only way
-//     to them.
+//     that changed (a DrawList image).
+//   - Without: the host's parameter page — the name, the vendor, ‹ PG n/m ›, LOAD PLUGIN, six cards with the encoders'
+//     parameters (SHIFT: slots 7–8 on the first two when the page has them); the rotary steps the page, a touch on a
+//     card turns its parameter by dragging (UI-123).
+//   - LOAD PLUGIN (also SHIFT + push on both pages: over a canvas the only way to it) opens the instrument's own
+//     chooser (popup instrument.plugin, LOAD INSTRUMENT's list) for this slot.
 //   - The six encoders: PluginKnobs (plugin.turn, through the plug-in's remote-controls pages).
-//   - No plug-in on the track: NO PLUGIN and SELECT PLUGIN; one that does not run: its name, why, SELECT PLUGIN.
-//   - The page keeps its instrument (SelectionKeeper): a pad of another PLUGIN track moves the page to that one; any
-//     other pad plays without taking the selection, so the page, the encoders and MIDI stay on the instrument.
+//   - No plug-in in the slot: NO PLUGIN and LOAD PLUGIN; one that does not run: its name, why, LOAD PLUGIN.
 #include "deck/boards/sp16/Controls.h"
 #include "gui/screens/plugin/PluginKnobs.h"
-#include "gui/screens/plugin/PluginPresets.h"
 #include "gui/screens/plugin/PluginView.h"
 
 #include "gui/core/Layout.h"
@@ -27,7 +23,6 @@
 #include "gui/screens/TrackInfo.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
-#include "gui/widgets/Toggle.h"
 #include "gui/widgets/TrackTile.h"
 
 #include <algorithm>
@@ -44,10 +39,10 @@ using Kind = hal::ControlEvent::Kind;
 using Status = PluginPageView::Status;
 
 constexpr RectF kBody{16, L::contentTop, 1248, L::contentH}; // {16, 152, 1248, 456} lpx = 780 × 285 px on the unit
-constexpr RectF kPick{490, 404, 300, 64};                    // SELECT PLUGIN of the empty states
+constexpr RectF kPick{490, 404, 300, 64};                    // LOAD PLUGIN of the empty states
 // The parameter page's header row.
 constexpr RectF kPrev{496, 168, 60, 56}, kNext{672, 168, 60, 56};
-constexpr RectF kPresets{748, 168, 152, 56}, kSelect{912, 168, 184, 56}, kBypass{1108, 168, 136, 56};
+constexpr RectF kSelect{1060, 168, 184, 56}; // LOAD PLUGIN
 constexpr float kRuleY = 238;
 constexpr RectF cardRect(int col) noexcept
 {
@@ -60,27 +55,10 @@ constexpr RectF canvasRect(int w, int h) noexcept
 }
 constexpr std::int32_t kTouchDown = 0, kTouchMove = 1, kTouchUp = 2; // sixteen_touch_phase
 
-class PluginPage final : public Widget, public StripOwner, public PresetOwner, public SelectionKeeper
+class PluginPage final : public Widget, public StripOwner
 {
 public:
-    // SelectionKeeper: while the page shows an instrument only another PLUGIN track takes it; a pad of any other track
-    // just plays. Opened on a track without one (NO PLUGIN), the page follows the pads as before.
-    bool keepsSelection(int track) const override
-    {
-        return host_ != nullptr && trackMode(*host_, host_->state().selectedTrack) == 4 && trackMode(*host_, track) != 4;
-    }
-
-    // PresetOwner: the instrument's presets (view "plugin.presets"): the PRESET card in the context bar, in the place
-    // the FX slots' card is (a plug-in's own screen fills the body, sp16plugins SPEC 9.5).
-    PresetSource* presetSource() const override
-    {
-        const auto* v = host_ != nullptr ? host_->viewAs<PluginPresetsView>("plugin.presets") : nullptr;
-        return v != nullptr ? v->source : nullptr;
-    }
-
-public:
-    // poolInstrument ≥ 0 (fork, tracker-first M3): the page of that pool PLUGIN instrument ("track.pluginInstrument").
-    explicit PluginPage(const BodyArgs& a, int poolInstrument = -1) : host_(a.host), knobs_(a.host)
+    PluginPage(const BodyArgs& a, int poolInstrument) : host_(a.host), knobs_(a.host), instrument_(poolInstrument)
     {
         if (host_ == nullptr)
             return;
@@ -118,12 +96,6 @@ public:
             const auto r = canvasRect(v->screen.width, v->screen.height);
             dl.fill(kBody, p.bg);
             dl.image(r, v->screen);
-            if (bypassed())
-            {
-                dl.fill(r, theme::withOpacity(p.bg, 0.55f));
-                dl.fill({kBody.right() - 144, kBody.y + 16, 128, 32}, p.warn, tk::radiusS);
-                dl.text(kBody.right() - 80, kBody.y + 32, Align::Centre, TextStyleId::Label, p.onAccent, "BYPASSED");
-            }
             return;
         }
         parameters(dl, ctx, *v, colour);
@@ -144,10 +116,8 @@ public:
         const bool shift = host_->state().shift;
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
-            if (! live)
-                host_->open("plugin.select");
-            else if (shift)
-                menu();
+            if (! live || shift)
+                choose();
             else if (canvas(*v))
                 host_->command({"plugin.push", 0, 0, 0});
             return true;
@@ -168,19 +138,15 @@ public:
         if (! live)
         {
             if (contains(kPick, x, y))
-                host_->open("plugin.select");
+                choose();
             return contains(kBody, x, y);
         }
         if (contains(hitArea(kPrev), x, y))
             host_->command({"plugin.page", -1, 0, 0});
         else if (contains(hitArea(kNext), x, y))
             host_->command({"plugin.page", 1, 0, 0});
-        else if (contains(kPresets, x, y))
-            host_->open("plugin.presets");
         else if (contains(kSelect, x, y))
-            host_->open("plugin.select");
-        else if (contains(kBypass, x, y))
-            toggleBypass();
+            choose();
         else
             for (int col = 0; col < core::kKnobs; ++col)
                 if (contains(cardRect(col), x, y) && ! slotOf(*v, col).name.empty())
@@ -205,10 +171,11 @@ private:
     {
         return v.hasScreen && v.screenOpen && v.screen.pixels != nullptr;
     }
-    bool bypassed() const { return trackFlag(*host_, "plugin.bypass", host_->state().selectedTrack); }
-    void toggleBypass()
+    // LOAD PLUGIN: the instrument's own chooser (LOAD INSTRUMENT's PLUGIN list) for this slot.
+    void choose()
     {
-        setTrackParam(*host_, "plugin.bypass", host_->state().selectedTrack, bypassed() ? 0.0f : 1.0f);
+        host_->state().browseInstrument = instrument_;
+        host_->open("instrument.plugin");
     }
     const PluginParamView& slotOf(const PluginPageView& v, int col) const
     {
@@ -240,34 +207,6 @@ private:
         return true;
     }
 
-    // The PLUGIN menu: SELECT PLUGIN, PRESETS and BYPASS.
-    void menu()
-    {
-        enum : int
-        {
-            kSelectItem,
-            kPresetsItem,
-            kBypassItem
-        };
-        ListRequest req;
-        req.title = "PLUGIN";
-        req.items.push_back({"SELECT PLUGIN", {}, {}, kSelectItem});
-        req.items.push_back({"PRESETS", {}, {}, kPresetsItem});
-        req.items.push_back(
-            {bypassed() ? std::string_view("BYPASS: ON") : std::string_view("BYPASS: OFF"), {}, {}, kBypassItem});
-        req.current = -1;
-        req.onChoose = [this](int, const ListItem& item)
-        {
-            if (item.value == kSelectItem)
-                host_->open("plugin.select");
-            else if (item.value == kPresetsItem)
-                host_->open("plugin.presets");
-            else
-                toggleBypass();
-        };
-        host_->showList(std::move(req));
-    }
-
     void empty(DrawList& dl, const UiContext& ctx, const PluginPageView* v, std::uint32_t colour) const
     {
         const auto& p = ctx.palette;
@@ -278,7 +217,7 @@ private:
         if (s == Status::None)
         {
             dl.text(cx, 296, Align::Centre, TextStyleId::Display, p.text2, "NO PLUGIN");
-            dl.text(cx, 344, Align::Centre, TextStyleId::Body, p.text3, "Choose a CLAP instrument for this track.");
+            dl.text(cx, 344, Align::Centre, TextStyleId::Body, p.text3, "Choose a CLAP instrument for this slot.");
         }
         else
         {
@@ -292,13 +231,12 @@ private:
                 dl.text(cx, 344, Align::Centre, TextStyleId::Body, p.warn,
                         v->error.empty() ? std::string_view("NOT INSTALLED") : v->error);
         }
-        Button::draw(dl, ctx, kPick, {"SELECT PLUGIN", ButtonStyle::Primary, false, false, true});
+        Button::draw(dl, ctx, kPick, {"LOAD PLUGIN", ButtonStyle::Primary, false, false, true});
     }
 
     void parameters(DrawList& dl, const UiContext& ctx, const PluginPageView& v, std::uint32_t colour) const
     {
         const auto& p = ctx.palette;
-        const bool off = bypassed();
         dl.fill(kBody, p.surface1, tk::radiusM);
         dl.stroke(kBody, colour, tk::borderTrackFrame, tk::radiusM);
         draw::hline(dl, kBody.x + 16, kBody.right() - 16, kRuleY, p.border);
@@ -317,15 +255,12 @@ private:
         dl.text(pagerX, 186, Align::Centre, TextStyleId::Label, p.text1, pageText_.view());
         if (! v.pageName.empty())
             dl.text(pagerX, 210, Align::Centre, TextStyleId::Caption, p.text3, v.pageName);
-        Button::draw(dl, ctx, kPresets, {"PRESETS", ButtonStyle::Plain, false, false, false});
-        Button::draw(dl, ctx, kSelect, {"SELECT PLUGIN", ButtonStyle::Plain, false, false, false});
-        Toggle::draw(dl, ctx, kBypass, {"BYPASS", off, false, false, false, p.warn});
+        Button::draw(dl, ctx, kSelect, {"LOAD PLUGIN", ButtonStyle::Plain, false, false, false});
         for (int col = 0; col < core::kKnobs; ++col)
-            card(dl, ctx, col, slotOf(v, col), colour, off);
+            card(dl, ctx, col, slotOf(v, col), colour);
     }
 
-    void card(DrawList& dl, const UiContext& ctx, int col, const PluginParamView& k, std::uint32_t colour,
-              bool off) const
+    void card(DrawList& dl, const UiContext& ctx, int col, const PluginParamView& k, std::uint32_t colour) const
     {
         const auto& p = ctx.palette;
         const auto r = cardRect(col);
@@ -347,11 +282,11 @@ private:
         dl.text(
             r.x + r.w * 0.5f, r.y + 156, Align::Centre,
             fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, k.value, r.w - 16),
-            off ? p.text3 : p.text1, k.value);
+            p.text1, k.value);
         const RectF bar{r.x + 20, r.y + 224, r.w - 40, 10};
         dl.fill(bar, p.surface1, 5.0f);
         const float norm = std::clamp(k.norm, 0.0f, 1.0f);
-        const auto ink = off ? p.text3 : colour;
+        const auto ink = colour;
         if (k.bipolar)
         {
             const float mid = bar.x + bar.w * 0.5f, pos = bar.x + bar.w * norm;
@@ -364,6 +299,7 @@ private:
 
     ScreenHost* host_;
     PluginKnobs knobs_;
+    int instrument_ = 0; // the pool slot 0–63
     bool touching_ = false;
     mutable const StripSpec* bound_ = nullptr;
     mutable std::uint64_t drawnChanges_ = ~std::uint64_t{0}, drawnSerial_ = ~std::uint64_t{0};
@@ -371,26 +307,16 @@ private:
     mutable std::array<FixedText<8>, core::kKnobs> knobText_{};
 };
 
-std::unique_ptr<Widget> makePluginPage(const ScreenSpec& spec, const BodyArgs& a)
+std::unique_ptr<Widget> makePluginPage(const ScreenSpec&, const BodyArgs& a)
 {
-    if (spec.id == "track.pluginInstrument" && a.host != nullptr) // fork: the instrument TRACKER / INSTRUMENT chose
-        return std::make_unique<PluginPage>(a, std::clamp(a.host->state().browseInstrument, 0, 63));
-    return std::make_unique<PluginPage>(a);
+    // The instrument TRACKER / INSTRUMENT chose.
+    return std::make_unique<PluginPage>(a, a.host != nullptr ? std::clamp(a.host->state().browseInstrument, 0, 63) : 0);
 }
 } // namespace
 
 void registerPluginPage(ScreenRegistry& screens, BodyRegistry& bodies)
 {
     bodies.add("PluginPage", &makePluginPage);
-    screens.add(ScreenSpec{
-        .id = "track.plugin",
-        .title = "PLUGIN",
-        .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
-        .body = BodyTemplate::Full,
-        .contextBar = ContextBarKind::TrackContext,
-        .rail = {},
-        .bodyComponent = "PluginPage",
-        .strip = {"PLUGIN", {"plugin.k1", "plugin.k2", "plugin.k3", "plugin.k4", "plugin.k5", "plugin.k6"}}});
     // Fork, tracker-first M3: a pool PLUGIN instrument's page (the slot in UiState::browseInstrument); BACK: INSTRUMENT.
     screens.add(ScreenSpec{
         .id = "track.pluginInstrument",

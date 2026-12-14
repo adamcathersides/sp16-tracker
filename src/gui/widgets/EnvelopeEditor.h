@@ -26,7 +26,6 @@ struct EnvelopeModel
     EnvCurve a = EnvCurve::Linear, r = EnvCurve::Linear;
     float playheadS = -1; // < 0 = none
     int activeHandle = 1; // 0 A, 1 H, 2 R, −1 none
-    const EnvelopeModel* lockGhost = nullptr;
     float windowS = 1;  // fitted time window of the plot
     int velocity = 127; // level label
     bool gate = false;  // GATE trigger mode: pad-release marker at the end of hold

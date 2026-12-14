@@ -12,6 +12,6 @@ inline constexpr int kTrackNameMax = 16; // = domain::scenes::kMaxTrackName (UTF
 
 struct TrackNameView
 {
-    std::function<void(int scene0, int track0, std::string_view name)> setName; // empty = the sample's name again
+    std::function<void(int scene0, int track0, std::string_view name)> setName; // empty = no name of its own
 };
 } // namespace gui::screens

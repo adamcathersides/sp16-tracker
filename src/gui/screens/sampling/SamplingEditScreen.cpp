@@ -109,7 +109,6 @@ public:
         if (host_ == nullptr)
             return;
         auto& st = host_->state();
-        st.sceneLocked = true; // UID-776
         const auto rs = recState();
         st.samplerRec = rs == RecState::Recording || (rs == RecState::Standby && std::fmod(ctx.nowMs, 1000.0) < 500.0);
         input_.update(hub(), ctx.nowMs);

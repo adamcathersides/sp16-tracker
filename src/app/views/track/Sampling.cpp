@@ -711,13 +711,6 @@ struct SamplingPart : std::enable_shared_from_this<SamplingPart>
             control(ControlId::LiveUnload, 0, false, liveTrack);
             forgetLive();
         }
-        if (auto* host = sh.ctx.host) // the tiles' UNSAVED TAKE badge, HOME's swap guard
-        {
-            auto& tiles = host->state().tracks;
-            const int scene = sh.scene();
-            for (int t = 0; t < core::kTracks; ++t)
-                tiles[static_cast<std::size_t>(t)].unsavedTake = unsavedAt(scene, t);
-        }
         if (hub == nullptr)
             return;
         if (armRequested)

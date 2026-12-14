@@ -39,8 +39,7 @@ constexpr std::string_view kTrackerScreen = "track.tracker", kJamScreen = "track
 // Fork: TRACKER (the tracker is HOME) · ARRANGER (DESIGN-v2 §2c) · MIXER · XY FX · JAM · UTILITY.
 constexpr std::string_view kMenuTargets[] = {kTrackerScreen, kArrangerScreen, "mixer", "xyfx", kJamScreen, "utility"};
 constexpr int kMixerMenu = 2, kJamMenu = 4; // SHIFT + ext.mixer = JAM
-constexpr std::string_view kProject = "project", kSceneManager = "sceneManager", kBpmQuantize = "bpmQuantize",
-                           kTrackType = "track.type", kUtility = "utility";
+constexpr std::string_view kProject = "project", kBpmQuantize = "bpmQuantize", kUtility = "utility";
 // Fork, P4: the pool slot the STEP / BAR keys pick on screens that do not use them (64 slots: 4 pages of 16).
 constexpr std::string_view kSlotSetting = "tracker.currentInstrument", kSlotPageSetting = "tracker.slotPage";
 constexpr int kSlotsPerPage = 16, kSlotPages = 4;
@@ -153,7 +152,6 @@ void Shell::enterScreen(double nowMs)
     stripOwner_ = nullptr;
     leaveGuard_ = nullptr;
     presetOwner_ = nullptr;
-    selectionKeeper_ = nullptr;
     body_.reset(); // the old body goes before the new one is made (it may unbind what the new one binds)
     const auto make = s.bodyComponent.empty() ? nullptr : bodies_.find(s.bodyComponent);
     body_ = make != nullptr ? make(s, BodyArgs{rects.content, {}, this}) : nullptr;
@@ -161,16 +159,13 @@ void Shell::enterScreen(double nowMs)
     stripOwner_ = dynamic_cast<StripOwner*>(body_.get());
     leaveGuard_ = dynamic_cast<LeaveGuard*>(body_.get());
     presetOwner_ = dynamic_cast<PresetOwner*>(body_.get());
-    selectionKeeper_ = dynamic_cast<SelectionKeeper*>(body_.get());
     meter_.reset();
     if (! s.meter.empty())
         meter_ = std::make_unique<Meter>(rects.meter, s.meter, &state_, &feeds_);
     touchOwner_ = TouchOwner::None;
     dragColumn_ = -1;
-    closing_.clear();           // a fading popup may draw state of the screen it belonged to
-    state_.bypassMode = false;  // the BYPASS mode ends with its screen (UI-221)
-    state_.sceneLocked = false; // the next body says whether SCENE | PATTERN stays greyed
-    state_.samplerRec = false;  // … and whether the status-row REC shows the sampler
+    closing_.clear();          // a fading popup may draw state of the screen it belonged to
+    state_.samplerRec = false; // … and whether the status-row REC shows the sampler
     // Focus: the remembered one (UI-009), else the body when it has one, else the first rail item (holes skipped).
     int firstItem = -1;
     for (int i = 0; i < static_cast<int>(rail_.size()) && firstItem < 0; ++i)
@@ -236,8 +231,6 @@ void Shell::selectTrack(int t)
 {
     if (t < 1 || t > core::kTracks || t == state_.selectedTrack)
         return;
-    if (selectionKeeper_ != nullptr && selectionKeeper_->keepsSelection(t))
-        return; // the pad still plays; the screen keeps its track (the PLUGIN page keeps its instrument)
     state_.selectedTrack = t; // screens follow the selection (UI-205, UI-405)
     changedSinceFrame_ = true;
 }
@@ -321,26 +314,15 @@ void Shell::turnEncoder(int n0, int detents, double nowMs)
         log("INPUT knob%d %+d (%.*s, screen)", n0 + 1, detents, static_cast<int>(key.size()), key.data());
         return;
     }
-    float v = values_->get(key, scope);
-    if (state_.stepHeld > 0)
-    {
-        if (! spec->lockable)
-            return; // greyed while a step is held (UI-204)
-        values_->lockOf(key, scope, state_.heldPatternStep(), v);
-        values_->setLock(key, scope, state_.heldPatternStep(), spec->step(v, detents, state_.shift));
-    }
-    else
-        values_->set(key, scope, spec->step(v, detents, state_.shift));
+    const float v = values_->get(key, scope);
+    values_->set(key, scope, spec->step(v, detents, state_.shift));
     touchedMs_[n] = nowMs;
     strip_.lastTouchMs = nowMs;
     changedSinceFrame_ = true;
-    float now = values_->get(key, scope);
-    if (state_.stepHeld > 0)
-        values_->lockOf(key, scope, state_.heldPatternStep(), now);
+    const float now = values_->get(key, scope);
     char buf[32];
     const int len = std::clamp(spec->formatValue(now, buf, sizeof buf), 0, static_cast<int>(sizeof buf) - 1);
-    log("INPUT knob%d %+d (%.*s = %.*s%s)", n0 + 1, detents, static_cast<int>(key.size()), key.data(), len, buf,
-        state_.stepHeld > 0 ? " lock" : "");
+    log("INPUT knob%d %+d (%.*s = %.*s)", n0 + 1, detents, static_cast<int>(key.size()), key.data(), len, buf);
 }
 
 void Shell::updateStripModel(double nowMs)
@@ -348,7 +330,6 @@ void Shell::updateStripModel(double nowMs)
     resolveStrip();
     stripRebound_ = false;
     auto& m = strip_.model();
-    m.stepHeld = state_.stepHeld;
     m.groupMask = groupMask_;
     // "{track}" in a tab is the selected track's number (HOME: "TRACK {track}" → "TRACK 1").
     const auto t = tab_.view();
@@ -371,16 +352,6 @@ void Shell::updateStripModel(double nowMs)
         const auto key = boundKey_[n];
         c.spec = spec;
         c.value = values_->get(key, scope);
-        if (state_.stepHeld > 0)
-        {
-            float lock = 0;
-            if (values_->lockOf(key, scope, state_.heldPatternStep(), lock))
-            {
-                c.locked = true;
-                c.value = lock;
-            }
-            c.disabled = ! spec->lockable;
-        }
         if (values_->columnDisabled(key, scope))
             c.disabled = true;
         c.touched = nowMs - touchedMs_[n] < timing::recentlyTouchedMs;
@@ -470,20 +441,14 @@ void Shell::updateFrameModels(double nowMs)
     for (const auto id : nav_.path())
         projectPage |= id == kProject;
     cb.back =
-        (s.contextBar == ContextBarKind::TrackContext || s.contextBar == ContextBarKind::TrackTypeBypass || projectPage)
+        (s.contextBar == ContextBarKind::TrackContext || projectPage)
         && nav_.path().size() > 1; // fork, tracker-first: no BACK on the top screen (the tracker), Developer 2026-12-08
     cb.bpm = state_.bpm.view();
     cb.quantize = state_.quantize.view();
-    sceneText_.format("%02d", state_.scene);
-    patternText_.format("%02d", state_.pattern);
-    cb.scene = sceneText_.view();
-    cb.pattern = patternText_.view();
     cb.position = state_.position.view();
     cb.positionCaption = state_.positionCaption;
     cb.positionTag = state_.positionTag.view();
     cb.playing = state_.playing;
-    cb.sceneSelected = s.id == kSceneManager;
-    cb.sceneDimmed = state_.sceneLocked; // UI-206
     cb.menuSelected = -1;
     for (const auto id : nav_.path())
         for (int i = 0; i < static_cast<int>(std::size(kMenuTargets)); ++i)
@@ -491,30 +456,13 @@ void Shell::updateFrameModels(double nowMs)
                 cb.menuSelected = i;
     const auto& tr = state_.selected();
     cb.track = state_.selectedTrack;
-    cb.trackName = tr.name;
-    cb.typeBadge = tr.typeBadge;
-    // TRACK MENU (UI-225): the type's full name; the badges stay short.
-    cb.trackType = tr.typeBadge == "SMPL"   ? std::string_view("SAMPLE")
-                   : tr.typeBadge == "AS-1" ? std::string_view("TORAIZ AS-1")
-                   : tr.typeBadge == "PLUG" ? std::string_view("PLUGIN")
-                                            : tr.typeBadge;
-    cb.stretchBadge = tr.hasContent ? tr.stretchBadge : std::string_view{};
-    cb.loopGlyph = tr.hasContent ? tr.loopGlyph : std::string_view{};
-    cb.missing = tr.missing;
-    if (trackerMode()) // fork (Developer, 2026-12-09): a track is a mixer channel — the box names it, no sample badges
-    {
-        static std::array<char, 12> fallback {};
-        std::snprintf(fallback.data(), fallback.size(), "TRACK %02d", state_.selectedTrack);
-        cb.trackName = ! tr.ownName.empty() ? tr.ownName : std::string_view(fallback.data());
-        cb.typeBadge = tr.muted ? std::string_view("MUTED") : std::string_view {};
-        cb.stretchBadge = {};
-        cb.loopGlyph = {};
-        cb.missing = false;
-    }
-    cb.bypass = state_.bypassMode;
-    // Fork, P2 POOL: in tracker mode slot C is the INSTRUMENT chip (the app fills UiState::pool every frame).
-    cb.pool = state_.pool >= 0;
-    cb.poolSlot = state_.pool;
+    // Fork (Developer, 2026-12-09): a track is a mixer channel — the box names it (its own name or TRACK nn), MUTED.
+    static std::array<char, 12> fallback {};
+    std::snprintf(fallback.data(), fallback.size(), "TRACK %02d", state_.selectedTrack);
+    cb.trackName = ! tr.ownName.empty() ? tr.ownName : std::string_view(fallback.data());
+    cb.badge = tr.muted ? std::string_view("MUTED") : std::string_view {};
+    // Fork, P2 POOL: slot C is the INSTRUMENT chip (the app fills UiState::pool every frame).
+    cb.poolSlot = std::max(0, state_.pool);
     cb.poolName = state_.poolName.view();
     cb.poolPlugin = state_.poolPlugin;
     cb.poolOpen = state_.poolOpen;
@@ -831,13 +779,6 @@ void Shell::contextAction(ContextBar::Item item)
         if (current != kArrangerScreen)
             open(kArrangerScreen);
         break;
-    case ContextBar::Scene:
-    case ContextBar::Pattern:
-        if (current == kSceneManager)
-            back(); // a tap on the lit SCENE | PATTERN closes SCENE MANAGER (UI-408)
-        else
-            open(kSceneManager);
-        break;
     case ContextBar::Menu0:
     case ContextBar::Menu1:
     case ContextBar::Menu2:
@@ -855,9 +796,6 @@ void Shell::contextAction(ContextBar::Item item)
             open(target);
         break;
     }
-    case ContextBar::TrackType:
-        open(kTrackType);
-        break;
     case ContextBar::TrackBox: // fork: the selected track's CHANNEL menu (name, FX1 / FX2, mixer)
         if (trackerMode())
             open("channel.menu");
@@ -875,10 +813,6 @@ void Shell::contextAction(ContextBar::Item item)
             else
                 stepPreset(*this, *src, item == ContextBar::PresetNext ? 1 : -1);
         }
-        break;
-    case ContextBar::Bypass: // UI-221: a mode toggle, not a parameter
-        state_.bypassMode = ! state_.bypassMode;
-        log("INPUT bypass mode %s", state_.bypassMode ? "on" : "off");
         break;
     default:
         break;
@@ -1031,7 +965,7 @@ void Shell::dispatch(const hal::ControlEvent& e, double nowMs)
         state_.shift = e.kind == Kind::Press;
         return;
     }
-    // Fork, P4: no step entry / parameter locks (stepHeld stays 0). A screen that uses the STEP / BAR keys has them;
+    // Fork, P4: no step entry / parameter locks. A screen that uses the STEP / BAR keys has them;
     // on any other screen STEP 1–16 pick the pool slot of the page and BAR 1–4 the page (as on TRACKER).
     if (sp16::isStep(e.control) && (e.kind == Kind::Press || e.kind == Kind::Release))
     {

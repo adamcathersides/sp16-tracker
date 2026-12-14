@@ -18,7 +18,6 @@ struct ParamColumnModel
     const ColumnSpec* spec = nullptr; // null = empty column
     float value = 0;
     bool disabled = false;         // caption + value text-3, encoder ignored (UI-003)
-    bool locked = false;           // value locked on the held step (UID-166)
     bool touched = false;          // within 600 ms of the last change (UID-160)
     bool readOnly = false;         // no value track, encoder does nothing
     bool inactive = false;         // text-3 but still editable

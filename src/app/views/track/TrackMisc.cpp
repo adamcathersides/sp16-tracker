@@ -1,8 +1,7 @@
-// The Track area's small views (playback/SampleView.h, popups/MidiChannelsView.h): view "samples" — per track of the
-// current scene the buffer it plays with the pool's overview pyramid (PLAYBACK, SET SLICE, the thumbnails), its
-// length, rate and name — and SELECT CH: view "midi.outChannels" with the command midi.outChannel (a = track 0–15,
-// b = channel 1–16) over the model's MIDI OUT channel mapping (one undo step). Also the per-track session values the
-// screens bind that have no catalogue row: PLAYBACK's GRID SNAP ("playback.gridSnap", v1 kept it unsaved too).
+// The Track area's small views (playback/SampleView.h): view "samples" — per track of the current scene the buffer it
+// plays with the pool's overview pyramid (PLAYBACK, SET SLICE, the thumbnails), its length, rate and name — and the
+// TRACK NAME view. Also the per-track session values the screens bind that have no catalogue row: PLAYBACK's GRID SNAP
+// ("playback.gridSnap", v1 kept it unsaved too).
 #include "app/SampleHost.h"
 #include "app/views/track/TrackShared.h"
 
@@ -10,8 +9,6 @@
 #include "domain/SceneOps.h"
 #include "dsp/SampleBuffer.h"
 #include "edit/CommandBus.h"
-#include "edit/SetValue.h"
-#include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/trackmenu/TrackNameView.h"
 #include "model/Project.h"
@@ -75,7 +72,6 @@ struct MiscPart
     std::array<gui::WaveOverview, core::kTracks> overviews {};
     std::array<std::vector<gui::WaveOverview::Level>, core::kTracks> levels {};
     std::array<std::string, core::kTracks> names {};
-    gui::popups::MidiChannelsView channels;
     gui::screens::TrackNameView trackName;
     TrackUiKeys keys;
 
@@ -118,27 +114,11 @@ void registerTrackMisc(UiRouter& r, Shared& sh)
     auto part = std::make_shared<MiscPart>(sh);
     r.addValues(&part->keys);
     r.addView("samples", [part] { return static_cast<const void*>(part->fillSamples()); });
-    // TRACK NAME: TRACK MENU's name row.
+    // TRACK NAME: the CHANNEL menu's name row.
     part->trackName.setName = [p = part.get()](int scene, int track, std::string_view name) {
         if (auto c = domain::scenes::renameTrack(p->sh.project(), scene, track, name))
             p->sh.bus().execute(std::move(c));
     };
     r.addView(gui::screens::kTrackNameView, [part] { return static_cast<const void*>(&part->trackName); });
-    r.addView("midi.outChannels", [part] {
-        part->channels.out = part->sh.project().midi.output.channels;
-        return static_cast<const void*>(&part->channels);
-    });
-    r.addCommand("midi.outChannel", [part](const gui::UiCommand& c) {
-        const int t = c.a & (core::kTracks - 1);
-        if (c.b < 1 || c.b > core::kMidiChannels)
-            return false;
-        auto next = part->sh.project().midi.output;
-        if (next.channels[static_cast<std::size_t>(t)] == c.b)
-            return false;
-        next.channels[static_cast<std::size_t>(t)] = c.b;
-        part->sh.bus().execute(edit::makeSetValue("MIDI CHANNEL", domain::midiOutValue(), std::move(next),
-                                                  edit::Coalesce::No));
-        return true;
-    });
 }
 } // namespace app::track

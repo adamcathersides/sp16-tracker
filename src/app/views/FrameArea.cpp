@@ -1,5 +1,5 @@
 // The Frame area's views and commands (app/views/Areas.h): MIXER (bus FX names, the bus page), ANALOG FILTER (afs.*),
-// edit.undo / redo and the scene follow-up (fork, P4: ARRANGER / SCENE MANAGER went),
+// the scene follow-up (fork, P4: ARRANGER / SCENE MANAGER went),
 // BPM/QUANTIZE; PROJECT (app/views/frame/ProjectViews.cpp) and RENDER AUDIO (app/views/frame/RenderViews.cpp). The
 // edits are domain:: operations through the CommandBus; this file only translates UiCommand ↔ domain and fills views.
 #include "app/AudioHost.h"
@@ -278,9 +278,6 @@ void registerFrameCore(UiRouter& r, const std::shared_ptr<FrameState>& s)
         if (auto st = w.lock())
             st->opened_(c);
     });
-
-    r.addCommand("edit.undo", [s](const UiCommand&) { return s->ctx.bus->undo(); });
-    r.addCommand("edit.redo", [s](const UiCommand&) { return s->ctx.bus->redo(); });
 }
 
 void registerMixerAndTransport(UiRouter& r, const std::shared_ptr<FrameState>& s)

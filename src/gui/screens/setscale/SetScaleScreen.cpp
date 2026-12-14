@@ -1,14 +1,12 @@
-// SET SCALE and SET SCALE (MIDI) (07-ui-design/screens/playback.md "SET SCALE"; UID-711…714; PAD-010…013, PAD-020,
+// SET SCALE (07-ui-design/screens/playback.md "SET SCALE"; UID-711…714; PAD-010…013, PAD-020,
 // MID-046; v1 ui/screens/setscale). Template rail+content, context bar trackContext. Rail SCALE (OptionSelector → the
 // SCALE list popup with its mini degree strips); body ScaleMap (the 4 × 16 degree map with the pads' window framed) +
 // PadMap (4 × 4 pads in pad order). A touch or drag on the degree map moves AREA so pad 1 plays the touched degree
 // (knob 1 still steps it one degree at a time).
-//   Sample tracks  `track.playback.setScale` (HOME › TRACK MENU › PLAYBACK › SET SCALE): scale.type, pads labelled with
-//                  their semitone offsets; strip AREA (knob 1), TIME STRETCH (2), KEY SHIFT (3) (manual p.25–28).
-//   MIDI / AS-1    `track.setScaleMidi` (HOME › TRACK MENU › SET SCALE): midi.scale.type, pads labelled with their note
-//                  names from ROOT (scales::midiPadNote); strip AREA (knob 1), ROOT NOTE (knob 3, the manual's 1.4).
+// `track.playback.setScale` (PLAYBACK › SET SCALE): scale.type, pads labelled with their semitone offsets; strip AREA
+// (knob 1), TIME STRETCH (2), KEY SHIFT (3) (manual p.25–28).
 // The scale tables are the engine's (model/Scales.h through params/Display.h). The SCALE list is a popup of the popup
-// stack: popup ids "scale.type" / "midi.scale.type" (setscale/Commands.md).
+// stack: popup id "scale.type" (setscale/Commands.md).
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
 #include "gui/core/Touch.h"
@@ -31,7 +29,7 @@ namespace sc = ::params::display::scales;
 class SetScaleBody final : public Widget, public RailOwner
 {
 public:
-    SetScaleBody(const BodyArgs& a, bool midi) noexcept : host_(a.host), midi_(midi) {}
+    explicit SetScaleBody(const BodyArgs& a) noexcept : host_(a.host) {}
     RectF bounds() const noexcept override { return {224, L::contentTop, 1040, L::contentH}; }
 
     void build(DrawList& dl, const UiContext& ctx) const override
@@ -56,19 +54,13 @@ public:
         pm.mask = mask;
         pm.area = area;
         pm.colour = col;
-        pm.midi = midi_;
-        if (midi_)
-            pm.rootNote = static_cast<int>(std::lround(trackParam(h, "midi.scale.root", t, 60)));
-        else
-            pm.keyShift = static_cast<int>(std::lround(trackParam(h, "scale.key", t)));
+        pm.keyShift = static_cast<int>(std::lround(trackParam(h, "scale.key", t)));
         // The selected key (the manual's 1.6): the pitch the last SCALE pad played, wherever AREA / SCALE / ROOT
         // put it now (not shown when the scale lacks it); the root until a pad is pressed.
         drawnKey_ = h.state().tracks[static_cast<std::size_t>((t - 1) & (core::kTracks - 1))].scaleKey;
         if (drawnKey_ != TrackSummary::kNoKey)
             pm.selectedDegree = sc::degreeOf(
-                drawnKey_ - (midi_ ? std::clamp(pm.rootNote, 0, 127)
-                                   : std::clamp(pm.keyShift, sc::kMinKeyShift, sc::kMaxKeyShift)),
-                mask);
+                drawnKey_ - std::clamp(pm.keyShift, sc::kMinKeyShift, sc::kMaxKeyShift), mask);
         ScaleMapModel sm;
         sm.mask = mask;
         sm.area = area;
@@ -103,22 +95,20 @@ public:
     }
 
 private:
-    std::string_view typeKey() const noexcept { return midi_ ? "midi.scale.type" : "scale.type"; }
-    std::string_view areaKey() const noexcept { return midi_ ? "midi.scale.area" : "scale.window"; }
+    static constexpr std::string_view typeKey() noexcept { return "scale.type"; }
+    static constexpr std::string_view areaKey() noexcept { return "scale.window"; }
 
     ScreenHost* host_;
-    bool midi_;
     mutable bool focusSet_ = false;
     mutable int drawnKey_ = TrackSummary::kNoKey;
 };
 
-std::unique_ptr<Widget> makeScaleMap(const ScreenSpec& s, const BodyArgs& a)
+std::unique_ptr<Widget> makeScaleMap(const ScreenSpec&, const BodyArgs& a)
 {
-    return std::make_unique<SetScaleBody>(a, s.id == "track.setScaleMidi");
+    return std::make_unique<SetScaleBody>(a);
 }
 
 constexpr RailItemSpec kScaleRail[] = {{RailItemSpec::Kind::Option, "SCALE", {}, "scale.type"}};
-constexpr RailItemSpec kScaleMidiRail[] = {{RailItemSpec::Kind::Option, "SCALE", {}, "midi.scale.type"}};
 } // namespace
 
 void registerSetScale(ScreenRegistry& screens, BodyRegistry& bodies)
@@ -132,13 +122,5 @@ void registerSetScale(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = kScaleRail,
                             .bodyComponent = "ScaleMap",
                             .strip = {"SET SCALE", {"scale.window", "playback.stretch", "scale.key", "", "", ""}}});
-    screens.add(ScreenSpec {.id = "track.setScaleMidi",
-                            .title = "SET SCALE",
-                            .parent = "instrument.menu", // fork, P4: the INSTRUMENT MENU (the CHANNEL menu opens the FX pages too)
-                            .body = BodyTemplate::RailContent,
-                            .contextBar = ContextBarKind::TrackContext,
-                            .rail = kScaleMidiRail,
-                            .bodyComponent = "ScaleMap",
-                            .strip = {"SET SCALE", {"midi.scale.area", "", "midi.scale.root", "", "", ""}}});
 }
 } // namespace gui::screens

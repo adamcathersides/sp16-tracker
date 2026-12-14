@@ -1,12 +1,11 @@
 // The Track area's popups (gui/popups/TrackScreenPopups.cpp) in the real shell: each id opens; the lists show the
-// app's views (GRID SLICE's count, the LFO destinations, ADD PARAMETER's free slots) and their choices become the
+// app's views (GRID SLICE's count, the LFO destinations, LOAD PLUGIN's instruments) and their choices become the
 // UiCommands the app's Track area handles; the enum lists write their parameter.
 #include "snapshot/Fixture.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
 #include "gui/screens/lfo/LfoView.h"
-#include "gui/screens/motion/MotionView.h"
 #include "gui/screens/setslice/SliceView.h"
 #include "gui/widgets/ListPopup.h"
 
@@ -82,8 +81,8 @@ struct PopupFixture
 TEST_CASE("track popups: every id the Track screens open is registered and opens", "[popups]")
 {
     PopupFixture fx;
-    for (const std::string_view id : {"scale.type", "midi.scale.type", "lfo.shape", "env.setting", "lfo.setting",
-                                      "slice.grid", "lfo.destination", "motion.addParameter", "browse.filterType",
+    for (const std::string_view id : {"scale.type", "lfo.shape", "env.setting", "lfo.setting", "slice.grid",
+                                      "lfo.destination", "browse.filterType",
                                       "browse.setting", "sampling.discard", "sampling.editList",
                                       "sampling.saveSelection"})
     {
@@ -125,7 +124,7 @@ TEST_CASE("track popups: GRID SLICE asks before discarding edited points, then s
     CHECK(fx.sent[1] == "slice.setCount 0 8 0");
 }
 
-TEST_CASE("track popups: DESTINATION and ADD PARAMETER choose through the app's commands", "[popups]")
+TEST_CASE("track popups: DESTINATION chooses through the app's commands", "[popups]")
 {
     PopupFixture fx;
     const std::vector<gui::screens::LfoTarget> targets {{"NONE", -1}, {"PITCH", 7}, {"VOLUME", 3}};
@@ -142,17 +141,6 @@ TEST_CASE("track popups: DESTINATION and ADD PARAMETER choose through the app's 
     fx.selector(hal::ControlEvent::Kind::Press);
     REQUIRE(fx.sent.size() == 1);
     CHECK(fx.sent[0] == "lfo.setDestination 0 3 0");
-
-    const std::vector<gui::screens::MotionSlot> slots {{0, "track.volume", "MIXER"}, {4, "playback.pitch", "PLAYBACK"}};
-    gui::screens::MotionView motion;
-    motion.slots = slots;
-    motion.lanes = 1; // VOLUME has a lane: only PITCH is offered
-    fx.views["motion"] = &motion;
-    REQUIRE(fx.shell->open("motion.addParameter"));
-    fx.settle();
-    fx.selector(hal::ControlEvent::Kind::Press);
-    REQUIRE(fx.sent.size() == 2);
-    CHECK(fx.sent[1] == "motion.addLane 0 4 0");
 }
 
 TEST_CASE("track popups: SCALE writes its parameter, the leave question sends DISCARD", "[popups]")
@@ -183,41 +171,32 @@ TEST_CASE("track popups: SAVE SELECTION proposes a name and sends it on the comm
     CHECK(fx.sent[0] == "sampling.saveSelection.SELECTION 0 0 1");
 }
 
-TEST_CASE("track popups: SELECT PLUGIN lists NONE and the scanned instruments, then sends plugin.select", "[popups]")
+TEST_CASE("track popups: LOAD PLUGIN lists the scanned instruments, then loads one into the slot (trk.insPlugin)",
+          "[popups]")
 {
     PopupFixture fx;
     const std::vector<gui::popups::PluginChoice> plugins {{"org.a.bass", "Bass", "A"}, {"org.b.pad", "Pad", ""}};
     gui::popups::PluginSelectView view;
     view.plugins = plugins;
-    view.current = 1;
-    view.currentName = "Pad";
     fx.views["plugin.select"] = &view;
-    REQUIRE(fx.shell->open("plugin.select"));
+    fx.shell->state().browseInstrument = 5;
+    REQUIRE(fx.shell->open("instrument.plugin"));
     fx.settle();
     REQUIRE(fx.list() != nullptr);
-    CHECK(fx.list()->focusedItem() == 2); // NONE, Bass · A, Pad
-    fx.selector(hal::ControlEvent::Kind::Turn, -1);
+    CHECK(fx.list()->focusedItem() == 0); // Bass · A, Pad (no NONE: the slot keeps what it has)
+    fx.selector(hal::ControlEvent::Kind::Turn, 1);
     fx.selector(hal::ControlEvent::Kind::Press);
     REQUIRE(fx.sent.size() == 1);
-    CHECK(fx.sent[0] == "plugin.select 0 0 0");
+    CHECK(fx.sent[0] == "trk.insPlugin 5 1 0");
 
-    REQUIRE(fx.shell->open("plugin.select"));
-    fx.settle();
-    fx.selector(hal::ControlEvent::Kind::Turn, -5);
-    fx.selector(hal::ControlEvent::Kind::Press);
-    REQUIRE(fx.sent.size() == 2);
-    CHECK(fx.sent[1] == "plugin.select 0 0 -1"); // NONE
-
-    // Nothing found (or still scanning): NONE and a row that cannot be chosen.
+    // Nothing found (or still scanning): a row that cannot be chosen.
     view.plugins = {};
-    view.current = -1;
     view.folder = "/data/Plugins";
-    REQUIRE(fx.shell->open("plugin.select"));
+    REQUIRE(fx.shell->open("instrument.plugin"));
     fx.settle();
     bool hint = false;
     for (const auto& c : fx.dl.commands())
         if (c.op == gui::DrawCmd::Op::Text && fx.dl.textOf(c) == "NO .CLAP PLUG-INS IN /data/Plugins")
             hint = true;
     CHECK(hint);
-    CHECK(fx.list()->focusedItem() == 0); // NONE: the hint row is not a choice
 }

@@ -28,11 +28,6 @@ namespace
 constexpr int kFxUnits = 2;
 constexpr std::array<std::string_view, 3> kFirstGroups {"PLAYBACK", "AMP ENV", "AMP ENVELOPE"};
 
-bool midiType(model::TrackType t) noexcept
-{
-    return t == model::TrackType::Midi || t == model::TrackType::As1;
-}
-
 int fxParamOf(int unit, int k) noexcept
 {
     return static_cast<int>(unit == 0 ? params::ParamId::Fx1P1 : params::ParamId::Fx2P1) + k;
@@ -85,12 +80,11 @@ struct LfoPart
         names.clear();
         names.reserve(kFxUnits * core::kKnobs); // the rows keep views into it
         targets.push_back({"NONE", -1});
-        const bool midi = midiType(t.type);
         auto addGroup = [&](auto&& pick) {
             for (int i = 0; i < params::kParamCount; ++i)
             {
                 const auto& p = params::spec(static_cast<params::ParamId>(i));
-                if (! p.has(params::kLfoTarget) || (p.key.substr(0, 5) == "midi.") != midi || ! pick(p))
+                if (! p.has(params::kLfoTarget) || p.key.substr(0, 5) == "midi." || ! pick(p))
                     continue;
                 int unit = 0, k = 0;
                 if (fxKnobOf(i, unit, k))
@@ -106,17 +100,16 @@ struct LfoPart
         };
         for (const auto g : kFirstGroups)
             addGroup([g](const params::ParamSpec& p) { return p.group == g; });
-        if (! midi)
-            for (int unit = 0; unit < kFxUnits; ++unit)
-                for (int k = 0; k < core::kKnobs; ++k)
-                {
-                    const auto key = fxKey(t, unit, k);
-                    const auto* spec = key.empty() ? nullptr : sh.fx->spec(key);
-                    if (spec == nullptr)
-                        continue;
-                    names.push_back((unit == 0 ? "FX1 " : "FX2 ") + std::string(spec->label));
-                    targets.push_back({names.back(), fxParamOf(unit, k)});
-                }
+        for (int unit = 0; unit < kFxUnits; ++unit)
+            for (int k = 0; k < core::kKnobs; ++k)
+            {
+                const auto key = fxKey(t, unit, k);
+                const auto* spec = key.empty() ? nullptr : sh.fx->spec(key);
+                if (spec == nullptr)
+                    continue;
+                names.push_back((unit == 0 ? "FX1 " : "FX2 ") + std::string(spec->label));
+                targets.push_back({names.back(), fxParamOf(unit, k)});
+            }
         addGroup([](const params::ParamSpec& p) { return p.group == "MIXER"; });
         addGroup([&](const params::ParamSpec& p) { return ! first(p) && p.group != "MIXER"; });
     }

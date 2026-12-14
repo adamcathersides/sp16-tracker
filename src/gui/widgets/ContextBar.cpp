@@ -31,14 +31,11 @@ void selectedBar(DrawList& dl, const tk::Palette& p, const RectF& r)
 }
 
 void splitItem(DrawList& dl, const tk::Palette& p, const TextMeasure& m, const RectF& r, std::string_view capA,
-               std::string_view valA, std::string_view capB, std::string_view valB, bool selected, bool dim,
-               int pressedHalf)
+               std::string_view valA, std::string_view capB, std::string_view valB, bool pressed)
 {
-    dl.fill(r, itemFill(p, selected, pressedHalf >= 0), tk::radiusM);
-    if (selected)
-        selectedBar(dl, p, r);
+    dl.fill(r, itemFill(p, false, pressed), tk::radiusM);
     draw::vline(dl, r.x + r.w / 2, r.y + 12, r.y + 60, p.borderStrong);
-    const auto cap = dim ? p.text3 : p.text2, val = dim ? p.text3 : p.text1;
+    const auto cap = p.text2, val = p.text1;
     for (int i = 0; i < 2; ++i)
     {
         const float cx = r.x + r.w / 4 + r.w / 2 * static_cast<float>(i);
@@ -51,9 +48,9 @@ void splitItem(DrawList& dl, const tk::Palette& p, const TextMeasure& m, const R
 
 // A label badge (surface-3, radius 4, 26 tall) right-aligned to `right`; returns its left edge.
 float badgeLeft(DrawList& dl, const tk::Palette& p, const TextMeasure& m, float right, float y, std::string_view text,
-                std::uint32_t ink, bool glyph)
+                std::uint32_t ink)
 {
-    const float w = glyph ? 28.0f : (m ? m(TextStyleId::Label, text) : 9.0f * static_cast<float>(text.size())) + 16;
+    const float w = (m ? m(TextStyleId::Label, text) : 9.0f * static_cast<float>(text.size())) + 16;
     const float x = right - w;
     dl.fill({x, y, w, 26}, p.surface3, tk::radiusXs);
     dl.text(x + w / 2, y + 13, Align::Centre, TextStyleId::Label, ink, text);
@@ -89,7 +86,7 @@ void presetCard(DrawList& dl, const tk::Palette& p, const TextMeasure& m, const 
     const float x = r.x + 72, right = prev.x - 12;
     float captionRight = right;
     if (! c.presetOrigin.empty() && ! c.presetNone)
-        captionRight = badgeLeft(dl, p, m, right, r.y + 8, c.presetOrigin, p.text2, false) - 8;
+        captionRight = badgeLeft(dl, p, m, right, r.y + 8, c.presetOrigin, p.text2) - 8;
     // The caption stops before the badge: a long one drops its "PRESET · " (the target alone, "SH-1 TEMPLATE"), then
     // is cut in the middle, in the smaller style.
     std::string_view caption = c.presetCaption;
@@ -144,9 +141,9 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
     else
         glyph::draw(dl, glyph::Kind::Project, L::slotA.x + 40, L::slotA.y + 22, tk::sizeIcon, p.text1);
 
-    splitItem(dl, p, ctx.measure, L::slotB, "BPM", m.bpm, "QUANTIZE", m.quantize, false, false,
-              m.pressed == Bpm || m.pressed == Quantize ? 0 : -1);
-    if (m.pool) // fork, P2 POOL: the INSTRUMENT chip — the selected slot and its name
+    splitItem(dl, p, ctx.measure, L::slotB, "BPM", m.bpm, "QUANTIZE", m.quantize,
+              m.pressed == Bpm || m.pressed == Quantize);
+    // Fork, P2 POOL: the INSTRUMENT chip — the selected slot and its name.
     {
         const auto& r = L::slotC;
         dl.fill(r, itemFill(p, m.poolOpen, m.pressed == Pool), tk::radiusM);
@@ -164,9 +161,6 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
         dl.text(nameX, L::valueY, Align::Left, style, m.poolName.empty() ? p.text3 : p.text1,
                 TrackTile::middleTruncate(name, nameW, style, ctx.measure, buf, sizeof buf));
     }
-    else
-        splitItem(dl, p, ctx.measure, L::slotC, "SCENE", m.scene, "PATTERN", m.pattern, m.sceneSelected, m.sceneDimmed,
-                  m.pressed == Scene || m.pressed == Pattern ? 0 : -1);
     const float readoutW = L::slotD.x + L::slotD.w - L::readoutX;
     // Fork, ARRANGER LOOP: "LOOP 02–05" (mod colour) takes the caption's place while a loop is set.
     const bool tagged = ! m.positionTag.empty();
@@ -218,39 +212,14 @@ void ContextBar::build(DrawList& dl, const UiContext& ctx) const
         char number[4];
         std::snprintf(number, sizeof number, "%d", m.track);
         dl.text(r.x + 36, r.y + 37, Align::Centre, TextStyleId::Title, p.onAccent, number);
-        float nameX = r.x + 72;
-        if (m.missing) // ⚠ before the name (popups-and-feedback.md "Missing-sample warning")
-        {
-            glyph::draw(dl, glyph::Kind::Caution, nameX, r.y + 28, tk::sizeIconS, p.warn);
-            nameX += 24;
-        }
+        const float nameX = r.x + 72;
         float right = r.x + r.w - 16;
-        if (! m.loopGlyph.empty())
-            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.loopGlyph, colour, true) - 6;
-        if (! m.stretchBadge.empty())
-            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.stretchBadge, p.text2, false) - 6;
-        if (! m.typeBadge.empty())
-            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.typeBadge, p.text2, false) - 6;
+        if (! m.badge.empty())
+            right = badgeLeft(dl, p, ctx.measure, right, r.y + 23, m.badge, p.text2) - 6;
         char buf[96];
         const auto name =
-            TrackTile::middleTruncate(m.trackName.empty() ? std::string_view("No sample") : m.trackName,
-                                      right - 8 - nameX, TextStyleId::Title, ctx.measure, buf, sizeof buf);
-        dl.text(nameX, r.y + 36, Align::Left, TextStyleId::Title, m.trackName.empty() ? p.text3 : p.text1, name);
-        break;
-    }
-    case ContextBarKind::TrackTypeBypass:
-    {
-        const auto& t = L::trackTypeBox;
-        dl.fill(t, m.pressed == TrackType ? p.surface3 : p.surface2, tk::radiusM);
-        dl.text(t.x + t.w / 2, L::captionY, Align::Centre, TextStyleId::Label, p.text2, "TRACK TYPE");
-        dl.text(t.x + t.w / 2, L::valueY, Align::Centre,
-                fitStyle(ctx.measure, {TextStyleId::Value, TextStyleId::ValueS}, m.trackType, t.w - 16), p.text1,
-                m.trackType);
-        // BYPASS: a Toggle-styled item, warn LED bar when active (a bypassed track is a caution state).
-        const auto& b = L::bypassBox;
-        dl.fill(b, m.pressed == Bypass ? p.surface3 : p.surface2, tk::radiusS);
-        dl.fill({b.x + 16, b.y + 8, b.w - 32, 4}, m.bypass ? p.warn : p.borderStrong, 2);
-        dl.text(b.x + b.w / 2, b.y + b.h / 2 + 4, Align::Centre, TextStyleId::Label, p.text1, "BYPASS");
+            TrackTile::middleTruncate(m.trackName, right - 8 - nameX, TextStyleId::Title, ctx.measure, buf, sizeof buf);
+        dl.text(nameX, r.y + 36, Align::Left, TextStyleId::Title, p.text1, name);
         break;
     }
     case ContextBarKind::None:
@@ -265,7 +234,7 @@ ContextBar::Item ContextBar::hit(float x, float y) const noexcept
     if (in(L::slotB, x, y))
         return x < L::slotB.x + L::slotB.w / 2 ? Bpm : Quantize;
     if (in(L::slotC, x, y))
-        return model_.pool ? Pool : x < L::slotC.x + L::slotC.w / 2 ? Scene : Pattern;
+        return Pool;
     if (in(L::slotD, x, y))
         return Position;
     if (model_.preset)
@@ -286,12 +255,6 @@ ContextBar::Item ContextBar::hit(float x, float y) const noexcept
     case ContextBarKind::TrackContext:
         if (in(L::slotE, x, y))
             return TrackBox;
-        break;
-    case ContextBarKind::TrackTypeBypass:
-        if (in(L::trackTypeBox, x, y))
-            return TrackType;
-        if (in(L::bypassBox, x, y))
-            return Bypass;
         break;
     case ContextBarKind::None:
         break;

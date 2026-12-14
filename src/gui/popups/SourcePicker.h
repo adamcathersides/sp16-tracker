@@ -3,8 +3,8 @@
 // request says who takes the input (SourceUse: what code 3 means and whether it is offered), the code in use, the
 // title and where the chosen code goes; choosing writes once and closes, BACK / ✕ change nothing.
 //
-// Openers: TRACK MENU › SOURCE of a THRU track (popup id "track.source"), the SOURCE chip of SAMPLING/EDIT (id
-// "sampling.source"), LIVE SAMPLING's SOURCE rail button and UTILITY › SYNC › AUDIO IN SOURCE (openSourcePicker).
+// Openers: the SOURCE chip of SAMPLING/EDIT (popup id "sampling.source"), LIVE SAMPLING's SOURCE rail button and
+// UTILITY › SYNC › AUDIO IN SOURCE (openSourcePicker).
 #pragma once
 
 #include "gui/core/Popup.h"

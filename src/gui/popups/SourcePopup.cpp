@@ -1,6 +1,5 @@
-// The SOURCE picker (gui/popups/SourcePicker.h: makeSourcePicker / openSourcePicker for any screen), registered as THRU
-// SOURCE (popup "track.source", opened by the TRACK MENU's SOURCE of a THRU track) and SAMPLING SOURCE (popup
-// "sampling.source", the SOURCE chip of SAMPLING/EDIT); LIVE SAMPLING's SOURCE button and UTILITY › SYNC › AUDIO IN
+// The SOURCE picker (gui/popups/SourcePicker.h: makeSourcePicker / openSourcePicker for any screen), registered as
+// SAMPLING SOURCE (popup "sampling.source", the SOURCE chip of SAMPLING/EDIT); LIVE SAMPLING's SOURCE button and UTILITY › SYNC › AUDIO IN
 // SOURCE open it directly: which audio input the track passes through, the sampler records or the input tap (AUDIO
 // INPUT BPM, AUDIO IN sync) hears, chosen in two steps on one panel — the device on the left, its channels on the
 // right.
@@ -458,18 +457,6 @@ private:
     std::array<char, 40> title_ {};
 };
 
-// THRU: the selected track's track.input.
-std::unique_ptr<PopupWidget> makeThruSourcePopup(const PopupSpec&, ScreenHost& h)
-{
-    const int track = h.state().selectedTrack;
-    char title[40];
-    std::snprintf(title, sizeof title, "THRU SOURCE \xC2\xB7 TRACK %02d", track);
-    const int current = static_cast<int>(std::lround(screens::trackParam(h, "track.input", track, 0)));
-    return makeSourcePicker(h, {SourceUse::Thru, current, title, [&h, track](int code) {
-                                    screens::setTrackParam(h, "track.input", track, static_cast<float>(code));
-                                }});
-}
-
 // The sampler: the session's sampling.source (the screens open this only while no take records, SMP-001).
 std::unique_ptr<PopupWidget> makeSamplingSourcePopup(const PopupSpec&, ScreenHost& h)
 {
@@ -505,7 +492,6 @@ SourceRequest samplingSourceRequest(ScreenHost& host, std::string title, SourceU
 
 void registerSourcePopup(PopupRegistry& r)
 {
-    r.add({.kind = PopupSpec::Kind::List, .id = kSourcePopup, .title = "THRU SOURCE", .create = &makeThruSourcePopup});
     r.add({.kind = PopupSpec::Kind::List,
            .id = kSamplingSourcePopup,
            .title = "SAMPLING SOURCE",

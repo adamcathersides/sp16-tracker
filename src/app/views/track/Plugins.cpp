@@ -1,11 +1,9 @@
-// PLUGIN tracks (freesp16 PR #16's SELECT PLUGIN; plan §10.2): view "plugin.select" (the usable CLAP instruments the
-// scan found and the selected track's plug-in; asking for it starts the first scan) and command "plugin.select" (a =
-// scene, b = track, c = index into the list, −1 = NONE) over domain/PluginState setTrackPlugin (one undo step; the
-// plug-in it replaces has its live state recorded first, so undo brings back its turns).
+// LOAD PLUGIN (fork, tracker-first M3; freesp16 PR #16's SELECT PLUGIN list, plan §10.2): view "plugin.select" (the
+// usable CLAP instruments the scan found; asking for it starts the first scan) and command "trk.insPlugin" (a = pool
+// instrument, b = index into the list) over domain::trackerLoadPluginInstrument (one undo step).
 #include "app/PluginHost.h"
 #include "app/views/track/TrackShared.h"
 
-#include "domain/PluginState.h"
 #include "domain/TrackerEdits.h"
 #include "gui/popups/PluginSelectView.h"
 #include "model/Project.h"
@@ -78,34 +76,7 @@ struct Part
         view.plugins = choices;
         view.scanning = host->scanning();
         view.folder = host->installFolder();
-        const auto& plugin = sh.project()
-                                 .scenes[static_cast<std::size_t>(sh.scene())]
-                                 .tracks[static_cast<std::size_t>(sh.track())]
-                                 .plugin;
-        view.current = -1;
-        for (std::size_t i = 0; i < owned.size(); ++i)
-            if (owned[i].id == plugin.id)
-                view.current = static_cast<int>(i);
-        view.currentName = plugin.id.empty()    ? std::string_view {}
-                           : view.current >= 0  ? std::string_view(owned[static_cast<std::size_t>(view.current)].name)
-                           : plugin.name.empty() ? std::string_view(plugin.id)
-                                                 : std::string_view(plugin.name);
         return &view;
-    }
-
-    bool choose(const gui::UiCommand& c)
-    {
-        const int scene = c.a & (core::kScenes - 1), track = c.b & (core::kTracks - 1);
-        if (c.c >= static_cast<int>(owned.size()))
-            return false;
-        const std::string id = c.c < 0 ? std::string {} : owned[static_cast<std::size_t>(c.c)].id;
-        const auto& now = sh.project().scenes[static_cast<std::size_t>(scene)].tracks[static_cast<std::size_t>(track)];
-        if (auto* host = sh.ctx.plugins; host != nullptr && now.plugin.id != id)
-            host->keepTrackState(scene, track); // the one leaving: its turns go into the step undo brings back
-        if (c.c < 0)
-            return domain::plugins::setTrackPlugin(sh.bus(), scene, track, {}, {});
-        const auto& o = owned[static_cast<std::size_t>(c.c)];
-        return domain::plugins::setTrackPlugin(sh.bus(), scene, track, o.id, o.name);
     }
 
     // Fork, tracker-first M3: "trk.insPlugin" a = instrument 0–63, b = index into the list: LOAD INSTRUMENT's PLUGIN
@@ -124,7 +95,6 @@ void registerPlugins(UiRouter& r, Shared& sh)
 {
     auto part = std::make_shared<Part>(sh);
     r.addView("plugin.select", [part] { return static_cast<const void*>(part->fill()); });
-    r.addCommand("plugin.select", [part](const gui::UiCommand& c) { return part->choose(c); });
     r.addCommand("trk.insPlugin", [part](const gui::UiCommand& c) { return part->chooseInstrument(c); });
 }
 } // namespace app::track

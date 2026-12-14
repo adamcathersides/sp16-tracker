@@ -17,7 +17,6 @@
 #include "gui/core/ScreenHost.h"
 #include "gui/core/UiState.h"
 #include "gui/popups/FxSelectView.h"
-#include "gui/popups/MidiChannelsView.h"
 #include "gui/screens/browse/BrowseView.h"
 #include "gui/screens/effects/FxView.h"
 #include "gui/screens/lfo/LfoView.h"

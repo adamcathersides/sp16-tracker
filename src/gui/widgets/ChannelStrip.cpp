@@ -56,7 +56,7 @@ void ChannelStrip::draw(DrawList& dl, const UiContext& ctx, const ChannelStripMo
         dl.text(cx, kOutY + 8, Align::Centre, TextStyleId::Caption,
                 m.usbOut ? usbInk : (assigned ? p.text2 : p.text3), m.outAssign);
     const bool dim = m.mute;
-    if (! output && ! m.midi)
+    if (! output)
         miniBar(dl, ctx, x, kSendY + kRowH / 2, m.send01, false, m.colour, "S", dim);
     miniBar(dl, ctx, x, kPanY + kRowH / 2, 0.5f + 0.5f * std::clamp(m.pan, -1.0f, 1.0f), true, m.colour, "P", dim);
     if (! output)

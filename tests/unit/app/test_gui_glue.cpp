@@ -118,42 +118,10 @@ TEST_CASE("fillUiState: HOME summaries from the model")
     edit::CommandBus bus;
     gui::UiState st;
     app::fillUiState(st, bus.project(), nullptr);
-    CHECK(st.tracks[0].typeBadge == "SMPL");
     CHECK(st.bpm.view() == "120.0");
     CHECK(st.scene == 1);
     CHECK(st.pattern == 1);
     CHECK_FALSE(st.playing);
-}
-
-TEST_CASE("fillUiState: a THRU track whose SOURCE the running devices lack is missing")
-{
-    edit::CommandBus bus;
-    auto p = bus.project();
-    auto& scene = p.scenes[0];
-    scene.tracks[2].type = model::TrackType::Thru;
-    scene.tracks[2].inputSource = 0; // LINE IN L/R
-    scene.tracks[3].type = model::TrackType::Thru;
-    scene.tracks[3].inputSource = gui::popups::usbPairCode(3); // USB 3/4
-    gui::UiState st;
-    app::fillUiState(st, p, nullptr); // nothing known: nothing marked
-    CHECK_FALSE(st.tracks[2].missing);
-    CHECK_FALSE(st.tracks[3].missing);
-
-    gui::popups::InputSourcesView inputs;
-    inputs.lineInputs = 2;
-    inputs.interfaceName = "Scarlett 8i6 USB";
-    inputs.state = gui::popups::InputSourcesView::State::NotConnected;
-    app::fillUiState(st, p, nullptr, &inputs);
-    CHECK_FALSE(st.tracks[2].missing);
-    CHECK(st.tracks[3].missing);
-    CHECK_FALSE(st.tracks[0].missing); // a SAMPLE track: its sample decides
-
-    inputs.state = gui::popups::InputSourcesView::State::Running;
-    inputs.usbInputs = 4;
-    inputs.lineInputs = 0; // a desktop device without inputs
-    app::fillUiState(st, p, nullptr, &inputs);
-    CHECK(st.tracks[2].missing);
-    CHECK_FALSE(st.tracks[3].missing);
 }
 
 TEST_CASE("fillUiState: a track's own name replaces its sample's on the tiles")
@@ -168,7 +136,6 @@ TEST_CASE("fillUiState: a track's own name replaces its sample's on the tiles")
     app::fillUiState(st, p, nullptr);
     CHECK(st.tracks[4].name == "KICK");
     CHECK(st.tracks[4].ownName == "KICK");
-    CHECK(st.tracks[4].sampleName.empty());
     CHECK_FALSE(st.tracks[4].hasContent);
     CHECK(st.tracks[5].name == "BASS SYNTH");
     CHECK(st.tracks[0].name.empty()); // nothing named, no sample

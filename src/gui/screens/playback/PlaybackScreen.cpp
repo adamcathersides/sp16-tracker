@@ -121,18 +121,6 @@ public:
         }
         seen_ = true;
         m.activeCursor = active_;
-        // Step hold: the locked positions as ghosts.
-        if (st.stepHeld > 0)
-            for (int k = 0; k < 3; ++k)
-            {
-                float v = 0;
-                if (h.values().lockOf(kCursorIds[k], st.trackScope(), st.heldPatternStep(), v))
-                {
-                    m.ghostMask |= static_cast<std::uint8_t>(1u << k);
-                    m.lockGhosts[static_cast<std::size_t>(k)] =
-                        k == 2 ? std::min(m.frames, m.start + static_cast<std::int64_t>(v)) : toFrames(v, m);
-                }
-            }
         m.zoomX = zoomX_;
         m.zoomY = zoomY_;
         m.zoomCentre = centre_;

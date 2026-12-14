@@ -58,10 +58,6 @@ inline constexpr RectF menuButton(int i) noexcept
 {
     return {menuX0 + menuPitch * static_cast<float>(i), ctlY, menuButtonW, ctlH};
 }
-inline constexpr float pairW = 216; // TRACK TYPE + BYPASS
-inline constexpr float pairX = slotE.x + slotE.w - 2 * pairW - gap; // 824: right-aligned in slot E as before
-inline constexpr RectF trackTypeBox{pairX, ctlY, pairW, ctlH};
-inline constexpr RectF bypassBox{pairX + pairW + gap, ctlY, pairW, ctlH};
 inline constexpr float readoutX = 592, captionY = 72, valueY = 104; // context items: caption y+20, value y+52
 
 // Body templates (03-layout-grid.md "Body layouts"). Empty rects (w = 0) mean the template has no such column.
@@ -157,7 +153,6 @@ inline constexpr float columnCaptionY = columnTop + 12, columnValueY = columnTop
 // stays clear of the strip's bottom edge (the 120 lpx strip of 0.2.1).
 inline constexpr float columnTrackTightY = columnValueY + 22, columnSubTightY = columnTrackTightY + 14;
 inline constexpr float columnUnderlineY = columnValueY + 16, separatorY0 = columnTop + 4, separatorY1 = columnTop + 92;
-inline constexpr float columnLockY = columnTop + 2, columnLockH = columnH - 4; // the locked column's outline
 static_assert(columnSubY + tk::caption.line / 2 <= canvasH, "the sub-readout line fits in the strip");
 static_assert(columnH >= 2 * tk::sizeHitMin, "the columns stay comfortable touch targets");
 constexpr float columnX(int n0) noexcept

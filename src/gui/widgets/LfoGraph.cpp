@@ -99,17 +99,6 @@ void LfoGraph::setShape(int shape, float depth01, float phase01, bool sync, doub
     ++recomputes_;
 }
 
-void LfoGraph::setLocked(const LfoView* locked) noexcept
-{
-    hasLocked_ = locked != nullptr;
-    if (locked == nullptr || (freshLocked_ && *locked == locked_))
-        return;
-    locked_ = *locked;
-    sample(locked_, lockedY_);
-    freshLocked_ = true;
-    ++recomputes_;
-}
-
 void LfoGraph::setLive(float x01, float value, bool on) noexcept
 {
     liveX_ = std::clamp(x01, 0.0f, 1.0f);
@@ -126,13 +115,11 @@ void LfoGraph::setStyle(std::uint32_t trackColour, int depthLabel, bool noDestin
 }
 
 // One 2 lpx column per sample pair, spanning both ends (+ the stroke width): a 2 lpx polyline without diagonals.
-void LfoGraph::column(DrawList& dl, std::uint32_t colour, const std::array<float, kColumns + 1>& y, bool dashed) const
+void LfoGraph::column(DrawList& dl, std::uint32_t colour, const std::array<float, kColumns + 1>& y) const
 {
     constexpr float w = 2;
     for (int i = 0; i < kColumns; ++i)
     {
-        if (dashed && (i % 6) >= 3) // 6 lpx on, 6 off
-            continue;
         const float a = y[static_cast<std::size_t>(i)], b = y[static_cast<std::size_t>(i + 1)];
         const float top = std::min(a, b) - 1, bottom = std::max(a, b) + 1;
         dl.fill({kPlot.x + w * static_cast<float>(i), top, w, bottom - top}, colour);
@@ -161,9 +148,7 @@ void LfoGraph::build(DrawList& dl, const UiContext& ctx) const
     }
     draw::hline(dl, plot.x, plot.right(), centre, p.borderStrong);
     const bool dim = noDestination_ || bypassed_;
-    column(dl, dim ? theme::withOpacity(colour_, 0.4f) : colour_, y_, false);
-    if (hasLocked_)
-        column(dl, p.mod, lockedY_, true);
+    column(dl, dim ? theme::withOpacity(colour_, 0.4f) : colour_, y_);
     char lab[8];
     std::snprintf(lab, sizeof lab, "+%d", depthLabel_);
     dl.text(plot.x + 8, plot.y + 12, Align::Left, TextStyleId::Caption, p.text3, lab);

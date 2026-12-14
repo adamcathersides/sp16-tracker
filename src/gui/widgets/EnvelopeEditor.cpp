@@ -238,12 +238,6 @@ void EnvelopeEditor::draw(DrawList& dl, const UiContext& ctx, const EnvelopeMode
         marker.add(xh, plot.bottom());
         dashed(dl, marker, 1, p.text3);
     }
-    if (m.lockGhost != nullptr)
-    {
-        auto ghost = *m.lockGhost;
-        ghost.windowS = m.windowS;
-        dashed(dl, shape(ghost, plot), 1.5f, p.mod);
-    }
     if (m.playheadS >= 0)
     {
         const float x = xOf(m, m.playheadS);

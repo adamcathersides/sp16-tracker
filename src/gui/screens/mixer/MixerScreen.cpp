@@ -96,8 +96,6 @@ public:
         m.mute = trackFlag(h, "track.mute", t) || s.muted;
         m.solo = trackFlag(h, "track.solo", t) || s.soloed;
         m.otherSolo = anySolo_ && ! m.solo;
-        const int mode = trackMode(h, t);
-        m.midi = mode == 1 || mode == 3;
         char buf[24];
         auto out = trackLabel(h, "track.output", t, buf, sizeof buf); // the short form (`3-4`) on the strip
         if (out.substr(0, 3) == "OUT")

@@ -10,7 +10,7 @@
 TEST_CASE("snapshot.goldens: every v1 frame reads back and renders", "[snapshot]")
 {
     const auto names = snapshot::goldenNames();
-    REQUIRE(names.size() >= 40);
+    REQUIRE(names.size() >= 30);
     for (const auto& n : names)
     {
         CAPTURE(n);

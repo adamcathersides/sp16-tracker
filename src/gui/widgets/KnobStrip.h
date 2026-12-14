@@ -17,7 +17,6 @@ namespace gui
 struct KnobStripModel
 {
     std::string_view tab{};
-    int stepHeld = 0;           // > 0: tab "STEP n" on mod (UID-166)
     std::uint8_t groupMask = 0; // bit n set = separator before column n (1…5), e.g. MIXER 1–3 | 4–6 = bit 3
     std::array<ParamColumnModel, 6> columns{};
 };

@@ -146,8 +146,8 @@ public:
     }
     bool stripTurn(int column, const ColumnSpec&, int detents, bool) override
     {
-        if (host_ == nullptr || host_->state().stepHeld > 0)
-            return false; // a held step: the shell's lock write
+        if (host_ == nullptr)
+            return false;
         const int t = host_->state().selectedTrack;
         if (column == kColSpeed && sync())
         {
@@ -221,22 +221,6 @@ private:
         graph_.setShape(base.shape, base.depth01, base.phase01, syncOn, bpm(), base.cycles, base.seed, base.oneShot);
         graph_.setStyle(theme::trackColour(padColour(h, t)), static_cast<int>(std::lround(depth)), ! hasDestination(),
                         param("lfo.bypass", 0) >= 0.5f);
-        // Step held: the locked waveform (UID-166 / amp-envelope-lfo.md "Step held").
-        bool locked = false;
-        float lv[3] = {speed, depth, phase};
-        if (st.stepHeld > 0)
-        {
-            static constexpr std::string_view keys[3] = {"lfo.speed", "lfo.depth", "lfo.phase"};
-            for (int k = 0; k < 3; ++k)
-                locked |= h.values().lockOf(keys[k], st.trackScope(), st.heldPatternStep(), lv[k]);
-        }
-        if (locked)
-        {
-            const auto v = viewOf(lv[0], lv[1], lv[2], shape, syncOn, random, mode);
-            graph_.setLocked(&v);
-        }
-        else
-            graph_.setLocked(nullptr);
         live(nowMs, base, syncOn, speed, mode);
     }
 

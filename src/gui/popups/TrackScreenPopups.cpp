@@ -1,7 +1,7 @@
-// The popups the Track area's screens open (setslice, setscale, ampenvelope, lfo, motion, browse and sampling
+// The popups the Track area's screens open (setslice, setscale, ampenvelope, lfo, browse and sampling
 // Commands.md; v1 registered them next to each screen): lists over a parameter's enum (SCALE, SHAPE), SETTING popups
 // over a few parameters (AMP ENVELOPE's and the LFO's SETTING), and the lists the app's views feed (GRID SLICE,
-// DESTINATION, ADD PARAMETER, FILTER TYPE) whose choice is a UiCommand. Every value goes through the host's
+// DESTINATION, FILTER TYPE) whose choice is a UiCommand. Every value goes through the host's
 // ParamSource or a command; nothing here knows the model.
 //
 // v2 differs from v1: the SCALE list has no per-row degree strip yet and BROWSE's SETTING shows PREVIEW MONITOR as a
@@ -12,7 +12,6 @@
 #include "gui/popups/Popups.h"
 #include "gui/screens/TrackInfo.h"
 #include "gui/screens/lfo/LfoView.h"
-#include "gui/screens/motion/MotionView.h"
 #include "gui/screens/playback/SampleView.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "gui/screens/setslice/SliceView.h"
@@ -54,8 +53,6 @@ void enumItems(std::string_view key, std::vector<ListItem>& out)
 }
 constexpr ListSpec kScaleList {.id = "scale.type", .title = "SCALE", .source = &enumItems, .argument = "scale.type",
                                .binds = "scale.type"};
-constexpr ListSpec kMidiScaleList {.id = "midi.scale.type", .title = "SCALE", .source = &enumItems,
-                                   .argument = "midi.scale.type", .binds = "midi.scale.type"};
 constexpr ListSpec kLfoShapeList {.id = "lfo.shape", .title = "SHAPE", .source = &enumItems, .argument = "lfo.shape",
                                   .binds = "lfo.shape"};
 
@@ -190,38 +187,6 @@ std::unique_ptr<PopupWidget> makeLfoDestination(const PopupSpec& s, ScreenHost& 
     req.current = v->none ? 0 : v->current;
     const int t = track0(h);
     req.onChoose = [&h, t](int, const ListItem& it) { h.command({"lfo.setDestination", t, it.value}); };
-    return std::make_unique<ListPopup>(std::move(req));
-}
-
-// ---- MOTION › ADD PARAMETER: the slots without a lane, by group.
-std::unique_ptr<PopupWidget> makeAddParameter(const PopupSpec& s, ScreenHost& h)
-{
-    const auto* v = h.viewAs<screens::MotionView>("motion");
-    if (v == nullptr)
-        return nullptr;
-    ListRequest req;
-    req.title = s.title;
-    req.grouped = true;
-    const std::uint64_t taken = v->lanes | v->added;
-    for (const auto& slot : v->slots)
-    {
-        if ((taken >> slot.slot & 1u) != 0)
-            continue;
-        std::string_view label = slot.key;
-        if (const auto* p = params::find(slot.key))
-            label = p->label;
-        else if (const auto* c = h.values().spec(slot.key))
-            label = c->label;
-        req.items.push_back({label, slot.group, {}, slot.slot});
-    }
-    if (req.items.empty())
-        req.items.push_back({"No more parameters", {}, {}, -1, false});
-    const int t = track0(h);
-    req.onChoose = [&h, t](int, const ListItem& it)
-    {
-        if (it.value >= 0)
-            h.command({"motion.addLane", t, it.value});
-    };
     return std::make_unique<ListPopup>(std::move(req));
 }
 
@@ -372,13 +337,11 @@ void registerTrackScreenPopups(PopupRegistry& r)
 {
     using K = PopupSpec::Kind;
     r.add({.kind = K::List, .id = "scale.type", .title = "SCALE", .list = &kScaleList});
-    r.add({.kind = K::List, .id = "midi.scale.type", .title = "SCALE", .list = &kMidiScaleList});
     r.add({.kind = K::List, .id = "lfo.shape", .title = "SHAPE", .list = &kLfoShapeList});
     r.add({.kind = K::Setting, .id = "env.setting", .title = "SETTING", .create = &makeEnvSetting});
     r.add({.kind = K::Setting, .id = "lfo.setting", .title = "SETTING", .create = &makeLfoSetting});
     r.add({.kind = K::List, .id = "slice.grid", .title = "GRID SLICE", .create = &makeSliceGrid});
     r.add({.kind = K::List, .id = "lfo.destination", .title = "DESTINATION", .create = &makeLfoDestination});
-    r.add({.kind = K::List, .id = "motion.addParameter", .title = "ADD PARAMETER", .create = &makeAddParameter});
     r.add({.kind = K::List, .id = "browse.filterType", .title = "FILTER TYPE", .create = &makeFilterType});
     r.add({.kind = K::Setting, .id = "browse.setting", .title = "SETTING", .create = &makeBrowseSetting});
     r.add({.kind = K::Message, .id = "sampling.discard", .title = "Unsaved recording", .create = &makeSamplingDiscard});

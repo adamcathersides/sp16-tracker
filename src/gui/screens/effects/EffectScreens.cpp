@@ -336,11 +336,6 @@ private:
     }
     float value(std::string_view key) const { return host_->values().get(key, host_->state().trackScope()); }
     void setValue(std::string_view key, float v) { host_->values().set(key, host_->state().trackScope(), v); }
-    bool lockedValue(const ColumnSpec& s, std::string_view key, float& v) const
-    {
-        const auto& st = host_->state();
-        return st.stepHeld > 0 && s.lockable && host_->values().lockOf(key, st.trackScope(), st.heldPatternStep(), v);
-    }
     std::uint32_t ink(const tk::Palette& p) const noexcept
     {
         return fxIsInsert(slot_) ? theme::trackColour(padColour(*host_, track())) : p.accent; // UID-836
@@ -613,11 +608,7 @@ private:
         fxvis::VisualInputs in;
         for (std::size_t n = 0; n < columns_.size(); ++n)
             if (const auto* s = columns_[n])
-            {
-                float v = value(sv.columns[n]);
-                lockedValue(*s, sv.columns[n], v);
-                in.knob01[n] = s->normalised(v);
-            }
+                in.knob01[n] = s->normalised(value(sv.columns[n]));
         for (std::size_t i = 0; i < in.options.size(); ++i)
             if (const auto* s = optionSpecs_[i])
                 in.options[i] = static_cast<int>(std::lround(value(sv.options[i].key) - s->minValue));
@@ -687,10 +678,8 @@ private:
             const auto* s = columns_[n];
             if (s == nullptr)
                 continue; // an empty position is an empty glyph (UID-826)
-            float v = value(sv.columns[n]);
-            const bool locked = lockedValue(*s, sv.columns[n], v);
-            const auto arc = locked ? theme::withOpacity(p.mod, bypassed ? 0.4f : 1.0f) : baseInk; // UID-836
-            knobGlyph(dl, p, knobX(static_cast<int>(n)), kKnobY, s->normalised(v), s->bipolar, arc);
+            knobGlyph(dl, p, knobX(static_cast<int>(n)), kKnobY, s->normalised(value(sv.columns[n])), s->bipolar,
+                      baseInk); // UID-836
         }
     }
 

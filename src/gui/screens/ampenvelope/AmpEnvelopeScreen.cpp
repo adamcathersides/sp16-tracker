@@ -66,26 +66,6 @@ public:
         const float end = m.holdInf || m.releaseInf ? 1e9f : std::max(m.attackS, m.holdS) + m.releaseS;
         m.playheadS = hit > 0 && since >= 0 && since <= end && since <= window_ ? since : -1;
         playing_ = m.playheadS >= 0;
-        // Step hold: the locked shape (UID-166).
-        if (host_->state().stepHeld > 0)
-        {
-            bool any = false;
-            ghost_ = shapeOf(
-                [&](std::string_view id, float fallback)
-                {
-                    if (sh.values().spec(id) == nullptr)
-                        return fallback;
-                    float v = 0;
-                    if (sh.values().lockOf(id, sh.state().trackScope(), sh.state().heldPatternStep(), v))
-                    {
-                        any = true;
-                        return v;
-                    }
-                    return trackParam(sh, id, t, fallback);
-                });
-            if (any)
-                m.lockGhost = &ghost_;
-        }
         // Window: fitted; re-fitted kRefitMs after the last change, animated over motion.base.
         const float values[4] = {m.attackS, m.holdS, m.releaseS, m.holdInf ? 1.0f : (m.releaseInf ? 2.0f : 0.0f)};
         bool changed = false;
@@ -263,7 +243,6 @@ private:
 
     ScreenHost* host_;
     int active_ = 1, drag_ = -1;
-    mutable EnvelopeModel ghost_{};
     mutable float last_[4] = {-1, -1, -1, -1};
     mutable double changedAtMs_ = -1e9, animFromMs_ = -1e9;
     mutable float window_ = 0, from_ = 0, to_ = 0;

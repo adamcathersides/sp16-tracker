@@ -6,7 +6,6 @@
 #include "gui/core/Timing.h"
 #include "gui/theme/Draw.h"
 
-#include <cstdio>
 
 namespace gui
 {
@@ -30,21 +29,14 @@ void KnobStrip::build(DrawList& dl, const UiContext& ctx) const
     draw::hline(dl, 0, L::canvasW, L::stripY, p.border);
 
     // StripTab: trapezoid, top edge 0–224, bottom 0–248 (slanted right edge), drawn as 2 lpx bands.
-    const bool step = model_.stepHeld > 0;
-    const auto fill = step ? p.mod : p.surface2;
+    const auto fill = p.surface2;
     dl.fill({0, L::stripY, L::tabTopW, L::tabH}, fill);
     for (int k = 0; k < static_cast<int>(L::tabH) / 2; ++k)
         dl.fill({L::tabTopW, L::stripY + 2.0f * static_cast<float>(k), 2.0f * static_cast<float>(k) + 1.0f, 2}, fill);
-    char tab[16]; // lint-ok: a text buffer ("STEP 16")
-    std::string_view label = model_.tab;
-    if (step)
-    {
-        const int n = std::snprintf(tab, sizeof tab, "STEP %d", model_.stepHeld);
-        label = std::string_view(tab, static_cast<std::size_t>(n > 0 ? n : 0));
-    }
+    const std::string_view label = model_.tab;
     dl.text(tk::space[4], L::stripY + 13, Align::Left,
             fitStyle(ctx.measure, {TextStyleId::Label, TextStyleId::Caption}, label, L::tabTopW - 2 * tk::space[4]),
-            step ? p.onAccent : p.text1, label);
+            p.text1, label);
 
     for (int n = 1; n < core::kKnobs; ++n)
         if (model_.groupMask & (1u << n))

@@ -1,16 +1,14 @@
-// The PLUGIN page (gui/screens/plugin/PluginPageScreen.cpp) and a PLUGIN track's TRACK MENU in the real shell, over a
-// demo plugin.page view: the host's parameter page (name, vendor, ‹ PG n/m ›, PRESETS, SELECT PLUGIN, BYPASS, six
-// cards), the plug-in's canvas as a DrawList image (also through the screen slide) with touches, the rotary and its
-// push sent to the plug-in, SHIFT + push's PLUGIN menu, the empty state; the six encoders as the plug-in's parameters
-// (SHIFT: slots 7–8) sending plugin.turn; OPEN UI and the PLUGIN card opening the page; BYPASS through the page, the
-// menu and the TRACK MENU's BYPASS mode (the parameter plugin.bypass); PRESETS (gui/screens/plugin/PluginPresets.cpp)
-// from the page, the menu and the TRACK MENU over a demo plugin.presets source: the list, a load, SAVE PLUGIN PRESET
-// and REPLACE PRESET.
+// The INSTRUMENT PLUGIN page (gui/screens/plugin/PluginPageScreen.cpp, track.pluginInstrument) in the real shell, over
+// a demo plugin.page view: the host's parameter page (name, vendor, ‹ PG n/m ›, LOAD PLUGIN, six cards), the plug-in's
+// canvas as a DrawList image (also through the screen slide) with touches, the rotary and its push sent to the
+// plug-in, SHIFT + push = LOAD PLUGIN, the empty state; the six encoders as the plug-in's parameters (SHIFT: slots
+// 7–8) sending plugin.turn. The PRESETS browser (gui/widgets/PresetBrowser.h) over a demo source: the list, a load,
+// SAVE PLUGIN PRESET and REPLACE PRESET.
 #include "snapshot/Fixture.h"
 
 #include "deck/boards/sp16/Controls.h"
 #include "gui/popups/PluginSelectView.h"
-#include "gui/screens/plugin/PluginPresets.h"
+#include "gui/screens/plugin/PluginPresets.h" // PluginPresetSource / Item
 #include "gui/screens/plugin/PluginView.h"
 #include "gui/widgets/ContextBar.h"
 #include "gui/widgets/Dialog.h"
@@ -109,7 +107,6 @@ struct PageFixture
     std::vector<gui::popups::PluginChoice> choices{{"org.acme.bass", "Bass Station", "Acme"}};
     gui::popups::PluginSelectView select;
     DemoPresets presets;
-    gui::screens::PluginPresetsView presetsView{&presets};
     std::vector<std::uint32_t> pixels = std::vector<std::uint32_t>(780u * 285u, 0xFF2040C0u);
 
     PageFixture()
@@ -135,8 +132,8 @@ struct PageFixture
         };
         shell = std::make_unique<gui::Shell>(std::move(cfg));
         snapshot::homeTracks(shell->state());
-        // Track 1 is a PLUGIN track holding "Bass Station": two pages, slots 1–6 and SHIFT slots 7–8.
-        values.set("track.type", shell->state().trackScope(), 4);
+        // Pool slot 03 holds "Bass Station": two pages, slots 1–6 and SHIFT slots 7–8.
+        shell->state().browseInstrument = 2;
         page.status = PluginPageView::Status::Live;
         page.name = "Bass Station";
         page.vendor = "Acme";
@@ -151,11 +148,8 @@ struct PageFixture
                                                        k == 7};
         page.changes = 1;
         select.plugins = choices;
-        select.current = 0;
-        select.currentName = "Bass Station";
         views["plugin.page"] = &page;
         views["plugin.select"] = &select;
-        views["plugin.presets"] = &presetsView;
         settle();
     }
     ~PageFixture() { shell.reset(); }
@@ -231,11 +225,12 @@ struct PageFixture
 TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in's page", "[snapshot][plugin]")
 {
     PageFixture fx;
-    REQUIRE(fx.shell->open("track.plugin"));
+    REQUIRE(fx.shell->open("track.pluginInstrument"));
     fx.settle();
-    CHECK(fx.shell->current().id == "track.plugin");
+    CHECK(fx.shell->current().id == "track.pluginInstrument");
+    CHECK(std::find(fx.sent.begin(), fx.sent.end(), "plugin.target 2 0 0") != fx.sent.end());
     CHECK(std::find(fx.sent.begin(), fx.sent.end(), "plugin.screen 1 0 0") != fx.sent.end());
-    for (const char* t : {"Bass Station", "Acme", "PG 1/2", "Main", "PRESETS", "SELECT PLUGIN", "BYPASS", "Cutoff",
+    for (const char* t : {"Bass Station", "Acme", "PG 1/2", "Main", "LOAD PLUGIN", "Cutoff",
                           "1.2 kHz", "Volume", "-6 dB", "--"})
     {
         INFO(t);
@@ -295,15 +290,15 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
     fx.shell->frame(fx.dl, fx.now);
     CHECK(fx.shell->strip().model().tab == "Mod");
 
-    // BYPASS is the track's plugin.bypass; SELECT PLUGIN opens the list.
-    fx.tap(1176, 196);
-    CHECK(fx.value("plugin.bypass") == 1.0f);
-    CHECK(fx.column(0).inactive);
-    fx.tap(1176, 196);
-    CHECK(fx.value("plugin.bypass") == 0.0f);
-    fx.tap(1004, 196);
+    // LOAD PLUGIN opens the instrument's own chooser (LOAD INSTRUMENT's PLUGIN list) for this slot.
+    fx.tap(1152, 196);
     REQUIRE(fx.list() != nullptr);
-    fx.send(sp16::Control::Back, Kind::Press);
+    CHECK(fx.drew("LOAD PLUGIN"));
+    CHECK(fx.shell->state().browseInstrument == 2);
+    fx.send(sp16::Control::SelectorPush, Kind::Press);
+    CHECK(std::find(fx.sent.begin(), fx.sent.end(), "trk.insPlugin 2 0 0") != fx.sent.end());
+    REQUIRE(fx.shell->open("track.pluginInstrument"));
+    fx.settle();
     CHECK(fx.shell->popupDepth() == 0);
 
     // A touch on a card turns its parameter by dragging (8 lpx a detent).
@@ -314,16 +309,16 @@ TEST_CASE("plugin page: the host's parameter page; the encoders turn the plug-in
 
     // Leaving closes the canvas.
     fx.send(sp16::Control::Back, Kind::Press);
-    CHECK(fx.shell->current().id != "track.plugin");
+    CHECK(fx.shell->current().id != "track.pluginInstrument");
     CHECK(fx.sentLast("plugin.screen 0 0 0"));
 }
 
-TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the plug-in; SHIFT + push: the PLUGIN menu",
+TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the plug-in; SHIFT + push: LOAD PLUGIN",
           "[snapshot][plugin][screen]")
 {
     PageFixture fx;
     fx.withCanvas();
-    REQUIRE(fx.shell->open("track.plugin"));
+    REQUIRE(fx.shell->open("track.pluginInstrument"));
     // Mid-slide: the image slides with the body.
     fx.dl.clear();
     fx.shell->frame(fx.dl, fx.now + 16);
@@ -336,7 +331,7 @@ TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the p
     CHECK(img->rect.y == 152);
     CHECK(img->rect.w == Catch::Approx(1248));
     CHECK(img->rect.h == Catch::Approx(456));
-    CHECK_FALSE(fx.drew("SELECT PLUGIN"));
+    CHECK_FALSE(fx.drew("LOAD PLUGIN"));
     // On the unit's panel the canvas lands 1:1: its first pixel at {10, 95}.
     const auto shot = snapshot::render(fx.dl, 800, 480);
     CHECK(shot.px[95u * 800u + 10u] == 0x2040C0u);
@@ -363,49 +358,23 @@ TEST_CASE("plugin page: the plug-in's canvas fills the body; input goes to the p
     ++fx.page.screen.serial;
     CHECK(fx.shell->dirty(fx.now + 1));
 
-    // SHIFT + push: SELECT PLUGIN, PRESETS and BYPASS.
+    // SHIFT + push: LOAD PLUGIN, the list of plug-ins.
     fx.send(sp16::Control::Shift, Kind::Press);
     fx.send(sp16::Control::SelectorPush, Kind::Press);
     fx.send(sp16::Control::Shift, Kind::Release);
-    REQUIRE(fx.list() != nullptr);
-    CHECK(fx.drew("SELECT PLUGIN"));
-    CHECK(fx.drew("PRESETS"));
-    CHECK(fx.drew("BYPASS: OFF"));
-    fx.send(sp16::Control::Selector, Kind::Turn, 1);
-    fx.send(sp16::Control::SelectorPush, Kind::Press); // PRESETS: the plug-in's presets
-    REQUIRE(fx.browser() != nullptr);
-    fx.settle();
-    CHECK(fx.drew("SAVE AS\xE2\x80\xA6"));
-    CHECK(fx.drew("Soft Pad"));
-    fx.send(sp16::Control::Back, Kind::Press);
-    REQUIRE(fx.shell->popupDepth() == 0);
-    fx.send(sp16::Control::Shift, Kind::Press);
-    fx.send(sp16::Control::SelectorPush, Kind::Press);
-    fx.send(sp16::Control::Shift, Kind::Release);
-    fx.send(sp16::Control::Selector, Kind::Turn, 2);
-    fx.send(sp16::Control::SelectorPush, Kind::Press);
-    CHECK(fx.value("plugin.bypass") == 1.0f);
-    CHECK(fx.shell->popupDepth() == 0);
-    CHECK(fx.drew("BYPASSED"));
-    fx.send(sp16::Control::Shift, Kind::Press);
-    fx.send(sp16::Control::SelectorPush, Kind::Press);
-    fx.send(sp16::Control::Shift, Kind::Release);
-    REQUIRE(fx.list() != nullptr);
-    CHECK(fx.drew("BYPASS: ON"));
-    fx.send(sp16::Control::SelectorPush, Kind::Press); // SELECT PLUGIN: the list of plug-ins
     REQUIRE(fx.list() != nullptr);
     CHECK(fx.drew("Bass Station \xC2\xB7 Acme"));
 }
 
-TEST_CASE("plugin page: no plug-in on the track: NO PLUGIN and SELECT PLUGIN; one that does not run says why",
+TEST_CASE("plugin page: no plug-in in the slot: NO PLUGIN and LOAD PLUGIN; one that does not run says why",
           "[snapshot][plugin]")
 {
     PageFixture fx;
     fx.page.status = PluginPageView::Status::None;
-    REQUIRE(fx.shell->open("track.plugin"));
+    REQUIRE(fx.shell->open("track.pluginInstrument"));
     fx.settle();
     CHECK(fx.drew("NO PLUGIN"));
-    CHECK(fx.drew("SELECT PLUGIN"));
+    CHECK(fx.drew("LOAD PLUGIN"));
     CHECK(fx.column(0).spec == nullptr); // no parameters on the encoders
     fx.send(sp16::Control::Knob1, Kind::Turn, 1);
     CHECK(std::none_of(fx.sent.begin(), fx.sent.end(), [](const auto& s) { return s.rfind("plugin.turn", 0) == 0; }));
@@ -423,56 +392,13 @@ TEST_CASE("plugin page: no plug-in on the track: NO PLUGIN and SELECT PLUGIN; on
     CHECK(fx.list() != nullptr);
 }
 
-TEST_CASE("plugin page: keeps its instrument: another track's pad plays without selecting it; a PLUGIN pad moves it",
-          "[snapshot][plugin]")
-{
-    PageFixture fx;
-    fx.values.set("track.type", fx.shell->state().trackScope(5), 4); // track 5: another PLUGIN track
-    REQUIRE(fx.shell->open("track.plugin"));
-    fx.settle();
-    REQUIRE(fx.shell->state().selectedTrack == 1);
-
-    // A SAMPLE track's pad: the page, its instrument and the encoders stay (it used to show NO PLUGIN).
-    fx.send(sp16::Control::Pad3, Kind::Press);
-    fx.send(sp16::Control::Pad3, Kind::Release);
-    CHECK(fx.shell->state().selectedTrack == 1);
-    CHECK(fx.shell->current().id == "track.plugin");
-    fx.shell->selectTrack(3); // the surface's pads (PadModes) ask the same way
-    CHECK(fx.shell->state().selectedTrack == 1);
-    REQUIRE(fx.column(0).spec != nullptr);
-    CHECK(fx.column(0).spec->label == "Cutoff");
-
-    // Another PLUGIN track's pad moves the page to that instrument.
-    fx.send(sp16::Control::Pad5, Kind::Press);
-    CHECK(fx.shell->state().selectedTrack == 5);
-    CHECK(fx.shell->current().id == "track.plugin");
-
-    // Left: pads select as before.
-    fx.send(sp16::Control::Back, Kind::Press);
-    REQUIRE(fx.shell->current().id != "track.plugin");
-    fx.shell->selectTrack(3);
-    CHECK(fx.shell->state().selectedTrack == 3);
-}
-
-TEST_CASE("plugin page: opened on a track without a plug-in, the pads select as before", "[snapshot][plugin]")
-{
-    PageFixture fx;
-    fx.values.set("track.type", fx.shell->state().trackScope(), 0);
-    fx.page.status = PluginPageView::Status::None;
-    REQUIRE(fx.shell->open("track.plugin"));
-    fx.settle();
-    fx.shell->selectTrack(3);
-    CHECK(fx.shell->state().selectedTrack == 3);
-}
-
-TEST_CASE("track menu: SELECT PLUGIN opened while the scan runs lists the plug-ins once it has finished",
-          "[snapshot][plugin][trackmenu][popup]")
+TEST_CASE("load plugin: opened while the scan runs, it lists the plug-ins once the scan has finished",
+          "[snapshot][plugin][popup]")
 {
     PageFixture fx;
     fx.select.plugins = {};
     fx.select.scanning = true;
-    fx.select.current = -1;
-    REQUIRE(fx.shell->open("plugin.select"));
+    REQUIRE(fx.shell->open("instrument.plugin"));
     fx.settle();
     CHECK(fx.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
     fx.select.plugins = fx.choices;
@@ -480,21 +406,19 @@ TEST_CASE("track menu: SELECT PLUGIN opened while the scan runs lists the plug-i
     fx.settle();
     CHECK_FALSE(fx.drew("SCANNING FOR PLUG-INS\xE2\x80\xA6"));
     CHECK(fx.drew("Bass Station \xC2\xB7 Acme"));
-    fx.send(sp16::Control::Selector, Kind::Turn, 1);
     fx.send(sp16::Control::SelectorPush, Kind::Press);
-    CHECK(fx.sentLast("plugin.select 0 0 0"));
+    CHECK(fx.sentLast("trk.insPlugin 2 0 0"));
 }
 
-TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads; SAVE AS asks a name, an existing one "
+TEST_CASE("presets: the browser lists USER and FACTORY; push loads; SAVE AS asks a name, an existing one "
           "asks REPLACE PRESET; RENAME and DELETE act on user presets",
           "[snapshot][plugin][presets]")
 {
     using Action = gui::PresetBrowser::Action;
     PageFixture fx;
-    REQUIRE(fx.shell->open("track.plugin"));
+    REQUIRE(fx.shell->open("mixer"));
     fx.settle();
-    CHECK(fx.drew("PRESET \xC2\xB7 DEMO")); // the PRESET card in the context bar
-    fx.tap(748 + 76, 168 + 28);             // PRESETS
+    gui::openPresetBrowser(*fx.shell, &fx.presets);
     auto* b = fx.browser();
     REQUIRE(b != nullptr);
     fx.settle();
@@ -587,14 +511,9 @@ TEST_CASE("plugin page: PRESETS opens the browser: USER and FACTORY; push loads;
     fx.send(sp16::Control::Back, Kind::Press);
     CHECK(fx.shell->popupDepth() == 0);
 
-    // The card's \xE2\x80\xBA steps to the next preset.
-    const auto next = gui::ContextBar::presetNextRect();
-    fx.tap(next.x + next.w / 2, next.y + next.h / 2);
-    CHECK(fx.presets.calls.back().rfind("load 0 ", 0) == 0); // Soft Pad is current: wraps to the first
-
     // No plug-in running in the slot: nothing to list.
     fx.presets.running = false;
-    fx.tap(748 + 76, 168 + 28);
+    gui::openPresetBrowser(*fx.shell, &fx.presets);
     REQUIRE(fx.browser() != nullptr);
     fx.settle();
     CHECK(fx.drew("Nothing here has presets"));

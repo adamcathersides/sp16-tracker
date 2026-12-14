@@ -11,7 +11,6 @@
 namespace gui::screens
 {
 enum class TrackerCellKind : std::uint8_t { Empty, Full, Half, Param };
-enum class TrackerTrackKind : std::uint8_t { Sample, Thru, Midi, As1, Plugin };
 
 struct TrackerCellView
 {
@@ -30,7 +29,6 @@ struct TrackerCellView
 
 struct TrackerTrackView
 {
-    TrackerTrackKind kind = TrackerTrackKind::Sample;
     bool muted = false;
     std::uint8_t length = 0; // TRACK LENGTH, 0 = the pattern's
     std::int16_t noteMin = 36, noteMax = 84;

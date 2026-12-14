@@ -32,26 +32,6 @@ namespace app::track
 namespace
 {
 using gui::screens::TrackerCellKind;
-using gui::screens::TrackerTrackKind;
-
-
-TrackerTrackKind kindOf(model::TrackType t) noexcept
-{
-    switch (t)
-    {
-    case model::TrackType::Thru:
-        return TrackerTrackKind::Thru;
-    case model::TrackType::Midi:
-        return TrackerTrackKind::Midi;
-    case model::TrackType::As1:
-        return TrackerTrackKind::As1;
-    case model::TrackType::Plugin:
-        return TrackerTrackKind::Plugin;
-    case model::TrackType::Sample:
-        break;
-    }
-    return TrackerTrackKind::Sample;
-}
 
 constexpr std::uint8_t kAuditionPort = 0xEE;
 
@@ -379,7 +359,6 @@ struct TrackerPart
         for (int t = 0; t < core::kTracks; ++t)
         {
             auto& tv = view.tracks[static_cast<std::size_t>(t)];
-            tv.kind = kindOf(scene.tracks[static_cast<std::size_t>(t)].type);
             tv.muted = scene.tracks[static_cast<std::size_t>(t)].mute; // the mixer channel's mute (TRACKER: MUTE key)
             tv.length = 0;
             tv.noteMin = 0;

@@ -1,7 +1,6 @@
 #include "gui/widgets/ParamColumn.h"
 
 #include "gui/core/Layout.h"
-#include "gui/theme/Glyphs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,8 +32,6 @@ void ParamColumn::draw(DrawList& dl, const UiContext& ctx, int index0, const Par
     const auto& s = *c.spec;
     const float x = L::columnX(index0), cx = x + L::columnW / 2;
     const bool grey = c.disabled || c.inactive;
-    if (c.locked) // 1.5 lpx mod outline inset 4 lpx
-        dl.stroke({x + 4, L::columnLockY, L::columnW - 8, L::columnLockH}, p.mod, 1.5f, tk::radiusS);
 
     // Caption in Label, Caption when it would reach the mod dot / lock glyph room or the FINE flag.
     const float captionRoom = L::columnW - (c.fine && ! c.disabled ? 2 * 48.0f : 2 * 24.0f);
@@ -43,8 +40,6 @@ void ParamColumn::draw(DrawList& dl, const UiContext& ctx, int index0, const Par
     if (s.lockable) // 6 lpx mod dot before the caption (UID-014, UID-165)
         dl.fill({cx - captionW / 2 - 13, L::columnCaptionY - 3, 6, 6}, p.mod, 3);
     dl.text(cx, L::columnCaptionY, Align::Centre, captionStyle, grey ? p.text3 : p.text1, s.label);
-    if (c.locked) // 12 lpx lock glyph after the caption
-        glyph::draw(dl, glyph::Kind::Lock, cx + captionW / 2 + 10, L::columnCaptionY - 5.5f, 12, p.mod);
     if (c.fine && ! c.disabled)
         dl.text(x + L::columnW - 8, L::columnCaptionY, Align::Right, TextStyleId::Caption, p.accent, "FINE");
 
@@ -56,7 +51,7 @@ void ParamColumn::draw(DrawList& dl, const UiContext& ctx, int index0, const Par
     dl.text(cx, L::columnValueY, Align::Centre,
             fitStyle(ctx.measure, {TextStyleId::ValueL, TextStyleId::Value, TextStyleId::ValueS}, value,
                      L::columnW - 16),
-            c.locked ? p.mod : (grey ? p.text3 : p.text1), value);
+            grey ? p.text3 : p.text1, value);
     if (c.touched)
         dl.fill({x + 64, L::columnUnderlineY, 80, 2}, p.accent, 1);
     tight = tight || ! c.subReadout.empty(); // the track and the sub-readout move up together (Layout.h)

@@ -77,24 +77,16 @@ inline void homeTracks(gui::UiState& s)
     struct T
     {
         int n;
-        std::string_view type, name, stretch, loop;
+        std::string_view name;
     };
-    static constexpr T tracks[] = {{1, "SMPL", "Kick_01", "OFF", "\xE2\x86\x92"},
-                                   {2, "SMPL", "Snare_01", "OFF", "\xE2\x86\x92"},
-                                   {3, "SMPL", "Hat_Closed_01", "OFF", "\xE2\x86\x92"},
-                                   {5, "SMPL", "Beat_120bpm_2bar", "M.TMP", "\xE2\x9F\xB2"},
-                                   {6, "SMPL", "Bass_120bpm_2bar", "M.TMP", "\xE2\x9F\xB2"},
-                                   {10, "MIDI", "MIDI CH.10", "", ""},
-                                   {11, "THRU", "SOURCE \xC2\xB7 LINE IN", "", ""}};
+    static constexpr T tracks[] = {{1, "Kick_01"},          {2, "Snare_01"},          {3, "Hat_Closed_01"},
+                                   {5, "Beat_120bpm_2bar"}, {6, "Bass_120bpm_2bar"}, {10, "MIDI CH.10"},
+                                   {11, "SOURCE \xC2\xB7 LINE IN"}};
     for (const auto& t : tracks)
     {
         auto& x = s.tracks[static_cast<std::size_t>(t.n - 1)];
         x.hasContent = true;
-        x.typeBadge = t.type;
         x.name = t.name;
-        x.stretchBadge = t.stretch;
-        x.loopGlyph = t.loop;
-        x.levelDb = t.n == 1 || t.n == 5 ? -25.0f : -120.0f;
     }
 }
 

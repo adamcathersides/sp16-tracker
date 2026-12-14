@@ -87,22 +87,13 @@ int PadMap::padAt(float x, float y) noexcept
 void PadMap::draw(DrawList& dl, const UiContext& ctx, const PadMapModel& m)
 {
     const auto& p = ctx.palette;
-    static constexpr const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     const float f = flash(ctx.nowMs, m.flashSinceMs);
     for (int pd = 0; pd < core::kPads; ++pd)
     {
         const auto c = cell(pd);
         char lab[12];
-        if (m.midi)
-        {
-            const int note = params::display::scales::midiPadNote(pd, m.mask, m.rootNote, m.area);
-            std::snprintf(lab, sizeof lab, "%s%d", names[note % 12], note / 12);
-        }
-        else
-        {
-            const int semi = params::display::scales::padSemitones(pd, m.mask, m.keyShift, m.area);
-            std::snprintf(lab, sizeof lab, semi > 0 ? "+%d" : "%d", semi);
-        }
+        const int semi = params::display::scales::padSemitones(pd, m.mask, m.keyShift, m.area);
+        std::snprintf(lab, sizeof lab, semi > 0 ? "+%d" : "%d", semi);
         const float cx = c.x + kCellW / 2, cy = c.y + kCellH / 2;
         const int degree = pd + m.area;
         if (degree == m.selectedDegree) // the selected key (the manual's 1.6), white

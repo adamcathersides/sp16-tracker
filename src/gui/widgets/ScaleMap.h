@@ -24,7 +24,7 @@ namespace gui
 struct ScaleMapModel
 {
     std::uint16_t mask = 0xFFF;   // params::display::scales::scaleMask(scale.type)
-    int area = 0;                 // AREA (scale.window / midi.scale.area): the degree of pad 1, −24…+12
+    int area = 0;                 // AREA (scale.window): the degree of pad 1, −24…+12
     std::uint32_t colour = 0;     // track colour
     int flashDegree = -1000;      // degree hit, flashing since flashSinceMs
     double flashSinceMs = -1e9;
@@ -35,8 +35,6 @@ struct PadMapModel
 {
     std::uint16_t mask = 0xFFF;
     int area = 0, keyShift = 0;
-    bool midi = false;            // note names from rootNote (SET SCALE (MIDI))
-    int rootNote = 60;
     std::uint32_t colour = 0;
     int flashPad = -1;            // 0–15
     double flashSinceMs = -1e9;

@@ -178,7 +178,6 @@ private:
     StripOwner* stripOwner_ = nullptr;
     LeaveGuard* leaveGuard_ = nullptr;
     PresetOwner* presetOwner_ = nullptr;
-    SelectionKeeper* selectionKeeper_ = nullptr;
     PresetInfo presetInfo_{};                // the card's slot, read every frame
     std::string presetCaption_, presetName_; // what the card's views point at
 
@@ -196,7 +195,6 @@ private:
     std::array<double, core::kKnobs> touchedMs_{};
     std::uint8_t groupMask_ = 0;
     FixedText<48> tab_{}, tabShown_{};
-    FixedText<8> sceneText_{}, patternText_{};
     FixedText<40> muteModeText_{};
     std::function<DspLoad()> dspLoad_;
     bool dspShown_ = false; // the readout was on at the last frame (a new window starts when it turns on)

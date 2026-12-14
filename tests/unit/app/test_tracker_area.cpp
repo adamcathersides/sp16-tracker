@@ -37,7 +37,6 @@ struct Area
     model::Project& edit() { return const_cast<model::Project&>(bus.project()); } // test set-up only
 };
 using gui::screens::TrackerCellKind;
-using gui::screens::TrackerTrackKind;
 } // namespace
 
 TEST_CASE("app tracker: trk.audition needs the engine", "[app][tracker]")

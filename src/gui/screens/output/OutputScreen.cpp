@@ -51,10 +51,6 @@ constexpr StripSpec kStrip {"TRACK {track}",
                             {"track.volume", "track.pan", "track.output", "project.headphoneVolume", "",
                              "project.masterVolume"},
                             1u << 3};
-constexpr StripSpec kThruStrip {"TRACK {track}",
-                                {"track.volume", "track.pan", "track.output", "project.headphoneVolume",
-                                 "track.thruBypass", "project.masterVolume"},
-                                1u << 3};
 
 class OutputBody final : public Widget, public RailOwner, public StripOwner
 {
@@ -164,8 +160,6 @@ public:
     {
         if (host_ == nullptr)
             return;
-        if (host_->state().stepHeld > 0 && column0 >= 3)
-            c.disabled = true; // UID-563: the global columns are not lockable
         if (column0 == 2 && c.spec != nullptr)
         {
             c.stepped = true;
@@ -215,12 +209,10 @@ private:
     }
     void rebind() const
     {
-        const bool thru = trackMode(*host_, host_->state().selectedTrack) == 2;
-        if (thru == thruBound_ && bound_)
+        if (bound_)
             return;
-        thruBound_ = thru;
         bound_ = true;
-        host_->bindStrip(thru ? &kThruStrip : &kStrip);
+        host_->bindStrip(&kStrip);
     }
 
     ChannelStripModel strip(int t) const noexcept
@@ -238,8 +230,6 @@ private:
         m.faderDb = volumeDb(trackParam(h, "track.volume", t, 100));
         m.pan = trackParam(h, "track.pan", t) / 64.0f;
         m.mute = trackFlag(h, "track.mute", t) || s.muted;
-        const int mode = trackMode(h, t);
-        m.midi = mode == 1 || mode == 3;
         // The badge carries the short form (`3-4`, `5`), the knob the full one (`OUT3-4`).
         auto& buf = outText_[static_cast<std::size_t>((t - 1) & (kTracks - 1))];
         const int out = iv("track.output", t);
@@ -397,7 +387,7 @@ private:
 
     ScreenHost* host_;
     int dragTrack_ = 0;
-    mutable bool thruBound_ = false, bound_ = false;
+    mutable bool bound_ = false;
     mutable std::array<std::array<char, 24>, 3> railText_ {};
     std::array<char, 24> titleText_ {};
     std::string groupText_, internalText_; // the OUTPUT list's (the request keeps views of them)
