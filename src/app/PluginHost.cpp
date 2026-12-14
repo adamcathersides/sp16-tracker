@@ -746,6 +746,18 @@ domain::render::Plugins PluginHost::forRender(model::Project& copy)
             if (const auto ref = fx_.ref(s, e))
                 running.push_back({ref->pluginId, fx.plugin.path, ref->pathHint});
         }
+    for (int i = 0; i < kPoolSlots && i < static_cast<int>(copy.instruments.size()); ++i) // fork: pool plug-ins
+    {
+        auto& inst = copy.instruments[static_cast<std::size_t>(i)];
+        const auto& m = mountedPool_[static_cast<std::size_t>(i)];
+        const int sc = i / core::kTracks, t = i % core::kTracks;
+        // A pool slot mounts again only for another plug-in id (reconcilePool): its state id may differ, it runs live.
+        if (! inst.isPlugin() || ! same || m.failed || m.id != inst.plugin.id)
+            continue;
+        take(inst.plugin.state, pool_.stateNow(sc, t));
+        if (const auto ref = pool_.ref(sc, t))
+            running.push_back({ref->pluginId, {}, ref->pathHint});
+    }
 
     // The states held in memory (a project without a bundle yet, a store that could not take them): a slot naming one
     // that is not mounted from it yet (an undo since the last frame) renders it too, as live it would.

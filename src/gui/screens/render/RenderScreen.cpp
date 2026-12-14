@@ -1,16 +1,17 @@
 // RENDER AUDIO (07-ui-design/screens/project.md "Layout — RENDER AUDIO", UID-858…860; 03-ui/screens.md
-// RENDER; REN-001…005, ARR-009). Screen id `project.renderAudio` (the PROJECT list's row 7 opens it; the id the
-// PROJECT screen already used), template grid, breadcrumb HOME › PROJECT › RENDER AUDIO, slot A = BACK. Moved here from
-// ui/screens/project (where it was laid out behind flag `render`) and wired to the offline render through
-// RenderHost (the RenderService in the product).
+// RENDER; REN-001…005). Screen id `project.renderAudio` (the PROJECT list's row 7 opens it), template grid, breadcrumb
+// › PROJECT › RENDER AUDIO, slot A = BACK. Wired to the offline render through RenderHost (the RenderService in the
+// product). Fork, tracker: it renders the tracker song (domain/Render.h).
 //   - RENDERED TARGET: MIX (OUT1-2 MASTER on by default; OUT3-4 … OUT7-8 stay disabled: the render service
 //     renders the master mix and single tracks, a per-output stem needs a router tap — I-item) and INDIVIDUAL TRACKS
-//     1–16 in pad order (empty tracks disabled). Each target that is on renders one file: MIX = the pattern (or the
-//     song) with the send / master FX; a track = that track through its insert FX on a direct output (REN-001).
-//   - RENDER MODE PATTERN | ARRANGEMENT (disabled while the arrangement is empty), REMAINDER CUT | WRAP | LEAVE
-//     (render.remainder, REN-002), DESTINATION LIBRARY | EXTERNAL | TO TRACK (REN-003/004; TO TRACK needs one empty
-//     track per file: the summary says so in `warn` and RENDER is disabled).
-//   - Knobs: REPEATS (render.repeats walked 1×, 2×, 4×, 8×; disabled in ARRANGEMENT), BIT DEPTH (render.bitDepth,
+//     1–16 in pad order (tracks without notes in the song disabled: RenderView::tracks). Each target that is on
+//     renders one file: MIX = the song (or the pattern) with the send / master FX; a track = that track through its
+//     insert FX on a direct output (REN-001).
+//   - RENDER MODE SONG | PATTERN (SONG = the order list once from its start, no ARRANGER loop; PATTERN = TRACKER's
+//     pattern × REPEATS), REMAINDER CUT | WRAP | LEAVE (render.remainder, REN-002), DESTINATION LIBRARY | EXTERNAL |
+//     TO POOL (REN-003/004; TO POOL needs one empty pool slot per file: the summary says so in `warn` and RENDER is
+//     disabled).
+//   - Knobs: REPEATS (render.repeats walked 1×, 2×, 4×, 8×; disabled in SONG), BIT DEPTH (render.bitDepth,
 //     `16-bit` / `24-bit` / `32-bit float`), NORMALIZE (render.normalize, REN-010).
 //   - RENDER → the blocking Progress with CANCEL (live output muted meanwhile, REN-005); the end is a Toast with the
 //     file count and the last file's analysis (peak, bars / BPM: REN-020/021); a failure or a cancel says so.
@@ -26,8 +27,6 @@
 #include "gui/core/Touch.h"
 #include "gui/core/UiState.h"
 #include "gui/screens/Screens.h"
-#include "gui/screens/TrackInfo.h"
-#include "gui/screens/arranger/ArrangerView.h"
 #include "gui/theme/Draw.h"
 #include "gui/widgets/Button.h"
 #include "gui/widgets/Progress.h"
@@ -50,9 +49,10 @@ namespace tk = ::gui::tokens;
 namespace L = layout;
 using Kind = hal::ControlEvent::Kind;
 
-constexpr std::string_view kModes[] = {"PATTERN", "ARRANGEMENT"};
+constexpr std::string_view kModes[] = {"SONG", "PATTERN"};
+constexpr int kModeSong = 0;
 constexpr std::string_view kRemainders[] = {"CUT", "WRAP", "LEAVE"};
-constexpr std::string_view kDestinations[] = {"LIBRARY", "EXTERNAL", "TO TRACK"};
+constexpr std::string_view kDestinations[] = {"LIBRARY", "EXTERNAL", "TO POOL"};
 constexpr std::string_view kBitDepths[] = {"16-bit", "24-bit", "32-bit float"};
 constexpr std::string_view kRepeatsText[] = {"1\xC3\x97", "2\xC3\x97", "4\xC3\x97", "8\xC3\x97"};
 constexpr int kRepeats[] = {1, 2, 4, 8};
@@ -78,7 +78,7 @@ constexpr int trackAtFocus(int f) noexcept // focus 0–15 → track 1–16 in p
 }
 constexpr std::uint8_t kMixEnabled = 1; // OUT1-2 MASTER only (OUT3-4 … OUT7-8: see the header)
 
-// The screen's choices for the session (OUT1-2 MASTER on by default; kept while the app runs).
+// The screen's choices for the session (OUT1-2 MASTER on and SONG by default; kept while the app runs).
 struct Memory
 {
     std::uint8_t mix = 1;
@@ -107,8 +107,6 @@ public:
         const auto& p = ctx.palette;
         auto& mem = memory();
         poll();
-        if (! arrangementAvailable())
-            mem.mode = 0;
         const int focus = mem.focus;
         dl.fill({16, layout::contentTop, 776, layout::contentH}, p.surface1, tk::radiusM);
         dl.stroke({16.5f, layout::contentTop + 0.5f, 775, layout::contentH - 1}, p.border, 1, tk::radiusM);
@@ -132,25 +130,24 @@ public:
         for (int k = 0; k < 3; ++k)
         {
             caption(dl, ctx, 808, kSegments[k].y - 16, 456, captions[k], p.bg);
-            SegmentedModel m {items[k], selected[k], k == 0 && ! arrangementAvailable() ? 2u : 0u, {}, 0,
-                              focus == kFocusMode + k};
+            SegmentedModel m {items[k], selected[k], 0u, {}, 0, focus == kFocusMode + k};
             Segmented::draw(dl, ctx, kSegments[k], m);
         }
         const int files = targets();
-        const int free = freeTracks();
+        const int free = freeSlots();
         bool blocked = files == 0;
         std::uint32_t ink = p.text2;
         if (files == 0)
             summary_.set("Choose at least one target");
         else if (mem.destination == 2 && free < files)
         {
-            summary_.format("Needs %d empty track%s, %d free", files, files == 1 ? "" : "s", free);
+            summary_.format("Needs %d empty pool slot%s, %d free", files, files == 1 ? "" : "s", free);
             ink = p.warn;
             blocked = true;
         }
         else
         {
-            const auto where = mem.destination == 2 ? std::string_view("empty tracks") : destination();
+            const auto where = mem.destination == 2 ? std::string_view("empty pool slots") : destination();
             summary_.format("%d file%s \xE2\x86\x92 %.*s", files, files == 1 ? "" : "s", static_cast<int>(where.size()),
                             where.data());
         }
@@ -216,7 +213,7 @@ public:
         {
             c.valueText = kRepeatsText[repeatIndex()];
             c.stepped = true;
-            c.disabled = memory().mode == 1; // ARRANGEMENT renders the song once
+            c.disabled = memory().mode == kModeSong; // SONG renders the order list once
         }
         else if (column0 == 1)
             c.valueText = kBitDepths[std::clamp(static_cast<int>(std::lround(c.value)), 0, 2)];
@@ -249,11 +246,7 @@ private:
         return r >= 8 ? 3 : r >= 4 ? 2 : r >= 2 ? 1 : 0;
     }
     int remainder() const { return std::clamp(static_cast<int>(std::lround(value("render.remainder"))), 0, 2); }
-    bool arrangementAvailable() const
-    {
-        const auto* v = shell_ != nullptr ? shell_->viewAs<ArrangerView>("arranger") : nullptr;
-        return v != nullptr && ! v->rows.empty();
-    }
+    const RenderView* view() const { return shell_ != nullptr ? shell_->viewAs<RenderView>("render") : nullptr; }
     bool busy() const
     {
         const auto* h = renderHost();
@@ -267,9 +260,11 @@ private:
                                              : std::string_view("Library / RenderedAudio");
         return h->destinationName(memory().destination == 1);
     }
+    // A track without notes in the song: nothing to render as its stem.
     bool empty(int t) const
     {
-        return shell_ != nullptr && ! shell_->state().tracks[static_cast<std::size_t>(t - 1)].hasContent;
+        const auto* v = view();
+        return v == nullptr || (v->tracks >> (t - 1) & 1u) == 0;
     }
     int targets() const
     {
@@ -281,15 +276,11 @@ private:
             n += (mem.tracks >> (t - 1) & 1u) != 0 && ! empty(t) ? 1 : 0;
         return n;
     }
-    // Empty SAMPLE tracks of the current scene: where TO TRACK puts the files (REN-004).
-    int freeTracks() const
+    // Empty pool slots: where TO POOL puts the files (REN-004).
+    int freeSlots() const
     {
-        if (shell_ == nullptr)
-            return 0;
-        int n = 0;
-        for (int t = 1; t <= core::kTracks; ++t)
-            n += empty(t) && trackMode(*shell_, t) == 0 ? 1 : 0;
-        return n;
+        const auto* v = view();
+        return v != nullptr ? v->freeSlots : 0;
     }
     void activate(int f, int segment)
     {
@@ -308,8 +299,7 @@ private:
         }
         else if (f == kFocusMode)
         {
-            const int want = segment >= 0 ? segment : (mem.mode + 1) % 2;
-            mem.mode = want == 1 && ! arrangementAvailable() ? 0 : want;
+            mem.mode = segment >= 0 ? segment : (mem.mode + 1) % 2;
         }
         else if (f == kFocusRemainder)
         {
@@ -336,18 +326,16 @@ private:
             toast("Rendering is not available");
             return;
         }
-        if (mem.destination == 2 && freeTracks() < files)
+        if (mem.destination == 2 && freeSlots() < files)
             return;
         RenderRequest req;
         req.mix = (mem.mix & kMixEnabled & 1u) != 0;
-        req.arrangement = mem.mode == 1;
+        req.song = mem.mode == kModeSong;
         for (int t = 1; t <= core::kTracks; ++t)
             if ((mem.tracks >> (t - 1) & 1u) != 0 && ! empty(t))
                 req.tracks |= 1u << (t - 1);
         req.repeats = kRepeats[repeatIndex()];
         req.destination = mem.destination;
-        req.scene = (shell_->state().scene - 1) & (core::kScenes - 1);
-        req.pattern = (shell_->state().pattern - 1) & (core::kPatterns - 1);
         if (! host->start(req))
         {
             toast(host->status().error.empty() ? std::string("Render refused") : host->status().error);

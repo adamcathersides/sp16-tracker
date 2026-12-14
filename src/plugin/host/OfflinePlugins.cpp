@@ -75,6 +75,24 @@ base::Result<void> OfflinePlugins::addInstrument(int scene, int track, const std
     return {};
 }
 
+base::Result<void> OfflinePlugins::addPoolInstrument(int index, const std::string& path, const std::string& pluginId,
+                                                     std::span<const std::byte> state, bool bypass,
+                                                     const std::string& presetRef)
+{
+    auto made = make(path, pluginId, clap::Role::Instrument, state, presetRef);
+    if (! made)
+        return made.error();
+    auto* node = new adapters::PluginInstrument(std::move(made.value()));
+    node->setBypass(bypass);
+    if (! node->installIntoPool(bridge_, index))
+    {
+        node->release();
+        return base::Result<void>::failure("The engine is busy", pluginId);
+    }
+    instruments_.push_back(node);
+    return {};
+}
+
 base::Result<void> OfflinePlugins::addEffect(int scene, int slot, const std::string& path, const std::string& pluginId,
                                              std::span<const std::byte> state, const std::string& presetRef)
 {

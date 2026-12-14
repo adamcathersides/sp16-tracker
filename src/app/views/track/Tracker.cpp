@@ -120,15 +120,10 @@ struct TrackerPart
     }
     model::TrackerSong songToPlay(int live) const
     {
-        model::TrackerSong song = sh.project().song;
+        const auto& song = sh.project().song;
         const int loop = live >= 0 ? live : song.order.empty() ? editedPattern() : -1;
         if (loop >= 0) // a live pattern, or no order list yet: that pattern loops
-        {
-            if (static_cast<int>(song.patterns.size()) <= loop)
-                song.patterns.resize(static_cast<std::size_t>(loop + 1));
-            song.order = {loop};
-            song.loopStart = song.loopEnd = -1; // the ARRANGER LOOP is the arrangement's
-        }
+            return domain::trk::songOfPattern(song, loop);
         return song;
     }
     // trk.queue: `pattern` (−1 = back to the song) starts where the playing pass ends (stopped: at once).

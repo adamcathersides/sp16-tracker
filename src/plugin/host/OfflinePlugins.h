@@ -52,6 +52,10 @@ public:
     // Fails with the reason the render reports (not loadable, not an effect, cannot start its audio, the engine busy).
     base::Result<void> addInstrument(int scene, int track, const std::string& path, const std::string& pluginId,
                                      std::span<const std::byte> state, bool bypass, const std::string& presetRef = {});
+    // Fork, tracker: pool instrument `index`'s plug-in (InstallKind::PoolPlugin; it plays on its OUTPUT TRACK, which
+    // its PoolSettings name), as addInstrument.
+    base::Result<void> addPoolInstrument(int index, const std::string& path, const std::string& pluginId,
+                                         std::span<const std::byte> state, bool bypass, const std::string& presetRef = {});
     base::Result<void> addEffect(int scene, int slot, const std::string& path, const std::string& pluginId,
                                  std::span<const std::byte> state, const std::string& presetRef = {});
     // Between blocks: every instance's main-thread pump; `nowMs` is the render's clock (the audio rendered so far).

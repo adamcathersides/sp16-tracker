@@ -65,6 +65,9 @@ SongPlace placeOf(const model::TrackerSong&, int row, int live, int fallback) no
 int patternRows(const model::TrackerSong&, int pattern) noexcept; // 64 for a pattern not created yet
 // The song row where order position `pos` starts (what SongBuilder plays there; 0 for an empty order list).
 int orderRow(const model::TrackerSong&, int pos) noexcept;
+// The song with only `pattern` in its order list, `times` over, and no ARRANGER loop (the pattern is created when the
+// song has none at that index): what plays while the order list is empty, LIVE's loop, RENDER's PATTERN.
+model::TrackerSong songOfPattern(const model::TrackerSong&, int pattern, int times = 1);
 
 // ---- ARRANGER LOOP (0.3.0): positions loopStart–loopEnd repeat while the arrangement plays ----
 // LOOP at `pos`: no loop, or pos outside it → the loop is pos alone; pos inside it → loop off. `extend` (SHIFT +

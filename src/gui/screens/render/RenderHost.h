@@ -13,12 +13,11 @@ namespace gui::screens
 // One batch (REN-001): MIX first, then the tracks in number order; one job each.
 struct RenderRequest
 {
-    bool mix = false;         // OUT1-2 MASTER: the pattern (or the song) with the send / master FX
-    bool arrangement = false; // RENDER MODE: the song instead of the current pattern (MIX only)
+    bool mix = false;         // OUT1-2 MASTER: the song (or the pattern) with the send / master FX
+    bool song = true;         // RENDER MODE: SONG (the order list once) or PATTERN (the edited pattern × repeats)
     std::uint32_t tracks = 0; // bit t-1: track t through its insert FX on a direct output
     int repeats = 1;          // 1, 2, 4, 8 (PATTERN)
-    int destination = 0;      // 0 LIBRARY, 1 EXTERNAL, 2 TO TRACK (one empty track per file, undoable)
-    int scene = 0, pattern = 0; // 0-based, the current ones
+    int destination = 0;      // 0 LIBRARY, 1 EXTERNAL, 2 TO POOL (one empty pool slot per file, undoable)
 };
 
 struct RenderStatus
@@ -47,9 +46,12 @@ public:
     virtual std::string_view destinationName(bool external) const = 0;
 };
 
-// The "render" view (null host = rendering not available).
+// The "render" view (null host = rendering not available). Fork, tracker: what the song offers, refreshed by the app
+// whenever the view is read.
 struct RenderView
 {
     RenderHost* host = nullptr;
+    std::uint32_t tracks = 0; // bit t-1: track t holds notes in the song's patterns (a stem to render)
+    int freeSlots = 0;        // empty pool slots 01–64 (TO POOL)
 };
 } // namespace gui::screens

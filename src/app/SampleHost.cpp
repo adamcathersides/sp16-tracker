@@ -4,6 +4,7 @@
 #include "core/Limits.h"
 #include "deck/base/Log.h"
 #include "domain/SliceEdits.h"
+#include "domain/TrackerEngine.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/seq/PhrasePlayer.h"
@@ -111,20 +112,7 @@ bool SampleHost::sendPhrase(int i, int scene, const model::Phrase* ph, model::Ph
     const model::Phrase none {0, 0, false, 0, {}, {}};
     if ((ph != nullptr ? *ph : none) == sent)
         return true;
-    std::unique_ptr<engine::seq::PhraseImage> img;
-    if (ph != nullptr)
-    {
-        img = std::make_unique<engine::seq::PhraseImage>();
-        img->lines = std::clamp(ph->lines, 1, engine::seq::PhraseImage::kMaxLines);
-        img->lpb = std::clamp(ph->lpb, 1, 16);
-        img->loop = ph->loop;
-        img->baseNote = ph->baseNote;
-        for (int l = 0; l < img->lines && l < static_cast<int>(ph->rows.size()); ++l)
-        {
-            img->note[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].note;
-            img->velocity[static_cast<std::size_t>(l)] = ph->rows[static_cast<std::size_t>(l)].velocity;
-        }
-    }
+    auto img = ph != nullptr ? domain::trk::phraseImage(*ph) : nullptr;
     const bool ok = img != nullptr
                         ? engine_->bridge().install(engine::bridge::InstallKind::Phrase, scene, i, std::move(img))
                         : engine_->bridge().installRaw(engine::bridge::InstallKind::Phrase, scene, i, nullptr, nullptr);
@@ -141,38 +129,22 @@ void SampleHost::syncInstruments(const model::Project& project)
     if (engine_ != nullptr)
         for (int i = 0; i < model::kTrackerInstruments; ++i)
         {
-            const model::Phrase* ph = nullptr;
-            if (i < static_cast<int>(project.instruments.size()))
-            {
-                const auto& inst = project.instruments[static_cast<std::size_t>(i)];
-                if (inst.phrase >= 0 && inst.phrase < static_cast<int>(inst.phrases.size()) && ! inst.sample().empty())
-                    ph = &inst.phrases[static_cast<std::size_t>(inst.phrase)];
-            }
-            sendPhrase(i, 0, ph, phrasesSent_[static_cast<std::size_t>(i)]);
+            sendPhrase(i, 0, domain::trk::enginePhrase(project, i, 0), phrasesSent_[static_cast<std::size_t>(i)]);
             // Fork 0.3.0 (Zxx): every phrase of the instrument, Z01–Z16 (scene k + 1 = phrase k).
             for (int k = 0; k < model::kPhrasesPerInstrument; ++k)
-            {
-                const model::Phrase* pk = nullptr;
-                if (i < static_cast<int>(project.instruments.size()))
-                {
-                    const auto& inst = project.instruments[static_cast<std::size_t>(i)];
-                    if (k < static_cast<int>(inst.phrases.size()) && ! inst.sample().empty())
-                        pk = &inst.phrases[static_cast<std::size_t>(k)];
-                }
-                sendPhrase(i, k + 1, pk,
+                sendPhrase(i, k + 1, domain::trk::enginePhrase(project, i, k + 1),
                            phraseAllSent_[static_cast<std::size_t>(i * model::kPhrasesPerInstrument + k)]);
-            }
         }
     // Playback settings (fork; P1 one pool: freesp16's playback / envelope / slices), sent when changed.
     for (int i = 0; i < model::kTrackerInstruments; ++i)
     {
         const bool has = i < static_cast<int>(project.instruments.size());
-        const auto& inst = has ? project.instruments[static_cast<std::size_t>(i)] : model::TrackerInstrument {};
-        poolWant_[static_cast<std::size_t>(i)] =
-            engine::seq::poolSettings(inst, nullptr,
-                                      engine_ != nullptr ? engine_->engine().fx().types(::fx::SlotKind::Insert)
-                                                         : std::span<const ::fx::EffectDescriptor* const> {});
-        instrumentSlices_[static_cast<std::size_t>(i)] = inst.slices;
+        poolWant_[static_cast<std::size_t>(i)] = domain::trk::poolSettingsOf(
+            project, i,
+            engine_ != nullptr ? engine_->engine().fx().types(::fx::SlotKind::Insert)
+                               : std::span<const ::fx::EffectDescriptor* const> {});
+        instrumentSlices_[static_cast<std::size_t>(i)] =
+            has ? project.instruments[static_cast<std::size_t>(i)].slices : model::SliceSettings {};
         sendPoolSettings(i);
     }
     auto roots = tracks_->roots(); // the same $Lib / $Bundle / $Ext as the tracks
@@ -213,7 +185,7 @@ void SampleHost::sendPoolSettings(int i)
     const auto* buffer = instruments_->current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks));
     auto want = poolWant_[at];
     if (buffer != nullptr)
-        want.slices = domain::slice::buildTable(instrumentSlices_[at], buffer->frames);
+        domain::trk::addSlices(want, instrumentSlices_[at], buffer->frames);
     auto& sent = poolSent_[at];
     if (want == sent)
         return;

@@ -1,16 +1,17 @@
 // RENDER AUDIO (REN-001…021): the screen's RenderHost over domain::render. A batch is one job per target (MIX first,
-// then the tracks in number order), each rendered on its own offline engine from a copy of the project and the
-// document's decoded samples, a few milliseconds of blocks per UI frame (the frame hook), then written as WAV into
-// <library>/RenderedAudio through the store's atomic writer. TO TRACK (REN-004) then puts the batch's files on the
-// current scene's free SAMPLE tracks in one undo step (the pool gains them; the sample hook loads them). The render.*
-// preferences are a router value layer kept for the session.
+// then the tracks in number order), each rendered on its own offline engine from a copy of the project, its tracker
+// song (SONG: the order list once; PATTERN: tracker.pattern × repeats) and the document's decoded pool samples, a few
+// milliseconds of blocks per UI frame (the frame hook), then written as WAV into <library>/RenderedAudio through the
+// store's atomic writer. TO POOL (REN-004, fork) then loads the batch's files into the first empty pool slots in one
+// undo step (the sample hook loads them). The render.* preferences are a router value layer kept for the session.
 //
-// CLAP plug-ins: each job's copy is taken with the PLUGIN slots' states as the user hears them when the job starts
-// (app/PluginHost::forRender), and the job hosts its own instances of them on this thread; a file rendered without
-// one (not installed, refused) is logged with the slots that are missing.
+// CLAP plug-ins: each job's copy is taken with the plug-ins' states as the user hears them when the job starts
+// (app/PluginHost::forRender: pool PLUGIN instruments and PLUGIN FX slots), and the job hosts its own instances of them
+// on this thread; a file rendered without one (not installed, refused) is logged with the slots that are missing.
 #include "app/Document.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
+#include "app/SettingsValues.h"
 #include "app/UiRouter.h"
 #include "app/views/frame/FrameParts.h"
 #include "deck/base/Log.h"
@@ -19,6 +20,7 @@
 #include "gui/screens/render/RenderColumns.h"
 #include "gui/screens/render/RenderHost.h"
 #include "model/Project.h"
+#include "model/TrackerSong.h"
 #include "services/library/Locations.h"
 
 #include <algorithm>
@@ -67,16 +69,16 @@ public:
             return refuse("Rendering is busy");
         if (req.destination == 1)
             return refuse("No external location is available");
-        const bool toTrack = req.destination == 2;
-        if (toTrack && c_.samples == nullptr)
+        const bool toPool = req.destination == 2;
+        if (toPool && c_.samples == nullptr)
             return refuse("Samples are not available");
         const auto dir = folder();
         if (dir.empty())
             return refuse("The library is not available");
         const auto& p = c_.bus->project();
         rd::Job proto;
-        proto.scene = req.scene & (core::kScenes - 1);
-        proto.pattern = req.pattern & (core::kPatterns - 1);
+        proto.span = req.song ? rd::Span::Song : rd::Span::Pattern;
+        proto.pattern = editedPattern();
         proto.repeats = std::max(1, req.repeats);
         const int depth = static_cast<int>(std::lround(prefs_.get("render.bitDepth", 0)));
         proto.bitDepth = depth <= 0 ? 16 : depth == 1 ? 24 : 32; // lint-ok: the BIT DEPTH values
@@ -85,16 +87,7 @@ public:
         proto.remainder = rem == 1 ? rd::Remainder::Wrap : rem == 2 ? rd::Remainder::Leave : rd::Remainder::Cut;
         std::vector<rd::Job> jobs;
         if (req.mix)
-        {
-            auto j = proto;
-            if (req.arrangement)
-            {
-                if (p.arrangement.sections.empty())
-                    return refuse("The arrangement is empty");
-                j.source = rd::Source::Arrangement;
-            }
-            jobs.push_back(j);
-        }
+            jobs.push_back(proto);
         for (int t = 0; t < core::kTracks; ++t)
             if ((req.tracks >> t) & 1u)
             {
@@ -105,8 +98,8 @@ public:
             }
         if (jobs.empty())
             return refuse("Choose at least one target");
-        if (toTrack && rd::freeTracks(p, proto.scene).size() < jobs.size())
-            return refuse("Not enough empty tracks");
+        if (toPool && rd::freeSlots(p).size() < jobs.size())
+            return refuse("Not enough empty pool slots");
         const auto finished = status_.finished;
         status_ = {};
         status_.finished = finished;
@@ -115,8 +108,7 @@ public:
         queue_ = std::move(jobs);
         dir_ = dir;
         cancelled_ = false;
-        toTrack_ = toTrack;
-        scene_ = proto.scene;
+        toPool_ = toPool;
         placed_.clear();
         begin();
         return true;
@@ -172,7 +164,7 @@ public:
         status_.peakDb = peakDb;
         status_.bars = r.sixteenths / 16.0; // lint-ok: sixteenths per bar
         status_.bpm = r.bpm;
-        if (toTrack_)
+        if (toPool_)
         {
             auto id = services::library::contentIdOfFile(file);
             if (! id)
@@ -187,7 +179,7 @@ public:
         }
         if (++status_.index < status_.count)
             return begin();
-        if (toTrack_)
+        if (toPool_)
             place();
         finish();
     }
@@ -203,8 +195,9 @@ private:
         auto* samples = c_.samples;
         rd::SampleLookup lookup;
         if (samples != nullptr)
-            lookup = [samples](int s, int t) {
-                return samples->tracks().current(core::SceneIndex {s}, core::TrackIndex {t});
+            lookup = [samples](int i) {
+                return samples->instruments().current(core::SceneIndex {i / core::kTracks},
+                                                      core::TrackIndex {i % core::kTracks});
             };
         const auto& job = queue_[static_cast<std::size_t>(status_.index)];
         if (c_.plugins == nullptr)
@@ -212,21 +205,18 @@ private:
             job_ = std::make_unique<rd::OfflineRender>(c_.bus->project(), job, lookup);
             return;
         }
-        const auto copy = std::make_unique<model::Project>(c_.bus->project()); // with the PLUGIN slots' states of now
+        const auto copy = std::make_unique<model::Project>(c_.bus->project()); // with the plug-ins' states of now
         const auto plugins = c_.plugins->forRender(*copy);
         job_ = std::make_unique<rd::OfflineRender>(*copy, job, lookup, plugins);
     }
-    // The whole batch onto the free tracks (a cancelled or failed batch stays in the library only).
+    // The whole batch into the empty pool slots (a cancelled or failed batch stays in the library only).
     void place()
     {
-        auto cmd = rd::placeOnTracks(c_.bus->project(), scene_, placed_);
-        if (! cmd)
+        if (! rd::placeInPool(*c_.bus, placed_))
         {
             status_.failed = true;
-            status_.error = "Not enough empty tracks: the files are in the library";
-            return;
+            status_.error = "Not enough empty pool slots: the files are in the library";
         }
-        c_.bus->execute(std::move(cmd));
     }
     void finish()
     {
@@ -246,6 +236,12 @@ private:
         return {};
     }
     std::string projectName() const { return c_.document != nullptr ? c_.document->name() : std::string("Untitled"); }
+    // TRACKER's pattern (tracker.pattern): PATTERN, and SONG while the order list is empty.
+    int editedPattern() const
+    {
+        const int v = c_.settings != nullptr ? static_cast<int>(c_.settings->get("tracker.pattern", 0)) : 0;
+        return std::clamp(v, 0, model::trk::kMaxPatterns - 1);
+    }
 
     AppContext& c_;
     const RenderValues& prefs_;
@@ -253,9 +249,8 @@ private:
     std::vector<rd::Job> queue_;
     std::unique_ptr<rd::OfflineRender> job_;
     fs::path dir_;
-    std::vector<model::SampleRef> placed_; // TO TRACK: the batch's files so far
-    int scene_ = 0;
-    bool cancelled_ = false, toTrack_ = false;
+    std::vector<model::SampleRef> placed_; // TO POOL: the batch's files so far
+    bool cancelled_ = false, toPool_ = false;
 };
 
 struct RenderState
@@ -273,7 +268,19 @@ void registerRenderViews(UiRouter& router, AppContext& context)
         return;
     auto state = std::make_shared<RenderState>(context);
     router.addValues("render.", &state->values);
-    router.addView("render", [state] { return static_cast<const void*>(&state->view); });
+    router.addView("render",
+                   [state, &context]
+                   {
+                       auto& v = state->view;
+                       const auto& p = context.bus->project();
+                       v.tracks = 0;
+                       for (const auto& pat : p.song.patterns)
+                           for (const auto& c : pat.cells)
+                               if (c.note != model::trk::kNoteNone)
+                                   v.tracks |= 1u << (c.track & (core::kTracks - 1));
+                       v.freeSlots = static_cast<int>(rd::freeSlots(p).size());
+                       return static_cast<const void*>(&v);
+                   });
     router.addFrame([state](double) { state->host.pump(8.0); }); // lint-ok: milliseconds of rendering per frame
 }
 } // namespace app::frame

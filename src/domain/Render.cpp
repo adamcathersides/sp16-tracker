@@ -2,13 +2,15 @@
 
 #include "deck/base/Log.h"
 #include "deck/base/rt/RealtimeContract.h"
-#include "domain/Arrangement.h"
 #include "domain/EngineSync.h"
 #include "domain/FxEdits.h"
-#include "edit/ChangeSet.h"
-#include "edit/Commands.h"
+#include "domain/TrackerEdits.h"
+#include "domain/TrackerEngine.h"
+#include "domain/TrackerSong.h"
+#include "edit/CommandBus.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
+#include "engine/seq/TrackerPlayer.h"
 #include "plugin/host/OfflinePlugins.h"
 #include "plugin/host/PluginRef.h"
 #include "services/library/Locations.h"
@@ -33,11 +35,15 @@ std::size_t at(int i) noexcept { return static_cast<std::size_t>(i); }
 constexpr float kSilence = 3.1622776e-5f; // −90 dBFS
 constexpr double kNormalizeTarget = 0.8912509381337456; // −1 dBFS (REN-011)
 constexpr int kSettleBlocks = 16; // the project's messages (≤ 512 a block) and sample swaps are in before PLAY
+constexpr double kMinBpm = 20.0;  // a scene BPM below it is none (the project's tempo)
+constexpr int kAttempts = 64;     // a message sent again after a stopped block while the queue is full
+constexpr int kPoolSlots = 64;    // the slots STEP × BAR reach (01–64): TO POOL fills them
 
-double tempoOf(const model::Project& p, int scene) noexcept
+// The tempo the song plays at: the current scene's BPM, else the project's.
+double tempoOf(const model::Project& p) noexcept
 {
-    const auto& s = p.scenes[at(scene & (core::kScenes - 1))];
-    return s.bpm && *s.bpm >= arrangement::kMinBpm ? *s.bpm : p.settings.tempo;
+    const auto& s = p.scenes[at(p.settings.currentScene & (core::kScenes - 1))];
+    return s.bpm && *s.bpm >= kMinBpm ? *s.bpm : p.settings.tempo;
 }
 
 std::int64_t framesOf(double sixteenths, double bpm, double rate) noexcept
@@ -49,12 +55,10 @@ std::int64_t framesOf(double sixteenths, double bpm, double rate) noexcept
 std::unique_ptr<model::Project> prepared(const model::Project& source, const Job& job)
 {
     auto p = std::make_unique<model::Project>(source);
-    const int s = job.scene & (core::kScenes - 1);
+    const int s = p->settings.currentScene & (core::kScenes - 1);
     p->settings.currentScene = s;
-    p->settings.currentPattern = job.pattern & (core::kPatterns - 1);
-    p->settings.playArrangement = job.source == Source::Arrangement;
-    if (job.source != Source::Arrangement)
-        p->settings.tempo = tempoOf(source, s); // the scene's BPM from the first block on
+    p->settings.playArrangement = false;
+    p->settings.tempo = tempoOf(source); // the scene's BPM from the first block on
     if (job.source == Source::Track)
     {
         auto& scene = p->scenes[at(s)];
@@ -67,12 +71,6 @@ std::unique_ptr<model::Project> prepared(const model::Project& source, const Job
             if (t == keep)
                 tr.send.amount = 0; // no send FX on a direct output
         }
-        for (auto& pat : scene.patterns)
-            for (int t = 0; t < core::kTracks; ++t)
-            {
-                pat.trackSolos[at(t)] = false;
-                pat.trackMutes[at(t)] = t != keep;
-            }
         scene.sendFx.type = model::EffectType::Off;
         scene.masterFx.type = model::EffectType::Off;
     }
@@ -95,29 +93,42 @@ void tag(std::vector<std::byte>& b, const char (&t)[5])
         b.push_back(static_cast<std::byte>(t[i]));
 }
 
-// The scenes the job plays (bit s): its own, or the arrangement's rows'.
-std::uint32_t scenesOf(const model::Project& p, const Job& job) noexcept
+// LEAVE / WRAP: the song's end releases every track (an OFF row, as a song OFF: one-shots and envelopes ring out, FX
+// tails too), then empty rows for the longest tail, so it never starts again (a STOP would choke the tracks).
+void addTail(engine::seq::SongImage& image, double bpm)
 {
-    if (job.source != Source::Arrangement)
-        return 1u << (job.scene & (core::kScenes - 1));
-    std::uint32_t m = 0;
-    for (const auto& row : p.arrangement.sections)
-        m |= 1u << (row.scene & (core::kScenes - 1));
-    return m;
+    for (int t = 0; t < core::kTracks; ++t)
+    {
+        engine::seq::SongEvent off;
+        off.row = image.totalRows;
+        off.track = static_cast<std::uint8_t>(t);
+        off.note = model::trk::kNoteOff;
+        image.events.push_back(off);
+    }
+    const double rowsPerSecond = std::max(bpm, 1.0) / 60.0 * std::max(image.lpb, 1);
+    image.totalRows += static_cast<std::int32_t>(std::ceil((OfflineRender::kMaxTailSeconds + 1.0) * rowsPerSecond)) + 1;
+    image.finish(); // the lock sets again (the vectors grew)
 }
 
 // Where a plug-in sits, as the render's report names it (1-based).
-std::string placeOf(int scene, int track, int fxSlot)
+std::string placeOf(int track, int fxSlot)
 {
     static constexpr const char* kSlots[] = {"FX1", "FX2", "SEND FX", "MASTER FX"};
-    std::string w = "scene " + std::to_string(scene + 1);
-    if (fxSlot < 2)
-        w += " track " + std::to_string(track + 1);
-    if (fxSlot >= 0)
-        w += std::string(" ") + kSlots[std::clamp(fxSlot, 0, 3)];
-    return w;
+    const int k = std::clamp(fxSlot, 0, 3);
+    return k < 2 ? "track " + std::to_string(track + 1) + " " + kSlots[k] : std::string(kSlots[k]);
 }
 } // namespace
+
+model::TrackerSong songOf(const model::Project& p, const Job& job)
+{
+    if (job.span == Span::Pattern)
+        return trk::songOfPattern(p.song, job.pattern, std::max(job.repeats, 1));
+    if (p.song.order.empty()) // no order list yet: the edited pattern, as playback loops it
+        return trk::songOfPattern(p.song, job.pattern);
+    auto song = p.song;
+    song.loopStart = song.loopEnd = -1; // once to the end
+    return song;
+}
 
 struct OfflineRender::Rig
 {
@@ -157,6 +168,12 @@ struct OfflineRender::Rig
             plugins->idle(static_cast<std::uint32_t>(static_cast<double>(blocks * engine::kBlockFrames) * 1000.0 /
                                                      engine->sampleRate()));
     }
+    // The bridge's queue is full: a stopped block takes its messages (nothing is recorded before PLAY).
+    void drain()
+    {
+        block();
+        bridge->collect();
+    }
 };
 
 OfflineRender::OfflineRender(const model::Project& project, const Job& job, const SampleLookup& samples,
@@ -175,33 +192,34 @@ OfflineRender::OfflineRender(const model::Project& project, const Job& job, cons
     r.silence.assign(engine::kBlockFrames, 0.0f);
     for (auto& i : r.in)
         i = r.silence.data();
-    if (samples)
-        r.sync->setSampleHook([&r, samples](const model::Project&, int s, int t) { r.bridge->installSample(s, t, samples(s, t)); });
-    r.sync->installProject(*r.project);
-    hostPlugins(plugins);
-
     const auto& p = *r.project;
+    r.sync->installProject(p); // the mixer, the tracks' FX, the tempo (tracks have no sound of their own)
+    // The instrument pool and the song, as the live app sends them (app/SampleHost, app/views/track/Tracker.cpp).
+    if (! trk::installPool(*r.bridge, p, samples, r.engine->fx().types(::fx::SlotKind::Insert), [&r] { r.drain(); }))
+        DECK_LOG_WARN("render", "the engine's queue stayed full: part of the instrument pool is missing");
+    for (int k = 0; k < 2; ++k) // lint-ok: room in the queue for the plug-ins' installs
+        r.drain();
+    hostPlugins(plugins);
+    const auto played = songOf(p, job);
+    double rows = 0, lpb = 1;
+    bool installed = false;
+    for (int k = 0; k < kAttempts && ! installed; ++k)
+    {
+        if (k > 0)
+            r.drain();
+        auto image = engine::seq::buildSong(played); // a full queue frees the one it refused
+        rows = static_cast<double>(image->totalRows);
+        lpb = static_cast<double>(std::max(image->lpb, 1));
+        if (job.remainder != Remainder::Cut)
+            addTail(*image, p.settings.tempo);
+        installed = r.bridge->install(eb::InstallKind::Song, 0, 0, std::move(image));
+    }
+    if (! installed)
+        DECK_LOG_WARN("render", "the engine's queue stayed full: the song is missing");
+
     out_.sampleRate = r.engine->sampleRate();
-    if (job.source == Source::Arrangement)
-    {
-        eb::SwitchMsg m;
-        m.op = eb::SwitchOp::ArrangerStart;
-        m.value = 0;
-        r.bridge->post(m);
-        for (const auto& row : p.arrangement.sections)
-            out_.sixteenths += static_cast<double>(arrangement::length16(p, row));
-    }
-    else
-    {
-        eb::SwitchMsg m;
-        m.op = eb::SwitchOp::Request;
-        m.scene = static_cast<std::uint8_t>(job.scene & (core::kScenes - 1));
-        m.pattern = static_cast<std::uint8_t>(job.pattern & (core::kPatterns - 1));
-        r.bridge->post(m);
-        const auto& pat = p.scenes[at(m.scene)].patterns[at(m.pattern)];
-        out_.sixteenths = static_cast<double>(std::max(job.repeats, 1)) * std::clamp(pat.length, 1, core::kStepsPerPattern);
-        nominal_ = framesOf(out_.sixteenths, p.settings.tempo, out_.sampleRate);
-    }
+    out_.sixteenths = rows * 4.0 / lpb; // the song's rows at its LPB (four sixteenths a beat)
+    nominal_ = framesOf(out_.sixteenths, p.settings.tempo, out_.sampleRate);
 }
 
 OfflineRender::~OfflineRender() = default;
@@ -241,42 +259,41 @@ void OfflineRender::hostPlugins(const Plugins& with)
         out_.missing.push_back(where + " " + ref.pluginId + ": " + added.error().message);
         DECK_LOG_WARN("render", "%s: rendered as missing", out_.missing.back().c_str());
     };
-    const std::uint32_t scenes = scenesOf(p, job_);
-    for (int s = 0; s < core::kScenes; ++s)
+    // The pool's PLUGIN instruments (a stem: those heard on its track, their OUTPUT TRACK).
+    const int n = std::min(static_cast<int>(p.instruments.size()), model::kTrackerInstruments);
+    for (int i = 0; i < n; ++i)
     {
-        if (((scenes >> s) & 1u) == 0)
+        const auto& inst = p.instruments[at(i)];
+        if (! inst.isPlugin() || (keep >= 0 && std::clamp(inst.outputTrack, 0, core::kTracks - 1) != keep))
             continue;
-        for (int t = 0; t < core::kTracks; ++t)
-        {
-            const auto& tr = p.scenes[at(s)].tracks[at(t)];
-            if (tr.type != model::TrackType::Plugin || tr.plugin.id.empty() || (keep >= 0 && t != keep))
-                continue;
-            plugin::host::PluginRef ref;
-            ref.pluginId = tr.plugin.id;
-            ref.stateFile = tr.plugin.state;
-            ref.presetRef = tr.plugin.preset;
-            ref.bypass = tr.plugin.bypass;
-            host(ref, placeOf(s, t, -1), [&](const std::string& path, const std::vector<std::byte>& state) {
-                return r.plugins->addInstrument(s, t, path, ref.pluginId, state, ref.bypass, ref.presetRef);
-            });
-        }
-        for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
-        {
-            int slot = 0, track = 0;
-            fxSlotOfEngine(e, slot, track);
-            const auto& fx = fxSlotOf(p, slot, s, track);
-            if (fx.type != model::EffectType::Plugin || fx.plugin.id.empty() ||
-                (keep >= 0 && (slot > 1 || track != keep))) // a stem: its inserts (its SEND and MASTER are off)
-                continue;
-            plugin::host::PluginRef ref;
-            ref.pluginId = fx.plugin.id;
-            ref.pathHint = fx.plugin.path;
-            ref.stateFile = fx.plugin.state;
-            ref.presetRef = fx.plugin.preset;
-            host(ref, placeOf(s, track, slot), [&](const std::string& path, const std::vector<std::byte>& state) {
-                return r.plugins->addEffect(s, e, path, ref.pluginId, state, ref.presetRef);
-            });
-        }
+        plugin::host::PluginRef ref;
+        ref.pluginId = inst.plugin.id;
+        ref.stateFile = inst.plugin.state;
+        ref.presetRef = inst.plugin.preset;
+        ref.bypass = inst.plugin.bypass;
+        char where[24];
+        std::snprintf(where, sizeof where, "instrument %02d", i + 1);
+        host(ref, where, [&](const std::string& path, const std::vector<std::byte>& state) {
+            return r.plugins->addPoolInstrument(i, path, ref.pluginId, state, ref.bypass, ref.presetRef);
+        });
+    }
+    // The current scene's PLUGIN FX: the tracks' FX1 / FX2, SEND, MASTER (a stem: its inserts; SEND / MASTER are off).
+    const int s = p.settings.currentScene & (core::kScenes - 1);
+    for (int e = 0; e < engine::fxbank::kFxSlots; ++e)
+    {
+        int slot = 0, track = 0;
+        fxSlotOfEngine(e, slot, track);
+        const auto& fx = fxSlotOf(p, slot, s, track);
+        if (fx.type != model::EffectType::Plugin || fx.plugin.id.empty() || (keep >= 0 && (slot > 1 || track != keep)))
+            continue;
+        plugin::host::PluginRef ref;
+        ref.pluginId = fx.plugin.id;
+        ref.pathHint = fx.plugin.path;
+        ref.stateFile = fx.plugin.state;
+        ref.presetRef = fx.plugin.preset;
+        host(ref, placeOf(track, slot), [&](const std::string& path, const std::vector<std::byte>& state) {
+            return r.plugins->addEffect(s, e, path, ref.pluginId, state, ref.presetRef);
+        });
     }
 }
 
@@ -293,6 +310,11 @@ bool OfflineRender::step(int blocks)
             done_ = true;
             break;
         }
+        if (nominal_ <= 0) // nothing to play: an empty file
+        {
+            finish();
+            break;
+        }
         if (settle_ < kSettleBlocks)
         {
             r.block(); // stopped: the messages and sample swaps land, nothing is recorded
@@ -300,11 +322,6 @@ bool OfflineRender::step(int blocks)
             if (++settle_ == kSettleBlocks)
                 r.bridge->transport(engine::TransportCmd::Play);
             continue;
-        }
-        if (! tail_ && nominal_ > 0 && frames_ + engine::kBlockFrames > nominal_ && job_.remainder != Remainder::Cut)
-        {
-            r.bridge->transport(engine::TransportCmd::Pause); // nothing new starts in the block holding the end
-            tail_ = true;
         }
         r.block();
         if ((frames_ / engine::kBlockFrames) % 16 == 0) // lint-ok: collect every 16 blocks, not a count
@@ -316,19 +333,6 @@ bool OfflineRender::step(int blocks)
         frames_ += engine::kBlockFrames;
         started_ = true;
 
-        if (job_.source == Source::Arrangement && nominal_ == 0)
-        {
-            const bool stopped = ! r.engine->transport().playing();
-            if (stopped || static_cast<double>(frames_) >= kMaxSeconds * out_.sampleRate)
-            {
-                nominal_ = frames_;
-                if (job_.remainder == Remainder::Cut)
-                    finish();
-                else
-                    tail_ = true;
-            }
-            continue;
-        }
         if (nominal_ > 0 && frames_ >= nominal_)
         {
             if (job_.remainder == Remainder::Cut)
@@ -390,17 +394,9 @@ float OfflineRender::fraction() const noexcept
 {
     if (done_)
         return 1.0f;
-    double total = static_cast<double>(nominal_);
-    if (nominal_ == 0 && rig_) // a song: its rows at their tempo
-    {
-        const auto& p = *rig_->project;
-        for (const auto& row : p.arrangement.sections)
-            total += static_cast<double>(framesOf(static_cast<double>(arrangement::length16(p, row)),
-                                                  row.bpm ? *row.bpm : p.settings.tempo, out_.sampleRate));
-    }
-    if (total <= 0)
+    if (nominal_ <= 0)
         return 0.0f;
-    return static_cast<float>(std::min(0.99, static_cast<double>(frames_) / total));
+    return static_cast<float>(std::min(0.99, static_cast<double>(frames_) / static_cast<double>(nominal_)));
 }
 
 Rendered OfflineRender::take()
@@ -475,13 +471,16 @@ std::filesystem::path fileFor(const std::filesystem::path& dir, std::string_view
 {
     std::string stem = services::library::safeFileName(project.empty() ? std::string_view("Untitled") : project);
     char buf[48];
-    if (job.source == Source::Arrangement)
-        std::snprintf(buf, sizeof buf, "_ARR");
-    else if (job.source == Source::Track)
-        std::snprintf(buf, sizeof buf, "_%02d_%02d_T%02d", job.scene + 1, job.pattern + 1, job.track + 1);
+    if (job.span == Span::Song)
+        std::snprintf(buf, sizeof buf, "_SONG");
     else
-        std::snprintf(buf, sizeof buf, "_%02d_%02d", job.scene + 1, job.pattern + 1);
+        std::snprintf(buf, sizeof buf, "_PAT%02d", std::clamp(job.pattern, 0, model::trk::kMaxPatterns - 1));
     stem += buf;
+    if (job.source == Source::Track)
+    {
+        std::snprintf(buf, sizeof buf, "_T%02d", (job.track & (core::kTracks - 1)) + 1);
+        stem += buf;
+    }
     std::error_code ec;
     for (int n = 1;; ++n)
     {
@@ -491,70 +490,24 @@ std::filesystem::path fileFor(const std::filesystem::path& dir, std::string_view
     }
 }
 
-namespace
-{
-// The sample pool, replaced whole (its own inverse holds the pool before): a project-wide sample change.
-class SetPool final : public edit::Command
-{
-public:
-    explicit SetPool(std::vector<model::SampleRef> pool) : Command(edit::CommandKind::Other), pool_(std::move(pool)) {}
-    std::string_view label() const override { return "SAMPLE POOL"; }
-    void apply(model::Project& p) override { p.samples = pool_; }
-    std::unique_ptr<edit::Command> inverse(const model::Project& before) const override
-    {
-        return std::make_unique<SetPool>(before.samples);
-    }
-    void collectChanges(edit::ChangeSet& c) const override
-    {
-        c.add(edit::StructuralChange {edit::Structure::Sample, core::Scope::project(), {}});
-    }
-    std::size_t sizeBytes() const override
-    {
-        std::size_t n = sizeof(*this);
-        for (const auto& r : pool_)
-            n += sizeof(r) + r.id.capacity() + r.path.capacity() + r.name.capacity();
-        return n;
-    }
-
-private:
-    std::vector<model::SampleRef> pool_;
-};
-} // namespace
-
-std::vector<int> freeTracks(const model::Project& p, int scene)
+std::vector<int> freeSlots(const model::Project& p)
 {
     std::vector<int> out;
-    if (scene < 0 || scene >= core::kScenes)
-        return out;
-    for (int t = 0; t < core::kTracks; ++t)
-    {
-        const auto& tr = p.scenes[at(scene)].tracks[at(t)];
-        if (tr.type == model::TrackType::Sample && tr.playback.sample.empty())
-            out.push_back(t);
-    }
+    for (int i = 0; i < kPoolSlots; ++i)
+        if (i >= static_cast<int>(p.instruments.size()) || ! p.instruments[at(i)].used())
+            out.push_back(i);
     return out;
 }
 
-std::unique_ptr<edit::Command> placeOnTracks(const model::Project& p, int scene, const std::vector<model::SampleRef>& refs)
+bool placeInPool(edit::CommandBus& bus, const std::vector<model::SampleRef>& refs)
 {
-    const auto free = freeTracks(p, scene);
+    const auto free = freeSlots(bus.project());
     if (refs.empty() || free.size() < refs.size())
-        return nullptr;
-    auto g = std::make_unique<edit::CommandGroup>("RENDER TO TRACK");
-    auto pool = p.samples;
-    for (const auto& r : refs)
-        if (p.sample(r.id) == nullptr && std::none_of(pool.begin(), pool.end(), [&](const auto& x) { return x.id == r.id; }))
-            pool.push_back(r);
-    if (pool != p.samples)
-        g->add(std::make_unique<SetPool>(std::move(pool)));
-    for (std::size_t i = 0; i < refs.size(); ++i)
-    {
-        const int t = free[i];
-        auto next = std::make_unique<model::Track>(p.scenes[at(scene)].tracks[at(t)]);
-        next->playback.sample = refs[i].id;
-        g->add(edit::makeExchange("RENDER TO TRACK", edit::trackSlot(core::SceneIndex {scene}, core::TrackIndex {t}),
-                                  std::move(next)));
-    }
-    return g;
+        return false;
+    bus.beginGroup("RENDER TO POOL");
+    for (std::size_t k = 0; k < refs.size(); ++k)
+        trackerLoadInstrument(bus, free[k], refs[k]);
+    bus.endGroup();
+    return true;
 }
 } // namespace domain::render

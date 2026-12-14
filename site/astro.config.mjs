@@ -112,6 +112,7 @@ export default defineConfig({
 						{ slug: 'arranger', label: 'Overview' },
 						{ slug: 'arranger/loop-and-jump' },
 						{ slug: 'arranger/names-and-colours' },
+						{ slug: 'arranger/render' },
 					],
 				},
 				{

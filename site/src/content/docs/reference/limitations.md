@@ -31,7 +31,7 @@ This firmware is young. Here is what to expect, and where to tell us when someth
   from LIVE.
 - **KEYS** tiles show semitone offsets, not note names.
 - **Plug-in instruments**: no instrument FX lanes (their FX cards read `COMING`), no phrases, the instrument PITCH
-  and VOLUME settings do not apply, and RENDER AUDIO leaves them out. A duplicated plug-in runs a second instance.
+  and VOLUME settings do not apply. A duplicated plug-in runs a second instance.
 - **PHRASE** pads play the instrument's sample, not its phrase.
 - **POOL**: no RENAME yet.
 - **Leftovers** from freesp16's step sequencer still show in places: EXPORT / IMPORT SCENE on the PROJECT page.
