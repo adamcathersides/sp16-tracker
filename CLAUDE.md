@@ -76,6 +76,16 @@ Last updated: 2026-12-14 (0.8.0 = clean-up part 1 released), 0.8.0 = step-sequen
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+NEXT RELEASE IDEA (Developer, 2026-12-14): better system monitoring on the GUI, e.g. a VERBOSE setting for the
+status readout. Today "DSP nn%" = only the audio callback's share of the period (StatusRow.h, Bootstrap.cpp
+setDspLoadSource → audio->takeLoad(); incl. waiting on the fork-join helper; xruns beside it). Wanted: per-thread
+CPU (GUI, audio + helper, network audio stream, web display / WebRTC), whole-unit CPU (4 cores), memory, xruns /
+dropped packets — read /proc/self/task/*/stat + /proc/stat on the unit. Ask Developer where (status bar detail,
+UTILITY › SYSTEM page, overlay) before building.
+0.8.0 RELEASED (2026-12-14, main c66d2fb3 incl. the Clang fall-through fix in ProjectScreen's RENDER AUDIO row and
+CI skipping the runner's Microsoft apt repo) and ON THE UNIT (md5 checked, restarted with ctl.sh; 0.7.1 in the
+stick's backup/). Not yet tried by hand: RENDER AUDIO (SONG / PATTERN / TO POOL), TOUCH PANEL CALIBRATION, REC off.
+This branch (docs/handoff-0.8.0, NOT merged: a merge releases) holds these notes — merge it with the next real change.
 0.8.0 CLEAN-UP PART 1 pushed to main (2026-12-14; check the release run). Developer will continue the clean-up later
 (out of tokens): docs/tracker/CLEANUP.md blocks 1 + 2 done; next = the small stragglers, then block 3 (engine), block
 4 (domain / model), block 5 (docs) — STATUS last entry lists them. A new branch from main per block; a merge releases.
