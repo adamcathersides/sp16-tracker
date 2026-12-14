@@ -6,6 +6,9 @@
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Touch.h"
+#include "gui/screens/render/RenderColumns.h"
+#include "gui/screens/render/RenderHost.h"
+#include "snapshot/LocalColumns.h"
 #include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
@@ -427,4 +430,19 @@ TEST_CASE("manual: other pages", "[.manual]")
         turn(fx, sp16::Control::Selector, 30); // down to the last row (STREAM)
         shot(fx, "network-audio");
     }
+}
+
+TEST_CASE("manual: RENDER AUDIO", "[.manual]")
+{
+    snapshot::LocalFixture fx([](std::string_view key) {
+        return snapshot::LocalColumn {gui::screens::renderColumn(key), gui::screens::renderDefault(key)};
+    });
+    gui::screens::RenderView view; // the song's tracks 1–4 hold notes: their stems can be rendered
+    view.tracks = 0xF;
+    view.freeSlots = 58;
+    fx.base.views["render"] = &view;
+    REQUIRE(fx.shell->open("project"));
+    fx.settle();
+    REQUIRE(fx.shell->open("project.renderAudio"));
+    snapshot::writePpm(snapshot::render(fx.settle()), shotPath("render"));
 }

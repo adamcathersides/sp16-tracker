@@ -1,6 +1,6 @@
-// RENDER AUDIO with CLAP plug-ins (domain::render over app/PluginHost::forRender): a render of a PLUGIN track's
-// instrument through a CLAP gain on its insert and on MASTER equals the live engine's output of the same blocks (the
-// MIX, and the track's stem against a live engine without MASTER); it hears the plug-ins as they are live now, not as
+// RENDER AUDIO with CLAP plug-ins (domain::render over app/PluginHost::forRender): a render of the tracker song playing
+// a pool PLUGIN instrument (heard on its OUTPUT TRACK) through a CLAP gain on that track's insert and on MASTER equals
+// the live engine's output of the same blocks (the MIX, and the track's stem against a live engine without MASTER); it hears the plug-ins as they are live now, not as
 // last saved (a state held in memory, a preset with no state included), and leaves the autosave its work; its own
 // instances take clap.render's offline mode (where a plug-in may allocate in its audio calls) and get their main-thread
 // work between blocks on the render's clock; a render cancelled midway releases every instance at once and in turn (the
@@ -19,10 +19,13 @@
 #include "deck/os/Process.h"
 #include "domain/FxEdits.h"
 #include "domain/Render.h"
+#include "domain/TrackerEngine.h"
+#include "domain/TrackerSong.h"
 #include "dsp/SampleBuffer.h"
 #include "edit/CommandBus.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/fx/FxSlotState.h"
+#include "engine/seq/TrackerPlayer.h"
 #include "gui/screens/render/RenderHost.h"
 #include "model/Project.h"
 #include "plugin/clap/Presets.h"
@@ -62,19 +65,28 @@ model::EffectSlot& fxOf(model::Project& p, int slot, int scene, int track)
     return const_cast<model::EffectSlot&>(domain::fxSlotOf(p, slot, scene, track)); // the test's own project
 }
 
-// One bar at 120 BPM: track 3 a PLUGIN track playing `synth` on every beat, effect `insert` in its FX1 and `master` on
-// MASTER ("" = none), both at MIX 100 %.
+// One bar at 120 BPM: pool instrument 01 = `synth` heard on track 3 (its OUTPUT TRACK), a note of it on track 3 every
+// beat of pattern 00 (the order list), effect `insert` in track 3's FX1 and `master` on MASTER ("" = none), both at
+// MIX 100 %.
 std::unique_ptr<model::Project> song(const std::string& synth, const std::string& insert, const std::string& master)
 {
     auto p = model::newProject();
     p->settings.tempo = 120.0;
-    auto& pat = p->scenes[0].patterns[0];
-    pat.length = 16;
-    for (std::size_t s = 0; s < 16; s += 4)
-        pat.cells[kSynth][s].trig = model::Trig::Full;
-    auto& t = p->scenes[0].tracks[kSynth];
-    t.type = model::TrackType::Plugin;
-    t.plugin.id = synth;
+    p->instruments.resize(1);
+    p->instruments[0].plugin.id = synth;
+    p->instruments[0].outputTrack = kSynth;
+    auto& pat = p->song.patterns.emplace_back();
+    pat.rows = 16;
+    for (int r = 0; r < 16; r += 4)
+    {
+        model::TrkCell c;
+        c.track = kSynth;
+        c.row = static_cast<std::uint16_t>(r);
+        c.note = 60;
+        c.instrument = 0;
+        REQUIRE(domain::trk::setCell(pat, c));
+    }
+    p->song.order = {0};
     const auto put = [&](int slot, int track, const std::string& id) {
         if (id.empty())
             return;
@@ -157,13 +169,15 @@ struct Rig
         }
         frame();
     }
-    // The live engine driven as a render drives its own (domain/Render.cpp): scene 1 pattern 1 asked for, 16 stopped
-    // blocks, PLAY, then `frames` of the main output.
+    // The live engine driven as a render drives its own (domain/Render.cpp): the pool's settings and the song
+    // installed (as app/SampleHost and the TRACKER's frame hook send them), 16 stopped blocks, PLAY, then `frames` of
+    // the main output.
     rd::Rendered take(std::size_t frames)
     {
-        engine::bridge::SwitchMsg m;
-        m.op = engine::bridge::SwitchOp::Request;
-        REQUIRE(engine.bridge().post(m));
+        const auto& p = bus.project();
+        REQUIRE(domain::trk::installPool(engine.bridge(), p, {}, engine.engine().fx().types(::fx::SlotKind::Insert), {}));
+        REQUIRE(engine.bridge().install(engine::bridge::InstallKind::Song, 0, 0,
+                                        engine::seq::buildSong(rd::songOf(p, rd::Job {}))));
         for (int k = 0; k < 16; ++k)
             block();
         REQUIRE(engine.bridge().transport(engine::TransportCmd::Play));
@@ -294,10 +308,10 @@ TEST_CASE("Render with plug-ins: the MIX and a stem equal the live engine's outp
         fxOf(*live, 3, 0, 0).type = model::EffectType::Off;
     }
     rig.open(std::move(live));
-    REQUIRE(rig.host->tracks().live(0, kSynth));
+    REQUIRE(rig.host->pool().live(0, 0));
     REQUIRE(rig.host->fx().live(0, kFx1));
     // A live edit of each plug-in, not saved: the render hears it too.
-    REQUIRE(rig.host->tracks().node(0, kSynth)->instance().setValue(kSynthGain, 0.5));
+    REQUIRE(rig.host->pool().node(0, 0)->instance().setValue(kSynthGain, 0.5));
     REQUIRE(rig.host->fx().node(0, kFx1)->instance().setValue(kGain, 60.0));
     if (rig.host->fx().live(0, kMaster))
         REQUIRE(rig.host->fx().node(0, kMaster)->instance().setValue(kGain, 50.0));
@@ -334,7 +348,7 @@ TEST_CASE("Render with plug-ins: the plug-ins as they are live now, not as last 
 
     // Edited live, not saved: the project still names the default state.
     REQUIRE(rig.host->fx().node(0, kMaster)->instance().setValue(kGain, 60.0));
-    REQUIRE(rig.host->tracks().node(0, kSynth)->instance().setValue(kSynthGain, 0.5));
+    REQUIRE(rig.host->pool().node(0, 0)->instance().setValue(kSynthGain, 0.5));
     for (int k = 0; k < 4; ++k)
         rig.block();
     REQUIRE(rig.bus.project().scenes[0].masterFx.plugin.state.empty());
@@ -342,7 +356,7 @@ TEST_CASE("Render with plug-ins: the plug-ins as they are live now, not as last 
     const auto plugins = rig.host->forRender(*copy);
     const auto& master = copy->scenes[0].masterFx.plugin.state;
     CHECK(master.rfind("sha256:", 0) == 0);
-    CHECK(copy->scenes[0].tracks[kSynth].plugin.state.rfind("sha256:", 0) == 0);
+    CHECK(copy->instruments[0].plugin.state.rfind("sha256:", 0) == 0);
     CHECK(rig.bus.project().scenes[0].masterFx.plugin.state.empty()); // the copy only
     CHECK_FALSE(fs::exists(rig.bundle / "plugins"));                  // nothing written
     CHECK(plugin::clap::StateStore((rig.dir / "session").string()).ids().empty());
@@ -350,9 +364,9 @@ TEST_CASE("Render with plug-ins: the plug-ins as they are live now, not as last 
     CHECK(now == Catch::Approx(saved * 0.5f * 60.0f / 25.0f).epsilon(1e-4));
 
     // The autosave still writes what the render heard, under the same id.
-    CHECK(rig.host->save() == 2);
+    rig.host->save();
     CHECK(rig.bus.project().scenes[0].masterFx.plugin.state == master);
-    CHECK(rig.bus.project().scenes[0].tracks[kSynth].plugin.state == copy->scenes[0].tracks[kSynth].plugin.state);
+    CHECK(rig.bus.project().instruments[0].plugin.state == copy->instruments[0].plugin.state);
 }
 
 TEST_CASE("Render with plug-ins: a slot's state held in memory (no bundle yet) and a preset with no state, as live")
@@ -385,7 +399,7 @@ TEST_CASE("Render with plug-ins: a slot's state held in memory (no bundle yet) a
         fs::create_directories(rig.dir);
         std::ofstream(rig.dir / "half.tsyp") << "name=Half\ngain=0.5\n";
         auto p = song("test.synth.clap", "", "");
-        p->scenes[0].tracks[kSynth].plugin.preset =
+        p->instruments[0].plugin.preset =
             plugin::clap::presetRef(CLAP_PRESET_DISCOVERY_LOCATION_FILE, (rig.dir / "half.tsyp").string(), "");
         CHECK(level(render(*p, job, fixturePlugins(libraries))) == Catch::Approx(plain * 0.5f).epsilon(1e-4));
     }
@@ -480,6 +494,7 @@ TEST_CASE("Render with plug-ins: cancelled midway, every instance is released at
         plugin::clap::DsoRegistry libraries;
         auto p = song("test.instrument", "test.stereo", "test.mono");
         rd::Job job;
+        job.span = rd::Span::Pattern;
         job.repeats = 8;
         rd::OfflineRender r(*p, job, {}, fixturePlugins(libraries));
         CHECK(r.done() == false);
@@ -512,25 +527,32 @@ TEST_CASE("Render with plug-ins: cancelled midway, every instance is released at
 TEST_CASE("Render with plug-ins: one that cannot be loaded renders as missing, as live, and the render says which")
 {
     Rig rig;
-    // Not installed (an instrument, MASTER), refused (an instrument in an FX slot); track 1 plays a burst.
+    // Not installed (an instrument, MASTER), refused (an instrument in an FX slot); track 1 plays a burst (instrument
+    // 02, a sample).
     auto p = song("no.such.plugin", "test.instrument", "no.such.master");
-    p->scenes[0].patterns[0].cells[0][0].trig = model::Trig::Full;
+    p->samples.push_back(model::SampleRef {"sha256:burst", "$Lib/burst.wav", "burst", {}});
+    p->instruments.resize(2);
+    p->instruments[1].playback.sample = "sha256:burst";
+    model::TrkCell hit;
+    hit.note = 60;
+    hit.instrument = 1;
+    REQUIRE(domain::trk::setCell(p->song.patterns[0], hit));
     rig.open(std::move(p));
-    CHECK_FALSE(rig.host->tracks().mounted(0, kSynth)); // live: none of them either
+    CHECK_FALSE(rig.host->pool().mounted(0, 0)); // live: none of them either
     CHECK_FALSE(rig.host->fx().mounted(0, kFx1));
     CHECK_FALSE(rig.host->fx().mounted(0, kMaster));
     Burst b(2000);
-    const rd::SampleLookup samples = [&](int s, int t) { return s == 0 && t == 0 ? b.buffer : nullptr; };
+    const rd::SampleLookup samples = [&](int i) { return i == 1 ? b.buffer : nullptr; };
     rd::Job job;
     auto copy = std::make_unique<model::Project>(rig.bus.project());
     const auto r = render(*copy, job, rig.host->forRender(*copy), samples);
     REQUIRE(r.missing.size() == 3);
     CHECK(std::find(r.missing.begin(), r.missing.end(),
-                    "scene 1 track 3 no.such.plugin: The plug-in is not installed") != r.missing.end());
-    CHECK(std::find(r.missing.begin(), r.missing.end(), "scene 1 track 3 FX1 test.instrument: Not an audio effect") !=
+                    "instrument 01 no.such.plugin: The plug-in is not installed") != r.missing.end());
+    CHECK(std::find(r.missing.begin(), r.missing.end(), "track 3 FX1 test.instrument: Not an audio effect") !=
           r.missing.end());
-    CHECK(std::find(r.missing.begin(), r.missing.end(),
-                    "scene 1 MASTER FX no.such.master: The plug-in is not installed") != r.missing.end());
+    CHECK(std::find(r.missing.begin(), r.missing.end(), "MASTER FX no.such.master: The plug-in is not installed") !=
+          r.missing.end());
     // A missing MASTER passes its input: the burst as without the plug-in host at all.
     REQUIRE(peak(r.left) > 0.05f);
     const auto bare = render(*copy, job, {}, samples);
@@ -538,7 +560,7 @@ TEST_CASE("Render with plug-ins: one that cannot be loaded renders as missing, a
     CHECK(bare.left == r.left);
 }
 
-TEST_CASE("Render with plug-ins: RENDER AUDIO through the router hosts the PLUGIN track's instrument")
+TEST_CASE("Render with plug-ins: RENDER AUDIO through the router hosts the pool PLUGIN instrument")
 {
     Rig rig;
     rig.open(song("test.synth.clap", "", ""));

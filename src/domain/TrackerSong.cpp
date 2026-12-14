@@ -121,6 +121,17 @@ int patternRows(const model::TrackerSong& s, int pattern) noexcept
                : model::TrkPattern {}.rows;
 }
 
+model::TrackerSong songOfPattern(const model::TrackerSong& s, int pattern, int times)
+{
+    model::TrackerSong song = s;
+    pattern = std::clamp(pattern, 0, T::kMaxPatterns - 1);
+    if (static_cast<int>(song.patterns.size()) <= pattern)
+        song.patterns.resize(static_cast<std::size_t>(pattern + 1));
+    song.order.assign(static_cast<std::size_t>(std::max(1, times)), pattern);
+    song.loopStart = song.loopEnd = -1; // the ARRANGER LOOP is the arrangement's
+    return song;
+}
+
 SongPlace placeOf(const model::TrackerSong& s, int row, int live, int fallback) noexcept
 {
     if (row < 0)

@@ -124,9 +124,10 @@ public:
     plugin::clap::StateStore store() const;
     void rescan(); // probe the search path again (a plug-in was installed)
     // RENDER AUDIO: what a render of `copy` (a copy of the open project, taken now) needs to host its plug-ins as the
-    // user hears them. Every PLUGIN track's and PLUGIN FX slot's state id in `copy` becomes that of the slot's state
-    // now, as a save would record it (a live plug-in that changed is saved now; the slot keeps those bytes for the
-    // autosave, nothing is written): the render reads those bytes from memory, any other state from the bundle's store.
+    // user hears them. Every PLUGIN track's, pool PLUGIN instrument's and PLUGIN FX slot's state id in `copy` becomes
+    // that of the slot's state now, as a save would record it (a live plug-in that changed is saved now; the slot keeps
+    // those bytes for the autosave, nothing is written): the render reads those bytes from memory, any other state from
+    // the bundle's store.
     // A binary is the one the live slot runs, else the scan's. Use it at once (it refers to this host's scan).
     domain::render::Plugins forRender(model::Project& copy);
 

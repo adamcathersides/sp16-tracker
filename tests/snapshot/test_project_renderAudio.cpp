@@ -1,6 +1,7 @@
-// RENDER AUDIO against v1's frame (tests/snapshot/v1/project_renderAudio.dl): the target toggles (OUT1-2 MASTER on),
-// RENDER MODE / REMAINDER / DESTINATION, the summary and RENDER, and the REPEATS / BIT DEPTH / NORMALIZE strip served
-// as screen-local columns (RenderColumns.h), with no render host, opened from HOME.
+// RENDER AUDIO against its golden (tests/snapshot/v1/project_renderAudio.dl; v1's frame until the fork's tracker
+// render: SONG | PATTERN, TO POOL, tracks without notes disabled): the target toggles (OUT1-2 MASTER on), RENDER MODE /
+// REMAINDER / DESTINATION, the summary and RENDER, and the REPEATS / BIT DEPTH / NORMALIZE strip served as
+// screen-local columns (RenderColumns.h), with no render host (no song: every track disabled).
 #include "gui/screens/render/RenderColumns.h"
 #include "snapshot/LocalColumns.h"
 
