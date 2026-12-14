@@ -2,9 +2,9 @@
 #include "services/library/SamplePool.h"
 
 #include "deck/os/File.h"
-#include "services/interop/sp16/StockDisk.h"
 #include "services/library/Decoder.h"
 #include "services/library/Locations.h"
+#include "services/library/WavDat.h"
 
 #include <algorithm>
 #include <cmath>
@@ -94,10 +94,10 @@ struct SamplePool::Job
         std::error_code ec;
         if (! fs::is_regular_file(dat, ec))
             return;
-        auto bytes = base::os::readFile(dat.string(), interop::sp16::kMaxWavDatBytes + 1);
+        auto bytes = base::os::readFile(dat.string(), kMaxWavDatBytes + 1);
         if (! bytes)
             return;
-        if (auto parsed = interop::sp16::parseWavDat(bytes.value()))
+        if (auto parsed = parseWavDat(bytes.value()))
         {
             info.sidecarBpm = parsed.value().bpm > 0 ? parsed.value().bpm : 0.0;
             info.sidecarBars = parsed.value().bar > 0 ? parsed.value().bar : 0.0;

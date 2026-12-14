@@ -1,4 +1,4 @@
-// PROJECT against v1's frame (tests/snapshot/v1/project.dl): the title band and the nine action rows, with no project source (the
+// PROJECT against v1's frame (tests/snapshot/v1/project.dl): the title band and the six action rows, with no project source (the
 // untitled project, no saved projects), opened from HOME.
 #include "snapshot/Fixture.h"
 

@@ -26,7 +26,7 @@ SRC = ROOT / "src"
 
 # third_party/ libraries built from source for every target, and the plug-in ABI headers (third_party/clap, the SDK's
 # sixteen/ extension headers): plain C on every OS, allowed only in the CLAP host (src/plugin/).
-VENDORED = {"zlib.h"}
+VENDORED: set[str] = set()
 VENDORED_PREFIXES = {"clap/": "plugin/", "sixteen/": "plugin/"}
 
 STD_HEADERS = set("""

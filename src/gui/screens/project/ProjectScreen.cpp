@@ -1,13 +1,13 @@
 // PROJECT, OPEN PROJECT, DELETE PROJECT, the name dialogs and RENDER AUDIO (07-ui-design/screens/project.md;
 // UI-316…319, UID-850…862). PROJECT is a full-width list under a title band (the open project's name and `· edited`
-// while dirty, UID-862) in the order CREATE NEW, OPEN, SAVE, SAVE AS, DELETE, SAVE AS PACKAGE, RENDER AUDIO, then the
-// Sixteen rows EXPORT SCENE, IMPORT SCENE (UID-850); slot A shows BACK on every page under PROJECT (the shell does it
-// for the path through `project`, UID-851).
+// while dirty, UID-862) in the order CREATE NEW, OPEN, SAVE, SAVE AS, DELETE, RENDER AUDIO (UID-850; no stock
+// SAVE AS PACKAGE / EXPORT SCENE / IMPORT SCENE in the fork); slot A shows BACK on every page under PROJECT (the shell
+// does it for the path through `project`, UID-851).
 //   - Rotary turn moves the focus, push runs the row; a tap focuses and a tap on the focused row runs it (UI-341).
 //     Default focus: the last row used in this session.
 //   - Name entry is the shell's Dialog (864 × 320 + SoftwareKeyboard over the strip, UID-854) with a live
 //     validateProjectName (PRJ-004; primary + DONE disabled while invalid, UID-855): SAVE (first save), SAVE AS
-//     (CANCEL · SAVE · SAVE TO USB), CREATE NEW (warns first when dirty, UID-856), SAVE AS PACKAGE, RENAME.
+//     (CANCEL · SAVE · SAVE TO USB), CREATE NEW (warns first when dirty, UID-856), RENAME.
 //   - SAVE of a saved project asks OVERWRITE?, then a blocking Progress and a Toast; the list stays (UID-857). SAVE AS
 //     onto an existing name asks REPLACE (destructive).
 //   - OPEN PROJECT / DELETE PROJECT: a table NAME · MODIFIED · SCENES · LOCATION (USB badge for external projects, the
@@ -48,9 +48,8 @@ using Kind = hal::ControlEvent::Kind;
 
 constexpr RectF kTitle{16, 152, 1248, 48};
 constexpr float kRowH = 44;
-constexpr std::string_view kRows[] = {"CREATE NEW",      "OPEN",         "SAVE",         "SAVE AS",     "DELETE",
-                                      "SAVE AS PACKAGE", "RENDER AUDIO", "EXPORT SCENE", "IMPORT SCENE"};
-constexpr int kRowCount = 9;
+constexpr std::string_view kRows[] = {"CREATE NEW", "OPEN", "SAVE", "SAVE AS", "DELETE", "RENDER AUDIO"};
+constexpr int kRowCount = 6;
 constexpr std::size_t kMissingShown = 6; // MISSING SAMPLES lists six names, then "and N more" (≤ 6 body lines)
 constexpr const char* kHint = "1\xE2\x80\x93"
                               "64 characters; not / \\ : * ? \" < > |";
@@ -351,38 +350,9 @@ public:
             shell.open("project.delete");
             break;
         case 5:
-            nameDialog(shell, "SAVE AS PACKAGE",
-                       "Save current PROJECT as a package:", projectSource(shell_).currentName(),
-                       {{"CANCEL", ButtonStyle::Plain}, {"SAVE PACKAGE", ButtonStyle::Primary}},
-                       [&shell](int b, std::string name)
-                       {
-                           if (b != 1)
-                               return;
-                           auto& source = projectSource(&shell);
-                           if (auto why = source.validateName(name); ! why.empty())
-                               return toast(shell, why);
-                           source.savePackage(name, [&shell](bool, std::string text) { toast(shell, text); });
-                       });
-            break;
-        case 6:
+            if (! shell.open("project.renderAudio"))        case 6:
             if (! shell.open("project.renderAudio"))
                 notYet(shell, "RENDER AUDIO");
-            break;
-        case 7:
-            nameDialog(shell, "EXPORT SCENE", "Save current SCENE as:", projectSource(shell_).sceneExportName(),
-                       {{"CANCEL", ButtonStyle::Plain}, {"EXPORT", ButtonStyle::Primary}},
-                       [&shell](int b, std::string name)
-                       {
-                           if (b != 1)
-                               return;
-                           auto& source = projectSource(&shell);
-                           if (auto why = source.validateName(name); ! why.empty())
-                               return toast(shell, why);
-                           source.exportScene(name, [&shell](bool, std::string text) { toast(shell, text); });
-                       });
-            break;
-        case 8:
-            shell.open("project.importScene");
             break;
         default: // every row has its case above
             break;
@@ -399,9 +369,7 @@ class ProjectTable final : public Widget
 {
 public:
     static constexpr int kVisible = 8;
-    // `importing`: IMPORT SCENE's chooser of scene files (.scn) instead of the projects.
-    ProjectTable(const BodyArgs& a, bool deleting, bool importing = false)
-        : shell_(a.host), deleting_(deleting), importing_(importing)
+    ProjectTable(const BodyArgs& a, bool deleting) : shell_(a.host), deleting_(deleting)
     {
         refresh();
     }
@@ -409,10 +377,7 @@ public:
 
     void refresh()
     {
-        rows_ = importing_ ? projectSource(shell_).scenePacks() : projectSource(shell_).list(memory().sort);
-        if (deleting_) // reference projects (INTERNAL / USB .prj) are read-only: never offered for deletion
-            rows_.erase(std::remove_if(rows_.begin(), rows_.end(), [](const ProjectEntry& r) { return r.foreign; }),
-                        rows_.end());
+        rows_ = projectSource(shell_).list(memory().sort);
         current_ = projectSource(shell_).currentName();
         focus_ = std::clamp(focus_, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
         if (deleting_)
@@ -427,10 +392,9 @@ public:
         const auto& p = ctx.palette;
         projectSource(shell_).poll(); // a running load's progress → its Progress popup
         const bool byName = memory().sort == ProjectSort::Name;
-        summary_.format("%d %s%s \xC2\xB7 sorted by %s \xE2\x8C\x84", static_cast<int>(rows_.size()),
-                        importing_ ? "scene file" : "project", rows_.size() == 1 ? "" : "s", byName ? "name" : "date");
-        panelTitle(dl, ctx, importing_ ? "IMPORT SCENE" : (deleting_ ? "DELETE PROJECT" : "OPEN PROJECT"),
-                   summary_.view());
+        summary_.format("%d project%s \xC2\xB7 sorted by %s \xE2\x8C\x84", static_cast<int>(rows_.size()),
+                        rows_.size() == 1 ? "" : "s", byName ? "name" : "date");
+        panelTitle(dl, ctx, deleting_ ? "DELETE PROJECT" : "OPEN PROJECT", summary_.view());
         dl.fill({16, 200, 1248, 48}, p.surface3);
         dl.text(56, 224, Align::Left, TextStyleId::Caption, byName ? p.text1 : p.text2,
                 byName ? "NAME \xE2\x8C\x84" : "NAME");
@@ -441,9 +405,8 @@ public:
         if (rows_.empty())
         {
             dl.text(640, 400, Align::Centre, TextStyleId::Body, p.text3,
-                    importing_ ? "No scene files yet. EXPORT SCENE makes one."
-                    : deleting_ ? "No projects yet. CREATE NEW makes one."
-                                : "No projects here, on the internal disk or a USB stick. CREATE NEW makes one.");
+                    deleting_ ? "No projects yet. CREATE NEW makes one."
+                              : "No projects here or on a USB stick. CREATE NEW makes one.");
             return;
         }
         for (int i = first_; i < static_cast<int>(rows_.size()) && i < first_ + kVisible; ++i)
@@ -451,7 +414,7 @@ public:
             const auto& r = rows_[static_cast<std::size_t>(i)];
             const float y = 248 + kRowH * static_cast<float>(i - first_);
             const bool focused = i == focus_;
-            const bool open = r.name == current_ && ! r.foreign;
+            const bool open = r.name == current_;
             const bool disabled = deleting_ && open;
             dl.fill({16, y, 1248, kRowH}, (i - first_) % 2 == 0 ? p.surface2 : p.surface1);
             if (focused)
@@ -471,7 +434,7 @@ public:
             dl.text(716, cy, Align::Left, TextStyleId::Body, disabled ? p.text3 : p.text2, r.modified);
             scenes_.format("%d", r.scenes);
             dl.text(956, cy, Align::Left, TextStyleId::Body, disabled ? p.text3 : p.text2, scenes_.view());
-            if (r.external || r.v1)
+            if (r.external)
             {
                 const std::string_view badge =
                     r.location.empty() ? std::string_view("USB") : std::string_view(r.location);
@@ -503,7 +466,7 @@ public:
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
         {
-            if (shell_->state().shift && ! importing_)
+            if (shell_->state().shift)
                 actions(focus_);
             else
                 run(focus_);
@@ -537,7 +500,7 @@ private:
     bool disabled(int i) const
     {
         return deleting_ && i >= 0 && i < static_cast<int>(rows_.size()) &&
-               rows_[static_cast<std::size_t>(i)].name == current_ && ! rows_[static_cast<std::size_t>(i)].foreign;
+               rows_[static_cast<std::size_t>(i)].name == current_;
     }
     void skipDisabled(int dir)
     {
@@ -568,46 +531,23 @@ private:
     {
         if (rows_.empty()) // a push on an empty list says so (it did nothing before)
         {
-            toast(*shell_, importing_ ? "No scene file to import"
-                           : deleting_ ? "No project to delete" : "No project to open");
+            toast(*shell_, deleting_ ? "No project to delete" : "No project to open");
             return;
         }
         if (i < 0 || i >= static_cast<int>(rows_.size()) || disabled(i))
             return;
         const auto entry = rows_[static_cast<std::size_t>(i)];
-        if (importing_)
-            askImport(entry);
-        else if (deleting_)
+        if (deleting_)
             askDelete(entry);
         else
             askOpen(entry);
-    }
-
-    // IMPORT SCENE: the file replaces the current scene (one undo step).
-    void askImport(const ProjectEntry& entry)
-    {
-        auto& shell = *shell_;
-        message(shell, glyph::Kind::Caution, "IMPORT SCENE",
-                {"Import " + entry.name + " into the current SCENE?", "It replaces the scene (UNDO brings it back)."},
-                {{"CANCEL", ButtonStyle::Plain}, {"IMPORT", ButtonStyle::Primary}}, -1,
-                [&shell, entry](int b)
-                {
-                    if (b == 1)
-                        projectSource(&shell).importScene(entry, [&shell](bool, std::string text) { toast(shell, text); });
-                });
     }
 
     void askOpen(const ProjectEntry& entry)
     {
         auto& shell = *shell_;
         auto& src = projectSource(shell_);
-        std::vector<std::string> lines;
-        if (entry.v1)
-            lines = {entry.name + " was saved by freesp16 v1.", "Import its stock project again as a new project?",
-                     "Changes made in v1 are not carried over."};
-        else
-            lines = {entry.foreign ? "Import " + entry.name + " from " + entry.location + " as a new project?"
-                                   : "Open " + entry.name + "?"};
+        std::vector<std::string> lines = {"Open " + entry.name + "?"};
         if (src.dirty())
             lines.push_back("Unsaved changes to " + src.currentName() + " will be lost.");
         message(shell, src.dirty() ? glyph::Kind::Caution : glyph::Kind::Info, "OPEN", std::move(lines),
@@ -679,11 +619,10 @@ private:
         const auto entry = rows_[static_cast<std::size_t>(i)];
         ListRequest r;
         r.title = "PROJECT";
-        const bool writable = ! entry.foreign; // a reference project (INTERNAL / USB .prj) is read-only
         r.items = {{"OPEN", {}, {}, 0},
-                   {"RENAME\xE2\x80\xA6", {}, {}, 1, writable},
-                   {"DUPLICATE", {}, {}, 2, writable},
-                   {"DELETE\xE2\x80\xA6", {}, {}, 3, writable && entry.name != current_}};
+                   {"RENAME\xE2\x80\xA6", {}, {}, 1},
+                   {"DUPLICATE", {}, {}, 2},
+                   {"DELETE\xE2\x80\xA6", {}, {}, 3, entry.name != current_}};
         r.onChoose = [this, entry](int, const ListItem& item)
         {
             auto& shell = *shell_;
@@ -719,7 +658,6 @@ private:
 
     ScreenHost* shell_;
     bool deleting_;
-    bool importing_;
     std::vector<ProjectEntry> rows_;
     std::string current_;
     int focus_ = 0, first_ = 0;
@@ -734,7 +672,7 @@ std::unique_ptr<Widget> makeProjectList(const ScreenSpec&, const BodyArgs& a)
 }
 std::unique_ptr<Widget> makeProjectTable(const ScreenSpec& s, const BodyArgs& a)
 {
-    return std::make_unique<ProjectTable>(a, s.id == "project.delete", s.id == "project.importScene");
+    return std::make_unique<ProjectTable>(a, s.id == "project.delete");
 }
 } // namespace
 
@@ -766,14 +704,6 @@ void registerProject(ScreenRegistry& screens, BodyRegistry& bodies)
                             .rail = {},
                             .bodyComponent = "ProjectTable",
                             .strip = {"DELETE PROJECT", {}, 0}});
-    screens.add(ScreenSpec {.id = "project.importScene",
-                            .title = "IMPORT SCENE",
-                            .parent = "project",
-                            .body = BodyTemplate::Full,
-                            .contextBar = ContextBarKind::Menu,
-                            .rail = {},
-                            .bodyComponent = "ProjectTable",
-                            .strip = {"IMPORT SCENE", {}, 0}});
     // RENDER AUDIO (project.renderAudio): gui/screens/render/RenderScreen.cpp.
 }
 } // namespace gui::screens

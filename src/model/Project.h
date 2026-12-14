@@ -159,23 +159,9 @@ struct TrackerInstrument
 };
 inline constexpr int kTrackerInstruments = 128; // INSTR 00–7F
 
-// Where an imported project came from (a later importer can re-import an unedited one).
-struct ProjectOrigin
-{
-    std::string format {};    // "" = made here; "sp16-prj" = a stock project / resume file
-    std::string file {};      // the source's file name
-    std::string contentId {}; // "sha256:<hex>" of the source's bytes
-    int sourceVersion = 0, sourceMinorVersion = 0;
-    int importer = 0; // the importer's version
-    Unknown unknown {};
-    friend bool operator== (const ProjectOrigin&, const ProjectOrigin&) = default;
-    bool imported() const noexcept { return ! format.empty(); }
-};
-
 struct Project
 {
     ProjectSettings settings {};
-    ProjectOrigin origin {};
     std::array<Scene, core::kScenes> scenes;
     Arrangement arrangement {};
     RibbonSettings ribbon {};

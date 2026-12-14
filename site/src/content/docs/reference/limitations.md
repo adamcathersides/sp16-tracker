@@ -34,8 +34,6 @@ This firmware is young. Here is what to expect, and where to tell us when someth
   and VOLUME settings do not apply. A duplicated plug-in runs a second instance.
 - **PHRASE** pads play the instrument's sample, not its phrase.
 - **POOL**: no RENAME yet.
-- **Leftovers** from freesp16's step sequencer still show in places: EXPORT / IMPORT SCENE on the PROJECT page.
-  They will be removed.
 - **Stock SP-16 projects**: no import or export, by design.
 - **Web display**: the browser's font instead of the unit's, plug-in graphics as grey boxes, no password. No touch
   strip or analog filter knobs on the page. One finger at a time on the screen. The panel is wider than a phone's

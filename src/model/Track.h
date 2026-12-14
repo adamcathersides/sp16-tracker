@@ -236,7 +236,6 @@ struct Track
     bool mute = false, solo = false;
     MuteMode muteMode = MuteMode::Sound;
     int colour = 0;
-    std::string category {}; // stock "instrument": the sample category
     std::string name {};
     int inputSource = 0; // THRU input code (LINE IN, L, R, MONO, USB pairs and channels)
     bool thruBypass = false;
