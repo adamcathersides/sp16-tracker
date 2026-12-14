@@ -1,6 +1,6 @@
-// surface::InputRouter with PadModes, StepKeys, KeyChords and the encoder acceleration, over a real engine and a fake
-// shell: what each control does in each mode, what reaches the shell, and the chords of plan §12.3 / A p.89.
-// Covers PAD-001/004/006/007, SCN-011/020/021/027, SEQ-040, UI-104, A p.23, p.89.
+// surface::InputRouter with PadModes, KeyChords and the encoder acceleration, over a real engine and a fake shell: what
+// each control does in each mode, what reaches the shell, and the chords of plan §12.3 / A p.89.
+// Covers PAD-001/004/006/007, UI-104, A p.89.
 #include "surface/InputRouter.h"
 
 #include "deck/base/rt/RealtimeContract.h"
@@ -41,11 +41,6 @@ struct FakeShell final : surface::ShellPort
     void forward(const hal::ControlEvent& e, double) override { forwarded.push_back(e); }
     int selectedTrack() const override { return selected; }
     void selectTrack(int t) override { selected = t; }
-    int bar = 0;
-    int shownBar() const override { return bar; }
-    void showBar(int b) override { bar = b; }
-    int entry = 0;
-    int stepEntry() const override { return entry; }
     void trackHit(int t, double) override { hits.push_back(t); }
     bool showing(Destination d) const override { return showingAny && showingNow == d; }
     void open(Destination d) override
@@ -143,11 +138,10 @@ TEST_CASE("key chords: the first matching row in its context")
 {
     using surface::ChordAction;
     using surface::ChordContext;
-    const auto find = [](Control c, std::uint8_t held, PadMode m = PadMode::Play, std::uint32_t cap = 0) {
+    const auto find = [](Control c, std::uint8_t held, PadMode m = PadMode::Play) {
         ChordContext ctx;
         ctx.held = held;
         ctx.mode = m;
-        ctx.captures = cap;
         const auto* ch = surface::findChord(c, ctx);
         return ch != nullptr ? static_cast<int>(ch->action) : -1;
     };
@@ -157,13 +151,11 @@ TEST_CASE("key chords: the first matching row in its context")
     CHECK(find(sp16::Control::PadModeScale, surface::kHeldShift, PadMode::Scale) == int(ChordAction::SetScale));
     CHECK(find(sp16::Control::PadModeSlice, surface::kHeldShift, PadMode::Slice) == int(ChordAction::SetSlice));
     CHECK(find(sp16::Control::PadModeTrack, surface::kHeldShift) == int(ChordAction::LiveSampling));
-    CHECK(find(sp16::Control::Rec, surface::kHeldShift) == int(ChordAction::UndoRecordingPass));
-    CHECK(find(sp16::Control::Rec, surface::kHeldShift, PadMode::Play, surface::kCaptureRec) == -1);
+    CHECK(find(sp16::Control::Rec, surface::kHeldShift) == -1); // 0.8.0: no recording pass to undo
     CHECK(find(sp16::Control::Pad3, surface::kHeldShift) == int(ChordAction::PauseTrack));
     CHECK(find(sp16::Control::Pad3, surface::kHeldShift, PadMode::Mute) == int(ChordAction::MuteOthers));
     CHECK(find(sp16::Control::Pad3, surface::kHeldMute) == int(ChordAction::Solo));
     CHECK(find(sp16::Control::Pad3, surface::kHeldMute | surface::kHeldShift) == int(ChordAction::MuteOthers));
-    CHECK(find(sp16::Control::Pad3, surface::kHeldPattern) == -1); // P4: no step triggers to clear
     CHECK(find(sp16::Control::Pad3, surface::kHeldNone) == -1);
     CHECK(find(sp16::Control::Pattern, surface::kHeldShift) == -1); // P4: no pattern-length mode
     CHECK(find(sp16::Control::Home, surface::kHeldShift) == int(ChordAction::Shell));

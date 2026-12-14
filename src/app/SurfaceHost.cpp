@@ -27,12 +27,9 @@ struct ScreenCapture
 constexpr ScreenCapture kCaptures[] = {
     {"sampling.edit", surface::kCapturePads | surface::kCaptureRec}, // pads audition / mark, REC records
     {"sampling.live", surface::kCaptureRec},
-    {"track.sequence", surface::kCaptureSteps | surface::kCaptureBars}, // its step editor and BAR selection
-    {"track.tracker", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec |
-                          surface::kCaptureMuteKey}, // fork: notes, tracks, rows, EDIT, OFF (MUTE)
-    {"track.jam", surface::kSharePads | surface::kCaptureSteps | surface::kCaptureBars}, // fork, P3: pads play, STEP assigns
-    {"track.phrase", surface::kCapturePads | surface::kCaptureSteps | surface::kCaptureBars | surface::kCaptureRec}, // fork: PHRASE
-    {"sceneManager", surface::kSharePads},                             // the track tab follows the pads
+    {"track.tracker", surface::kCapturePads | surface::kCaptureRec | surface::kCaptureMuteKey}, // fork: notes, EDIT, OFF
+    {"track.jam", surface::kSharePads},                                                     // fork, P3: pads play
+    {"track.phrase", surface::kCapturePads | surface::kCaptureRec},                          // fork: PHRASE
 };
 
 constexpr double kSettingsEveryMs = 250.0;
@@ -43,17 +40,13 @@ constexpr double kLampFrameMs = 1000.0 / 60.0; // lamp frames limited to 60 Hz (
 class SurfaceHost::Port final : public surface::ShellPort
 {
 public:
-    Port(gui::Shell& shell, const domain::Performer& perf, hal::Platform* platform)
-        : shell_(shell), perf_(perf), platform_(platform)
+    Port(gui::Shell& shell, hal::Platform* platform) : shell_(shell), platform_(platform)
     {
     }
 
     void forward(const hal::ControlEvent& e, double nowMs) override { shell_.dispatch(e, nowMs); }
     int selectedTrack() const override { return (shell_.state().selectedTrack - 1) & (core::kTracks - 1); }
     void selectTrack(int track0) override { shell_.selectTrack((track0 & (core::kTracks - 1)) + 1); }
-    int shownBar() const override { return shell_.state().shownBar; }
-    void showBar(int bar0) override { shell_.state().shownBar = bar0; }
-    int stepEntry() const override { return shell_.state().stepEntry; }
     int screenRecLamp() const override
     {
         const auto id = shell_.current().id;
@@ -89,17 +82,11 @@ public:
     {
         shell_.state().tracks[static_cast<std::size_t>(track0 & (core::kTracks - 1))].lastHitMs = nowMs;
     }
-    bool showing(Destination d) const override
-    {
-        const auto id = shell_.current().id;
-        if (d == Destination::SetScale)
-            return id == "track.playback.setScale" || id == "track.setScaleMidi";
-        return id == target(d);
-    }
+    bool showing(Destination d) const override { return shell_.current().id == target(d); }
     void open(Destination d) override
     {
         // The breadcrumb's parent first, so BACK returns there (UI-403).
-        const std::string_view parent = d == Destination::LiveSampling || (d == Destination::SetScale && noteTrack())
+        const std::string_view parent = d == Destination::LiveSampling
                                             ? std::string_view("instrument.menu") // fork, P4
                                             : std::string_view("track.playback");
         if (! parent.empty() && shell_.current().id != parent)
@@ -149,12 +136,11 @@ public:
     }
 
 private:
-    bool noteTrack() const noexcept { return perf_.track(perf_.currentScene(), selectedTrack()).noteTrack; }
     std::string_view target(Destination d) const noexcept
     {
         switch (d)
         {
-        case Destination::SetScale: return noteTrack() ? "track.setScaleMidi" : "track.playback.setScale";
+        case Destination::SetScale: return "track.playback.setScale";
         case Destination::SetSlice: return "track.playback.setSlice";
         case Destination::LiveSampling: return "sampling.live";
         }
@@ -162,14 +148,13 @@ private:
     }
 
     gui::Shell& shell_;
-    const domain::Performer& perf_;
     hal::Platform* platform_;
 };
 
 SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* engine, SettingsValues* settings,
                          hal::Platform* platform)
     : shell_(shell), engine_(engine), settings_(settings), platform_(platform),
-      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), recorder_(bus), port_(std::make_unique<Port>(shell, perf_, platform)),
+      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), recorder_(bus), port_(std::make_unique<Port>(shell, platform)),
       router_(perf_, *port_)
 {
     router_.log = [](const std::string& line) { DECK_LOG_DEBUG("surface", "%s", line.c_str()); };
@@ -277,19 +262,6 @@ void SurfaceHost::paintLamps(double nowMs, const engine::UiFeed* feed)
         return;
     lampsMs_ = nowMs;
     surface::LampFeed lf;
-    if (feed != nullptr && feed->playing && feed->ppq >= 0.0)
-    {
-        // The step being heard of the current pattern (from its pass start, less the output latency): the step a
-        // pad hit is recorded on.
-        const long long length = std::max(1, perf_.patternLength(perf_.currentScene(), perf_.currentPattern()));
-        const auto step = feed->heardStep();
-        lf.playing = true;
-        lf.playStep = static_cast<int>((step % length + length) % length);
-        lf.runStep = std::max(0LL, feed->heardRunStep(static_cast<int>(length)));
-        lf.beatPhase = feed->heardPpq - std::floor(feed->heardPpq);
-        const double intoStep = feed->heardPpq * 4.0 - std::floor(feed->heardPpq * 4.0); // 0…1
-        lf.stepSinceMs = nowMs - intoStep * 15000.0 / std::max(1.0, static_cast<double>(feed->bpm));
-    }
     if (feed != nullptr)
         lf.afsOver = feed->afsOver >= engine::afs::kOverThreshold;
     lf.afsActive = shell_.values().spec("afs.active") != nullptr && shell_.values().get("afs.active", 0) >= 0.5f;

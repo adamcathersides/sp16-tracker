@@ -23,7 +23,7 @@ bool isBar(Control c) noexcept { return c >= sp16::Control::Bar1 && c <= sp16::C
 } // namespace
 
 InputRouter::InputRouter(domain::Performer& perf, ShellPort& shell)
-    : perf_(perf), shell_(shell), pads_(perf, shell), steps_(perf, shell)
+    : perf_(perf), shell_(shell), pads_(perf, shell)
 {
 }
 
@@ -50,8 +50,6 @@ void InputRouter::setOptions(const SurfaceOptions& o)
 
 void InputRouter::knob(const hal::ControlEvent& e, double nowMs)
 {
-    if (steps_.heldStep() > 0)
-        steps_.knobTurned(); // hold + turn writes a lock (the shell's): the step's release does not toggle
     hal::ControlEvent out = e;
     if (options_.accelerate && e.source == hal::kSourcePanel && ! shift_)
     {
@@ -85,12 +83,6 @@ bool InputRouter::chord(const Chord& ch, const hal::ControlEvent& e, double nowM
     case ChordAction::SetScale: open(Destination::SetScale, false); return true;
     case ChordAction::SetSlice: open(Destination::SetSlice, false); return true;
     case ChordAction::LiveSampling: open(Destination::LiveSampling, false); return true;
-    case ChordAction::UndoRecordingPass:
-    {
-        const bool ok = perf_.undoRecordingPass();
-        trace("SURFACE chord shift+rec -> undo recording pass %s", ok ? "ok" : "(none)");
-        return true;
-    }
     case ChordAction::Solo:
         if (padsCaptured)
             return false;
@@ -128,7 +120,7 @@ void InputRouter::setDirectPads(bool on) noexcept
 
 void InputRouter::updateSilence()
 {
-    perf_.setPadsSilent(direct_ && (steps_.patternHeld() || (shell_.captures() & kCapturePads) != 0));
+    perf_.setPadsSilent(direct_ && (shell_.captures() & kCapturePads) != 0);
 }
 
 void InputRouter::handle(const hal::ControlEvent& e, double nowMs)
@@ -136,7 +128,7 @@ void InputRouter::handle(const hal::ControlEvent& e, double nowMs)
     if (sp16::isPad(e.control))
         perf_.setDirectPads(direct_ && e.source < hal::kSourceMidi); // the fast path played it already
     route(e, nowMs);
-    updateSilence(); // PATTERN went down / up, a screen opened that takes the pads
+    updateSilence(); // a screen opened that takes the pads
 }
 
 void InputRouter::route(const hal::ControlEvent& e, double nowMs)
@@ -159,17 +151,13 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
     if (press && ! (sp16::isPad(c) && pads_.latching())) // the mute latch picks pads: no MUTE + pad solo chord
     {
         ChordContext ctx;
-        ctx.held = static_cast<std::uint8_t>((shift_ ? kHeldShift : 0) | (steps_.patternHeld() ? kHeldPattern : 0) |
-                                             (pads_.muteHeld() ? kHeldMute : 0));
+        ctx.held = static_cast<std::uint8_t>((shift_ ? kHeldShift : 0) | (pads_.muteHeld() ? kHeldMute : 0));
         ctx.mode = pads_.mode();
-        ctx.captures = cap;
         if (const auto* ch = findChord(c, ctx); ch != nullptr && chord(*ch, e, nowMs))
             return;
     }
     if (sp16::isPad(c))
     {
-        if (press || release) // length mode: a pad held picks the track whose length the keys set (TRACK LENGTH)
-            steps_.pad(sp16::indexOf(c) - 1, press);
         if ((cap & kCapturePads) != 0)
         {
             shell_.forward(e, nowMs);
@@ -252,10 +240,6 @@ void InputRouter::route(const hal::ControlEvent& e, double nowMs)
     case sp16::Control::ExtNudgeUp:
         if (press || release)
             perf_.nudge(c == sp16::Control::ExtNudgeUp ? 1 : -1, press);
-        return;
-    case sp16::Control::ExtErase:
-        if (press || release)
-            perf_.erase(shell_.selectedTrack(), press);
         return;
     case sp16::Control::StripMode:
         if (press)

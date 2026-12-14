@@ -120,13 +120,13 @@ enum class LampPadMode : std::uint8_t { Play, Track, Mute, Slice, Scale, Solo };
 enum class StripMode : std::uint8_t { Pitch, Repeat, User1, User2 };
 
 // UI-156: pad-mode keys white while on; REC red while armed, blinking during the pre-count; PLAY green while running,
-// blinking while paused; SCENE / PATTERN white while on; HOLD lit; ACTIVE red; strip MODE indicators one-hot; OVER.
+// blinking while paused; HOLD lit; ACTIVE red; strip MODE indicators one-hot; OVER.
 struct ModeLamps
 {
     LampPadMode padMode = LampPadMode::Play;
     double muteHeldSinceMs = -1; // MUTE held (solo): the key blinks fast from then; < 0 = not held
     bool recArmed = false, recWaiting = false, playing = false, paused = false;
-    bool sceneMode = false, patternMode = false, hold = false, afsActive = false, over = false;
+    bool hold = false, afsActive = false, over = false;
     StripMode stripMode = StripMode::Pitch;
 };
 void modeLamps(const ModeLamps&, LampFrame&) noexcept;
@@ -150,23 +150,4 @@ struct PadLamp
     std::uint8_t mutedLevel = 0; // a muted pad's level (mutedPadLevel of MUTE LED BRIGHTNESS); 0 = off
 };
 LampState padLamp(LampPadMode, const PadLamp&) noexcept;
-
-// UI-153: the step keys of the shown bar on the selected track (step entry). trig per step: 0 none, 1 FULL (on),
-// 2 HALF (dim), 3 PARAM; locked bit k = step k + 1 holds locks: a locked trigger breathes in the track colour, locks
-// without a trigger (PARAM, or a trigger toggled off) are dim white, so every edited step shows. playStep = 1…16
-// within the shown bar while playing, else 0 (white).
-void sequenceStepLamps(std::span<const std::uint8_t, 16> trig, std::uint16_t locked, std::uint32_t trackRgb,
-                       int playStep, LampFrame&) noexcept;
-// UI-154/161: PATTERN mode (the current scene's patterns) and SCENE mode (scenes): one state per key.
-enum class SlotState : std::uint8_t { Empty, Recorded, Current, Pending };
-void slotStepLamps(std::span<const SlotState, 16> slots, std::span<const std::uint32_t, 16> rgb,
-                   LampFrame&) noexcept;
-// UI-154 pattern-length mode: every step key white, BAR keys 1…bars blue.
-void lengthModeLamps(int bars, LampFrame&) noexcept;
-// Length mode with a pad held (TRACK LENGTH): the BAR keys light the track's bars, the step keys of its
-// last bar its steps up to `steps` in the track's colour (the rest dim white).
-void trackLengthLamps(int steps, std::uint32_t rgb, LampFrame&) noexcept;
-// UI-155: BAR keys lit inside the pattern length, the shown bar brighter; the position lamp shows the playing bar and
-// pulses on the beat (beatPhase 0…1, on for the first half).
-void barLamps(int lengthBars, int shownBar, int playingBar, bool playing, double beatPhase, LampFrame&) noexcept;
 } // namespace surface

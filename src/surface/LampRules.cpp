@@ -73,9 +73,6 @@ LampState lit(bool b, std::uint32_t rgb) noexcept { return b ? on(rgb) : LampSta
 
 constexpr Control kModeKeys[] = {sp16::Control::PadModeTrack, sp16::Control::PadModeMute, sp16::Control::PadModeSlice,
                                  sp16::Control::PadModeScale};
-constexpr Control kBarKeys[] = {sp16::Control::Bar1, sp16::Control::Bar2, sp16::Control::Bar3, sp16::Control::Bar4};
-constexpr Control kBarPosition[] = {sp16::Control::BarPosition1, sp16::Control::BarPosition2,
-                                    sp16::Control::BarPosition3, sp16::Control::BarPosition4};
 constexpr int kStripLeds = 8;
 } // namespace
 
@@ -129,8 +126,6 @@ void modeLamps(const ModeLamps& m, LampFrame& f) noexcept
     f[sp16::Control::Rec] = m.recWaiting ? recBlink : lit(m.recArmed, lampcolour::red);
     f[sp16::Control::Play] = m.paused ? playBlink : lit(m.playing, lampcolour::green);
     f[sp16::Control::Stop] = {};
-    f[sp16::Control::Scene] = lit(m.sceneMode, lampcolour::white);
-    f[sp16::Control::Pattern] = lit(m.patternMode, lampcolour::white);
     f[sp16::Control::StripHold] = lit(m.hold, lampcolour::white);
     f[sp16::Control::AfsActive] = lit(m.afsActive, lampcolour::red);
     f[sp16::Control::AfsOver] = lit(m.over, lampcolour::amber);
@@ -181,77 +176,5 @@ LampState padLamp(LampPadMode mode, const PadLamp& p) noexcept
         return {LampMode::Flash, p.rgb, p.lastHitMs, base.mode == LampMode::Pulse ? base.level : std::uint8_t {255},
                 base.mode};
     return base;
-}
-
-void sequenceStepLamps(std::span<const std::uint8_t, 16> trig, std::uint16_t locked, std::uint32_t trackRgb,
-                       int playStep, LampFrame& f) noexcept
-{
-    for (std::size_t i = 0; i < trig.size(); ++i)
-    {
-        const bool locks = (locked >> i & 1u) != 0;
-        LampState s;
-        switch (trig[i])
-        {
-        case 1:
-        case 2:
-            s = locks ? LampState {LampMode::Pulse, trackRgb, 0, trig[i] == 1 ? kPulseSelectedLevel : kFaintLevel}
-                      : trig[i] == 1 ? on(trackRgb) : dim(trackRgb);
-            break;
-        case 3: s = dim(lampcolour::white); break;
-        default:
-            if (locks)
-                s = dim(lampcolour::white);
-            break;
-        }
-        if (playStep == static_cast<int>(i) + 1)
-            s = on(lampcolour::white);
-        f[sp16::step(static_cast<int>(i) + 1)] = s;
-    }
-}
-
-void slotStepLamps(std::span<const SlotState, 16> slots, std::span<const std::uint32_t, 16> rgb,
-                   LampFrame& f) noexcept
-{
-    for (std::size_t i = 0; i < slots.size(); ++i)
-    {
-        LampState s;
-        switch (slots[i])
-        {
-        case SlotState::Empty: break;
-        case SlotState::Recorded: s = dim(rgb[i]); break;
-        case SlotState::Current: s = on(rgb[i]); break;
-        case SlotState::Pending: s = {LampMode::BlinkSlow, rgb[i], 0}; break; // SCN-022: 2 Hz, the SCENE MANAGER's rate
-        }
-        f[sp16::step(static_cast<int>(i) + 1)] = s;
-    }
-}
-
-void lengthModeLamps(int bars, LampFrame& f) noexcept
-{
-    for (int i = 1; i <= core::kPads; ++i)
-        f[sp16::step(i)] = on(lampcolour::white);
-    for (int i = 0; i < 4; ++i)
-        f[kBarKeys[i]] = lit(i < bars, lampcolour::blue);
-}
-
-void trackLengthLamps(int steps, std::uint32_t rgb, LampFrame& f) noexcept
-{
-    const int n = std::clamp(steps, 1, core::kStepsPerPattern);
-    const int bars = (n + core::kPads - 1) / core::kPads, last = n - (bars - 1) * core::kPads;
-    for (int i = 1; i <= core::kPads; ++i)
-        f[sp16::step(i)] = i <= last ? on(rgb) : dim(lampcolour::white);
-    for (int i = 0; i < 4; ++i)
-        f[kBarKeys[i]] = lit(i < bars, lampcolour::blue);
-}
-
-void barLamps(int lengthBars, int shownBar, int playingBar, bool playing, double beatPhase, LampFrame& f) noexcept
-{
-    for (int i = 0; i < 4; ++i)
-    {
-        const int bar = i + 1;
-        const LampState key = bar == shownBar ? on(lampcolour::white) : dim(lampcolour::white);
-        f[kBarKeys[i]] = bar > lengthBars ? LampState {} : key;
-        f[kBarPosition[i]] = lit(playing && bar == playingBar && beatPhase < 0.5, lampcolour::green);
-    }
 }
 } // namespace surface

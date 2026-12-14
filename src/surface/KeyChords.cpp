@@ -1,7 +1,6 @@
 #include "surface/KeyChords.h"
 
 #include "deck/boards/sp16/Controls.h"
-#include "surface/ShellPort.h"
 
 namespace surface
 {
@@ -28,7 +27,6 @@ bool holds(When w, const ChordContext& ctx) noexcept
     case When::SliceLit: return ctx.mode == PadMode::Slice;
     case When::MuteMode: return ctx.mode == PadMode::Mute;
     case When::NotMuteMode: return ctx.mode != PadMode::Mute;
-    case When::RecFree: return (ctx.captures & kCaptureRec) == 0;
     }
     return false;
 }

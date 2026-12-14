@@ -1,9 +1,8 @@
-// The lamp model (plan §12.3 LampModel + LampRules; v1 PadController::paintLamps, ScenePatternKeys::lamps and the
-// transport lamps): one lamp frame from the surface's state, the transport and the model, once per UI frame. The pads
-// follow the ladder of LampRules in the track's LED colour (a muted pad at MUTE LED BRIGHTNESS, SurfaceOptions) and
-// flash as the sequencer plays them (the pad a step sounds on in the pad mode: its track, its SCALE note, its SLICE;
-// Performer::stepPad) as they do for a hit; the step keys show the step entry bar, or the patterns / scenes / length of
-// a SCENE / PATTERN mode; the mode keys, PLAY, REC, SCENE and PATTERN show their state.
+// The lamp model (plan §12.3 LampModel + LampRules; v1 PadController::paintLamps and the transport lamps): one lamp
+// frame from the surface's state, the transport and the model, once per UI frame. The pads follow the ladder of
+// LampRules in the track's LED colour (a muted pad at MUTE LED BRIGHTNESS, SurfaceOptions) and flash for a hit; the
+// STEP / BAR keys show the screen's pool slots (TRACKER, LIVE, every other screen but PHRASE: off there); the mode
+// keys, PLAY, REC and SCENE (POOL) show their state.
 #include "deck/boards/sp16/Controls.h"
 #include "surface/InputRouter.h"
 #include "surface/ShellPort.h"
@@ -42,9 +41,6 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     m.recWaiting = t == domain::TransportState::PreCount;
     m.playing = t == domain::TransportState::Playing;
     m.paused = t == domain::TransportState::Paused;
-    const auto km = steps_.mode();
-    m.sceneMode = km == KeyMode::Scene || km == KeyMode::ScenePatterns;
-    m.patternMode = km == KeyMode::Pattern || km == KeyMode::Length;
     m.hold = perf_.stripHold();
     m.stripMode = static_cast<StripMode>(perf_.stripMode());
     m.afsActive = feed.afsActive;
@@ -65,15 +61,6 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     const bool onSelected = pads_.padsShowSelected();
     const auto mode = pads_.latching() ? LampPadMode::Mute : lampMode(pads_.mode(), pads_.muteHeld());
     const auto armed = static_cast<std::uint16_t>(perf_.armedToMute() | perf_.armedToUnmute());
-    const auto padMode = onSelected ? pads_.mode() : domain::PadMode::Play;
-    const int pattern = perf_.currentPattern();
-    const auto stepPad = [&](int track) {
-        if (! feed.playing || feed.playStep < 0)
-            return -1;
-        const int step = feed.runStep >= 0 ? perf_.trackStepAt(scene, pattern, track, feed.runStep) : feed.playStep;
-        return perf_.stepPad(scene, pattern, track, step, padMode);
-    };
-    const int selectedStepPad = onSelected ? stepPad(selected) : -1;
     for (int pad = 0; pad < core::kPads; ++pad)
     {
         const int track = onSelected ? selected : pad;
@@ -82,8 +69,6 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
         p.hasContent = look.hasContent;
         p.rgb = ledColour(look.colour);
         p.lastHitMs = onSelected ? pads_.lastPadHitMs(pad) : pads_.lastTrackHitMs(track);
-        if ((onSelected ? selectedStepPad : stepPad(track)) == pad)
-            p.lastHitMs = std::max(p.lastHitMs, feed.stepSinceMs);
         p.selected = track == selected;
         p.muted = look.muted;
         p.mutedLevel = options_.mutedPadLevel;
@@ -98,7 +83,6 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
         else if (! pads_.latching() && ! onSelected && (armed & bit) != 0) // armed, waiting for the pass end
             f[sp16::pad(pad + 1)] = {LampMode::BlinkSlow, p.rgb, pads_.armSinceMs()};
     }
-    steps_.lamps(f, feed.playStep, feed.beatPhase, feed.playing, feed.runStep);
     if (const auto slots = shell_.screenSlots(); slots.page >= 0) // fork: TRACKER's sample slots
         slotLamps(slots, f);
 }

@@ -27,9 +27,6 @@ struct Shell final : ShellPort
     void forward(const hal::ControlEvent&, double) override {}
     int selectedTrack() const override { return selected; }
     void selectTrack(int t) override { selected = t; }
-    int bar = 0;
-    int shownBar() const override { return bar; }
-    void showBar(int b) override { bar = b; }
     bool showing(Destination) const override { return false; }
     void open(Destination) override {}
     void back() override {}
@@ -218,7 +215,7 @@ TEST_CASE("the pad ladder: MUTE LED BRIGHTNESS lights a muted pad at its own lev
     CHECK(padLamp(LampPadMode::Track, u).mode == LampMode::Faint);
 }
 
-TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step entry bar")
+TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY")
 {
     Rig r;
     // Tracks without a sample are empty: give two of them a type that needs none (THRU).
@@ -259,12 +256,6 @@ TEST_CASE("lamp frame: pads by track, mode keys one-hot, REC / PLAY, the step en
     CHECK(f[sp16::Control::Rec].mode == LampMode::On);
     CHECK(f[sp16::Control::Rec].rgb == lampcolour::red);
     CHECK(f[sp16::Control::Play].mode == LampMode::On);
-    r.perf.setStepTrigger(0, 0, 0, 2, true);
-    f = r.frame();
-    CHECK(f[sp16::Control::Step3].mode == LampMode::On);
-    CHECK(f[sp16::Control::Step4].mode == LampMode::Off);
-    CHECK(f[sp16::Control::Bar1].mode == LampMode::On); // the shown bar, inside the length
-    CHECK(f[sp16::Control::Bar2].mode == LampMode::Off);
 }
 
 TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork)")
@@ -284,9 +275,11 @@ TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork
     CHECK(f[sp16::Control::Bar2].mode == LampMode::On);   // the page
     CHECK(f[sp16::Control::Bar1].mode == LampMode::Dim);  // a page holding instruments
     CHECK(f[sp16::Control::Bar3].mode == LampMode::Off);
-    r.shell.slots = {}; // another screen: the sequencer's lamps
+    r.shell.slots = {}; // PHRASE: the STEP / BAR keys stay off
     f = r.frame();
-    CHECK(f[sp16::Control::Step3].mode != LampMode::On);
+    for (int k = 1; k <= 16; ++k)
+        CHECK(f[sp16::step(k)].mode == LampMode::Off);
+    CHECK(f[sp16::Control::Bar2].mode == LampMode::Off);
 }
 
 TEST_CASE("lamp frame: LIVE's patterns light dim in their COLOUR; playing / queued stay white (Developer 2026-12-12)")
@@ -313,59 +306,6 @@ TEST_CASE("lamp frame: LIVE's patterns light dim in their COLOUR; playing / queu
     CHECK(f[sp16::Control::Step4].rgb == lampcolour::white);
     CHECK(f[sp16::Control::Step5].rgb == lampcolour::amber);
     CHECK(f[sp16::Control::Step6].mode == LampMode::Off); // no notes: off even with a colour
-}
-
-TEST_CASE("lamp frame: locked steps show; the BAR keys keep the length in PATTERN mode")
-{
-    Rig r;
-    r.perf.setPatternLength(0, 0, 32);
-    r.perf.setStepTrigger(0, 0, 0, 0, true); // a trigger
-    r.perf.setStepTrigger(0, 0, 0, 1, true); // a trigger with a lock
-    const auto lock = [&](int step) {
-        r.bus.execute(std::make_unique<edit::SetStepLock>(
-            edit::StepAt {core::SceneIndex {0}, core::PatternIndex {0}, core::TrackIndex {0}, step}, model::LockSlot::Pitch,
-            edit::SetStepLock::Lock {100.0}));
-    };
-    lock(1);
-    lock(2); // a lock without a trigger
-    auto f = r.frame();
-    CHECK(f[sp16::Control::Step1].mode == LampMode::On);
-    CHECK(f[sp16::Control::Step2].mode == LampMode::Pulse);
-    CHECK(f[sp16::Control::Step3].mode == LampMode::Dim);
-    CHECK(f[sp16::Control::Step3].rgb == lampcolour::white);
-    CHECK(f[sp16::Control::Step4].mode == LampMode::Off);
-    r.tap(sp16::Control::Pattern);
-    f = r.frame();
-    CHECK(f[sp16::Control::Bar1].mode == LampMode::On); // two bars, the first shown
-    CHECK(f[sp16::Control::Bar2].mode == LampMode::Dim);
-    CHECK(f[sp16::Control::Bar3].mode == LampMode::Off);
-}
-
-TEST_CASE("lamp frame: the sequencer flashes the pad each step sounds on (its track, its SCALE note)")
-{
-    Rig r;
-    r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {3}), 1.0));
-    r.perf.setStepTrigger(0, 0, 3, 2, true);
-    LampFeed feed;
-    feed.playing = true;
-    feed.playStep = 2;
-    feed.stepSinceMs = 1000.0;
-    LampFrame f;
-    r.router.lamps(f, feed, 1000.0);
-    CHECK(f[sp16::Control::Pad4].mode == LampMode::Flash); // track 4 triggers on step 3
-    CHECK(f[sp16::Control::Pad4].sinceMs == 1000.0);
-    CHECK(f[sp16::Control::Pad5].mode != LampMode::Flash);
-    // SCALE on the selected track: a step locked 4 semitones up flashes pad 5 (chromatic, AREA 0).
-    r.shell.selected = 3;
-    r.bus.execute(std::make_unique<edit::SetStepLock>(
-        edit::StepAt {core::SceneIndex {0}, core::PatternIndex {0}, core::TrackIndex {3}, 2}, model::LockSlot::Pitch,
-        edit::SetStepLock::Lock {4.0}));
-    r.tap(sp16::Control::PadModeScale);
-    f = {};
-    r.router.lamps(f, feed, 1000.0);
-    CHECK(f[sp16::Control::Pad5].mode == LampMode::Flash);
-    CHECK(f[sp16::Control::Pad1].mode != LampMode::Flash);
 }
 
 TEST_CASE("apply stages every lamp control on the panel and commits once")

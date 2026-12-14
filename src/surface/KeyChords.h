@@ -1,6 +1,6 @@
 // The key chords of the panel (plan §12.3): the single place for the manual's Appendix 2 combinations (A p.89) and the
-// freesp16 extras. A chord is a held modifier (SHIFT, PATTERN, the MUTE mode key) plus a pressed control, valid in a
-// context (a lit mode key, the pad mode, what the screen captures). surface::InputRouter looks every press up here
+// freesp16 extras. A chord is a held modifier (SHIFT, the MUTE mode key) plus a pressed control, valid in a
+// context (a lit mode key, the pad mode). surface::InputRouter looks every press up here
 // first; the first matching row wins, so the more specific rows come first. Rows whose action is Shell are the shell's
 // own chords (fine adjust, folder jump, zoom, SHIFT + HOME …): the router passes the event on and does nothing else.
 #pragma once
@@ -18,7 +18,6 @@ enum Held : std::uint8_t
 {
     kHeldNone = 0,
     kHeldShift = 1u << 0,
-    kHeldPattern = 1u << 1, // the PATTERN key
     kHeldMute = 1u << 2,    // the MUTE pad-mode key (SOLO while held)
 };
 
@@ -29,7 +28,6 @@ enum class When : std::uint8_t
     SliceLit,    // the SLICE pad mode is on
     MuteMode,    // the pads are in MUTE mode (the key lit)
     NotMuteMode, // any other pad mode
-    RecFree,     // the screen does not take REC (the samplers do)
 };
 
 enum class ChordAction : std::uint8_t
@@ -37,7 +35,6 @@ enum class ChordAction : std::uint8_t
     SetScale,          // open SET SCALE of the selected track
     SetSlice,          // open SET SLICE of the selected track
     LiveSampling,      // open LIVE SAMPLING
-    UndoRecordingPass, // undo the last dynamic-recording pass
     Solo,              // toggle that pad's track's solo
     MuteOthers,        // mute every other track; the same again unmutes all
     PauseTrack,        // that pad's track pauses (the engine: SHIFT + pad)
@@ -72,7 +69,6 @@ inline constexpr Chord kChords[] = {
     {kHeldShift,             Target::AnyKnob, hal::kNoControl,     When::Always,      ChordAction::Shell,             "A p.89"}, // fine adjust
     {kHeldShift,             Target::Control, ctl::Selector,       When::Always,      ChordAction::Shell,             "A p.89"}, // folder jump, zoom, 0.1 BPM
     {kHeldShift,             Target::Control, ctl::SelectorPush,   When::Always,      ChordAction::Shell,             "A p.89"}, // ARRANGER start from
-    {kHeldShift,             Target::Control, ctl::Rec,            When::RecFree,     ChordAction::UndoRecordingPass, "A p.23, p.89"},
     {kHeldShift,             Target::Control, ctl::Home,           When::Always,      ChordAction::Shell,             "A p.89"}, // UTILITY
     {kHeldShift,             Target::Control, ctl::PadModeTrack,   When::Always,      ChordAction::LiveSampling,      "A p.89"},
     {kHeldShift,             Target::Control, ctl::PadModeScale,   When::ScaleLit,    ChordAction::SetScale,          "freesp16"},
@@ -90,7 +86,6 @@ struct ChordContext
 {
     std::uint8_t held = kHeldNone;
     domain::PadMode mode = domain::PadMode::Play;
-    std::uint32_t captures = 0; // surface::Capture bits of the current screen
 };
 
 // The first row that matches a press of `c` in `ctx`, null = none.

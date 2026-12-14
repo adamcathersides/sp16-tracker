@@ -6,8 +6,8 @@
 //   2. key chords   a press is looked up in KeyChords (the manual's Appendix 2 and the freesp16 combinations)
 //   3. capture      what the current screen takes for itself (ShellPort::captures: pads, step keys, BAR keys, REC)
 //                   goes to the shell only
-//   4. surface      pads and pad-mode keys → PadModes; SCENE / PATTERN / step / BAR keys → StepKeys; PLAY / STOP /
-//                   REC, TAP, NUDGE, ERASE, UNDO / REDO, the touch strip (MODE, HOLD, the strip), MAIN VOLUME →
+//   4. surface      pads and pad-mode keys → PadModes; SCENE → POOL; the STEP / BAR keys → the shell; PLAY / STOP,
+//                   TAP, NUDGE, UNDO / REDO, the touch strip (MODE, HOLD, the strip), MAIN VOLUME →
 //                   domain::Performer; the ANALOG FILTER section (ACTIVE and its pots) → analogFilter;
 //                   the knob encoders are accelerated
 //                   (Encoders, the hardware panel's only) and passed on with the scaled detents
@@ -15,7 +15,7 @@
 //
 // Direct pads (setDirectPads; the app's when the panel runs the pads' fast path, domain/PadTriggers): the reader thread
 // played a pad already, so the surface posts no note for it (it still selects, flashes, solos, …), and keeps the
-// engine's pads silent while a pad means something else (PATTERN held, a screen that takes the pads). MIDI sources
+// engine's pads silent while a pad means something else (a screen that takes the pads). MIDI sources
 // (hal::kSourceMidi and up) never take the fast path.
 //
 // frame() runs the timed parts once per UI frame (PAD MODE SELECT RESPONSE, USB STOP's 2 s hold, the selection made
@@ -29,7 +29,6 @@
 #include "surface/KeyChords.h"
 #include "surface/LampRules.h"
 #include "surface/PadModes.h"
-#include "surface/StepKeys.h"
 
 #include <cstdint>
 #include <functional>
@@ -55,11 +54,6 @@ struct SurfaceOptions
 // What the lamps need of the engine beyond the model (the app fills it from the engine feed).
 struct LampFeed
 {
-    bool playing = false;
-    int playStep = -1;      // 0-based step of the current pattern, −1 = not playing
-    long long runStep = -1; // the run step (pass × length + step): TRACK LENGTH's free-running tracks
-    double stepSinceMs = 0; // when that step began to be heard (the pads' sequencer flash)
-    double beatPhase = 0.0; // 0…1 within the beat
     bool afsActive = false; // the analog filter's ACTIVE (red)
     bool afsOver = false;   // its OVER (amber): the drive output above +5.1 dBFS
 };
@@ -86,7 +80,6 @@ public:
 
     bool shift() const noexcept { return shift_; }
     const PadModes& pads() const noexcept { return pads_; }
-    const StepKeys& steps() const noexcept { return steps_; }
     domain::Performer& performer() noexcept { return perf_; }
 
 private:
@@ -99,7 +92,6 @@ private:
     domain::Performer& perf_;
     ShellPort& shell_;
     PadModes pads_;
-    StepKeys steps_;
     EncoderAccel accel_;
     SurfaceOptions options_ {};
     bool shift_ = false;
