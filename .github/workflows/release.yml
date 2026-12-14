@@ -131,6 +131,7 @@ jobs:
           grep -q "^set(SP16_TRACKER_VERSION $VERSION)" CMakeLists.txt
       - name: Dependencies
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* # its repo answered 403 (2026-12-14); not needed
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev
       - name: Build (linux-release, no tests)

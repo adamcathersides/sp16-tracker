@@ -45,6 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Dependencies
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* # its repo answered 403 (2026-12-14); not needed
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxext-dev libxi-dev libegl-dev libgles-dev clang
       - name: Configure
@@ -86,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft* && sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Build the example synth on its own (sdk/sp16-clap)
         run: |
           cmake -S sdk/sp16-clap -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Werror

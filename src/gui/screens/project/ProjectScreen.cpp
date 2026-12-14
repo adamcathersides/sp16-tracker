@@ -350,7 +350,6 @@ public:
             shell.open("project.delete");
             break;
         case 5:
-            if (! shell.open("project.renderAudio"))        case 6:
             if (! shell.open("project.renderAudio"))
                 notYet(shell, "RENDER AUDIO");
             break;
