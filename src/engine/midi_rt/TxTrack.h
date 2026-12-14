@@ -1,7 +1,6 @@
 // What a MIDI / AS-1 track transmits (plan §9.5, Appendix A.4): the MidiTrackData values of one [scene][track] as
 // the MIDI stage holds them (SceneImage → Engine::installScene, live edits → ParamApply), and the wire facts of the
-// instrument profile (the profile's names and defaults for the UI are in midi/Profiles, which checks them against
-// these).
+// instrument profile.
 #pragma once
 
 #include "core/Limits.h"

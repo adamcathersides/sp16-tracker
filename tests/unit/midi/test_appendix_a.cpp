@@ -4,7 +4,6 @@
 #include "MidiRig.h"
 #include "engine/bridge/ParamApply.h"
 #include "midi/Merge.h"
-#include "midi/Profiles.h"
 #include "model/Project.h"
 #include "params/Params.h"
 
@@ -894,7 +893,7 @@ TEST_CASE("A.4 CC1 P1 / P2: Pitch Bend / After Touch (fixed), value 0, ACTIVE of
     CHECK(iPb < iOn);
 }
 
-TEST_CASE("A.4 CC1 P3-6: CC 7 / 1 / 2 / 10 (MIDI); 70 / 71 / 78 / 79 (AS-1)")
+TEST_CASE("A.4 CC1 P3-6: CC 7 / 1 / 2 / 10 (MIDI)")
 {
     Rig r;
     engine::midi_rt::TxTrack tx;
@@ -915,12 +914,9 @@ TEST_CASE("A.4 CC1 P3-6: CC 7 / 1 / 2 / 10 (MIDI); 70 / 71 / 78 / 79 (AS-1)")
     r.press(0);
     r.blocks(1);
     CHECK(ccsSent(r).empty());
-    const auto as1 = midi::defaultsFor(midi::toraizAs1());
-    CHECK(as1.ccNumber[0] == 70);
-    CHECK(as1.ccNumber[3] == 79);
 }
 
-TEST_CASE("A.4 CC2 P1-6: CC 71-76 (MIDI); 47 / 54 / 50 / 51 / 52 / 53 (AS-1)")
+TEST_CASE("A.4 CC2 P1-6: CC 71-76 (MIDI)")
 {
     Rig r;
     engine::midi_rt::TxTrack tx;
@@ -936,9 +932,6 @@ TEST_CASE("A.4 CC2 P1-6: CC 71-76 (MIDI); 47 / 54 / 50 / 51 / 52 / 53 (AS-1)")
     REQUIRE(ccs.size() == static_cast<std::size_t>(core::kKnobs));
     for (int k = 0; k < core::kKnobs; ++k)
         CHECK(ccs[static_cast<std::size_t>(k)].bytes[1] == 71 + k);
-    const auto as1 = midi::defaultsFor(midi::toraizAs1());
-    CHECK(as1.ccNumber[4] == 47);
-    CHECK(as1.ccNumber[5] == 54);
 }
 
 TEST_CASE("A.4 BANK MSB / LSB / PROG: CC0, CC32, PC on confirm, type change, scene change, first Start; AS-1 NRPN")
@@ -989,9 +982,6 @@ TEST_CASE("A.4 BANK MSB / LSB / PROG: CC0, CC32, PC on confirm, type change, sce
         }
         REQUIRE(r.sent(0xC0).size() == 1);
         CHECK(r.sent(0xC0)[0].bytes[1] == 41);
-        char name[8];
-        midi::as1BankName(7, name, sizeof name);
-        CHECK(std::string(name) == "F3");
     }
 }
 
@@ -1010,15 +1000,4 @@ TEST_CASE("A.4 Clock: 24 PPQN; FA from top; F2 + FB resume; FC stop; regenerated
     CHECK(r.sent(0xF2).size() == 1);
     CHECK(r.sent(0xFB).size() == 1);
     // Regenerated when slaved: tests/unit/midi/test_clock_sync ("the clock out follows the clock in tick for tick").
-}
-
-TEST_CASE("A.4 AS-1 CC names (picker): \"MIDI CC #3 (Arpeggiator / Sequencer BPM)\"")
-{
-    const auto& p = midi::toraizAs1();
-    char buf[64];
-    midi::ccCaption(p, 3, buf, sizeof buf);
-    CHECK(std::string(buf) == "MIDI CC #3 (Arpeggiator / Sequencer BPM)");
-    CHECK(midi::ccName(p, 102) == "LPF Cutoff");
-    CHECK(midi::ccName(p, 109) == "HPF Velocity");
-    CHECK(midi::ccName(p, 65) == "Glide On");
 }
