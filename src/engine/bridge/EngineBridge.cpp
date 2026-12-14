@@ -82,6 +82,9 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     {
         engine_.setPoolPlugin(i, nullptr);
         drop(poolPlugins_[static_cast<std::size_t>(i)]);
+        // The pool's sample references the engine adopted (installPoolSample): released, so the owner (SamplePool,
+        // which outlives the engine) frees them — an offline RENDER engine leaked every pool sample it played.
+        engine_.setPoolSample(i, nullptr);
     }
     engine_.clearFxPlugins();
     for (auto& scene : fxPlugins_)
@@ -238,7 +241,7 @@ void EngineBridge::freeMsg(const EngineMsg& m) noexcept
 {
     if (const auto* i = std::get_if<InstallMsg>(&m))
     {
-        if (i->kind == InstallKind::Sample || i->kind == InstallKind::Preview)
+        if (i->kind == InstallKind::Sample || i->kind == InstallKind::Preview || i->kind == InstallKind::PoolSample)
         {
             if (i->object != nullptr)
                 dsp::release(static_cast<const dsp::SampleBuffer*>(i->object));

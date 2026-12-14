@@ -10,7 +10,13 @@ Changes of freesp16 itself, up to the version this fork is based on, are in [CHA
 A big tidy-up: code left over from freesp16's step sequencer and from features the tracker does not use is gone,
 and a few bugs it hid are fixed.
 
+### Changed
+- **RENDER AUDIO** renders the tracker song: SONG (the order list once) or PATTERN (TRACKER's pattern × REPEATS),
+  with the instrument pool and pool plug-ins; TO TRACK is now **TO POOL** (the files go into the first empty slots).
+  The old ARRANGEMENT mode (the step sequencer's) is gone.
+
 ### Fixed
+- Instrument samples were never freed when an engine stopped: every RENDER AUDIO leaked the samples it played.
 - **TOUCH PANEL CALIBRATION** works: its touches were refused (a bug inherited from freesp16).
 - A project last saved on another scene by an old version no longer moves the mixer and FX to that scene when it
   opens: the tracker always uses the first scene's tracks.
@@ -24,6 +30,11 @@ and a few bugs it hid are fixed.
 - **RETRIGGER** (the step sequencer's ratchets) is off, and MIDI CC 55 / 56 no longer change it: a track whose old
   RETRIGGER CNT was above 1 ratcheted every song note.
 - The AppImage packaging (it was never built; the desktop release is the tarball).
+- Stock SP-16 project support: opening stock .prj projects, SAVE AS PACKAGE, EXPORT SCENE and IMPORT SCENE
+  (they moved only step-sequencer data, never the tracker song or the pool). Stock samples' .wav.dat BPM / bars
+  are still read.
+- The step sequencer's keys and lamps (step entry, SCENE / PATTERN / LENGTH key modes, SHIFT + REC, ERASE) and its
+  GUI leftovers (parameter-lock UI, track types).
 
 ## [0.7.1]
 

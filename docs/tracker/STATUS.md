@@ -896,3 +896,18 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   md5 of the stick file = the running copy, restarted with ctl.sh (no power cycle); the unit's web page has the MANUAL
   link. Branches docs/manual-v2 and docs/handoff-0.7.0 deleted. Handoff branch docs/handoff-0.7.1 (unmerged) also
   fixes the home page's tab title ("Home | SP-16 Tracker"; site build checked).
+- 0.8.0 CLEAN-UP, PART 1 (branch chore/cleanup = main's local merges, 2026-12-14; Developer: "commit and push/release
+  what we have"): f4dc5ff7 fixes (REC off the non-recording pages, touch calibration, scene 0 on open; RETRIGGER and
+  the SEQUENCE rows off), 83bc494a unused repo files, e5293c8c stock SP-16 project support removed (interop, packages,
+  zlib; tags retired), 80a2701d RENDER renders the tracker song (SONG / PATTERN, TO POOL; domain/TrackerEngine shared
+  with SampleHost), 10780b91 midi/Profiles, 3325598a surface (StepKeys, step lamps, SHIFT + REC, ERASE), fdbcee57 GUI
+  (lock UI, track types, SCENE | PATTERN chip). CLEANUP.md blocks 1 + 2 done; SP16_TRACKER_VERSION 0.8.0; CHANGELOG
+  [0.8.0]. Found by the pre-push full ctest (LeakSanitizer, the two RENDER tests): pool sample references were
+  never released — EngineBridge's destructor now clears the engine's pool samples, and freeMsg releases a dropped /
+  refused PoolSample message (it handled Sample / Preview only). Full ctest + linux-release before the push to main.
+  LEFT (CLEANUP.md): stragglers (PadModes.cpp noteTrack, catalogue.def track type, a ProjectScreen comment); block 3
+  engine (ScenePatternSwitcher, Arranger / ArrangementPlan, ChainPlayer / ChainPlan, PatternBuilder / PatternData,
+  FxLocks, MotionPlayer, Sequencer's step path, bridge switch msgs; decide Retrigger / PerfStage / SceneImage);
+  block 4 domain / model (StepEdits, SceneOps, Arrangement, Performer step calls, Pattern.h, scene patterns,
+  per-track sound fields, Track.trackerInstrument); block 5 docs.
+
