@@ -444,7 +444,7 @@ bool trackerSetPhraseColumns(edit::CommandBus& bus, int instrument, int phrase, 
     if (p == nullptr)
         return false;
     p->columns = std::clamp(columns, 1, model::kPhraseMaxColumns);
-    return commitInstruments(bus, std::move(next), "COLUMNS");
+    return commitInstruments(bus, std::move(next), "COLUMNS", edit::Coalesce::Yes); // a knob's turns: one undo step
 }
 
 bool trackerSetPhraseProps(edit::CommandBus& bus, int instrument, int phrase, int lines, int lpb, int loop, int baseNote)

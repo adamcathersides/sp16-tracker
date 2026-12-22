@@ -220,3 +220,93 @@ TEST_CASE("phrase: transpose applies to every column", "[engine][phrase][chord]"
     CHECK(s.events[2].semitones == 9);
     CHECK(s.events[2].key == 69);
 }
+
+TEST_CASE("phrase: one column adds no events when replaced, stopped, retargeted or ended (final review B)",
+          "[engine][phrase][chord]")
+{
+    auto a = arp();
+    auto once = arp();
+    once.loop = false;
+    PhrasePlayer pp;
+    Sink s;
+    const double q = 0.25, f = q / 64.0;
+    pp.start(0, &a, 0, 60, 127, 0.0);
+    pp.process(0.0, q, f, s);           // line 0
+    pp.start(0, &once, 0, 60, 127, q);  // replaced
+    pp.process(q, 2 * q, f, s);         // its line 0
+    pp.retarget(&once, &a);
+    pp.process(2 * q, 3 * q, f, s);     // line 1 of a
+    pp.stop(0, 3 * q);
+    pp.process(3 * q, 4 * q, f, s);     // nothing
+    pp.start(0, &once, 0, 60, 127, 4 * q);
+    for (int k = 4; k < 12; ++k)       // plays its 4 lines once, then ends
+        pp.process(k * q, (k + 1) * q, f, s);
+    pp.retarget(&once, nullptr);
+    pp.stopAll();
+    pp.process(12 * q, 13 * q, f, s);
+    REQUIRE(s.events.size() == 7);
+    for (const auto& e : s.events)
+    {
+        CHECK(e.kind == engine::notes::NoteKind::On);
+        CHECK(e.voice == 0);
+    }
+    CHECK_FALSE(pp.holding(0));
+}
+
+TEST_CASE("phrase: a chord replaced, stopped or reduced ends its columns 2-4 (Off per voice, at that time)",
+          "[engine][phrase][chord]")
+{
+    using engine::notes::NoteKind;
+    auto three = chordImage(3);
+    three.note[1][1] = PhraseImage::kNoNote; // no column OFF: the chord holds
+    auto one = arp();
+    PhrasePlayer pp;
+    Sink s;
+    const double q = 0.25, f = q / 64.0;
+    pp.start(0, &three, 0, 60, 127, 0.0);
+    pp.process(0.0, q, f, s);
+    REQUIRE(s.events.size() == 3);
+    CHECK(pp.holding(0));
+    s.events.clear();
+    pp.start(0, &one, 0, 60, 127, q + 16 * f); // replaced 16 frames into the next block
+    pp.process(q, 2 * q, f, s);
+    REQUIRE(s.events.size() == 3);
+    CHECK(s.events[0].kind == NoteKind::Off);
+    CHECK(s.events[0].voice == 1);
+    CHECK(s.events[0].frame == 16);
+    CHECK(s.events[0].source == engine::notes::NoteSource::Sequencer);
+    CHECK(s.events[1].kind == NoteKind::Off);
+    CHECK(s.events[1].voice == 2);
+    CHECK(s.events[2].kind == NoteKind::On); // then the new phrase's first line
+    CHECK(s.events[2].voice == 0);
+    CHECK_FALSE(pp.holding(0));
+
+    s.events.clear();
+    pp.start(0, &three, 0, 60, 127, 2 * q);
+    pp.process(2 * q, 3 * q, f, s);
+    pp.stop(0);
+    pp.process(3 * q, 4 * q, f, s);
+    REQUIRE(s.events.size() == 5);
+    CHECK(s.events[3].kind == NoteKind::Off);
+    CHECK(s.events[3].voice == 1);
+    CHECK(s.events[4].voice == 2);
+
+    s.events.clear();
+    auto four = chordImage(3);
+    four.columns = 4;
+    four.note[3][0] = 72;
+    four.note[1][1] = PhraseImage::kNoNote;
+    auto two = four;
+    two.columns = 2;
+    pp.start(0, &four, 0, 60, 127, 4 * q);
+    pp.process(4 * q, 5 * q, f, s);
+    REQUIRE(s.events.size() == 4);
+    s.events.clear();
+    pp.retarget(&four, &two); // COLS 4 → 2 while it plays
+    pp.process(5 * q, 6 * q, f, s);
+    REQUIRE(s.events.size() >= 2);
+    CHECK(s.events[0].kind == NoteKind::Off);
+    CHECK(s.events[0].voice == 2);
+    CHECK(s.events[1].kind == NoteKind::Off);
+    CHECK(s.events[1].voice == 3);
+}

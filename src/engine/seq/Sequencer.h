@@ -68,16 +68,20 @@ public:
         auditionPlayer_.start(n.track & (kTracks - 1), img, n.instrument, n.key, n.velocity, auditionPpq_);
         return true;
     }
-    // Ends the audition phrase on track t (its last note released at the next block).
+    // Ends the audition phrase on track t (its last note released at the next block). A one-shot phrase that already
+    // ended still holds its last chord (final review B): the release ends that too.
     void auditionStop(int t) noexcept
     {
         t &= kTracks - 1;
-        if (! auditionPlayer_.running(t))
+        if (! auditionPlayer_.running(t) && ! auditionPlayer_.holding(t))
             return;
         auditionPlayer_.stop(t);
         auditionOff_ |= 1u << t;
     }
-    bool auditioning(int t) const noexcept { return auditionPlayer_.running(t & (kTracks - 1)); }
+    bool auditioning(int t) const noexcept
+    {
+        return auditionPlayer_.running(t & (kTracks - 1)) || auditionPlayer_.holding(t & (kTracks - 1));
+    }
     const PhraseImage* phrase(int instrument) const noexcept
     {
         return instrument >= 0 && instrument < kPhraseInstruments ? phrases_[static_cast<std::size_t>(instrument)] : nullptr;

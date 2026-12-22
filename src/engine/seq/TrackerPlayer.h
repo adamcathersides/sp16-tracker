@@ -355,7 +355,7 @@ private:
         if (e.note < 0)
         {
             n.kind = e.note == -3 ? notes::NoteKind::Choke : notes::NoteKind::AllOff;
-            phrases_.stop(e.track);
+            phrases_.stop(e.track, at);
             sink.push(n);
             return;
         }
@@ -369,7 +369,7 @@ private:
             phrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, at);
             return;
         }
-        phrases_.stop(e.track);
+        phrases_.stop(e.track, at); // a phrase's chord columns end with it (PhrasePlayer: the next process)
         n.kind = notes::NoteKind::On;
         n.semitones = static_cast<std::int8_t>(e.note - 60);
         n.key = static_cast<std::uint8_t>(e.note);

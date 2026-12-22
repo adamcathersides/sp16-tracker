@@ -170,7 +170,14 @@ template <int N> void AmpEnvelopeLanes<N>::trigger(const notes::NoteEvent& t, bo
         case notes::NoteKind::Off:
             e.type = EvRelease;
             e.noteId = t.noteId;
-            e.source = t.source; // fork (0.10.0): a chord phrase's column OFF (no id, from the sequencer) releases too
+            // Fork (0.10.0): ANY Off from the sequencer without a note id now releases the lane — gated or one shot,
+            // whatever note plays (applyEvent treats it like the song's AllOff). Today the only such Offs reaching a lane
+            // are a chord phrase's column-1 OFF (voice 0, PhrasePlayer with COLS > 1): voice > 0 Offs (a column's OFF,
+            // the chord columns PhrasePlayer ends when a run is replaced / stopped / narrowed) stop at
+            // SampleInstrument::push and SourceBank::routePool and never get here. The router's own Offs carry ids;
+            // LiveSampler sends Ons only. A new sequencer Off without an id (e.g. early MIDI Offs fed back) WILL release
+            // the track's sample too: give it an id, a voice > 0, or another source.
+            e.source = t.source;
             break;
         case notes::NoteKind::AllOff:
             e.type = EvRelease;

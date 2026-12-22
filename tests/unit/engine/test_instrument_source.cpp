@@ -657,3 +657,231 @@ TEST_CASE("instrument: a full live-note table ends the evicted note instead of d
     CHECK(synth->ons == 9);
     CHECK(synth->n == 8); // the evicted one got its Off
 }
+
+// Final review B, item 1: chord columns 2–4 must not hang on a pool plug-in when the phrase ends any other way than
+// through its own OFF / a song OFF / STOP. The player keeps the voices > 0 it holds and ends them (Off per voice) when
+// its run is replaced, stopped or reduced; a phrase that ends by itself keeps its last chord, like its last single
+// note, until the next note / release ends it.
+namespace
+{
+std::unique_ptr<engine::seq::PhraseImage> chordPhrase(int columns, bool loop)
+{
+    auto ph = std::make_unique<engine::seq::PhraseImage>();
+    ph->lines = 1;
+    ph->lpb = 4;
+    ph->loop = loop;
+    ph->columns = columns;
+    for (int c = 0; c < columns; ++c)
+        ph->note[static_cast<std::size_t>(c)][0] = static_cast<std::int8_t>(60 + 4 * c);
+    return ph;
+}
+
+model::TrkCell songCell(int row, int note, int instrument, char fx = 0, int param = 0)
+{
+    model::TrkCell c;
+    c.track = 3;
+    c.row = static_cast<decltype(c.row)>(row);
+    c.note = static_cast<decltype(c.note)>(note);
+    c.instrument = static_cast<decltype(c.instrument)>(instrument);
+    if (fx != 0)
+    {
+        c.fx1.command = static_cast<decltype(c.fx1.command)>(fx);
+        c.fx1.param = static_cast<decltype(c.fx1.param)>(param);
+    }
+    return c;
+}
+
+// A pool plug-in on slot 6 (index 5) counting its held notes, the song (16 rows, track 3) installed and playing.
+struct ChordSong
+{
+    Rig rig;
+    HeldSynth* synth = new HeldSynth;
+    ChordSong()
+    {
+        REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, synth,
+                                       [](const void* p) noexcept { delete static_cast<const HeldSynth*>(p); }));
+        rig.block();
+    }
+    void phrase(std::unique_ptr<engine::seq::PhraseImage> ph, int scene = 0)
+    {
+        REQUIRE(rig.bridge->install(InstallKind::Phrase, scene, 5, std::move(ph)));
+        rig.block();
+    }
+    void play(std::vector<model::TrkCell> cells)
+    {
+        model::TrackerSong song;
+        song.patterns.resize(1);
+        song.patterns[0].rows = 16;
+        song.patterns[0].cells = std::move(cells);
+        song.order = {0};
+        REQUIRE(rig.bridge->install(InstallKind::Song, 0, 0, engine::seq::buildSong(song)));
+        for (int k = 0; k < 16; ++k)
+            rig.block();
+        REQUIRE(rig.bridge->transport(engine::TransportCmd::Play));
+    }
+    void blocks(int n)
+    {
+        for (int k = 0; k < n; ++k)
+            rig.block();
+    }
+    // A row is ≈ 86 blocks (LPB 4, 120 BPM, 64 frames): past row r, before row r + 1.
+    void toRow(int r) { blocks(86 * r + 43 - played_), played_ = 86 * r + 43; }
+    // The column-1 note's own end (what the next note on voice 0 would do): a sequenced Off of voice 0.
+    void endVoice0()
+    {
+        engine::notes::NoteEvent off;
+        off.track = 3;
+        off.kind = engine::notes::NoteKind::Off;
+        off.source = engine::notes::NoteSource::Sequencer;
+        REQUIRE(rig.e->router().push(off));
+        rig.block();
+    }
+    int played_ = 0;
+};
+} // namespace
+
+TEST_CASE("chord hang: the next song note on another slot ends a plug-in chord's columns 2-4", "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(3, true));
+    s.play({songCell(0, 60, 5), songCell(4, 60, 6)}); // slot 7: empty, a plain hit
+    s.toRow(2);
+    CHECK(s.synth->n == 3);
+    s.toRow(5);
+    CHECK(s.synth->n == 0);
+}
+
+TEST_CASE("chord hang: a Z00 hit after a chord phrase leaves only its own note", "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(3, true));
+    s.play({songCell(0, 60, 5), songCell(4, 62, 5, 'Z', 0)});
+    s.toRow(2);
+    CHECK(s.synth->n == 3);
+    s.toRow(5);
+    CHECK(s.synth->n == 1);
+    s.endVoice0();
+    CHECK(s.synth->n == 0);
+}
+
+TEST_CASE("chord hang: another phrase with fewer columns ends the old phrase's extra columns",
+          "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(3, true));
+    s.phrase(chordPhrase(1, true), 2); // Z02 = phrase 2 of the slot: one column
+    s.play({songCell(0, 60, 5), songCell(4, 62, 5, 'Z', 2)});
+    s.toRow(2);
+    CHECK(s.synth->n == 3);
+    s.toRow(5);
+    CHECK(s.synth->n == 1);
+    s.endVoice0();
+    CHECK(s.synth->n == 0);
+}
+
+TEST_CASE("chord hang: a one-shot chord phrase keeps its last chord until the next song note ends it",
+          "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(3, false));
+    s.play({songCell(0, 60, 5), songCell(4, 62, 5, 'Z', 0)});
+    s.toRow(2); // the phrase ended after its one line: the chord rings, as a single last note does
+    CHECK(s.synth->n == 3);
+    s.toRow(5);
+    CHECK(s.synth->n == 1);
+    s.endVoice0();
+    CHECK(s.synth->n == 0);
+}
+
+TEST_CASE("chord hang: COLS reduced while the phrase plays ends the columns that went", "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(4, true));
+    s.play({songCell(0, 60, 5)});
+    s.toRow(2);
+    CHECK(s.synth->n == 4);
+    s.phrase(chordPhrase(2, true)); // the edit: a new image of the same phrase, 2 columns
+    s.toRow(4);
+    CHECK(s.synth->n == 2);
+    s.endVoice0();
+    CHECK(s.synth->n == 1); // column 2 is still a sounding column of the phrase
+}
+
+TEST_CASE("chord hang: PhrasePlayer replaced, stopped or retargeted to nothing ends columns 2-4",
+          "[engine][plugin][trk][chord][hang]")
+{
+    Rig rig;
+    auto* synth = new HeldSynth;
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, synth,
+                                   [](const void* p) noexcept { delete static_cast<const HeldSynth*>(p); }));
+    rig.block();
+    const auto three = chordPhrase(3, true);
+    const auto one = chordPhrase(1, true);
+    RouterSink sink {rig.e->router()};
+    const double perBlock = 0.125;
+    double p = 0.0;
+    engine::seq::PhrasePlayer pp;
+    auto step = [&] {
+        pp.process(p, p + perBlock, perBlock / engine::kBlockFrames, sink);
+        p += perBlock;
+        rig.block();
+    };
+    auto endVoice0 = [&] {
+        engine::notes::NoteEvent off;
+        off.track = 3;
+        off.kind = engine::notes::NoteKind::Off;
+        off.source = engine::notes::NoteSource::Sequencer;
+        REQUIRE(rig.e->router().push(off));
+        rig.block();
+    };
+
+    SECTION("replaced by a one-column phrase")
+    {
+        pp.start(3, three.get(), 5, 60, 127, p);
+        step();
+        CHECK(synth->n == 3);
+        pp.start(3, one.get(), 5, 60, 127, p);
+        step();
+        CHECK(synth->n == 1);
+    }
+    SECTION("stopped")
+    {
+        pp.start(3, three.get(), 5, 60, 127, p);
+        step();
+        CHECK(synth->n == 3);
+        pp.stop(3);
+        step();
+        CHECK(synth->n == 1); // column 1 is the caller's to end (its next note), as with one column
+    }
+    SECTION("retargeted to no image (the phrase went)")
+    {
+        pp.start(3, three.get(), 5, 60, 127, p);
+        step();
+        CHECK(synth->n == 3);
+        pp.retarget(three.get(), nullptr);
+        step();
+        CHECK(synth->n == 1);
+    }
+    endVoice0();
+    CHECK(synth->n == 0);
+}
+
+TEST_CASE("chord hang: a one-shot chord audition that ended by itself is ended by its release",
+          "[engine][plugin][trk][chord][hang]")
+{
+    ChordSong s;
+    s.phrase(chordPhrase(3, false));
+    engine::notes::LiveNote n;
+    n.track = 3;
+    n.key = 60;
+    n.velocity = 100;
+    n.instrument = 5;
+    n.phrase = engine::notes::LiveNote::kInstrumentPhrase;
+    REQUIRE(s.rig.bridge->postNote(n));
+    s.blocks(200); // the one line played, then the phrase ended (no loop)
+    CHECK(s.synth->n == 3);
+    n.velocity = 0; // the release
+    REQUIRE(s.rig.bridge->postNote(n));
+    s.blocks(4);
+    CHECK(s.synth->n == 0);
+}

@@ -292,3 +292,18 @@ TEST_CASE("tracker: JAM KIT — a pad's instrument (default slot n), one undo st
     REQUIRE(bus.undo());
     CHECK(domain::trackerKitInstrument(bus.project(), 4) == 20);
 }
+
+TEST_CASE("tracker: COLUMNS knob turns coalesce into one undo step (final review B, minor 7)", "[domain][tracker][phrase][chord]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Pad"));
+    REQUIRE(domain::trackerAddPhrase(bus, 0) == 0);
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 0, 60, 0, 0)); // an edit of its own before the turns
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 2));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 3));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 4));
+    CHECK(bus.project().instruments[0].phrases[0].columns == 4);
+    REQUIRE(bus.undo()); // the whole turn
+    CHECK(bus.project().instruments[0].phrases[0].columns == 1);
+    CHECK(bus.project().instruments[0].phrases[0].rows[0].note == 60); // the line edit is its own step
+}
