@@ -9,7 +9,7 @@ transposed. This page is the reference; for a guided first phrase, start with
 
 ## How phrases play
 
-- A phrase is one column of notes, up to **64 lines**. An instrument holds up to **16 phrases**.
+- A phrase is up to **64 lines** of notes, in 1–4 columns (see [Chords](#chords)). An instrument holds up to **16 phrases**.
 - When an instrument has a playing phrase, a note on it in the pattern **plays the phrase**, transposed by
   (the note − BASE).
 - Write an arpeggio once at C-4. Then trigger it with F-4, G-4 … to follow a chord progression.
@@ -47,7 +47,7 @@ For a plug-in instrument, knob 3 is **OUT TRK**: the track its audio plays throu
 
 ## The PHRASE screen
 
-![PHRASE: one column of notes with its line numbers, and the phrase knobs](~/assets/shots/phrase.png)
+![PHRASE: one column of notes with its line numbers, and the phrase knobs: LINE, PHRASE, NOTE, LINES, LPB, COLS](~/assets/shots/phrase.png)
 
 The PHRASE screen edits one phrase. Its controls are the TRACKER's.
 
@@ -59,6 +59,7 @@ The PHRASE screen edits one phrase. Its controls are the TRACKER's.
 | <kbd>SELECT</kbd> turn | Move to a line. |
 | <kbd>SELECT</kbd> push | Write OFF on an empty line, else clear it. |
 | <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push | Move the cursor between the **NOTE** and **VEL** fields. |
+| <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> turn | Move the cursor field by field across the columns. |
 | <kbd>BAR 1</kbd>–<kbd>BAR 4</kbd> | Jump to line 0 / 16 / 32 / 48. |
 
 EDIT STEP and the octave are the TRACKER's settings.
@@ -71,7 +72,40 @@ EDIT STEP and the octave are the TRACKER's settings.
 | <kbd>SHIFT</kbd> + 3 <kbd>NOTE</kbd> | Right: insert an empty line at the cursor. Left: delete the line. |
 | 4 <kbd>LINES</kbd> | The phrase length. <kbd>SHIFT</kbd>: LOOP on / off. |
 | 5 <kbd>LPB</kbd> | Lines per beat. |
-| 6 <kbd>BASE</kbd> | The note that plays the phrase untransposed. |
+| 6 <kbd>COLS</kbd> | How many note columns the phrase shows, 1–4. |
+
+Tap the strip's tab (**PHRASE 1/2** ↔ **PHRASE 2/2**) for the second page.
+
+| Knob (page 2) | What it does |
+|---|---|
+| 1 <kbd>BASE</kbd> | The note that plays the phrase untransposed. |
+
+## Chords
+
+A phrase can have up to **4 note columns**. Notes on the same line sound together, so one line can be a chord.
+
+![PHRASE with four columns: a chord on every fourth line, each column with its NOTE and VEL](~/assets/shots/phrase-chords.png)
+
+- Turn knob 6 <kbd>COLS</kbd> to set the number of columns, 1–4. Columns sit side by side, each with **NOTE** and
+  **VEL**. Lowering COLS hides a column; its notes are kept.
+- The cursor is in one column. Pads, the note keys, <kbd>SELECT</kbd> push (OFF / clear) and <kbd>Delete</kbd> act on
+  the cursor's column.
+- Move between columns with <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> turn, or <kbd>←</kbd> <kbd>→</kbd> on a keyboard. They
+  step through NOTE, VEL, then the next column.
+- **OFF** in a column ends only that column's note. The other notes of the chord keep sounding.
+- Inserting or deleting a line (<kbd>SHIFT</kbd> + 3 <kbd>NOTE</kbd>, <kbd>Insert</kbd> / <kbd>Backspace</kbd>) moves all
+  the columns together.
+- Hit a pad on **TRACKER** and you hear the whole chord.
+
+Which slots play the chord:
+
+| Slot | Columns played |
+|---|---|
+| Sample | Column 1 only. Columns 2–4 are dimmed, and the screen says `CHORDS PLAY ON MIDI / PLUGIN SLOTS`. |
+| Plug-in | Every column. |
+| MIDI | Every column. |
+
+Phrases from earlier versions have one column and play as before.
 
 ### With a computer keyboard
 
