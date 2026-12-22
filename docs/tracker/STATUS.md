@@ -958,3 +958,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   test_samples_e2e.cpp: SP16_DIAG_BUNDLE / SP16_DIAG_LIB; also through GuiHost's frame loop).
   VERIFIED on the unit (build of 0a1b8a2e, md5 aad5c5fe…): Developer: "that fixed it, sounds like 0.8.0 now". The
   stick holds it as sp16-tracker; backup/ has sp16-tracker-0.8.0 and sp16-tracker-0.9.0-pre (the broken pre-fix build).
+- 0.9.0 MERGED (2026-12-22, Developer: "merge it and release 0.9.0"): after the full ctest 1792 / 1792 (leaks on),
+  linux-release and the branch CI (run 51045703784) passed, main fast-forwarded to ed852c6a; release run 51050015479
+  started. The unit runs the local build of 0a1b8a2e (same code); the OFFICIAL release binary is not on it yet (next
+  chat: CLAUDE.md "Next step").
