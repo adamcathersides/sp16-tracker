@@ -94,6 +94,15 @@ struct Rig
         out.process(events, lookup(), muted, block, sched);
         collect();
     }
+    // One block whose scheduler is already full (1024 messages on port 1): every message the sender tries is refused.
+    void runFull()
+    {
+        sched.beginBlock(block);
+        for (int i = 0; i < OutScheduler::kMaxBlockEvents; ++i)
+            sched.cc(1, 0, 1, 0, block);
+        out.process(events, lookup(), muted, block, sched);
+        collect();
+    }
     void collect()
     {
         wire.clear();
@@ -101,6 +110,8 @@ struct Rig
         {
             const auto& e = sched.pendingBegin()[i];
             Msg m {e.port, static_cast<int>(e.frame - block), e.bytes[0], e.bytes[1], e.bytes[2]};
+            if (e.port == 1 && (m.b0 & 0xF0) == 0xB0)
+                continue; // runFull's filler
             wire.push_back(m);
             if ((m.b0 & 0xF0) == 0x90)
                 ++ons;
@@ -329,9 +340,9 @@ TEST_CASE("poolmidi: an Off refused by a full block is sent in the next one", "[
 
 TEST_CASE("poolmidi: no hanging notes", "[poolmidi]")
 {
-    enum class End { Stop, Off, Cut, NextNote, Mute, SlotChanged, ProjectLoad };
-    const auto end = GENERATE(End::Stop, End::Off, End::Cut, End::NextNote, End::Mute, End::SlotChanged,
-                              End::ProjectLoad);
+    enum class End { Stop, Off, Cut, NextNote, NextSampleNote, Mute, SlotChanged, ProjectLoad };
+    const auto end = GENERATE(End::Stop, End::Off, End::Cut, End::NextNote, End::NextSampleNote, End::Mute,
+                              End::SlotChanged, End::ProjectLoad);
     Rig r;
     r.midi(1).program = 3;
     r.midi(2, 5, true);
@@ -366,6 +377,18 @@ TEST_CASE("poolmidi: no hanging notes", "[poolmidi]")
             r.kind(3, NoteKind::AllOff);
             r.run();
             break;
+        case End::NextSampleNote: // the track's next note plays a sample slot (slot 0 is not MIDI) / no instrument
+        {
+            r.on(0, 0, 70);
+            NoteEvent plain {};
+            plain.track = 3;
+            plain.kind = NoteKind::On;
+            plain.source = NoteSource::Sequencer;
+            plain.velocity = 100;
+            r.events.push_back(plain);
+            r.run();
+            break;
+        }
         case End::Mute:
             r.muted = 0xFFFF;
             r.run();
@@ -383,4 +406,63 @@ TEST_CASE("poolmidi: no hanging notes", "[poolmidi]")
     }
     CHECK(r.out.heldCount() == 0);
     CHECK(r.offs == r.ons);
+}
+
+TEST_CASE("poolmidi: a sample note on the track ends its MIDI note, same frame", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.run();
+    r.on(0, 0, 62, 100, 7); // slot 0: a sample
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60, 7)});
+    CHECK(r.out.heldCount() == 0);
+}
+
+TEST_CASE("poolmidi: a refused same-key Off holds the new On back (Off then On, next block)", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60, 100, 0, NoteSource::Pad);
+    r.run();
+    r.on(1, 1, 60, 80, 0, NoteSource::Pad); // the same key, the block full
+    r.runFull();
+    CHECK(r.wire.empty());
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60), noteOn(0, 60, 80)});
+    r.run();
+    CHECK(r.wire.empty()); // nothing cuts the new note afterwards
+    CHECK(r.out.heldCount() == 1);
+}
+
+TEST_CASE("poolmidi: a refused PROGRAM holds its note back (program then On, next block)", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1).program = 5;
+    r.on(0, 1, 60);
+    r.runFull();
+    CHECK(r.wire.empty());
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {{0, 0, 0xC0, 5, 0}, noteOn(0, 60, 100)});
+    CHECK(r.out.heldCount() == 1);
+    r.kind(0, NoteKind::AllOff);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60)});
+    CHECK(r.ons == r.offs);
+}
+
+TEST_CASE("poolmidi: a held-back note ended before it went out sends no Off", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1).program = 5;
+    r.on(0, 1, 60);
+    r.runFull(); // held back
+    r.sched.beginBlock(r.block);
+    r.out.allOff(r.block, r.sched); // STOP before the next block's retry
+    r.collect();
+    CHECK(r.wire.empty());
+    CHECK(r.out.heldCount() == 0);
+    r.run();
+    CHECK(r.wire.empty());
 }

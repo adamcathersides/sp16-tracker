@@ -97,7 +97,7 @@ public:
     // Fork (0.10.0), the pool MIDI sender. setPoolPorts: the hub ports (masks) of "DIN" / "USB" (setSyncPorts sets
     // them to its two slots). poolSlotChanged: slot i's port / channel changed or it is no MIDI slot any more — its
     // held notes end at the next block (old address). poolProgramsChanged: a program / bank changed — each slot's
-    // next note sends its program again. requestPoolAllOff: every held pool note ends (project load, app quit).
+    // next note sends its program again. requestPoolAllOff: every held pool note ends (project load; app quit: task A4).
     void setPoolPorts(std::uint32_t din, std::uint32_t usb) noexcept { poolOut_.setPorts(din, usb); }
     void poolSlotChanged(int instrument) noexcept;
     void poolProgramsChanged() noexcept { poolOut_.forgetPrograms(); }

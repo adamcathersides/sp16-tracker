@@ -51,22 +51,32 @@ int PoolMidiOut::heldCount() const noexcept
     return n;
 }
 
-void PoolMidiOut::end(Held& h, std::int64_t at, OutScheduler& out) noexcept
+bool PoolMidiOut::end(Held& h, std::int64_t at, OutScheduler& out) noexcept
 {
     if (! h.used)
-        return;
-    if (out.message(h.port, u8(0x80 | h.channel), h.key, 0, 3, at))
-        h = Held {};
-    else
-        h.offPending = true; // the block is full: sent again at the next block's start (never lost)
+        return true;
+    if (h.onPending || out.message(h.port, u8(0x80 | h.channel), h.key, 0, 3, at))
+    {
+        h = Held {}; // a held-back On never reached the wire: nothing to switch off
+        return true;
+    }
+    h.offPending = true; // the block is full: sent again at the next block's start (never lost)
+    return false;
 }
 
-PoolMidiOut::Held* PoolMidiOut::find(int port, int channel, int key) noexcept
+bool PoolMidiOut::trySend(Held& h, std::int64_t at, OutScheduler& out) noexcept
 {
-    for (auto& h : held_)
-        if (h.used && h.port == port && h.channel == channel && h.key == key)
-            return &h;
-    return nullptr;
+    for (const auto& o : held_) // an Off it must follow is still waiting
+        if (&o != &h && o.used && o.offPending && o.port == h.port && o.channel == h.channel &&
+            (o.key == h.key || h.mono))
+            return false;
+    if (h.program.program >= 0 &&
+        ! (programs_[h.port][h.channel] == h.program) && ! sendProgram(h.port, h.channel, h.program, at, out))
+        return false;
+    if (! out.message(h.port, u8(0x90 | h.channel), h.key, h.velocity, 3, at))
+        return false;
+    h.onPending = false;
+    return true;
 }
 
 PoolMidiOut::Held* PoolMidiOut::freeEntry(std::int64_t at, OutScheduler& out) noexcept
@@ -83,16 +93,16 @@ PoolMidiOut::Held* PoolMidiOut::freeEntry(std::int64_t at, OutScheduler& out) no
     return oldest->used ? nullptr : oldest; // its Off refused: no room this block
 }
 
-void PoolMidiOut::sendProgram(int port, const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept
+bool PoolMidiOut::sendProgram(int port, int ch, const Program& p, std::int64_t at, OutScheduler& out) noexcept
 {
-    const Program want {m.program, m.bankMsb, m.bankLsb};
-    const int ch = m.channel & (kChannels - 1);
-    if (m.bankMsb >= 0)
-        out.message(port, u8(0xB0 | ch), 0, u8(m.bankMsb & 127), 3, at);
-    if (m.bankLsb >= 0)
-        out.message(port, u8(0xB0 | ch), 32, u8(m.bankLsb & 127), 3, at); // lint-ok: CC 32 = bank select LSB
-    const bool sent = out.message(port, u8(0xC0 | ch), u8(m.program & 127), 0, 2, at);
-    programs_[static_cast<std::size_t>(port)][static_cast<std::size_t>(ch)] = sent ? want : Program {};
+    bool sent = true;
+    if (p.msb >= 0)
+        sent = out.message(port, u8(0xB0 | ch), 0, u8(p.msb & 127), 3, at);
+    if (sent && p.lsb >= 0)
+        sent = out.message(port, u8(0xB0 | ch), 32, u8(p.lsb & 127), 3, at); // lint-ok: CC 32 = bank select LSB
+    sent = sent && out.message(port, u8(0xC0 | ch), u8(p.program & 127), 0, 2, at);
+    programs_[static_cast<std::size_t>(port)][static_cast<std::size_t>(ch)] = sent ? p : Program {};
+    return sent;
 }
 
 void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::PoolMidi& m, std::int64_t at,
@@ -105,12 +115,7 @@ void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::Poo
     int key = 60 + e.semitones + m.transpose;
     key = key < 0 ? 0 : (key > 127 ? 127 : key);
     const int vel = e.velocity < 1 ? 1 : (e.velocity > 127 ? 127 : e.velocity);
-
-    // POLY (sequencer / phrase notes): the track's previous note of this voice ends, whichever slot played it.
-    if (owner < kLiveOwner)
-        for (auto& h : held_)
-            if (h.used && h.owner == owner && h.voice == voice)
-                end(h, at, out);
+    // (POLY: the track's previous note was ended by process(), whatever slot this note plays.)
     for (std::uint32_t left = mask, p = 0; left != 0; ++p, left >>= 1)
     {
         if (! (left & 1u))
@@ -120,18 +125,26 @@ void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::Poo
             for (auto& h : held_)
                 if (h.used && h.port == port && h.channel == ch)
                     end(h, at, out);
-        if (Held* same = find(port, ch, key)) // no double Note On
-            end(*same, at, out);
-        if (m.program >= 0 &&
-            ! (programs_[p][static_cast<std::size_t>(ch)] == Program {m.program, m.bankMsb, m.bankLsb}))
-            sendProgram(port, m, at, out);
+        for (auto& h : held_) // no double Note On
+            if (h.used && h.port == port && h.channel == ch && h.key == key)
+                end(h, at, out);
         Held* slot = freeEntry(at, out);
         if (slot == nullptr)
             continue; // nowhere to remember it: not sent (it could not be ended)
-        if (! out.message(port, u8(0x90 | ch), u8(key), u8(vel), 3, at))
-            continue; // the block is full: nothing sounds
-        *slot = Held {true, false, u8(port), u8(ch), u8(key), u8(owner), u8(voice), static_cast<std::int16_t>(instrument),
-                      e.noteId, ++seq_};
+        *slot = Held {};
+        slot->used = slot->onPending = true;
+        slot->mono = m.mono;
+        slot->port = u8(port);
+        slot->channel = u8(ch);
+        slot->key = u8(key);
+        slot->owner = u8(owner);
+        slot->voice = u8(voice);
+        slot->velocity = u8(vel);
+        slot->instrument = static_cast<std::int16_t>(instrument);
+        slot->noteId = e.noteId;
+        slot->seq = ++seq_;
+        slot->program = Program {m.program, m.bankMsb, m.bankLsb};
+        trySend(*slot, at, out); // refused (an Off before it, its program, the On): held back to the next block
     }
 }
 
@@ -141,6 +154,9 @@ void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMi
     for (auto& h : held_) // Offs refused last block; the notes of muted tracks
         if (h.used && (h.offPending || (mutedTracks >> (h.owner & kTrackMask) & 1u) != 0))
             end(h, blockStart, out);
+    for (auto& h : held_) // Ons held back last block, now after their Offs / program
+        if (h.used && h.onPending)
+            trySend(h, blockStart, out);
     for (const auto& e : events)
     {
         const std::int64_t at = blockStart + e.frame;
@@ -149,6 +165,12 @@ void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMi
         {
             case NoteKind::On:
             {
+                // §6.2 "the next note on the same track": a sequencer / phrase note ends the track's held MIDI note
+                // of its voice, whatever slot it plays (a sample, a plug-in, another MIDI slot).
+                if (! isLive(e))
+                    for (auto& h : held_)
+                        if (h.used && h.owner == t && h.voice == voiceOf(e))
+                            end(h, at, out);
                 const int i = instrumentOf(e);
                 const voice::PoolMidi* m = lookup.get(i);
                 if (m != nullptr && (mutedTracks >> t & 1u) == 0)
@@ -212,7 +234,8 @@ void PoolMidiOut::playStarted(const PoolMidiLookup& lookup, std::int64_t at, Out
             continue;
         for (std::uint32_t left = ports(*m), p = 0; left != 0; ++p, left >>= 1)
             if (left & 1u)
-                sendProgram(static_cast<int>(p), *m, at, out);
+                sendProgram(static_cast<int>(p), m->channel & (kChannels - 1), Program {m->program, m->bankMsb, m->bankLsb},
+                            at, out);
     }
 }
 } // namespace engine::midi_rt
