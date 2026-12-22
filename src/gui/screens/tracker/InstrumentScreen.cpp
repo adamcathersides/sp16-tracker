@@ -99,9 +99,13 @@ constexpr std::string_view kPortNames[3] = {"DIN", "USB", "BOTH"};
 constexpr std::string_view kAudioInNames[4] = {"OFF", "STEREO", "L", "R"};
 constexpr std::string_view kAudioInLong[4] = {"OFF", "LINE IN STEREO", "LINE IN L", "LINE IN R"};
 // trk.insParam's MIDI fields (domain::InstrumentField 14…22).
-constexpr int kFieldMidiPort = 14, kFieldMidiChannel = 15, kFieldMidiProgram = 16, kFieldMidiBankMsb = 17,
-              kFieldMidiBankLsb = 18, kFieldMidiTranspose = 19, kFieldMidiVoices = 20, kFieldMidiAudioIn = 21,
-              kFieldMidiSendEarly = 22;
+using MidiField = TrackerView::MidiField; // the app asserts these are domain::InstrumentField's
+constexpr int kFieldMidiPort = MidiField::kPort, kFieldMidiChannel = MidiField::kChannel,
+              kFieldMidiProgram = MidiField::kProgram, kFieldMidiBankMsb = MidiField::kBankMsb,
+              kFieldMidiBankLsb = MidiField::kBankLsb, kFieldMidiTranspose = MidiField::kTranspose,
+              kFieldMidiVoices = MidiField::kVoices, kFieldMidiAudioIn = MidiField::kAudioIn,
+              kFieldMidiSendEarly = MidiField::kSendEarly;
+static_assert(MidiField::kOutputTrack == kFieldOutputTrack);
 constexpr int kMidiRailMeasure = 0, kMidiRailPhrase = 1, kMidiRailLoad = 2; // a MIDI slot's rail (3 hidden, 4 KNOBS)
 const ColumnSpec kOutTrackSpec = makeColumn("OUT TRK", 1, 16); // M3: a PLUGIN instrument's OUTPUT TRACK
 
@@ -274,9 +278,14 @@ public:
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, plays ? p.play : p.text2, text);
             y += 26;
         }
-        dl.text(kInfoX, y + 10, Align::Left, TextStyleId::Caption, p.text3,
-                playing(cursor_) >= 0 ? "Push SELECT to edit the playing phrase. PHRASE knob: which one plays (or OFF)."
-                                      : "Phrases are OFF: notes play the sample once. The PHRASE knob turns one on.");
+        if (midi(cursor_)) // no PHRASE knob here (knob 2 is CHANNEL): the PHRASE screen picks the playing one
+            dl.text(kInfoX, y + 10, Align::Left, TextStyleId::Caption, p.text3,
+                    playing(cursor_) >= 0 ? "Push SELECT to edit it; the PHRASE screen picks which one plays (or OFF)."
+                                          : "Phrases are OFF: each note sends one note. The PHRASE screen turns one on.");
+        else
+            dl.text(kInfoX, y + 10, Align::Left, TextStyleId::Caption, p.text3,
+                    playing(cursor_) >= 0 ? "Push SELECT to edit the playing phrase. PHRASE knob: which one plays (or OFF)."
+                                          : "Phrases are OFF: notes play the sample once. The PHRASE knob turns one on.");
     }
 
     bool dirty(double) const override { return midi(cursor_) && midiSig() != drawnSig_; } // MEASURE, RETURN news
@@ -354,9 +363,8 @@ public:
             switch (index)
             {
             case kMidiRailMeasure:
-                s.label = "MEASURE";
-                s.value = {};
-                s.on = play(cursor_).midi.latencyHits == TrackerView::MidiPlay::kMeasuring;
+                s.label = play(cursor_).midi.latencyHits == TrackerView::MidiPlay::kMeasuring ? "MEASURING\xE2\x80\xA6"
+                                                                                               : "MEASURE";
                 break;
             case kMidiRailPhrase:
                 s.label = "PHRASE";
@@ -550,8 +558,13 @@ private:
     // ---- 0.10.0: a MIDI slot ----
     static bool isMidiSpec(const ColumnSpec* spec) noexcept
     {
-        return spec != nullptr && ((spec >= &kMidiSpecs[0] && spec < &kMidiSpecs[0] + kKnobs) ||
-                                   (spec >= &kMidiAudioSpecs[0] && spec < &kMidiAudioSpecs[0] + 4));
+        for (const auto& m : kMidiSpecs)
+            if (spec == &m)
+                return true;
+        for (const auto& m : kMidiAudioSpecs)
+            if (spec == &m)
+                return true;
+        return false;
     }
     // The strip the cursor's slot shows: a MIDI slot's two pages, else the sample pages (null = the screen's).
     const StripSpec* wantedStrip() const noexcept
@@ -601,7 +614,10 @@ private:
             return;
         }
         if (m.latencyHits == TrackerView::MidiPlay::kMeasuring)
-            return; // running: it goes on
+        {
+            host_->command({"trk.measure", -1, 0, 0}); // MEASURING…: a press stops it
+            return;
+        }
         host_->command({"trk.measure", cursor_, 0, 0});
     }
     std::uint64_t midiSig() const noexcept
@@ -612,8 +628,11 @@ private:
         for (const int x : {m.port, m.channel, m.program, m.bankMsb, m.bankLsb, m.transpose, m.mono ? 1 : 0, m.audioIn,
                             m.sendEarly, m.returnState, m.returnTrack, m.returnOwner, m.latencyHits, m.latencyTenths,
                             play(cursor_).outputTrack, v.playing ? 1 : 0, v.inputMonitored ? 1 : 0, phrases(cursor_),
-                            playing(cursor_), static_cast<int>(v.midiPortNames[0][0]), static_cast<int>(v.midiPortNames[1][0])})
+                            playing(cursor_)})
             h = (h ^ static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))) * 1099511628211ull;
+        for (const auto& name : v.midiPortNames) // the whole names: a port renamed redraws the PORT line
+            for (const char ch : name)
+                h = (h ^ static_cast<std::uint8_t>(ch)) * 1099511628211ull;
         return h;
     }
     static int optional(std::array<char, kNumChars>& text, int v)
@@ -740,6 +759,13 @@ private:
                       kPortNames[port].data(), ports, m.channel);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         y += 26;
+        const bool missing = (port != 1 && v.midiPortNames[0][0] == 0) || (port != 0 && v.midiPortNames[1][0] == 0);
+        if (missing) // DIN / USB = the ports SYNC SOURCE SELECT's SYNC PORT names (MidiHost)
+        {
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.warn,
+                    "not connected \xE2\x80\x94 set it in UTILITY \xE2\x80\xBA SYNC \xE2\x80\xBA SYNC SOURCE SELECT");
+            y += 22;
+        }
         std::snprintf(text, sizeof text, "PROGRAM %s  \xC2\xB7  BANK %s / %s", opt(a, m.program), opt(b, m.bankMsb),
                       opt(c, m.bankLsb));
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
@@ -786,6 +812,8 @@ private:
             std::snprintf(lat, sizeof lat, "LATENCY not measured");
         else if (m.latencyHits == M::kMeasuring)
             std::snprintf(lat, sizeof lat, "LATENCY MEASURING\xE2\x80\xA6");
+        else if (m.latencyHits == M::kNoResult)
+            bad = std::snprintf(lat, sizeof lat, "LATENCY NO RESULT") > 0;
         else if (m.latencyHits == -1)
             bad = std::snprintf(lat, sizeof lat, "LATENCY REFUSED (stop the song; AUDIO IN on; a port)") > 0;
         else if (m.latencyHits < 0)

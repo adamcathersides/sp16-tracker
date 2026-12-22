@@ -671,7 +671,9 @@ void Shell::interruptAnimations() noexcept
 
 bool Shell::railFocusable(int i) const noexcept
 {
-    return i >= 0 && i < static_cast<int>(rail_.size()) && ! isRailHole(*rail_[static_cast<std::size_t>(i)].spec());
+    // Fork 0.10.0: an item its body hides (RailItemState::hidden) is a hole too — no focus, no tap.
+    return i >= 0 && i < static_cast<int>(rail_.size()) && ! isRailHole(*rail_[static_cast<std::size_t>(i)].spec()) &&
+           ! rail_[static_cast<std::size_t>(i)].state().hidden;
 }
 
 RectF Shell::railRect(int i) const noexcept

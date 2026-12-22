@@ -543,7 +543,7 @@ TEST_CASE("snapshot.tracker: STEP picks an instrument slot of the BAR page; the 
     // The footer names it: number, kind, name.
     CHECK(has(t, "INS 19  \xC2\xB7  SMP  \xC2\xB7  Bass"));
     press(fx, sp16::step(4)); // an empty slot: a hint to load one
-    CHECK(has(texts(fx.settle()), "INS 20  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample or plugin here"));
+    CHECK(has(texts(fx.settle()), "INS 20  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample, plugin or MIDI here"));
     press(fx, sp16::step(3));
 
     // The pads play it and EDIT writes it.
@@ -1622,7 +1622,7 @@ gui::screens::TrackerView& midiView()
     v = demoView();
     std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Kick");
     v.instrumentState[0] = 2;
-    std::snprintf(v.instrumentNames[4].data(), v.instrumentNames[4].size(), "MIDI DIN CH 02");
+    std::snprintf(v.instrumentNames[4].data(), v.instrumentNames[4].size(), "DIN CH 02");
     v.instrumentKind[4] = gui::screens::TrackerView::InstrumentKind::Midi;
     v.instrumentState[4] = 2;
     auto& m = v.instrumentPlay[4].midi;
@@ -1695,7 +1695,7 @@ TEST_CASE("snapshot.tracker: a MIDI slot — MIDI in the footer, the POOL badge 
     fx.settle();
     press(fx, sp16::step(5)); // instrument 05
     auto t = texts(fx.settle());
-    CHECK(has(t, "INS 05  \xC2\xB7  MIDI  \xC2\xB7  MIDI DIN CH 02"));
+    CHECK(has(t, "INS 05  \xC2\xB7  MIDI  \xC2\xB7  DIN CH 02"));
     CHECK(fx.shell->state().screenStepMidi == (std::uint64_t {1} << 4));
     CHECK(fx.shell->state().screenStepPlugins == 0);
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/tracker-footer-midi.ppm");
@@ -1704,7 +1704,7 @@ TEST_CASE("snapshot.tracker: a MIDI slot — MIDI in the footer, the POOL badge 
     auto& st = fx.shell->state();
     st.pool = 4;
     st.poolMidi = true;
-    st.poolName.set("MIDI DIN CH 02");
+    st.poolName.set("DIN CH 02");
     REQUIRE(fx.shell->open("pool"));
     t = texts(fx.settle());
     CHECK(has(t, "MIDI"));
@@ -1728,7 +1728,7 @@ TEST_CASE("snapshot.tracker: the MIDI instrument page — knobs PORT · CHANNEL 
     CHECK_FALSE(has(t, "PLAYBACK"));
     CHECK_FALSE(has(t, "AMP ENV"));
     CHECK_FALSE(has(t, "START"));
-    CHECK(has(t, "MIDI  MIDI DIN CH 02"));
+    CHECK(has(t, "MIDI  DIN CH 02"));
     CHECK(has(t, "PORT DIN (Synth Port)  \xC2\xB7  CH 02"));
     CHECK(has(t, "PROGRAM 12  \xC2\xB7  BANK 1 / --"));
     CHECK(has(t, "TRANSPOSE -12  \xC2\xB7  POLY  \xC2\xB7  OUTPUT TRACK 03"));
@@ -1899,12 +1899,12 @@ TEST_CASE("snapshot.instrument_menu: a MIDI slot — the MIDI badge and card (it
     auto& st = fx.shell->state();
     st.pool = 4;
     st.poolMidi = true;
-    st.poolName.set("MIDI DIN CH 02");
+    st.poolName.set("DIN CH 02");
     REQUIRE(fx.shell->open("instrument.menu"));
     auto t = texts(fx.settle());
     CHECK(has(t, "05"));
     CHECK(has(t, "MIDI"));
-    CHECK(has(t, "MIDI DIN CH 02"));
+    CHECK(has(t, "DIN CH 02"));
     CHECK(has(t, "FX1 : NONE"));
     CHECK(has(t, "FX2 : NONE"));
     CHECK(has(t, "LFO"));
@@ -1920,4 +1920,57 @@ TEST_CASE("snapshot.instrument_menu: a MIDI slot — the MIDI badge and card (it
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-menu-midi.ppm");
     press(fx, sp16::Control::SelectorPush); // the MIDI card is focused: its page
     CHECK(fx.shell->current().id == "track.instrument");
+}
+
+TEST_CASE("snapshot.tracker: the MIDI page — MEASURING… on its button (a tap cancels), NO RESULT, the phrase caption, "
+          "where to set a missing port; its hidden rail item is neither focusable nor tappable (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    using M = gui::screens::TrackerView::MidiPlay;
+    auto& m = v.instrumentPlay[4].midi;
+    auto t = texts(fx.settle());
+    CHECK(has(t, "MEASURE"));
+    // The phrase caption names no PHRASE knob and no sample.
+    CHECK(has(t, "None yet: each note sends one note."));
+    v.instrumentPhrases[4] = 2;
+    v.instrumentPlaying[4] = 1;
+    t = texts(fx.settle());
+    CHECK(has(t, "Push SELECT to edit it; the PHRASE screen picks which one plays (or OFF)."));
+    v.instrumentPlaying[4] = -1;
+    t = texts(fx.settle());
+    CHECK(has(t, "Phrases are OFF: each note sends one note. The PHRASE screen turns one on."));
+    for (const auto& s : t)
+        CHECK(s.find("PHRASE knob") == std::string::npos);
+    v.instrumentPhrases[4] = 0;
+
+    // Running: the button says so; a tap cancels.
+    m.latencyHits = M::kMeasuring;
+    t = texts(fx.settle());
+    CHECK(has(t, "MEASURING\xE2\x80\xA6"));
+    fx.sent.clear();
+    tapRail(fx, 0, 5);
+    CHECK(sentStartsWith(fx, "trk.measure -1"));
+    m.latencyHits = M::kNoResult;
+    t = texts(fx.settle());
+    CHECK(has(t, "LATENCY NO RESULT"));
+    CHECK(has(t, "MEASURE"));
+
+    // A port with nothing behind it: where to set it.
+    v.midiPortNames[0][0] = 0;
+    t = texts(fx.settle());
+    CHECK(has(t, "PORT DIN (not connected)  \xC2\xB7  CH 02"));
+    CHECK(has(t, "not connected \xE2\x80\x94 set it in UTILITY \xE2\x80\xBA SYNC \xE2\x80\xBA SYNC SOURCE SELECT"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-no-port.ppm");
+
+    // The 4th rail item is hidden on a MIDI slot: a tap does not reach it, the rotary skips it.
+    tapRail(fx, 3, 5);
+    CHECK(fx.shell->focus().focused != 3);
+    fx.shell->focus().focused = 2; // LOAD
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now);
+    CHECK(fx.shell->focus().focused != 3);
 }

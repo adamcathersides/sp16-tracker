@@ -403,7 +403,7 @@ public:
             const auto& name = v.instrumentNames[i];
             if (name[0] == 0)
             {
-                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample or plugin here", instrument_ + 1);
+                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  EMPTY  \xC2\xB7  BROWSE loads a sample, plugin or MIDI here", instrument_ + 1);
                 colour = p.text3;
             }
             else
