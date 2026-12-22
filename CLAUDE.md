@@ -80,8 +80,7 @@ Last updated: 2026-12-22 (1.0.0 = MIDI instruments + chord phrases RELEASED: mai
 1.0.0 RELEASED (2026-12-22): MIDI instruments (DIN / USB-B / USB-A host ports, audio return through the slot's FX,
 SEND EARLY + MEASURE, MONO / POLY) + chord phrases (1–4 columns). main = 2c5d76d6; STATUS last entries. This branch
 (docs/handoff-1.0.0, NOT merged: a merge releases) holds these notes — merge it with the next real change.
-FIRST: ask Developer before putting the OFFICIAL v1.0.0 SP-16 binary on the unit (it restarts the app; the unit runs the
-pre-release a175039d build, same features). `gh release download v1.0.0 -p sp16-tracker`, backup/ first, ctl.sh start.
+The OFFICIAL v1.0.0 SP-16 binary is ON THE UNIT (md5 b7910c22…; pre-release build in backup/sp16-tracker-1.0.0-pre).
 Developer's notes from trying it: "all the midi stuff seems to be working very well"; a flat waveform on the return's
 track and dim pads once, not reproduced (no code path found; likely a solo / mute or a quiet input — ask if it recurs).
 ASK Developer: SEND EARLY is on the MIDI page's knob page 2 (knob 3) — do they want it on page 1 or finer steps? CPU with

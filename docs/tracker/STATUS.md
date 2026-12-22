@@ -1024,3 +1024,5 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   guard test). Merged branches deleted (local + origin): feat/1.0.0, feat/chord-phrases, feat/midi-instrument,
   docs/handoff-0.9.0, chore/cleanup-2, docs/handoff-0.8.0, docs/handoff-0.7.1; old worktree branches removed.
   The unit's stick mount point changes between boots (/media/sda1 or /media/usb1/sda1): check `mount` first.
+- v1.0.0 OFFICIAL ON THE UNIT (2026-12-22, Developer: "yes"): the release's SP-16 binary (md5 b7910c22…) = stick file
+  (/media/sda1 this boot) = running copy, restarted with ctl.sh. The pre-release build is in backup/sp16-tracker-1.0.0-pre.
