@@ -158,7 +158,8 @@ struct TrackerPart
         v.velocity.fill(127);
         const auto& list = sh.project().instruments;
         if (focusInstrument < 0 || focusInstrument >= static_cast<int>(list.size()) ||
-            list[static_cast<std::size_t>(focusInstrument)].sample().empty())
+            (list[static_cast<std::size_t>(focusInstrument)].sample().empty() &&
+             ! list[static_cast<std::size_t>(focusInstrument)].isPlugin()))
             return &v;
         const auto& inst = list[static_cast<std::size_t>(focusInstrument)];
         v.instrument = focusInstrument;
@@ -172,6 +173,7 @@ struct TrackerPart
         if (focusPhrase < 0 && v.phraseCount > 0)
             focusPhrase = std::max(0, inst.phrase);
         v.phrase = focusPhrase;
+        v.chordsPlay = inst.isPlugin();
         if (focusPhrase < 0)
             return &v;
         const auto& ph = inst.phrases[static_cast<std::size_t>(focusPhrase)];
@@ -179,10 +181,21 @@ struct TrackerPart
         v.lpb = ph.lpb;
         v.loop = ph.loop;
         v.baseNote = ph.baseNote;
+        v.columns = std::clamp(ph.columns, 1, gui::screens::PhraseView::kMaxColumns);
+        for (auto& c : v.extraNote)
+            c.fill(gui::screens::PhraseView::kNoNote);
+        for (auto& c : v.extraVelocity)
+            c.fill(127);
         for (int l = 0; l < ph.lines && l < static_cast<int>(ph.rows.size()); ++l)
         {
-            v.note[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].note;
-            v.velocity[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].velocity;
+            const auto& row = ph.rows[static_cast<std::size_t>(l)];
+            v.note[static_cast<std::size_t>(l)] = row.note;
+            v.velocity[static_cast<std::size_t>(l)] = row.velocity;
+            for (int c = 1; c < gui::screens::PhraseView::kMaxColumns; ++c)
+            {
+                v.extraNote[static_cast<std::size_t>(c - 1)][static_cast<std::size_t>(l)] = row.noteAt(c);
+                v.extraVelocity[static_cast<std::size_t>(c - 1)][static_cast<std::size_t>(l)] = row.velocityAt(c);
+            }
         }
         return &v;
     }
@@ -528,11 +541,16 @@ void registerTracker(UiRouter& r, Shared& sh)
     r.addCommand("trk.phraseSelect", [part](const gui::UiCommand& c) {
         return domain::trackerSelectPhrase(part->sh.bus(), c.a, c.b);
     });
-    // trk.phraseLine: a = instrument, b = phrase | line << 8, c = note + 2 (0 = OFF, 1 = clear) | velocity << 8.
+    // trk.phraseLine: a = instrument, b = phrase | line << 8, c = note + 2 (0 = OFF, 1 = clear) | velocity << 8 |
+    // column << 16 (0.10.0: the note column 0–3; absent = column 1).
     r.addCommand("trk.phraseLine", [part](const gui::UiCommand& c) {
         const int n = (c.c & 0xFF) - 2;
         return domain::trackerSetPhraseLine(part->sh.bus(), c.a, c.b & 0xFF, (c.b >> 8) & 0xFF,
-                                            n == -2 ? model::kPhraseNoteOff : n, (c.c >> 8) & 0x7F);
+                                            n == -2 ? model::kPhraseNoteOff : n, (c.c >> 8) & 0x7F, (c.c >> 16) & 0x3);
+    });
+    // trk.phraseColumns (0.10.0): a = instrument, b = phrase, c = note columns 1–4.
+    r.addCommand("trk.phraseColumns", [part](const gui::UiCommand& c) {
+        return domain::trackerSetPhraseColumns(part->sh.bus(), c.a, c.b, c.c);
     });
     // trk.phraseShift (0.3.0): a = instrument, b = phrase | line << 8, c = 1 insert an empty line / 0 delete the line.
     r.addCommand("trk.phraseShift", [part](const gui::UiCommand& c) {

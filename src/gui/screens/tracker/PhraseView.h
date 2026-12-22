@@ -20,5 +20,22 @@ struct PhraseView
     bool loop = true;
     std::array<std::int8_t, kMaxLines> note {};      // per line: MIDI note, kNoNote, kNoteOff
     std::array<std::uint8_t, kMaxLines> velocity {};
+    // 0.10.0 chords: 1–4 note columns. note / velocity above are column 1; columns 2–4 are here (index = column − 2).
+    // Columns above `columns` are not shown (their notes stay in the model).
+    static constexpr int kMaxColumns = 4;
+    int columns = 1;
+    bool chordsPlay = false; // the instrument sounds every column (a plug-in); a sample plays column 1 only
+    std::array<std::array<std::int8_t, kMaxLines>, kMaxColumns - 1> extraNote {};
+    std::array<std::array<std::uint8_t, kMaxLines>, kMaxColumns - 1> extraVelocity {};
+    // Column c (0–3) of a line.
+    std::int8_t noteAt(int c, int line) const noexcept
+    {
+        return c <= 0 ? note[static_cast<std::size_t>(line)] : extraNote[static_cast<std::size_t>(c - 1)][static_cast<std::size_t>(line)];
+    }
+    std::uint8_t velocityAt(int c, int line) const noexcept
+    {
+        return c <= 0 ? velocity[static_cast<std::size_t>(line)]
+                      : extraVelocity[static_cast<std::size_t>(c - 1)][static_cast<std::size_t>(line)];
+    }
 };
 } // namespace gui::screens
