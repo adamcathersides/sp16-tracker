@@ -2,6 +2,8 @@
 // phrases, POOL helpers and the JAM kit. Each edit is one undo step and undoes exactly.
 #include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
+#include "domain/TrackerEngine.h"
+#include "params/Params.h"
 
 #include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
@@ -306,4 +308,38 @@ TEST_CASE("tracker: JAM KIT — a pad's instrument (default slot n), one undo st
     CHECK(bus.project().song.kit.empty());
     REQUIRE(bus.undo());
     CHECK(domain::trackerKitInstrument(bus.project(), 4) == 20);
+}
+
+TEST_CASE("tracker: a MIDI slot (0.10.0) takes phrases and its own LFO; MEASURE writes SEND EARLY as its own undo step",
+          "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    // Phrases: as on a sample slot (the engine gets them too).
+    REQUIRE(domain::trackerAddPhrase(bus, 4) == 0);
+    REQUIRE(domain::trackerSetPhraseLine(bus, 4, 0, 0, 64, 100));
+    CHECK(bus.project().instruments[4].phrases.size() == 1);
+    CHECK(domain::trk::enginePhrase(bus.project(), 4, 0) != nullptr);
+    CHECK(domain::trk::enginePhrase(bus.project(), 4, 1) != nullptr);
+    // Its LFO (the INSTRUMENT MENU's LFO card); the sample's sound parameters stay off.
+    const auto* speed = params::find("lfo.speed");
+    REQUIRE(speed != nullptr);
+    REQUIRE(domain::setInstrumentParam(bus, 4, speed->id, 3.0));
+    CHECK(domain::instrumentParam(bus.project(), 4, speed->id).has_value());
+    const auto* start = params::find("playback.start");
+    REQUIRE(start != nullptr);
+    CHECK_FALSE(domain::instrumentParam(bus.project(), 4, start->id).has_value());
+    CHECK_FALSE(domain::setInstrumentParam(bus, 4, start->id, 100.0));
+    // MEASURE's result: one undo step of its own, even right after a SEND EARLY knob turn.
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, domain::InstrumentField::MidiSendEarly, 20));
+    REQUIRE(domain::trackerSetMeasuredSendEarly(bus, 4, 74));
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 74);
+    CHECK_FALSE(domain::trackerSetMeasuredSendEarly(bus, 4, 74)); // unchanged
+    REQUIRE(domain::trackerSetMeasuredSendEarly(bus, 4, 1400));    // clamped to the most
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 1000);
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 20);
+    REQUIRE(domain::trackerSetInstrument(bus, 6, "sha256:cc", "Hat"));
+    CHECK_FALSE(domain::trackerSetMeasuredSendEarly(bus, 6, 74)); // not a MIDI slot
 }

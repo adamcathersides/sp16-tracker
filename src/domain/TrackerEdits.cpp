@@ -238,6 +238,15 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 
+bool trackerSetMeasuredSendEarly(edit::CommandBus& bus, int instrument, int tenthsMs)
+{
+    auto next = bus.project().instruments;
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].isMidi())
+        return false;
+    next[static_cast<std::size_t>(instrument)].midi.sendEarlyTenthsMs = std::clamp(tenthsMs, 0, 1000);
+    return commitInstruments(bus, std::move(next), "MEASURE"); // never merged with a knob's turns
+}
+
 bool trackerSetKit(edit::CommandBus& bus, int pad, int instrument)
 {
     return trk::setKit(bus, pad, instrument);
@@ -394,7 +403,7 @@ std::optional<double> instrumentParam(const model::Project& p, int instrument, p
     if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(p.instruments.size()))
         return std::nullopt;
     const auto& in = p.instruments[static_cast<std::size_t>(instrument)];
-    if (in.sample().empty())
+    if (in.sample().empty() && ! (in.isMidi() && isLfoParam(id))) // 0.10.0: a MIDI slot's LFO (on its return)
         return std::nullopt;
     return params::get(soundTrack(in), id);
 }
@@ -405,7 +414,7 @@ bool setInstrumentParam(edit::CommandBus& bus, int instrument, params::ParamId i
     if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(next.size()))
         return false;
     auto& in = next[static_cast<std::size_t>(instrument)];
-    if (in.sample().empty())
+    if (in.sample().empty() && ! (in.isMidi() && isLfoParam(id)))
         return false;
     auto t = soundTrack(in);
     if (! params::set(t, id, value))
@@ -424,8 +433,8 @@ int trackerAddPhrase(edit::CommandBus& bus, int instrument)
     if (instrument < 0 || instrument >= static_cast<int>(next.size()))
         return -1;
     auto& inst = next[static_cast<std::size_t>(instrument)];
-    if (inst.sample().empty() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
-        return -1;
+    if ((inst.sample().empty() && ! inst.isMidi()) || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
+        return -1; // 0.10.0: a MIDI slot's phrases send their notes to its synth
     model::Phrase p;
     p.rows.resize(static_cast<std::size_t>(p.lines));
     inst.phrases.push_back(std::move(p));

@@ -84,6 +84,9 @@ enum class InstrumentField : int
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
+// 0.10.0 MEASURE (design §6.4): a MIDI slot's SEND EARLY from a good measurement (0.1 ms, clamped to 0–100 ms). Its own
+// undo step "MEASURE" (never merged with a SEND EARLY knob turn); false when unchanged or not a MIDI slot.
+bool trackerSetMeasuredSendEarly(edit::CommandBus&, int instrument, int tenthsMs);
 // P2 POOL: an instrument's label (its own name, else the sample's / plug-in's), "" for an empty or missing slot.
 std::string trackerInstrumentLabel(const model::Project&, int index);
 // DUPLICATE: instrument `index` copied into the first empty slot after it (wrapping, below `limit`). Returns that
@@ -107,7 +110,8 @@ bool trackerRestoreInstrument(edit::CommandBus&, int index, const model::Tracker
 bool isSoundParam(params::ParamId) noexcept;
 // DESIGN-v2 §2b: an LFO parameter (lfo.*): the instrument's own LFO when the INSTRUMENT MENU targets it.
 bool isLfoParam(params::ParamId) noexcept;
-// Null when the slot holds no sample instrument or the parameter is not a sound / LFO parameter.
+// Null when the slot holds no sample instrument or the parameter is not a sound / LFO parameter (0.10.0: a MIDI slot
+// has its LFO only).
 std::optional<double> instrumentParam(const model::Project&, int instrument, params::ParamId) noexcept;
 // A knob's turns coalesce into one undo step. False when nothing changed / not a sample instrument.
 bool setInstrumentParam(edit::CommandBus&, int instrument, params::ParamId, double value);
