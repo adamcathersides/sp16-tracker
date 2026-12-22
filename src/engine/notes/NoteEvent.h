@@ -52,6 +52,7 @@ struct NoteEvent
     bool gate = false;         // the note lasts until its Off (GATE / TOGGLE pad and MIDI notes), set by the router
     std::uint8_t key = 60;     // the MIDI key (MIDI in / out), 60 for pads and steps
     std::uint8_t channel = 0, port = 0;
+    std::uint8_t voice = 0;    // 0–3: the note column of a chord phrase (0.10.0); a sample voice plays column 0 only
     std::int32_t noteId = kNoNote;
     std::int32_t recordFrames = 0;   // live pads: where a recording places the hit, frames from the block's start
     float value = 0.0f;              // Bend / Pressure / Cc / Expr

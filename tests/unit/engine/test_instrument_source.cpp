@@ -5,6 +5,7 @@
 #include "deck/base/rt/RealtimeContract.h"
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
+#include "VoiceHarness.h"
 #include "engine/sources/InstrumentSource.h"
 
 #include <catch_amalgamated.hpp>
@@ -376,4 +377,107 @@ TEST_CASE("instrument: a pool PLUGIN instrument takes notes from any track and p
     rig.block();
     rig.bridge->collect();
     CHECK(destroyed == 1);
+}
+
+TEST_CASE("instrument: chord voices reach a pool PLUGIN as separate notes; a voice's Off ends only it",
+          "[engine][plugin][trk][chord]")
+{
+    using engine::notes::NoteEvent;
+    using engine::notes::NoteKind;
+    struct Chord final : engine::sources::InstrumentSource
+    {
+        void push(const NoteEvent& e) noexcept override
+        {
+            if (e.kind == NoteKind::On)
+                ons.push_back(e.noteId);
+            else if (e.kind == NoteKind::Off)
+                offs.push_back(e.noteId);
+        }
+        void allNotesOff(int) noexcept override {}
+        bool render(const engine::BlockContext&, float*, float*) noexcept override { return false; }
+        bool sounding() const noexcept override { return false; }
+        void drop(const engine::BlockContext&) noexcept override {}
+        std::vector<std::int32_t> ons, offs;
+    };
+    Rig rig;
+    auto* inst = new Chord;
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, inst, [](const void* p) noexcept { delete static_cast<const Chord*>(p); }));
+    rig.block();
+    auto& bank = rig.e->sources();
+    std::array<float, model::kLockSlotCount> values {};
+    values[static_cast<std::size_t>(model::LockSlot::Instrument)] = 5.0f;
+    engine::notes::LockSet locks;
+    locks.mask = std::uint64_t {1} << static_cast<int>(model::LockSlot::Instrument);
+    locks.values = values.data();
+    auto on = [&](int voice, int semis) {
+        NoteEvent n;
+        n.track = 3;
+        n.kind = NoteKind::On;
+        n.velocity = 100;
+        n.semitones = static_cast<std::int8_t>(semis);
+        n.voice = static_cast<std::uint8_t>(voice);
+        n.source = engine::notes::NoteSource::Sequencer;
+        n.locks = &locks;
+        bank.push(n);
+    };
+    on(0, 0);
+    on(1, 4);
+    on(2, 7);
+    REQUIRE(inst->ons.size() == 3);
+    CHECK(inst->offs.empty()); // a chord: no voice ends another
+    CHECK(inst->ons[0] != inst->ons[1]);
+    CHECK(inst->ons[1] != inst->ons[2]);
+
+    NoteEvent off;
+    off.track = 3;
+    off.kind = NoteKind::Off;
+    off.voice = 1;
+    off.source = engine::notes::NoteSource::Sequencer;
+    bank.push(off);
+    REQUIRE(inst->offs.size() == 1);
+    CHECK(inst->offs[0] == inst->ons[1]);
+
+    on(2, 9); // a new note in column 3 ends only its own earlier note
+    REQUIRE(inst->offs.size() == 2);
+    CHECK(inst->offs[1] == inst->ons[2]);
+
+    NoteEvent all;
+    all.track = 3;
+    all.kind = NoteKind::AllOff;
+    bank.push(all);
+    CHECK(inst->offs.size() == 4); // voice 0 and the new voice 2 note
+}
+
+TEST_CASE("instrument: a sample instrument plays column 0 only (voice 1 starts no voice)", "[engine][trk][chord]")
+{
+    using engine::notes::NoteEvent;
+    using engine::notes::NoteKind;
+    voicetest::TestBuffer buf(voicetest::sine(44100, 220.0, voicetest::kRate, 0.5f));
+    Rig rig;
+    REQUIRE(rig.bridge->installPoolSample(0, buf.get()));
+    rig.block();
+    auto& bank = rig.e->sources();
+    std::array<float, model::kLockSlotCount> values {};
+    values[static_cast<std::size_t>(model::LockSlot::Instrument)] = 0.0f;
+    engine::notes::LockSet locks;
+    locks.mask = std::uint64_t {1} << static_cast<int>(model::LockSlot::Instrument);
+    locks.values = values.data();
+    NoteEvent n;
+    n.track = 4;
+    n.kind = NoteKind::On;
+    n.velocity = 127;
+    n.voice = 1;
+    n.source = engine::notes::NoteSource::Sequencer;
+    n.locks = &locks;
+    bank.push(n);
+    float peak = 0.0f;
+    for (int i = 0; i < 4; ++i)
+        peak = std::max(peak, rig.block());
+    CHECK(peak == 0.0f);
+    n.voice = 0;
+    bank.push(n);
+    peak = 0.0f;
+    for (int i = 0; i < 4; ++i)
+        peak = std::max(peak, rig.block());
+    CHECK(peak > 0.0f);
 }

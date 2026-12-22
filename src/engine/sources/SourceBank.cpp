@@ -28,9 +28,10 @@ void SourceBank::setPoolPlugin(int slot, InstrumentSource* inst) noexcept
     if (cur == inst)
         return;
     cur = inst;
-    for (auto& h : poolHeld_) // its notes are gone with it
-        if (h.slot == slot)
-            h = {};
+    for (auto& voices : poolHeld_) // its notes are gone with it
+        for (auto& h : voices)
+            if (h.slot == slot)
+                h = {};
     for (auto& live : poolLive_)
         for (auto& n : live)
             if (n.slot == slot)
@@ -43,23 +44,29 @@ void SourceBank::setPoolOutput(int slot, int track) noexcept
         poolOut_[static_cast<std::size_t>(slot)] = static_cast<std::int8_t>(track >= 0 && track < kTracks ? track : -1);
 }
 
-void SourceBank::endPoolNote(int track, int frame, notes::NoteKind kind) noexcept
+void SourceBank::endPoolNote(int track, int frame, notes::NoteKind kind, int voice) noexcept
 {
-    auto& h = poolHeld_[idx(track)];
-    if (h.slot < 0)
-        return;
-    if (auto* p = poolPlugin(h.slot); p != nullptr)
+    for (int v = 0; v < kVoices; ++v)
     {
-        notes::NoteEvent off;
-        off.track = static_cast<std::uint8_t>(track);
-        off.kind = kind;
-        off.frame = static_cast<std::uint8_t>(frame);
-        off.noteId = h.noteId;
-        off.semitones = h.semitones;
-        off.source = notes::NoteSource::Sequencer;
-        p->push(off);
+        if (voice >= 0 && v != voice)
+            continue;
+        auto& h = poolHeld_[idx(track)][static_cast<std::size_t>(v)];
+        if (h.slot < 0)
+            continue;
+        if (auto* p = poolPlugin(h.slot); p != nullptr)
+        {
+            notes::NoteEvent off;
+            off.track = static_cast<std::uint8_t>(track);
+            off.kind = kind;
+            off.frame = static_cast<std::uint8_t>(frame);
+            off.noteId = h.noteId;
+            off.semitones = h.semitones;
+            off.voice = h.voice;
+            off.source = notes::NoteSource::Sequencer;
+            p->push(off);
+        }
+        h = {};
     }
-    h = {};
 }
 
 bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
@@ -78,14 +85,15 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
         if (e.locks != nullptr && e.locks->values != nullptr && e.locks->get(kInstr, v))
             slot = static_cast<int>(v);
         InstrumentSource* p = poolPlugin(slot);
+        const int voice = e.voice < kVoices ? e.voice : 0;
         if (sequenced && e.kind == NoteKind::On)
-            endPoolNote(t, e.frame, NoteKind::Off); // the track's last plug-in note ends (a sample note too)
+            endPoolNote(t, e.frame, NoteKind::Off, voice); // this column's last plug-in note ends (a sample note too)
         if (p == nullptr)
             return false;
         notes::NoteEvent n = e;
         if (sequenced)
         {
-            if (e.kind == NoteKind::On)
+            if (e.kind == NoteKind::On && voice == 0)
             {
                 notes::NoteEvent stop; // the track's sample voice ends: the plug-in has the channel now
                 stop.track = static_cast<std::uint8_t>(t);
@@ -96,7 +104,8 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
             n.noteId = nextPoolNoteId_++;
             if (nextPoolNoteId_ <= 0x40000000)
                 nextPoolNoteId_ = 0x40000000;
-            poolHeld_[idx(t)] = {static_cast<std::int16_t>(slot), n.noteId, n.semitones};
+            poolHeld_[idx(t)][static_cast<std::size_t>(voice)] = {static_cast<std::int16_t>(slot), n.noteId, n.semitones,
+                                                                  static_cast<std::uint8_t>(voice), true};
         }
         else
         {
@@ -108,12 +117,31 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
                     free = &l;
                     break;
                 }
-            *free = {static_cast<std::int16_t>(slot), n.noteId, n.semitones};
+            *free = {static_cast<std::int16_t>(slot), n.noteId, n.semitones, static_cast<std::uint8_t>(voice),
+                    e.source == notes::NoteSource::Sequencer};
         }
         p->push(n);
         return true;
     }
     case NoteKind::Off:
+        if (sequenced) // a chord column's OFF: no id, only the voice; the sample / other sinks still see it too
+        {
+            const int voice = e.voice < kVoices ? e.voice : 0;
+            endPoolNote(t, e.frame, NoteKind::Off, voice);
+            for (auto& l : poolLive_[idx(t)]) // the notes a phrase started with the router's ids
+                if (l.slot >= 0 && l.sequenced && l.voice == voice)
+                {
+                    if (auto* p = poolPlugin(l.slot); p != nullptr)
+                    {
+                        notes::NoteEvent off = e;
+                        off.noteId = l.noteId;
+                        off.semitones = l.semitones;
+                        p->push(off);
+                    }
+                    l = {};
+                }
+            return e.voice > 0; // a voice > 0 has no sample voice to end
+        }
         if (! sequenced)
             for (auto& l : poolLive_[idx(t)])
                 if (l.slot >= 0 && l.noteId == e.noteId)

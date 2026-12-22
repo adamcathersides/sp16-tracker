@@ -33,9 +33,18 @@ struct PhraseImage
     int lpb = 4;       // lines per quarter note, 1–16
     bool loop = true;
     int baseNote = 60; // the note that plays the phrase as written
-    std::array<std::int8_t, kMaxLines> note {};      // MIDI 0–119, kNoNote, kNoteOff (fill with kNoNote)
-    std::array<std::uint8_t, kMaxLines> velocity {}; // 1–127
-    PhraseImage() noexcept { note.fill(kNoNote), velocity.fill(127); }
+    static constexpr int kColumns = 4; // 0.10.0: chords — up to 4 notes per line
+    int columns = 1;   // 1–4 columns that play; column 0 = the single-note phrase of before
+    // [column][line]: MIDI 0–119, kNoNote, kNoteOff (fill with kNoNote) / 1–127
+    std::array<std::array<std::int8_t, kMaxLines>, kColumns> note {};
+    std::array<std::array<std::uint8_t, kMaxLines>, kColumns> velocity {};
+    PhraseImage() noexcept
+    {
+        for (auto& c : note)
+            c.fill(kNoNote);
+        for (auto& c : velocity)
+            c.fill(127);
+    }
 };
 
 class PhrasePlayer
@@ -122,29 +131,36 @@ public:
                 ++r.nextLine;
                 if (at < p0)
                     continue; // a line already behind (a start late in a block): skipped, not sent late
-                const std::int8_t n = img.note[static_cast<std::size_t>(line)];
-                if (n == PhraseImage::kNoNote)
-                    continue;
-                notes::NoteEvent e {};
-                e.track = static_cast<std::uint8_t>(t);
-                e.frame = static_cast<std::uint8_t>(frameAt(at, p0, ppqPerFrame));
-                e.source = notes::NoteSource::Sequencer;
-                if (n == PhraseImage::kNoteOff)
+                const int cols = img.columns < 1 ? 1 : (img.columns > PhraseImage::kColumns ? PhraseImage::kColumns : img.columns);
+                for (int c = 0; c < cols; ++c)
                 {
-                    e.kind = notes::NoteKind::AllOff;
+                    const std::int8_t n = img.note[static_cast<std::size_t>(c)][static_cast<std::size_t>(line)];
+                    if (n == PhraseImage::kNoNote)
+                        continue;
+                    notes::NoteEvent e {};
+                    e.track = static_cast<std::uint8_t>(t);
+                    e.frame = static_cast<std::uint8_t>(frameAt(at, p0, ppqPerFrame));
+                    e.source = notes::NoteSource::Sequencer;
+                    e.voice = static_cast<std::uint8_t>(c);
+                    if (n == PhraseImage::kNoteOff)
+                    {
+                        // One column: the track's AllOff as ever. A chord: only that column's note ends.
+                        e.kind = cols == 1 ? notes::NoteKind::AllOff : notes::NoteKind::Off;
+                        sink.push(e);
+                        continue;
+                    }
+                    const int semis = n - 60 + r.transpose; // relative to C-4 (the sample's own pitch)
+                    e.kind = notes::NoteKind::On;
+                    e.semitones = static_cast<std::int8_t>(semis < -96 ? -96 : (semis > 96 ? 96 : semis));
+                    e.key = static_cast<std::uint8_t>(n + r.transpose < 0 ? 0 : (n + r.transpose > 127 ? 127 : n + r.transpose));
+                    e.velocity = static_cast<std::uint8_t>(
+                        (img.velocity[static_cast<std::size_t>(c)][static_cast<std::size_t>(line)] * r.velocity + 63) / 127);
+                    if (e.velocity == 0)
+                        e.velocity = 1;
+                    e.ducks = true;
+                    e.locks = &r.locks;
                     sink.push(e);
-                    continue;
                 }
-                const int semis = n - 60 + r.transpose; // relative to C-4 (the sample's own pitch)
-                e.kind = notes::NoteKind::On;
-                e.semitones = static_cast<std::int8_t>(semis < -96 ? -96 : (semis > 96 ? 96 : semis));
-                e.key = static_cast<std::uint8_t>(n + r.transpose < 0 ? 0 : (n + r.transpose > 127 ? 127 : n + r.transpose));
-                e.velocity = static_cast<std::uint8_t>((img.velocity[static_cast<std::size_t>(line)] * r.velocity + 63) / 127);
-                if (e.velocity == 0)
-                    e.velocity = 1;
-                e.ducks = true;
-                e.locks = &r.locks;
-                sink.push(e);
             }
         }
     }

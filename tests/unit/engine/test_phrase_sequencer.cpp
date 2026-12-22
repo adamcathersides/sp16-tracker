@@ -12,10 +12,10 @@ engine::seq::PhraseImage arp()
     engine::seq::PhraseImage p;
     p.lines = 4;
     p.lpb = 4; // a line per step (16ths)
-    p.note[0] = 60;
-    p.note[1] = 64;
-    p.note[2] = 67;
-    p.note[3] = 72;
+    p.note[0][0] = 60;
+    p.note[0][1] = 64;
+    p.note[0][2] = 67;
+    p.note[0][3] = 72;
     return p;
 }
 } // namespace

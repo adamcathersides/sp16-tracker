@@ -170,6 +170,7 @@ template <int N> void AmpEnvelopeLanes<N>::trigger(const notes::NoteEvent& t, bo
         case notes::NoteKind::Off:
             e.type = EvRelease;
             e.noteId = t.noteId;
+            e.source = t.source; // fork (0.10.0): a chord phrase's column OFF (no id, from the sequencer) releases too
             break;
         case notes::NoteKind::AllOff:
             e.type = EvRelease;
