@@ -3,7 +3,9 @@
 #include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
 
+#include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
+#include "edit/SetValue.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
@@ -84,6 +86,74 @@ TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state r
     REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
     REQUIRE(domain::trackerSetInstrument(bus, 4, ""));
     CHECK(bus.project().instruments.empty());
+}
+
+TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced by a sample", "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    {
+        const auto& in = bus.project().instruments[4];
+        CHECK(in.isMidi());
+        CHECK(in.used());
+        CHECK(in.outputTrack == 2);
+        CHECK(in.playback.sample.empty());
+        CHECK_FALSE(in.isPlugin());
+        CHECK(in.midi.port == model::MidiPortSel::Din);
+        CHECK(in.midi.channel == 1);
+        CHECK(in.midi.program == -1);
+        CHECK(in.midi.audioIn == model::AudioReturn::Stereo);
+    }
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI DIN CH 01");
+    CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 4, 2)); // nothing changed
+    CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 128, 2));
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments.empty());
+    REQUIRE(bus.redo());
+
+    using F = domain::InstrumentField;
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiChannel, 17));
+    CHECK(bus.project().instruments[4].midi.channel == 16);
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI DIN CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 2));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI BOTH CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 1));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI USB CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, 300));
+    CHECK(bus.project().instruments[4].midi.program == 127);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, -5));
+    CHECK(bus.project().instruments[4].midi.program == -1);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiBankMsb, 200));
+    CHECK(bus.project().instruments[4].midi.bankMsb == 127);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiBankLsb, 9));
+    CHECK(bus.project().instruments[4].midi.bankLsb == 9);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiTranspose, -99));
+    CHECK(bus.project().instruments[4].midi.transpose == -48);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiVoices, 1));
+    CHECK(bus.project().instruments[4].midi.voices == model::MidiVoices::Mono);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiAudioIn, 3));
+    CHECK(bus.project().instruments[4].midi.audioIn == model::AudioReturn::Right);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiSendEarly, 5000));
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 1000);
+    // a name wins over the default label
+    bus.execute(edit::makeSetValue("x", domain::instrumentsValue(), [&] { auto l = bus.project().instruments; l[4].name = "Bass"; return l; }(),
+                                   edit::Coalesce::No));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "Bass");
+
+    // loading a sample or a plug-in makes the slot a plain one again
+    REQUIRE(domain::trackerSetInstrument(bus, 4, "sha256:aa", "Kick"));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    domain::SampleLoad load;
+    load.ref.id = "sha256:bb";
+    load.ref.name = "Snare";
+    load.frames = 1000;
+    REQUIRE(domain::trackerAssignSample(bus, 4, load));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    CHECK(bus.project().instruments[4].sample() == "sha256:bb");
 }
 
 TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")

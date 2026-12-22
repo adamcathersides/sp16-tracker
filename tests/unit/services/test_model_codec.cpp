@@ -400,3 +400,47 @@ TEST_CASE("model codec: an instrument's freesp16 sound (fork, P1 one pool) round
     CHECK(back->instruments[1].isPlugin());
     CHECK(back->instruments[1].outputTrack == 11);
 }
+
+TEST_CASE("model codec: a MIDI instrument (fork, 0.10.0, TrackerInstrument tag 26) round-trips", "[services][codec][midi]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(2);
+    auto& m = p->instruments[1];
+    m.midi.enabled = true;
+    m.midi.port = model::MidiPortSel::Both;
+    m.midi.channel = 10;
+    m.midi.program = 33;
+    m.midi.bankMsb = 1;
+    m.midi.bankLsb = 2;
+    m.midi.transpose = -12;
+    m.midi.voices = model::MidiVoices::Mono;
+    m.midi.audioIn = model::AudioReturn::Right;
+    m.midi.sendEarlyTenthsMs = 425;
+    m.outputTrack = 5;
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments == p->instruments);
+    CHECK(back->instruments[1].isMidi());
+    CHECK(back->instruments[1].used());
+    CHECK(back->instruments[1].midi.port == model::MidiPortSel::Both);
+    CHECK(back->instruments[1].midi.sendEarlyTenthsMs == 425);
+    CHECK_FALSE(back->instruments[0].isMidi());
+}
+
+TEST_CASE("model codec: an instrument saved before the MIDI slot loads with midi off", "[services][codec][midi]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(1);
+    p->instruments[0].playback.sample = "s1"; // no midi: tag 26 is left out of the encoding
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK_FALSE(back->instruments[0].midi.enabled);
+    CHECK_FALSE(back->instruments[0].isMidi());
+    CHECK(back->instruments == p->instruments);
+}

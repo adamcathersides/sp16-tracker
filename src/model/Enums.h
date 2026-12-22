@@ -8,6 +8,10 @@ namespace model
 // Track types (plan §10.1). Stock: (Sample, −1), (Thru, −1), (Midi, 0), (Midi, 1) = AS-1; PLUGIN is ours (CLAP).
 enum class TrackType : std::uint8_t { Sample, Thru, Midi, As1, Plugin };
 // Pad hits (M p.18, p.38); Toggle is freesp16's E11 (latch on, latch off). Steps always play one shot.
+// Fork (0.10.0): a MIDI pool instrument — which ports it sends on, mono / poly, and which LINE IN side its audio returns on.
+enum class MidiPortSel : std::uint8_t { Din, Usb, Both };
+enum class MidiVoices : std::uint8_t { Poly, Mono };
+enum class AudioReturn : std::uint8_t { Off, Stereo, Left, Right };
 enum class TriggerMode : std::uint8_t { OneShot, Gate, Toggle };
 enum class MuteMode : std::uint8_t { Sound, Steps };            // freesp16: MUTE silences the sound or the steps
 enum class StretchMode : std::uint8_t { Off, Resample, MasterTempo };

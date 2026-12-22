@@ -45,6 +45,10 @@ bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef&
 // step "LOAD INSTRUMENT". False when the id is empty, the index invalid, or nothing changed.
 bool trackerLoadPluginInstrument(edit::CommandBus&, int index, const std::string& pluginId, const std::string& name,
                                  int outputTrack);
+// 0.10.0: LOAD MIDI — the slot becomes a MIDI instrument (DIN, CH 1, program none, AUDIO IN STEREO) heard on
+// `outputTrack` (0–15); its sample / plug-in go. One undo step "LOAD MIDI". False when the index is invalid or the slot
+// already is exactly that.
+bool trackerLoadMidiInstrument(edit::CommandBus&, int index, int outputTrack);
 // The autosave's record of a PLUGIN instrument's state (clap::StateStore content id), no undo step (as
 // domain::plugins::recordPluginState). False when nothing changed or the slot holds no plug-in.
 bool trackerRecordInstrumentState(edit::CommandBus&, int index, const std::string& stateId);
@@ -66,7 +70,17 @@ enum class InstrumentField : int
     Hold,      // 0–128 (128 = INFINITY)
     Release,   // 0–128 (128 = INFINITY)
     Slices,    // 0 = SLICED notes off, else on with that grid count (snapped to 2 / 4 / 8 / 16 / 32 / 64)
-    OutputTrack, // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
+    OutputTrack, // M3: a PLUGIN / MIDI instrument's OUTPUT TRACK 0–15
+    // 0.10.0: a MIDI instrument (ignored on other slots)
+    MidiPort,      // 0 DIN, 1 USB, 2 BOTH
+    MidiChannel,   // 1–16
+    MidiProgram,   // −1 = none, 0–127
+    MidiBankMsb,   // −1 = none, 0–127
+    MidiBankLsb,   // −1 = none, 0–127
+    MidiTranspose, // −48…+48
+    MidiVoices,    // 0 POLY, 1 MONO
+    MidiAudioIn,   // 0 OFF, 1 STEREO, 2 L, 3 R
+    MidiSendEarly, // 0–1000 tenths of a millisecond
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);

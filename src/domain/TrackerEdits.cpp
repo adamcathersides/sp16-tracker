@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 
 namespace domain
@@ -35,6 +36,7 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
         slot.playback.sample = sampleId;
         slot.name = name;
         slot.plugin = {};
+        slot.midi = {};
     }
     while (! next.empty() && ! next.back().used())
         next.pop_back();
@@ -92,6 +94,23 @@ bool trackerLoadPluginInstrument(edit::CommandBus& bus, int index, const std::st
         return false;
     next[static_cast<std::size_t>(index)] = std::move(fresh);
     bus.execute(edit::makeSetValue("LOAD INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    return true;
+}
+
+bool trackerLoadMidiInstrument(edit::CommandBus& bus, int index, int outputTrack)
+{
+    if (index < 0 || index >= model::kTrackerInstruments)
+        return false;
+    auto next = bus.project().instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    model::TrackerInstrument fresh;
+    fresh.midi.enabled = true;
+    fresh.outputTrack = std::clamp(outputTrack, 0, core::kTracks - 1);
+    if (next[static_cast<std::size_t>(index)] == fresh)
+        return false;
+    next[static_cast<std::size_t>(index)] = std::move(fresh);
+    bus.execute(edit::makeSetValue("LOAD MIDI", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
 
@@ -196,6 +215,23 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
                 inst.slices.gridCount = slice::validCount(static_cast<int>(std::min<std::int64_t>(value, 64)));
             break;
         case InstrumentField::OutputTrack: inst.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
+        case InstrumentField::MidiPort:
+            inst.midi.port = static_cast<model::MidiPortSel>(std::clamp<std::int64_t>(value, 0, 2));
+            break;
+        case InstrumentField::MidiChannel: inst.midi.channel = static_cast<int>(std::clamp<std::int64_t>(value, 1, 16)); break;
+        case InstrumentField::MidiProgram: inst.midi.program = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiBankMsb: inst.midi.bankMsb = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiBankLsb: inst.midi.bankLsb = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiTranspose: inst.midi.transpose = static_cast<int>(std::clamp<std::int64_t>(value, -48, 48)); break;
+        case InstrumentField::MidiVoices:
+            inst.midi.voices = value != 0 ? model::MidiVoices::Mono : model::MidiVoices::Poly;
+            break;
+        case InstrumentField::MidiAudioIn:
+            inst.midi.audioIn = static_cast<model::AudioReturn>(std::clamp<std::int64_t>(value, 0, 3));
+            break;
+        case InstrumentField::MidiSendEarly:
+            inst.midi.sendEarlyTenthsMs = static_cast<int>(std::clamp<std::int64_t>(value, 0, 1000));
+            break;
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
@@ -223,6 +259,14 @@ std::string trackerInstrumentLabel(const model::Project& p, int index)
         return {};
     if (! in.name.empty())
         return in.name;
+    if (in.isMidi())
+    {
+        constexpr const char* kPorts[] = {"DIN", "USB", "BOTH"};
+        char label[32];
+        std::snprintf(label, sizeof label, "MIDI %s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)],
+                      std::clamp(in.midi.channel, 1, 16));
+        return label;
+    }
     if (in.isPlugin())
         return ! in.plugin.name.empty() ? in.plugin.name : in.plugin.id;
     const auto* ref = p.sample(in.sample());
@@ -262,7 +306,7 @@ bool trackerAssignSample(edit::CommandBus& bus, int index, const SampleLoad& loa
     if (static_cast<int>(next.size()) <= index)
         next.resize(static_cast<std::size_t>(index + 1));
     auto& in = next[static_cast<std::size_t>(index)];
-    if (in.isPlugin() || ! in.used())
+    if (in.isPlugin() || in.isMidi() || ! in.used())
     {
         in = {}; // a fresh sample instrument
         in.name = load.ref.name;
