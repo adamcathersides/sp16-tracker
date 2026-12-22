@@ -5,6 +5,45 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [1.0.0]
+
+A milestone: external synths become instruments. A pool slot can now play a MIDI device, hear it back through LINE IN
+with its own effects on a mixer channel, line its timing up with the samples, and phrases can play chords.
+
+### Added
+- **MIDI instruments.** LOAD INSTRUMENT › **MIDI** turns the selected slot into a MIDI slot (named `DIN CH 01`):
+  - **PORT**: DIN, USB (the SP-16's USB-B port to a computer), BOTH, or any class-compliant USB MIDI device plugged into
+    the **USB-A** port, by name (found again after a replug; `NOT CONNECTED` while it is unplugged). On the desktop app
+    PORT lists the computer's MIDI ports.
+  - CHANNEL, PROGRAM (`--` = none), BANK / BANK LSB, TRANSPOSE, OUT TRK, **VOICES** POLY / MONO.
+  - Slots sharing a port and channel share the synth: a PROGRAM goes out only when it differs from the last one sent
+    there; MONO treats the channel as one voice.
+  - Every way a note can end sends its Note Off: OFF, CUT, the next note, STOP, mute, a slot or port change, a
+    project load, unplugging, quitting.
+  - Green slot lamps, a `MIDI` badge in POOL, a MIDI card on the INSTRUMENT MENU.
+- **Audio return.** AUDIO IN (STEREO, L or R of LINE IN) brings the synth back through the slot's own FX1 / FX2 / LFO
+  into its OUT TRK's channel, before that track's FX, fader and mute (up to two returns; slots on one input and track
+  share it; a `CLASH` or `INPUT MONITOR ALSO ON` warning when inputs collide or would be heard twice).
+- **SEND EARLY** (0–100 ms): a MIDI slot's notes, and the phrases they start, go out that much early so the returned
+  audio lands on the beat with the samples. Samples stay on time. Holds under external MIDI clock.
+- **MEASURE**: with the song stopped, five pings to the synth, listened for on the return; the median round trip
+  becomes SEND EARLY (one undo step). `NO SOUND`, `UNSTEADY`, `TOO LONG`, `NO RESULT` when it cannot.
+- **Chord phrases.** Phrases have 1–4 note columns: **COLS** on PHRASE's knob 6, the columns side by side, the cursor
+  moves field by field across them. MIDI and plug-in slots play every column (MONO MIDI: the whole chord together);
+  sample slots play column 1 (the others dimmed). An OFF in a column ends only that note.
+- **Phrases on plug-in slots** (INSTRUMENT PHRASE rail), so plug-ins can play chords too.
+- Manual: a new **MIDI instruments** page with a step-by-step set-up; phrases › Chords.
+
+### Changed
+- PHRASE's **BASE** moved to the second knob page (tap the knob strip's tab); COLS took knob 6.
+- Plug-in instruments: song notes are now one held note per track (per chord column) and are always released. Before,
+  overlapping notes on a plug-in could pile up and the oldest were dropped without a Note Off.
+- The engine takes up to 128 note events per block (was 64), so busy chord lines on many tracks keep every note.
+
+### Fixed
+- Chord / phrase notes on plug-in slots could be left hanging when a phrase was replaced, stopped or shortened.
+- A finished one-shot audition no longer leaves notes behind on its track.
+
 ## [0.9.0]
 
 The second half of the tidy-up: what was left of freesp16's step sequencer inside the engine, the document model
