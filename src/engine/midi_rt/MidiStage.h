@@ -97,11 +97,14 @@ public:
     // Fork (0.10.0), the pool MIDI sender. setPoolPorts: the hub ports (masks) of "DIN" / "USB" (setSyncPorts sets
     // them to its two slots). poolSlotChanged: slot i's port / channel changed or it is no MIDI slot any more — its
     // held notes end at the next block (old address). poolProgramsChanged: a program / bank changed — each slot's
-    // next note sends its program again. requestPoolAllOff: every held pool note ends (project load; app quit: task A4).
+    // next note sends its program again. requestPoolAllOff: every held pool note ends at the next block (project load).
+    // endPoolNotes (app quit, the audio thread STOPPED: it is that thread's work): every held pool note's Note Off goes
+    // to the hub now (PortManager::flushOut then waits until the ports have written them).
     void setPoolPorts(std::uint32_t din, std::uint32_t usb) noexcept { poolOut_.setPorts(din, usb); }
     void poolSlotChanged(int instrument) noexcept;
     void poolProgramsChanged() noexcept { poolOut_.forgetPrograms(); }
     void requestPoolAllOff() noexcept { poolAllOff_ = true; }
+    void endPoolNotes() noexcept;
     const PoolMidiOut& poolOut() const noexcept { return poolOut_; }
     void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; } // tests; the listener publishes through the hub
     void setAudioGrid(const BeatGrid& g) noexcept { audioGrid_ = g; } // tests; AudioBeatSync publishes through the hub

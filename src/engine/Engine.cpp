@@ -235,6 +235,7 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
     if (s.midi.on && (was.program != s.midi.program || was.bankMsb != s.midi.bankMsb || was.bankLsb != s.midi.bankLsb))
         midi_.poolProgramsChanged();
     poolSettings_[static_cast<std::size_t>(index)] = s;
+    sequencer_.setEarly(index, s.midi.on ? s.midi.sendEarlyTenthsMs : 0); // SEND EARLY (MIDI slots only)
     for (int t = 0; t < kTracks; ++t) // an edit of its FX / LFO reaches the lanes that hold it now
         if (laneOwner_[static_cast<std::size_t>(t)] == index)
         {

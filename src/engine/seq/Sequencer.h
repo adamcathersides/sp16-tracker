@@ -101,6 +101,9 @@ public:
     std::uint32_t songSwaps() const noexcept { return tracker_.swaps(); }
     // Fork, ARRANGER JUMP: playing, song row `row` plays from the next row tick; stopped, the next start begins there.
     void songLocate(int row) noexcept { tracker_.locate(row); }
+    // Fork (0.10.0), SEND EARLY: pool slot i's notes leave tenthsMs × 0.1 ms before their row (a MIDI slot's SEND
+    // EARLY; 0 = on time). TrackerPlayer::setEarly.
+    void setEarly(int instrument, int tenthsMs) noexcept { tracker_.setEarly(instrument, tenthsMs); }
     int songCued() const noexcept { return tracker_.cued(); }
     const SongImage* song() const noexcept { return tracker_.image(); }
     const SongImage* queuedSong() const noexcept { return tracker_.queued(); }

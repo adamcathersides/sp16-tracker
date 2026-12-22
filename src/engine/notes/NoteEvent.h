@@ -22,6 +22,16 @@ namespace engine::notes
 {
 enum class NoteKind : std::uint8_t { On, Half, LockOnly, Off, Choke, AllOff, Bend, Pressure, Cc, Expr };
 enum class NoteSource : std::uint8_t { Pad, Midi, Sequencer, Retrigger, Repeat };
+// Fork (0.10.0), SEND EARLY (design §6.3): the song player sends a MIDI slot's notes early, by the slot's SEND EARLY.
+//   OnTime   every other event (the default)
+//   Early    a MIDI slot's song / phrase note (On) or the end of one (Off: ends the track's song notes of earlier
+//            rows, songTime < this one's) sent early; only the pool MIDI sender sees it (the router passes it on in
+//            blockEvents() without its rules; no sink, LFO, ducker or MIDI-track output reads it)
+//   Shadow   the On at the row's own time of a note sent Early: routed as any On (it cuts the track's sample, stops
+//            its phrase, ducks); the pool MIDI sender sends nothing for it
+//   Cancel   a note sent early whose row will not play (JUMP, a queue change, an edit, a new SEND EARLY): the pool
+//            MIDI sender ends the track's song notes of exactly that songTime at once (Early's routing)
+enum class SongLane : std::uint8_t { OnTime, Early, Shadow, Cancel };
 
 // A step's locks: a view owned by the sender for the whole block (the sequencer's pattern image, the slice-pad bank).
 struct LockSet
@@ -56,7 +66,17 @@ struct NoteEvent
     std::int32_t recordFrames = 0;   // live pads: where a recording places the hit, frames from the block's start
     float value = 0.0f;              // Bend / Pressure / Cc / Expr
     const LockSet* locks = nullptr;  // null = no locks (pads)
+    // Fork (0.10.0): the song time (PPQ) of the row this song / phrase event belongs to (its time without SEND EARLY);
+    // < 0 = none (pads, MIDI in, the phrase audition, STOP). The pool MIDI sender ends a track's song notes in row
+    // order with it, whatever order SEND EARLY sends them in.
+    double songTime = -1.0;
+    SongLane lane = SongLane::OnTime;
 };
+// Fork (0.10.0): only the pool MIDI sender reads it (SongLane Early / Cancel).
+constexpr bool poolMidiOnly(const NoteEvent& e) noexcept
+{
+    return e.lane == SongLane::Early || e.lane == SongLane::Cancel;
+}
 
 // A consumer of one track's routed notes (plan §5.3): SampleInstrument, the MIDI-out and AS-1 sinks, a plugin.
 // Called on the audio thread in frame order, after the router's rules; never allocates.

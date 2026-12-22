@@ -821,3 +821,39 @@ TEST_CASE("voice.pool: a MIDI slot's note cuts the track's sounding sample", "[v
     r->blocks(20);
     CHECK_FALSE(r->src(0).voice().mainActive());
 }
+
+TEST_CASE("notes.router: a full block never drops an end — the newest pending On makes room (fork 0.10.0)",
+          "[notes][poolmidi]")
+{
+    auto r = makeRig();
+    // A MIDI-in note held from the last block: its Off must reach the sinks (else the external note hangs).
+    REQUIRE(r->router.pushMidi(2, 0, 64, 0, 0, 100, 0));
+    r->block();
+    for (int i = 0; i < NoteRouter::kMaxEvents; ++i) // the sequencer fills the block
+        REQUIRE(r->router.push(Rig::event(i & 15, NoteKind::On, i)));
+    r->router.midiOff(10, 64, 0, 0);
+    CHECK(r->router.push(Rig::event(5, NoteKind::AllOff, 20)));
+    CHECK(r->router.push(Rig::event(6, NoteKind::Choke, 30)));
+    CHECK(r->router.dropped() == 3); // three Ons made room
+    r->block();
+    const auto ev = r->router.blockEvents();
+    REQUIRE(ev.size() == static_cast<std::size_t>(NoteRouter::kMaxEvents));
+    int offs = 0, allOffs = 0, chokes = 0, ons = 0;
+    for (const auto& e : ev)
+    {
+        offs += e.kind == NoteKind::Off && e.track == 2 && e.source == NoteSource::Midi ? 1 : 0;
+        allOffs += e.kind == NoteKind::AllOff ? 1 : 0;
+        chokes += e.kind == NoteKind::Choke ? 1 : 0;
+        ons += e.kind == NoteKind::On ? 1 : 0;
+    }
+    CHECK(offs == 1);
+    CHECK(allOffs == 1);
+    CHECK(chokes == 1);
+    CHECK(ons == NoteRouter::kMaxEvents - 3);
+    for (const auto& e : ev) // the newest Ons (frames 61–63) went
+        CHECK((e.kind != NoteKind::On || e.frame < 61));
+    // Only ends in the block: a further end is refused (counted).
+    for (int i = 0; i < NoteRouter::kMaxEvents; ++i)
+        REQUIRE(r->router.push(Rig::event(i & 15, NoteKind::AllOff, 0)));
+    CHECK_FALSE(r->router.push(Rig::event(0, NoteKind::Off, 0)));
+}

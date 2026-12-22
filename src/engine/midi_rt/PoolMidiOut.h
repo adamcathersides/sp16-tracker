@@ -23,6 +23,10 @@
 //   held back   an On whose same-key / MONO Off or whose PROGRAM was refused waits in the table (onPending) and goes
 //               out at the next block's start after them — the wire order stays Off, PROGRAM, On. Ended before it
 //               went out, it is dropped (nothing to switch off).
+//   SEND EARLY  song notes carry their row's song time; a track's song notes end in row order (an earlier row's
+//               event never ends a later row's note sent early). SongLane Early: sent / ended early (only notes sent
+//               early end that way); Shadow: the on-time copy of an early note (ends, sends nothing); Cancel: a note
+//               sent early whose row will not play ends at once (NoteEvent.h).
 #pragma once
 
 #include "core/Limits.h"
@@ -88,6 +92,8 @@ private:
         std::int16_t instrument = -1;
         std::int32_t noteId = notes::kNoNote;
         std::uint32_t seq = 0; // age: the lowest is the oldest
+        double songTime = -1.0; // SEND EARLY: its row's song time (NoteEvent::songTime), < 0 = none
+        bool early = false;     // sent early (SongLane::Early)
         Program program {};    // the slot's program to send before the On (program −1 = none)
     };
 

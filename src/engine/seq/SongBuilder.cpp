@@ -79,6 +79,19 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
         else
             e.instrument = last[e.track] >= 0 ? last[e.track] : std::int16_t {0};
     }
+    // SEND EARLY (fork 0.10.0): the instrument each event's track holds before it (−1 after an OFF / CUT); before the
+    // track's first event, what it holds at the song's end (the song loops).
+    std::array<std::int16_t, core::kTracks> holds {};
+    holds.fill(-1);
+    for (int pass = 0; pass < 2; ++pass)
+        for (auto& e : img->events)
+        {
+            if (e.note == model::trk::kNoteNone)
+                continue; // controls only
+            if (pass == 1)
+                e.held = holds[e.track];
+            holds[e.track] = e.note >= 0 ? e.instrument : std::int16_t {-1};
+        }
     img->finish();
     return img;
 }

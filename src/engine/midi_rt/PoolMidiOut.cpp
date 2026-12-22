@@ -143,10 +143,30 @@ void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::Poo
         slot->instrument = static_cast<std::int16_t>(instrument);
         slot->noteId = e.noteId;
         slot->seq = ++seq_;
+        slot->songTime = e.songTime;
+        slot->early = e.lane == notes::SongLane::Early;
         slot->program = Program {m.program, m.bankMsb, m.bankLsb};
         trySend(*slot, at, out); // refused (an Off before it, its program, the On): held back to the next block
     }
 }
+
+// Fork (0.10.0), SEND EARLY (design §6.3): song notes end in row order (songTime), whatever order they are sent in.
+// A song event ends the track's held song notes of earlier rows; one sent Early (a MIDI slot's note, or the end of
+// one) ends only the notes that were sent Early too — a note sent on time ends at its next row's own time (the On,
+// its Shadow, OFF / CUT). An event without a songTime (the phrase audition) ends them all, as before.
+namespace
+{
+bool endsHeld(const notes::NoteEvent& e, double heldTime, bool heldEarly) noexcept
+{
+    if (e.songTime < 0.0 || heldTime < 0.0)
+        return true;
+    if (e.lane == notes::SongLane::Cancel)
+        return heldEarly && heldTime >= e.songTime - 1e-9;
+    if (e.lane == notes::SongLane::Early && ! heldEarly)
+        return false;
+    return heldTime < e.songTime - 1e-9;
+}
+} // namespace
 
 void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMidiLookup& lookup,
                           std::uint16_t mutedTracks, std::int64_t blockStart, OutScheduler& out) noexcept
@@ -161,16 +181,31 @@ void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMi
     {
         const std::int64_t at = blockStart + e.frame;
         const int t = e.track & kTrackMask;
+        const bool early = e.lane != notes::SongLane::OnTime && e.lane != notes::SongLane::Shadow;
+        if (early) // SEND EARLY: song notes of the track (owner t) sent early, ended in row order
+        {
+            const bool allVoices = e.kind != NoteKind::On;
+            for (auto& h : held_)
+                if (h.used && h.owner == t && (allVoices || h.voice == voiceOf(e)) && endsHeld(e, h.songTime, h.early))
+                    end(h, at, out);
+            const int i = instrumentOf(e);
+            const voice::PoolMidi* m = lookup.get(i);
+            if (e.kind == NoteKind::On && e.lane == notes::SongLane::Early && m != nullptr && (mutedTracks >> t & 1u) == 0)
+                on(e, i, *m, at, out);
+            continue;
+        }
         switch (e.kind)
         {
             case NoteKind::On:
             {
                 // §6.2 "the next note on the same track": a sequencer / phrase note ends the track's held MIDI note
-                // of its voice, whatever slot it plays (a sample, a plug-in, another MIDI slot).
+                // of its voice, whatever slot it plays (a sample, a plug-in, another MIDI slot) — of earlier rows.
                 if (! isLive(e))
                     for (auto& h : held_)
-                        if (h.used && h.owner == t && h.voice == voiceOf(e))
+                        if (h.used && h.owner == t && h.voice == voiceOf(e) && endsHeld(e, h.songTime, h.early))
                             end(h, at, out);
+                if (e.lane == notes::SongLane::Shadow)
+                    break; // its On went out early
                 const int i = instrumentOf(e);
                 const voice::PoolMidi* m = lookup.get(i);
                 if (m != nullptr && (mutedTracks >> t & 1u) == 0)
@@ -183,14 +218,16 @@ void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMi
                 const int owner = ownerOf(e);
                 for (auto& h : held_)
                     if (h.used && (h.owner & kTrackMask) == t &&
-                        (e.noteId != notes::kNoNote ? h.noteId == e.noteId : (h.owner == owner && h.voice == voiceOf(e))))
+                        (e.noteId != notes::kNoNote ? h.noteId == e.noteId
+                                                    : (h.owner == owner && h.voice == voiceOf(e) &&
+                                                       endsHeld(e, h.songTime, h.early))))
                         end(h, at, out);
                 break;
             }
             case NoteKind::Choke:
             case NoteKind::AllOff:
                 for (auto& h : held_)
-                    if (h.used && (h.owner & kTrackMask) == t)
+                    if (h.used && (h.owner & kTrackMask) == t && (h.owner != t || endsHeld(e, h.songTime, h.early)))
                         end(h, at, out);
                 break;
             default: break;

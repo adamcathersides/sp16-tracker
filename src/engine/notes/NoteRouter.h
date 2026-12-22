@@ -89,7 +89,7 @@ public:
 class NoteRouter
 {
 public:
-    static constexpr int kMaxEvents = 64;     // per block; further events of a block are refused
+    static constexpr int kMaxEvents = 64;     // per block; further Ons are refused (an end takes the newest On's place)
     static constexpr int kMaxLiveEvents = 48; // live notes per block; the other 16 are kept for producers
     static constexpr int kMaxHeldMidi = 64;   // MIDI notes held at once (further note-ons play unpaired: one shot)
 

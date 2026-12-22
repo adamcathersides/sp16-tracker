@@ -466,3 +466,88 @@ TEST_CASE("poolmidi: a held-back note ended before it went out sends no Off", "[
     r.run();
     CHECK(r.wire.empty());
 }
+
+// ---- SEND EARLY (task A4, design §6.3): song notes carry their row's time and end in row order ----
+namespace
+{
+using engine::notes::SongLane;
+NoteEvent& timed(Rig& r, double songTime, SongLane lane)
+{
+    r.events.back().songTime = songTime;
+    r.events.back().lane = lane;
+    return r.events.back();
+}
+} // namespace
+
+TEST_CASE("poolmidi: SEND EARLY — an early note is not ended by an earlier row's event sent after it", "[poolmidi][early]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 62, 100, 3); // row at 2.0, sent early
+    timed(r, 2.0, SongLane::Early);
+    r.on(0, 0, 60, 100, 9); // the row before (a sample, at 1.75) plays after it
+    timed(r, 1.75, SongLane::OnTime);
+    r.kind(0, NoteKind::AllOff, engine::notes::kNoNote, 10); // an OFF of an earlier row (1.5)
+    timed(r, 1.5, SongLane::OnTime);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 62, 100, 3)});
+    r.on(0, 1, 62, 100, 5); // its Shadow at its row: ends nothing of its own, sends nothing
+    timed(r, 2.0, SongLane::Shadow);
+    r.run();
+    CHECK(r.wire.empty());
+    CHECK(r.out.heldCount() == 1);
+    r.kind(0, NoteKind::Off, engine::notes::kNoNote, 7); // the next row's end, sent early
+    timed(r, 2.25, SongLane::Early);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 62, 7)});
+}
+
+TEST_CASE("poolmidi: SEND EARLY — an early note's On ends the previous early note; an on-time note waits for its row",
+          "[poolmidi][early]")
+{
+    Rig r;
+    r.midi(1);
+    r.midi(2, 3); // an on-time MIDI slot (SEND EARLY 0) on channel 4
+    r.on(0, 2, 50);
+    timed(r, 1.0, SongLane::OnTime);
+    r.run();
+    r.on(0, 1, 62, 100, 4); // the row after next (1.5), sent early: the on-time note of 1.0 is not its business
+    timed(r, 1.5, SongLane::Early);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 62, 100, 4)});
+    r.on(0, 0, 40, 100, 2); // row 1.25 (a sample) at its time: ends 1.0's note, not 1.5's
+    timed(r, 1.25, SongLane::OnTime);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(3, 50, 2)});
+    r.on(0, 1, 64, 100, 1); // row 1.75 sent early: ends 1.5's
+    timed(r, 1.75, SongLane::Early);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 62, 1), noteOn(0, 64, 100, 1)});
+}
+
+TEST_CASE("poolmidi: SEND EARLY — a Cancel ends the notes sent early for that row and later, at once", "[poolmidi][early]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    timed(r, 1.0, SongLane::Early);
+    r.run();
+    r.on(0, 1, 62, 100, 2); // a phrase line after it, same row's phrase (1.0 + an eighth)
+    timed(r, 1.125, SongLane::Early);
+    r.run();
+    r.on(1, 1, 70);
+    timed(r, 1.0, SongLane::Early); // another track: not cancelled
+    r.run();
+    REQUIRE(r.out.heldCount() == 2);
+    r.kind(0, NoteKind::AllOff, engine::notes::kNoNote, 0);
+    timed(r, 1.125, SongLane::Cancel);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 62)});
+    CHECK(r.out.heldCount() == 1);
+    // STOP still ends everything.
+    r.sched.beginBlock(r.block);
+    r.out.allOff(r.block, r.sched);
+    r.collect();
+    CHECK(r.out.heldCount() == 0);
+    CHECK(r.offs == r.ons);
+}

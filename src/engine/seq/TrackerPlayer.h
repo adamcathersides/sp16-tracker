@@ -12,6 +12,15 @@
 // on, wrapping at the song's end, until it enters it). locate() moves the play position to a song row at the next
 // row tick (playing) or makes it the next start's row (stopped). The player keeps an anchor (the song row playing at
 // startPpq_); rowAt() / collect() walk the rows from it, so the playhead and the events agree.
+// Fork (0.10.0), SEND EARLY (design §6.3): a MIDI slot's song notes (and the phrases they start) leave its SEND EARLY
+// (setEarly, 0.1 ms) before their row, on the row path the player will play (loop wrap, a pending JUMP, the queued
+// image). Each such note goes out twice: SongLane::Early at row − early (only the pool MIDI sender sees it) and a
+// Shadow at the row (the track's sample cut, phrase stop, ducking — as any note). The note the track held before
+// ends early by its own SEND EARLY (an Early Off at row − held's early; OFF / CUT likewise). At PLAY, and when the
+// path changes (JUMP, queue, a new image, a new SEND EARLY: replan), notes whose early time has passed go out at the
+// block's start (late, not dropped) and notes sent early whose rows will not play get a Cancel at once; a ring of
+// the notes sent early (kSent) tells them apart. Every song event carries its row's time (NoteEvent::songTime): the
+// pool MIDI sender ends notes in row order. With no SEND EARLY nothing changes.
 #pragma once
 
 #include "core/Limits.h"
@@ -55,6 +64,10 @@ struct SongEvent
     // Controls that hold until changed (Developer 2026-12-12); an event may carry only these (note −1):
     std::int16_t level = -1;      // VOL: the track's instrument level 0–128 (128 = unity), −1 = no change
     std::int16_t send = -1;       // Wxx: the track's SEND AMOUNT 0–127, −1 = no change
+    // Fork (0.10.0), SEND EARLY: the instrument the track holds before this event (song order; before the track's
+    // first event, the one it holds at the song's end, as the song loops; −1 = none, after an OFF / CUT): a MIDI slot
+    // held there ends SEND EARLY before this row, as it started.
+    std::int16_t held = -1;
     std::uint32_t locks = 0;      // index into SongImage::lockSets (the INSTRUMENT lock), or kNoLocks
     static constexpr std::uint32_t kNoLocks = 0xFFFFFFFFu;
 };
@@ -116,6 +129,10 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& instrument,
 class TrackerPlayer
 {
 public:
+    TrackerPlayer() noexcept { earlyPhrases_.setLane(notes::SongLane::Early); }
+    TrackerPlayer(const TrackerPlayer&) = delete;
+    TrackerPlayer& operator= (const TrackerPlayer&) = delete;
+
     // The song to play (null = nothing); a new image keeps the position (row) of the old one. Fork (ARRANGER LOOP):
     // while playing, the row playing now becomes the anchor, so a changed loop range or LPB goes on from there.
     void install(const SongImage* image) noexcept
@@ -128,12 +145,19 @@ public:
             startPpq_ += static_cast<double>(k) * rowQ;
             startRow_ = row < image->totalRows ? row : 0;
         }
+        if (running_ && image != image_)
+            replan_ = true; // SEND EARLY: notes sent early for rows of the old image
         image_ = image;
     }
     const SongImage* image() const noexcept { return image_; }
     // Fork, P3c (JAM): `next` starts where the current image's pass ends (row 0 there); swaps() counts the starts so
     // the owner can retire the old image. Null = nothing queued.
-    void queue(const SongImage* next) noexcept { next_ = next; }
+    void queue(const SongImage* next) noexcept
+    {
+        if (running_ && next != next_)
+            replan_ = true;
+        next_ = next;
+    }
     const SongImage* queued() const noexcept { return next_; }
     void swapNow() noexcept // stopped: the queued image is the song from now (row 0 at the next start)
     {
@@ -155,6 +179,8 @@ public:
         lastP_ = startPpq;
         phrases_.stopAll();
         resetControls();
+        resetEarly();
+        startEarly_ = true; // SEND EARLY: notes due before the start go out at it
     }
     void stop() noexcept
     {
@@ -162,13 +188,17 @@ public:
         jump_ = -1;
         phrases_.stopAll();
         resetControls();
+        resetEarly(); // (STOP ends every pool MIDI note: MidiStage)
     }
     // Fork, ARRANGER JUMP: playing, song row `row` starts at the next row tick (the start point stays); stopped, every
     // start plays from it until the next locate() while stopped (row 0 = the top again). Past the song's end = row 0.
     void locate(std::int32_t row) noexcept
     {
         if (running_)
+        {
             jump_ = std::max(0, row);
+            replan_ = true;
+        }
         else
             cue_ = std::max(0, row);
     }
@@ -181,6 +211,32 @@ public:
     // Fork 0.3.0: every phrase of every instrument (Zxx), kPhraseAll entries: instrument × 16 + phrase.
     void setPhraseAll(const PhraseImage* const* table) noexcept { phraseAll_ = table; }
     PhrasePlayer& phrases() noexcept { return phrases_; }
+    PhrasePlayer& earlyPhrases() noexcept { return earlyPhrases_; } // fork (0.10.0): phrases of notes sent early
+
+    // Fork (0.10.0), SEND EARLY: instrument i's notes leave `tenthsMs` × 0.1 ms (0–1000) before their row (0 = on
+    // time; the engine sets a MIDI slot's SEND EARLY, every other slot 0). The sample rate converts it to PPQ.
+    static constexpr int kMaxEarly = 1000;
+    void setEarly(int instrument, int tenthsMs) noexcept
+    {
+        if (instrument < 0 || instrument >= kPhraseInstruments)
+            return;
+        const auto v = static_cast<std::uint16_t>(std::clamp(tenthsMs, 0, kMaxEarly));
+        auto& slot = early_[static_cast<std::size_t>(instrument)];
+        if (slot == v)
+            return;
+        slot = v;
+        maxEarly_ = 0;
+        for (const auto e : early_)
+            maxEarly_ = std::max<int>(maxEarly_, e);
+        if (running_)
+            replan_ = true;
+    }
+    int early(int instrument) const noexcept
+    {
+        return instrument >= 0 && instrument < kPhraseInstruments ? early_[static_cast<std::size_t>(instrument)] : 0;
+    }
+    void setSampleRate(double sampleRate) noexcept { sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate; }
+
     // The song row playing at `ppq` (looped), −1 when there is no song.
     std::int32_t rowAt(double ppq) const noexcept
     {
@@ -193,6 +249,13 @@ public:
     template <class Sink>
     void collect(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
     {
+        if (maxEarly_ > 0 || replan_ || sentCount() > 0)
+            collectEarly(p0, p1, ppqPerFrame, sink); // first: it reads the plan (anchor, jump, queue) as it stands
+        else
+        {
+            startEarly_ = replan_ = false;
+            earlyPhrases_.stopAll(); // (no SEND EARLY: nothing runs early)
+        }
         lastP_ = p1;
         double from = p0; // fork, ARRANGER JUMP: [p0, from) already collected
         if (jump_ >= 0) // at the next row tick (inside this block: split there)
@@ -249,20 +312,8 @@ private:
         const SongImage* img = image_;
         if (! valid(img) || p1 <= p0)
             return;
-        // Fork, ARRANGER LOOP: the rows from the anchor are runs of consecutive song rows (Path); the block touches
-        // rows k in [kLo, kHi] counted from the anchor (a delay moves a row by < 1 row either way).
-        const double rowQ = 1.0 / static_cast<double>(img->lpb);
-        const double kLo = (p0 - startPpq_) / rowQ - 1.0, kHi = (p1 - startPpq_) / rowQ + 1.0;
-        const Path path = pathOf(*img);
-        collectRun(*img, 0, path.anchor, path.first, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
-        if (path.middle > 0)
-            collectRun(*img, path.first, 0, path.middle, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
-        const std::int64_t rep = path.first + path.middle;
-        const auto per = static_cast<double>(path.period);
-        const auto j0 = std::max<std::int64_t>(0, static_cast<std::int64_t>(std::floor((kLo - static_cast<double>(rep)) / per)));
-        const auto j1 = static_cast<std::int64_t>(std::floor((kHi - static_cast<double>(rep)) / per));
-        for (auto j = j0; j <= j1; ++j)
-            collectRun(*img, rep + j * path.period, path.repeat, path.period, kLo, kHi, p0, p1, b0, ppqPerFrame, sink);
+        walk(*img, startPpq_, startRow_, p0, p1,
+             [&](const SongEvent& e, double at) { emit(*img, e, at, frameAt(at, b0, ppqPerFrame), sink); });
     }
 
     // Fork, ARRANGER LOOP: from the anchor (song row `anchor`) the song plays `first` rows on from it, then `middle`
@@ -276,10 +327,11 @@ private:
         std::int64_t period = 1;
     };
     static bool valid(const SongImage* img) noexcept { return img != nullptr && img->totalRows > 0 && img->lpb > 0; }
-    Path pathOf(const SongImage& img) const noexcept
+    Path pathOf(const SongImage& img) const noexcept { return pathOf(img, startRow_); }
+    static Path pathOf(const SongImage& img, std::int32_t startRow) noexcept
     {
         const std::int32_t n = img.totalRows;
-        const std::int32_t s = std::clamp(startRow_, 0, n - 1);
+        const std::int32_t s = std::clamp(startRow, 0, n - 1);
         const std::int32_t ls = img.loopStart, le = img.loopEnd;
         if (ls >= 0 && le > ls && le <= n)
             return s < le ? Path {s, le - s, 0, ls, le - ls} : Path {s, n - s, le, ls, le - ls};
@@ -297,9 +349,10 @@ private:
     }
     // P3c: where the playing pass ends, in rows after the anchor (≥ k): the end of a run (the song's end or the loop
     // range's); right at the anchor (just started) = now.
-    double nextWrap(const SongImage& img, double k) const noexcept
+    double nextWrap(const SongImage& img, double k) const noexcept { return nextWrap(img, startRow_, k); }
+    static double nextWrap(const SongImage& img, std::int32_t startRow, double k) noexcept
     {
-        const Path p = pathOf(img);
+        const Path p = pathOf(img, startRow);
         if (k <= 1e-9)
             return 0.0;
         if (k <= static_cast<double>(p.first) + 1e-9)
@@ -310,16 +363,36 @@ private:
         const auto per = static_cast<double>(p.period);
         return rep + std::ceil((k - rep) / per - 1e-9) * per;
     }
+    // Every event of `img` played from the anchor (song row anchorRow at anchorPpq) whose time is in [p0, p1), in
+    // row order: fn(event, time).
+    template <class Fn>
+    static void walk(const SongImage& img, double anchorPpq, std::int32_t anchorRow, double p0, double p1, Fn&& fn) noexcept
+    {
+        // Fork, ARRANGER LOOP: the rows from the anchor are runs of consecutive song rows (Path); the block touches
+        // rows k in [kLo, kHi] counted from the anchor (a delay moves a row by < 1 row either way).
+        const double rowQ = 1.0 / static_cast<double>(img.lpb);
+        const double kLo = (p0 - anchorPpq) / rowQ - 1.0, kHi = (p1 - anchorPpq) / rowQ + 1.0;
+        const Path path = pathOf(img, anchorRow);
+        walkRun(img, anchorPpq, 0, path.anchor, path.first, kLo, kHi, p0, p1, fn);
+        if (path.middle > 0)
+            walkRun(img, anchorPpq, path.first, 0, path.middle, kLo, kHi, p0, p1, fn);
+        const std::int64_t rep = path.first + path.middle;
+        const auto per = static_cast<double>(path.period);
+        const auto j0 = std::max<std::int64_t>(0, static_cast<std::int64_t>(std::floor((kLo - static_cast<double>(rep)) / per)));
+        const auto j1 = static_cast<std::int64_t>(std::floor((kHi - static_cast<double>(rep)) / per));
+        for (auto j = j0; j <= j1; ++j)
+            walkRun(img, anchorPpq, rep + j * path.period, path.repeat, path.period, kLo, kHi, p0, p1, fn);
+    }
     // One run: song rows [r0, r0 + len) from k = kA rows after the anchor; its events that land in [p0, p1).
-    template <class Sink>
-    void collectRun(const SongImage& img, std::int64_t kA, std::int32_t r0, std::int64_t len, double kLo, double kHi,
-                    double p0, double p1, double b0, double ppqPerFrame, Sink& sink) noexcept
+    template <class Fn>
+    static void walkRun(const SongImage& img, double anchorPpq, std::int64_t kA, std::int32_t r0, std::int64_t len,
+                        double kLo, double kHi, double p0, double p1, Fn& fn) noexcept
     {
         const auto ka = static_cast<double>(kA);
         if (ka + static_cast<double>(len) < kLo || ka > kHi)
             return;
         const double rowQ = 1.0 / static_cast<double>(img.lpb);
-        const double base = startPpq_ + ka * rowQ;
+        const double base = anchorPpq + ka * rowQ;
         const double lo = std::max(static_cast<double>(r0), static_cast<double>(r0) + kLo - ka);
         const double hi = static_cast<double>(r0) + kHi - ka;
         const std::int64_t end = r0 + len;
@@ -333,12 +406,241 @@ private:
             const double at = base + (static_cast<double>(e.row - r0) + e.delay / 24.0) * rowQ;
             if (at < p0 || at >= p1)
                 continue;
-            emit(img, e, at, frameAt(at, b0, ppqPerFrame), sink);
+            fn(e, at);
         }
     }
 
+    // ---- SEND EARLY (fork 0.10.0) ----
+    // A stretch of the planned row path: `img` from its anchor (anchorRow at anchorPpq), for times in [from, to).
+    struct Segment
+    {
+        const SongImage* img = nullptr;
+        double anchorPpq = 0.0;
+        std::int32_t anchorRow = 0;
+        double from = 0.0, to = 0.0;
+    };
+    // The path the player will play from p0: the current image, then (a pending JUMP) its jump row at the next row
+    // tick, then (a queued image) the queued one where that pass ends — as collect() will play them.
+    int plan(double p0, std::array<Segment, 3>& seg) const noexcept
+    {
+        constexpr double kNever = 1e300;
+        int n = 0;
+        if (! valid(image_))
+        {
+            if (valid(next_))
+                seg[static_cast<std::size_t>(n++)] = {next_, p0, 0, -kNever, kNever};
+            return n;
+        }
+        seg[static_cast<std::size_t>(n++)] = {image_, startPpq_, startRow_, -kNever, kNever};
+        double from = p0;
+        bool jumped = false;
+        if (jump_ >= 0)
+        {
+            const double rowQ = 1.0 / static_cast<double>(image_->lpb);
+            const double tick = startPpq_ + std::max(0.0, std::ceil((p0 - startPpq_) / rowQ - 1e-9)) * rowQ;
+            seg[0].to = tick;
+            seg[static_cast<std::size_t>(n++)] = {image_, tick, jump_ < image_->totalRows ? jump_ : 0, tick, kNever};
+            from = tick;
+            jumped = true;
+        }
+        if (next_ != nullptr)
+        {
+            auto& last = seg[static_cast<std::size_t>(n - 1)];
+            const double rowQ = 1.0 / static_cast<double>(last.img->lpb);
+            const double k = (from - last.anchorPpq) / rowQ + (jumped ? 1e-6 : 0.0);
+            const double boundary = last.anchorPpq + nextWrap(*last.img, last.anchorRow, k) * rowQ;
+            last.to = boundary;
+            if (valid(next_))
+                seg[static_cast<std::size_t>(n++)] = {next_, boundary, 0, boundary, kNever};
+        }
+        return n;
+    }
+    template <class Fn>
+    void walkPlan(const std::array<Segment, 3>& seg, int n, double lo, double hi, Fn&& fn) const noexcept
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const auto& s = seg[static_cast<std::size_t>(i)];
+            const double a = std::max(lo, s.from), b = std::min(hi, s.to);
+            if (a < b)
+                walk(*s.img, s.anchorPpq, s.anchorRow, a, b, [&](const SongEvent& e, double at) { fn(*s.img, e, at); });
+        }
+    }
 
-private:
+    // The notes sent early whose rows have not come yet (a ring; an entry ends when its row is reached).
+    struct Sent
+    {
+        bool used = false, keep = false;
+        std::uint8_t track = 0;
+        std::int8_t note = 0;
+        std::int16_t instrument = -1;
+        double at = 0.0;
+    };
+    static constexpr int kSent = 64;
+    int sentCount() const noexcept { return sentUsed_; }
+    Sent* findSent(int track, double at, int instrument, int note) noexcept
+    {
+        for (auto& s : sent_)
+            if (s.used && s.track == track && std::abs(s.at - at) < 1e-9 && s.instrument == instrument && s.note == note)
+                return &s;
+        return nullptr;
+    }
+    void remember(int track, double at, int instrument, int note) noexcept
+    {
+        Sent* slot = nullptr; // a free one, else the one whose row is nearest (full: it is cancelled the least)
+        for (auto& s : sent_)
+            if (! s.used)
+            {
+                slot = &s;
+                break;
+            }
+            else if (slot == nullptr || s.at < slot->at)
+                slot = &s;
+        if (! slot->used)
+            ++sentUsed_;
+        *slot = Sent {true, true, static_cast<std::uint8_t>(track), static_cast<std::int8_t>(note),
+                      static_cast<std::int16_t>(instrument), at};
+    }
+    void forget(Sent& s) noexcept
+    {
+        if (s.used)
+            --sentUsed_;
+        s = Sent {};
+    }
+    void resetEarly() noexcept
+    {
+        for (auto& s : sent_)
+            s = Sent {};
+        sentUsed_ = 0;
+        earlyPhrases_.stopAll();
+        replan_ = startEarly_ = false;
+    }
+
+    // The block [p0, p1): the early notes (and the ends of early notes) whose send time falls in it, on the planned
+    // path; at PLAY / after a path change, those already due go out at frame 0, and early notes whose rows will not
+    // play are cancelled.
+    template <class Sink>
+    void collectEarly(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
+    {
+        const bool catchUp = startEarly_ || replan_;
+        const bool replan = replan_;
+        startEarly_ = replan_ = false;
+        for (auto& s : sent_) // their rows came: they are notes playing now
+            if (s.used && s.at < p0 - 1e-9)
+                forget(s);
+        const double perTenth = sampleRate_ / 10000.0 * ppqPerFrame; // PPQ per 0.1 ms
+        const double maxE = static_cast<double>(maxEarly_) * perTenth;
+        std::array<Segment, 3> seg {};
+        const int n = plan(p0, seg);
+        const double hi = p1 + maxE;
+        const auto emitTime = [&](int instrument, double at) { return at - static_cast<double>(early(instrument)) * perTenth; };
+        const auto isEarly = [&](const SongEvent& e) { return e.note >= 0 && early(e.instrument) > 0; };
+        if (replan) // which notes sent early the new path still plays (same track, row time, instrument, note)
+        {
+            for (auto& s : sent_)
+                s.keep = false;
+            walkPlan(seg, n, p0, hi, [&](const SongImage&, const SongEvent& e, double at) {
+                if (isEarly(e))
+                    if (Sent* s = findSent(e.track, at, e.instrument, e.note))
+                        s->keep = true;
+            });
+            // A track's first note that will not play is cancelled with every note sent after it (sent again below).
+            std::array<double, core::kTracks> cancelFrom {};
+            cancelFrom.fill(1e300);
+            for (const auto& s : sent_)
+                if (s.used && ! s.keep)
+                    cancelFrom[s.track] = std::min(cancelFrom[s.track], s.at);
+            for (int t = 0; t < core::kTracks; ++t)
+            {
+                const double from = cancelFrom[static_cast<std::size_t>(t)];
+                if (from >= 1e300)
+                    continue;
+                notes::NoteEvent c {};
+                c.track = static_cast<std::uint8_t>(t);
+                c.kind = notes::NoteKind::AllOff;
+                c.source = notes::NoteSource::Sequencer;
+                c.lane = notes::SongLane::Cancel;
+                c.songTime = from;
+                sink.push(c);
+                earlyPhrases_.stopFrom(t, from);
+                for (auto& s : sent_)
+                    if (s.used && s.track == t && s.at >= from - 1e-9)
+                        forget(s);
+            }
+        }
+        walkPlan(seg, n, p0, hi, [&](const SongImage& img, const SongEvent& e, double at) {
+            if (e.note == -1)
+                return; // controls only
+            // The end of the note the track held, as early as that note started (its next note sent early by the
+            // same amount ends it itself).
+            const int heldEarly = early(e.held);
+            if (heldEarly > 0 && ! (isEarly(e) && early(e.instrument) == heldEarly))
+            {
+                const double m = at - static_cast<double>(heldEarly) * perTenth;
+                if (m < p1 && (m >= p0 || catchUp))
+                {
+                    notes::NoteEvent off {};
+                    off.track = e.track;
+                    off.kind = notes::NoteKind::Off;
+                    off.source = notes::NoteSource::Sequencer;
+                    off.frame = static_cast<std::uint8_t>(m < p0 ? 0 : frameAt(m, p0, ppqPerFrame));
+                    off.lane = notes::SongLane::Early;
+                    off.songTime = at;
+                    earlyPhrases_.stopBefore(e.track, at);
+                    sink.push(off);
+                }
+            }
+            if (! isEarly(e))
+                return;
+            const double s = emitTime(e.instrument, at);
+            if (s >= p1 || (s < p0 && ! catchUp))
+                return;
+            if (catchUp && findSent(e.track, at, e.instrument, e.note) != nullptr)
+                return; // sent already (a replan keeps it)
+            emitEarly(img, e, at, s, s < p0 ? 0 : frameAt(s, p0, ppqPerFrame), s < p0, sink);
+        });
+        earlyPhrases_.process(p0, p1, ppqPerFrame, sink);
+    }
+    // A MIDI slot's song note sent early (at `s`, its row at `at`): its On, or the phrase it starts (from s).
+    template <class Sink>
+    void emitEarly(const SongImage& img, const SongEvent& e, double at, double s, int frame, bool late, Sink& sink) noexcept
+    {
+        remember(e.track, at, e.instrument, e.note);
+        if (const PhraseImage* phrase = phraseOf(e))
+        {
+            earlyPhrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, s, at, late);
+            return;
+        }
+        earlyPhrases_.stopBefore(e.track, at);
+        notes::NoteEvent n = noteOn(img, e, frame);
+        n.lane = notes::SongLane::Early;
+        n.songTime = at;
+        sink.push(n);
+    }
+
+    const PhraseImage* phraseOf(const SongEvent& e) const noexcept
+    {
+        if (e.instrument >= 0 && e.phrase == SongEvent::kPhraseDefault)
+            return e.instrument < phraseSize_ && phraseTable_ != nullptr ? phraseTable_[e.instrument] : nullptr;
+        if (e.instrument >= 0 && e.phrase >= 0 && e.instrument < kPhraseInstruments && phraseAll_ != nullptr)
+            return phraseAll_[e.instrument * kPhrasesPerInstrument + (e.phrase & (kPhrasesPerInstrument - 1))];
+        return nullptr;
+    }
+    static notes::NoteEvent noteOn(const SongImage& img, const SongEvent& e, int frame) noexcept
+    {
+        notes::NoteEvent n {};
+        n.track = e.track;
+        n.frame = static_cast<std::uint8_t>(frame);
+        n.source = notes::NoteSource::Sequencer;
+        n.kind = notes::NoteKind::On;
+        n.semitones = static_cast<std::int8_t>(e.note - 60);
+        n.key = static_cast<std::uint8_t>(e.note);
+        n.velocity = e.velocity;
+        n.ducks = true;
+        n.locks = e.locks != SongEvent::kNoLocks ? &img.lockSets[e.locks] : nullptr;
+        return n;
+    }
+
     template <class Sink>
     void emit(const SongImage& img, const SongEvent& e, double at, int frame, Sink& sink) noexcept
     {
@@ -348,10 +650,12 @@ private:
             send_[e.track & (core::kTracks - 1)] = e.send;
         if (e.note == -1)
             return; // controls only
+        earlyPhrases_.stopBefore(e.track, at); // (SEND EARLY: an early phrase of an earlier row, should its end be late)
         notes::NoteEvent n {};
         n.track = e.track;
         n.frame = static_cast<std::uint8_t>(frame);
         n.source = notes::NoteSource::Sequencer;
+        n.songTime = at;
         if (e.note < 0)
         {
             n.kind = e.note == -3 ? notes::NoteKind::Choke : notes::NoteKind::AllOff;
@@ -359,23 +663,23 @@ private:
             sink.push(n);
             return;
         }
-        const PhraseImage* phrase = nullptr;
-        if (e.instrument >= 0 && e.phrase == SongEvent::kPhraseDefault)
-            phrase = e.instrument < phraseSize_ && phraseTable_ != nullptr ? phraseTable_[e.instrument] : nullptr;
-        else if (e.instrument >= 0 && e.phrase >= 0 && e.instrument < kPhraseInstruments && phraseAll_ != nullptr)
-            phrase = phraseAll_[e.instrument * kPhrasesPerInstrument + (e.phrase & (kPhrasesPerInstrument - 1))];
-        if (phrase != nullptr)
+        if (maxEarly_ > 0 && early(e.instrument) > 0) // SEND EARLY: it went out early; here its Shadow
         {
-            phrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, at);
+            phrases_.stop(e.track);
+            n = noteOn(img, e, frame);
+            n.songTime = at;
+            n.lane = notes::SongLane::Shadow;
+            sink.push(n);
+            return;
+        }
+        if (const PhraseImage* phrase = phraseOf(e))
+        {
+            phrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, at, at);
             return;
         }
         phrases_.stop(e.track);
-        n.kind = notes::NoteKind::On;
-        n.semitones = static_cast<std::int8_t>(e.note - 60);
-        n.key = static_cast<std::uint8_t>(e.note);
-        n.velocity = e.velocity;
-        n.ducks = true;
-        n.locks = e.locks != SongEvent::kNoLocks ? &img.lockSets[e.locks] : nullptr;
+        n = noteOn(img, e, frame);
+        n.songTime = at;
         sink.push(n);
     }
 
@@ -404,5 +708,13 @@ private:
     int phraseSize_ = 0;
     const PhraseImage* const* phraseAll_ = nullptr;
     PhrasePlayer phrases_ {};
+    // Fork (0.10.0), SEND EARLY.
+    PhrasePlayer earlyPhrases_ {};
+    std::array<std::uint16_t, kPhraseInstruments> early_ {};
+    int maxEarly_ = 0;
+    double sampleRate_ = core::kEngineRate;
+    bool startEarly_ = false, replan_ = false;
+    std::array<Sent, kSent> sent_ {};
+    int sentUsed_ = 0;
 };
 } // namespace engine::seq

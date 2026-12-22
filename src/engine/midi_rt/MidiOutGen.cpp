@@ -127,7 +127,7 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
     for (const auto& e : router.blockEvents())
     {
         const int t = e.track;
-        if (! (mask >> t & 1u))
+        if (! (mask >> t & 1u) || notes::poolMidiOnly(e)) // fork (0.10.0): SEND EARLY notes are the pool sender's
             continue;
         if (e.kind == notes::NoteKind::AllOff || e.kind == notes::NoteKind::Choke)
         {
@@ -198,6 +198,13 @@ void MidiStage::poolOut(const BlockContext& ctx) noexcept
         poolOut_.playStarted(lookup, blockStart_, outSched_);
     const auto muted = static_cast<std::uint16_t>(~engine_->mixer().audibleMask());
     poolOut_.process(engine_->router().blockEvents(), lookup, muted, blockStart_, outSched_);
+}
+
+void MidiStage::endPoolNotes() noexcept
+{
+    outSched_.beginBlock(blockStart_);
+    poolOut_.allOff(blockStart_, outSched_);
+    outSched_.endBlock();
 }
 
 void MidiStage::processOut(const BlockContext& ctx) noexcept

@@ -7,6 +7,7 @@ Sequencer::Sequencer() noexcept = default;
 void Sequencer::prepare(double sampleRate) noexcept
 {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
+    tracker_.setSampleRate(sampleRate_);
 }
 
 // The chokes STOP sends, one per track (stopChoke_ keeps the ones a full router refused for the next block).

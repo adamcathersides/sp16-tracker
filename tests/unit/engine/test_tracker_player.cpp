@@ -480,3 +480,236 @@ TEST_CASE("poolSettings: a MIDI instrument maps to PoolMidi; a sample one does n
     i.midi.port = model::MidiPortSel::Both;
     CHECK(engine::seq::poolSettings(i, nullptr, {}).midi.portMask == 3);
 }
+
+// ---- SEND EARLY (fork 0.10.0, design §6.3) ----
+namespace
+{
+using engine::notes::SongLane;
+constexpr double kRate = 44100.0;
+constexpr double kPpf = 120.0 / (60.0 * kRate); // 120 bpm: PPQ per frame
+struct Timed
+{
+    long frame = 0; // from the start
+    engine::notes::NoteEvent e {};
+};
+struct Timeline
+{
+    long block = 0;
+    std::vector<Timed> events;
+    bool push(const engine::notes::NoteEvent& e)
+    {
+        events.push_back({block * 64 + e.frame, e});
+        return true;
+    }
+    std::vector<long> frames(int track, SongLane lane, NoteKind kind = NoteKind::On) const
+    {
+        std::vector<long> f;
+        for (const auto& t : events)
+            if (t.e.track == track && t.e.lane == lane && t.e.kind == kind)
+                f.push_back(t.frame);
+        return f;
+    }
+};
+// Blocks of 64 frames at 120 bpm from the timeline's current block up to `untilFrame`.
+void play(engine::seq::TrackerPlayer& tp, Timeline& tl, long untilFrame)
+{
+    for (; tl.block * 64 < untilFrame; ++tl.block)
+    {
+        const double p0 = static_cast<double>(tl.block * 64) * kPpf;
+        tp.collect(p0, p0 + 64 * kPpf, kPpf, tl);
+    }
+}
+constexpr long kEarly = 441;     // 10 ms
+engine::seq::TrackerPlayer& early(engine::seq::TrackerPlayer& tp)
+{
+    tp.setSampleRate(kRate);
+    tp.setEarly(2, 100); // slot 03 = a MIDI slot sending 10 ms early
+    return tp;
+}
+} // namespace
+
+TEST_CASE("tracker player: SEND EARLY — an early note leaves 10 ms before its row; its Shadow plays the row",
+          "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 4, 60, 2), cell(0, 8, 62, 2), cell(0, 12, model::trk::kNoteOff)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 4 * 22050);
+    CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {22050 - kEarly, 44100 - kEarly});
+    CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {22050, 44100});
+    CHECK(tl.frames(0, SongLane::OnTime).empty()); // no plain On for it
+    // The OFF ends the note as early (the note keeps its length); the OFF itself plays the row (the track's sample).
+    CHECK(tl.frames(0, SongLane::Early, NoteKind::Off) == std::vector<long> {66150 - kEarly});
+    CHECK(tl.frames(0, SongLane::OnTime, NoteKind::AllOff) == std::vector<long> {66150});
+    for (const auto& t : tl.events) // every song event carries its row's time
+        if (t.e.lane == SongLane::Early && t.e.kind == NoteKind::On)
+            CHECK(std::abs(t.e.songTime - (t.frame + kEarly) * kPpf) < 1e-6);
+}
+
+TEST_CASE("tracker player: SEND EARLY — samples stay on time; early 0 changes nothing", "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(1, 4, 60, 3), cell(0, 4, 60, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 2 * 22050);
+    CHECK(tl.frames(1, SongLane::OnTime) == std::vector<long> {22050});
+    CHECK(tl.frames(1, SongLane::Early).empty());
+    tp.setEarly(2, 0); // stopped and started again: no SEND EARLY at all
+    tp.stop();
+    tp.start(0.0);
+    Timeline plain;
+    play(tp, plain, 2 * 22050);
+    CHECK(plain.frames(0, SongLane::OnTime) == std::vector<long> {22050});
+    CHECK(plain.frames(1, SongLane::OnTime) == std::vector<long> {22050});
+    for (const auto& t : plain.events)
+        CHECK(t.e.lane == SongLane::OnTime);
+}
+
+TEST_CASE("tracker player: SEND EARLY — a note at the start goes out at the start, once", "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 0, 60, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 22050);
+    CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {0});
+    CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {0});
+}
+
+TEST_CASE("tracker player: SEND EARLY — at a loop wrap the loop's first note goes out early, once per pass",
+          "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(2);
+    song.patterns[0].rows = 4;
+    song.patterns[1].rows = 4;
+    song.patterns[1].cells = {cell(0, 0, 60, 2)};
+    song.order = {0, 1};
+    song.loopStart = song.loopEnd = 1; // position 1 repeats
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 66150 + 64);
+    CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {22050 - kEarly, 44100 - kEarly, 66150 - kEarly});
+    CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {22050, 44100, 66150});
+}
+
+TEST_CASE("tracker player: SEND EARLY — a queued pattern's first note goes out early, once", "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(2);
+    song.patterns[0].rows = 6; // 1.5 quarters: its pass ends at frame 33075
+    song.patterns[0].cells = {cell(1, 0, 60, 3)};
+    song.patterns[1].rows = 4;
+    song.patterns[1].cells = {cell(0, 0, 62, 2)};
+    song.order = {0};
+    const auto a = engine::seq::buildSong(song);
+    song.order = {1};
+    const auto b = engine::seq::buildSong(song);
+    const bool late = GENERATE(false, true); // queued well before / inside the 10 ms before the boundary
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(a.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, late ? 33075 - 200 : 6000);
+    tp.queue(b.get());
+    play(tp, tl, 33075 + 11025); // (before its second pass)
+    if (late) // its early time had passed: at the next block's start
+        CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {(33075 - 200 + 63) / 64 * 64});
+    else
+        CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {33075 - kEarly});
+    CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {33075});
+    CHECK(tl.frames(1, SongLane::OnTime) == std::vector<long> {0});
+    CHECK(tl.frames(0, SongLane::Cancel, NoteKind::AllOff).empty());
+}
+
+TEST_CASE("tracker player: SEND EARLY — a JUMP cancels an early note whose row will not play", "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 8, 60, 2), cell(1, 12, 64, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 44100 - kEarly + 64); // row 8's note (frame 44100) went out early
+    REQUIRE(tl.frames(0, SongLane::Early) == std::vector<long> {44100 - kEarly});
+    const long block = tl.block * 64;
+    tp.locate(10); // the next row tick is row 8's: row 10 plays there instead
+    play(tp, tl, 44100 + 22050);
+    REQUIRE(tl.frames(0, SongLane::Cancel, NoteKind::AllOff) == std::vector<long> {block}); // at once
+    CHECK(tl.frames(0, SongLane::Shadow).empty()); // row 8 never played
+    // Row 12 (track 1) now plays two rows after the jump (frame 44100 + 2 rows): early, once.
+    CHECK(tl.frames(1, SongLane::Early) == std::vector<long> {44100 + 11025 - kEarly});
+    // An edit that keeps a sent note keeps it (no Cancel, not sent twice).
+    engine::seq::TrackerPlayer tp2;
+    early(tp2).install(img.get());
+    tp2.start(0.0);
+    Timeline tl2;
+    play(tp2, tl2, 44100 - kEarly + 64);
+    const auto same = engine::seq::buildSong(song);
+    tp2.install(same.get());
+    play(tp2, tl2, 44100 + 64);
+    CHECK(tl2.frames(0, SongLane::Early) == std::vector<long> {44100 - kEarly});
+    CHECK(tl2.frames(0, SongLane::Cancel, NoteKind::AllOff).empty());
+    CHECK(tl2.frames(0, SongLane::Shadow) == std::vector<long> {44100});
+}
+
+TEST_CASE("tracker player: SEND EARLY — a phrase started by an early note runs early as a whole", "[engine][trkplay][early]")
+{
+    engine::seq::PhraseImage arp;
+    arp.lines = 2;
+    arp.lpb = 8;
+    arp.loop = false;
+    arp.note[0] = 60;
+    arp.note[1] = 67;
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    table[2] = &arp;
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 4, 60, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    early(tp).install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 2 * 22050);
+    // Lines at row 4 and half a row later (LPB 8), both 10 ms early; the row's Shadow cuts the track's sample.
+    CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {22050 - kEarly, 22050 + 2756 - kEarly});
+    CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {22050});
+}

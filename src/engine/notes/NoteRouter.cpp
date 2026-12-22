@@ -15,6 +15,7 @@ constexpr std::uint64_t kMixerLockSlots = 1u << mix::kLockVolume | 1u << mix::kL
                                           | 1u << mix::kLockMute;
 
 bool isHit(NoteKind k) noexcept { return k == NoteKind::On || k == NoteKind::Half; }
+bool isEnd(NoteKind k) noexcept { return k == NoteKind::Off || k == NoteKind::AllOff || k == NoteKind::Choke; }
 bool isLive(NoteSource s) noexcept { return s == NoteSource::Pad || s == NoteSource::Midi; }
 } // namespace
 
@@ -48,8 +49,19 @@ bool NoteRouter::push(const NoteEvent& e) noexcept
         return true; // nothing to route: consumed
     if (numEvents_ == kMaxEvents)
     {
+        // Fork (0.10.0): an end (Off, AllOff, Choke) is never dropped while an On is pending — the newest pending On
+        // makes room (counted as dropped), else a pad's or a MIDI slot's note would hang.
+        int victim = -1;
+        if (isEnd(e.kind))
+            for (int i = numEvents_ - 1; i >= 0 && victim < 0; --i)
+                if (isHit(events_[static_cast<std::size_t>(i)].kind))
+                    victim = i;
         ++dropped_;
-        return false;
+        if (victim < 0)
+            return false;
+        for (int i = victim; i + 1 < numEvents_; ++i)
+            events_[static_cast<std::size_t>(i)] = events_[static_cast<std::size_t>(i + 1)];
+        --numEvents_;
     }
     NoteEvent& slot = events_[static_cast<std::size_t>(numEvents_++)];
     slot = e;
@@ -351,6 +363,15 @@ void NoteRouter::process() noexcept
         const int t = e.track & (kTracks - 1); // push() refused larger tracks
         const TrackSettings& ts = settings_[scene_][t];
         const bool step = e.source == NoteSource::Sequencer || e.source == NoteSource::Retrigger;
+        if (poolMidiOnly(e)) // fork (0.10.0), SEND EARLY: for the pool MIDI sender only (its Shadow plays the rules)
+        {
+            if (e.source == NoteSource::Sequencer && isHit(e.kind) && mixer_ != nullptr && mixer_->stepsMuted(t))
+            {
+                e.kind = NoteKind::LockOnly;
+                e.locks = nullptr;
+            }
+            continue;
+        }
         // MUTE MODE = STOP STEPS (Mixer::stepsMuted): a muted track's sequencer step does nothing — a lock-only event
         // without locks, so no stage (voice, choke, LFO, MIDI out, ducker) sees a hit; live notes still play.
         if (e.source == NoteSource::Sequencer && isHit(e.kind) && mixer_ != nullptr && mixer_->stepsMuted(t))
