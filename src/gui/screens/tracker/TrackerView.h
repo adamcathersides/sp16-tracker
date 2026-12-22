@@ -47,10 +47,30 @@ struct TrackerView
     int instrumentCount = 0;
     std::array<std::array<char, kNameChars>, kInstruments> instrumentNames {};
     std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
-    enum class InstrumentKind : std::uint8_t { Sample, Plugin };
-    std::array<InstrumentKind, kInstruments> instrumentKind {}; // what a slot holds (tracker-first: samples, plugins)
+    enum class InstrumentKind : std::uint8_t { Sample, Plugin, Midi };
+    std::array<InstrumentKind, kInstruments> instrumentKind {}; // what a slot holds (samples, plug-ins, 0.10.0: MIDI)
     std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
     std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
+    // Fork 0.10.0 (design §6.5): a MIDI slot's settings (model::MidiInstrument) and what its page tells about it.
+    struct MidiPlay
+    {
+        int port = 0;                   // 0 DIN, 1 USB, 2 BOTH
+        int channel = 1;                // 1–16
+        int program = -1, bankMsb = -1, bankLsb = -1; // −1 = none, 0–127
+        int transpose = 0;              // −48…+48
+        bool mono = false;              // VOICES MONO (else POLY)
+        int audioIn = 1;                // 0 OFF, 1 STEREO, 2 L, 3 R
+        int sendEarly = 0;              // SEND EARLY in 0.1 ms (0–1000)
+        // Its audio return (engine::sources::planReturns over the pool): kReturnOwn = its own on `returnTrack`,
+        // kReturnShared = slot `returnOwner`'s on `returnTrack` (that slot's FX run on it), kReturnClash = refused:
+        // LINE IN plays on `returnTrack` already (another slot's return).
+        static constexpr int kReturnOff = 0, kReturnOwn = 1, kReturnShared = 2, kReturnClash = 3;
+        int returnState = kReturnOff, returnTrack = 0, returnOwner = -1;
+        // MEASURE: the last result — hits 0–5 (≥ 3 wrote SEND EARLY), kMeasuring, kNotMeasured, or the engine's
+        // refused (−1) / cancelled (−2); latencyTenths = the median round trip in 0.1 ms (may exceed SEND EARLY's 100 ms).
+        static constexpr int kNotMeasured = -4, kMeasuring = -3;
+        int latencyHits = kNotMeasured, latencyTenths = 0;
+    };
     // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;
     // frames 0 = not loaded (positions cannot be shown as a share of it yet).
     struct InstrumentPlay
@@ -64,8 +84,14 @@ struct TrackerView
         int area = 0;   // P3 JAM: SET SLICE's AREA (SLICE pads play 16 · area + pad)
         int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
         int entryVelocity = 0; // ENTRY VEL (AMP ENVELOPE knob 6): 0 = the pad's velocity, else every entered note's
+        MidiPlay midi {};      // 0.10.0: a MIDI slot's (InstrumentKind::Midi)
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
+    // 0.10.0: the MIDI ports a MIDI slot's PORT names — [0] "DIN", [1] "USB" (the port's name, "" = none connected);
+    // the transport plays (MEASURE waits for a stop); the input monitor is on while a return is live (heard twice).
+    std::array<std::array<char, 32>, 2> midiPortNames {};
+    bool playing = false;
+    bool inputMonitored = false;
     // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).
     std::array<std::int16_t, core::kPads> kit = [] {
         std::array<std::int16_t, core::kPads> k {};

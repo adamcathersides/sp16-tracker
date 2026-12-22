@@ -10,6 +10,10 @@
 // 1/4096; they need the sample loaded). ENVELOPE page (M2.2): INSTRUMENT · VOLUME · ENV (OFF = bypassed, P1;
 // ON = its own) · ATTACK · HOLD · RELEASE. SLICES page (M2.3): INSTRUMENT · SLICES (OFF, else SLICED notes on freesp16's slice grid of the sample (SET SLICE moves points);
 // C-4 plays slice 1, C#4 slice 2 …).
+// A MIDI slot (0.10.0, design §6.5): knobs PORT · CHANNEL · PROGRAM · BANK (MSB) · TRANSPOSE · OUT TRK, page 2 (KNOBS
+// rail or the strip's tab) AUDIO IN · VOICES · SEND EARLY · BANK LSB; rail MEASURE (the round trip into SEND EARLY;
+// stopped only) · PHRASE · LOAD · KNOBS; info lines PORT / CH / PROGRAM, RETURN (its LINE IN → track, a clash, a
+// shared return, INPUT MONITOR ALSO ON) and LATENCY. Phrases work as on a sample slot.
 // Data: the "tracker" view (TrackerView.h: names, states, phrase counts, playing phrases); commands trk.*.
 #include "gui/screens/tracker/TrackerView.h"
 
@@ -78,6 +82,27 @@ const ColumnSpec kSpecs[2][kKnobs] = {{makeColumn("INSTRUMENT", 0, 63), makeColu
                                       makeColumn("ENV", 0, 1), makeColumn("ATTACK", 0, 127), makeColumn("HOLD", 0, 128),
                                       makeColumn("RELEASE", 0, 128)}};
 const ColumnSpec kSliceSpec = makeColumn("SLICES", 0, 64);
+// 0.10.0: a MIDI slot's two knob pages (their own strips; the columns are identified by their spec).
+constexpr int kKnobPort = 0, kKnobChannel = 1, kKnobProgram = 2, kKnobBank = 3, kKnobTranspose = 4, kKnobOutTrack = 5;
+constexpr int kKnobAudioIn = 0, kKnobVoices = 1, kKnobSendEarly = 2, kKnobBankLsb = 3;
+constexpr std::string_view kMidiKeys[kKnobs] = {"ins.midiPort", "ins.midiChannel", "ins.midiProgram",
+                                                "ins.midiBank", "ins.midiTranspose", "ins.midiOutTrack"};
+constexpr std::string_view kMidiAudioKeys[4] = {"ins.midiAudioIn", "ins.midiVoices", "ins.midiSendEarly", "ins.midiBankLsb"};
+constexpr StripSpec kMidiStrip {"MIDI 1/2", {kMidiKeys[0], kMidiKeys[1], kMidiKeys[2], kMidiKeys[3], kMidiKeys[4], kMidiKeys[5]}, 0};
+constexpr StripSpec kMidiAudioStrip {"MIDI 2/2", {kMidiAudioKeys[0], kMidiAudioKeys[1], kMidiAudioKeys[2], kMidiAudioKeys[3], "", ""}, 0};
+const ColumnSpec kMidiSpecs[kKnobs] = {makeColumn("PORT", 0, 2),        makeColumn("CHANNEL", 1, 16),
+                                       makeColumn("PROGRAM", -1, 127),  makeColumn("BANK", -1, 127),
+                                       makeColumn("TRANSPOSE", -48, 48), makeColumn("OUT TRK", 1, 16)};
+const ColumnSpec kMidiAudioSpecs[4] = {makeColumn("AUDIO IN", 0, 3), makeColumn("VOICES", 0, 1),
+                                       makeColumn("SEND EARLY", 0, 100), makeColumn("BANK LSB", -1, 127)};
+constexpr std::string_view kPortNames[3] = {"DIN", "USB", "BOTH"};
+constexpr std::string_view kAudioInNames[4] = {"OFF", "STEREO", "L", "R"};
+constexpr std::string_view kAudioInLong[4] = {"OFF", "LINE IN STEREO", "LINE IN L", "LINE IN R"};
+// trk.insParam's MIDI fields (domain::InstrumentField 14…22).
+constexpr int kFieldMidiPort = 14, kFieldMidiChannel = 15, kFieldMidiProgram = 16, kFieldMidiBankMsb = 17,
+              kFieldMidiBankLsb = 18, kFieldMidiTranspose = 19, kFieldMidiVoices = 20, kFieldMidiAudioIn = 21,
+              kFieldMidiSendEarly = 22;
+constexpr int kMidiRailMeasure = 0, kMidiRailPhrase = 1, kMidiRailLoad = 2; // a MIDI slot's rail (3 hidden, 4 KNOBS)
 const ColumnSpec kOutTrackSpec = makeColumn("OUT TRK", 1, 16); // M3: a PLUGIN instrument's OUTPUT TRACK
 
 class InstrumentBody final : public Widget, public StripOwner, public RailOwner
@@ -101,6 +126,10 @@ public:
     bool plugin(int i) const // M3: a PLUGIN instrument (OUT TRK on knob 3, SELECT push: its parameters)
     {
         return used(i) && view().instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Plugin;
+    }
+    bool midi(int i) const // 0.10.0: a MIDI instrument (its own knobs, rail and info)
+    {
+        return used(i) && view().instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Midi;
     }
     int phrases(int i) const { return view().instrumentPhrases[static_cast<std::size_t>(i)]; }
     int playing(int i) const { return view().instrumentPlaying[static_cast<std::size_t>(i)]; }
@@ -179,6 +208,13 @@ public:
                     "Push SELECT: its parameters.   OUT TRK knob: the output track.   LOAD: replace it.");
             return;
         }
+        if (midi(cursor_))
+        {
+            drawnSig_ = midiSig();
+            y = midiInfo(dl, ctx, y);
+        }
+        else
+        {
         std::snprintf(text, sizeof text, "SAMPLE  %s", v.instrumentNames[static_cast<std::size_t>(cursor_)].data());
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text1, text);
         y += 30;
@@ -218,12 +254,14 @@ public:
             dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         }
         y += 40;
+        }
         dl.text(kInfoX, y, Align::Left, TextStyleId::BodyStrong, p.text1, "PHRASES");
         y += 30;
         const int n = phrases(cursor_);
         if (n == 0)
         {
-            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, "None yet: notes play the sample once.");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2,
+                    midi(cursor_) ? "None yet: each note sends one note." : "None yet: notes play the sample once.");
             dl.text(kInfoX, y + 30, Align::Left, TextStyleId::Caption, p.text2,
                     "Push SELECT (or NEW PHRASE) to make one: a small looping line its notes play,");
             dl.text(kInfoX, y + 50, Align::Left, TextStyleId::Caption, p.text2, "transposed by the note that triggers it.");
@@ -240,6 +278,8 @@ public:
                 playing(cursor_) >= 0 ? "Push SELECT to edit the playing phrase. PHRASE knob: which one plays (or OFF)."
                                       : "Phrases are OFF: notes play the sample once. The PHRASE knob turns one on.");
     }
+
+    bool dirty(double) const override { return midi(cursor_) && midiSig() != drawnSig_; } // MEASURE, RETURN news
 
     bool handle(const hal::ControlEvent& e, UiContext&) override
     {
@@ -272,20 +312,27 @@ public:
     // --- rail ---
     bool railActivate(int index, const RailItemSpec&, float, float) override
     {
+        if (midi(cursor_)) // 0.10.0: MEASURE · PHRASE · LOAD · (none) · KNOBS
+        {
+            switch (index)
+            {
+            case kMidiRailMeasure: measure(); return true;
+            case kMidiRailPhrase: phraseRail(); return true;
+            case kMidiRailLoad: load(); return true;
+            case kRailKnobs: nextPage(); return true;
+            default: return true; // the hidden item
+            }
+        }
         switch (index)
         {
         case kRailLoad: load(); return true;
         case kRailPhrase:
             if (plugin(cursor_))
                 return true;
-            if (phrases(cursor_) == 0 || host_->state().shift) // 0.3.0: SHIFT = always a new phrase
-                newPhrase();
-            else
-                editPhrase();
+            phraseRail();
             return true;
         case kRailKnobs: // the next knob page: its own strip (null = the screen's)
-            page_ = (page_ + 1) % kPages;
-            host_->bindStrip(page_ == 1 ? &kEnvStrip : page_ == 2 ? &kSliceStrip : nullptr);
+            nextPage();
             return true;
         case kRailPlayback:
             if (used(cursor_) && ! plugin(cursor_))
@@ -300,6 +347,29 @@ public:
     }
     void railState(int index, const RailItemSpec&, RailItemState& s) const override
     {
+        if (index == 0)
+            syncStrip(); // before the shell fills the strip: the knob page of what the cursor shows
+        if (midi(cursor_))
+        {
+            switch (index)
+            {
+            case kMidiRailMeasure:
+                s.label = "MEASURE";
+                s.value = {};
+                s.on = play(cursor_).midi.latencyHits == TrackerView::MidiPlay::kMeasuring;
+                break;
+            case kMidiRailPhrase:
+                s.label = "PHRASE";
+                s.disabled = host_->state().shift && phrases(cursor_) >= TrackerView::kPhrasesPerInstrument;
+                if (host_->state().shift) // SHIFT: always a new phrase — the label says so
+                    s.label = "NEW PHRASE";
+                break;
+            case kMidiRailLoad: s.label = "LOAD"; break;
+            case kRailKnobs: s.value = midiPage_ == 0 ? "MIDI" : "AUDIO"; break;
+            default: s.hidden = true; break;
+            }
+            return;
+        }
         const bool u = used(cursor_) && ! plugin(cursor_); // M3: a plug-in has no phrases / reverse here yet
         switch (index)
         {
@@ -307,7 +377,7 @@ public:
         case kRailPhrase: // SHIFT: NEW (another phrase, up to 16)
             s.disabled = ! u || (host_->state().shift && phrases(cursor_) >= TrackerView::kPhrasesPerInstrument);
             if (u && host_->state().shift)
-                s.value = "NEW";
+                s.label = "NEW PHRASE"; // a Button shows no value: the label says it
             break;
         case kRailKnobs: s.value = kPageNames[page_]; break;
         case kRailPlayback:
@@ -328,13 +398,34 @@ public:
         }
         if (key == kSliceKey)
             return &kSliceSpec;
+        for (int k = 0; k < kKnobs; ++k)
+            if (key == kMidiKeys[k])
+                return &kMidiSpecs[k];
+        for (int k = 0; k < 4; ++k)
+            if (key == kMidiAudioKeys[k])
+                return &kMidiAudioSpecs[k];
         return nullptr;
+    }
+    bool stripTabTap() override // the tab: the next knob page, as the KNOBS rail
+    {
+        nextPage();
+        return true;
     }
     void stripColumn(int column, ParamColumnModel& c) const override
     {
         auto& text = text_[static_cast<std::size_t>(std::clamp(column, 0, kKnobs - 1))];
         int len = 0;
-        if (column == kKnobInstrument)
+        if (midi(cursor_))
+        {
+            if (! midiColumn(c, text, len))
+                return;
+        }
+        else if (isMidiSpec(c.spec)) // a MIDI page still bound for a moment (the slot changed): nothing to show
+        {
+            c.disabled = true;
+            return;
+        }
+        else if (column == kKnobInstrument)
             len = std::snprintf(text.data(), text.size(), "%02d", cursor_ + 1);
         else if (plugin(cursor_)) // M3: OUT TRK on knob 3; the sample's knobs do not apply
         {
@@ -389,8 +480,12 @@ public:
         c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, 15)));
     }
     long long stripSteps(int, const ColumnSpec&, bool) const override { return 0; }
-    bool stripTurn(int column, const ColumnSpec&, int detents, bool fine) override
+    bool stripTurn(int column, const ColumnSpec& spec, int detents, bool fine) override
     {
+        if (isMidiSpec(&spec))
+            return midiTurn(spec, detents, fine);
+        if (midi(cursor_))
+            return false;
         if (column == kKnobInstrument)
         {
             choose(cursor_ + detents);
@@ -452,11 +547,269 @@ public:
     }
 
 private:
+    // ---- 0.10.0: a MIDI slot ----
+    static bool isMidiSpec(const ColumnSpec* spec) noexcept
+    {
+        return spec != nullptr && ((spec >= &kMidiSpecs[0] && spec < &kMidiSpecs[0] + kKnobs) ||
+                                   (spec >= &kMidiAudioSpecs[0] && spec < &kMidiAudioSpecs[0] + 4));
+    }
+    // The strip the cursor's slot shows: a MIDI slot's two pages, else the sample pages (null = the screen's).
+    const StripSpec* wantedStrip() const noexcept
+    {
+        if (midi(cursor_))
+            return midiPage_ == 0 ? &kMidiStrip : &kMidiAudioStrip;
+        return page_ == 1 ? &kEnvStrip : page_ == 2 ? &kSliceStrip : nullptr;
+    }
+    void syncStrip() const
+    {
+        if (host_ == nullptr)
+            return;
+        const auto* want = wantedStrip();
+        if (want == boundStrip_)
+            return;
+        boundStrip_ = want;
+        host_->bindStrip(want);
+    }
+    void nextPage()
+    {
+        if (midi(cursor_))
+            midiPage_ = (midiPage_ + 1) % 2;
+        else
+            page_ = (page_ + 1) % kPages;
+        syncStrip();
+    }
+    void phraseRail()
+    {
+        if (phrases(cursor_) == 0 || host_->state().shift) // 0.3.0: SHIFT = always a new phrase
+            newPhrase();
+        else
+            editPhrase();
+    }
+    // MEASURE (design §6.4): the round trip of the slot's synth into SEND EARLY. Refused here with the reason when the
+    // song plays or AUDIO IN is OFF (the engine refuses too); the app cancels it when the slot or the page changes.
+    void measure()
+    {
+        const auto& m = play(cursor_).midi;
+        if (view().playing)
+        {
+            host_->showToast("MEASURE: STOP THE SONG FIRST");
+            return;
+        }
+        if (m.audioIn == 0)
+        {
+            host_->showToast("MEASURE: TURN AUDIO IN ON (IT LISTENS ON LINE IN)");
+            return;
+        }
+        if (m.latencyHits == TrackerView::MidiPlay::kMeasuring)
+            return; // running: it goes on
+        host_->command({"trk.measure", cursor_, 0, 0});
+    }
+    std::uint64_t midiSig() const noexcept
+    {
+        const auto& v = view();
+        const auto& m = play(cursor_).midi;
+        std::uint64_t h = 1469598103934665603ull;
+        for (const int x : {m.port, m.channel, m.program, m.bankMsb, m.bankLsb, m.transpose, m.mono ? 1 : 0, m.audioIn,
+                            m.sendEarly, m.returnState, m.returnTrack, m.returnOwner, m.latencyHits, m.latencyTenths,
+                            play(cursor_).outputTrack, v.playing ? 1 : 0, v.inputMonitored ? 1 : 0, phrases(cursor_),
+                            playing(cursor_), static_cast<int>(v.midiPortNames[0][0]), static_cast<int>(v.midiPortNames[1][0])})
+            h = (h ^ static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))) * 1099511628211ull;
+        return h;
+    }
+    static int optional(std::array<char, kNumChars>& text, int v)
+    {
+        return v < 0 ? std::snprintf(text.data(), text.size(), "--") : std::snprintf(text.data(), text.size(), "%d", v);
+    }
+    bool midiColumn(ParamColumnModel& c, std::array<char, kNumChars>& text, int& len) const
+    {
+        const auto& m = play(cursor_).midi;
+        if (c.spec == &kMidiSpecs[kKnobPort])
+        {
+            c.value = static_cast<float>(m.port);
+            const auto name = kPortNames[std::clamp(m.port, 0, 2)];
+            len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(name.size()), name.data());
+        }
+        else if (c.spec == &kMidiSpecs[kKnobChannel])
+        {
+            c.value = static_cast<float>(m.channel);
+            len = std::snprintf(text.data(), text.size(), "%02d", m.channel);
+        }
+        else if (c.spec == &kMidiSpecs[kKnobProgram])
+        {
+            c.value = static_cast<float>(m.program);
+            len = optional(text, m.program);
+        }
+        else if (c.spec == &kMidiSpecs[kKnobBank])
+        {
+            c.value = static_cast<float>(m.bankMsb);
+            len = optional(text, m.bankMsb);
+        }
+        else if (c.spec == &kMidiSpecs[kKnobTranspose])
+        {
+            c.value = static_cast<float>(m.transpose);
+            len = std::snprintf(text.data(), text.size(), "%+d", m.transpose);
+        }
+        else if (c.spec == &kMidiSpecs[kKnobOutTrack])
+        {
+            c.value = static_cast<float>(play(cursor_).outputTrack + 1);
+            len = std::snprintf(text.data(), text.size(), "%02d", play(cursor_).outputTrack + 1);
+        }
+        else if (c.spec == &kMidiAudioSpecs[kKnobAudioIn])
+        {
+            const auto name = kAudioInNames[std::clamp(m.audioIn, 0, 3)];
+            c.value = static_cast<float>(m.audioIn);
+            len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(name.size()), name.data());
+        }
+        else if (c.spec == &kMidiAudioSpecs[kKnobVoices])
+        {
+            c.value = m.mono ? 1.0f : 0.0f;
+            len = std::snprintf(text.data(), text.size(), "%s", m.mono ? "MONO" : "POLY");
+        }
+        else if (c.spec == &kMidiAudioSpecs[kKnobSendEarly])
+        {
+            c.value = static_cast<float>(m.sendEarly) / 10.0f;
+            len = std::snprintf(text.data(), text.size(), "%.1f ms", static_cast<double>(m.sendEarly) / 10.0);
+        }
+        else if (c.spec == &kMidiAudioSpecs[kKnobBankLsb])
+        {
+            c.value = static_cast<float>(m.bankLsb);
+            len = optional(text, m.bankLsb);
+        }
+        else
+            return false;
+        return true;
+    }
+    bool midiTurn(const ColumnSpec& spec, int detents, bool fine)
+    {
+        if (! midi(cursor_))
+            return false;
+        const auto& m = play(cursor_).midi;
+        const auto send = [&](int field, int value) { host_->command({"trk.insParam", cursor_, field, value}); };
+        if (&spec == &kMidiSpecs[kKnobPort])
+            send(kFieldMidiPort, std::clamp(m.port + detents, 0, 2));
+        else if (&spec == &kMidiSpecs[kKnobChannel])
+            send(kFieldMidiChannel, std::clamp(m.channel + detents, 1, 16));
+        else if (&spec == &kMidiSpecs[kKnobProgram])
+            send(kFieldMidiProgram, std::clamp(m.program + detents, -1, 127));
+        else if (&spec == &kMidiSpecs[kKnobBank])
+            send(kFieldMidiBankMsb, std::clamp(m.bankMsb + detents, -1, 127));
+        else if (&spec == &kMidiSpecs[kKnobTranspose])
+            send(kFieldMidiTranspose, std::clamp(m.transpose + detents, -48, 48));
+        else if (&spec == &kMidiSpecs[kKnobOutTrack])
+            send(kFieldOutputTrack, std::clamp(play(cursor_).outputTrack + detents, 0, core::kTracks - 1));
+        else if (&spec == &kMidiAudioSpecs[kKnobAudioIn])
+            send(kFieldMidiAudioIn, std::clamp(m.audioIn + detents, 0, 3));
+        else if (&spec == &kMidiAudioSpecs[kKnobVoices])
+            send(kFieldMidiVoices, detents > 0 ? 1 : 0);
+        else if (&spec == &kMidiAudioSpecs[kKnobSendEarly]) // 1 ms a detent, SHIFT 0.1 ms
+            send(kFieldMidiSendEarly, std::clamp(m.sendEarly + detents * (fine ? 1 : 10), 0, 1000));
+        else if (&spec == &kMidiAudioSpecs[kKnobBankLsb])
+            send(kFieldMidiBankLsb, std::clamp(m.bankLsb + detents, -1, 127));
+        else
+            return false;
+        return true;
+    }
+    // The MIDI slot's info lines; returns the y below them.
+    float midiInfo(DrawList& dl, const UiContext& ctx, float y) const
+    {
+        const auto& p = ctx.palette;
+        const auto& v = view();
+        const auto& pl = play(cursor_);
+        const auto& m = pl.midi;
+        char text[256];
+        char a[kNumChars], b[kNumChars], c[kNumChars];
+        std::snprintf(text, sizeof text, "MIDI  %s", v.instrumentNames[static_cast<std::size_t>(cursor_)].data());
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text1, text);
+        y += 30;
+        // PORT (the port's name: the desktop's ports by name, the unit's DIN / USB-B), CH, PROGRAM, BANK.
+        const int port = std::clamp(m.port, 0, 2);
+        const auto name = [&](int k) { return v.midiPortNames[static_cast<std::size_t>(k)][0] != 0 ? v.midiPortNames[static_cast<std::size_t>(k)].data() : "not connected"; };
+        char ports[80];
+        if (port == 2)
+            std::snprintf(ports, sizeof ports, "%s + %s", name(0), name(1));
+        else
+            std::snprintf(ports, sizeof ports, "%s", name(port));
+        auto opt = [](char (&out)[kNumChars], int x) -> const char* {
+            if (x < 0)
+                std::snprintf(out, sizeof out, "--");
+            else
+                std::snprintf(out, sizeof out, "%d", x);
+            return out;
+        };
+        std::snprintf(text, sizeof text, "PORT %.*s (%s)  \xC2\xB7  CH %02d  \xC2\xB7  PROGRAM %s  \xC2\xB7  BANK %s / %s",
+                      static_cast<int>(kPortNames[port].size()), kPortNames[port].data(), ports, m.channel, opt(a, m.program),
+                      opt(b, m.bankMsb), opt(c, m.bankLsb));
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
+        y += 26;
+        std::snprintf(text, sizeof text, "TRANSPOSE %+d  \xC2\xB7  %s  \xC2\xB7  OUTPUT TRACK %02d", m.transpose,
+                      m.mono ? "MONO" : "POLY", pl.outputTrack + 1);
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
+        y += 26;
+        // RETURN: its LINE IN side → the track it plays on (design §6.2a).
+        using M = TrackerView::MidiPlay;
+        const auto in = kAudioInLong[std::clamp(m.audioIn, 0, 3)];
+        std::uint32_t colour = p.text2;
+        if (m.returnState == M::kReturnClash)
+        {
+            std::snprintf(text, sizeof text, "CLASH: LINE IN ON TRACK %02d", m.returnTrack + 1);
+            colour = p.warn;
+        }
+        else if (m.returnState == M::kReturnOwn)
+            std::snprintf(text, sizeof text, "RETURN  %.*s \xE2\x86\x92 TRACK %02d", static_cast<int>(in.size()), in.data(),
+                          m.returnTrack + 1);
+        else if (m.returnState == M::kReturnShared)
+            std::snprintf(text, sizeof text, "RETURN  %.*s \xE2\x86\x92 TRACK %02d  (shared: slot %02d's FX)",
+                          static_cast<int>(in.size()), in.data(), m.returnTrack + 1, m.returnOwner + 1);
+        else
+            std::snprintf(text, sizeof text, "RETURN  OFF (AUDIO IN OFF: no audio back)");
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, colour, text);
+        y += 26;
+        if (m.returnState == M::kReturnClash)
+        {
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2,
+                    "No audio back from this slot: give it the other LINE IN side, or the same OUT TRK.");
+            y += 22;
+        }
+        if (v.inputMonitored && (m.returnState == M::kReturnOwn || m.returnState == M::kReturnShared))
+        {
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.warn, "INPUT MONITOR ALSO ON \xE2\x80\x94 you hear it twice");
+            y += 26;
+        }
+        // LATENCY: MEASURE's last result, and SEND EARLY.
+        char lat[64];
+        bool bad = false;
+        const bool tooLong = m.latencyHits >= 3 && m.latencyTenths > 1000;
+        if (m.latencyHits == M::kNotMeasured)
+            std::snprintf(lat, sizeof lat, "LATENCY not measured");
+        else if (m.latencyHits == M::kMeasuring)
+            std::snprintf(lat, sizeof lat, "LATENCY MEASURING\xE2\x80\xA6");
+        else if (m.latencyHits == -1)
+            bad = std::snprintf(lat, sizeof lat, "LATENCY REFUSED (stop the song; AUDIO IN on; a port)") > 0;
+        else if (m.latencyHits < 0)
+            std::snprintf(lat, sizeof lat, "LATENCY CANCELLED");
+        else if (m.latencyHits == 0)
+            bad = std::snprintf(lat, sizeof lat, "LATENCY NO SOUND (0/5)") > 0;
+        else if (m.latencyHits < 3)
+            bad = std::snprintf(lat, sizeof lat, "LATENCY UNSTEADY (%d/5)", m.latencyHits) > 0;
+        else if (tooLong)
+            bad = std::snprintf(lat, sizeof lat, "LATENCY TOO LONG: %.1f ms (%d/5)", m.latencyTenths / 10.0, m.latencyHits) > 0;
+        else
+            std::snprintf(lat, sizeof lat, "LATENCY %.1f ms (%d/5)", m.latencyTenths / 10.0, m.latencyHits);
+        std::snprintf(text, sizeof text, "%s  \xC2\xB7  SEND EARLY %.1f ms%s", lat, m.sendEarly / 10.0,
+                      tooLong && m.sendEarly >= 1000 ? " (the most)" : "");
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, bad ? p.warn : p.text2, text);
+        y += 26;
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text3,
+                "MEASURE (song stopped): C-4 five times, heard back on LINE IN; a good result sets SEND EARLY.");
+        return y + 30;
+    }
+
     void choose(int i)
     {
         cursor_ = std::clamp(i, 0, kInstruments - 1);
         if (host_ != nullptr && host_->values().spec("tracker.currentInstrument") != nullptr)
             host_->values().set("tracker.currentInstrument", 0, static_cast<float>(cursor_)); // the TRACKER's current
+        syncStrip();
     }
     void nextStep()
     {
@@ -464,6 +817,11 @@ private:
         {
             host_->state().browseInstrument = cursor_;
             host_->open("track.pluginInstrument");
+            return;
+        }
+        if (midi(cursor_)) // 0.10.0: SELECT push = the PHRASE rail's step (a new phrase, else edit the playing one)
+        {
+            phraseRail();
             return;
         }
         if (! used(cursor_))
@@ -547,6 +905,9 @@ private:
     ScreenHost* host_;
     int cursor_ = 0;
     int page_ = 0; // knobs: 0 SAMPLE, 1 ENVELOPE, 2 SLICES (the KNOBS rail key)
+    int midiPage_ = 0; // a MIDI slot's knobs: 0 MIDI, 1 AUDIO (0.10.0)
+    mutable const StripSpec* boundStrip_ = nullptr; // the strip bound now (null = the screen's)
+    mutable std::uint64_t drawnSig_ = 0;           // the MIDI info drawn last (dirty() when it changed)
     mutable std::array<std::array<char, kNumChars>, kKnobs> text_ {};
 };
 

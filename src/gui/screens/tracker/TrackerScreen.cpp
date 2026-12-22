@@ -408,9 +408,12 @@ public:
             }
             else
             {
-                const bool plugin = v.instrumentKind[i] == TrackerView::InstrumentKind::Plugin;
+                const auto kind = v.instrumentKind[i];
                 const auto state = v.instrumentState[i];
-                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  %s  \xC2\xB7  %s%s", instrument_ + 1, plugin ? "PLUG" : "SMP",
+                const char* badge = kind == TrackerView::InstrumentKind::Midi     ? "MIDI" // 0.10.0
+                                    : kind == TrackerView::InstrumentKind::Plugin ? "PLUG"
+                                                                                  : "SMP";
+                std::snprintf(text, sizeof text, "INS %02d  \xC2\xB7  %s  \xC2\xB7  %s%s", instrument_ + 1, badge,
                               name.data(), state == 1 ? "  (loading)" : state == 3 ? "  (MISSING)" : "");
                 colour = state == 3 ? p.rec : p.accent;
             }
@@ -1269,18 +1272,21 @@ private:
     {
         auto& st = host_->state();
         const auto& v = view();
-        std::uint64_t loaded = 0, plugins = 0;
+        std::uint64_t loaded = 0, plugins = 0, midi = 0;
         for (int i = 0; i < kSlotsPerPage * kSlotPages && i < TrackerView::kInstruments; ++i)
             if (v.instrumentNames[static_cast<std::size_t>(i)][0] != 0)
             {
                 loaded |= std::uint64_t {1} << i;
                 if (v.instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Plugin)
                     plugins |= std::uint64_t {1} << i;
+                if (v.instrumentKind[static_cast<std::size_t>(i)] == TrackerView::InstrumentKind::Midi)
+                    midi |= std::uint64_t {1} << i; // 0.10.0: green
             }
         st.screenStepPage = slotPage_;
         st.screenStepSelected = instrument_ < kSlotsPerPage * kSlotPages ? instrument_ : -1;
         st.screenStepLoaded = loaded;
         st.screenStepPlugins = plugins;
+        st.screenStepMidi = midi;
     }
     void showInstrument()
     {

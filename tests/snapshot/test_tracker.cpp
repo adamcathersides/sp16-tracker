@@ -1611,3 +1611,310 @@ TEST_CASE("snapshot.tracker: track scopes under the headers — knob page 2 WAVE
     const auto tBack = texts(off);
     CHECK(std::count(tBack.begin(), tBack.end(), std::string("12")) == rowsOff);
 }
+
+// ---- Fork 0.10.0: MIDI pool slots (design §6.5) ----
+namespace
+{
+// A view with slot 05 a MIDI instrument (DIN, CH 02, OUT TRK 03, AUDIO IN STEREO) and slot 01 a sample.
+gui::screens::TrackerView& midiView()
+{
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[0].data(), v.instrumentNames[0].size(), "Kick");
+    v.instrumentState[0] = 2;
+    std::snprintf(v.instrumentNames[4].data(), v.instrumentNames[4].size(), "MIDI DIN CH 02");
+    v.instrumentKind[4] = gui::screens::TrackerView::InstrumentKind::Midi;
+    v.instrumentState[4] = 2;
+    auto& m = v.instrumentPlay[4].midi;
+    m.port = 0;
+    m.channel = 2;
+    m.program = 12;
+    m.bankMsb = 1;
+    m.transpose = -12;
+    m.audioIn = 1;
+    m.sendEarly = 74;
+    m.returnState = gui::screens::TrackerView::MidiPlay::kReturnOwn;
+    m.returnTrack = 2;
+    v.instrumentPlay[4].outputTrack = 2;
+    v.instrumentCount = 5;
+    std::snprintf(v.midiPortNames[0].data(), v.midiPortNames[0].size(), "Synth Port");
+    return v;
+}
+void tapAt(snapshot::ShellFixture& fx, float x, float y)
+{
+    const auto lx = static_cast<std::int16_t>(std::lround(x / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround(y / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+}
+void tapRail(snapshot::ShellFixture& fx, int item, int count)
+{
+    const auto r = gui::layout::railItemOf(item, static_cast<std::size_t>(count));
+    tapAt(fx, r.x + 20, r.y + 20);
+}
+void turnKnob(snapshot::ShellFixture& fx, int knob1, int detents)
+{
+    constexpr hal::Control kKnobs[] = {sp16::Control::Knob1, sp16::Control::Knob2, sp16::Control::Knob3,
+                                       sp16::Control::Knob4, sp16::Control::Knob5, sp16::Control::Knob6};
+    fx.shell->dispatch({hal::ControlEvent::Kind::Turn, kKnobs[knob1 - 1], static_cast<std::int16_t>(detents)}, fx.now);
+}
+} // namespace
+
+TEST_CASE("snapshot.tracker: LOAD INSTRUMENT offers MIDI beside PLUGIN — the slot becomes a MIDI slot on the selected "
+          "track and its page opens (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    fx.shell->selectTrack(3);
+    press(fx, sp16::step(8)); // 08: empty
+    press(fx, sp16::step(8)); // LOAD INSTRUMENT
+    REQUIRE(fx.shell->current().id == "track.browseInstrument");
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PLUGIN"));
+    CHECK(has(t, "MIDI"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/load-instrument-midi.ppm");
+    fx.sent.clear();
+    tapRail(fx, 4, 5); // MIDI
+    CHECK(sentStartsWith(fx, "trk.insMidi 7 2")); // slot 08 on track 03
+    CHECK(fx.shell->current().id == "track.instrument");
+    CHECK(fx.values.get("tracker.currentInstrument", 0) == 7.0f);
+}
+
+TEST_CASE("snapshot.tracker: a MIDI slot — MIDI in the footer, the POOL badge and the context bar chip; its STEP lamp "
+          "is green (fork 0.10.0)",
+          "[snapshot][tracker][midi][pool]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(5)); // instrument 05
+    auto t = texts(fx.settle());
+    CHECK(has(t, "INS 05  \xC2\xB7  MIDI  \xC2\xB7  MIDI DIN CH 02"));
+    CHECK(fx.shell->state().screenStepMidi == (std::uint64_t {1} << 4));
+    CHECK(fx.shell->state().screenStepPlugins == 0);
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/tracker-footer-midi.ppm");
+
+    // POOL: the MIDI badge; the context bar's chip (the app fills it each frame; here by hand).
+    auto& st = fx.shell->state();
+    st.pool = 4;
+    st.poolMidi = true;
+    st.poolName.set("MIDI DIN CH 02");
+    REQUIRE(fx.shell->open("pool"));
+    t = texts(fx.settle());
+    CHECK(has(t, "MIDI"));
+    CHECK(has(t, "SMP"));
+    CHECK(has(t, "INS \xC2\xB7 MIDI"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/pool-midi.ppm");
+}
+
+TEST_CASE("snapshot.tracker: the MIDI instrument page — knobs PORT · CHANNEL · PROGRAM · BANK · TRANSPOSE · OUT TRK, "
+          "page 2 AUDIO IN · VOICES · SEND EARLY · BANK LSB; rail MEASURE · PHRASE · LOAD; the info lines (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto t = texts(fx.settle());
+    for (const auto* s : {"PORT", "CHANNEL", "PROGRAM", "BANK", "TRANSPOSE", "OUT TRK", "MEASURE", "PHRASE", "LOAD"})
+        CHECK(has(t, s));
+    CHECK_FALSE(has(t, "PLAYBACK"));
+    CHECK_FALSE(has(t, "AMP ENV"));
+    CHECK_FALSE(has(t, "START"));
+    CHECK(has(t, "MIDI  MIDI DIN CH 02"));
+    CHECK(has(t, "PORT DIN (Synth Port)  \xC2\xB7  CH 02  \xC2\xB7  PROGRAM 12  \xC2\xB7  BANK 1 / --"));
+    CHECK(has(t, "TRANSPOSE -12  \xC2\xB7  POLY  \xC2\xB7  OUTPUT TRACK 03"));
+    CHECK(has(t, "RETURN  LINE IN STEREO \xE2\x86\x92 TRACK 03"));
+    CHECK(has(t, "LATENCY not measured  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(t, "MIDI 1/2"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi.ppm");
+
+    // The knobs write the MIDI fields (domain::InstrumentField 14…22).
+    fx.sent.clear();
+    turnKnob(fx, 1, 1); // PORT DIN → USB
+    CHECK(sentStartsWith(fx, "trk.insParam 4 14 1"));
+    turnKnob(fx, 2, 3); // CHANNEL 02 → 05
+    CHECK(sentStartsWith(fx, "trk.insParam 4 15 5"));
+    turnKnob(fx, 3, -20); // PROGRAM 12 → none
+    CHECK(sentStartsWith(fx, "trk.insParam 4 16 -1"));
+    turnKnob(fx, 4, 1); // BANK (MSB) 1 → 2
+    CHECK(sentStartsWith(fx, "trk.insParam 4 17 2"));
+    turnKnob(fx, 5, 24); // TRANSPOSE −12 → +12
+    CHECK(sentStartsWith(fx, "trk.insParam 4 19 12"));
+    turnKnob(fx, 6, 1); // OUT TRK 03 → 04
+    CHECK(sentStartsWith(fx, "trk.insParam 4 13 3"));
+
+    // Page 2 (the KNOBS rail, or a tap on the strip's tab).
+    tapRail(fx, 4, 5);
+    t = texts(fx.settle());
+    for (const auto* s : {"AUDIO IN", "VOICES", "SEND EARLY", "BANK LSB", "MIDI 2/2", "STEREO", "POLY", "7.4 ms"})
+        CHECK(has(t, s));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-audio.ppm");
+    fx.sent.clear();
+    turnKnob(fx, 1, -1); // AUDIO IN STEREO → OFF
+    CHECK(sentStartsWith(fx, "trk.insParam 4 21 0"));
+    turnKnob(fx, 2, 1); // VOICES POLY → MONO
+    CHECK(sentStartsWith(fx, "trk.insParam 4 20 1"));
+    turnKnob(fx, 3, 2); // SEND EARLY 7.4 → 9.4 ms (1 ms a detent)
+    CHECK(sentStartsWith(fx, "trk.insParam 4 22 94"));
+    turnKnob(fx, 4, 1); // BANK LSB none → 0
+    CHECK(sentStartsWith(fx, "trk.insParam 4 18 0"));
+    const auto ly = gui::layout::stripY + 12; // the tab: back to page 1
+    tapAt(fx, 40, ly);
+    CHECK(has(texts(fx.settle()), "MIDI 1/2"));
+
+    // Another slot kind under the cursor: the sample page's knobs again.
+    tapAt(fx, 300, gui::layout::contentTop + 28 + 12); // the list's first row: 01 (Kick)
+    t = texts(fx.settle());
+    CHECK(has(t, "START"));
+    CHECK(has(t, "PLAYBACK"));
+    CHECK_FALSE(has(t, "MEASURE"));
+}
+
+TEST_CASE("snapshot.tracker: the MIDI page's RETURN warnings — a clash, a shared return, the input monitor also on, "
+          "AUDIO IN OFF (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    using M = gui::screens::TrackerView::MidiPlay;
+    auto& m = v.instrumentPlay[4].midi;
+    m.returnState = M::kReturnClash;
+    m.returnTrack = 4; // LINE IN plays on track 05 already
+    auto t = texts(fx.settle());
+    CHECK(has(t, "CLASH: LINE IN ON TRACK 05"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-clash.ppm");
+    m.returnState = M::kReturnShared;
+    m.returnTrack = 2;
+    m.returnOwner = 1;
+    v.inputMonitored = true;
+    t = texts(fx.settle());
+    CHECK(has(t, "RETURN  LINE IN STEREO \xE2\x86\x92 TRACK 03  (shared: slot 02's FX)"));
+    CHECK(has(t, "INPUT MONITOR ALSO ON \xE2\x80\x94 you hear it twice"));
+    m.returnState = M::kReturnOff;
+    m.audioIn = 0;
+    v.inputMonitored = false;
+    t = texts(fx.settle());
+    CHECK(has(t, "RETURN  OFF (AUDIO IN OFF: no audio back)"));
+    CHECK_FALSE(has(t, "INPUT MONITOR ALSO ON \xE2\x80\x94 you hear it twice"));
+}
+
+TEST_CASE("snapshot.tracker: MEASURE on the MIDI page — refused while playing / without AUDIO IN (a toast says why), "
+          "MEASURING…, the result lines (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    using M = gui::screens::TrackerView::MidiPlay;
+    auto& m = v.instrumentPlay[4].midi;
+
+    v.playing = true; // refused while playing: no command, a toast
+    fx.sent.clear();
+    tapRail(fx, 0, 5);
+    CHECK_FALSE(sentStartsWith(fx, "trk.measure"));
+    CHECK(has(texts(fx.settle()), "MEASURE: STOP THE SONG FIRST"));
+    v.playing = false;
+    m.audioIn = 0;
+    tapRail(fx, 0, 5);
+    CHECK_FALSE(sentStartsWith(fx, "trk.measure"));
+    CHECK(has(texts(fx.settle()), "MEASURE: TURN AUDIO IN ON (IT LISTENS ON LINE IN)"));
+    m.audioIn = 1;
+    tapRail(fx, 0, 5);
+    CHECK(sentStartsWith(fx, "trk.measure 4 0 0"));
+
+    m.latencyHits = M::kMeasuring;
+    CHECK(has(texts(fx.settle()), "LATENCY MEASURING\xE2\x80\xA6  \xC2\xB7  SEND EARLY 7.4 ms"));
+    m.latencyHits = 5;
+    m.latencyTenths = 74;
+    CHECK(has(texts(fx.settle()), "LATENCY 7.4 ms (5/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-latency.ppm");
+    m.latencyHits = 0;
+    CHECK(has(texts(fx.settle()), "LATENCY NO SOUND (0/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    m.latencyHits = 2;
+    m.latencyTenths = 51;
+    CHECK(has(texts(fx.settle()), "LATENCY UNSTEADY (2/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    m.latencyHits = 5;
+    m.latencyTenths = 1400;
+    m.sendEarly = 1000;
+    auto t = texts(fx.settle());
+    CHECK(has(t, "LATENCY TOO LONG: 140.0 ms (5/5)  \xC2\xB7  SEND EARLY 100.0 ms (the most)"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-too-long.ppm");
+}
+
+TEST_CASE("snapshot.tracker: a MIDI slot's PHRASE rail works as a sample slot's — NEW, then edit; SHIFT = another "
+          "(fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    fx.sent.clear();
+    tapRail(fx, 1, 5); // no phrase yet: a new one
+    CHECK(sentStartsWith(fx, "trk.phraseNew 4"));
+    REQUIRE(fx.shell->open("track.instrument"));
+    v.instrumentPhrases[4] = 1;
+    v.instrumentPlaying[4] = 0;
+    fx.settle();
+    fx.sent.clear();
+    tapRail(fx, 1, 5); // edit the playing one
+    CHECK(sentStartsWith(fx, "trk.phraseFocus 4 0"));
+    CHECK(fx.shell->current().id == "track.phrase");
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    fx.sent.clear();
+    hal::ControlEvent shift {hal::ControlEvent::Kind::Press, sp16::Control::Shift, 0};
+    fx.shell->dispatch(shift, fx.now);
+    CHECK(has(texts(fx.settle()), "NEW PHRASE"));
+    tapRail(fx, 1, 5);
+    shift.kind = hal::ControlEvent::Kind::Release;
+    fx.shell->dispatch(shift, fx.now);
+    CHECK(sentStartsWith(fx, "trk.phraseNew 4"));
+}
+
+TEST_CASE("snapshot.instrument_menu: a MIDI slot — the MIDI badge and card (its page), PHRASES, FX1 / FX2 / LFO; no "
+          "PLAYBACK / AMP ENVELOPE / SAMPLING (fork 0.10.0)",
+          "[snapshot][tracker][midi]")
+{
+    snapshot::ShellFixture fx;
+    auto& st = fx.shell->state();
+    st.pool = 4;
+    st.poolMidi = true;
+    st.poolName.set("MIDI DIN CH 02");
+    REQUIRE(fx.shell->open("instrument.menu"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "05"));
+    CHECK(has(t, "MIDI"));
+    CHECK(has(t, "MIDI DIN CH 02"));
+    CHECK(has(t, "FX1 : NONE"));
+    CHECK(has(t, "FX2 : NONE"));
+    CHECK(has(t, "LFO"));
+    CHECK_FALSE(has(t, "LFO \xC2\xB7 COMING"));
+    CHECK(has(t, "PHRASES"));
+    CHECK(has(t, "LOAD"));
+    CHECK_FALSE(has(t, "PLAYBACK"));
+    CHECK_FALSE(has(t, "AMP ENVELOPE"));
+    CHECK_FALSE(has(t, "SAMPLING/EDIT"));
+    CHECK_FALSE(has(t, "LIVE SAMPLING"));
+    CHECK_FALSE(has(t, "SMP"));
+    CHECK(st.fxInstrument == 4); // its FX pages edit slot 05's FX (they run on its return)
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-menu-midi.ppm");
+    press(fx, sp16::Control::SelectorPush); // the MIDI card is focused: its page
+    CHECK(fx.shell->current().id == "track.instrument");
+}
