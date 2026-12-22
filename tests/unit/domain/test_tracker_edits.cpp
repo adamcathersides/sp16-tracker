@@ -140,6 +140,12 @@ TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced
                                    edit::Coalesce::No));
     CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "Bass");
 
+    // the MIDI fields do nothing on a sample slot
+    REQUIRE(domain::trackerSetInstrument(bus, 6, "sha256:cc", "Hat"));
+    const auto before = bus.project().instruments;
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 6, F::MidiChannel, 5));
+    CHECK(bus.project().instruments == before);
+
     // loading a sample or a plug-in makes the slot a plain one again
     REQUIRE(domain::trackerSetInstrument(bus, 4, "sha256:aa", "Kick"));
     CHECK_FALSE(bus.project().instruments[4].isMidi());

@@ -432,15 +432,26 @@ TEST_CASE("model codec: a MIDI instrument (fork, 0.10.0, TrackerInstrument tag 2
 
 TEST_CASE("model codec: an instrument saved before the MIDI slot loads with midi off", "[services][codec][midi]")
 {
-    auto p = std::make_unique<model::Project>();
-    p->instruments.resize(1);
-    p->instruments[0].playback.sample = "s1"; // no midi: tag 26 is left out of the encoding
-    const auto bytes = cbor::encode(toCbor(*p));
-    auto back = std::make_unique<model::Project>();
+    // The encoder leaves a default midi out (tag 26) ...
+    model::TrackerInstrument plain;
+    plain.playback.sample = "s1";
+    const auto enc = toCbor(plain);
+    bool hasTag26 = false;
+    for (const auto& [k, v] : enc.asMap())
+        hasTag26 = hasTag26 || (k == cbor::Value(26));
+    CHECK_FALSE(hasTag26);
+    // ... and an old file is exactly a map without it: hand-built from the pre-MIDI tags (name 1, phrase 4, outputTrack 19).
+    cbor::Value old(cbor::Map {});
+    old.set(1, "Old kick");
+    old.set(4, 2);
+    old.set(19, 7);
+    model::TrackerInstrument in;
     DecodeReport report;
-    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    fromCbor(old, in, report);
     CHECK(report.warnings.empty());
-    CHECK_FALSE(back->instruments[0].midi.enabled);
-    CHECK_FALSE(back->instruments[0].isMidi());
-    CHECK(back->instruments == p->instruments);
+    CHECK(in.name == "Old kick");
+    CHECK(in.phrase == 2);
+    CHECK(in.outputTrack == 7);
+    CHECK(in.midi == model::MidiInstrument {});
+    CHECK_FALSE(in.isMidi());
 }

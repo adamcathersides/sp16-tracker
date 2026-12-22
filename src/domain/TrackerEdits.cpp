@@ -176,6 +176,8 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].used())
         return false;
     auto& inst = next[static_cast<std::size_t>(instrument)];
+    if (field >= InstrumentField::MidiPort && ! inst.isMidi())
+        return false; // the MIDI fields belong to MIDI slots only
     auto& in = inst.playback; // freesp16's settings (P1 one pool); the M2 knobs edit them until PLAYBACK takes over
     auto& env = inst.ampEnv;
     constexpr std::int64_t kWhole = model::playback::kWholeSample;

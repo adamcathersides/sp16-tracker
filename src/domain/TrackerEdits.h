@@ -71,7 +71,7 @@ enum class InstrumentField : int
     Release,   // 0–128 (128 = INFINITY)
     Slices,    // 0 = SLICED notes off, else on with that grid count (snapped to 2 / 4 / 8 / 16 / 32 / 64)
     OutputTrack, // M3: a PLUGIN / MIDI instrument's OUTPUT TRACK 0–15
-    // 0.10.0: a MIDI instrument (ignored on other slots)
+    // 0.10.0: a MIDI instrument (refused on other slots)
     MidiPort,      // 0 DIN, 1 USB, 2 BOTH
     MidiChannel,   // 1–16
     MidiProgram,   // −1 = none, 0–127
