@@ -399,7 +399,7 @@ bool trackerSelectPhrase(edit::CommandBus& bus, int instrument, int phrase)
     return commitInstruments(bus, std::move(next), "PHRASE");
 }
 
-bool trackerSetPhraseLine(edit::CommandBus& bus, int instrument, int phrase, int line, int note, int velocity)
+bool trackerSetPhraseLine(edit::CommandBus& bus, int instrument, int phrase, int line, int note, int velocity, int column)
 {
     auto next = bus.project().instruments;
     auto* p = phraseIn(next, instrument, phrase);
@@ -407,11 +407,12 @@ bool trackerSetPhraseLine(edit::CommandBus& bus, int instrument, int phrase, int
         return false;
     p->rows.resize(static_cast<std::size_t>(p->lines));
     auto& row = p->rows[static_cast<std::size_t>(line)];
-    row.note = static_cast<std::int8_t>(note == model::kPhraseNoteOff ? model::kPhraseNoteOff
-                                        : note < 0               ? model::kPhraseNoNote
-                                                                 : std::clamp(note, 0, kTrackerMaxNote));
+    column = std::clamp(column, 0, model::kPhraseMaxColumns - 1);
+    row.setNote(column, static_cast<std::int8_t>(note == model::kPhraseNoteOff ? model::kPhraseNoteOff
+                                                 : note < 0               ? model::kPhraseNoNote
+                                                                          : std::clamp(note, 0, kTrackerMaxNote)));
     if (velocity > 0)
-        row.velocity = static_cast<std::uint8_t>(std::clamp(velocity, 1, 127));
+        row.setVelocity(column, static_cast<std::uint8_t>(std::clamp(velocity, 1, 127)));
     return commitInstruments(bus, std::move(next), "PHRASE LINE");
 }
 
@@ -434,6 +435,16 @@ bool trackerShiftPhraseLines(edit::CommandBus& bus, int instrument, int phrase, 
         std::rotate(at, at + 1, p->rows.end());
     }
     return commitInstruments(bus, std::move(next), insert ? "INSERT LINE" : "DELETE LINE");
+}
+
+bool trackerSetPhraseColumns(edit::CommandBus& bus, int instrument, int phrase, int columns)
+{
+    auto next = bus.project().instruments;
+    auto* p = phraseIn(next, instrument, phrase);
+    if (p == nullptr)
+        return false;
+    p->columns = std::clamp(columns, 1, model::kPhraseMaxColumns);
+    return commitInstruments(bus, std::move(next), "COLUMNS");
 }
 
 bool trackerSetPhraseProps(edit::CommandBus& bus, int instrument, int phrase, int lines, int lpb, int loop, int baseNote)

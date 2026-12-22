@@ -94,15 +94,61 @@ struct PhraseRow
 {
     std::int8_t note = kPhraseNoNote; // MIDI note 0–119, −1 = empty, −2 = OFF
     std::uint8_t velocity = 127;      // 1–127
+    // Chord columns 2–4 (0.10.0): the same note / velocity pair; column 0 = note / velocity above.
+    std::int8_t note2 = kPhraseNoNote, note3 = kPhraseNoNote, note4 = kPhraseNoNote;
+    std::uint8_t velocity2 = 127, velocity3 = 127, velocity4 = 127;
+
+    // Column 0–3 (out of range: column 0 / ignored).
+    [[nodiscard]] std::int8_t noteAt (int column) const noexcept
+    {
+        switch (column)
+        {
+            case 1: return note2;
+            case 2: return note3;
+            case 3: return note4;
+            default: return note;
+        }
+    }
+    [[nodiscard]] std::uint8_t velocityAt (int column) const noexcept
+    {
+        switch (column)
+        {
+            case 1: return velocity2;
+            case 2: return velocity3;
+            case 3: return velocity4;
+            default: return velocity;
+        }
+    }
+    void setNote (int column, std::int8_t v) noexcept
+    {
+        switch (column)
+        {
+            case 1: note2 = v; break;
+            case 2: note3 = v; break;
+            case 3: note4 = v; break;
+            default: note = v; break;
+        }
+    }
+    void setVelocity (int column, std::uint8_t v) noexcept
+    {
+        switch (column)
+        {
+            case 1: velocity2 = v; break;
+            case 2: velocity3 = v; break;
+            case 3: velocity4 = v; break;
+            default: velocity = v; break;
+        }
+    }
     friend bool operator== (const PhraseRow&, const PhraseRow&) = default;
 };
-inline constexpr int kPhraseMaxLines = 64, kPhrasesPerInstrument = 16;
+inline constexpr int kPhraseMaxLines = 64, kPhrasesPerInstrument = 16, kPhraseMaxColumns = 4;
 struct Phrase
 {
     int lines = 16;      // 1–64 (rows.size() follows)
     int lpb = 4;         // lines per beat, 1–16: the phrase's own speed
     bool loop = true;    // at its end: again from line 0, else it stops
     int baseNote = 60;   // Transpose: the note that plays the phrase as written (C-4)
+    int columns = 1;     // 1–4 note columns (chords); notes in hidden columns are kept
     std::vector<PhraseRow> rows {};
     Unknown unknown {};
     friend bool operator== (const Phrase&, const Phrase&) = default;

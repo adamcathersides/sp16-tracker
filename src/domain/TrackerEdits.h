@@ -104,11 +104,13 @@ int trackerAddPhrase(edit::CommandBus&, int instrument);
 // The phrase the instrument's notes play (−1 = phrases off: a plain hit).
 bool trackerSelectPhrase(edit::CommandBus&, int instrument, int phrase);
 // A line: note 0–119, model::kPhraseNoNote (clear) or model::kPhraseNoteOff; velocity 1–127 (0 = keep).
-bool trackerSetPhraseLine(edit::CommandBus&, int instrument, int phrase, int line, int note, int velocity = 0);
+bool trackerSetPhraseLine(edit::CommandBus&, int instrument, int phrase, int line, int note, int velocity = 0, int column = 0);
 // Fork 0.3.0: insert an empty line at `line` (the lines below move down, the last falls off) or delete it (they
 // move up, an empty line comes in at the end). One undo step.
 bool trackerShiftPhraseLines(edit::CommandBus&, int instrument, int phrase, int line, bool insert);
 // LINES 1–64, LPB 1–16, LOOP, BASE note 0–119 (a value < 0 leaves that property).
+// Note columns of the phrase, 1–4 (clamped); notes in columns past it are kept. One undo step "COLUMNS".
+bool trackerSetPhraseColumns(edit::CommandBus&, int instrument, int phrase, int columns);
 bool trackerSetPhraseProps(edit::CommandBus&, int instrument, int phrase, int lines, int lpb, int loop, int baseNote);
 
 } // namespace domain

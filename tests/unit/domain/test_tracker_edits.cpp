@@ -86,6 +86,49 @@ TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state r
     CHECK(bus.project().instruments.empty());
 }
 
+TEST_CASE("tracker: phrase columns — set a note in column 2 + undo, COLUMNS clamps, lines shift every column",
+          "[domain][tracker][phrase]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Pad"));
+    REQUIRE(domain::trackerAddPhrase(bus, 0) == 0);
+    const auto phrase = [&]() -> const model::Phrase& { return bus.project().instruments[0].phrases[0]; };
+    CHECK(phrase().columns == 1);
+
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 1, 64, 90, 2));
+    CHECK(phrase().rows[1].note3 == 64);
+    CHECK(phrase().rows[1].velocity3 == 90);
+    CHECK(phrase().rows[1].note == model::kPhraseNoNote); // column 0 untouched
+    REQUIRE(bus.undo());
+    CHECK(phrase().rows[1].note3 == model::kPhraseNoNote);
+    CHECK(phrase().rows[1].velocity3 == 127);
+
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 9));
+    CHECK(phrase().columns == 4);
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 0));
+    CHECK(phrase().columns == 1);
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 3));
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 70, 0, 3));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 1)); // reducing keeps the hidden notes
+    CHECK(phrase().columns == 1);
+    CHECK(phrase().rows[2].note4 == 70);
+    CHECK_FALSE(domain::trackerSetPhraseColumns(bus, 0, 5, 2));
+    REQUIRE(bus.undo());
+    CHECK(phrase().columns == 3);
+
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 60, 0, 0));
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 64, 0, 1));
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 2, true));
+    CHECK(phrase().rows[2].note == model::kPhraseNoNote);
+    CHECK(phrase().rows[3].note == 60);
+    CHECK(phrase().rows[3].note2 == 64);
+    CHECK(phrase().rows[3].note4 == 70);
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 2, false));
+    CHECK(phrase().rows[2].note == 60);
+    CHECK(phrase().rows[2].note2 == 64);
+    CHECK(phrase().rows[2].note4 == 70);
+}
+
 TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")
 {
     edit::CommandBus bus;
