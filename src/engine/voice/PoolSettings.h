@@ -41,7 +41,7 @@ struct PoolSettings
     // it, Engine::loadInstrumentFx).
     std::array<fxbank::FxSlotSettings, fxbank::kInsertUnits> fx {};
     mod::LfoParams lfo {}; // its LFO (destination resolved): the lane's LFO while the track plays it
-    PoolMidi midi {};   // fork (0.10.0): on = a MIDI slot
+    PoolMidi midi {}; // fork (0.10.0): on = a MIDI slot
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

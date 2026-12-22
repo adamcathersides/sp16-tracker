@@ -2,6 +2,7 @@
 // pitch, OFF / CUT, the order list end to end and looping, volume → velocity, delay, phrases from the instrument.
 #include "engine/seq/TrackerPlayer.h"
 
+#include "model/Project.h"
 #include "model/TrackerSong.h"
 
 #include <catch_amalgamated.hpp>
@@ -438,4 +439,44 @@ TEST_CASE("tracker player: a queued image starts at the end of the loop range's 
     CHECK(tp.image() == b.get()); // swapped at 1.0, not at the song's end (4.0)
     CHECK(tracksOf(s) == std::vector<int> {0, 3});
     CHECK(tp.rowAt(1.0) == 0);
+}
+
+TEST_CASE("poolSettings: a MIDI instrument maps to PoolMidi; a sample one does not", "[trkplay][poolmidi]")
+{
+    model::TrackerInstrument plain;
+    CHECK_FALSE(engine::seq::poolSettings(plain, nullptr, {}).midi.on);
+
+    model::TrackerInstrument i;
+    i.midi.enabled = true;
+    i.midi.port = model::MidiPortSel::Din;
+    i.midi.channel = 1;
+    auto m = engine::seq::poolSettings(i, nullptr, {}).midi;
+    CHECK(m.on);
+    CHECK(m.portMask == 1);
+    CHECK(m.channel == 0);
+    CHECK(m.program == -1);
+    CHECK_FALSE(m.mono);
+
+    i.midi.port = model::MidiPortSel::Usb;
+    i.midi.channel = 16;
+    i.midi.voices = model::MidiVoices::Mono;
+    i.midi.program = 12;
+    i.midi.bankMsb = 3;
+    i.midi.bankLsb = 4;
+    i.midi.transpose = -7;
+    i.midi.audioIn = model::AudioReturn::Left;
+    i.midi.sendEarlyTenthsMs = 250;
+    m = engine::seq::poolSettings(i, nullptr, {}).midi;
+    CHECK(m.portMask == 2);
+    CHECK(m.channel == 15);
+    CHECK(m.mono);
+    CHECK(m.program == 12);
+    CHECK(m.bankMsb == 3);
+    CHECK(m.bankLsb == 4);
+    CHECK(m.transpose == -7);
+    CHECK(m.audioIn == 2);
+    CHECK(m.sendEarlyTenthsMs == 250);
+
+    i.midi.port = model::MidiPortSel::Both;
+    CHECK(engine::seq::poolSettings(i, nullptr, {}).midi.portMask == 3);
 }

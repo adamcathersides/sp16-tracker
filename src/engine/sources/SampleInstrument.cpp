@@ -161,7 +161,12 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             {
                 const int i = static_cast<int>(values[kInstr] + 0.5f);
                 if (i >= 0 && i < poolSize_ && poolSettings_[i].midi.on)
-                    return; // fork (0.10.0): a MIDI slot's note goes out as MIDI (pool MIDI sender), no sample voice
+                {
+                    // fork (0.10.0): a MIDI slot's note goes out as MIDI (pool MIDI sender), no sample voice; like
+                    // any new note on the track it cuts the track's sounding sample (one voice per track).
+                    choke(frame);
+                    return;
+                }
                 own = i >= 0 && i < poolSize_ ? pool_[i] : nullptr;
                 if (own != nullptr)
                     ps = &poolSettings_[i], pool = i;

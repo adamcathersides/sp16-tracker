@@ -801,5 +801,23 @@ TEST_CASE("voice.pool: a MIDI slot's note starts no voice; a sample slot's does"
     r->blocks(3);
     CHECK_FALSE(r->src(0).voice().mainActive());
     CHECK(r->src(1).voice().mainActive());
-    CHECK(settings[3].midi == engine::voice::PoolMidi {.on = true});
+}
+
+TEST_CASE("voice.pool: a MIDI slot's note cuts the track's sounding sample", "[voice][poolmidi]")
+{
+    TestBuffer own(voicetest::ramp(40000, 0.1f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 2> pool {};
+    std::array<engine::voice::PoolSettings, 2> settings {};
+    settings[1].midi.on = true;
+    auto r = makeRig();
+    r->src(0).setSample(own.get());
+    r->src(0).setPool(pool.data(), settings.data(), 2);
+    REQUIRE(r->router.pushLive(live(0, 127, 60, -1)));
+    r->blocks(3);
+    REQUIRE(r->src(0).voice().mainActive());
+    auto m = live(0, 127, 60, -1);
+    m.instrument = 1;
+    REQUIRE(r->router.pushLive(m));
+    r->blocks(20);
+    CHECK_FALSE(r->src(0).voice().mainActive());
 }
