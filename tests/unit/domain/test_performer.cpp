@@ -61,7 +61,7 @@ struct Rig
         runBlocks(*engine, blocks);
         bridge.collect();
         const auto f = engine->uiFeed();
-        perf.observe(f.playing, f.scene, f.pattern, f.blocks);
+        perf.observe(f.playing, f.scene, f.blocks);
     }
     const model::Track& track(int s, int t) const
     {
@@ -141,26 +141,6 @@ TEST_CASE("PLAY / STOP: play, pause, continue, stop, hard stop (SEQ-006)")
     CHECK(r.perf.transport() == TransportState::Stopped);
 }
 
-TEST_CASE("REC arms the recorder; PLAY from stop with REC armed counts in (SEQ-044)")
-{
-    Rig r;
-    r.perf.setPreCountBars(1);
-    r.perf.toggleRecArm();
-    CHECK(r.perf.recArmed());
-    r.perf.play();
-    CHECK(r.perf.transport() == TransportState::PreCount);
-    r.settle();
-    CHECK(r.engine->sequencer().armed());
-    CHECK(r.engine->transport().state() == engine::transport::State::PreCount);
-    r.perf.play(); // PLAY during the count-in cancels it
-    CHECK(r.perf.transport() == TransportState::Stopped);
-    r.settle();
-    CHECK(r.engine->transport().state() == engine::transport::State::Stopped);
-    r.perf.toggleRecArm();
-    r.settle();
-    CHECK_FALSE(r.engine->sequencer().armed());
-}
-
 TEST_CASE("the transport follows a start or stop made elsewhere once the engine settled")
 {
     Rig r;
@@ -198,70 +178,6 @@ TEST_CASE("mutes and solos are undoable document edits; SHIFT + pad in MUTE mode
     CHECK_FALSE(r.track(0, 7).mute);
 }
 
-TEST_CASE("step entry sets and clears a trigger; PATTERN + pad clears a track's triggers; SHIFT + PATTERN sets the length")
-{
-    Rig r;
-    CHECK(r.perf.setStepTrigger(0, 0, 3, 4, true));
-    CHECK_FALSE(r.perf.setStepTrigger(0, 0, 3, 4, true)); // already set: no edit
-    CHECK(r.perf.stepTrig(0, 0, 3, 4) == 1);
-    CHECK(r.perf.patternContent(0) == 1u);
-    CHECK(r.perf.sceneHasContent(0));
-    CHECK_FALSE(r.perf.sceneHasContent(1));
-    CHECK(r.perf.setStepTrigger(0, 0, 3, 5, true, 3)); // PARAM
-    CHECK_FALSE(r.perf.setStepTrigger(0, 0, 3, 5, false)); // a PARAM step stays one
-    CHECK(r.perf.setStepTrigger(0, 0, 3, 5, true, 2)); // HALF
-    CHECK(r.perf.stepTrig(0, 0, 3, 5) == 2);
-    CHECK(r.perf.setStepTrigger(0, 0, 3, 4, false));
-    CHECK(r.perf.stepTrig(0, 0, 3, 4) == 0);
-    CHECK_FALSE(r.perf.setStepTrigger(0, 0, 3, core::kStepsPerPattern, true));
-
-    CHECK(r.perf.clearTriggers(0, 0, 3));
-    CHECK(r.perf.stepTrig(0, 0, 3, 5) == 0);
-    CHECK_FALSE(r.perf.clearTriggers(0, 0, 3)); // nothing left: no edit
-    CHECK(r.perf.undo());
-    CHECK(r.perf.stepTrig(0, 0, 3, 5) == 2);
-
-    CHECK(r.perf.setPatternLength(0, 0, 32));
-    CHECK(r.perf.patternLength(0, 0) == 32);
-    CHECK(r.perf.stepTrig(0, 0, 3, 16 + 5) == 2); // the new bar repeats the first
-    CHECK(r.perf.setPatternLength(0, 0, 2));
-    CHECK(r.perf.patternLength(0, 0) == 4); // the panel's minimum (manual A p.83: 4 steps)
-    CHECK_FALSE(r.perf.setPatternLength(0, 0, 4)); // already 4: no edit
-    CHECK(r.perf.setPatternLength(0, 0, 6));
-    CHECK(r.perf.patternLength(0, 0) == 6);
-}
-
-TEST_CASE("scene / pattern requests are pending until the engine switched; the current one cancels (SCN-020/021)")
-{
-    Rig r;
-    r.settle();
-    CHECK(r.perf.currentPattern() == 0);
-    r.perf.requestPattern(0, 3);
-    CHECK(r.perf.pendingPattern() == 3);
-    CHECK(r.perf.pendingScene() == 0);
-    r.perf.requestPattern(0, 0); // the current one again
-    CHECK(r.perf.pendingPattern() == -1);
-    r.perf.requestPattern(0, 2); // stopped: switches at once
-    r.settle();
-    CHECK(r.perf.currentPattern() == 2);
-    CHECK(r.perf.pendingPattern() == -1);
-}
-
-TEST_CASE("SHIFT + REC undoes the last recording pass only")
-{
-    Rig r;
-    r.perf.toggleMute(0, 1);
-    CHECK_FALSE(r.perf.undoRecordingPass()); // the last step is not a pass
-    r.bus.beginGroup("RECORD");
-    r.perf.setStepTrigger(0, 0, 0, 0, true);
-    r.perf.setStepTrigger(0, 0, 0, 1, true);
-    CHECK_FALSE(r.perf.undo()); // not while the pass is open
-    CHECK(r.perf.undoRecordingPass());
-    CHECK(r.perf.stepTrig(0, 0, 0, 0) == 0);
-    CHECK(r.perf.stepTrig(0, 0, 0, 1) == 0);
-    CHECK(r.track(0, 1).mute);
-}
-
 TEST_CASE("TAP sets the project tempo from the second tap; NUDGE holds one side")
 {
     Rig r;
@@ -276,31 +192,4 @@ TEST_CASE("TAP sets the project tempo from the second tap; NUDGE holds one side"
     CHECK(r.perf.nudging() == 1);
     r.perf.nudge(+1, false);
     CHECK(r.perf.nudging() == 0);
-}
-
-TEST_CASE("a switch queued elsewhere (SCENE MANAGER, MIDI) is adopted as pending from the feed")
-{
-    Rig r;
-    auto settleQueued = [&](int blocks)
-    {
-        runBlocks(*r.engine, blocks);
-        r.bridge.collect();
-        const auto f = r.engine->uiFeed();
-        r.perf.observe(f.playing, f.scene, f.pattern, f.blocks);
-        r.perf.observeQueued(f.pendingScene, f.pendingPattern);
-        return f;
-    };
-    settleQueued(int(Performer::kSettleBlocks) + 1);
-    r.bridge.transport(engine::TransportCmd::Play);
-    settleQueued(int(Performer::kSettleBlocks));
-    // Playing: a request waits for the pattern's end. Posted by someone else, not through the Performer.
-    r.bridge.post(engine::bridge::SwitchMsg {engine::bridge::SwitchOp::Request, 0, 5, false, 0.0f});
-    const auto f = settleQueued(4);
-    REQUIRE(f.pendingPattern == 5);
-    CHECK(r.perf.pendingPattern() == 5);
-    CHECK(r.perf.pendingScene() == 0);
-    // The Performer's own request is not overwritten by a feed that has not seen it yet.
-    r.perf.requestPattern(0, 7);
-    r.perf.observeQueued(0, 5);
-    CHECK(r.perf.pendingPattern() == 7);
 }

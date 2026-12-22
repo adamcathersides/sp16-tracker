@@ -4,13 +4,13 @@
 //
 // Install (Engine::installScene, audio thread) copies the image into the stages' per-scene tables — the engine's
 // "mutable mirror", which the live typed messages patch afterwards: the mixer strips, the router's track settings,
-// the LFOs, the ratchets, the sequencer's gate and offset, the switcher's pattern lengths, masks and scene BPM, the
+// the LFOs, the switcher's pattern lengths, masks and scene BPM, the
 // output routing, and the engine's own per-scene tables of the single-scene stages (sample playback, envelopes, FX).
 // Those are applied to the stages when the scene becomes current (Engine::activateScene: at install for the current
 // scene, else at the scene switch).
 //
 // Not in the image: the samples (installed per scene and track with their own swaps: a sample is shared and large),
-// the patterns' steps (seq::PatternData), the motion lanes (mod::MotionSet), the chain and the arrangement (plans).
+// the tracker song (seq::SongImage) and the pool instruments.
 // The image is trivially copyable and has no pointer: it may be freed as soon as the install returns, but it goes
 // through the retire path like every swap (one mechanism).
 #pragma once
@@ -22,7 +22,6 @@
 #include "engine/mix/Mixer.h"
 #include "engine/mod/AmpEnvelopeParams.h"
 #include "engine/mod/LfoStage.h"
-#include "engine/seq/Retrigger.h"
 #include "engine/voice/PlaybackParams.h"
 #include "model/Enums.h"
 
@@ -64,10 +63,7 @@ struct TrackImage
     mod::AmpEnvParams env {};
     mix::StripParams strip {};
     mod::LfoParams lfo {};
-    seq::RetrigSpec retrig {};
-    float gateSteps = 0.0f; // the note length of note tracks (steps); 0 = sample tracks (no Off)
     midi_rt::TxTrack midi {}; // what a MIDI / AS-1 track transmits (A.4)
-    std::int16_t offset24 = 0;
 };
 
 struct SceneImage

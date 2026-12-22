@@ -2,12 +2,11 @@
 // through here, as typed parameter messages for parameter changes and as rebuilt plain images for structural ones:
 //
 //   ParamChange (id, scope)          → EngineBridge::setParam(id, scope, value now in the model)
-//   Structure::Project               → installProject: 16 SceneImages, every playable pattern and motion set, the
-//                                      arrangement, every project / scene / track parameter, the samples (hook)
+//   Structure::Project               → installProject: 16 SceneImages, every project / scene / track parameter, the
+//                                      samples (hook)
 //   Scene / Track / Effect / LfoTarget → that scene's SceneImage (+ FX instance prefetch, D7)
-//   Pattern / Cells / Locks          → that pattern's PatternData (+ the SceneImage for a Pattern change: length, masks)
-//   Motion                           → the scene's motion sets
-//   Arrangement                      → the ArrangementPlan
+//   Pattern                          → the SceneImage (length, masks)
+//   Cells, Locks, Motion, Arrangement → nothing (the old step sequencer's data; the tracker song goes its own way)
 //   Sample                           → the sample hook for every track of the scope (the app's library loads it)
 //   Name, Ribbon, MidiSettings, MidiLearn → nothing in the engine (the GUI, the surface and the MIDI layer read them)
 //
@@ -57,14 +56,11 @@ public:
     void installProject(const model::Project& project);
 
     void installScene(const model::Project& project, int scene);
-    void installPattern(const model::Project& project, int scene, int pattern);
-    void installMotion(const model::Project& project, int scene);
-    void installArrangement(const model::Project& project);
     void sendParam(const model::Project& project, const edit::ParamChange& change);
 
     struct Stats
     {
-        std::uint64_t params = 0, scenes = 0, patterns = 0, motions = 0, arrangements = 0, samples = 0;
+        std::uint64_t params = 0, scenes = 0, samples = 0;
         std::uint64_t failed = 0; // a bridge queue was full: the state is repaired by the next installProject
     };
     const Stats& stats() const noexcept { return stats_; }

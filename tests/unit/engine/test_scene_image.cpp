@@ -84,8 +84,6 @@ TEST_CASE("scene.image: built from the model", "[engine][scene]")
     CHECK(im->tracks[4].strip.pan == -4);
     CHECK(im->tracks[4].chokeGroup == 0);
     CHECK(im->tracks[5].chokeGroup == 1);
-    CHECK(im->tracks[5].retrig.count == 6);
-    CHECK(im->tracks[0].offset24 == -4);
     CHECK(im->tracks[0].transpose == 2);
     CHECK(im->tracks[7].env.attack == 64);
     CHECK(im->tracks[7].env.velocity == 92);
@@ -115,7 +113,6 @@ TEST_CASE("scene.image: install fills the per-scene tables", "[engine][scene]")
         CHECK(e->router().settings(2, t).chokeGroup == tr.chokeGroup);
         CHECK(e->router().settings(2, t).transpose == tr.transpose);
         CHECK(e->lfos().params(2, t) == tr.lfo);
-        CHECK(e->perf().trackRetrig(2, t).count == 1); // RETRIGGER is off in the tracker (0.8.0)
         CHECK(e->playback(2, t).pitchCents == tr.playback.pitchCents);
         CHECK(e->envelope(2, t) == tr.env);
     }

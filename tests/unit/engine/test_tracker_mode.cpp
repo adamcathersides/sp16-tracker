@@ -1,5 +1,5 @@
-// Fork, tracker-first: with a song installed the sequencer plays the song (TrackerPlayer) instead of the patterns'
-// steps; installing null returns to the step sequencer; the song row follows the transport.
+// Fork, tracker-first: the sequencer plays the installed song (TrackerPlayer); null = nothing plays; the song row
+// follows the transport.
 #include "SeqRig.h"
 
 #include "engine/seq/TrackerPlayer.h"
@@ -9,10 +9,9 @@
 
 using namespace seqtest;
 
-TEST_CASE("seq.trackermode: a song replaces the steps; null brings them back", "[seq][trkplay]")
+TEST_CASE("seq.trackermode: the sequencer plays the song; null = silence", "[seq][trkplay]")
 {
     Rig r;
-    r.setPattern(0, 0, pattern(16, 0, {0, 4, 8, 12})); // the old step pattern on track 1
     model::TrackerSong song;
     song.patterns.resize(1);
     song.patterns[0].rows = 16;
@@ -28,7 +27,6 @@ TEST_CASE("seq.trackermode: a song replaces the steps; null brings them back", "
     CHECK(r.seq.trackerMode());
     r.clock.play();
     r.runUntilPpq(4.0 - 0.01); // one 16-row pass at LPB 4
-    CHECK(r.of(NoteKind::On, 0).empty()); // no steps
     const auto ons = r.of(NoteKind::On, 7);
     REQUIRE(ons.size() == 1);
     CHECK(ons[0].frame == frameOf(0.5)); // row 2
@@ -42,7 +40,7 @@ TEST_CASE("seq.trackermode: a song replaces the steps; null brings them back", "
     r.hits.clear();
     r.clock.play(8.0);
     r.runUntilPpq(12.0 - 0.01);
-    CHECK(r.of(NoteKind::On, 0).size() == 4); // the steps again
+    CHECK(r.of(NoteKind::On).empty());
 }
 
 TEST_CASE("seq.trackermode: Sxx adds a SLICE lock beside the INSTRUMENT lock", "[seq][trkplay]")

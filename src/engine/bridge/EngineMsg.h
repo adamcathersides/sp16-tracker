@@ -47,8 +47,6 @@ enum class SwitchOp : std::uint8_t
     Unit,            // value = model::QuantizeUnit
     Continue,        // flag
     FollowSceneBpm,  // flag
-    SongMode,        // flag (project.playArrangement)
-    ArrangerStart,   // value = the arrangement row the song starts from (SHIFT + push, UI-305 / ARR-004)
 };
 
 struct SwitchMsg
@@ -75,8 +73,6 @@ enum class ControlId : std::uint8_t
     PadMode,          // value = notes::PadMode
     SelectedTrack,    // a = track
     Shift,            // flag
-    Erase,            // a = track, flag = held (SEQ-046)
-    RecordArm,        // flag
     Metronome,        // flag
     MetronomeVolume,  // value
     Nudge,            // value = −1 / 0 / +1
@@ -151,13 +147,9 @@ struct ControlMsg
 enum class InstallKind : std::uint8_t
 {
     Scene,       // scene::SceneImage (copied into the mirror, then retired)
-    Pattern,     // seq::PatternData of (scene, index = pattern)
-    Motion,      // mod::MotionSet of (scene, index = pattern)
     Sample,      // voice::SampleBuffer of (scene, index = track): a retained reference the engine adopts
     SliceMap,    // voice::SliceMap (model::slice::SliceTable) of (scene, index = track)
     CaptureHub,  // core::capture::CaptureHub (refcounted; destroy = its release)
-    Chain,       // seq::ChainPlan
-    Arrangement, // seq::ArrangementPlan
     FxInstance,  // fx::EffectBase prepared for (scene = FX slot, index = type), D7 (EngineBridge::prefetchFx)
     Instrument,  // sources::InstrumentSource of (scene, index = track): a PLUGIN track's instrument (plan §10.2)
     Preview,     // voice::SampleBuffer for the BROWSE preview voice (LIB-011): a retained reference, null = stop

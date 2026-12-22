@@ -3,7 +3,6 @@
 #include "dsp/SampleBuffer.h"
 #include "fx/FxMode.h"
 
-#include "engine/seq/FxLocks.h"
 #include "fx/EffectRegistry.h"
 
 #include <algorithm>
@@ -54,8 +53,6 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     preview_.prepare(fs);
     switcher_.reset();
     sequencer_.prepare(fs);
-    perf_.prepare(fs);
-    perf_.setSequencer(&sequencer_);
     sources_.prepare(fs, kBlockFrames);
     sources_.setContext(&ctx_);
     stretch_.prepare(fs, kBlockFrames); // the selected backend's 16 stretchers (allocates)
@@ -68,10 +65,6 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     router_.attach(&sources_, &mixer_);
     router_.prepare();
     router_.setSlicePads(&slicePads_);
-    // Recording (PAD-005, SEQ-013): live hits reach the sequencer's recorder; its RecordedHit / ErasedStep events go
-    // out through the engine's event queue (domain::Recorder writes them into the pattern).
-    router_.setLiveHitSink(&sequencer_);
-    sequencer_.setEventSink(&events_);
     matrix_.prepare();
     instMatrix_.prepare();
     lfos_.prepare(fs);
@@ -134,11 +127,6 @@ void Engine::installScene(const scene::SceneImage& im) noexcept
         router_.setTrackParam(s, t, F::Transpose, tr.transpose);
         mixer_.setStrip(s, t, tr.strip, 0);
         lfos_.setParams(s, t, tr.lfo);
-        // RETRIGGER is off in the tracker (0.8.0): it ratcheted every song note of a track whose old step-sequencer
-        // RETRIGGER CNT was above 1. A pattern command may bring it back.
-        perf_.setRetrig(s, t, 1, tr.retrig.speedIndex);
-        sequencer_.setGateSteps(s, t, tr.gateSteps);
-        sequencer_.setTrackOffset(s, t, tr.offset24);
         const core::Scope ts = core::Scope::ofTrack(core::SceneIndex {s}, core::TrackIndex {t});
         outputs_.set(mix::RoutingParam::OutAssign, ts, tr.outAssign);
         outputs_.set(mix::RoutingParam::ThruBypass, ts, tr.thruBypass ? 1.0f : 0.0f);
@@ -541,7 +529,6 @@ void Engine::publishFeed() noexcept
                   anchor.leadNs
             : 0;
     feedAcc_.patternStartPpq = b_->timing.patternStartPpq;
-    feedAcc_.patternPass = sequencer_.currentPass();
     {
         // The playhead is what is heard: the render's position less the output latency (the MIDI clock's lead).
         const auto& a = midi_.clock().anchor();
@@ -563,9 +550,6 @@ void Engine::publishFeed() noexcept
         feedAcc_.xfadeGain[static_cast<std::size_t>(t)] = xfader_.gain(t);
     feedAcc_.pendingScene = switcher_.state().pendingScene;
     feedAcc_.pendingPattern = switcher_.state().pendingPattern;
-    const auto row = arranger_.playing();
-    feedAcc_.arrangerRow = row.row;
-    feedAcc_.arrangerRemaining = row.remaining;
     feedAcc_.blocks = ctx_.blockIndex;
     feedAcc_.trackerRow = sequencer_.trackerRow(); // fork, tracker-first
     feedAcc_.trackerLive = sequencer_.song() != nullptr ? sequencer_.song()->livePattern : -1; // fork, P3c
@@ -672,13 +656,7 @@ void Engine::stepTransport() noexcept
     auto& b = *b_;
     ctx_.sampleRate = config_.sampleRate;
     ctx_.frames = kBlockFrames;
-    // PAD STARTS SEQ (SEQ-047): the hit the sequencer took on step 1 while stopped starts the transport, as PLAY would
-    // (not while a MIDI clock's START owns it: the bridge's drain refuses PLAY then too).
-    if (sequencer_.takeStartRequest() && ! midi_.clockStarts() && ! transport_.playing())
-        transport_.command(TransportCmd {TransportCmd::Play, 0.0});
     transport_.process(ctx_, b);
-    chain_.process(ctx_, b.timing, switcher_, chainPlan_);
-    arranger_.process(ctx_, b.timing, switcher_, transport_, arrangementPlan_);
     const auto r = switcher_.process(ctx_, b.timing, transport_, mixer_, events_);
     if (r.sceneChanged)
         activateScene(b.timing.scene);
@@ -702,10 +680,8 @@ void Engine::stepProducers() noexcept
     ribbon_.quantizePadHits(ctx_, router_); // REPEAT engaged: a pad press plays on the grid (before any stage sees it)
     sampling_.schedule(ctx_, b.timing, switcher_, &router_);
     sequencer_.collect(ctx_, b.timing, router_);
-    perf_.process(ctx_, b.timing, router_);
     ribbon_.collect(ctx_, router_);
     router_.process();
-    perf_.afterRouter(router_);
     ribbon_.observe(router_.blockEvents(), router_.padState());
 }
 
@@ -713,9 +689,7 @@ void Engine::stepModulation() noexcept
 {
     auto& b = *b_;
     lfos_.process(ctx_, b.timing.scene, router_.blockEvents(), matrix_, &instMatrix_);
-    motion_.process(ctx_, b.timing, matrix_);
     ribbon_.publish(matrix_);
-    seq::applyFxLocks(router_, fx_);
     applySongControls();
     matrix_.applyBlock(fx_, modSink_);
     instMatrix_.applyBlock(instFx_, modSink_); // fork: instrument LFOs → their FX lanes / the playing voice

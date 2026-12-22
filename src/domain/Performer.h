@@ -6,28 +6,22 @@
 //               it by the pad state below, PAD-001), the velocity through the PAD CURVE (domain/VelocityCurve); with
 //               direct pads the panel's fast path (domain/PadTriggers) posted the note and these only report it
 //   pad state   setPadMode / setSelected / setShift → the engine's ControlIds (the router needs them for its routing)
-//   transport   PLAY: Stopped → Play (with the PRE-COUNT bars while REC is armed, SEQ-044), Playing → Pause, Paused →
-//               Continue, pre-count → Stop; STOP: running → Stop (step 1), Stopped → HardStop (tails cut too).
-//               REC toggles the record arm (ControlId::RecordArm). TAP → the project tempo through the bus (SYN-003);
-//               NUDGE −1 / +1 while held (ControlId::Nudge); ERASE held for a track (SEQ-046)
+//   transport   PLAY: Stopped → Play, Playing → Pause, Paused → Continue; STOP: running → Stop (row 0), Stopped →
+//               HardStop (tails cut too). TAP → the project tempo through the bus (SYN-003); NUDGE −1 / +1 while held
+//               (ControlId::Nudge)
 //   strip       MODE cycles PITCH → REPEAT → USER1 → USER2 and cancels HOLD (RIB-001/005), HOLD toggles, the strip's
 //               touch / move / release → the engine's ribbon (ControlId::Ribbon*); STRIP ACTS ON (ribbon.applyTo);
 //               the LED mask the lamps show (model::ribbon::ledMask, RIB-006). MAIN VOLUME → ControlId::MainKnob
 //   follow      observe(feed) once per frame: a start / stop by someone else (MIDI, project open) is adopted once the
-//               engine had time to report the last command (kSettleBlocks); the requested scene / pattern is pending
-//               until the engine reports it current
+//               engine had time to report the last command (kSettleBlocks)
 //   edits       mutes / solos (the MIXER's track.mute / track.solo, undoable), SHIFT + pad in MUTE mode (mute the
-//               others / unmute all, one undo step, A p.89), PATTERN + pad (clear that track's triggers, A p.23), the
-//               pattern length (SHIFT + PATTERN, SCN-011), step entry (a step key on the selected track, SEQ-040),
-//               undo / redo, SHIFT + REC (undo the last recording pass, A p.23 / p.89)
+//               others / unmute all, one undo step, A p.89), undo / redo
 //   mute latch  armMutes(scene, picked): while the sequencer plays, the picked tracks are armed — a muted
 //               one to unmute, the others to mute; a track armed before keeps its action — and the engine changes them
 //               at the end of the playing pass (engine/seq/ScenePatternSwitcher.h); stopped (or without an engine)
 //               they change at once (one "MUTE" undo step). Picking nothing disarms all. onEngineEvent takes the
 //               engine's MuteLatch events: the landed mutes into the model (one "MUTE" undo step), a cancel (STOP)
 //               forgets them
-//   scenes      requestPattern(scene, pattern) → the switcher's request (queued to PATTERN QUANTIZE; the current one
-//               again cancels, SCN-020/021)
 //   queries     what the lamps and the pad modes need of the model (colours, mutes, content), so the surface never
 //               includes the model
 //
@@ -63,7 +57,7 @@ namespace domain
 // = engine::notes::PadMode (checked in Performer.cpp). PLAY = no mode key lit.
 enum class PadMode : std::uint8_t { Play, Track, Mute, Slice, Scale };
 
-enum class TransportState : std::uint8_t { Stopped, Playing, Paused, PreCount };
+enum class TransportState : std::uint8_t { Stopped, Playing, Paused };
 
 // What a pad lamp shows of a track (the lamp ladder, surface/LampRules).
 struct TrackLook
@@ -71,7 +65,6 @@ struct TrackLook
     int colour = 0;            // the track colour 0–15
     bool muted = false, soloed = false;
     bool hasContent = false;   // a sample, or a track type that needs none (THRU, MIDI, AS-1, PLUGIN)
-    bool noteTrack = false;    // MIDI / AS-1 / PLUGIN: no SLICE mode (manual p.49)
 };
 
 class Performer
@@ -110,22 +103,15 @@ public:
     // ---- transport ----
     void play();
     void stop();
-    void toggleRecArm();
-    void setPreCountBars(int bars) noexcept { preCount_ = bars < 0 ? 0 : (bars > 2 ? 2 : bars); }
     TransportState transport() const noexcept { return state_; }
     bool playing() const noexcept { return state_ == TransportState::Playing; }
-    bool recArmed() const noexcept { return recArmed_; }
     // TAP (SYN-003): from the second tap the project tempo follows. Returns the BPM set, if any.
     std::optional<double> tap(double nowMs);
     void nudge(int direction, bool held) noexcept;
     int nudging() const noexcept { return nudge_; }
-    void erase(int track, bool held) noexcept;
 
     // Once per UI frame with the engine's feed (blocks = 0: no engine block yet, nothing is adopted).
-    void observe(bool playing, int scene, int pattern, std::uint64_t blocks) noexcept;
-    // The switch the engine has queued (feed.pendingScene / pendingPattern, -1 none), after observe(): adopted once
-    // settled, so a switch queued elsewhere (SCENE MANAGER, MIDI, the arranger) flashes the lamps too.
-    void observeQueued(int scene, int pattern) noexcept;
+    void observe(bool playing, int scene, std::uint64_t blocks) noexcept;
 
     // ---- touch strip, MAIN VOLUME ----
     void nextStripMode() noexcept;
@@ -139,12 +125,8 @@ public:
     int stripPosition() const noexcept; // the position shown: touched, or latched under HOLD; −1 = none
     std::uint8_t stripLeds() const noexcept;
 
-    // ---- scenes and patterns ----
-    void requestPattern(int scene, int pattern);
+    // ---- the scene (the mixer's: the tracker plays scene 1) ----
     int currentScene() const noexcept;
-    int currentPattern() const noexcept;
-    int pendingScene() const noexcept { return pendingScene_; }     // −1 = none
-    int pendingPattern() const noexcept { return pendingPattern_; } // −1 = none
 
     // ---- edits (true = the document changed) ----
     bool toggleMute(int scene, int track);
@@ -164,34 +146,13 @@ public:
         return c;
     }
     bool muteOthers(int scene, int track); // every other track muted already: unmute all
-    bool clearTriggers(int scene, int pattern, int track);
-    bool setPatternLength(int scene, int pattern, int steps);
-    // TRACK LENGTH: 1–64 steps; the pattern's length (or 0) follows the pattern. domain/StepEdits.h.
-    bool setTrackLength(int scene, int pattern, int track, int steps);
-    // A step key's trigger (SEQ-040): `on` gives a step without a FULL / HALF trigger one of type `entry` (1 full,
-    // 2 half, 3 param; an empty cell at velocity 127); off clears a FULL / HALF trigger and keeps the step's locks (a
-    // PARAM step stays one). False: nothing changed.
-    bool setStepTrigger(int scene, int pattern, int track, int step, bool on, int entry = 1);
     bool undo();
     bool redo();
-    bool undoRecordingPass();
 
     // ---- queries ----
     TrackLook track(int scene, int track) const noexcept;
     bool anySolo(int scene) const noexcept;
-    std::uint16_t patternContent(int scene) const noexcept; // bit p = pattern p has a trigger
-    bool sceneHasContent(int scene) const noexcept;
-    int patternLength(int scene, int pattern) const noexcept;
-    int trackSteps(int scene, int pattern, int track) const noexcept; // the track's TRACK LENGTH, else the pattern's
-    int trackStepAt(int scene, int pattern, int track, long long runStep) const noexcept; // Pattern::trackStep
-    int stepTrig(int scene, int pattern, int track, int step) const noexcept; // 0 off, 1 full, 2 half, 3 param
-    std::uint64_t lockedSteps(int scene, int pattern, int track) const noexcept; // bit s = step s holds locks
-    int sceneColour(int scene) const noexcept; // the scene colour 0–15
     bool scaleRoot(int scene, int track, int pad) const noexcept; // SCALE pads: pad plays a root note of the track's scale
-    // The pad a trigger of `track` on `step` sounds on in pad mode `mode` (the lamps' sequencer flash): PLAY / TRACK /
-    // MUTE the track's own pad; SCALE the pad of the step's note (its PITCH / NOTE lock, else the root); SLICE the pad
-    // of its SLICE lock. −1: no trigger there, or no pad plays it.
-    int stepPad(int scene, int pattern, int track, int step, PadMode mode) const noexcept;
 
 private:
     void transportCmd(int kind, double value) noexcept;
@@ -204,11 +165,9 @@ private:
     int selected_ = 0;
     bool shift_ = false;
     TransportState state_ = TransportState::Stopped;
-    bool recArmed_ = false;
-    int preCount_ = 0, nudge_ = 0;
+    int nudge_ = 0;
     std::uint64_t feedBlocks_ = 0, postedAt_ = 0;
-    int feedScene_ = -1, feedPattern_ = -1;
-    int pendingScene_ = -1, pendingPattern_ = -1;
+    int feedScene_ = -1;
     std::unique_ptr<model::musictime::TapTempo> tap_;
     int stripMode_ = 0, stripPos_ = 0, stripLatched_ = -1, stripApplyTo_ = -1, mainVolume_ = -1;
     bool stripHold_ = false, stripContact_ = false;

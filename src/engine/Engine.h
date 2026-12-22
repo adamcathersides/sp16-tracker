@@ -11,11 +11,11 @@
 //      3 MIDI in      midi_rt::MidiStage::processIn (Appendix A.3: notes, CCs, scene select, Start / Stop / SPP,
 //                     the clock follower's ticks)
 //      4 sync         the transport's correction hook (MIDI clock follower / PRO DJ LINK beat grid), run by step 5
-//      5 transport    TransportStage; ChainPlayer / Arranger; ScenePatternSwitcher (PATTERN QUANTIZE)
-//      6 producers    Ribbon REPEAT quantising pad presses, live sampling boundaries, Sequencer, PerfStage
-//                     (ratchets), Ribbon REPEAT hits, live pads →
+//      5 transport    TransportStage; ScenePatternSwitcher (the scene and its pass grid, the mute latch)
+//      6 producers    Ribbon REPEAT quantising pad presses, live sampling boundaries, Sequencer (the tracker song,
+//                     phrases), Ribbon REPEAT hits, live pads →
 //                     NoteRouter::process (choke, mute, scale, transpose → the sources)
-//      7 modulation   LFO, MotionPlayer, Ribbon contributions, the FX step locks, ModMatrix::applyBlock
+//      7 modulation   LFO, Ribbon contributions, the song's controls, ModMatrix::applyBlock
 //      8 MIDI out     midi_rt::MidiStage::processOut (Appendix A.4: MIDI / AS-1 tracks, bank / program, clock out)
 //      9 tracks       FxSlotBank::beginBlock + hooks; TrackSlots (source → FX1 → FX2 → strip), fork-join
 //     10 send         Mixer::processSend
@@ -47,14 +47,10 @@
 #include "engine/mix/TrackSlot.h"
 #include "engine/mod/LfoStage.h"
 #include "engine/mod/ModMatrix.h"
-#include "engine/mod/MotionPlayer.h"
 #include "engine/mod/Ribbon.h"
 #include "engine/notes/NoteRouter.h"
 #include "engine/parallel/ForkJoin.h"
 #include "engine/scene/SceneImage.h"
-#include "engine/seq/Arranger.h"
-#include "engine/seq/ChainPlayer.h"
-#include "engine/seq/PerfStage.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/seq/Sequencer.h"
 #include "engine/sources/SourceBank.h"
@@ -137,7 +133,6 @@ struct UiFeed
     double ppq = 0.0;                       // the transport's position (the render's)
     double heardPpq = 0.0;                  // the position being heard (ppq less the output latency): the playhead
     double patternStartPpq = 0.0;           // where the current pattern's pass started (its step 1)
-    long long patternPass = 0;              // that pass's number in the run (TRACK LENGTH's free-running tracks)
     float bpm = 0.0f;                       // the stored tempo
     bool playing = false;
     int trackerRow = -1; // fork, tracker-first: the song row playing (tracker mode), −1 = none
@@ -147,8 +142,6 @@ struct UiFeed
     int trackerCue = -1; // fork, ARRANGER JUMP: the song row the next start plays from (stopped), −1 = row 0
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)
-    std::int16_t arrangerRow = -1;          // the arrangement row the song plays (−1 none, ARR-007)
-    std::uint8_t arrangerRemaining = 0;     // passes left in it, the current one included
     std::uint64_t blocks = 0;               // engine blocks since prepare
     float afsOver = 0.0f;                   // the analog filter's drive output peak, held (OVER ≥ afs::kOverThreshold)
     std::int32_t afsLatency = 0;            // the loop's measured latency in frames (0 none, −1 failed)
@@ -161,10 +154,6 @@ struct UiFeed
     bool syncLost = false;                  // the followed source is lost now (the transport keeps its tempo)
     std::int32_t periodFrames = 0;          // the device's period (the audio input's latency estimate)
     std::int32_t leadFrames = 0;            // frames from render to heard (the output latency; 0 = unknown)
-    // The heard step counted from the pass start (negative just after a wrap while the output latency still plays the
-    // previous pass's last step), and the run step: the pass's number × the pattern's length + that step.
-    long long heardStep() const noexcept { return static_cast<long long>(std::floor((heardPpq - patternStartPpq) * 4.0)); }
-    long long heardRunStep(int patternLength) const noexcept { return patternPass * patternLength + heardStep(); }
     // XFADER: the fader 0 = A … 1 = B, AUTO running and its progress 0–1, each track's crossfade gain.
     float xfadePos = 0.0f, xfadeProgress = 0.0f;
     bool xfadeAuto = false, xfadeEngaged = false;
@@ -217,15 +206,11 @@ public:
     // ---- the stages (set-up and the bridge's typed setters run against these; tests inspect them) ----
     transport::TransportStage& transport() noexcept { return transport_; }
     seq::ScenePatternSwitcher& switcher() noexcept { return switcher_; }
-    seq::ChainPlayer& chain() noexcept { return chain_; }
-    seq::Arranger& arranger() noexcept { return arranger_; }
     seq::Sequencer& sequencer() noexcept { return sequencer_; }
-    seq::PerfStage& perf() noexcept { return perf_; }
     notes::NoteRouter& router() noexcept { return router_; }
     sources::SourceBank& sources() noexcept { return sources_; }
     mod::ModMatrix& matrix() noexcept { return matrix_; }
     mod::LfoStage& lfos() noexcept { return lfos_; }
-    mod::MotionPlayer& motion() noexcept { return motion_; }
     mod::Ribbon& ribbon() noexcept { return ribbon_; }
     afs::AnalogFilterSlot& analogFilter() noexcept { return afs_; }
     fxbank::FxSlotBank& fx() noexcept { return fx_; }
@@ -317,10 +302,6 @@ public:
         ribbon_.setPitchRange(ribbonBottom_, ribbonTop_);
     }
 
-    // Plans installed with the chain / arrangement (bridge swaps; null = none).
-    void setChainPlan(const seq::ChainPlan* p) noexcept { chainPlan_ = p; }
-    void setArrangementPlan(const seq::ArrangementPlan* p) noexcept { arrangementPlan_ = p; }
-
     // ---- live recording (audio thread) ----
     // Frames from the current block's start back to the frame that was being heard at monotonic time `timeNs` (0 =
     // now): the device clock's anchor (the MIDI stage's AudioClock) and its lead, the output latency. 0 without a
@@ -399,10 +380,7 @@ private:
     // Stages (declaration order = construction order; the router and the sinks before their users).
     transport::TransportStage transport_;
     seq::ScenePatternSwitcher switcher_;
-    seq::ChainPlayer chain_;
-    seq::Arranger arranger_;
     seq::Sequencer sequencer_;
-    seq::PerfStage perf_;
     sources::SourceBank sources_;
     mix::Mixer mixer_;
     notes::NoteRouter router_;
@@ -410,7 +388,6 @@ private:
     mod::ModMatrix instMatrix_; // fork (DESIGN-v2 §2b): the instrument LFOs' — FX destinations reach the FX lanes
     mod::LfoStage lfos_;
     mod::TrackModSink modSink_;
-    mod::MotionPlayer motion_;
     mod::Ribbon ribbon_;
     fxbank::FxSlotBank fx_;
     // Fork (DESIGN-v2 §2b): the instrument FX — one lane (2 units) per track holding the FX1 / FX2 of the instrument
@@ -479,8 +456,6 @@ private:
     EventQueue events_;
     midi_rt::MidiStage midi_;
     std::int64_t framesOut_ = 0; // engine frames handed to the device (the MIDI anchor's frame)
-    const seq::ChainPlan* chainPlan_ = nullptr;
-    const seq::ArrangementPlan* arrangementPlan_ = nullptr;
 
     // The per-scene tables of the single-scene stages (the rest keep their own per-scene tables).
     voice::PlaybackParamBlock playback_;

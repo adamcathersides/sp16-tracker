@@ -1,10 +1,7 @@
 #include "domain/EngineSync.h"
 
 #include "engine/bridge/EngineBridge.h"
-#include "engine/mod/MotionPlayer.h"
 #include "engine/scene/SceneImage.h"
-#include "engine/seq/ArrangementPlan.h"
-#include "engine/seq/PatternData.h"
 #include "model/Project.h"
 #include "params/Params.h"
 
@@ -17,11 +14,6 @@ namespace
 {
 using edit::Structure;
 using engine::bridge::InstallKind;
-
-void destroyMotionSet(const void* p) noexcept
-{
-    engine::mod::destroyMotion(static_cast<const engine::mod::MotionSet*>(p));
-}
 
 } // namespace
 
@@ -77,50 +69,13 @@ void EngineSync::installScene(const model::Project& project, int scene)
         ++stats_.failed;
 }
 
-void EngineSync::installPattern(const model::Project& project, int scene, int pattern)
-{
-    const auto& p = project.scenes[static_cast<std::size_t>(scene)].patterns[static_cast<std::size_t>(pattern)];
-    const auto* data = engine::seq::buildPattern(p);
-    if (bridge_.installRaw(InstallKind::Pattern, scene, pattern, data, &engine::seq::destroyPattern))
-        ++stats_.patterns;
-    else
-        ++stats_.failed; // installRaw freed it
-}
-
-void EngineSync::installMotion(const model::Project& project, int scene)
-{
-    const auto& sc = project.scenes[static_cast<std::size_t>(scene)];
-    for (int p = 0; p < core::kPatterns; ++p)
-    {
-        const auto* set = engine::mod::buildMotion(sc, p);
-        if (bridge_.installRaw(InstallKind::Motion, scene, p, set, &destroyMotionSet))
-            ++stats_.motions;
-        else
-            ++stats_.failed;
-    }
-}
-
-void EngineSync::installArrangement(const model::Project& project)
-{
-    auto plan = std::make_unique<engine::seq::ArrangementPlan>();
-    engine::seq::buildArrangementPlan(project, *plan);
-    if (bridge_.install(InstallKind::Arrangement, 0, 0, std::move(plan)))
-        ++stats_.arrangements;
-    else
-        ++stats_.failed;
-}
-
 void EngineSync::installProject(const model::Project& project)
 {
     sendAllParams(project);
     for (int s = 0; s < core::kScenes; ++s)
     {
         installScene(project, s);
-        for (int p = 0; p < core::kPatterns; ++p)
-            installPattern(project, s, p);
-        installMotion(project, s);
     }
-    installArrangement(project);
     if (sampleHook_)
         for (int s = 0; s < core::kScenes; ++s)
             for (int t = 0; t < core::kTracks; ++t)
@@ -140,13 +95,10 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
         }
     for (const auto& c : changes.params())
         sendParam(project, c);
-    // Structural changes: each scene image / pattern once per set, however many changes name it.
-    std::uint16_t scenes = 0, motions = 0, samplesAll = 0;
-    std::array<std::uint64_t, core::kScenes> patterns {};
+    // Structural changes: each scene image once per set, however many changes name it.
+    std::uint16_t scenes = 0, samplesAll = 0;
     std::array<std::uint16_t, core::kScenes> sampleTracks {};
-    static_assert(core::kPatterns <= 8 * sizeof(std::uint64_t) && core::kTracks <= 8 * sizeof(std::uint16_t) &&
-                  core::kScenes <= 8 * sizeof(std::uint16_t));
-    bool arrangement = false;
+    static_assert(core::kTracks <= 8 * sizeof(std::uint16_t) && core::kScenes <= 8 * sizeof(std::uint16_t));
     for (const auto& c : changes.structural())
     {
         const int s = c.scope.scene.valid() ? c.scope.scene.value() : -1;
@@ -159,8 +111,6 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
             if (s >= 0)
             {
                 scenes |= sceneBit;
-                patterns[static_cast<std::size_t>(s)] = ~0ull;
-                motions |= sceneBit;
                 samplesAll |= sceneBit;
             }
             break;
@@ -175,18 +125,12 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
             break;
         case Structure::Pattern:
             scenes |= sceneBit; // length and masks live in the image
-            [[fallthrough]];
+            break;
         case Structure::Cells:
         case Structure::Locks:
-            if (s >= 0 && c.pattern.valid())
-                patterns[static_cast<std::size_t>(s)] |= 1ull << c.pattern.value();
-            break;
         case Structure::Motion:
-            motions |= sceneBit;
-            break;
         case Structure::Arrangement:
-            arrangement = true;
-            break;
+            break; // the old step sequencer's data: nothing in the engine plays it
         case Structure::Sample:
             if (s < 0)
                 samplesAll = static_cast<std::uint16_t>((1u << core::kScenes) - 1); // the pool: every track that uses a sample
@@ -206,11 +150,6 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
     {
         if (scenes & (1u << s))
             installScene(project, s);
-        for (int p = 0; p < core::kPatterns; ++p)
-            if (patterns[static_cast<std::size_t>(s)] & (1ull << p))
-                installPattern(project, s, p);
-        if (motions & (1u << s))
-            installMotion(project, s);
         if (! sampleHook_)
             continue;
         for (int t = 0; t < core::kTracks; ++t)
@@ -220,7 +159,5 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
                 ++stats_.samples;
             }
     }
-    if (arrangement)
-        installArrangement(project);
 }
 } // namespace domain

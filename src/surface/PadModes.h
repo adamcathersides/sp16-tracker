@@ -76,7 +76,6 @@ private:
     void endLatch(double nowMs);                         // both keys up: arm (or change at once when stopped)
     void post(); // the effective mode to the engine (MUTE while MUTE is held)
     void select(int track);
-    bool selectedIsNoteTrack() const noexcept;
     void hit(int track, int pad, double nowMs);
 
     domain::Performer& perf_;

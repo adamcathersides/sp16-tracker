@@ -35,20 +35,13 @@ app_module(engine
         mod/Lfo.cpp
         mod/LfoStage.cpp
         mod/ModMatrix.cpp
-        mod/MotionPlayer.cpp
         mod/Ribbon.cpp
         notes/NoteRouter.cpp
         parallel/ForkJoin.cpp
         notes/TrackSettings.cpp
         sources/SampleInstrument.cpp
         sources/SourceBank.cpp
-        seq/ArrangementPlan.cpp
-        seq/Arranger.cpp
-        seq/ChainPlayer.cpp
-        seq/PatternBuilder.cpp
         seq/SongBuilder.cpp
-        seq/PerfStage.cpp
-        seq/Retrigger.cpp
         seq/ScenePatternSwitcher.cpp
         seq/Sequencer.cpp
         sources/ThruSource.cpp

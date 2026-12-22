@@ -70,9 +70,6 @@ TEST_CASE("surface in the app: pads select and mute, the MUTE key reaches the st
     CHECK(r.frame()); // input since the last frame: GuiHost draws
     CHECK_FALSE(r.frame());
     CHECK(r.gui.shell().state().padMuteView == gui::UiState::PadMuteView::Mute);
-    r.tap(sp16::Control::Rec); // on LIVE (the rig's page) REC does nothing (0.8.0: it armed the old step recorder)
-    r.frame();
-    CHECK_FALSE(r.gui.shell().state().recArmed);
 }
 
 TEST_CASE("surface in the app: UTILITY's MUTE LED BRIGHTNESS lights a muted pad at its level")

@@ -37,8 +37,6 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
     m.padMode = lampMode(pads_.mode(), false); // the mode keys show the mode; MUTE held blinks the MUTE key (solo)
     m.muteHeldSinceMs = pads_.muteHeldSinceMs();
     const auto t = perf_.transport();
-    m.recArmed = perf_.recArmed();
-    m.recWaiting = t == domain::TransportState::PreCount;
     m.playing = t == domain::TransportState::Playing;
     m.paused = t == domain::TransportState::Paused;
     m.hold = perf_.stripHold();

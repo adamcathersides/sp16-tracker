@@ -84,35 +84,6 @@ int Shared::track() const noexcept
     return 0;
 }
 
-int Shared::playStep(int length, float* fraction) const noexcept
-{
-    if (fraction != nullptr)
-        *fraction = 0;
-    if (ctx.engine == nullptr || length <= 0)
-        return 0;
-    const auto feed = ctx.engine->feed();
-    if (! feed.playing || feed.scene != scene() || feed.pattern != pattern())
-        return 0;
-    constexpr double kStepsPerQuarter = 4; // a step is a 16th note
-    // The step being heard, from the pattern's pass start (a pass that began off the bar, a chain, a RESTART): the
-    // grid the recorder records into.
-    const double steps = (feed.heardPpq - feed.patternStartPpq) * kStepsPerQuarter;
-    const double whole = std::floor(steps);
-    if (fraction != nullptr)
-        *fraction = static_cast<float>(steps - whole);
-    const auto len = static_cast<long long>(length);
-    return static_cast<int>(((static_cast<long long>(whole) % len) + len) % len) + 1;
-}
-
-int Shared::trackPlayStep(int patternLength, int ownSteps, float* fraction) const noexcept
-{
-    const int step = playStep(patternLength, fraction);
-    if (step <= 0 || ownSteps <= 0)
-        return step;
-    const long long run = ctx.engine->feed().heardRunStep(patternLength), own = ownSteps;
-    return static_cast<int>((run % own + own) % own) + 1;
-}
-
 void Shared::toast(std::string_view text) const
 {
     if (ctx.host != nullptr)

@@ -125,7 +125,7 @@ struct ModeLamps
 {
     LampPadMode padMode = LampPadMode::Play;
     double muteHeldSinceMs = -1; // MUTE held (solo): the key blinks fast from then; < 0 = not held
-    bool recArmed = false, recWaiting = false, playing = false, paused = false;
+    bool playing = false, paused = false;
     bool hold = false, afsActive = false, over = false;
     StripMode stripMode = StripMode::Pitch;
 };

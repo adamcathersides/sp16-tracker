@@ -60,7 +60,7 @@ struct Rig
                 if (! perf.onEngineEvent(e))
                     other.push_back(e);
             const auto f = engine->uiFeed();
-            perf.observe(f.playing, f.scene, f.pattern, f.blocks);
+            perf.observe(f.playing, f.scene, f.blocks);
             if (until())
                 return k + 1;
         }

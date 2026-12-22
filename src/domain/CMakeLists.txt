@@ -2,6 +2,6 @@
 # controllers the GUI and the surface call (Performer: the physical UI's engine-facing actions). Includes every module
 # of layers 0–4 except platform.
 app_module(domain SOURCES EngineSync.cpp PowerPolicy.cpp InputBpm.cpp Arrangement.cpp SceneOps.cpp FrameOps.cpp Projects.cpp
-           Render.cpp PadTriggers.cpp Performer.cpp Recorder.cpp VelocityCurve.cpp FxEdits.cpp SampleEdits.cpp
+           Render.cpp PadTriggers.cpp Performer.cpp VelocityCurve.cpp FxEdits.cpp SampleEdits.cpp
            SliceEdits.cpp StepEdits.cpp TrackerEdits.cpp TrackerSong.cpp TrackerEngine.cpp PluginState.cpp SystemSettings.cpp FxPresets.cpp
            DEPS deck::base deck::hal app::model app::params app::edit app::fx app::engine app::services app::plugin)

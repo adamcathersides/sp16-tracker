@@ -135,18 +135,16 @@ private:
     bool hasPending_ = false;
     notes::LiveNote pendingNote_ {};
     bool hasPendingNote_ = false;
-    std::array<std::array<Held, core::kPatterns>, core::kScenes> patterns_ {};
     std::array<Held, seq::kPhraseInstruments> phrases_ {}; // fork (tracker)
     std::array<Held, seq::kPhraseAll> phraseAll_ {};       // fork 0.3.0 (Zxx)
     Held song_ {}; // fork (tracker-first)
     Held songNext_ {};            // fork, P3c: the queued image (until it starts: then it is song_)
     std::uint32_t songSwaps_ = 0; // the sequencer's songSwaps() last seen
-    std::array<std::array<Held, core::kPatterns>, core::kScenes> motion_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> slices_ {};
     std::array<std::array<Held, core::kTracks>, core::kScenes> instruments_ {};
     std::array<Held, 128> poolPlugins_ {}; // fork, tracker-first M3: Engine::kPoolInstruments (asserted in the .cpp)
     std::array<std::array<Held, fxbank::kFxSlots>, core::kScenes> fxPlugins_{};
-    Held hub_ {}, chain_ {}, arrangement_ {};
+    Held hub_ {};
 
     // Message-thread side (D7): the last instance posted per slot, so a waiting slot is not sent one every collect().
     struct FxSent

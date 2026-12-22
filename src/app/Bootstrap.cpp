@@ -573,12 +573,11 @@ int run(hal::PlatformSettings settings)
                     char text[256];
                     std::snprintf(
                         text, sizeof text,
-                        "blocks %llu, %s, %.2f bpm, scene %d pattern %d; sent params %llu scenes %llu patterns %llu "
-                        "failed %llu\n",
+                        "blocks %llu, %s, %.2f bpm, row %d; sent params %llu scenes %llu failed %llu\n",
                         static_cast<unsigned long long>(f.blocks), f.playing ? "playing" : "stopped",
-                        static_cast<double>(f.bpm), f.scene + 1, f.pattern + 1,
+                        static_cast<double>(f.bpm), f.trackerRow,
                         static_cast<unsigned long long>(st.params), static_cast<unsigned long long>(st.scenes),
-                        static_cast<unsigned long long>(st.patterns), static_cast<unsigned long long>(st.failed));
+                        static_cast<unsigned long long>(st.failed));
                     return std::string(text);
                 });
     console.add("play", "start the transport",

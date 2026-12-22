@@ -5,6 +5,7 @@
 #include "domain/Performer.h"
 
 #include "edit/CommandBus.h"
+#include "edit/Commands.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
@@ -132,8 +133,11 @@ TEST_CASE("TRACK LENGTH: 1–64 per track, the pattern's length follows the patt
 {
     edit::CommandBus bus;
     const domain::TrackPattern at {0, 0, 4};
-    domain::Performer perf(bus, nullptr);
-    perf.setStepTrigger(0, 0, 4, 10, true);
+    {
+        auto p = std::make_unique<model::Pattern>(bus.project().scenes[0].patterns[0]);
+        p->cells[4][10].trig = model::Trig::Full;
+        bus.execute(edit::makeExchange("STEP", edit::patternSlot(core::SceneIndex {0}, core::PatternIndex {0}), std::move(p)));
+    }
     CHECK(domain::setTrackLength(bus, at, 3));
     CHECK(bus.project().scenes[0].patterns[0].trackLength[4] == 3);
     CHECK(bus.project().scenes[0].patterns[0].trackSteps(4) == 3);

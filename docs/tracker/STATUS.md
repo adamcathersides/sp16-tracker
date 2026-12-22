@@ -911,3 +911,18 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   block 4 domain / model (StepEdits, SceneOps, Arrangement, Performer step calls, Pattern.h, scene patterns,
   per-track sound fields, Track.trackerInstrument); block 5 docs.
 
+- 0.9.0 CLEAN-UP, PART 2 (branch chore/cleanup-2, cut from docs/handoff-0.8.0; Developer 2026-12-22: "I would like all
+  of this clean up done. Do what you feel is the best approach"). Commit 1 = CLEANUP.md block 3 (engine) + the step
+  recorder: ChainPlayer / ChainPlan, Arranger / ArrangementPlan, MotionPlayer, PatternData / PatternBuilder, FxLocks,
+  PerfStage + Retrigger (RETRIGGER was already off since 0.8.0; a future Qxy command would live in TrackerPlayer) and
+  the Sequencer's step path (patterns, swing, offsets, gates + pending Offs, live recording, ERASE, PAD STARTS SEQ) are
+  gone — the Sequencer = the song (TrackerPlayer), the phrase audition and STOP's chokes. Bridge: InstallKind Pattern /
+  Motion / Chain / Arrangement, SwitchOp SongMode / ArrangerStart, ControlId Erase / RecordArm removed; the feed's
+  arrangerRow / arrangerRemaining / patternPass. EngineEvent RecordedHit / ErasedStep and domain::Recorder removed;
+  EngineSync sends no patterns / motion / arrangement. Performer: the step / pattern calls, REC arm, PRE-COUNT (never
+  reachable: nothing armed REC since 0.8.0) gone — UTILITY › PLAYBACK › METRONOME's COUNT IN row removed with it.
+  Straggler: PadModes' "no SLICE on a MIDI track" rule (noteTrack). Kept on purpose: ScenePatternSwitcher (the pass
+  grid of the ribbon REPEAT / live sampling / XFADER, the mute latch, scene 1 activation) and SceneImage (the mixer /
+  FX / track settings of scene 1); NoteRouter's LiveHitSink (tests use it as a probe).
+  Tests: engine 382 (the step tests went), domain 95, app 168, surface 28, snapshot 138 (1 expected: sampling_edit;
+  utility row list), all other suites pass; lints ok.

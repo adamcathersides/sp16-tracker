@@ -41,22 +41,8 @@ void PadModes::post()
     perf_.setPadMode(muteDown_ || latching_ ? PadMode::Mute : mode_);
 }
 
-bool PadModes::selectedIsNoteTrack() const noexcept
-{
-    return perf_.track(perf_.currentScene(), shell_.selectedTrack()).noteTrack;
-}
-
 void PadModes::sync()
 {
-    // "SLICE mode cannot be used for MIDI tracks" (manual p.49): a note track selected while it is on ends it.
-    if ((mode_ == PadMode::Slice || (muteDown_ && modeBeforeMute_ == PadMode::Slice)) && selectedIsNoteTrack())
-    {
-        if (mode_ == PadMode::Slice)
-            mode_ = PadMode::Play;
-        if (modeBeforeMute_ == PadMode::Slice)
-            modeBeforeMute_ = PadMode::Play;
-        post();
-    }
     const int s = shell_.selectedTrack();
     if (s == postedSelection_)
         return;
@@ -72,8 +58,6 @@ void PadModes::select(int track)
 
 void PadModes::onModeKey(PadMode m)
 {
-    if (m == PadMode::Slice && mode_ != PadMode::Slice && selectedIsNoteTrack())
-        return; // manual p.49
     mode_ = (m == mode_ || m == PadMode::Play) ? PadMode::Play : m; // UI-104: the lit key turns its mode off
     if (muteDown_ && m != PadMode::Mute)
         modeBeforeMute_ = mode_; // another mode key while MUTE is held: the release keeps it

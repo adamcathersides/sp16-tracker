@@ -122,8 +122,8 @@ void modeLamps(const ModeLamps& m, LampFrame& f) noexcept
         f[kModeKeys[i]] = lit(static_cast<int>(m.padMode) == i + 1, lampcolour::white);
     if (m.muteHeldSinceMs >= 0) // MUTE held: solo, the key blinks fast
         f[sp16::Control::PadModeMute] = {LampMode::BlinkFast, lampcolour::white, m.muteHeldSinceMs};
-    const LampState recBlink {LampMode::BlinkSlow, lampcolour::red, 0}, playBlink {LampMode::BlinkSlow, lampcolour::green, 0};
-    f[sp16::Control::Rec] = m.recWaiting ? recBlink : lit(m.recArmed, lampcolour::red);
+    const LampState playBlink {LampMode::BlinkSlow, lampcolour::green, 0};
+    f[sp16::Control::Rec] = {}; // the screen's own REC lamp (TRACKER: EDIT) is set after this (ShellPort::screenRecLamp)
     f[sp16::Control::Play] = m.paused ? playBlink : lit(m.playing, lampcolour::green);
     f[sp16::Control::Stop] = {};
     f[sp16::Control::StripHold] = lit(m.hold, lampcolour::white);

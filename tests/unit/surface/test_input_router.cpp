@@ -221,30 +221,6 @@ TEST_CASE("MUTE held: the pads toggle solos and the release restores the mode th
     CHECK(r.router.pads().mode() == PadMode::Mute);
 }
 
-TEST_CASE("SLICE is refused on a MIDI track and ends when one becomes selected (manual p.49)")
-{
-    Rig r;
-    r.bus.execute(std::make_unique<edit::SetParam>(params::ParamId::TrackType,
-                                                   core::Scope::ofTrack(core::SceneIndex {0}, core::TrackIndex {2}), 2.0));
-    r.shell.selected = 2;
-    r.tap(sp16::Control::PadModeSlice);
-    CHECK(r.router.pads().mode() == PadMode::Play);
-    r.shell.selected = 0;
-    r.tap(sp16::Control::PadModeSlice);
-    CHECK(r.router.pads().mode() == PadMode::Slice);
-    // The bridge drains live notes before messages: the pad state reaches the engine a block before the pad (the
-    // frame tick posts the selection made on the screen long before a hit in practice).
-    r.router.frame(r.now);
-    runBlocks(*r.engine, 1);
-    r.press(sp16::Control::Pad9); // SLICE: the pad plays the selected track, the selection stays
-    CHECK(r.shell.selected == 0);
-    CHECK(r.playedTracks() == std::vector<int> {0});
-    r.release(sp16::Control::Pad9);
-    r.shell.selected = 2; // selected on the screen
-    r.router.frame(r.now);
-    CHECK(r.router.pads().mode() == PadMode::Play);
-}
-
 TEST_CASE("PAD MODE SELECT RESPONSE OVER 1sec: a mode key must be held (PAD-007)")
 {
     Rig r;
@@ -273,12 +249,10 @@ TEST_CASE("transport keys drive the performer; a screen that takes REC gets it")
     CHECK(r.perf.transport() == domain::TransportState::Playing);
     r.tap(sp16::Control::Stop);
     CHECK(r.perf.transport() == domain::TransportState::Stopped);
-    r.tap(sp16::Control::Rec); // not captured: REC does nothing (0.8.0; it armed the old step recorder)
-    CHECK_FALSE(r.perf.recArmed());
+    r.tap(sp16::Control::Rec); // not captured: REC does nothing
     CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Rec));
     r.shell.capture = surface::kCaptureRec;
     r.tap(sp16::Control::Rec);
-    CHECK_FALSE(r.perf.recArmed());
     CHECK(r.shell.forwardedControl(sp16::Control::Rec));
     CHECK_FALSE(r.shell.forwardedControl(sp16::Control::Play));
 }
@@ -595,16 +569,13 @@ TEST_CASE("tracker mode: SCENE opens and closes POOL instead of the scene key mo
 TEST_CASE("P4: the STEP / BAR keys always reach the shell; PATTERN changes nothing")
 {
     Rig r;
-    r.perf.setPatternLength(0, 0, 64);
     r.tap(sp16::Control::Step3);
     CHECK(r.shell.forwardedControl(sp16::Control::Step3)); // the shell: the screen's use, else the pool slot
-    CHECK(r.perf.stepTrig(0, 0, 0, 2) == 0);               // no step entry
     r.tap(sp16::Control::Bar2);
     CHECK(r.shell.forwardedControl(sp16::Control::Bar2));
     r.tap(sp16::Control::Pattern);
     r.tap(sp16::Control::Step5);
     CHECK(r.shell.forwardedControl(sp16::Control::Step5));
-    CHECK(r.perf.pendingPattern() < 0);
 }
 
 TEST_CASE("TRACKER takes the MUTE key (OFF, the note stop); elsewhere it is the pad mode key (Developer 2026-12-08)")

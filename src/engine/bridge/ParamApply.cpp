@@ -135,31 +135,11 @@ bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
         case ParamId::LfoSync:
         case ParamId::LfoBypass: return t.ok && lfo(e, t, id, v);
 
-        // ---- sequencer and ratchets
+        // ---- the old step sequencer's per-track values: nothing plays them (0.8.x clean-up)
         case ParamId::SeqOffset:
-            if (! t.ok)
-                return false;
-            e.sequencer().setTrackOffset(t.scene, t.track, roundi(v));
-            return true;
         case ParamId::SeqRetriggerCount:
-        case ParamId::SeqRetriggerSpeed:
-        {
-            if (! t.ok)
-                return false;
-            // RETRIGGER is off in the tracker (0.8.0, see Engine::installScene): the count stays 1.
-            const auto r = e.perf().trackRetrig(t.scene, t.track);
-            const bool count = id == ParamId::SeqRetriggerCount;
-            e.perf().setRetrig(t.scene, t.track, 1, count ? r.speedIndex : roundi(v));
-            return true;
-        }
-        case ParamId::MidiLength:
-            // The gate of note tracks (steps); sample tracks have none (their Off is the envelope's).
-            if (! t.ok)
-                return false;
-            e.sequencer().setGateSteps(t.scene, t.track,
-                                       notes::isNoteTrack(e.router().settings(t.scene, t.track).type) ? v : 0.0f);
-            e.midi().setTrackParam(t.scene, t.track, id, v);
-            return true;
+        case ParamId::SeqRetriggerSpeed: return t.ok;
+        case ParamId::MidiLength: return t.ok && e.midi().setTrackParam(t.scene, t.track, id, v);
 
         // ---- outputs
         case ParamId::TrackOutput: return t.ok && output(e, mix::RoutingParam::OutAssign, scope, v);
@@ -203,7 +183,6 @@ bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
             e.mixer().setGlobal(mix::GlobalParam::SoftLimiter, on(v) ? 1.0f : 0.0f);
             e.sampling().setLimiter(on(v));
             return true;
-        case ParamId::ProjectSwing: e.sequencer().setSwing(roundi(v)); return true;
         case ParamId::ProjectTempo:
             if (! (v > 0.0f))
                 return false;
@@ -211,15 +190,6 @@ bool applyParam(Engine& e, ParamId id, core::Scope scope, float v) noexcept
             return true;
         case ParamId::ProjectPatternQuantize:
             e.switcher().setUnit(static_cast<seq::SwitchUnit>(clampTo<int>(v, 0, 4)));
-            return true;
-        case ParamId::ProjectPadQuantize: // the record QUANTIZE of live hits (SEQ-042)
-            e.sequencer().setRecordQuantize(static_cast<model::QuantizeUnit>(clampTo<int>(v, 0, 4)));
-            return true;
-        case ParamId::ProjectPadStartsSequence: // off in the tracker (0.8.0): a pad hit never starts the transport
-            e.sequencer().setPadStartsSequence(false);
-            return true;
-        case ParamId::ProjectPlayArrangement: // off in the tracker (0.8.0): the old arranger would switch scenes
-            e.arranger().setSongMode(false);
             return true;
         case ParamId::RibbonPitchBottom: e.setRibbonPitch(false, roundi(v)); return true;
         case ParamId::RibbonPitchTop: e.setRibbonPitch(true, roundi(v)); return true;

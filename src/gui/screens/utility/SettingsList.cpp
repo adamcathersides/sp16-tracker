@@ -136,7 +136,6 @@ constexpr RowSpec kSequence[] = {
 constexpr RowSpec kMetronome[] = {
     {kValue, "MONITOR", "transport.metronomeMonitor"},
     {kValue, "VOLUME", "transport.metronomeVolume"},
-    {kValue, "COUNT IN", "transport.preCount"},
 };
 constexpr SectionSpec kPlayback[] = {{"SEQUENCE", kSequence}, {"METRONOME", kMetronome}};
 

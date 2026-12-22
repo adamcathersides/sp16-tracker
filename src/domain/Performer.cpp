@@ -1,6 +1,5 @@
 #include "domain/Performer.h"
 
-#include "domain/StepEdits.h"
 #include "edit/CommandBus.h"
 #include "edit/Commands.h"
 #include "engine/EngineEvent.h"
@@ -29,26 +28,15 @@ static_assert(static_cast<int>(PadMode::Scale) == static_cast<int>(engine::notes
               static_cast<int>(PadMode::Mute) == static_cast<int>(engine::notes::PadMode::Mute) &&
               static_cast<int>(PadMode::Slice) == static_cast<int>(engine::notes::PadMode::Slice));
 
-constexpr std::string_view kRecordLabel = "RECORD"; // edit::CommandGroup's recording-pass label
-// The panel's range: 4 steps to 4 bars (manual A p.83, the correction of p.10: "a minimum of 4 steps", not 8; SCN-011).
-// Files hold 1–64.
-constexpr int kMinLength = 4, kMaxLength = core::kStepsPerPattern;
-
 int wrap(int v, int n) noexcept { return ((v % n) + n) % n; }
 core::SceneIndex sceneOf(int s) noexcept { return core::SceneIndex {wrap(s, core::kScenes)}; }
 core::TrackIndex trackOf(int t) noexcept { return core::TrackIndex {wrap(t, core::kTracks)}; }
-core::PatternIndex patternOf(int p) noexcept { return core::PatternIndex {wrap(p, core::kPatterns)}; }
 core::Scope scopeOf(int s, int t) noexcept { return core::Scope::ofTrack(sceneOf(s), trackOf(t)); }
 
 const model::Track& trackAt(const model::Project& p, int s, int t) noexcept
 {
     return p.scenes[static_cast<std::size_t>(wrap(s, core::kScenes))].tracks[static_cast<std::size_t>(wrap(t, core::kTracks))];
 }
-const model::Pattern& patternAt(const model::Project& p, int s, int q) noexcept
-{
-    return p.scenes[static_cast<std::size_t>(wrap(s, core::kScenes))].patterns[static_cast<std::size_t>(wrap(q, core::kPatterns))];
-}
-
 std::unique_ptr<edit::Command> setBool(ParamId id, int s, int t, bool on)
 {
     return std::make_unique<edit::SetParam>(id, scopeOf(s, t), on ? 1.0 : 0.0, edit::Coalesce::No);
@@ -197,12 +185,9 @@ void Performer::play()
     switch (state_)
     {
     case TransportState::Stopped:
-    {
-        const int bars = recArmed_ ? preCount_ : 0; // SEQ-044: the pre-count runs when recording from stop
-        transportCmd(TransportCmd::Play, static_cast<double>(bars));
-        state_ = bars > 0 ? TransportState::PreCount : TransportState::Playing;
+        transportCmd(TransportCmd::Play, 0.0);
+        state_ = TransportState::Playing;
         break;
-    }
     case TransportState::Playing:
         transportCmd(TransportCmd::Pause, 0.0); // PLAY while playing pauses (SEQ-006)
         state_ = TransportState::Paused;
@@ -210,10 +195,6 @@ void Performer::play()
     case TransportState::Paused:
         transportCmd(TransportCmd::Continue, 0.0);
         state_ = TransportState::Playing;
-        break;
-    case TransportState::PreCount: // PLAY during the count-in cancels it
-        transportCmd(TransportCmd::Stop, 1.0);
-        state_ = TransportState::Stopped;
         break;
     }
 }
@@ -226,13 +207,6 @@ void Performer::stop()
     else
         transportCmd(TransportCmd::Stop, 1.0);
     state_ = TransportState::Stopped;
-}
-
-void Performer::toggleRecArm()
-{
-    recArmed_ = ! recArmed_;
-    if (bridge_ != nullptr)
-        bridge_->control(ControlId::RecordArm, 0.0f, recArmed_);
 }
 
 std::optional<double> Performer::tap(double nowMs)
@@ -260,72 +234,25 @@ void Performer::nudge(int direction, bool held) noexcept
         bridge_->control(ControlId::Nudge, static_cast<float>(nudge_));
 }
 
-void Performer::erase(int track, bool held) noexcept
-{
-    if (bridge_ != nullptr)
-        bridge_->control(ControlId::Erase, 0.0f, held, wrap(track, core::kTracks));
-}
-
-void Performer::observe(bool playing, int scene, int pattern, std::uint64_t blocks) noexcept
+void Performer::observe(bool playing, int scene, std::uint64_t blocks) noexcept
 {
     feedBlocks_ = blocks;
     if (blocks == 0)
         return; // no engine block yet: the model's current scene / pattern count
     feedScene_ = wrap(scene, core::kScenes);
-    feedPattern_ = wrap(pattern, core::kPatterns);
-    if (pendingPattern_ >= 0 && feedScene_ == pendingScene_ && feedPattern_ == pendingPattern_)
-        pendingScene_ = pendingPattern_ = -1; // the switch happened
     if (blocks < postedAt_ + kSettleBlocks)
         return; // the engine may not have seen our last command yet
     if (playing && (state_ == TransportState::Stopped || state_ == TransportState::Paused))
         state_ = TransportState::Playing; // started elsewhere (MIDI START, a project open)
-    else if (playing && state_ == TransportState::PreCount)
-        state_ = TransportState::Playing;
     else if (! playing && state_ == TransportState::Playing)
         state_ = TransportState::Stopped; // stopped elsewhere
 }
 
-void Performer::observeQueued(int scene, int pattern) noexcept
-{
-    if (feedBlocks_ == 0 || feedBlocks_ < postedAt_ + kSettleBlocks)
-        return; // our own request may not be in the feed yet
-    if (pattern < 0)
-    {
-        pendingScene_ = pendingPattern_ = -1;
-        return;
-    }
-    pendingScene_ = scene >= 0 ? wrap(scene, core::kScenes) : currentScene();
-    pendingPattern_ = wrap(pattern, core::kPatterns);
-}
-
-// ---- scenes and patterns ------------------------------------------------------------------------------------------
+// ---- scenes ------------------------------------------------------------------------------------------------------
 
 int Performer::currentScene() const noexcept
 {
     return feedScene_ >= 0 ? feedScene_ : wrap(bus_.project().settings.currentScene, core::kScenes);
-}
-
-int Performer::currentPattern() const noexcept
-{
-    return feedPattern_ >= 0 ? feedPattern_ : wrap(bus_.project().settings.currentPattern, core::kPatterns);
-}
-
-void Performer::requestPattern(int scene, int pattern)
-{
-    scene = wrap(scene, core::kScenes);
-    pattern = wrap(pattern, core::kPatterns);
-    const bool current = scene == currentScene() && pattern == currentPattern();
-    if (bridge_ != nullptr)
-        bridge_->post(engine::bridge::SwitchMsg {engine::bridge::SwitchOp::Request, static_cast<std::uint8_t>(scene),
-                                                 static_cast<std::uint8_t>(pattern), false, 0.0f});
-    postedAt_ = feedBlocks_;
-    if (current)
-        pendingScene_ = pendingPattern_ = -1; // the current pattern again cancels a pending switch (SCN-021)
-    else
-    {
-        pendingScene_ = scene;
-        pendingPattern_ = pattern;
-    }
 }
 
 // ---- edits --------------------------------------------------------------------------------------------------------
@@ -347,7 +274,7 @@ bool Performer::toggleSolo(int scene, int track)
 bool Performer::armMutes(int scene, std::uint16_t picked)
 {
     const auto& p = bus_.project();
-    const bool running = state_ == TransportState::Playing || state_ == TransportState::PreCount;
+    const bool running = state_ == TransportState::Playing;
     const bool hadArmed = muteArmed();
     if (bridge_ == nullptr || ! running)
     {
@@ -444,56 +371,6 @@ bool Performer::muteOthers(int scene, int track)
     return true;
 }
 
-bool Performer::clearTriggers(int scene, int pattern, int track)
-{
-    const auto& src = patternAt(bus_.project(), scene, pattern);
-    const int ti = wrap(track, core::kTracks);
-    const auto t = static_cast<std::size_t>(ti);
-    const bool anyCell = std::any_of(src.cells[t].begin(), src.cells[t].end(), [](const model::StepCell& c) { return ! c.empty(); });
-    const bool anyLock = std::any_of(src.locks.begin(), src.locks.end(), [&](const model::StepLock& l) { return l.track == ti; });
-    if (! anyCell && ! anyLock)
-        return false;
-    auto copy = std::make_unique<model::Pattern>(src);
-    copy->cells[t] = {};
-    std::erase_if(copy->locks, [&](const model::StepLock& l) { return l.track == ti; });
-    bus_.execute(edit::makeExchange("CLEAR TRIGGERS", edit::patternSlot(sceneOf(scene), patternOf(pattern)), std::move(copy)));
-    return true;
-}
-
-bool Performer::setPatternLength(int scene, int pattern, int steps)
-{
-    const int n = std::clamp(steps, kMinLength, kMaxLength);
-    const auto& src = patternAt(bus_.project(), scene, pattern);
-    if (src.length == n)
-        return false;
-    auto copy = std::make_unique<model::Pattern>(src);
-    // Longer: the new bars repeat the pattern so far, as the panel's length mode does (SCN-011).
-    if (n > src.length && src.length > 0)
-        for (auto& cells : copy->cells)
-            for (int s = src.length; s < n; ++s)
-                cells[static_cast<std::size_t>(s)] = cells[static_cast<std::size_t>(s % src.length)];
-    copy->length = n;
-    bus_.execute(edit::makeExchange("PATTERN LENGTH", edit::patternSlot(sceneOf(scene), patternOf(pattern)), std::move(copy)));
-    return true;
-}
-
-bool Performer::setStepTrigger(int scene, int pattern, int track, int step, bool on, int entry)
-{
-    if (step < 0 || step >= core::kStepsPerPattern || entry < 1 || entry > 3)
-        return false;
-    const auto& src = patternAt(bus_.project(), scene, pattern);
-    model::StepCell cell = src.cells[static_cast<std::size_t>(wrap(track, core::kTracks))][static_cast<std::size_t>(step)];
-    const bool set = cell.trig == model::Trig::Full || cell.trig == model::Trig::Half;
-    if (on == set || (on && cell.trig == static_cast<model::Trig>(entry)))
-        return false;
-    if (cell.empty())
-        cell.velocity = 127; // lint-ok: the full MIDI velocity
-    cell.trig = on ? static_cast<model::Trig>(entry) : model::Trig::Off;
-    edit::StepAt at {sceneOf(scene), patternOf(pattern), trackOf(track), step};
-    bus_.execute(std::make_unique<edit::SetStepCell>(at, cell, edit::Coalesce::No));
-    return true;
-}
-
 bool Performer::undo()
 {
     return ! bus_.inGroup() && bus_.undo(); // a recording pass is one undo step: not while it is open
@@ -502,15 +379,6 @@ bool Performer::undo()
 bool Performer::redo()
 {
     return ! bus_.inGroup() && bus_.redo();
-}
-
-bool Performer::undoRecordingPass()
-{
-    if (bus_.inGroup())
-        bus_.endGroup(); // SHIFT + REC while recording ends the pass first
-    if (bus_.undoLabel() != kRecordLabel)
-        return false;
-    return bus_.undo();
 }
 
 // ---- queries ------------------------------------------------------------------------------------------------------
@@ -523,7 +391,6 @@ TrackLook Performer::track(int scene, int track) const noexcept
     l.muted = t.mute;
     l.soloed = t.solo;
     l.hasContent = t.type != model::TrackType::Sample || ! t.playback.sample.empty();
-    l.noteTrack = t.type == model::TrackType::Midi || t.type == model::TrackType::As1 || t.type == model::TrackType::Plugin;
     return l;
 }
 
@@ -531,105 +398,6 @@ bool Performer::anySolo(int scene) const noexcept
 {
     const auto& tracks = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, core::kScenes))].tracks;
     return std::any_of(tracks.begin(), tracks.end(), [](const model::Track& t) { return t.solo; });
-}
-
-std::uint16_t Performer::patternContent(int scene) const noexcept
-{
-    const auto& sc = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, core::kScenes))];
-    std::uint16_t mask = 0;
-    for (int q = 0; q < core::kPatterns; ++q)
-    {
-        const auto& pat = sc.patterns[static_cast<std::size_t>(q)];
-        bool any = false;
-        for (const auto& cells : pat.cells)
-            for (int s = 0; s < pat.length && s < core::kStepsPerPattern && ! any; ++s)
-                any = cells[static_cast<std::size_t>(s)].trig == model::Trig::Full ||
-                      cells[static_cast<std::size_t>(s)].trig == model::Trig::Half;
-        if (any)
-            mask = static_cast<std::uint16_t>(mask | 1u << q);
-    }
-    return mask;
-}
-
-bool Performer::sceneHasContent(int scene) const noexcept
-{
-    const auto& sc = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, core::kScenes))];
-    if (! sc.name.empty() || sc.bpm.has_value() || patternContent(scene) != 0)
-        return true;
-    return std::any_of(sc.tracks.begin(), sc.tracks.end(), [](const model::Track& t) { return ! t.playback.sample.empty(); });
-}
-
-int Performer::patternLength(int scene, int pattern) const noexcept
-{
-    return patternAt(bus_.project(), scene, pattern).length;
-}
-
-int Performer::trackSteps(int scene, int pattern, int track) const noexcept
-{
-    return patternAt(bus_.project(), scene, pattern).trackSteps(track & (core::kTracks - 1));
-}
-
-int Performer::trackStepAt(int scene, int pattern, int track, long long runStep) const noexcept
-{
-    return patternAt(bus_.project(), scene, pattern).trackStep(track & (core::kTracks - 1), runStep);
-}
-
-bool Performer::setTrackLength(int scene, int pattern, int track, int steps)
-{
-    return domain::setTrackLength(bus_, {sceneOf(scene).value(), patternOf(pattern).value(), track & (core::kTracks - 1)}, steps);
-}
-
-int Performer::stepTrig(int scene, int pattern, int track, int step) const noexcept
-{
-    if (step < 0 || step >= core::kStepsPerPattern)
-        return 0;
-    return static_cast<int>(patternAt(bus_.project(), scene, pattern)
-                                .cells[static_cast<std::size_t>(wrap(track, core::kTracks))][static_cast<std::size_t>(step)]
-                                .trig);
-}
-
-std::uint64_t Performer::lockedSteps(int scene, int pattern, int track) const noexcept
-{
-    std::uint64_t mask = 0;
-    for (const auto& l : patternAt(bus_.project(), scene, pattern).locks)
-        if (l.track == wrap(track, core::kTracks) && l.step < core::kStepsPerPattern)
-            mask |= std::uint64_t {1} << l.step;
-    return mask;
-}
-
-int Performer::sceneColour(int scene) const noexcept
-{
-    const int c = bus_.project().scenes[static_cast<std::size_t>(wrap(scene, core::kScenes))].colour;
-    return c >= 0 ? wrap(c, core::kTracks) : wrap(scene, core::kTracks); // none: scene n in track colour n (UID-057)
-}
-int Performer::stepPad(int scene, int pattern, int track, int step, PadMode mode) const noexcept
-{
-    namespace sc = model::scales;
-    const auto& pat = patternAt(bus_.project(), scene, pattern);
-    const int t = wrap(track, core::kTracks);
-    const auto trig = stepTrig(scene, pattern, t, step);
-    if (trig != 1 && trig != 2) // FULL / HALF
-        return -1;
-    const auto lockOr = [&](model::LockSlot slot, double fallback) {
-        const auto* l = pat.lock(step, t, slot);
-        return l != nullptr ? l->value : fallback;
-    };
-    const auto& tr = trackAt(bus_.project(), scene, t);
-    int pad = t;
-    if (mode == PadMode::Slice)
-        pad = static_cast<int>(std::lround(lockOr(model::LockSlot::Slice, -1e9))) - sc::kPads * tr.slices.windowOffset;
-    else if (mode == PadMode::Scale)
-    {
-        const bool midi = tr.type == model::TrackType::Midi || tr.type == model::TrackType::As1;
-        const int semis = midi ? static_cast<int>(std::lround(lockOr(model::LockSlot::MidiNote, tr.midi.notes[0]))) -
-                                     tr.midiScale.rootNote
-                               : static_cast<int>(std::lround(lockOr(model::LockSlot::Pitch, tr.playback.pitchCents / 100.0) -
-                                                              tr.playback.pitchCents / 100.0)) -
-                                     tr.padScale.keyShift;
-        const auto& scale = midi ? tr.midiScale.type : tr.padScale.type;
-        pad = sc::degreeOf(semis, sc::scaleMask(scale)) - (midi ? tr.midiScale.position : tr.padScale.windowOffset);
-    }
-    return pad >= 0 && pad < core::kPads ? pad : -1;
 }
 
 bool Performer::scaleRoot(int scene, int track, int pad) const noexcept

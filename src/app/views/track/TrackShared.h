@@ -40,11 +40,6 @@ struct Shared
     int track() const noexcept;
     edit::CommandBus& bus() const noexcept { return *ctx.bus; }
     const model::Project& project() const noexcept;
-    // The transport's step in the current pattern (1–length) while it plays the current scene / pattern, else 0;
-    // `fraction` = the position inside that step.
-    int playStep(int length, float* fraction = nullptr) const noexcept;
-    // TRACK LENGTH: the step 1–ownSteps a free-running track plays (the run step mod its length), 0 = not playing.
-    int trackPlayStep(int patternLength, int ownSteps, float* fraction = nullptr) const noexcept;
     // P1 one pool: the pool instrument the sound pages (PLAYBACK, AMP ENVELOPE, SET SLICE) show and edit — in tracker
     // mode the selected slot (tracker.currentInstrument, −1 = none), else kTrackSound (step mode: the track's own).
     static constexpr int kTrackSound = -2;

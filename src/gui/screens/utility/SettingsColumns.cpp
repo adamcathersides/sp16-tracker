@@ -93,7 +93,6 @@ constexpr std::string_view kLink[] = {"START/STOP SYNC OFF", "START/STOP SYNC ON
 constexpr std::string_view kCurve[] = {"HARD 3", "HARD 2", "HARD 1", "LINEAR", "SOFT 1", "SOFT 2", "SOFT 3", "FIXED"};
 constexpr std::string_view kResponse[] = {"IMMEDIATELY", "OVER 1sec"};                          // SET-016
 constexpr std::string_view kMonitor[] = {"Master + Headphones", "Master", "Headphones"};        // SEQ-045
-constexpr std::string_view kPreCount[] = {"OFF", "1 BAR", "2 BARS"};                            // SEQ-044
 constexpr std::string_view kBrightness[] = {"NORMAL", "DIMMED 1", "DIMMED 2", "DIMMED 3"};      // UI-159
 constexpr std::string_view kMutedBrightness[] = {"OFF", "FAINT", "LOW", "MEDIUM", "HIGH"};      // own: mutedPadLevel
 constexpr std::string_view kAutosave[] = {"OFF", "1 min", "5 min"};                             // PRJ-030
@@ -123,7 +122,6 @@ APP_LABELS(lLink, kLink)
 APP_LABELS(lCurve, kCurve)
 APP_LABELS(lResponse, kResponse)
 APP_LABELS(lMonitor, kMonitor)
-APP_LABELS(lPreCount, kPreCount)
 APP_LABELS(lBrightness, kBrightness)
 APP_LABELS(lMutedBrightness, kMutedBrightness)
 APP_LABELS(lAutosave, kAutosave)
@@ -221,7 +219,6 @@ constexpr Setting kSettings[] = {
     choice("pads.modeSelectResponse", "PAD MODE SELECT RESPONSE", lResponse, 0),
     choice("transport.metronomeMonitor", "METRONOME MONITOR", lMonitor, 0),
     integer("transport.metronomeVolume", "METRONOME VOLUME", 0, 127, 100),
-    choice("transport.preCount", "PRE-COUNT", lPreCount, 0),
     choice("lamps.brightness", "PAD/BUTTON BRIGHTNESS", lBrightness, 0),
     // Own, beside it: a muted pad OFF (the default) or a steady light in its track colour, under PAD/BUTTON BRIGHTNESS
     // like every lamp (surface::mutedPadLevel; app/SurfaceHost).

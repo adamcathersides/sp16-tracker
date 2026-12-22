@@ -424,7 +424,7 @@ void Shell::updateFrameModels(double nowMs)
     drawnStrip_ = touchStrip();
     statusRow_.set({nav_.breadcrumb(),
                     state_.playing,
-                    state_.recArmed || state_.samplerRec,
+                    state_.samplerRec,
                     state_.midiInAtMs,
                     state_.midiOutAtMs,
                     state_.syncBadge,

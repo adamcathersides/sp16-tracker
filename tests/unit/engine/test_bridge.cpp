@@ -6,9 +6,7 @@
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "engine/bridge/ParamApply.h"
-#include "engine/seq/ChainPlan.h"
-#include "engine/seq/PatternData.h"
-#include "model/Pattern.h"
+#include "engine/seq/PhrasePlayer.h"
 
 #include <catch_amalgamated.hpp>
 
@@ -56,7 +54,7 @@ int gDestroyed = 0;
 void countDestroy(const void* p) noexcept
 {
     ++gDestroyed;
-    delete static_cast<const engine::seq::ChainPlan*>(p);
+    delete static_cast<const engine::seq::PhraseImage*>(p);
 }
 } // namespace
 
@@ -80,14 +78,8 @@ TEST_CASE("bridge.param: dispatch to the stages", "[engine][bridge]")
     CHECK(e->playback(0, 2).pitchCents == 350.0f);
     CHECK(applyParam(*e, ParamId::LfoDepth, trackScope(1, 6), 99.0f));
     CHECK(e->lfos().params(1, 6).depth == 99);
-    CHECK(applyParam(*e, ParamId::SeqRetriggerCount, trackScope(1, 6), 4.0f));
-    CHECK(applyParam(*e, ParamId::SeqRetriggerSpeed, trackScope(1, 6), 3.0f));
-    CHECK(e->perf().trackRetrig(1, 6).count == 1); // RETRIGGER is off in the tracker (0.8.0)
-    CHECK(e->perf().trackRetrig(1, 6).speedIndex == 3);
     CHECK(applyParam(*e, ParamId::SceneBpm, core::Scope::ofScene(core::SceneIndex {7}), 140.0f));
     CHECK(e->switcher().sceneBpm(7) == 140.0f);
-    CHECK(applyParam(*e, ParamId::ProjectSwing, core::Scope::project(), 60.0f));
-    CHECK(e->sequencer().swing() > 0.0f);
     CHECK(applyParam(*e, ParamId::TrackThruBypass, trackScope(0, 4), 1.0f));
     CHECK(e->outputs().thruBypassMask() == (1u << 4));
     CHECK(engine::bridge::applyLfoDestination(*e, trackScope(1, 6), static_cast<int>(ParamId::TrackPan)));
@@ -131,13 +123,13 @@ TEST_CASE("bridge.install: swaps retire the old object for two blocks", "[engine
     gDestroyed = 0;
     {
         EngineBridge b(*e);
-        auto* p1 = new engine::seq::ChainPlan {};
-        p1->length = 2;
-        REQUIRE(b.installRaw(engine::bridge::InstallKind::Chain, 0, 0, p1, &countDestroy));
+        auto* p1 = new engine::seq::PhraseImage {};
+        p1->lines = 2;
+        REQUIRE(b.installRaw(engine::bridge::InstallKind::Phrase, 0, 4, p1, &countDestroy));
         runBlocks(*e, 1);
         CHECK(b.collect() == 0);
-        auto* p2 = new engine::seq::ChainPlan {};
-        REQUIRE(b.installRaw(engine::bridge::InstallKind::Chain, 0, 0, p2, &countDestroy));
+        auto* p2 = new engine::seq::PhraseImage {};
+        REQUIRE(b.installRaw(engine::bridge::InstallKind::Phrase, 0, 4, p2, &countDestroy));
         runBlocks(*e, 1); // p1 retired at this block
         CHECK(b.collect() == 0);
         CHECK(gDestroyed == 0);
@@ -148,19 +140,12 @@ TEST_CASE("bridge.install: swaps retire the old object for two blocks", "[engine
         CHECK(b.collect() == 1);
         CHECK(gDestroyed == 1);
 
-        // A pattern through the typed install (destroyPattern).
-        model::Pattern mp {};
-        mp.length = 16;
-        const auto* pd = engine::seq::buildPattern(mp);
-        REQUIRE(b.installRaw(engine::bridge::InstallKind::Pattern, 3, 5, pd, &engine::seq::destroyPattern));
-        runBlocks(*e, 1);
-        CHECK(e->sequencer().installed(3, 5) == pd);
+        CHECK(e->sequencer().phrase(4) == p2);
 
         // Queued but never drained: freed by the destructor.
-        REQUIRE(b.installRaw(engine::bridge::InstallKind::Chain, 0, 0, new engine::seq::ChainPlan {}, &countDestroy));
+        REQUIRE(b.installRaw(engine::bridge::InstallKind::Phrase, 0, 5, new engine::seq::PhraseImage {}, &countDestroy));
     }
     CHECK(gDestroyed == 3); // p2 (held) + the queued one
-    CHECK(e->sequencer().installed(3, 5) == nullptr);
 }
 
 TEST_CASE("bridge.sample: the engine adopts the reference", "[engine][bridge]")

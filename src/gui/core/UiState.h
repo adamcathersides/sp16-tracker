@@ -58,7 +58,7 @@ struct UiState
 {
     int selectedTrack = 1; // 1–16, persists across screens (UID-502)
     int scene = 1, pattern = 1;
-    bool playing = false, recArmed = false, dirty = false;
+    bool playing = false, dirty = false;
     bool shift = false; // SHIFT held: fine steps + FINE captions (UID-161)
     int screenRec = -1; // fork: a screen's own REC state for the REC lamp (TRACKER's EDIT), −1 = none
     // fork: TRACKER's sample slots on the STEP / BAR keys: the page (BAR 1–4, 0–3; −1 = the keys are the sequencer's),

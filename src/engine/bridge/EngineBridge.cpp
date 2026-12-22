@@ -48,14 +48,6 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
     };
     // The engine's stages still point at what we hold: clear them first.
     for (int s = 0; s < kScenes; ++s)
-        for (int p = 0; p < core::kPatterns; ++p)
-        {
-            engine_.sequencer().install(s, p, nullptr);
-            engine_.motion().install(s, p, nullptr);
-            drop(patterns_[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
-            drop(motion_[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)]);
-        }
-    for (int s = 0; s < kScenes; ++s)
         for (int t = 0; t < kTracks; ++t)
         {
             engine_.setSliceMap(s, t, nullptr);
@@ -91,11 +83,7 @@ EngineBridge::~EngineBridge() // rt-ok: message thread (the engine is stopped)
         for (auto& h : scene)
             drop(h);
     engine_.sampling().install(nullptr);
-    engine_.setChainPlan(nullptr);
-    engine_.setArrangementPlan(nullptr);
     drop(hub_);
-    drop(chain_);
-    drop(arrangement_);
     retired_.collect(UINT64_MAX, 0);
 }
 
@@ -402,24 +390,6 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed)); // copied: done with it
             return true;
         }
-        case InstallKind::Pattern:
-        case InstallKind::Motion:
-        {
-            if (! validScene(s) || i < 0 || i >= core::kPatterns)
-            {
-                retired_.retire(m.object, m.destroy, block_.load(std::memory_order_relaxed));
-                return true;
-            }
-            const bool pattern = m.kind == InstallKind::Pattern;
-            auto& slot = (pattern ? patterns_ : motion_)[static_cast<std::size_t>(s)][static_cast<std::size_t>(i)];
-            if (! swapHeld(slot, m))
-                return false;
-            if (pattern)
-                e.sequencer().install(s, i, static_cast<const seq::PatternData*>(m.object));
-            else
-                e.motion().install(s, i, static_cast<const mod::MotionSet*>(m.object));
-            return true;
-        }
         case InstallKind::Sample:
             if (! validScene(s) || i < 0 || i >= kTracks)
             {
@@ -562,16 +532,6 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
             e.sampling().install(const_cast<core::capture::CaptureHub*>( // lint-ok: the stage writes the shared ring
                 static_cast<const core::capture::CaptureHub*>(m.object)));
             return true;
-        case InstallKind::Chain:
-            if (! swapHeld(chain_, m))
-                return false;
-            e.setChainPlan(static_cast<const seq::ChainPlan*>(m.object));
-            return true;
-        case InstallKind::Arrangement:
-            if (! swapHeld(arrangement_, m))
-                return false;
-            e.setArrangementPlan(static_cast<const seq::ArrangementPlan*>(m.object));
-            return true;
         case InstallKind::FxInstance:
         {
             if (! retired_.canRetire())
@@ -600,8 +560,6 @@ void EngineBridge::applySwitch(Engine& e, const SwitchMsg& m) noexcept
         case SwitchOp::Unit: sw.setUnit(static_cast<seq::SwitchUnit>(m.value)); break;
         case SwitchOp::Continue: sw.setContinue(m.flag); break;
         case SwitchOp::FollowSceneBpm: sw.setFollowSceneBpm(m.flag); break;
-        case SwitchOp::SongMode: e.arranger().setSongMode(m.flag); break;
-        case SwitchOp::ArrangerStart: e.arranger().startFrom(static_cast<int>(m.value)); break;
     }
 }
 
@@ -627,8 +585,6 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
         case ControlId::SongLocate: e.sequencer().songLocate(v); break;            // fork, ARRANGER JUMP
         case ControlId::SelectedTrack: e.router().setSelected(m.a); break;
         case ControlId::Shift: e.router().setShift(m.flag); break;
-        case ControlId::Erase: e.sequencer().setErase(m.a, m.flag); break;
-        case ControlId::RecordArm: e.sequencer().setRecordArmed(m.flag); break;
         case ControlId::Metronome: e.transport().setMetronome(m.flag); break;
         case ControlId::MetronomeVolume: e.transport().setMetronomeVolume(v); break;
         case ControlId::Nudge: e.transport().setNudge(v); break;

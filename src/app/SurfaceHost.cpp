@@ -154,7 +154,7 @@ private:
 SurfaceHost::SurfaceHost(gui::Shell& shell, edit::CommandBus& bus, EngineHost* engine, SettingsValues* settings,
                          hal::Platform* platform)
     : shell_(shell), engine_(engine), settings_(settings), platform_(platform),
-      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), recorder_(bus), port_(std::make_unique<Port>(shell, platform)),
+      perf_(bus, engine != nullptr ? &engine->bridge() : nullptr), port_(std::make_unique<Port>(shell, platform)),
       router_(perf_, *port_)
 {
     router_.log = [](const std::string& line) { DECK_LOG_DEBUG("surface", "%s", line.c_str()); };
@@ -201,7 +201,6 @@ void SurfaceHost::readSettings()
     o.feel.curve = static_cast<domain::VelocityCurve>(std::clamp(get("pads.velocityCurve"), 0,
                                                                  static_cast<int>(domain::VelocityCurve::Fixed)));
     o.modeHoldMs = get("pads.modeSelectResponse") != 0 ? 1000.0 : 0.0; // OVER 1sec
-    o.preCountBars = get("transport.preCount");
     o.stripApplyTo = std::clamp(get("ribbon.applyTo"), 0, 2);
     o.brightness = static_cast<surface::LampBrightness>(std::clamp(get("lamps.brightness"), 0, 3));
     o.mutedPadLevel = surface::mutedPadLevel(get("lamps.mutedBrightness")); // MUTE LED BRIGHTNESS
@@ -223,22 +222,18 @@ bool SurfaceHost::frame(double nowMs, const engine::UiFeed* feed)
     {
         if (unitSection_)
             unitSection_->frame(*feed, perf_.nudging() != 0);
-        perf_.observe(feed->playing, feed->scene, feed->pattern, feed->blocks);
-        perf_.observeQueued(feed->pendingScene, feed->pendingPattern);
+        perf_.observe(feed->playing, feed->scene, feed->blocks);
     }
     if (engine_ != nullptr)
     {
         engine::EngineEvent ev;
         while (engine_->engine().events().pop(ev))
-            if (! recorder_.onEvent(ev, perf_.currentScene(), perf_.currentPattern()) && ! perf_.onEngineEvent(ev) &&
-                engineEvent)
+            if (! perf_.onEngineEvent(ev) && engineEvent)
                 engineEvent(ev);
     }
-    recorder_.update(perf_.recArmed(), perf_.transport() != domain::TransportState::Stopped);
     router_.frame(nowMs);
-    // The status row: REC armed, the pads' MUTE / SOLO badge.
+    // The status row: the pads' MUTE / SOLO badge.
     auto& st = shell_.state();
-    st.recArmed = perf_.recArmed();
     st.padMode = static_cast<int>(router_.pads().mode()); // fork, P3 JAM: KIT / KEYS / SLICES
     using View = gui::UiState::PadMuteView;
     st.padMuteView = router_.pads().latching()                        ? View::Latch // mute latch: MUTE + TRACK held
