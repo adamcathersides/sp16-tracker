@@ -150,10 +150,12 @@ void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::Poo
     }
 }
 
-// Fork (0.10.0), SEND EARLY (design §6.3): song notes end in row order (songTime), whatever order they are sent in.
-// A song event ends the track's held song notes of earlier rows; one sent Early (a MIDI slot's note, or the end of
-// one) ends only the notes that were sent Early too — a note sent on time ends at its next row's own time (the On,
-// its Shadow, OFF / CUT). An event without a songTime (the phrase audition) ends them all, as before.
+// Fork (0.10.0), SEND EARLY (design §6.3): row order (songTime) counts only where early sending is involved — on-time
+// events reach the sender in row order anyway. An on-time event ends an on-time held note whatever its time (a song
+// position that goes back, e.g. a locate under external sync, must not leave it held); it ends a note sent early only
+// if that note's row came before (a later row's note may have been sent already). An Early event (a MIDI slot's note
+// or the end of one) ends only notes sent early, of earlier rows; a Cancel those of its row and later. An event
+// without a songTime ends them all, as before. (The song player cancels its early notes when the position goes back.)
 namespace
 {
 bool endsHeld(const notes::NoteEvent& e, double heldTime, bool heldEarly) noexcept
@@ -162,9 +164,9 @@ bool endsHeld(const notes::NoteEvent& e, double heldTime, bool heldEarly) noexce
         return true;
     if (e.lane == notes::SongLane::Cancel)
         return heldEarly && heldTime >= e.songTime - 1e-9;
-    if (e.lane == notes::SongLane::Early && ! heldEarly)
-        return false;
-    return heldTime < e.songTime - 1e-9;
+    if (e.lane == notes::SongLane::Early)
+        return heldEarly && heldTime < e.songTime - 1e-9;
+    return ! heldEarly || heldTime < e.songTime - 1e-9;
 }
 } // namespace
 

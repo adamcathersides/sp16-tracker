@@ -249,8 +249,12 @@ public:
     template <class Sink>
     void collect(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
     {
+        // SEND EARLY: the song position went back while playing (a locate under external sync, no restart) — the notes
+        // sent early cannot be told apart by their row time any more: every track's song notes end, and what is due
+        // now goes out again (a catch-up).
+        const bool wentBack = running_ && p0 < lastP_ - 1e-9;
         if (maxEarly_ > 0 || replan_ || sentCount() > 0)
-            collectEarly(p0, p1, ppqPerFrame, sink); // first: it reads the plan (anchor, jump, queue) as it stands
+            collectEarly(p0, p1, ppqPerFrame, wentBack, sink); // first: it reads the plan (anchor, jump, queue) as it stands
         else
         {
             startEarly_ = replan_ = false;
@@ -476,19 +480,32 @@ private:
         std::int16_t instrument = -1;
         double at = 0.0;
     };
-    static constexpr int kSent = 64;
+    // Sized for the worst case, per track: the rows of the longest SEND EARLY window (100 ms) at the fastest tempo
+    // the transport takes (999 BPM, the clock follower's limit) and the largest LPB (32), + 1 for a row's delay and
+    // + 1 for the window's edge. A track's notes sent early whose rows are still to come never exceed it.
+    static constexpr double kMaxTempo = 999.0;
+    static constexpr int kMaxLpb = 32;
+    static constexpr int kSentPerTrack =
+        static_cast<int>(kMaxEarly / 10000.0 * kMaxTempo / 60.0 * kMaxLpb) + 1 + 2; // 53.28 rows → 56
+    static constexpr int kSent = core::kTracks * kSentPerTrack;
+    static_assert(kSentPerTrack == 56 && kSent <= 1024, "the SEND EARLY ring's bound");
     int sentCount() const noexcept { return sentUsed_; }
     Sent* findSent(int track, double at, int instrument, int note) noexcept
     {
-        for (auto& s : sent_)
-            if (s.used && s.track == track && std::abs(s.at - at) < 1e-9 && s.instrument == instrument && s.note == note)
+        for (auto& s : trackSent(track))
+            if (s.used && std::abs(s.at - at) < 1e-9 && s.instrument == instrument && s.note == note)
                 return &s;
         return nullptr;
     }
+    std::span<Sent> trackSent(int track) noexcept
+    {
+        return {sent_.data() + static_cast<std::size_t>(track & (core::kTracks - 1)) * kSentPerTrack,
+                static_cast<std::size_t>(kSentPerTrack)};
+    }
     void remember(int track, double at, int instrument, int note) noexcept
     {
-        Sent* slot = nullptr; // a free one, else the one whose row is nearest (full: it is cancelled the least)
-        for (auto& s : sent_)
+        Sent* slot = nullptr; // a free one, else (never, by its size) the one whose row is nearest
+        for (auto& s : trackSent(track))
             if (! s.used)
             {
                 slot = &s;
@@ -520,8 +537,22 @@ private:
     // path; at PLAY / after a path change, those already due go out at frame 0, and early notes whose rows will not
     // play are cancelled.
     template <class Sink>
-    void collectEarly(double p0, double p1, double ppqPerFrame, Sink& sink) noexcept
+    void collectEarly(double p0, double p1, double ppqPerFrame, bool wentBack, Sink& sink) noexcept
     {
+        if (wentBack)
+        {
+            for (int t = 0; t < core::kTracks; ++t)
+            {
+                notes::NoteEvent c {}; // no songTime: ends the track's song notes whatever their rows
+                c.track = static_cast<std::uint8_t>(t);
+                c.kind = notes::NoteKind::AllOff;
+                c.source = notes::NoteSource::Sequencer;
+                c.lane = notes::SongLane::Cancel;
+                sink.push(c);
+            }
+            resetEarly();
+            startEarly_ = true;
+        }
         const bool catchUp = startEarly_ || replan_;
         const bool replan = replan_;
         startEarly_ = replan_ = false;
@@ -597,18 +628,19 @@ private:
                 return;
             if (catchUp && findSent(e.track, at, e.instrument, e.note) != nullptr)
                 return; // sent already (a replan keeps it)
-            emitEarly(img, e, at, s, s < p0 ? 0 : frameAt(s, p0, ppqPerFrame), s < p0, sink);
+            emitEarly(img, e, at, std::max(s, p0), s < p0 ? 0 : frameAt(s, p0, ppqPerFrame), sink);
         });
         earlyPhrases_.process(p0, p1, ppqPerFrame, sink);
     }
-    // A MIDI slot's song note sent early (at `s`, its row at `at`): its On, or the phrase it starts (from s).
+    // A MIDI slot's song note sent early (at `s`, its row at `at`): its On, or the phrase it starts from s. A catch-up
+    // passes s = the block's start: the whole phrase starts late there — every line sent, none dropped (§6.3).
     template <class Sink>
-    void emitEarly(const SongImage& img, const SongEvent& e, double at, double s, int frame, bool late, Sink& sink) noexcept
+    void emitEarly(const SongImage& img, const SongEvent& e, double at, double s, int frame, Sink& sink) noexcept
     {
         remember(e.track, at, e.instrument, e.note);
         if (const PhraseImage* phrase = phraseOf(e))
         {
-            earlyPhrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, s, at, late);
+            earlyPhrases_.start(e.track, phrase, e.instrument, e.note, e.velocity, s, at);
             return;
         }
         earlyPhrases_.stopBefore(e.track, at);

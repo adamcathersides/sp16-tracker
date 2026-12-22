@@ -3,6 +3,8 @@
 // and no hanging note on any end path. The scheduler's collected messages (before endBlock) are the "wire".
 #include "engine/midi_rt/OutScheduler.h"
 #include "engine/midi_rt/PoolMidiOut.h"
+#include "engine/seq/TrackerPlayer.h"
+#include "model/TrackerSong.h"
 #include "model/Enums.h"
 
 #include <catch_amalgamated.hpp>
@@ -550,4 +552,72 @@ TEST_CASE("poolmidi: SEND EARLY — a Cancel ends the notes sent early for that 
     r.collect();
     CHECK(r.out.heldCount() == 0);
     CHECK(r.offs == r.ons);
+}
+
+TEST_CASE("poolmidi: a song time that goes back (a locate under sync) still ends an on-time held note", "[poolmidi][early]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    timed(r, 5.0, SongLane::OnTime);
+    r.on(1, 1, 64);
+    timed(r, 5.0, SongLane::OnTime);
+    r.run();
+    r.on(0, 1, 62, 100, 3); // the transport went back: the next note's row time is smaller
+    timed(r, 1.0, SongLane::OnTime);
+    r.kind(1, NoteKind::AllOff, engine::notes::kNoNote, 4); // an OFF, likewise
+    timed(r, 1.0, SongLane::OnTime);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60, 3), noteOn(0, 62, 100, 3), noteOff(0, 64, 4)});
+}
+
+TEST_CASE("poolmidi: the song player going back while playing leaves no MIDI note held (SEND EARLY 0 and 10 ms)",
+          "[poolmidi][early]")
+{
+    const int early = GENERATE(0, 100);
+    Rig r;
+    r.midi(1);
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    model::TrkCell a, b;
+    a.track = b.track = 0;
+    a.row = 0, a.note = 62, a.instrument = 1;
+    b.row = 4, b.note = 60, b.instrument = 1;
+    song.patterns[0].cells = {a, b};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setSampleRate(44100.0);
+    tp.setEarly(1, early);
+    tp.install(img.get());
+    tp.start(0.0);
+    struct Into
+    {
+        Rig& r;
+        bool push(const NoteEvent& e)
+        {
+            r.events.push_back(e);
+            return true;
+        }
+    } into {r};
+    constexpr double ppf = 2.0 / 44100.0;
+    double p = 0.0;
+    const auto playTo = [&](double until) {
+        for (; p < until - 1e-12; p += 64 * ppf)
+        {
+            tp.collect(p, p + 64 * ppf, ppf, into);
+            r.run();
+        }
+    };
+    playTo(1.5); // row 4's note 60 holds (row 6)
+    REQUIRE(r.out.heldCount() == 1);
+    p = 0.0; // the transport jumps back to the top while playing (no restart)
+    playTo(0.5);
+    CHECK(r.out.heldCount() == 1); // row 0's note 62 only
+    CHECK(r.offs == r.ons - 1);
+    playTo(1.5); // row 4 again: 62 ends, 60 holds
+    CHECK(r.out.heldCount() == 1);
+    CHECK(r.offs == r.ons - 1);
 }

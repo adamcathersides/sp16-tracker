@@ -16,7 +16,7 @@ namespace engine::seq
 std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
 {
     auto img = std::make_unique<SongImage>(); // rt-ok: message thread
-    img->lpb = std::clamp(song.lpb, 1, 32);
+    img->lpb = std::clamp(song.lpb, 1, 32); // (TrackerPlayer's SEND EARLY ring is sized for LPB ≤ 32)
     std::int32_t row = 0;
     for (const int index : song.order)
     {

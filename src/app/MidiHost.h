@@ -68,7 +68,7 @@ public:
 
     // Fork (0.10.0), app quit — call it once the audio has stopped, before the host goes: the MIDI pool slots' held
     // notes end and their Note Offs are written to the ports (≤ 500 ms) before the ports close (design §6.2).
-    void endPoolNotes() noexcept;
+    bool endPoolNotes() noexcept; // false = not all written in time
 
     // The UI frame: hot-plug, then the settings.
     void frame(double nowMs);

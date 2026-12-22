@@ -311,14 +311,16 @@ TEST_CASE("MidiHost: at quit the MIDI slots' held notes end on the wire before t
     REQUIRE(engine.router().push(on));
     engine.processBlock();
     REQUIRE(engine.midi().poolOut().heldCount() == 1);
-    r.host->endPoolNotes();
+    CHECK(r.host->endPoolNotes()); // the Offs are written (flushOut) before it returns
     CHECK(engine.midi().poolOut().heldCount() == 0);
+    {
+        std::lock_guard lock(wire.m); // on the wire already, with the ports still open
+        const auto& b = wire.bytes;
+        const auto find = [&](std::initializer_list<std::uint8_t> m) {
+            return std::search(b.begin(), b.end(), m.begin(), m.end()) != b.end();
+        };
+        CHECK(find({0x92, 64, 100}));
+        CHECK(find({0x82, 64, 0}));
+    }
     r.host.reset(); // the ports close
-    std::lock_guard lock(wire.m);
-    const auto& b = wire.bytes;
-    const auto find = [&](std::initializer_list<std::uint8_t> m) {
-        return std::search(b.begin(), b.end(), m.begin(), m.end()) != b.end();
-    };
-    CHECK(find({0x92, 64, 100}));
-    CHECK(find({0x82, 64, 0}));
 }

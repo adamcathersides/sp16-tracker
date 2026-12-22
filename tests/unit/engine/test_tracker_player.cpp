@@ -713,3 +713,38 @@ TEST_CASE("tracker player: SEND EARLY — a phrase started by an early note runs
     CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {22050 - kEarly, 22050 + 2756 - kEarly});
     CHECK(tl.frames(0, SongLane::Shadow) == std::vector<long> {22050});
 }
+
+TEST_CASE("tracker player: SEND EARLY — at PLAY an early phrase whose lines fall before the start sends every line, once, "
+          "in order",
+          "[engine][trkplay][early]")
+{
+    engine::seq::PhraseImage run;
+    run.lines = 4;
+    run.lpb = 16; // a line = 1378.125 frames at 120 bpm
+    run.loop = false;
+    for (int i = 0; i < 4; ++i)
+        run.note[static_cast<std::size_t>(i)] = static_cast<std::int8_t>(60 + i);
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    table[2] = &run;
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 0, 60, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    tp.setSampleRate(kRate);
+    tp.setEarly(2, 1000); // 100 ms: all four lines are due before the start
+    tp.install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 22050);
+    CHECK(tl.frames(0, SongLane::Early) == std::vector<long> {0, 1378, 2756, 4134}); // shifted to the start, whole
+    std::vector<int> keys;
+    for (const auto& t : tl.events)
+        if (t.e.lane == SongLane::Early && t.e.kind == NoteKind::On)
+            keys.push_back(t.e.key);
+    CHECK(keys == std::vector<int> {60, 61, 62, 63});
+}

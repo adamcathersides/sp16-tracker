@@ -63,11 +63,10 @@ public:
     // velocity / 127, each carrying INSTRUMENT = instrument. Replaces a phrase running on t.
     // Fork (0.10.0), the song's phrases: songTime = the song row's time (PPQ; < 0 = none, the audition) — a line's
     // event carries songTime + its offset from startPpq, i.e. its own time without SEND EARLY (the phrase of an early
-    // note starts SEND EARLY before its row). A phrase of a later row already running is not replaced (SEND EARLY: rows are not sent
-    // in order). lateFirst: its first line, if behind the block (a start inside SEND EARLY's window), goes out at the
-    // block's start instead of being skipped.
+    // note starts SEND EARLY before its row; one whose start has passed starts at the block, whole — late, nothing
+    // dropped). A phrase of a later row already running is not replaced (SEND EARLY: rows are not sent in order).
     void start(int t, const PhraseImage* image, int instrument, int triggerNote, int velocity, double startPpq,
-               double songTime = -1.0, bool lateFirst = false) noexcept
+               double songTime = -1.0) noexcept
     {
         if (t < 0 || t >= core::kTracks || image == nullptr || image->lines < 1 || image->lpb < 1)
             return;
@@ -75,7 +74,6 @@ public:
         if (songTime >= 0.0 && r.image != nullptr && r.songTime > songTime)
             return;
         r.songTime = songTime;
-        r.lateFirst = lateFirst;
         r.image = image;
         r.transpose = triggerNote - image->baseNote;
         r.velocity = velocity < 1 ? 1 : (velocity > 127 ? 127 : velocity);
@@ -143,16 +141,15 @@ public:
                     r.image = nullptr; // played once: done
                     break;
                 }
-                const bool first = r.nextLine == 0;
                 ++r.nextLine;
-                if (at < p0 && ! (first && r.lateFirst))
+                if (at < p0)
                     continue; // a line already behind (a start late in a block): skipped, not sent late
                 const std::int8_t n = img.note[static_cast<std::size_t>(line)];
                 if (n == PhraseImage::kNoNote)
                     continue;
                 notes::NoteEvent e {};
                 e.track = static_cast<std::uint8_t>(t);
-                e.frame = static_cast<std::uint8_t>(at < p0 ? 0 : frameAt(at, p0, ppqPerFrame));
+                e.frame = static_cast<std::uint8_t>(frameAt(at, p0, ppqPerFrame));
                 e.source = notes::NoteSource::Sequencer;
                 e.lane = lane_;
                 e.songTime = r.songTime >= 0.0 ? r.songTime + (at - r.startPpq) : -1.0;
@@ -184,7 +181,6 @@ private:
         double startPpq = 0.0;
         long long nextLine = 0; // lines sent since the start (line = nextLine mod lines)
         double songTime = -1.0; // fork (0.10.0): its song row's time (< 0 = none)
-        bool lateFirst = false;
         std::array<float, kSlots> values {};
         notes::LockSet locks {};
     };
