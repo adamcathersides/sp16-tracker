@@ -1017,3 +1017,10 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   mute or a quiet signal; guard test 4c35b6c4). CHANGELOG [1.0.0] 47e845e2; release-build fixes 84f95a7a (GCC -O3
   null-dereference in PoolMidiOut::freeEntry / TrackerPlayer::remember); full ctest -j2 with LeakSanitizer passed;
   linux-release built + ran. Developer: "yeah go for it" → merge to main = release 1.0.0.
+- 1.0.0 RELEASED (2026-12-22, Developer: "yeah go for it"): main fast-forwarded to 2c5d76d6 after the branch CI (run
+  51190682212, all jobs incl. linux-clang) passed; release run 51195332203: CI skipped (same tree), SP-16 + desktop builds,
+  v1.0.0 published with all assets. The release's SP-16 binary (md5 b7910c22…) is NOT yet on the unit: the unit runs the
+  pre-release build of a175039d (md5 0021dfdf…; same features, without the release-build fix 84f95a7a, the changelog and the
+  guard test). Merged branches deleted (local + origin): feat/1.0.0, feat/chord-phrases, feat/midi-instrument,
+  docs/handoff-0.9.0, chore/cleanup-2, docs/handoff-0.8.0, docs/handoff-0.7.1; old worktree branches removed.
+  The unit's stick mount point changes between boots (/media/sda1 or /media/usb1/sda1): check `mount` first.

@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-22 (0.9.0 = clean-up part 2 RELEASED: main ed852c6a; handoff on docs/handoff-0.9.0), 0.8.0 = clean-up part 1 released, 0.8.0 = step-sequencer / stock-interop clean-up blocks 1-2 + RENDER renders the song, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-22 (1.0.0 = MIDI instruments + chord phrases RELEASED: main 2c5d76d6; handoff on docs/handoff-1.0.0), 0.9.0 = clean-up part 2 released, 0.8.0 = clean-up part 1 released, 0.8.0 = step-sequencer / stock-interop clean-up blocks 1-2 + RENDER renders the song, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -77,13 +77,19 @@ Last updated: 2026-12-22 (0.9.0 = clean-up part 2 RELEASED: main ed852c6a; hando
 - Use sudo except for installs Developer asked for.
 
 ## Next step
-1.0.0 (MIDI instruments + chord phrases) is ON THE UNIT for Developer to try (feat/1.0.0 a175039d; STATUS last entry).
-ASK Developer how it plays (order: an old project; a MIDI slot on DIN: notes / OFF / STOP / mute; the audio return + FX;
-MEASURE; chords; USB-A; CPU with 2 returns). Then I2: CHANGELOG [1.0.0], linux-release, branch CI green, merge ONLY on
-Developer's go-ahead. Ledgers: .superpowers/sdd/2026-12-22-midi-instruments-chord-phrases/ (progress-trackA/B.md, git-ignored).
-1.0.0 INTEGRATION (branch feat/1.0.0 = main + feat/chord-phrases + feat/midi-instrument, I1 merge done and pushed;
-STATUS last entry): next I2 = SP16_TRACKER_VERSION 1.0.0 + CHANGELOG [1.0.0], then I3 on the unit with real MIDI gear.
-feat/1.0.0 is NOT merged into main (a merge releases).
+1.0.0 RELEASED (2026-12-22): MIDI instruments (DIN / USB-B / USB-A host ports, audio return through the slot's FX,
+SEND EARLY + MEASURE, MONO / POLY) + chord phrases (1–4 columns). main = 2c5d76d6; STATUS last entries. This branch
+(docs/handoff-1.0.0, NOT merged: a merge releases) holds these notes — merge it with the next real change.
+FIRST: ask Developer before putting the OFFICIAL v1.0.0 SP-16 binary on the unit (it restarts the app; the unit runs the
+pre-release a175039d build, same features). `gh release download v1.0.0 -p sp16-tracker`, backup/ first, ctl.sh start.
+Developer's notes from trying it: "all the midi stuff seems to be working very well"; a flat waveform on the return's
+track and dim pads once, not reproduced (no code path found; likely a solo / mute or a quiet input — ask if it recurs).
+ASK Developer: SEND EARLY is on the MIDI page's knob page 2 (knob 3) — do they want it on page 1 or finer steps? CPU with
+two returns on the unit? Does a USB-A synth (their TD-3) keep its name across a replug?
+NEXT (Developer decided 2026-12-22: "yes cleanup anything that isn't used anymore"): its own branch — remove BPM/QUANTIZE's
+SWING + QUANTIZE and the per-track sound types (THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track plug-ins; move the
+instruments' sound parameters off model::Track first). KEEP MidiStage / MidiOutGen / ThruSource pieces the MIDI slots use.
+Workflow ledgers (git-ignored): .superpowers/sdd/2026-12-22-midi-instruments-chord-phrases/.
 0.9.0 RELEASED (2026-12-22, Developer: "merge it and release 0.9.0"): main fast-forwarded to ed852c6a (branch
 chore/cleanup-2 = CLEANUP.md blocks 3–5 + the phrase fix 0a1b8a2e); release run 51050015479. Checks before the merge:
 full ctest 1792 / 1792 (leaks on), linux-release, branch CI green, the fix VERIFIED on the unit by Developer.
