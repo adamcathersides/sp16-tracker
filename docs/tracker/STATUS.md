@@ -956,3 +956,5 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   by every start) — latent since 0.3.0. retarget now ignores a null old image. Regression test [seq][phrase];
   reproduced and verified on the desktop with Developer's autosave + its samples (hidden [.diag] tests in
   test_samples_e2e.cpp: SP16_DIAG_BUNDLE / SP16_DIAG_LIB; also through GuiHost's frame loop).
+  VERIFIED on the unit (build of 0a1b8a2e, md5 aad5c5fe…): Developer: "that fixed it, sounds like 0.8.0 now". The
+  stick holds it as sp16-tracker; backup/ has sp16-tracker-0.8.0 and sp16-tracker-0.9.0-pre (the broken pre-fix build).
