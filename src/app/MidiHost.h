@@ -83,6 +83,9 @@ public:
     const std::array<std::optional<Slot>, kSlots>& slots() const noexcept { return slots_; }
     // MIDI PORTS / SYNC SOURCE: the port names by slot ("" = a free slot), trailing free slots left out.
     std::vector<std::string> portNames() const;
+    // Fork (0.10.0): the name of the port a MIDI pool slot's PORT reaches — 0 "DIN", 1 "USB" (the slots MIDI SYNC
+    // PORT makes DIN / USB, as MidiSyncPorts tells the engine); "" = none connected there.
+    std::string poolPortName(int which) const;
     midi::PortManager& ports() noexcept { return *ports_; }
     pdjl::ProDjLinkListener& proDjLink() noexcept { return *pdjl_; }
     AudioBeatSync& audioSync() noexcept { return *audio_; }

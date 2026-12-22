@@ -6,6 +6,7 @@
 #include "app/EngineHost.h"
 #include "app/PowerHost.h"
 #include "app/SurfaceHost.h"
+#include "engine/EngineEvent.h"
 #include "app/UiSync.h"
 #include "app/views/Areas.h"
 #include "deck/base/Log.h"
@@ -123,6 +124,13 @@ GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir
     context_.host = shell_.get();
     surface_ = std::make_unique<SurfaceHost>(*shell_, bus, engine, context_.settings, context_.platform);
     registerAreas(router_, context_);
+    // Fork 0.10.0: MEASURE's result (the engine's MidiLatency, popped with the other engine events) goes to the
+    // tracker part: SEND EARLY, the MIDI page's LATENCY line, a toast.
+    surface_->engineEvent = [this](const engine::EngineEvent& e)
+    {
+        if (e.kind == engine::EngineEvent::Kind::MidiLatency)
+            router_.command({"trk.latency", e.instrument, e.hits, e.tenthsMs});
+    };
     shell_->open("track.tracker"); // fork, tracker-first: the tracker is home (P4: the only mode)
 }
 
@@ -309,23 +317,27 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
         state.pool = slot;
         state.poolName.set(domain::trackerInstrumentLabel(bus_.project(), slot));
         state.poolPlugin = slot < static_cast<int>(list.size()) && list[static_cast<std::size_t>(slot)].isPlugin();
+        state.poolMidi = slot < static_cast<int>(list.size()) && list[static_cast<std::size_t>(slot)].isMidi(); // 0.10.0
         // P4: the STEP / BAR lamps show the pool on every screen; TRACKER and JAM publish their own state.
         const auto id = shell_->current().id;
         if (id != "track.tracker" && id != "track.jam")
         {
             constexpr int kSlots = 64;
-            std::uint64_t loaded = 0, plugins = 0;
+            std::uint64_t loaded = 0, plugins = 0, midi = 0;
             for (int i = 0; i < kSlots && i < static_cast<int>(list.size()); ++i)
-                if (const auto& ins = list[static_cast<std::size_t>(i)]; ins.isPlugin() || ! ins.sample().empty())
+                if (const auto& ins = list[static_cast<std::size_t>(i)]; ins.used())
                 {
                     loaded |= std::uint64_t {1} << i;
                     if (ins.isPlugin())
                         plugins |= std::uint64_t {1} << i;
+                    if (ins.isMidi())
+                        midi |= std::uint64_t {1} << i; // 0.10.0: green
                 }
             state.screenStepPage = std::clamp(static_cast<int>(context_.settings->get("tracker.slotPage", 0)), 0, 3);
             state.screenStepSelected = slot < kSlots ? slot : -1;
             state.screenStepLoaded = loaded;
             state.screenStepPlugins = plugins;
+            state.screenStepMidi = midi;
             state.screenStepQueued = -1;
         }
     }

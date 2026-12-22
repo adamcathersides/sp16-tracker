@@ -4,6 +4,7 @@
 #include "app/views/track/TrackShared.h"
 
 #include "app/EngineHost.h"
+#include "app/MidiHost.h"
 #include "app/PluginHost.h"
 #include "app/SampleHost.h"
 #include "app/SettingsValues.h"
@@ -13,13 +14,18 @@
 #include "domain/TrackerEdits.h"
 #include "domain/TrackerSong.h"
 #include "dsp/SampleBuffer.h"
+#include "engine/EngineEvent.h"
 #include "engine/notes/NoteRouter.h"
+#include "engine/sources/ReturnLanes.h"
+#include "engine/voice/PoolSettings.h"
+#include "gui/core/ScreenHost.h"
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/ArrangerView.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "model/Project.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -158,15 +164,14 @@ struct TrackerPart
         v.velocity.fill(127);
         const auto& list = sh.project().instruments;
         if (focusInstrument < 0 || focusInstrument >= static_cast<int>(list.size()) ||
-            list[static_cast<std::size_t>(focusInstrument)].sample().empty())
+            (list[static_cast<std::size_t>(focusInstrument)].sample().empty() &&
+             ! list[static_cast<std::size_t>(focusInstrument)].isMidi())) // 0.10.0: a MIDI slot's phrases too
             return &v;
         const auto& inst = list[static_cast<std::size_t>(focusInstrument)];
         v.instrument = focusInstrument;
         v.phraseCount = static_cast<int>(inst.phrases.size());
         v.playing = inst.phrase;
-        const auto* ref = sh.project().sample(inst.sample());
-        std::snprintf(v.name.data(), v.name.size(), "%s",
-                      ! inst.name.empty() ? inst.name.c_str() : ref != nullptr ? ref->name.c_str() : "");
+        std::snprintf(v.name.data(), v.name.size(), "%s", domain::trackerInstrumentLabel(sh.project(), focusInstrument).c_str());
         if (focusPhrase >= v.phraseCount)
             focusPhrase = v.phraseCount - 1;
         if (focusPhrase < 0 && v.phraseCount > 0)
@@ -197,6 +202,8 @@ struct TrackerPart
         view.instrumentCount = n;
         for (int pad = 0; pad < core::kPads; ++pad) // P3 JAM KIT
             view.kit[static_cast<std::size_t>(pad)] = static_cast<std::int16_t>(domain::trackerKitInstrument(p, pad));
+        fillMidiShared();
+        const auto returns = planReturns(p, n);
         for (int i = 0; i < gui::screens::TrackerView::kInstruments; ++i)
         {
             auto& name = view.instrumentNames[static_cast<std::size_t>(i)];
@@ -211,6 +218,11 @@ struct TrackerPart
                 continue;
             const auto& inst = p.instruments[static_cast<std::size_t>(i)];
             view.instrumentKind[static_cast<std::size_t>(i)] = gui::screens::TrackerView::InstrumentKind::Sample;
+            if (inst.isMidi()) // 0.10.0: a MIDI instrument (notes to external gear, its audio back on LINE IN)
+            {
+                fillMidi(p, i, returns);
+                continue;
+            }
             if (inst.isPlugin()) // M3: a PLUGIN instrument (its host: app/PluginHost's pool)
             {
                 view.instrumentKind[static_cast<std::size_t>(i)] = gui::screens::TrackerView::InstrumentKind::Plugin;
@@ -258,6 +270,187 @@ struct TrackerPart
                 state = slots.loading(si, ti) ? 1 : slots.current(si, ti) != nullptr ? 2 : ref != nullptr ? 1 : 3;
             }
         }
+    }
+
+    // ---- 0.10.0: MIDI slots (design §6.5) ----
+    // MEASURE: each slot's last result (MidiPlay::latencyHits / latencyTenths) and the slot being measured (−1 = none).
+    std::array<std::int16_t, gui::screens::TrackerView::kInstruments> latencyHits = [] {
+        std::array<std::int16_t, gui::screens::TrackerView::kInstruments> a {};
+        a.fill(gui::screens::TrackerView::MidiPlay::kNotMeasured);
+        return a;
+    }();
+    std::array<std::int16_t, gui::screens::TrackerView::kInstruments> latencyTenths {};
+    int measuring = -1;
+    std::vector<engine::voice::PoolSettings> planStore; // the MIDI slots' return settings (planReturns' input)
+    // The audio returns as the engine plans them (engine::sources::planReturns over the MIDI slots).
+    engine::sources::ReturnPlans planReturns(const model::Project& p, int n)
+    {
+        std::array<const engine::voice::PoolSettings*, gui::screens::TrackerView::kInstruments> slots {};
+        planStore.clear();
+        for (int i = 0; i < n; ++i)
+            if (p.instruments[static_cast<std::size_t>(i)].isMidi())
+                planStore.emplace_back();
+        std::size_t k = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto& in = p.instruments[static_cast<std::size_t>(i)];
+            if (! in.isMidi())
+                continue;
+            auto& s = planStore[k++];
+            s.midi.on = true;
+            s.midi.audioIn = static_cast<std::uint8_t>(in.midi.audioIn);
+            s.outputTrack = std::clamp(in.outputTrack, 0, core::kTracks - 1);
+            slots[static_cast<std::size_t>(i)] = &s;
+        }
+        return engine::sources::planReturns(slots.data(), n);
+    }
+    // What every MIDI slot's page shows: the port names (the desktop's by name), playing, the input monitor.
+    void fillMidiShared()
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            const std::string name = sh.ctx.midi != nullptr ? sh.ctx.midi->poolPortName(k) : std::string {};
+            std::snprintf(view.midiPortNames[static_cast<std::size_t>(k)].data(), view.midiPortNames[0].size(), "%s",
+                          name.c_str());
+        }
+        view.playing = false;
+        view.inputMonitored = false;
+        if (sh.ctx.engine != nullptr)
+        {
+            const auto feed = sh.ctx.engine->feed();
+            view.playing = feed.playing;
+            view.inputMonitored = feed.returnMonitored;
+        }
+    }
+    void fillMidi(const model::Project& p, int i, const engine::sources::ReturnPlans& returns)
+    {
+        using MidiPlay = gui::screens::TrackerView::MidiPlay;
+        const auto at = static_cast<std::size_t>(i);
+        const auto& inst = p.instruments[at];
+        view.instrumentKind[at] = gui::screens::TrackerView::InstrumentKind::Midi;
+        std::snprintf(view.instrumentNames[at].data(), view.instrumentNames[at].size(), "%s",
+                      domain::trackerInstrumentLabel(p, i).c_str());
+        view.instrumentState[at] = 2;
+        view.instrumentPhrases[at] = static_cast<std::int8_t>(inst.phrases.size());
+        view.instrumentPlaying[at] = static_cast<std::int8_t>(inst.phrase);
+        auto& play = view.instrumentPlay[at];
+        play.outputTrack = std::clamp(inst.outputTrack, 0, core::kTracks - 1);
+        auto& m = play.midi;
+        const auto& mi = inst.midi;
+        m.port = static_cast<int>(mi.port);
+        m.channel = mi.channel;
+        m.program = mi.program;
+        m.bankMsb = mi.bankMsb;
+        m.bankLsb = mi.bankLsb;
+        m.transpose = mi.transpose;
+        m.mono = mi.voices == model::MidiVoices::Mono;
+        m.audioIn = static_cast<int>(mi.audioIn);
+        m.sendEarly = mi.sendEarlyTenthsMs;
+        m.latencyHits = latencyHits[at];
+        m.latencyTenths = latencyTenths[at];
+        // The return: its own lane, a lower slot's shared one, or refused (the lane on the other track that takes
+        // its LINE IN side).
+        const auto sides = [](int code) { return code == 0 ? 3 : code == 1 ? 1 : 2; }; // model/InputCodes: 0 LR, 1 L, 2 R
+        const int code = m.audioIn == 1 ? 0 : m.audioIn == 2 ? 1 : m.audioIn == 3 ? 2 : -1;
+        m.returnState = MidiPlay::kReturnOff;
+        m.returnTrack = play.outputTrack;
+        m.returnOwner = -1;
+        if (code < 0)
+            return;
+        for (const auto& ln : returns.lane)
+        {
+            if (ln.input < 0)
+                continue;
+            if (returns.clashes(i) && (sides(ln.input) & sides(code)) != 0)
+            {
+                m.returnState = MidiPlay::kReturnClash;
+                m.returnTrack = ln.track;
+                return;
+            }
+            if (! returns.clashes(i) && ln.input == code && ln.track == play.outputTrack)
+            {
+                m.returnState = ln.owner == i ? MidiPlay::kReturnOwn : MidiPlay::kReturnShared;
+                m.returnOwner = ln.owner;
+                return;
+            }
+        }
+        if (returns.clashes(i)) // both lanes taken by other inputs
+        {
+            m.returnState = MidiPlay::kReturnClash;
+            m.returnTrack = returns.lane[0].track;
+        }
+    }
+    // trk.measure: MEASURE slot `i` (stopped, a MIDI slot with AUDIO IN; the engine refuses the rest too); −1 cancels.
+    bool measure(int i)
+    {
+        if (sh.ctx.engine == nullptr)
+            return false;
+        auto& bridge = sh.ctx.engine->bridge();
+        if (i < 0)
+        {
+            if (measuring < 0 || ! bridge.control(engine::bridge::ControlId::MidiMeasure, -1.0f))
+                return false;
+            latencyHits[static_cast<std::size_t>(measuring)] = engine::EngineEvent::kLatencyCancelled;
+            measuring = -1;
+            return true;
+        }
+        const auto& list = sh.project().instruments;
+        if (i >= static_cast<int>(list.size()) || i >= gui::screens::TrackerView::kInstruments ||
+            ! list[static_cast<std::size_t>(i)].isMidi() || list[static_cast<std::size_t>(i)].midi.audioIn == model::AudioReturn::Off)
+            return false;
+        if (sh.ctx.engine->feed().playing) // refused while playing (the page says why)
+            return false;
+        if (! bridge.control(engine::bridge::ControlId::MidiMeasure, static_cast<float>(i)))
+            return false;
+        if (measuring >= 0 && measuring != i)
+            latencyHits[static_cast<std::size_t>(measuring)] = engine::EngineEvent::kLatencyCancelled;
+        measuring = i;
+        latencyHits[static_cast<std::size_t>(i)] = gui::screens::TrackerView::MidiPlay::kMeasuring;
+        return true;
+    }
+    // trk.latency: the engine's MidiLatency (GuiHost forwards it). ≥ 3 hits: SEND EARLY = the median (clamped to its
+    // 100 ms, one undo step "MEASURE"); fewer: kept. A toast either way.
+    bool latency(int i, int hits, int tenths)
+    {
+        if (i < 0 || i >= gui::screens::TrackerView::kInstruments)
+            return false;
+        const auto at = static_cast<std::size_t>(i);
+        if (measuring == i)
+            measuring = -1;
+        latencyHits[at] = static_cast<std::int16_t>(hits);
+        latencyTenths[at] = static_cast<std::int16_t>(std::clamp(tenths, 0, 32767));
+        char text[96];
+        constexpr int kGoodHits = 3; // engine::midi_rt::LatencyProbe::kMinHits: fewer keep SEND EARLY
+        if (hits >= kGoodHits)
+        {
+            const bool tooLong = tenths > 1000;
+            domain::trackerSetMeasuredSendEarly(sh.bus(), i, tenths);
+            if (tooLong)
+                std::snprintf(text, sizeof text, "TOO LONG: %.1f ms Â· SEND EARLY 100.0 ms (THE MOST)", tenths / 10.0);
+            else
+                std::snprintf(text, sizeof text, "SEND EARLY %.1f ms (MEASURED %d/5)", tenths / 10.0, hits);
+        }
+        else if (hits == 0)
+            std::snprintf(text, sizeof text, "MEASURE: NO SOUND ON LINE IN Â· SEND EARLY KEPT");
+        else if (hits > 0)
+            std::snprintf(text, sizeof text, "MEASURE: UNSTEADY (%d/5) Â· SEND EARLY KEPT", hits);
+        else if (hits == engine::EngineEvent::kLatencyRefused)
+            std::snprintf(text, sizeof text, "MEASURE REFUSED: STOP THE SONG, AUDIO IN ON, A PORT CONNECTED");
+        else
+            std::snprintf(text, sizeof text, "MEASURE CANCELLED");
+        sh.toast(text);
+        return true;
+    }
+    // A running MEASURE ends when its slot is no longer the selected one or the INSTRUMENT page is left.
+    void watchMeasure()
+    {
+        if (measuring < 0)
+            return;
+        const bool otherSlot = sh.ctx.settings != nullptr &&
+                               static_cast<int>(sh.ctx.settings->get("tracker.currentInstrument", 0)) != measuring;
+        const bool leftPage = sh.ctx.host != nullptr && sh.ctx.host->current().id != "track.instrument";
+        if (otherSlot || leftPage)
+            measure(-1);
     }
 
     // The loaded sample's length of instrument i (0 = not loaded, or no sample host: tests).
@@ -658,11 +851,25 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
     // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
     r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {
-        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::OutputTrack))
+        if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::MidiSendEarly)) // 0.10.0: the MIDI fields too
             return false;
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,
                                                  part->instrumentFrames(c.a));
     });
+    // ---- 0.10.0: MIDI slots (design §6.5) ----
+    // trk.insMidi: a = instrument, b = its OUTPUT TRACK 0–15 (out of range: the selected track): LOAD INSTRUMENT's MIDI.
+    r.addCommand("trk.insMidi", [part](const gui::UiCommand& c) {
+        const int track = c.b >= 0 && c.b < core::kTracks ? c.b : part->sh.track();
+        const bool ok = domain::trackerLoadMidiInstrument(part->sh.bus(), c.a, track);
+        if (ok && c.a >= 0 && c.a < gui::screens::TrackerView::kInstruments)
+            part->latencyHits[static_cast<std::size_t>(c.a)] = gui::screens::TrackerView::MidiPlay::kNotMeasured;
+        return ok;
+    });
+    // trk.measure: a = instrument (−1 = cancel): MEASURE (the engine's MidiMeasure; its result comes as trk.latency).
+    r.addCommand("trk.measure", [part](const gui::UiCommand& c) { return part->measure(c.a); });
+    // trk.latency: a = instrument, b = hits (EngineEvent::MidiLatency: 0–5, −1 refused, −2 cancelled), c = 0.1 ms.
+    r.addCommand("trk.latency", [part](const gui::UiCommand& c) { return part->latency(c.a, c.b, c.c); });
+    r.addFrame([part](double) { part->watchMeasure(); });
     // trk.queue (P3c JAM): a = pattern (−1 = back to the song) — starts where the playing pass ends.
     r.addCommand("trk.queue", [part](const gui::UiCommand& c) { return part->queue(c.a); });
     // trk.kitAssign (P3 JAM): a = pad 0–15, b = instrument 0–127 (−1 = the default, slot n).

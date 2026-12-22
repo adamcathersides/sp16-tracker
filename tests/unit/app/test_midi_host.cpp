@@ -3,10 +3,17 @@
 // reaching the engine's MIDI stage and the port routing (plan §9.2, §9.3, Appendix A.1 / A.2).
 #include "app/EngineHost.h"
 #include "app/MidiHost.h"
+#include "app/SampleHost.h"
 #include "app/SettingsValues.h"
+#include "app/UiRouter.h"
+#include "app/views/Areas.h"
 #include "deck/base/threads/ThreadMap.h"
 #include "deck/platforms/shared/midi/LoopbackMidi.h"
 #include "domain/SystemSettings.h"
+#include "domain/TrackerEdits.h"
+#include "engine/EngineEvent.h"
+#include "engine/bridge/EngineBridge.h"
+#include "gui/screens/tracker/TrackerView.h"
 #include "edit/CommandBus.h"
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
@@ -17,6 +24,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <mutex>
+#include <vector>
 
 namespace
 {
@@ -323,4 +331,135 @@ TEST_CASE("MidiHost: at quit the MIDI slots' held notes end on the wire before t
         CHECK(find({0x82, 64, 0}));
     }
     r.host.reset(); // the ports close
+}
+
+// Fork 0.10.0 (design §6.5): a MIDI slot through the app's wiring — LOAD MIDI (trk.insMidi), the TRACKER's note,
+// SampleHost sends the slot's settings, the song plays and the note's bytes reach the DIN port; the tracker view
+// shows the slot; MEASURE's results (trk.latency, the engine's MidiLatency as the GUI forwards it) write SEND EARLY
+// only for ≥ 3 hits, clamped to 100 ms; MEASURE is refused while playing and cancelled when another slot is picked.
+TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the DIN port, the view, MEASURE "
+          "(fork 0.10.0)",
+          "[poolmidi][trk][midi]")
+{
+    using gui::screens::TrackerView;
+    FakeMidi::Wire wire;
+    Rig r;
+    r.system.wire = &wire;
+    r.system.add("rec:din", "Synth Port", 0);
+    app::SampleHost samples(base::threads::ThreadMap {}, {}, [] { return std::filesystem::path {}; });
+    samples.attach(r.engine);
+    r.bus.setApplyHook([&](const edit::ChangeSet& c, const model::Project& p) { r.engine.sync().apply(c, p); });
+    r.start();
+    r.step();
+    REQUIRE(r.host->ports().attached(0));
+    app::AppContext ctx;
+    ctx.bus = &r.bus;
+    ctx.engine = &r.engine;
+    ctx.samples = &samples;
+    ctx.settings = &r.settings;
+    ctx.midi = r.host.get();
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    r.engine.sync().installProject(r.bus.project());
+    router.frame(0);
+    r.step();
+
+    REQUIRE(router.command({"trk.insMidi", 4, 2, 0})); // slot 05, OUTPUT TRACK 03
+    REQUIRE(r.bus.project().instruments.size() == 5);
+    CHECK(r.bus.project().instruments[4].isMidi());
+    CHECK(r.bus.project().instruments[4].outputTrack == 2);
+    REQUIRE(router.command({"trk.insParam", 4, static_cast<int>(domain::InstrumentField::MidiChannel), 3})); // CH 03
+    CHECK(r.bus.project().instruments[4].midi.channel == 3);
+    {
+        const auto* v = static_cast<const TrackerView*>(router.view("tracker"));
+        REQUIRE(v != nullptr);
+        CHECK(v->instrumentKind[4] == TrackerView::InstrumentKind::Midi);
+        CHECK(std::string(v->instrumentNames[4].data()) == "MIDI DIN CH 03");
+        const auto& m = v->instrumentPlay[4].midi;
+        CHECK(m.channel == 3);
+        CHECK(m.audioIn == 1);
+        CHECK(m.returnState == TrackerView::MidiPlay::kReturnOwn);
+        CHECK(m.returnTrack == 2);
+        CHECK(m.latencyHits == TrackerView::MidiPlay::kNotMeasured);
+        CHECK(std::string(v->midiPortNames[0].data()) == "Synth Port");
+    }
+    // A second MIDI slot on the same LINE IN but another track: refused (the clash names the first one's track).
+    REQUIRE(router.command({"trk.insMidi", 5, 6, 0}));
+    {
+        const auto* v = static_cast<const TrackerView*>(router.view("tracker"));
+        CHECK(v->instrumentPlay[5].midi.returnState == TrackerView::MidiPlay::kReturnClash);
+        CHECK(v->instrumentPlay[5].midi.returnTrack == 2);
+    }
+    REQUIRE(router.command({"trk.instClear", 5, 0, 0}));
+
+    // A note on track 02 with INS 05: on the wire on channel 3 when the song plays.
+    REQUIRE(router.command({"trk.note", 1, 0 | (4 + 2) << 8, 60 | 100 << 8}));
+    router.frame(16);
+    r.step();
+    REQUIRE(r.engine.bridge().transport(engine::TransportCmd::Play));
+    for (int i = 0; i < 8; ++i)
+        r.step();
+    CHECK(r.engine.engine().midi().poolOut().heldCount() == 1);
+    // MEASURE is refused while playing (the app reads it from the engine's feed: a device period publishes it).
+    const auto period = [&] {
+        std::vector<float> l(256), rr(256);
+        float* outs[] = {l.data(), rr.data()};
+        deck::audioio::Block b;
+        b.out = outs;
+        b.numOut = 2;
+        b.frames = 256;
+        r.engine.process(b);
+    };
+    period();
+    REQUIRE(r.engine.feed().playing);
+    CHECK_FALSE(router.command({"trk.measure", 4, 0, 0}));
+    CHECK(r.host->endPoolNotes()); // the note's On and Off are written
+    {
+        std::lock_guard lock(wire.m);
+        const auto& b = wire.bytes;
+        const auto find = [&](std::initializer_list<std::uint8_t> m) {
+            return std::search(b.begin(), b.end(), m.begin(), m.end()) != b.end();
+        };
+        CHECK(find({0x92, 60}));
+        CHECK(find({0x82, 60, 0}));
+    }
+    REQUIRE(r.engine.bridge().transport(engine::TransportCmd::Stop, 1));
+    r.step();
+    period();
+
+    // MEASURE's results (the GUI forwards the engine's MidiLatency as trk.latency a = slot, b = hits, c = 0.1 ms).
+    const auto early = [&] { return r.bus.project().instruments[4].midi.sendEarlyTenthsMs; };
+    const auto latency = [&] { return static_cast<const TrackerView*>(router.view("tracker"))->instrumentPlay[4].midi; };
+    REQUIRE(router.command({"trk.latency", 4, 5, 74}));
+    CHECK(early() == 74);
+    CHECK(latency().latencyHits == 5);
+    CHECK(latency().latencyTenths == 74);
+    CHECK(latency().sendEarly == 74);
+    router.command({"trk.latency", 4, 2, 51}); // UNSTEADY: SEND EARLY kept
+    CHECK(early() == 74);
+    CHECK(latency().latencyHits == 2);
+    router.command({"trk.latency", 4, 0, 0}); // NO SOUND: kept
+    CHECK(early() == 74);
+    router.command({"trk.latency", 4, 5, 1400}); // too long: the most, the measurement kept for the page
+    CHECK(early() == 1000);
+    CHECK(latency().latencyTenths == 1400);
+    REQUIRE(r.bus.undo()); // one undo step: back to the first result
+    CHECK(early() == 74);
+
+    // MEASURE while stopped: the probe runs; picking another slot cancels it.
+    r.settings.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(router.command({"trk.measure", 4, 0, 0}));
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kMeasuring);
+    router.frame(32);
+    r.step();
+    CHECK(r.engine.engine().midi().probe().active());
+    r.settings.set("tracker.currentInstrument", 0, 0.0f);
+    router.frame(48);
+    r.step();
+    CHECK_FALSE(r.engine.engine().midi().probe().active());
+    router.command({"trk.latency", 4, engine::EngineEvent::kLatencyCancelled, 0});
+    CHECK(latency().latencyHits == engine::EngineEvent::kLatencyCancelled);
+    CHECK(early() == 74);
+    r.bus.setApplyHook({});
+    samples.detach();
 }

@@ -87,6 +87,16 @@ std::vector<std::string> MidiHost::portNames() const
     return out;
 }
 
+std::string MidiHost::poolPortName(int which) const
+{
+    const auto c = applied_.value_or(wanted());
+    const int slot = which == 0 ? c.dinPort : which == 1 ? c.usbPort : -1;
+    if (slot < 0 || slot >= kSlots)
+        return {};
+    const auto& s = slots_[static_cast<std::size_t>(slot)];
+    return s && s->output ? s->name : std::string {};
+}
+
 void MidiHost::frame(double nowMs)
 {
     const auto change = system_.changeCount();
