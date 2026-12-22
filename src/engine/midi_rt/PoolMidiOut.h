@@ -1,0 +1,100 @@
+// Fork (0.10.0): the pool MIDI sender (design §6.2, §6.2a). A note whose INSTRUMENT lock names a MIDI pool slot
+// starts no sample voice (SampleInstrument); the MIDI stage hands the block's routed events here and this turns them
+// into wire messages on the slot's ports / channel. Audio thread only, no allocation.
+//
+//   held table  one entry per sounding note on the wire: (hub port, channel, key) → owner, voice, instrument, the
+//               note id of its On. Fixed capacity (kMaxHeld); a full table ends its oldest note (Note Off) to make
+//               room — never forgets one silently.
+//   owners      sequencer / phrase notes belong to their track (owner = track): POLY = one note per (track, voice),
+//               the next note of the track ends the previous one (classic tracker). Live notes (pads, MIDI in) get
+//               owner kLiveOwner + track: each holds until the Off with its note id (a chord on the pads).
+//   MONO        a MONO slot's On first ends every held note on its port / channel (whichever slot played it: a
+//               shared channel is one voice, §5). Off before On at the same frame.
+//   same key    a key already held on that port / channel gets its Note Off before it is sent again.
+//   program     a slot with PROGRAM ≥ 0 sends BANK MSB / LSB (when ≥ 0) + PROGRAM just before its note when the last
+//               program sent on that port / channel differs; playStarted() sends every slot's program (PLAY start).
+//   ends        Off / Half (by note id, else the owner's notes), Choke / AllOff (every note of the track), a muted
+//               track (its Ons dropped, its held notes ended), allOff() (STOP, project load), slotChanged() (port /
+//               channel changed or the slot removed: Offs at the OLD address, as stored), portReset() (reconnect).
+//   no lost Off an Off the scheduler refuses (its block is full) stays in the table, marked, and is sent again at the
+//               start of the next block.
+#pragma once
+
+#include "core/Limits.h"
+#include "engine/midi_rt/OutScheduler.h"
+#include "engine/notes/NoteEvent.h"
+#include "engine/voice/PoolSettings.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+
+namespace engine::midi_rt
+{
+// The pool's installed settings (Engine::poolSettings): the MIDI settings of slot i, null when it is not a MIDI slot.
+struct PoolMidiLookup
+{
+    const voice::PoolSettings* table = nullptr;
+    int size = 0;
+    const voice::PoolMidi* get(int i) const noexcept
+    {
+        if (table == nullptr || i < 0 || i >= size)
+            return nullptr;
+        const auto& m = table[i].midi;
+        return m.on ? &m : nullptr;
+    }
+};
+
+class PoolMidiOut
+{
+public:
+    static constexpr int kMaxHeld = 128;
+    static constexpr int kLiveOwner = core::kTracks; // owner of a live (pad / MIDI in) note = kLiveOwner + track
+
+    // The hub ports of "DIN" and "USB" (portMask bit 0 / bit 1; MidiStage::setSyncPorts).
+    void setPorts(std::uint32_t din, std::uint32_t usb) noexcept
+    {
+        din_ = din;
+        usb_ = usb;
+    }
+
+    // The block's routed events (NoteRouter::blockEvents, frame order). mutedTracks bit t = track t is not heard.
+    void process(std::span<const notes::NoteEvent> events, const PoolMidiLookup& lookup, std::uint16_t mutedTracks,
+                 std::int64_t blockStart, OutScheduler& out) noexcept;
+    void allOff(std::int64_t at, OutScheduler& out) noexcept;                    // STOP, project load
+    void slotChanged(int instrument, std::int64_t at, OutScheduler& out) noexcept; // its notes end (old address)
+    void portReset(int port, std::int64_t at, OutScheduler& out) noexcept;       // reconnect: its notes, its programs
+    void playStarted(const PoolMidiLookup& lookup, std::int64_t at, OutScheduler& out) noexcept;
+    void forgetPrograms() noexcept; // the next note of each slot sends its program again
+
+    int heldCount() const noexcept;
+
+private:
+    struct Held
+    {
+        bool used = false, offPending = false; // offPending: its Off was refused, sent again next block
+        std::uint8_t port = 0, channel = 0, key = 0, owner = 0, voice = 0;
+        std::int16_t instrument = -1;
+        std::int32_t noteId = notes::kNoNote;
+        std::uint32_t seq = 0; // age: the lowest is the oldest
+    };
+    struct Program
+    {
+        std::int16_t program = -1, msb = -1, lsb = -1;
+        bool operator== (const Program&) const = default;
+    };
+
+    void on(const notes::NoteEvent& e, int instrument, const voice::PoolMidi& m, std::int64_t at,
+            OutScheduler& out) noexcept;
+    void sendProgram(int port, const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept;
+    void end(Held& h, std::int64_t at, OutScheduler& out) noexcept; // Note Off; the entry frees once it is queued
+    Held* find(int port, int channel, int key) noexcept;
+    Held* freeEntry(std::int64_t at, OutScheduler& out) noexcept;     // evicts the oldest when full
+    std::uint32_t ports(const voice::PoolMidi& m) const noexcept;
+
+    std::array<Held, kMaxHeld> held_ {};
+    std::array<std::array<Program, kChannels>, kMaxPorts> programs_ {}; // the last program sent (−1 = unknown)
+    std::uint32_t din_ = 1u << 0, usb_ = 1u << 1;
+    std::uint32_t seq_ = 0;
+};
+} // namespace engine::midi_rt

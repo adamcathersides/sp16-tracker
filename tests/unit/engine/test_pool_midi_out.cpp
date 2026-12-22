@@ -1,0 +1,386 @@
+// Fork (0.10.0): the pool MIDI sender (engine/midi_rt/PoolMidiOut, design §6.2 / §6.2a): a MIDI slot's notes as wire
+// messages — POLY per track, MONO per port / channel, the same key never twice, PROGRAM only when it differs, mutes,
+// and no hanging note on any end path. The scheduler's collected messages (before endBlock) are the "wire".
+#include "engine/midi_rt/OutScheduler.h"
+#include "engine/midi_rt/PoolMidiOut.h"
+#include "model/Enums.h"
+
+#include <catch_amalgamated.hpp>
+
+#include <algorithm>
+#include <array>
+#include <vector>
+
+using engine::midi_rt::OutScheduler;
+using engine::midi_rt::PoolMidiLookup;
+using engine::midi_rt::PoolMidiOut;
+using engine::notes::LockSet;
+using engine::notes::NoteEvent;
+using engine::notes::NoteKind;
+using engine::notes::NoteSource;
+
+namespace
+{
+struct Msg
+{
+    int port = 0, frame = 0;
+    std::uint8_t b0 = 0, b1 = 0, b2 = 0;
+    bool operator== (const Msg&) const = default;
+};
+
+constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+
+struct Rig
+{
+    std::array<engine::voice::PoolSettings, 8> pool {};
+    std::array<std::array<float, 64>, 8> values {};
+    std::array<LockSet, 8> locks {};
+    OutScheduler sched;
+    PoolMidiOut out;
+    std::int64_t block = 0;
+    std::uint16_t muted = 0;
+    std::vector<NoteEvent> events;
+    std::vector<Msg> wire;
+    int ons = 0, offs = 0;
+
+    Rig()
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            values[static_cast<std::size_t>(i)][kInstr] = static_cast<float>(i);
+            locks[static_cast<std::size_t>(i)] = LockSet {std::uint64_t {1} << kInstr, values[static_cast<std::size_t>(i)].data(), nullptr};
+        }
+    }
+    engine::voice::PoolMidi& midi(int i, int channel = 0, bool mono = false)
+    {
+        auto& m = pool[static_cast<std::size_t>(i)].midi;
+        m.on = true;
+        m.portMask = 1;
+        m.channel = static_cast<std::uint8_t>(channel);
+        m.mono = mono;
+        return m;
+    }
+    PoolMidiLookup lookup() const { return PoolMidiLookup {pool.data(), static_cast<int>(pool.size())}; }
+    NoteEvent on(int track, int instrument, int note, int vel = 100, int frame = 0,
+                 NoteSource src = NoteSource::Sequencer)
+    {
+        NoteEvent e {};
+        e.track = static_cast<std::uint8_t>(track);
+        e.kind = NoteKind::On;
+        e.source = src;
+        e.velocity = static_cast<std::uint8_t>(vel);
+        e.semitones = static_cast<std::int8_t>(note - 60);
+        e.key = static_cast<std::uint8_t>(note);
+        e.frame = static_cast<std::uint8_t>(frame);
+        e.noteId = ++nextId;
+        e.locks = &locks[static_cast<std::size_t>(instrument)];
+        events.push_back(e);
+        return e;
+    }
+    void kind(int track, NoteKind k, std::int32_t noteId = engine::notes::kNoNote, int frame = 0)
+    {
+        NoteEvent e {};
+        e.track = static_cast<std::uint8_t>(track);
+        e.kind = k;
+        e.noteId = noteId;
+        e.frame = static_cast<std::uint8_t>(frame);
+        e.source = NoteSource::Sequencer;
+        events.push_back(e);
+    }
+    // One block: the queued events through the sender; the messages collected → wire (counted).
+    void run()
+    {
+        sched.beginBlock(block);
+        out.process(events, lookup(), muted, block, sched);
+        collect();
+    }
+    void collect()
+    {
+        wire.clear();
+        for (int i = 0; i < sched.pendingCount(); ++i)
+        {
+            const auto& e = sched.pendingBegin()[i];
+            Msg m {e.port, static_cast<int>(e.frame - block), e.bytes[0], e.bytes[1], e.bytes[2]};
+            wire.push_back(m);
+            if ((m.b0 & 0xF0) == 0x90)
+                ++ons;
+            if ((m.b0 & 0xF0) == 0x80)
+                ++offs;
+        }
+        sched.endBlock();
+        events.clear();
+        block += engine::kBlockFrames;
+    }
+    std::int32_t nextId = 0;
+};
+
+Msg noteOn(int ch, int key, int vel, int frame = 0) { return {0, frame, static_cast<std::uint8_t>(0x90 | ch), static_cast<std::uint8_t>(key), static_cast<std::uint8_t>(vel)}; }
+Msg noteOff(int ch, int key, int frame = 0) { return {0, frame, static_cast<std::uint8_t>(0x80 | ch), static_cast<std::uint8_t>(key), 0}; }
+} // namespace
+
+TEST_CASE("poolmidi: poly notes on two tracks overlap", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.on(1, 1, 64);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 60, 100), noteOn(0, 64, 100)});
+    CHECK(r.out.heldCount() == 2);
+}
+
+TEST_CASE("poolmidi: poly: the next note on the same track offs the previous one", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.run();
+    r.on(0, 1, 62, 90, 5);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60, 5), noteOn(0, 62, 90, 5)});
+    CHECK(r.out.heldCount() == 1);
+}
+
+TEST_CASE("poolmidi: mono slot: second note offs the first", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1, 0, true);
+    r.on(0, 1, 60);
+    r.on(1, 1, 67, 100, 10);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 60, 100), noteOff(0, 60, 10), noteOn(0, 67, 100, 10)});
+    CHECK(r.out.heldCount() == 1);
+}
+
+TEST_CASE("poolmidi: mono shares a channel across slots", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1, 3);           // POLY slot on channel 4
+    r.midi(2, 3, true);     // MONO slot on the same channel: one voice on that port / channel
+    r.on(0, 1, 60);
+    r.run();
+    r.on(1, 2, 48, 80, 3);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(3, 60, 3), noteOn(3, 48, 80, 3)});
+    CHECK(r.out.heldCount() == 1);
+}
+
+TEST_CASE("poolmidi: same key re-sent gets an Off first", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.on(1, 1, 60, 70, 2);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 60, 100), noteOff(0, 60, 2), noteOn(0, 60, 70, 2)});
+    CHECK(r.out.heldCount() == 1);
+}
+
+TEST_CASE("poolmidi: transpose and channel", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1, 9).transpose = 12; // CH 10
+    r.on(0, 1, 60, 99);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {{0, 0, 0x99, 72, 99}});
+    r.midi(2, 0).transpose = 48; // clamped to 127
+    r.on(1, 2, 100);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 127, 100)});
+}
+
+TEST_CASE("poolmidi: ports follow the slot's mask (DIN, USB, BOTH)", "[poolmidi]")
+{
+    Rig r;
+    r.out.setPorts(1u << 0, 1u << 3); // DIN = hub port 0, USB = hub port 3
+    r.midi(1).portMask = 3;
+    r.on(0, 1, 60);
+    r.run();
+    REQUIRE(r.wire.size() == 2);
+    CHECK(r.wire[0].port == 0);
+    CHECK(r.wire[1].port == 3);
+    r.kind(0, NoteKind::AllOff);
+    r.run();
+    REQUIRE(r.wire.size() == 2);
+    CHECK(r.wire[0].port + r.wire[1].port == 3);
+    CHECK(r.out.heldCount() == 0);
+}
+
+TEST_CASE("poolmidi: program only when it differs", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1).program = 5;
+    r.midi(2).program = 9;
+    r.midi(3).program = -1; // never sends a program
+    auto& b = r.pool[1].midi;
+    b.bankMsb = 2;
+    r.on(0, 1, 60);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {{0, 0, 0xB0, 0, 2}, {0, 0, 0xC0, 5, 0}, noteOn(0, 60, 100)});
+    r.on(0, 1, 61);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60), noteOn(0, 61, 100)}); // same program: none
+    r.on(0, 2, 62);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 61), {0, 0, 0xC0, 9, 0}, noteOn(0, 62, 100)});
+    r.on(0, 3, 63);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 62), noteOn(0, 63, 100)});
+    r.on(0, 1, 64);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 63), {0, 0, 0xB0, 0, 2}, {0, 0, 0xC0, 5, 0}, noteOn(0, 64, 100)});
+}
+
+TEST_CASE("poolmidi: PLAY start sends every slot's program, bank first", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1, 0).program = 5;
+    r.pool[1].midi.bankLsb = 7;
+    r.midi(2, 1).program = 9;
+    r.midi(3, 2); // no program
+    r.sched.beginBlock(r.block);
+    r.out.playStarted(r.lookup(), r.block, r.sched);
+    r.collect();
+    CHECK(r.wire == std::vector<Msg> {{0, 0, 0xB0, 32, 7}, {0, 0, 0xC0, 5, 0}, {0, 0, 0xC1, 9, 0}});
+    r.on(0, 1, 60); // the cache knows it: no program before the note
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOn(0, 60, 100)});
+}
+
+TEST_CASE("poolmidi: mute drops On and offs held", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.on(1, 1, 64);
+    r.run();
+    r.muted = 1u << 0;
+    r.on(0, 1, 62);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60)});
+    CHECK(r.out.heldCount() == 1); // track 2's note plays on
+}
+
+TEST_CASE("poolmidi: pad notes hold until their own Off", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    const auto a = r.on(0, 1, 60, 100, 0, NoteSource::Pad);
+    const auto b = r.on(0, 1, 64, 100, 0, NoteSource::Pad); // a chord on the pads of one track
+    r.run();
+    CHECK(r.out.heldCount() == 2);
+    r.kind(0, NoteKind::Off, a.noteId, 4);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60, 4)});
+    r.kind(0, NoteKind::Off, b.noteId);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 64)});
+    CHECK(r.out.heldCount() == 0);
+}
+
+TEST_CASE("poolmidi: a sample slot's note sends nothing", "[poolmidi]")
+{
+    Rig r;
+    r.on(0, 1, 60); // slot 1 is not MIDI
+    NoteEvent plain {};
+    plain.kind = NoteKind::On;
+    plain.velocity = 100;
+    r.events.push_back(plain); // no INSTRUMENT lock
+    r.run();
+    CHECK(r.wire.empty());
+    CHECK(r.out.heldCount() == 0);
+}
+
+TEST_CASE("poolmidi: a full held table offs the oldest note, never drops it", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    for (int ch = 0; ch < 2; ++ch)
+        for (int k = 0; k < 64; ++k)
+        {
+            r.pool[1].midi.channel = static_cast<std::uint8_t>(ch);
+            r.on(k % 16, 1, k, 100, 0, NoteSource::Pad);
+            r.run();
+        }
+    CHECK(r.out.heldCount() == PoolMidiOut::kMaxHeld);
+    r.pool[1].midi.channel = 2;
+    r.on(0, 1, 60, 100, 0, NoteSource::Pad);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 0), noteOn(2, 60, 100)});
+    CHECK(r.out.heldCount() == PoolMidiOut::kMaxHeld);
+}
+
+TEST_CASE("poolmidi: an Off refused by a full block is sent in the next one", "[poolmidi]")
+{
+    Rig r;
+    r.midi(1);
+    r.on(0, 1, 60);
+    r.run();
+    r.sched.beginBlock(r.block);
+    for (int i = 0; i < OutScheduler::kMaxBlockEvents; ++i)
+        r.sched.cc(1, 0, 1, 0, r.block); // the block is full
+    r.out.allOff(r.block, r.sched);
+    CHECK(r.out.heldCount() == 1); // not forgotten
+    r.collect();
+    r.run(); // the next block retries
+    CHECK(r.wire == std::vector<Msg> {noteOff(0, 60)});
+    CHECK(r.out.heldCount() == 0);
+}
+
+TEST_CASE("poolmidi: no hanging notes", "[poolmidi]")
+{
+    enum class End { Stop, Off, Cut, NextNote, Mute, SlotChanged, ProjectLoad };
+    const auto end = GENERATE(End::Stop, End::Off, End::Cut, End::NextNote, End::Mute, End::SlotChanged,
+                              End::ProjectLoad);
+    Rig r;
+    r.midi(1).program = 3;
+    r.midi(2, 5, true);
+    r.on(0, 1, 60);
+    r.on(1, 2, 40, 100, 1); // a MONO slot on another track
+    r.on(3, 2, 41, 100, 2); // MONO: offs 40
+    r.run();
+    REQUIRE(r.out.heldCount() == 2);
+    switch (end)
+    {
+        case End::Stop:
+        case End::ProjectLoad:
+            r.sched.beginBlock(r.block);
+            r.out.allOff(r.block, r.sched);
+            r.collect();
+            break;
+        case End::Off:
+            r.kind(0, NoteKind::AllOff);
+            r.kind(3, NoteKind::AllOff);
+            r.run();
+            break;
+        case End::Cut:
+            r.kind(0, NoteKind::Choke);
+            r.kind(3, NoteKind::Choke);
+            r.run();
+            break;
+        case End::NextNote:
+            r.on(0, 1, 70);
+            r.on(3, 1, 71);
+            r.run();
+            r.kind(0, NoteKind::AllOff);
+            r.kind(3, NoteKind::AllOff);
+            r.run();
+            break;
+        case End::Mute:
+            r.muted = 0xFFFF;
+            r.run();
+            break;
+        case End::SlotChanged:
+            r.pool[1].midi.channel = 9; // a new address: the Offs go to the old one
+            r.pool[2] = {};             // removed
+            r.sched.beginBlock(r.block);
+            r.out.slotChanged(1, r.block, r.sched);
+            r.out.slotChanged(2, r.block, r.sched);
+            r.collect();
+            CHECK(std::find(r.wire.begin(), r.wire.end(), noteOff(0, 60)) != r.wire.end());
+            CHECK(std::find(r.wire.begin(), r.wire.end(), noteOff(5, 41)) != r.wire.end());
+            break;
+    }
+    CHECK(r.out.heldCount() == 0);
+    CHECK(r.offs == r.ons);
+}

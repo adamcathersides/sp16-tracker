@@ -38,8 +38,9 @@ public:
     void note(int port, int ch, int note, int vel, std::int64_t frame, std::int64_t lengthFrames, int owner = -1) noexcept;
     void noteOff(int port, int ch, int note, std::int64_t frame) noexcept;
     void cc(int port, int ch, int cc, int value, std::int64_t frame) noexcept;
-    // `frac` = exact time − frame in 1/65536 frame (clock ticks keep their exact time).
-    void message(int port, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t frame,
+    // `frac` = exact time − frame in 1/65536 frame (clock ticks keep their exact time). False = not queued (bad
+    // port / size, or the block is full: counted in dropped()).
+    bool message(int port, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t frame,
                  std::int16_t frac = 0) noexcept;
     void allNotesOff(int port) noexcept; // every sounding note of the port, at the block start
     void allNotesOff() noexcept;         // every port
@@ -62,7 +63,7 @@ private:
     {
         return static_cast<std::size_t>((port & (kMaxPorts - 1)) * kChannels + (ch & (kChannels - 1)));
     }
-    void push(const MidiOutEvent& e) noexcept;
+    bool push(const MidiOutEvent& e) noexcept;
     void setSounding(int port, int ch, int note, bool on) noexcept;
     void removePendingOff(int port, int ch, int note) noexcept;
 

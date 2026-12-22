@@ -78,6 +78,13 @@ void MidiStage::setSyncPorts(int dinPort, int usbPort) noexcept
 {
     dinPort_ = dinPort & (kMaxPorts - 1);
     usbPort_ = usbPort & (kMaxPorts - 1);
+    poolOut_.setPorts(1u << dinPort_, 1u << usbPort_); // fork (0.10.0): MIDI pool slots' DIN / USB
+}
+
+void MidiStage::poolSlotChanged(int instrument) noexcept
+{
+    if (instrument >= 0 && instrument < 128)
+        poolChanged_[static_cast<std::size_t>(instrument >> 6)] |= std::uint64_t {1} << (instrument & 63);
 }
 
 void MidiStage::setCcResend(CcResend r) noexcept

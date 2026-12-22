@@ -18,6 +18,7 @@ app_module(engine
         midi_rt/MidiOutGen.cpp
         midi_rt/MidiStage.cpp
         midi_rt/OutScheduler.cpp
+        midi_rt/PoolMidiOut.cpp
         midi_rt/TxTrack.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp

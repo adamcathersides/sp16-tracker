@@ -16,28 +16,29 @@ void OutScheduler::reset() noexcept
         s = {};
 }
 
-void OutScheduler::push(const MidiOutEvent& e) noexcept
+bool OutScheduler::push(const MidiOutEvent& e) noexcept
 {
     if (numEvents_ == kMaxBlockEvents)
     {
         ++dropped_;
-        return;
+        return false;
     }
     events_[static_cast<std::size_t>(numEvents_++)] = e;
+    return true;
 }
 
-void OutScheduler::message(int port, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t frame,
+bool OutScheduler::message(int port, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t frame,
                            std::int16_t frac) noexcept
 {
     if (port < 0 || port >= kMaxPorts || size < 1 || size > 3)
-        return;
+        return false;
     MidiOutEvent e;
     e.port = u8(port);
     e.size = u8(size);
     e.bytes = {b0, b1, b2};
     e.frame = frame < blockStart_ ? blockStart_ : frame;
     e.frac = frame < blockStart_ ? std::int16_t {0} : frac;
-    push(e);
+    return push(e);
 }
 
 void OutScheduler::setSounding(int port, int ch, int note, bool on) noexcept

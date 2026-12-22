@@ -2,6 +2,7 @@
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
 
+#include <bit>
 #include <cmath>
 
 namespace engine::midi_rt
@@ -179,6 +180,26 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
     }
 }
 
+// Fork (0.10.0): the pool MIDI sender (PoolMidiOut.h). Runs after the hanging-note guard of this block's stop.
+void MidiStage::poolOut(const BlockContext& ctx) noexcept
+{
+    for (int w = 0; w < 2; ++w) // slots whose address changed / that were removed: their notes end (old address)
+        for (std::uint64_t m = poolChanged_[static_cast<std::size_t>(w)]; m != 0; m &= m - 1)
+            poolOut_.slotChanged(w * 64 + std::countr_zero(m), blockStart_, outSched_);
+    poolChanged_ = {};
+    if (poolAllOff_)
+    {
+        poolAllOff_ = false;
+        poolOut_.allOff(blockStart_, outSched_);
+        poolOut_.forgetPrograms();
+    }
+    const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments};
+    if (ctx.startedThisBlock)
+        poolOut_.playStarted(lookup, blockStart_, outSched_);
+    const auto muted = static_cast<std::uint16_t>(~engine_->mixer().audibleMask());
+    poolOut_.process(engine_->router().blockEvents(), lookup, muted, blockStart_, outSched_);
+}
+
 void MidiStage::processOut(const BlockContext& ctx) noexcept
 {
     if (engine_ == nullptr)
@@ -191,6 +212,7 @@ void MidiStage::processOut(const BlockContext& ctx) noexcept
         {
             generation_[static_cast<std::size_t>(p)] = g;
             outSched_.allNotesOff(p);
+            poolOut_.portReset(p, blockStart_, outSched_);
             for (auto& ch : ccCache_[static_cast<std::size_t>(p)])
                 ch.fill(-1);
         }
@@ -198,7 +220,11 @@ void MidiStage::processOut(const BlockContext& ctx) noexcept
     auto& ts = engine_->transport();
     const auto& tr = ts.transport();
     if (ctx.stoppedThisBlock || ts.hardStopThisBlock() || tr.restartedThisBlock())
+    {
         outSched_.allNotesOff(); // the hanging-note guard: stop (a restart stopped too)
+        poolOut_.allOff(blockStart_, outSched_);
+    }
+    poolOut(ctx);
     const std::uint32_t ports = unitOut_ & (kMaxPorts < 32 ? (1u << kMaxPorts) - 1u : ~0u);
     trackOut(ctx, ports);
     const ClockOutSettings s {out_[static_cast<std::size_t>(Enable::Clock)], out_[static_cast<std::size_t>(Enable::StartStop)],

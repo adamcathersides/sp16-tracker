@@ -668,6 +668,7 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
             if (m.a < static_cast<int>(fxbank::XyField::Count))
                 e.xyFx().onField(static_cast<fxbank::XyField>(m.a), m.value, m.b);
             break;
+        case ControlId::MidiPoolAllOff: e.midi().requestPoolAllOff(); break; // fork (0.10.0)
         case ControlId::Count: break;
     }
 }

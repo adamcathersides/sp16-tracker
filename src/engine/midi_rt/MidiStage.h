@@ -26,6 +26,10 @@
 //                       PROGRAM (AS-1: after the NRPN preamble) on a scene change, the first Start and on request; the
 //                       hanging-note guard (stop, type change, port change); clock / S/S/C / SPP out (ClockOut)
 //
+// Fork (0.10.0): step 8 also runs the pool MIDI sender (PoolMidiOut.h): the routed notes of MIDI pool slots go to
+// the slot's own ports ("DIN" / "USB" = the hub slots of setSyncPorts) and channel, whatever OUT MODE / OUT NOTE/CC
+// say (design §6.2a); STOP, a project load, a slot's port / channel change and a port reconnect end its held notes.
+//
 // Output ports: MIDI tracks and the clock go to every port of setUnitOutPorts (A.2: the ports whose OUT MODE carries
 // the unit's output; the merge and thru of the other modes are the port threads' business).
 #pragma once
@@ -36,6 +40,7 @@
 #include "engine/midi_rt/InQueue.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "engine/midi_rt/OutScheduler.h"
+#include "engine/midi_rt/PoolMidiOut.h"
 #include "engine/midi_rt/TxTrack.h"
 
 #include <array>
@@ -89,6 +94,15 @@ public:
     void setCcResend(CcResend r) noexcept;
     void resetNudge() noexcept { nudgeOffset_ = 0.0; } // RESET (A p.72)
     void requestBankProgram() noexcept { bankPending_ = true; } // popup confirm, type change, project load
+    // Fork (0.10.0), the pool MIDI sender. setPoolPorts: the hub ports (masks) of "DIN" / "USB" (setSyncPorts sets
+    // them to its two slots). poolSlotChanged: slot i's port / channel changed or it is no MIDI slot any more — its
+    // held notes end at the next block (old address). poolProgramsChanged: a program / bank changed — each slot's
+    // next note sends its program again. requestPoolAllOff: every held pool note ends (project load, app quit).
+    void setPoolPorts(std::uint32_t din, std::uint32_t usb) noexcept { poolOut_.setPorts(din, usb); }
+    void poolSlotChanged(int instrument) noexcept;
+    void poolProgramsChanged() noexcept { poolOut_.forgetPrograms(); }
+    void requestPoolAllOff() noexcept { poolAllOff_ = true; }
+    const PoolMidiOut& poolOut() const noexcept { return poolOut_; }
     void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; } // tests; the listener publishes through the hub
     void setAudioGrid(const BeatGrid& g) noexcept { audioGrid_ = g; } // tests; AudioBeatSync publishes through the hub
     // MIDI / AS-1 track values per [scene][track] (Engine::installScene, ParamApply).
@@ -143,6 +157,7 @@ private:
     void event(int kind, int track, int scene, int value, float amount) noexcept;
     // MidiOutGen.cpp
     void trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept;
+    void poolOut(const BlockContext& ctx) noexcept; // fork (0.10.0)
     void sendBankProgram(int scene, std::uint16_t mask, std::uint32_t ports) noexcept;
     void sendCc(std::uint32_t ports, int ch, int cc, int value, std::int64_t at) noexcept;
     void send(std::uint32_t ports, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t at) noexcept;
@@ -155,6 +170,9 @@ private:
     ClockFollower follower_;
     OutScheduler outSched_;
     ClockOut clockOut_;
+    PoolMidiOut poolOut_;
+    std::array<std::uint64_t, 2> poolChanged_ {}; // bit = pool slot whose held notes end next block
+    bool poolAllOff_ = false;
 
     // Settings (defaults: the model's MidiPortSettings — every enable on, track n ↔ channel n).
     std::array<bool, 4> in_ {true, true, true, true}, out_ {true, true, true, true};

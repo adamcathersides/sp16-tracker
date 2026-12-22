@@ -51,7 +51,7 @@ bool operator== (const MidiHost::Config& a, const MidiHost::Config& b) noexcept
 
 MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::threads::ThreadMap& map,
                    SettingsValues& settings, const edit::CommandBus* bus)
-    : system_(system), engine_(engine), settings_(settings), bus_(bus)
+    : system_(system), engine_(engine), settings_(settings), bus_(bus), project_(bus != nullptr ? bus->generation() : 0)
 {
     auto& hub = engine_.engine().midi().hub();
     ports_ = std::make_unique<midi::PortManager>(hub, map);
@@ -88,6 +88,12 @@ void MidiHost::frame(double nowMs)
     const auto c = wanted();
     if (! applied_ || ! (*applied_ == c))
         apply(c);
+    // Fork (0.10.0): a project was opened / created: the MIDI pool slots' held notes end (design §6.2).
+    if (bus_ != nullptr && bus_->generation() != project_ && engine_.bridge().control(ControlId::MidiPoolAllOff, 0.0f))
+    {
+        project_ = bus_->generation(); // a full queue: tried again next frame
+        ++posts_;
+    }
 }
 
 void MidiHost::rescan()

@@ -227,6 +227,13 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
         return;
     const bool fxChanged = poolSettings_[static_cast<std::size_t>(index)].fx != s.fx;
     const bool lfoChanged = poolSettings_[static_cast<std::size_t>(index)].lfo != s.lfo;
+    // Fork (0.10.0): a MIDI slot's new address (or no MIDI slot any more) ends its held notes at the old one; a new
+    // program / bank goes out before its next note.
+    const auto& was = poolSettings_[static_cast<std::size_t>(index)].midi;
+    if (was.on && (! s.midi.on || was.portMask != s.midi.portMask || was.channel != s.midi.channel))
+        midi_.poolSlotChanged(index);
+    if (s.midi.on && (was.program != s.midi.program || was.bankMsb != s.midi.bankMsb || was.bankLsb != s.midi.bankLsb))
+        midi_.poolProgramsChanged();
     poolSettings_[static_cast<std::size_t>(index)] = s;
     for (int t = 0; t < kTracks; ++t) // an edit of its FX / LFO reaches the lanes that hold it now
         if (laneOwner_[static_cast<std::size_t>(t)] == index)

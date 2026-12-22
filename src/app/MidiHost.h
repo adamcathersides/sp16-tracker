@@ -130,5 +130,6 @@ private:
     double lastScanMs_ = -1e18;
     std::uint64_t posts_ = 0;
     std::uint32_t tapped_ = 0;
+    std::uint64_t project_ = 0; // fork (0.10.0): the bus generation last seen (a new project ends held pool MIDI notes)
 };
 } // namespace app
