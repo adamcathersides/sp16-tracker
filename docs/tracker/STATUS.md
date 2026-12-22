@@ -1008,3 +1008,7 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   skipped), midi 83, app 172 (1 skipped), plugin 83 (3 skipped), domain 76, services 105, gui 7, snapshot 153 (1
   expected: sampling_edit); lints ok; full ctest -j2 (leaks on) 1946 / 1946; site build ok.
   Not heard / not on the unit. Next: I2 (version 1.0.0, CHANGELOG).
+- 1.0.0 ON THE UNIT for Developer to try (2026-12-22): SP-16 build of a175039d (feat/1.0.0 = main + chord phrases + MIDI
+  instruments, SP16_TRACKER_VERSION 1.0.0), md5 0021dfdf… = stick file = running copy, restarted with ctl.sh (clean start).
+  0.9.0 in the stick's backup/sp16-tracker-0.9.0. Not merged (a merge releases). Left for I2: CHANGELOG [1.0.0],
+  linux-release build, branch CI green (Clang fix in), then Developer's go-ahead.
