@@ -944,3 +944,6 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   in parallel (edit-only, syntax-checked), built and run here.
   Pre-merge checks (2026-12-22): full ctest 1791 / 1791 with LeakSanitizer on; linux-release (GCC -O3 -Werror) built
   clean. SP16_TRACKER_VERSION 0.9.0, CHANGELOG [0.9.0]. Not merged (a merge releases); not on the unit.
+  ON THE UNIT (2026-12-22, Developer chose to try it before merging): the 0.9.0 SP-16 build of 45b17ab5 on the stick
+  (md5 = the running copy; 0.8.0 in the stick's backup/sp16-tracker-0.8.0), restarted with ctl.sh; the log shows a
+  clean start. The stick is mounted at /media/usb1/sda1 now (was /media/sda1).

@@ -81,7 +81,8 @@ CLEAN-UP PART 2 (0.9.0, branch chore/cleanup-2 from docs/handoff-0.8.0, 2026-12-
 this clean up done. Do what you feel is the best approach"): commits 8483f877 (block 3 engine) and 88b040db (blocks
 4 + 5 domain / model / docs) + the 0.9.0 version / changelog commit; STATUS last entries; docs/tracker/CLEANUP.md is
 now the record (Done / Kept on purpose / Open). NOT merged: a merge releases — merge only with Developer's go-ahead,
-after the full ctest + linux-release (see STATUS). Not on the unit yet (ask before copying a build to the stick).
+after the full ctest + linux-release (both passed, see STATUS). ON THE UNIT since 2026-12-22 (0.8.0 in backup/):
+FIRST ask Developer how it plays (it should play exactly as 0.8.0; COUNT IN is gone) and whether to merge.
 ASK Developer the two open CLEANUP.md decisions: (1) BPM/QUANTIZE's SWING + QUANTIZE do nothing now — remove them (the
 context bar's BPM | QUANTIZE changes on every screen) or give them tracker meaning? (2) the per-track sound types
 (THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track plug-ins): a planned job (move the instruments' sound
