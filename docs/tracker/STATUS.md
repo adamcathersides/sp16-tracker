@@ -1012,3 +1012,8 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   instruments, SP16_TRACKER_VERSION 1.0.0), md5 0021dfdf… = stick file = running copy, restarted with ctl.sh (clean start).
   0.9.0 in the stick's backup/sp16-tracker-0.9.0. Not merged (a merge releases). Left for I2: CHANGELOG [1.0.0],
   linux-release build, branch CI green (Clang fix in), then Developer's go-ahead.
+- 1.0.0 pre-merge checks (2026-12-22): Developer tried the unit build ("its looking good … all the midi stuff seems to be
+  working very well"; a flat waveform / dim pads once, not reproduced — investigated: no code path, most likely a solo /
+  mute or a quiet signal; guard test 4c35b6c4). CHANGELOG [1.0.0] 47e845e2; release-build fixes 84f95a7a (GCC -O3
+  null-dereference in PoolMidiOut::freeEntry / TrackerPlayer::remember); full ctest -j2 with LeakSanitizer passed;
+  linux-release built + ran. Developer: "yeah go for it" → merge to main = release 1.0.0.
