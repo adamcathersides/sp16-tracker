@@ -90,12 +90,14 @@ public:
             dl.text(rr.x + 24, cy, Align::Left, TextStyleId::BodyStrong, has ? p.text1 : p.text3, number);
             if (has)
             {
-                const bool plugin = v->instrumentKind[static_cast<std::size_t>(slot)] ==
-                                    screens::TrackerView::InstrumentKind::Plugin;
+                const auto kind = v->instrumentKind[static_cast<std::size_t>(slot)];
+                const bool plugin = kind == screens::TrackerView::InstrumentKind::Plugin;
+                const bool midi = kind == screens::TrackerView::InstrumentKind::Midi; // 0.10.0
                 const bool missing = v->instrumentState[static_cast<std::size_t>(slot)] == 3;
-                dl.fill({rr.x + 60, cy - 12, 48, 24}, plugin ? p.accentWeak : p.surface3, tk::radiusXs);
+                dl.fill({rr.x + 60, cy - 12, 48, 24},
+                        midi ? theme::mix(p.surface3, p.play, 0.35f) : plugin ? p.accentWeak : p.surface3, tk::radiusXs);
                 dl.text(rr.x + 84, cy, Align::Centre, TextStyleId::Label, missing ? p.warn : p.text2,
-                        missing ? "MISS" : plugin ? "PLUG" : "SMP");
+                        missing ? "MISS" : midi ? "MIDI" : plugin ? "PLUG" : "SMP");
             }
         }
         if (kSlots > kVisible)

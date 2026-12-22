@@ -47,10 +47,43 @@ struct TrackerView
     int instrumentCount = 0;
     std::array<std::array<char, kNameChars>, kInstruments> instrumentNames {};
     std::array<std::uint8_t, kInstruments> instrumentState {}; // 0 empty, 1 loading, 2 loaded, 3 missing
-    enum class InstrumentKind : std::uint8_t { Sample, Plugin };
-    std::array<InstrumentKind, kInstruments> instrumentKind {}; // what a slot holds (tracker-first: samples, plugins)
+    enum class InstrumentKind : std::uint8_t { Sample, Plugin, Midi };
+    std::array<InstrumentKind, kInstruments> instrumentKind {}; // what a slot holds (samples, plug-ins, 0.10.0: MIDI)
     std::array<std::int8_t, kInstruments> instrumentPhrases {}; // how many phrases each holds
     std::array<std::int8_t, kInstruments> instrumentPlaying {}; // the phrase its notes play, −1 = phrases off
+    // Fork 0.10.0 (design §6.5): a MIDI slot's settings (model::MidiInstrument) and what its page tells about it.
+    struct MidiPlay
+    {
+        int port = 0;                   // 0 DIN, 1 USB, 2 BOTH, 3 HOST (A7b: a USB host / desktop port by name)
+        // HOST: the device's name (saved in the slot) and where it is in midiHostPorts (−1 = not connected now).
+        // hostConnected: attached now (in the list, or as one of the DIN / USB slots on a desktop).
+        int hostIndex = -1;
+        bool hostConnected = false;
+        std::array<char, 32> hostName {};
+        int channel = 1;                // 1–16
+        int program = -1, bankMsb = -1, bankLsb = -1; // −1 = none, 0–127
+        int transpose = 0;              // −48…+48
+        bool mono = false;              // VOICES MONO (else POLY)
+        int audioIn = 1;                // 0 OFF, 1 STEREO, 2 L, 3 R
+        int sendEarly = 0;              // SEND EARLY in 0.1 ms (0–1000)
+        // Its audio return (engine::sources::planReturns over the pool): kReturnOwn = its own on `returnTrack`,
+        // kReturnShared = slot `returnOwner`'s on `returnTrack` (that slot's FX run on it), kReturnClash = refused:
+        // LINE IN plays on `returnTrack` already (another slot's return).
+        static constexpr int kReturnOff = 0, kReturnOwn = 1, kReturnShared = 2, kReturnClash = 3;
+        int returnState = kReturnOff, returnTrack = 0, returnOwner = -1;
+        // MEASURE: the last result — hits 0–5 (≥ 3 wrote SEND EARLY), kMeasuring, kNotMeasured, or the engine's
+        // refused (−1) / cancelled (−2); latencyTenths = the median round trip in 0.1 ms (may exceed SEND EARLY's 100 ms).
+        // kNoResult: no result came within 8 s of MEASURE (the app gave up waiting; MEASURE may be pressed again).
+        static constexpr int kNotMeasured = -4, kMeasuring = -3, kNoResult = -5;
+        int latencyHits = kNotMeasured, latencyTenths = 0;
+    };
+    // trk.insParam's field numbers for a MIDI slot (= domain::InstrumentField; app/views/track/Tracker.cpp asserts it).
+    struct MidiField
+    {
+        static constexpr int kOutputTrack = 13, kPort = 14, kChannel = 15, kProgram = 16, kBankMsb = 17, kBankLsb = 18,
+                             kTranspose = 19, kVoices = 20, kAudioIn = 21, kSendEarly = 22,
+                             kHostPort = 23; // A7b: c = the index in midiHostPorts (the app names it)
+    };
     // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;
     // frames 0 = not loaded (positions cannot be shown as a share of it yet).
     struct InstrumentPlay
@@ -64,8 +97,19 @@ struct TrackerView
         int area = 0;   // P3 JAM: SET SLICE's AREA (SLICE pads play 16 · area + pad)
         int outputTrack = 0; // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
         int entryVelocity = 0; // ENTRY VEL (AMP ENVELOPE knob 6): 0 = the pad's velocity, else every entered note's
+        MidiPlay midi {};      // 0.10.0: a MIDI slot's (InstrumentKind::Midi)
     };
     std::array<InstrumentPlay, kInstruments> instrumentPlay {};
+    // 0.10.0: the MIDI ports a MIDI slot's PORT names — [0] "DIN", [1] "USB" (the port's name, "" = none connected);
+    // the transport plays (MEASURE waits for a stop); the input monitor is on while a return is live (heard twice).
+    std::array<std::array<char, 32>, 2> midiPortNames {};
+    // A7b: the further MIDI output ports attached now (a USB device on the USB-A host port, the desktop's ports), PORT's
+    // choices after DIN · USB · BOTH (MidiHost::hostPorts).
+    static constexpr int kHostPorts = 8;
+    std::array<std::array<char, 32>, kHostPorts> midiHostPorts {};
+    int midiHostCount = 0;
+    bool playing = false;
+    bool inputMonitored = false;
     // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).
     std::array<std::int16_t, core::kPads> kit = [] {
         std::array<std::int16_t, core::kPads> k {};

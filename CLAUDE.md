@@ -77,6 +77,9 @@ Last updated: 2026-12-22 (0.9.0 = clean-up part 2 RELEASED: main ed852c6a; hando
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+1.0.0 INTEGRATION (branch feat/1.0.0 = main + feat/chord-phrases + feat/midi-instrument, I1 merge done and pushed;
+STATUS last entry): next I2 = SP16_TRACKER_VERSION 1.0.0 + CHANGELOG [1.0.0], then I3 on the unit with real MIDI gear.
+feat/1.0.0 is NOT merged into main (a merge releases).
 0.9.0 RELEASED (2026-12-22, Developer: "merge it and release 0.9.0"): main fast-forwarded to ed852c6a (branch
 chore/cleanup-2 = CLEANUP.md blocks 3–5 + the phrase fix 0a1b8a2e); release run 51050015479. Checks before the merge:
 full ctest 1792 / 1792 (leaks on), linux-release, branch CI green, the fix VERIFIED on the unit by Developer.

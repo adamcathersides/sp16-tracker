@@ -14,10 +14,12 @@ app_module(engine
         midi_rt/ClockFollower.cpp
         midi_rt/ClockOut.cpp
         midi_rt/InQueue.cpp
+        midi_rt/LatencyProbe.cpp
         midi_rt/MidiInApply.cpp
         midi_rt/MidiOutGen.cpp
         midi_rt/MidiStage.cpp
         midi_rt/OutScheduler.cpp
+        midi_rt/PoolMidiOut.cpp
         midi_rt/TxTrack.cpp
         mix/HeadphoneRouter.cpp
         mix/InputMonitor.cpp
@@ -44,6 +46,7 @@ app_module(engine
         seq/SongBuilder.cpp
         seq/ScenePatternSwitcher.cpp
         seq/Sequencer.cpp
+        sources/ReturnLanes.cpp
         sources/ThruSource.cpp
         taps/InputStage.cpp
         taps/LiveSampler.cpp

@@ -5,7 +5,8 @@
 //     STOP STEPS, the name row) and the track's FX1 → FX2 → MIXER cards.
 //   - INSTRUMENT MENU ("instrument.menu", from STEP again / POOL EDIT): the slot, SMP / PLUG, the name; a sample's
 //     PLAYBACK → AMP ENVELOPE → FX1 → FX2 and LFO (its own FX / LFO: UiState::fxInstrument), header PHRASES · LIVE
-//     SAMPLING · BROWSE · SAMPLING/EDIT; a plug-in's PLUGIN card (its page) and LOAD.
+//     SAMPLING · BROWSE · SAMPLING/EDIT; a plug-in's PLUGIN card (its page) and LOAD; a MIDI slot's (0.10.0) MIDI card
+//     (its page), its own FX1 → FX2 and LFO (they run on its audio return), PHRASES and LOAD.
 //   - First tap / rotary focus binds the strip to the focused item (UI-223, UID-155), the second tap or a push opens
 //     it; BACK from a module page returns with the focus on that module (UI-009).
 //   - A bypassed card is dimmed and opens like any other (fork; the stock unit does not open it, the manual p.36).
@@ -107,9 +108,10 @@ constexpr Card kInsFx1 {"insFx1", "FX1 \xC2\xB7 COMING", Thumb::Effect, {}, null
 constexpr Card kInsFx2 {"insFx2", "FX2 \xC2\xB7 COMING", Thumb::Effect, {}, nullptr, true};
 constexpr Card kInsLfo {"insLfo", "LFO \xC2\xB7 COMING", Thumb::Lfo, {}, nullptr, true};
 constexpr Card kInsPlugin {"insPlugin", "PLUGIN", Thumb::Keys, "track.instrument", nullptr};
+constexpr Card kInsMidi {"insMidi", "MIDI", Thumb::Keys, "track.instrument", nullptr}; // 0.10.0: its page
 // The CHANNEL menu: the track as a mixer channel — its own FX1 / FX2 and its MIXER settings.
 constexpr Chain kChannelChain {{kNoCard, kNoCard, kFx1, kFx2, kMixer, kNoCard}, 0b0100, {}, 6};
-constexpr Chain kInstrumentChains[2] = {
+constexpr Chain kInstrumentChains[3] = {
     // A sample instrument.
     {{kPlayback, kAmp, kFx1, kFx2, kNoCard, kLfo},
      0b0111,
@@ -120,6 +122,13 @@ constexpr Chain kInstrumentChains[2] = {
      2},
     // A plug-in instrument: its page (OUT TRK, the plug-in's parameters) from the PLUGIN card.
     {{kInsPlugin, kInsFx1, kInsFx2, kNoCard, kNoCard, kInsLfo},
+     0b0011,
+     {Action {"PHRASES", "track.instrument", nullptr}, Action {}, Action {"LOAD", "track.browseInstrument", nullptr},
+      Action {}},
+     4},
+    // A MIDI instrument (0.10.0, design §6.5 / §6.6): its page from the MIDI card; its own FX1 / FX2 and LFO run on
+    // its audio return (the instrument FX pages, as a sample's); no PLAYBACK / SET SLICE / AMP ENV / SAMPLING.
+    {{kInsMidi, kFx1, kFx2, kNoCard, kNoCard, kLfo},
      0b0011,
      {Action {"PHRASES", "track.instrument", nullptr}, Action {}, Action {"LOAD", "track.browseInstrument", nullptr},
       Action {}},
@@ -139,7 +148,7 @@ public:
     {
         if (host_ != nullptr)
         {
-            lastPlugin_ = host_->state().poolPlugin;
+            lastPlugin_ = kindOf(host_->state());
             focus_ = s_returnFocus >= 0 && focusable(s_returnFocus) ? s_returnFocus : chain().openFocus;
             s_returnFocus = -1;
             boundFocus_ = -2;
@@ -154,9 +163,9 @@ public:
         auto& h = *host_;
         const auto& p = ctx.palette;
         const int t = h.state().selectedTrack;
-        if (instrument_ && h.state().poolPlugin != lastPlugin_)
+        if (instrument_ && kindOf(h.state()) != lastPlugin_)
         {
-            lastPlugin_ = h.state().poolPlugin;
+            lastPlugin_ = kindOf(h.state());
             focus_ = chain().openFocus;
         }
         // DESIGN-v2 §2b: the FX pages opened from here edit the instrument's own FX (INSTRUMENT MENU) or the track's.
@@ -223,8 +232,10 @@ private:
     {
         if (! instrument_)
             return kChannelChain;
-        return kInstrumentChains[host_ != nullptr && host_->state().poolPlugin ? 1 : 0];
+        return kInstrumentChains[host_ != nullptr ? kindOf(host_->state()) : 0];
     }
+    // The INSTRUMENT MENU's chain: 0 a sample, 1 a plug-in, 2 a MIDI slot.
+    static int kindOf(const UiState& st) noexcept { return st.poolMidi ? 2 : st.poolPlugin ? 1 : 0; }
     UiState& state() const noexcept { return host_->state(); }
     static RectF itemRect(int i) noexcept
     {
@@ -477,8 +488,8 @@ private:
         std::snprintf(number, sizeof number, "%02d", (std::max(0, st.pool) + 1) % 100);
         dl.fill({32, 172, 40, 24}, colour, tk::radiusXs);
         dl.text(52, 185, Align::Centre, TextStyleId::Label, p.onAccent, number);
-        const std::string_view kind = st.poolPlugin ? "PLUG" : "SMP";
-        dl.fill({80, 173, 48, 22}, p.surface3, tk::radiusXs);
+        const std::string_view kind = st.poolMidi ? "MIDI" : st.poolPlugin ? "PLUG" : "SMP";
+        dl.fill({80, 173, 48, 22}, st.poolMidi ? theme::mix(p.surface3, p.play, 0.35f) : p.surface3, tk::radiusXs);
         dl.text(104, 185, Align::Centre, TextStyleId::Caption, p.text2, kind);
         const auto name = st.poolName.view();
         char buf[96];
@@ -572,7 +583,7 @@ private:
     mutable std::array<std::array<char, 40>, 2> fxTitle_ {};
     mutable SampleView view_ {};
     bool instrument_ = false;         // the INSTRUMENT MENU (the selected pool instrument), else the CHANNEL menu
-    mutable bool lastPlugin_ = false; // the instrument kind the chain was focused for
+    mutable int lastPlugin_ = 0; // the instrument kind (kindOf) the chain was focused for
 };
 
 std::unique_ptr<Widget> makeTrackPanel(const ScreenSpec& spec, const BodyArgs& a)

@@ -332,6 +332,7 @@ int run(hal::PlatformSettings settings)
     std::unique_ptr<MidiHost> midi;
     if (get(settings, "midi", "1") != "0")
         midi = std::make_unique<MidiHost>(platform.midi(), *engine, map, utility, &bus);
+    samples.setMidiPorts(midi.get()); // fork (0.10.0 A7b): MIDI slots on a USB-A / desktop port, by name
     // The MIDI controllers (ports whose ROLE is CONTROLLER drive the logical controls).
     ControllerHost controllers(midi.get(), utility);
     // KEYBOARD MAP: the user's key bindings live in the preferences.
@@ -868,6 +869,9 @@ int run(hal::PlatformSettings settings)
     audioHost.reset(); // the master is stopped and closed, then the interface, before the engine it called goes
     plugins.reset();  // nothing renders them now
     gui.reset();
+    if (midi)
+        midi->endPoolNotes(); // fork (0.10.0): the audio has stopped; the MIDI slots' notes end on the wire first
+    samples.setMidiPorts(nullptr);
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();
     if (document)

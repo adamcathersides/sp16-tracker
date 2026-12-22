@@ -33,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deck::base::threads
@@ -66,6 +67,10 @@ public:
     MidiHost(const MidiHost&) = delete;
     MidiHost& operator= (const MidiHost&) = delete;
 
+    // Fork (0.10.0), app quit — call it once the audio has stopped, before the host goes: the MIDI pool slots' held
+    // notes end and their Note Offs are written to the ports (≤ 500 ms) before the ports close (design §6.2).
+    bool endPoolNotes() noexcept; // false = not all written in time
+
     // The UI frame: hot-plug, then the settings.
     void frame(double nowMs);
     void rescan(); // at once (frame() does it on a change and every kRescanMs)
@@ -79,6 +84,24 @@ public:
     const std::array<std::optional<Slot>, kSlots>& slots() const noexcept { return slots_; }
     // MIDI PORTS / SYNC SOURCE: the port names by slot ("" = a free slot), trailing free slots left out.
     std::vector<std::string> portNames() const;
+    // Fork (0.10.0): the name of the port a MIDI pool slot's PORT reaches — 0 "DIN", 1 "USB" (the slots MIDI SYNC
+    // PORT makes DIN / USB, as MidiSyncPorts tells the engine); "" = none connected there.
+    std::string poolPortName(int which) const;
+    // Fork (0.10.0 A7b): MIDI pool slots on a further port (a USB device on the unit's USB-A host port; the desktop's
+    // ports) — hostPorts: the attached output ports other than the "DIN" / "USB" slots, by slot (PORT's list after
+    // DIN · USB · BOTH); hostPortSlot: the hub slot a pool slot's saved port name reaches now (the exact name, else
+    // case-insensitive; of two, the lowest slot), −1 = not attached — the one rule both the engine's mask
+    // (hostPortMask, app/SampleHost) and PORT's highlight (app/views/track/Tracker.cpp) use. portsGeneration counts the
+    // changes of the port list (attach / detach): a new value = resolve again.
+    struct HostPort
+    {
+        int slot = -1;
+        std::string name;
+    };
+    std::vector<HostPort> hostPorts() const;
+    int hostPortSlot(std::string_view name) const;
+    std::uint32_t hostPortMask(std::string_view name) const;
+    std::uint64_t portsGeneration() const noexcept { return portsGeneration_; }
     midi::PortManager& ports() noexcept { return *ports_; }
     pdjl::ProDjLinkListener& proDjLink() noexcept { return *pdjl_; }
     AudioBeatSync& audioSync() noexcept { return *audio_; }
@@ -130,5 +153,7 @@ private:
     double lastScanMs_ = -1e18;
     std::uint64_t posts_ = 0;
     std::uint32_t tapped_ = 0;
+    std::uint64_t portsGeneration_ = 0;
+    std::uint64_t project_ = 0; // fork (0.10.0): the bus generation last seen (a new project ends held pool MIDI notes)
 };
 } // namespace app

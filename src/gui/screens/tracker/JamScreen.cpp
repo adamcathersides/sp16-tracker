@@ -289,6 +289,7 @@ private:
         st.screenStepSelected = v.livePlaying;
         st.screenStepLoaded = v.patternUsed;
         st.screenStepPlugins = 0;
+        st.screenStepMidi = 0;
         st.screenStepQueued = v.liveQueued;
         st.screenStepColours = v.patternColour; // patterns with notes light dim in their COLOUR (Developer 2026-12-12)
     }

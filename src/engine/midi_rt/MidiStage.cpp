@@ -26,11 +26,18 @@ MidiStage::MidiStage() noexcept
 
 void MidiStage::prepare(double sampleRate) noexcept
 {
+    // A ping or a pool MIDI note sounding (a re-prepare while one plays): its Off goes out first — the scheduler's
+    // reset below would forget it. Refused (the block is full): it stays owed (the probe's Ending state, the held
+    // table's offPending) and goes out at the next block.
+    if (probe_.sounding() || poolOut_.heldCount() > 0)
+        endPoolNotes();
     sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     clock_.prepare(sampleRate_);
     queue_.prepare();
     follower_.prepare(sampleRate_);
     outSched_.reset();
+    probe_.prepare(sampleRate_);
+    latencyOwed_ = false;
     clockOut_.prepare(sampleRate_);
     pendingStart_ = Pending::None;
     resumePpq_ = -1.0;
@@ -78,6 +85,13 @@ void MidiStage::setSyncPorts(int dinPort, int usbPort) noexcept
 {
     dinPort_ = dinPort & (kMaxPorts - 1);
     usbPort_ = usbPort & (kMaxPorts - 1);
+    poolOut_.setPorts(1u << dinPort_, 1u << usbPort_); // fork (0.10.0): MIDI pool slots' DIN / USB
+}
+
+void MidiStage::poolSlotChanged(int instrument) noexcept
+{
+    if (instrument >= 0 && instrument < 128)
+        poolChanged_[static_cast<std::size_t>(instrument >> 6)] |= std::uint64_t {1} << (instrument & 63);
 }
 
 void MidiStage::setCcResend(CcResend r) noexcept

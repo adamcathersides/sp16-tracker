@@ -1,3 +1,4 @@
+#include "core/Names.h"
 #include "domain/TrackerEdits.h"
 
 #include "core/Limits.h"
@@ -12,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 
 namespace domain
@@ -35,6 +37,7 @@ bool trackerSetInstrument(edit::CommandBus& bus, int index, const std::string& s
         slot.playback.sample = sampleId;
         slot.name = name;
         slot.plugin = {};
+        slot.midi = {};
     }
     while (! next.empty() && ! next.back().used())
         next.pop_back();
@@ -92,6 +95,23 @@ bool trackerLoadPluginInstrument(edit::CommandBus& bus, int index, const std::st
         return false;
     next[static_cast<std::size_t>(index)] = std::move(fresh);
     bus.execute(edit::makeSetValue("LOAD INSTRUMENT", instrumentsValue(), std::move(next), edit::Coalesce::No));
+    return true;
+}
+
+bool trackerLoadMidiInstrument(edit::CommandBus& bus, int index, int outputTrack)
+{
+    if (index < 0 || index >= model::kTrackerInstruments)
+        return false;
+    auto next = bus.project().instruments;
+    if (static_cast<int>(next.size()) <= index)
+        next.resize(static_cast<std::size_t>(index + 1));
+    model::TrackerInstrument fresh;
+    fresh.midi.enabled = true;
+    fresh.outputTrack = std::clamp(outputTrack, 0, core::kTracks - 1);
+    if (next[static_cast<std::size_t>(index)] == fresh)
+        return false;
+    next[static_cast<std::size_t>(index)] = std::move(fresh);
+    bus.execute(edit::makeSetValue("LOAD MIDI", instrumentsValue(), std::move(next), edit::Coalesce::No));
     return true;
 }
 
@@ -157,6 +177,8 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
     if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].used())
         return false;
     auto& inst = next[static_cast<std::size_t>(instrument)];
+    if (field >= InstrumentField::MidiPort && ! inst.isMidi())
+        return false; // the MIDI fields belong to MIDI slots only
     auto& in = inst.playback; // freesp16's settings (P1 one pool); the M2 knobs edit them until PLAYBACK takes over
     auto& env = inst.ampEnv;
     constexpr std::int64_t kWhole = model::playback::kWholeSample;
@@ -196,8 +218,48 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
                 inst.slices.gridCount = slice::validCount(static_cast<int>(std::min<std::int64_t>(value, 64)));
             break;
         case InstrumentField::OutputTrack: inst.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
+        case InstrumentField::MidiPort:
+            inst.midi.port = static_cast<model::MidiPortSel>(std::clamp<std::int64_t>(value, 0, 2));
+            inst.midi.hostPort.clear(); // DIN / USB / BOTH: no host device any more
+            break;
+        case InstrumentField::MidiChannel: inst.midi.channel = static_cast<int>(std::clamp<std::int64_t>(value, 1, 16)); break;
+        case InstrumentField::MidiProgram: inst.midi.program = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiBankMsb: inst.midi.bankMsb = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiBankLsb: inst.midi.bankLsb = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
+        case InstrumentField::MidiTranspose: inst.midi.transpose = static_cast<int>(std::clamp<std::int64_t>(value, -48, 48)); break;
+        case InstrumentField::MidiVoices:
+            inst.midi.voices = value != 0 ? model::MidiVoices::Mono : model::MidiVoices::Poly;
+            break;
+        case InstrumentField::MidiAudioIn:
+            inst.midi.audioIn = static_cast<model::AudioReturn>(std::clamp<std::int64_t>(value, 0, 3));
+            break;
+        case InstrumentField::MidiSendEarly:
+            inst.midi.sendEarlyTenthsMs = static_cast<int>(std::clamp<std::int64_t>(value, 0, 1000));
+            break;
+        case InstrumentField::MidiHostPort: return false; // a device is named, not numbered: trackerSetMidiHostPort
     }
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
+bool trackerSetMidiHostPort(edit::CommandBus& bus, int instrument, const std::string& portName)
+{
+    auto next = bus.project().instruments;
+    if (portName.empty() || instrument < 0 || instrument >= static_cast<int>(next.size()) ||
+        ! next[static_cast<std::size_t>(instrument)].isMidi())
+        return false;
+    auto& m = next[static_cast<std::size_t>(instrument)].midi;
+    m.port = model::MidiPortSel::Host;
+    m.hostPort = portName;
+    return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
+bool trackerSetMeasuredSendEarly(edit::CommandBus& bus, int instrument, int tenthsMs)
+{
+    auto next = bus.project().instruments;
+    if (instrument < 0 || instrument >= static_cast<int>(next.size()) || ! next[static_cast<std::size_t>(instrument)].isMidi())
+        return false;
+    next[static_cast<std::size_t>(instrument)].midi.sendEarlyTenthsMs = std::clamp(tenthsMs, 0, 1000);
+    return commitInstruments(bus, std::move(next), "MEASURE"); // never merged with a knob's turns
 }
 
 bool trackerSetKit(edit::CommandBus& bus, int pad, int instrument)
@@ -214,6 +276,21 @@ int trackerKitInstrument(const model::Project& p, int pad) noexcept
                                                                                           : pad;
 }
 
+namespace
+{
+// A host port's name for a slot's label: trimmed, at most 9 bytes (cut at a UTF-8 character's start), so that
+// "<name> CH 02" fits the 15 characters a slot's name shows (TrackerView::kNameChars).
+std::string shortPortName(const std::string& name)
+{
+    constexpr std::size_t kMax = 9;
+    const auto first = name.find_first_not_of(' ');
+    std::string s(core::utf8Prefix(first == std::string::npos ? std::string_view {} : std::string_view(name).substr(first), kMax));
+    while (! s.empty() && s.back() == ' ')
+        s.pop_back();
+    return s;
+}
+} // namespace
+
 std::string trackerInstrumentLabel(const model::Project& p, int index)
 {
     if (index < 0 || index >= static_cast<int>(p.instruments.size()))
@@ -223,6 +300,21 @@ std::string trackerInstrumentLabel(const model::Project& p, int index)
         return {};
     if (! in.name.empty())
         return in.name;
+    if (in.isMidi())
+    {
+        constexpr const char* kPorts[] = {"DIN", "USB", "BOTH"};
+        char label[32];
+        const int ch = std::clamp(in.midi.channel, 1, 16);
+        if (in.midi.port == model::MidiPortSel::Host) // A7b: "USB Synth CH 02" — the device's name, short
+        {
+            const auto device = shortPortName(in.midi.hostPort);
+            std::snprintf(label, sizeof label, "%s CH %02d", device.c_str(), ch);
+            return label;
+        }
+        // "DIN CH 01": every place showing it already says MIDI (badge, chip caption, page line), 0.10.0 review.
+        std::snprintf(label, sizeof label, "%s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)], ch);
+        return label;
+    }
     if (in.isPlugin())
         return ! in.plugin.name.empty() ? in.plugin.name : in.plugin.id;
     const auto* ref = p.sample(in.sample());
@@ -262,7 +354,7 @@ bool trackerAssignSample(edit::CommandBus& bus, int index, const SampleLoad& loa
     if (static_cast<int>(next.size()) <= index)
         next.resize(static_cast<std::size_t>(index + 1));
     auto& in = next[static_cast<std::size_t>(index)];
-    if (in.isPlugin() || ! in.used())
+    if (in.isPlugin() || in.isMidi() || ! in.used())
     {
         in = {}; // a fresh sample instrument
         in.name = load.ref.name;
@@ -348,7 +440,7 @@ std::optional<double> instrumentParam(const model::Project& p, int instrument, p
     if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(p.instruments.size()))
         return std::nullopt;
     const auto& in = p.instruments[static_cast<std::size_t>(instrument)];
-    if (in.sample().empty())
+    if (in.sample().empty() && ! (in.isMidi() && isLfoParam(id))) // 0.10.0: a MIDI slot's LFO (on its return)
         return std::nullopt;
     return params::get(soundTrack(in), id);
 }
@@ -359,7 +451,7 @@ bool setInstrumentParam(edit::CommandBus& bus, int instrument, params::ParamId i
     if (! instrumentParamOk(id) || instrument < 0 || instrument >= static_cast<int>(next.size()))
         return false;
     auto& in = next[static_cast<std::size_t>(instrument)];
-    if (in.sample().empty())
+    if (in.sample().empty() && ! (in.isMidi() && isLfoParam(id)))
         return false;
     auto t = soundTrack(in);
     if (! params::set(t, id, value))
@@ -379,7 +471,7 @@ int trackerAddPhrase(edit::CommandBus& bus, int instrument)
         return -1;
     auto& inst = next[static_cast<std::size_t>(instrument)];
     if (! inst.used() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
-        return -1;
+        return -1; // (sample, plug-in or MIDI slot)
     model::Phrase p;
     p.rows.resize(static_cast<std::size_t>(p.lines));
     inst.phrases.push_back(std::move(p));

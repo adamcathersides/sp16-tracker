@@ -18,6 +18,10 @@ struct RailItemState
     bool destructive = false;   // Button: a destructive action (DELETE…): the label in the alert colour
     std::string_view value{};   // Option: current value text
     std::uint32_t onColour = 0; // Toggle: semantic LED colour (0 = accent)
+    // Fork 0.10.0: a body whose rail changes with what it shows (the INSTRUMENT page of a MIDI slot): another label
+    // for the item ("" = the spec's), or none drawn at all. The shell resets both each frame before railState.
+    std::string_view label{};
+    bool hidden = false;
 };
 
 class RailItem final : public Widget

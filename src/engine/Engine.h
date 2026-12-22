@@ -53,6 +53,7 @@
 #include "engine/scene/SceneImage.h"
 #include "engine/seq/ScenePatternSwitcher.h"
 #include "engine/seq/Sequencer.h"
+#include "engine/sources/ReturnLanes.h"
 #include "engine/sources/SourceBank.h"
 #include "engine/taps/SamplingStage.h"
 #include "engine/taps/StreamTap.h"
@@ -140,6 +141,9 @@ struct UiFeed
     // nothing queued, −1 = the song).
     int trackerLive = -1, trackerQueued = -2;
     int trackerCue = -1; // fork, ARRANGER JUMP: the song row the next start plays from (stopped), −1 = row 0
+    // Fork (0.10.0, design §6.2a): a MIDI slot's audio return is live while the input monitor also passes LINE IN —
+    // you hear it twice; the MIDI page warns.
+    bool returnMonitored = false;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)
     std::uint64_t blocks = 0;               // engine blocks since prepare
@@ -219,6 +223,9 @@ public:
     const fxbank::FxSlotBank& instrumentFx() const noexcept { return instFx_; }
     fxbank::FxSlotBank& instrumentFx() noexcept { return instFx_; }
     int instrumentFxOwner(int track) const noexcept { return laneOwner_[static_cast<std::size_t>(track & (kTracks - 1))]; }
+    // Fork (0.10.0): the MIDI slots' audio returns and their FX lanes (sources/ReturnLanes.h).
+    sources::ReturnLanes& returns() noexcept { return returns_; }
+    const sources::ReturnLanes& returns() const noexcept { return returns_; }
     mix::Xfader& xfader() noexcept { return xfader_; }
     fxbank::XyFx& xyFx() noexcept { return xyFx_; }
     voice::stretch::StretcherBank& stretchBank() noexcept { return stretch_; }
@@ -255,6 +262,16 @@ public:
     {
         return poolSettings_[static_cast<std::size_t>(index & (kPoolInstruments - 1))];
     }
+    // Fork (0.10.0): the MIDI settings of pool slot `index`, null when it is not a MIDI slot.
+    const voice::PoolMidi* poolMidi(int index) const noexcept
+    {
+        if (index < 0 || index >= kPoolInstruments)
+            return nullptr;
+        const auto& m = poolSettings_[static_cast<std::size_t>(index)].midi;
+        return m.on ? &m : nullptr;
+    }
+    // Fork (final review A): whether any pool slot is MIDI (the pool sender idles without one).
+    bool anyPoolMidi() const noexcept { return (midiSlots_[0] | midiSlots_[1]) != 0; }
     const voice::SampleBuffer* poolSample(int index) const noexcept
     {
         return index >= 0 && index < kPoolInstruments ? pool_[static_cast<std::size_t>(index)] : nullptr;
@@ -442,6 +459,8 @@ private:
     }();
     void applySongControls() noexcept;
     void loadInstrumentFx(int track, int instrument) noexcept;
+    // Fork (0.10.0, design §6.2 / §6.6): the MIDI slots' audio returns (LINE IN → the slot's FX → its OUTPUT TRACK).
+    sources::ReturnLanes returns_;
     mix::Xfader xfader_; // XFADER
     fxbank::XyFx xyFx_; // XY FX
     mix::Hooks hooks_ {};
@@ -463,6 +482,7 @@ private:
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
     std::array<const voice::SampleBuffer*, kPoolInstruments> pool_ {}; // fork (tracker): the instrument pool
     std::array<voice::PoolSettings, kPoolInstruments> poolSettings_ {}; // fork (tracker-first M2): how each plays
+    std::array<std::uint64_t, kPoolInstruments / 64> midiSlots_ {};    // bit i = slot i is MIDI (anyPoolMidi)
     std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
     std::array<std::array<sources::InstrumentSource*, kTracks>, kScenes> instruments_ {};
     std::array<std::array<fxbank::FxPlugin*, fxbank::kFxSlots>, kScenes> fxPlugins_{};

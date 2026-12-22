@@ -155,7 +155,7 @@ void LfoStage::process(const BlockContext& ctx, int scene, std::span<const notes
     std::array<std::uint8_t, kTracks> frame {};
     for (const auto& e : events)
     {
-        if (e.track >= kTracks)
+        if (e.track >= kTracks || notes::poolMidiOnly(e)) // fork (0.10.0): a SEND EARLY note is not a hit here
             continue;
         const auto t = static_cast<std::size_t>(e.track);
         if (e.source == notes::NoteSource::Sequencer &&

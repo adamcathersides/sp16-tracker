@@ -8,7 +8,7 @@ Every sound comes from the **pool**. This page explains how the pool works and w
 ## The pool
 
 - The pool has **64 instrument slots**, numbered **01–64**.
-- A slot holds a **sample** or a **CLAP plug-in** synth.
+- A slot holds a **sample**, a **CLAP plug-in** synth or a **MIDI** instrument for external gear.
 - **The pool is the only source of sound.** Every note, every pad hit and every recording plays a pool instrument.
 - Any track can play any instrument.
 

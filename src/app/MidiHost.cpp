@@ -51,7 +51,7 @@ bool operator== (const MidiHost::Config& a, const MidiHost::Config& b) noexcept
 
 MidiHost::MidiHost(hal::MidiSystem& system, EngineHost& engine, const base::threads::ThreadMap& map,
                    SettingsValues& settings, const edit::CommandBus* bus)
-    : system_(system), engine_(engine), settings_(settings), bus_(bus)
+    : system_(system), engine_(engine), settings_(settings), bus_(bus), project_(bus != nullptr ? bus->generation() : 0)
 {
     auto& hub = engine_.engine().midi().hub();
     ports_ = std::make_unique<midi::PortManager>(hub, map);
@@ -66,6 +66,17 @@ MidiHost::~MidiHost()
     ports_.reset(); // detaches every port: the threads end before the engine's hub goes
 }
 
+bool MidiHost::endPoolNotes() noexcept
+{
+    auto& stage = engine_.engine().midi();
+    const int held = stage.poolOut().heldCount() + (stage.probe().sounding() ? 1 : 0); // MEASURE's ping too
+    stage.endPoolNotes();
+    if (held == 0 || ports_->flushOut(500'000'000))
+        return true;
+    DECK_LOG_WARN("midi", "quit: %d MIDI slot notes ended, not all written in time", held);
+    return false;
+}
+
 std::vector<std::string> MidiHost::portNames() const
 {
     std::vector<std::string> out;
@@ -74,6 +85,56 @@ std::vector<std::string> MidiHost::portNames() const
     while (! out.empty() && out.back().empty())
         out.pop_back();
     return out;
+}
+
+std::string MidiHost::poolPortName(int which) const
+{
+    const auto c = applied_.value_or(wanted());
+    const int slot = which == 0 ? c.dinPort : which == 1 ? c.usbPort : -1;
+    if (slot < 0 || slot >= kSlots)
+        return {};
+    const auto& s = slots_[static_cast<std::size_t>(slot)];
+    return s && s->output ? s->name : std::string {};
+}
+
+std::vector<MidiHost::HostPort> MidiHost::hostPorts() const
+{
+    const auto c = applied_.value_or(wanted());
+    std::vector<HostPort> out;
+    for (int i = 0; i < kSlots; ++i)
+    {
+        const auto& s = slots_[static_cast<std::size_t>(i)];
+        if (i != c.dinPort && i != c.usbPort && s && s->output && s->attached)
+            out.push_back({i, s->name});
+    }
+    return out;
+}
+
+int MidiHost::hostPortSlot(std::string_view name) const
+{
+    if (name.empty())
+        return -1;
+    const auto lower = [](char ch) {
+        const auto u = static_cast<unsigned char>(ch);
+        return static_cast<char>(u >= 'A' && u <= 'Z' ? u - 'A' + 'a' : u);
+    };
+    const auto same = [&](const std::string& a) {
+        return a.size() == name.size() &&
+               std::equal(a.begin(), a.end(), name.begin(), [&](char x, char y) { return lower(x) == lower(y); });
+    };
+    for (const bool exact : {true, false})
+        for (int i = 0; i < kSlots; ++i)
+        {
+            const auto& s = slots_[static_cast<std::size_t>(i)];
+            if (s && s->output && s->attached && (exact ? s->name == name : same(s->name)))
+                return i;
+        }
+    return -1;
+}
+
+std::uint32_t MidiHost::hostPortMask(std::string_view name) const
+{
+    return bit(hostPortSlot(name));
 }
 
 void MidiHost::frame(double nowMs)
@@ -88,6 +149,12 @@ void MidiHost::frame(double nowMs)
     const auto c = wanted();
     if (! applied_ || ! (*applied_ == c))
         apply(c);
+    // Fork (0.10.0): a project was opened / created: the MIDI pool slots' held notes end (design §6.2).
+    if (bus_ != nullptr && bus_->generation() != project_ && engine_.bridge().control(ControlId::MidiPoolAllOff, 0.0f))
+    {
+        project_ = bus_->generation(); // a full queue: tried again next frame
+        ++posts_;
+    }
 }
 
 void MidiHost::rescan()
@@ -108,6 +175,7 @@ void MidiHost::rescan()
         DECK_LOG_INFO("midi", "port %d: %s gone", s + 1, slot->name.c_str());
         ports_->detach(s);
         slot.reset();
+        ++portsGeneration_;
         changed = true;
     }
     auto remembered = settings_.list(kSlotsPref);
@@ -161,6 +229,7 @@ void MidiHost::attachSlot(int slot)
 {
     auto& s = slots_[static_cast<std::size_t>(slot)];
     s->attached = false;
+    ++portsGeneration_; // attached or not: a pool slot's host port resolves again
     auto opened = system_.open(s->id);
     if (! opened)
     {

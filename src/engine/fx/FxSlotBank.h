@@ -56,8 +56,10 @@ public:
     FxSlotBank& operator= (const FxSlotBank&) = delete;
 
     // Message thread. Builds every slot from the registry (types in engineTypes order with `enabledFlags`).
+    // Fork (0.10.0): `insertLanes` < kTracks builds only the inserts of tracks 0 … insertLanes − 1 (a small bank: the
+    // MIDI slots' return lanes, sources/ReturnLanes.h); the other slots, Send and Master included, hold no effect.
     void build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags = {},
-               ::fx::Instances instances = ::fx::Instances::AllTypes);
+               ::fx::Instances instances = ::fx::Instances::AllTypes, int insertLanes = core::kTracks);
     bool prepare(double sampleRate, int maxBlock); // message thread: allocates every effect's buffers
 
     // ---- control (audio thread, block start) ----
@@ -75,6 +77,13 @@ public:
     void setMeteredSlot(int slot) noexcept;                                          // −1 = none
     void onTransportStart() noexcept;                                                // FX-089: retrigger the LFOs
     void silenceAndClear() noexcept;                                                 // FX-036: second STOP
+    // Fork (0.10.0): track `track`'s two inserts forget their state (delay lines, reverb tails) without a mute.
+    void clearInsertState(int track) noexcept
+    {
+        if (track >= 0 && track < core::kTracks)
+            for (int u = 0; u < kInsertUnits; ++u)
+                slot(insertSlot(track, u)).clearState();
+    }
 
     // ---- D7 instances (OnDemand; fx/FxProcessor.h) ----
     // Audio thread: a prepared instance for (slot, type); returns null when taken, else `e` to be freed off-thread.

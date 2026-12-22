@@ -28,6 +28,7 @@
 namespace app
 {
 class EngineHost;
+class MidiHost;
 
 class SampleHost
 {
@@ -53,6 +54,10 @@ public:
     // Loads what changed, clears what went; cheap when nothing did. Called on every sample sync and after edits.
     void syncInstruments(const model::Project& project);
     services::library::TrackSamples& instruments() noexcept { return *instruments_; }
+    // Fork (0.10.0 A7b): the MIDI ports a MIDI slot on a host port (PORT = a USB-A / desktop device by name) is
+    // resolved against — its PoolSettings' hostMask = midi->hostPortMask(name); frame() resolves again (and sends
+    // what changed) when the port list changed. Null (the default, or before the MidiHost goes) = never connected.
+    void setMidiPorts(const MidiHost* midi);
     services::library::SamplePool& pool() noexcept { return *pool_; }
     services::library::Workers& workers() noexcept { return *workers_; }
     // BROWSE: the library tree ($Lib = the data root) and the preview feed (installed into the attached engine's
@@ -62,7 +67,8 @@ public:
 
 private:
     void installSlices(int scene, int track);
-    void sendPoolSettings(int instrument); // fork: poolWant_ with its slice table for the loaded sample, if changed
+    bool sendPoolSettings(int instrument); // fork: poolWant_ with its slice table for the loaded sample, if changed
+                                           // (false = the engine's queue was full: not sent)
 
     std::filesystem::path library_;
     std::function<std::filesystem::path()> bundle_;
@@ -79,6 +85,9 @@ private:
     // so a sample that finishes loading gets the table for its length.
     std::vector<engine::voice::PoolSettings> poolWant_;
     std::vector<model::SliceSettings> instrumentSlices_;
+    std::vector<std::string> hostPorts_; // A7b: per instrument, its MIDI host port's name ("" = none)
+    const MidiHost* midi_ = nullptr;
+    std::uint64_t midiPortsSeen_ = ~std::uint64_t {0};
     std::unique_ptr<services::library::SampleLibrary> browser_;
     std::unique_ptr<services::library::PreviewService> preview_;
     EngineHost* engine_ = nullptr;

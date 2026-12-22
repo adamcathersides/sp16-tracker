@@ -56,6 +56,7 @@ public:
         std::uint64_t loaded = 0; // bit n = slot n holds an instrument
         std::uint64_t plugins = 0; // bit n = slot n is a PLUGIN instrument (blue)
         int queued = -1;           // fork, P3c: JAM's queued pattern (blinks), −1 = none
+        std::uint64_t midi = 0;    // fork 0.10.0: bit n = slot n is a MIDI instrument (green)
         // fork: LIVE's pattern COLOURS (0xRRGGBB, −1 = none): a loaded slot lights dim in its colour, not amber.
         std::array<std::int32_t, 64> colours = [] {
             std::array<std::int32_t, 64> c {};

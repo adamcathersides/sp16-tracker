@@ -45,6 +45,8 @@ phrase (a new one if it has none).
 
 For a plug-in instrument, the PHRASE rail and the PHRASE knob work as for a sample, and knob 3 is **OUT TRK**: the track its audio plays through. PLAYBACK and AMP ENV are sample-only.
 
+A MIDI slot has its own INSTRUMENT page: its **PHRASE** rail button opens its phrases, and <kbd>SHIFT</kbd> + **PHRASE** makes a new one (see [MIDI instruments](/sp16-tracker/instruments/midi/)).
+
 ## The PHRASE screen
 
 ![PHRASE: one column of notes with its line numbers, and the phrase knobs: LINE, PHRASE, NOTE, LINES, LPB, COLS](~/assets/shots/phrase.png)
@@ -103,7 +105,8 @@ Which slots play the chord:
 |---|---|
 | Sample | Column 1 only. Columns 2–4 are dimmed, and the screen says `CHORDS PLAY ON MIDI / PLUGIN SLOTS`. |
 | Plug-in | Every column. |
-| MIDI | Every column. |
+| MIDI, `POLY` | Every column: one note-on each. |
+| MIDI, `MONO` | Every column, as one chord: the line's notes start together, and the next line's chord or note ends them all. An **OFF** in any column releases the whole chord. |
 
 Phrases from earlier versions have one column and play as before.
 

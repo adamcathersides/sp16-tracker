@@ -777,3 +777,87 @@ TEST_CASE("notes.router + sampler: a SLICE pad on a pool instrument plays that s
     REQUIRE(first > 0.0f);
     CHECK(second == Catch::Approx(first * (1000.0f + f) / f).epsilon(0.05));
 }
+
+TEST_CASE("voice.pool: a MIDI slot's note starts no voice; a sample slot's does", "[voice][poolmidi]")
+{
+    TestBuffer own(voicetest::ramp(40000, 0.1f, 1e-5f));
+    TestBuffer smp(voicetest::ramp(40000, 0.1f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 4> pool {};
+    pool[2] = smp.get();
+    std::array<engine::voice::PoolSettings, 4> settings {};
+    settings[3].midi.on = true; // a MIDI slot holds no sample; the track has its own sound
+    auto r = makeRig();
+    r->src(0).setSample(own.get());
+    r->src(1).setSample(own.get());
+    r->src(0).setPool(pool.data(), settings.data(), 4);
+    r->src(1).setPool(pool.data(), settings.data(), 4);
+    auto m = live(0, 127, 60, -1);
+    m.instrument = 3;
+    REQUIRE(r->router.pushLive(m));
+    auto s = live(1, 127, 60, -1);
+    s.channel = 1;
+    s.instrument = 2;
+    REQUIRE(r->router.pushLive(s));
+    r->blocks(3);
+    CHECK_FALSE(r->src(0).voice().mainActive());
+    CHECK(r->src(1).voice().mainActive());
+}
+
+TEST_CASE("voice.pool: a MIDI slot's note cuts the track's sounding sample", "[voice][poolmidi]")
+{
+    TestBuffer own(voicetest::ramp(40000, 0.1f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 2> pool {};
+    std::array<engine::voice::PoolSettings, 2> settings {};
+    settings[1].midi.on = true;
+    auto r = makeRig();
+    r->src(0).setSample(own.get());
+    r->src(0).setPool(pool.data(), settings.data(), 2);
+    REQUIRE(r->router.pushLive(live(0, 127, 60, -1)));
+    r->blocks(3);
+    REQUIRE(r->src(0).voice().mainActive());
+    auto m = live(0, 127, 60, -1);
+    m.instrument = 1;
+    REQUIRE(r->router.pushLive(m));
+    r->blocks(20);
+    CHECK_FALSE(r->src(0).voice().mainActive());
+}
+
+TEST_CASE("notes.router: a full block never drops an end — the newest pending On makes room (fork 0.10.0)",
+          "[notes][poolmidi]")
+{
+    auto r = makeRig();
+    // A MIDI-in note held from the last block: its Off must reach the sinks (else the external note hangs).
+    REQUIRE(r->router.pushMidi(2, 0, 64, 0, 0, 100, 0));
+    r->block();
+    for (int i = 0; i < NoteRouter::kMaxEvents; ++i) // the sequencer fills the block (key = its order)
+    {
+        auto e = Rig::event(i & 15, NoteKind::On, i * engine::kBlockFrames / NoteRouter::kMaxEvents);
+        e.key = static_cast<std::uint8_t>(i);
+        REQUIRE(r->router.push(e));
+    }
+    r->router.midiOff(10, 64, 0, 0);
+    CHECK(r->router.push(Rig::event(5, NoteKind::AllOff, 20)));
+    CHECK(r->router.push(Rig::event(6, NoteKind::Choke, 30)));
+    CHECK(r->router.dropped() == 3); // three Ons made room
+    r->block();
+    const auto ev = r->router.blockEvents();
+    REQUIRE(ev.size() == static_cast<std::size_t>(NoteRouter::kMaxEvents));
+    int offs = 0, allOffs = 0, chokes = 0, ons = 0;
+    for (const auto& e : ev)
+    {
+        offs += e.kind == NoteKind::Off && e.track == 2 && e.source == NoteSource::Midi ? 1 : 0;
+        allOffs += e.kind == NoteKind::AllOff ? 1 : 0;
+        chokes += e.kind == NoteKind::Choke ? 1 : 0;
+        ons += e.kind == NoteKind::On ? 1 : 0;
+    }
+    CHECK(offs == 1);
+    CHECK(allOffs == 1);
+    CHECK(chokes == 1);
+    CHECK(ons == NoteRouter::kMaxEvents - 3);
+    for (const auto& e : ev) // the newest three Ons went
+        CHECK((e.kind != NoteKind::On || e.key < NoteRouter::kMaxEvents - 3));
+    // Only ends in the block: a further end is refused (counted).
+    for (int i = 0; i < NoteRouter::kMaxEvents; ++i)
+        REQUIRE(r->router.push(Rig::event(i & 15, NoteKind::AllOff, 0)));
+    CHECK_FALSE(r->router.push(Rig::event(0, NoteKind::Off, 0)));
+}

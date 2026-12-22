@@ -45,6 +45,10 @@ bool trackerLoadInstrument(edit::CommandBus&, int index, const model::SampleRef&
 // step "LOAD INSTRUMENT". False when the id is empty, the index invalid, or nothing changed.
 bool trackerLoadPluginInstrument(edit::CommandBus&, int index, const std::string& pluginId, const std::string& name,
                                  int outputTrack);
+// 0.10.0: LOAD MIDI — the slot becomes a MIDI instrument (DIN, CH 1, program none, AUDIO IN STEREO) heard on
+// `outputTrack` (0–15); its sample / plug-in go. One undo step "LOAD MIDI". False when the index is invalid or the slot
+// already is exactly that.
+bool trackerLoadMidiInstrument(edit::CommandBus&, int index, int outputTrack);
 // The autosave's record of a PLUGIN instrument's state (clap::StateStore content id), no undo step (as
 // domain::plugins::recordPluginState). False when nothing changed or the slot holds no plug-in.
 bool trackerRecordInstrumentState(edit::CommandBus&, int index, const std::string& stateId);
@@ -66,10 +70,28 @@ enum class InstrumentField : int
     Hold,      // 0–128 (128 = INFINITY)
     Release,   // 0–128 (128 = INFINITY)
     Slices,    // 0 = SLICED notes off, else on with that grid count (snapped to 2 / 4 / 8 / 16 / 32 / 64)
-    OutputTrack, // M3: a PLUGIN instrument's OUTPUT TRACK 0–15
+    OutputTrack, // M3: a PLUGIN / MIDI instrument's OUTPUT TRACK 0–15
+    // 0.10.0: a MIDI instrument (refused on other slots)
+    MidiPort,      // 0 DIN, 1 USB, 2 BOTH (forgets a host device)
+    MidiChannel,   // 1–16
+    MidiProgram,   // −1 = none, 0–127
+    MidiBankMsb,   // −1 = none, 0–127
+    MidiBankLsb,   // −1 = none, 0–127
+    MidiTranspose, // −48…+48
+    MidiVoices,    // 0 POLY, 1 MONO
+    MidiAudioIn,   // 0 OFF, 1 STEREO, 2 L, 3 R
+    MidiSendEarly, // 0–1000 tenths of a millisecond
+    MidiHostPort,  // A7b: a USB host device — by name only (trackerSetMidiHostPort); refused here
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
+// 0.10.0 MEASURE (design §6.4): a MIDI slot's SEND EARLY from a good measurement (0.1 ms, clamped to 0–100 ms). Its own
+// undo step "MEASURE" (never merged with a SEND EARLY knob turn); false when unchanged or not a MIDI slot.
+bool trackerSetMeasuredSendEarly(edit::CommandBus&, int instrument, int tenthsMs);
+// 0.10.0 A7b: a MIDI slot sends to a further MIDI port (a USB device on the unit's USB-A host port, a desktop port),
+// named as the port list shows it (MidiPortSel::Host + hostPort). Coalesces with the PORT knob's turns ("INSTRUMENT").
+// False when not a MIDI slot, the name is empty or nothing changed.
+bool trackerSetMidiHostPort(edit::CommandBus&, int instrument, const std::string& portName);
 // P2 POOL: an instrument's label (its own name, else the sample's / plug-in's), "" for an empty or missing slot.
 std::string trackerInstrumentLabel(const model::Project&, int index);
 // DUPLICATE: instrument `index` copied into the first empty slot after it (wrapping, below `limit`). Returns that
@@ -93,7 +115,8 @@ bool trackerRestoreInstrument(edit::CommandBus&, int index, const model::Tracker
 bool isSoundParam(params::ParamId) noexcept;
 // DESIGN-v2 §2b: an LFO parameter (lfo.*): the instrument's own LFO when the INSTRUMENT MENU targets it.
 bool isLfoParam(params::ParamId) noexcept;
-// Null when the slot holds no sample instrument or the parameter is not a sound / LFO parameter.
+// Null when the slot holds no sample instrument or the parameter is not a sound / LFO parameter (0.10.0: a MIDI slot
+// has its LFO only).
 std::optional<double> instrumentParam(const model::Project&, int instrument, params::ParamId) noexcept;
 // A knob's turns coalesce into one undo step. False when nothing changed / not a sample instrument.
 bool setInstrumentParam(edit::CommandBus&, int instrument, params::ParamId, double value);

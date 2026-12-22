@@ -975,3 +975,36 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   field-by-field cursor, dimmed columns + "CHORDS PLAY ON MIDI / PLUGIN SLOTS" on samples. Plug-in slots can now have phrases
   (INSTRUMENT PHRASE rail; enginePhrase / trackerAddPhrase no longer sample-only). Manual phrases.md Chords + shots.
   Commits 2b8d60fd..4b01a050; full ctest -j1 (leaks on) 1822 / 1822. Not heard / not on the unit.
+- 0.10.0 Track A, A1 (branch feat/midi-instrument; this commit): model / domain for the MIDI pool slot — model::MidiInstrument
+  (enabled, port DIN / USB / BOTH, channel, program, bank MSB / LSB, transpose, MONO / POLY, audioIn, sendEarlyTenthsMs;
+  tags 1–10), TrackerInstrument::midi (tag 26), isMidi() / used(); domain trackerLoadMidiInstrument ("LOAD MIDI"),
+  InstrumentField::Midi*, label "MIDI DIN CH 01"; a sample / plug-in load makes the slot plain. Tests: codec [midi] 2,
+  domain [trk][midi] 1; services, domain, model, app suites pass; lints ok. Engine / UI not yet (A2+).
+- 1.0.0 TRACK A — MIDI INSTRUMENTS (branch feat/midi-instrument, 2026-12-22; Developer: MIDI instruments with an audio
+  return, SEND EARLY + MEASURE, MONO / POLY): a pool slot can be a MIDI instrument (LOAD › MIDI). Model MidiInstrument
+  (TrackerInstrument tag 26: port DIN / USB / BOTH / a USB host or desktop port by name, channel, program, bank MSB / LSB,
+  transpose, MONO / POLY, AUDIO IN OFF / STEREO / L / R, SEND EARLY 0–100 ms); domain trackerLoadMidiInstrument, Midi*
+  fields, label "DIN CH 01". Engine: a MIDI slot's note starts no sample voice (it cuts the track's sample); the pool
+  MIDI sender (midi_rt/PoolMidiOut: held table per (owner, voice), MONO / POLY, programs before notes, mutes, no lost
+  Off — refused Offs retried, Ons held back behind them); SEND EARLY (TrackerPlayer: a MIDI slot's song notes and their
+  phrases leave early, an early PhrasePlayer, NoteEvent songTime / SongLane Early / Shadow / Cancel; cancels on JUMP,
+  queue, edits, STOP; robust to a moving tempo); MEASURE (LatencyProbe: 5 pings, median round trip on the raw return
+  input → SEND EARLY, own undo step); the audio return (ReturnLanes: LINE IN stereo / L / R through the slot's FX1 /
+  FX2 + LFO into its OUTPUT TRACK, shared returns, 20 ms fades, clash message). App: MidiHost host ports by name, the
+  quit order ends held notes on the wire before the ports close. UI: the MIDI slot's INSTRUMENT page (MIDI / AUDIO knob
+  pages, MEASURE, PHRASE, LOAD), LOAD INSTRUMENT's MIDI, INSTRUMENT MENU, POOL badge, STEP lamps green, footer. Manual
+  instruments/midi.mdx + shots. Final review A fixes b201f12c (SEND EARLY under a moving tempo, on-time phrases after a
+  backward locate, catch-up spacing). Commits 25c001aa..b201f12c (29); ctest 1894 / 1894 (leaks on) at A8.
+  Per-commit notes (A1 …) were kept in the branch's ledger, not here.
+- 1.0.0 I1 — MERGE (feat/midi-instrument b201f12c into feat/1.0.0, 2026-12-22): MIDI slots play chord phrases.
+  PoolMidiOut keys notes by (owner, NoteEvent.voice); an Early Off ends its voice, the track's held-note end is an
+  Early AllOff; PhrasePlayer: the early player's guard + chord endVoices in start, stopBefore sends the chord Offs
+  (stamped with its lane + row time), stopFrom forgets them (the Cancel AllOff ended them), STOP / PLAY reset() drops
+  owed Offs (Track B carry-in), the no-SEND-EARLY branch flushes; emit uses stop(t, at) everywhere. MIDI MONO holds the
+  line's chord whole (§7.2: started and released together). chordsPlay / enginePhrase / trackerAddPhrase /
+  InstrumentScreen PHRASE by used() (MIDI too). NoteRouter kMaxEvents 64 → 128. Manual: Chords links, MONO chords.
+  CI: test_audio_return float → double cast (Clang -Wdouble-promotion); every changed TU checked with a real Clang.
+  Tests: 11 new wire-level chord cases (test_pool_midi_out [chord]) + a combined old-data codec case; engine 501 (2
+  skipped), midi 83, app 172 (1 skipped), plugin 83 (3 skipped), domain 76, services 105, gui 7, snapshot 153 (1
+  expected: sampling_edit); lints ok; full ctest -j2 (leaks on) 1946 / 1946; site build ok.
+  Not heard / not on the unit. Next: I2 (version 1.0.0, CHANGELOG).

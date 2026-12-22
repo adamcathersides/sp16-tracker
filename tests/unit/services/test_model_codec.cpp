@@ -465,3 +465,154 @@ TEST_CASE("model codec: an instrument's freesp16 sound (fork, P1 one pool) round
     CHECK(back->instruments[1].isPlugin());
     CHECK(back->instruments[1].outputTrack == 11);
 }
+
+TEST_CASE("model codec: a MIDI instrument (fork, 0.10.0, TrackerInstrument tag 26) round-trips", "[services][codec][midi]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(2);
+    auto& m = p->instruments[1];
+    m.midi.enabled = true;
+    m.midi.port = model::MidiPortSel::Both;
+    m.midi.channel = 10;
+    m.midi.program = 33;
+    m.midi.bankMsb = 1;
+    m.midi.bankLsb = 2;
+    m.midi.transpose = -12;
+    m.midi.voices = model::MidiVoices::Mono;
+    m.midi.audioIn = model::AudioReturn::Right;
+    m.midi.sendEarlyTenthsMs = 425;
+    m.outputTrack = 5;
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments == p->instruments);
+    CHECK(back->instruments[1].isMidi());
+    CHECK(back->instruments[1].used());
+    CHECK(back->instruments[1].midi.port == model::MidiPortSel::Both);
+    CHECK(back->instruments[1].midi.sendEarlyTenthsMs == 425);
+    CHECK_FALSE(back->instruments[0].isMidi());
+}
+
+TEST_CASE("model codec: a MIDI slot on a USB host device (fork, 0.10.0, MidiInstrument tag 11) round-trips; older MIDI "
+          "slots load without one",
+          "[services][codec][midi]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(1);
+    auto& m = p->instruments[0];
+    m.midi.enabled = true;
+    m.midi.port = model::MidiPortSel::Host;
+    m.midi.hostPort = "USB Synth MIDI 1";
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments == p->instruments);
+    CHECK(back->instruments[0].midi.port == model::MidiPortSel::Host);
+    CHECK(back->instruments[0].midi.hostPort == "USB Synth MIDI 1");
+
+    // A MIDI slot saved before host ports (tags 1–10 only): no host port, its port as saved.
+    cbor::Value old(cbor::Map {});
+    old.set(1, true);
+    old.set(2, 1); // USB
+    old.set(3, 4);
+    model::MidiInstrument in;
+    DecodeReport r2;
+    fromCbor(old, in, r2);
+    CHECK(r2.warnings.empty());
+    CHECK(in.enabled);
+    CHECK(in.port == model::MidiPortSel::Usb);
+    CHECK(in.channel == 4);
+    CHECK(in.hostPort.empty());
+    // The encoder leaves an empty host port out.
+    model::MidiInstrument din;
+    din.enabled = true;
+    bool hasTag11 = false;
+    const auto encDin = toCbor(din);
+    for (const auto& [k, v] : encDin.asMap())
+        hasTag11 = hasTag11 || (k == cbor::Value(11));
+    CHECK_FALSE(hasTag11);
+}
+
+TEST_CASE("model codec: an instrument saved before the MIDI slot loads with midi off", "[services][codec][midi]")
+{
+    // The encoder leaves a default midi out (tag 26) ...
+    model::TrackerInstrument plain;
+    plain.playback.sample = "s1";
+    const auto enc = toCbor(plain);
+    bool hasTag26 = false;
+    for (const auto& [k, v] : enc.asMap())
+        hasTag26 = hasTag26 || (k == cbor::Value(26));
+    CHECK_FALSE(hasTag26);
+    // ... and an old file is exactly a map without it: hand-built from the pre-MIDI tags (name 1, phrase 4, outputTrack 19).
+    cbor::Value old(cbor::Map {});
+    old.set(1, "Old kick");
+    old.set(4, 2);
+    old.set(19, 7);
+    model::TrackerInstrument in;
+    DecodeReport report;
+    fromCbor(old, in, report);
+    CHECK(report.warnings.empty());
+    CHECK(in.name == "Old kick");
+    CHECK(in.phrase == 2);
+    CHECK(in.outputTrack == 7);
+    CHECK(in.midi == model::MidiInstrument {});
+    CHECK_FALSE(in.isMidi());
+}
+
+TEST_CASE("model codec: an instrument saved before MIDI slots AND chord phrases loads as a one-column, non-MIDI slot "
+          "(1.0.0 merge)",
+          "[services][codec][midi][phrase]")
+{
+    // Hand-built as 0.9.0 wrote it: instrument tags name 1, phrases 3, phrase 4, outputTrack 19 (no midi tag 26); its
+    // phrase only tags 1-5 (no columns, tag 6) and rows only note / velocity (tags 1-2, no note2-4 / velocity2-4).
+    cbor::Value row(cbor::Map {});
+    row.set(1, 62);
+    row.set(2, 90);
+    cbor::Array rows;
+    rows.emplace_back(std::move(row));
+    cbor::Value phrase(cbor::Map {});
+    phrase.set(1, 1);
+    phrase.set(2, 4);
+    phrase.set(3, true);
+    phrase.set(4, 60);
+    phrase.set(5, cbor::Value(std::move(rows)));
+    cbor::Array phrases;
+    phrases.emplace_back(std::move(phrase));
+    cbor::Value old(cbor::Map {});
+    old.set(1, "Old lead");
+    old.set(3, cbor::Value(std::move(phrases)));
+    old.set(4, 0);
+    old.set(19, 3);
+    model::TrackerInstrument in;
+    DecodeReport report;
+    fromCbor(cbor::decode(cbor::encode(old)).value(), in, report);
+    CHECK(report.warnings.empty());
+    CHECK(in.name == "Old lead");
+    CHECK(in.outputTrack == 3);
+    CHECK(in.midi == model::MidiInstrument {});
+    CHECK_FALSE(in.isMidi());
+    REQUIRE(in.phrases.size() == 1);
+    const auto& ph = in.phrases[0];
+    CHECK(ph.columns == 1);
+    REQUIRE(ph.rows.size() == 1);
+    CHECK(ph.rows[0].note == 62);
+    CHECK(ph.rows[0].velocity == 90);
+    CHECK(ph.rows[0].note2 == model::kPhraseNoNote);
+    CHECK(ph.rows[0].note3 == model::kPhraseNoNote);
+    CHECK(ph.rows[0].note4 == model::kPhraseNoNote);
+    // A MIDI slot with a chord phrase round-trips with both.
+    in.midi.enabled = true;
+    in.midi.channel = 5;
+    in.phrases[0].columns = 3;
+    in.phrases[0].rows[0].note2 = 65;
+    in.phrases[0].rows[0].note3 = 69;
+    model::TrackerInstrument back;
+    DecodeReport report2;
+    fromCbor(cbor::decode(cbor::encode(toCbor(in))).value(), back, report2);
+    CHECK(report2.warnings.empty());
+    CHECK(back == in);
+}

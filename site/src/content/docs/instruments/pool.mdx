@@ -37,6 +37,7 @@ Each row shows the slot number, a badge and the instrument's name:
 |---|---|
 | `SMP` | A sample. |
 | `PLUG` | A CLAP plug-in. |
+| `MIDI` | A [MIDI instrument](/sp16-tracker/instruments/midi/): external gear. |
 | `MISS` | The sample file is missing. |
 
 The header counts the slots in use (`n / 64 USED`). The selected slot is marked ✓.
@@ -45,7 +46,7 @@ The header counts the slots in use (`n / 64 USED`). The selected slot is marked 
 |---|---|
 | <kbd>SELECT</kbd> turn | Move the focus. |
 | <kbd>SELECT</kbd> push, or a tap on the focused row | Select that slot and close the panel. |
-| **LOAD** | Load a sample or plug-in into the focused slot ([LOAD INSTRUMENT](/sp16-tracker/instruments/loading/)). |
+| **LOAD** | Load a sample, plug-in or MIDI instrument into the focused slot ([LOAD INSTRUMENT](/sp16-tracker/instruments/loading/)). |
 | **EDIT** | Open the focused slot's [INSTRUMENT MENU](/sp16-tracker/instruments/menu/). |
 | **DUP** | Copy the instrument into the next empty slot. |
 | **CLEAR** | Empty the slot. Tap twice: the first tap asks `SURE?`. |

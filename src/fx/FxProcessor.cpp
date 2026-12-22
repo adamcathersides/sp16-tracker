@@ -246,6 +246,18 @@ void FxProcessor::silenceAndClear() noexcept
     idle_ = false;
 }
 
+void FxProcessor::clearState() noexcept
+{
+    for (std::size_t t = 0; t < shells_.size(); ++t)
+    {
+        auto& s = shells_[t];
+        if (static_cast<int>(t) == cur_ && s.running())
+            s.clearNow();
+        else
+            s.clearOnNextActivation();
+    }
+}
+
 void FxProcessor::swap() noexcept // _FxProcessor._swap
 {
     const int p = pend_;

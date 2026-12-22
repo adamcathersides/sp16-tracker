@@ -2,6 +2,7 @@
 #include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
 
+#include <bit>
 #include <cmath>
 
 namespace engine::midi_rt
@@ -126,7 +127,7 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
     for (const auto& e : router.blockEvents())
     {
         const int t = e.track;
-        if (! (mask >> t & 1u))
+        if (! (mask >> t & 1u) || notes::poolMidiOnly(e)) // fork (0.10.0): SEND EARLY notes are the pool sender's
             continue;
         if (e.kind == notes::NoteKind::AllOff || e.kind == notes::NoteKind::Choke)
         {
@@ -179,18 +180,89 @@ void MidiStage::trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept
     }
 }
 
+// Fork (0.10.0): the pool MIDI sender (PoolMidiOut.h). Runs after the hanging-note guard of this block's stop.
+void MidiStage::poolOut(const BlockContext& ctx) noexcept
+{
+    for (int w = 0; w < 2; ++w) // slots whose address changed / that were removed: their notes end (old address)
+        for (std::uint64_t m = poolChanged_[static_cast<std::size_t>(w)]; m != 0; m &= m - 1)
+            poolOut_.slotChanged(w * 64 + std::countr_zero(m), blockStart_, outSched_);
+    poolChanged_ = {};
+    if (poolAllOff_)
+    {
+        poolAllOff_ = false;
+        poolOut_.allOff(blockStart_, outSched_);
+        poolOut_.forgetPrograms();
+    }
+    const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments, engine_->anyPoolMidi()};
+    if (ctx.startedThisBlock)
+        poolOut_.playStarted(lookup, blockStart_, outSched_);
+    const auto muted = static_cast<std::uint16_t>(~engine_->mixer().audibleMask());
+    poolOut_.process(engine_->router().blockEvents(), lookup, muted, blockStart_, outSched_);
+}
+
+void MidiStage::measure(const BlockContext& ctx, bool abort) noexcept
+{
+    if (engine_ == nullptr)
+        return;
+    if (latencyOwed_) // the last result found the event queue full: again until it goes (the UI waits for it)
+    {
+        if (! engine_->events().pushEvent(latency_))
+            return;
+        latencyOwed_ = false;
+    }
+    const auto& tr = engine_->transport().transport();
+    const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments};
+    const auto& inputs = engine_->buffers().inputs;
+    LatencyProbe::Block b;
+    b.start = blockStart_;
+    b.lookup = &lookup;
+    b.events = engine_->router().blockEvents();
+    b.inputs = inputs.data();
+    b.numInputs = static_cast<int>(inputs.size());
+    b.pool = &poolOut_;
+    const TimeAnchor& a = clock_.anchor(); // the same lead the port writers add to every deadline
+    b.minReplyFrames = (a.nsPerFrame > 0.0 ? std::llround(static_cast<double>(a.leadNs) / a.nsPerFrame) : 0) + kBlockFrames;
+    b.busy = ctx.playing || tr.state() == transport::State::Playing || tr.state() == transport::State::PreCount;
+    b.abort = abort || ctx.stoppedThisBlock || tr.stopAction() != transport::StopAction::None ||
+              tr.restartedThisBlock();
+    LatencyProbe::Result r;
+    if (! probe_.process(b, poolOut_, outSched_, r))
+        return;
+    EngineEvent e;
+    e.kind = EngineEvent::Kind::MidiLatency;
+    e.instrument = static_cast<std::int16_t>(r.instrument);
+    e.hits = static_cast<std::int8_t>(r.hits);
+    e.tenthsMs = static_cast<std::int16_t>(r.tenthsMs);
+    if (! engine_->events().pushEvent(e))
+    {
+        latency_ = e;
+        latencyOwed_ = true;
+    }
+}
+
+void MidiStage::endPoolNotes() noexcept
+{
+    outSched_.beginBlock(blockStart_);
+    probe_.end(blockStart_, outSched_);
+    poolOut_.allOff(blockStart_, outSched_);
+    outSched_.endBlock();
+}
+
 void MidiStage::processOut(const BlockContext& ctx) noexcept
 {
     if (engine_ == nullptr)
         return;
     outSched_.beginBlock(blockStart_);
+    bool probeAbort = poolAllOff_; // MEASURE: a project load, one of its ports reconnected
     for (int p = 0; p < kMaxPorts; ++p) // a port change ends that port's sounding notes
     {
         const std::uint32_t g = hub_.generation(p);
         if (g != generation_[static_cast<std::size_t>(p)])
         {
             generation_[static_cast<std::size_t>(p)] = g;
+            probeAbort = probeAbort || (probe_.ports() >> p & 1u) != 0;
             outSched_.allNotesOff(p);
+            poolOut_.portReset(p, blockStart_, outSched_);
             for (auto& ch : ccCache_[static_cast<std::size_t>(p)])
                 ch.fill(-1);
         }
@@ -198,7 +270,12 @@ void MidiStage::processOut(const BlockContext& ctx) noexcept
     auto& ts = engine_->transport();
     const auto& tr = ts.transport();
     if (ctx.stoppedThisBlock || ts.hardStopThisBlock() || tr.restartedThisBlock())
+    {
         outSched_.allNotesOff(); // the hanging-note guard: stop (a restart stopped too)
+        poolOut_.allOff(blockStart_, outSched_);
+    }
+    measure(ctx, probeAbort); // before the pool sender: a cancelled ping's Off precedes a pad's On of the same key
+    poolOut(ctx);
     const std::uint32_t ports = unitOut_ & (kMaxPorts < 32 ? (1u << kMaxPorts) - 1u : ~0u);
     trackOut(ctx, ports);
     const ClockOutSettings s {out_[static_cast<std::size_t>(Enable::Clock)], out_[static_cast<std::size_t>(Enable::StartStop)],

@@ -89,8 +89,11 @@ public:
 class NoteRouter
 {
 public:
-    static constexpr int kMaxEvents = 64;     // per block; further events of a block are refused
-    static constexpr int kMaxLiveEvents = 48; // live notes per block; the other 16 are kept for producers
+    // Per block; further Ons are refused (an end takes the newest On's place). 1.0.0: 128 (was 64) — chord phrases send
+    // up to 4 notes per line per track and SEND EARLY doubles a MIDI slot's song notes (Early + Shadow): a 16-track
+    // chord line alone is 64 events. ≈ 30 KB more (events_, applied_, the live lock ring); the sort stays O(n + 64).
+    static constexpr int kMaxEvents = 128;
+    static constexpr int kMaxLiveEvents = 48; // live notes per block; the other 80 are kept for producers
     static constexpr int kMaxHeldMidi = 64;   // MIDI notes held at once (further note-ons play unpaired: one shot)
 
     NoteRouter() noexcept;

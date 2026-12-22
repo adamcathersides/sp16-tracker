@@ -14,6 +14,8 @@
 // row: screen-local columns, read through the ParamSource when it knows the key, else kept here with v1's defaults.
 #include "gui/screens/browse/BrowseView.h"
 
+#include "core/Limits.h"
+
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
@@ -239,7 +241,7 @@ public:
             st.disabled = instrument_ < 0 && (empty || filterText()); // LOAD INSTRUMENT: PLUGIN, always there
             break;
         case kRailUnload:
-            st.disabled = empty;
+            st.disabled = instrument_ < 0 && empty; // LOAD INSTRUMENT: MIDI, always there
             break;
         case kRailDelete:
             st.destructive = true;
@@ -437,6 +439,11 @@ private:
                 host_->command({"browse.open", t0, 0, 0});
             break;
         case kRailUnload: // UNLOAD: at once, undoable, with a toast (UID-683)
+            if (instrument_ >= 0) // fork 0.10.0, LOAD INSTRUMENT: MIDI — the slot sends notes to external gear
+            {
+                loadMidi();
+                break;
+            }
             if (v != nullptr && ! v->assignedEmpty)
             {
                 host_->command({"browse.unload", t0, 0, 0});
@@ -450,6 +457,16 @@ private:
         default:
             break;
         }
+    }
+
+    // LOAD INSTRUMENT's MIDI (design §6.5): the slot becomes a MIDI slot (DIN, CH 1, AUDIO IN STEREO) heard on the
+    // selected track, and its page opens (an already identical MIDI slot: just its page).
+    void loadMidi()
+    {
+        host_->command({"trk.insMidi", instrument_, std::clamp(host_->state().selectedTrack - 1, 0, core::kTracks - 1), 0});
+        if (host_->values().spec("tracker.currentInstrument") != nullptr)
+            host_->values().set("tracker.currentInstrument", 0, static_cast<float>(instrument_));
+        host_->open("track.instrument");
     }
 
     ScreenHost* host_;
@@ -474,11 +491,13 @@ constexpr RailItemSpec kBrowseRail[] = {{RailItemSpec::Kind::Option, "FILTER TYP
                                         {RailItemSpec::Kind::Button, "ASSIGNED SAMPLE"},
                                         {RailItemSpec::Kind::Button, "UNLOAD"},
                                         {RailItemSpec::Kind::Button, "DELETE"}};
-// Fork, tracker-first: LOAD INSTRUMENT's rail — BROWSE's first three, then PLUGIN (a CLAP instrument into the slot).
+// Fork, tracker-first: LOAD INSTRUMENT's rail — BROWSE's first three, then PLUGIN (a CLAP instrument into the slot)
+// and (0.10.0) MIDI (the slot plays external gear).
 constexpr RailItemSpec kLoadInstrumentRail[] = {{RailItemSpec::Kind::Option, "FILTER TYPE"},
                                                 {RailItemSpec::Kind::Toggle, "PREVIEW"},
                                                 {RailItemSpec::Kind::Button, "SETTING"},
-                                                {RailItemSpec::Kind::Button, "PLUGIN"}};
+                                                {RailItemSpec::Kind::Button, "PLUGIN"},
+                                                {RailItemSpec::Kind::Button, "MIDI"}};
 } // namespace
 
 void registerBrowse(ScreenRegistry& screens, BodyRegistry& bodies)

@@ -33,10 +33,10 @@ struct ContextBarModel
     bool presetModified = false, presetNone = false;
     std::string_view presetChip{}; // "" = the selected track's chip; else a neutral chip with this text (SEND, MST)
     // Fork, P2 POOL: slot C is the INSTRUMENT chip — the selected pool slot (0–63), its label ("" = EMPTY), a plug-in's
-    // PLUG badge; a tap opens the POOL panel.
+    // PLUG badge (0.10.0: a MIDI slot's MIDI); a tap opens the POOL panel.
     int poolSlot = 0;
     std::string_view poolName{};
-    bool poolPlugin = false, poolOpen = false;
+    bool poolPlugin = false, poolMidi = false, poolOpen = false;
 };
 
 class ContextBar final : public Widget

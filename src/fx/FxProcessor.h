@@ -88,6 +88,9 @@ public:
     void setQuirkProfile(std::uint32_t mask) noexcept; // every instance, at its next activation (FX-053)
     void retrigger() noexcept;                         // FX-089: current and pending instance
     void silenceAndClear() noexcept;                   // FX-036
+    // Fork (0.10.0): FX-036's clear without its mute — the running type clears now, the others at their next
+    // activation (the caller has already faded the slot's output out: a return lane reused).
+    void clearState() noexcept;
 
     // Exactly 64 frames, in place. Returns false when the output is silence the caller may skip (Send only: Off or
     // disabled and settled; the buffer is then left as it was); true otherwise.

@@ -133,6 +133,9 @@ enum class ControlId : std::uint8_t
                           // the pool instrument a pad note without one plays (−1 = the track's own sound)
     SongLocate,           // fork, ARRANGER JUMP: value = song row; playing: it plays from the next row tick, stopped:
                           // the next start begins there (seq::TrackerPlayer::locate)
+    MidiPoolAllOff,       // fork (0.10.0): every held note of the MIDI pool slots ends (project load; app quit: task A4)
+    MidiMeasure,          // fork (0.10.0), MEASURE: value = pool slot to measure (stopped only), −1 = cancel a running
+                          // one; the result is EngineEvent::MidiLatency (engine/midi_rt/LatencyProbe.h)
     Count
 };
 

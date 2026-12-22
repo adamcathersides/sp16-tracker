@@ -3,8 +3,11 @@
 #include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
 #include "domain/TrackerEngine.h"
+#include "params/Params.h"
 
+#include "domain/ModelSlots.h"
 #include "edit/CommandBus.h"
+#include "edit/SetValue.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
@@ -145,6 +148,113 @@ TEST_CASE("tracker: phrase columns — set a note in column 2 + undo, COLUMNS cl
     CHECK(phrase().rows[2].note == 60);
     CHECK(phrase().rows[2].note2 == 64);
     CHECK(phrase().rows[2].note4 == 70);
+}
+
+TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced by a sample", "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    {
+        const auto& in = bus.project().instruments[4];
+        CHECK(in.isMidi());
+        CHECK(in.used());
+        CHECK(in.outputTrack == 2);
+        CHECK(in.playback.sample.empty());
+        CHECK_FALSE(in.isPlugin());
+        CHECK(in.midi.port == model::MidiPortSel::Din);
+        CHECK(in.midi.channel == 1);
+        CHECK(in.midi.program == -1);
+        CHECK(in.midi.audioIn == model::AudioReturn::Stereo);
+    }
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "DIN CH 01");
+    CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 4, 2)); // nothing changed
+    CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 128, 2));
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments.empty());
+    REQUIRE(bus.redo());
+
+    using F = domain::InstrumentField;
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiChannel, 17));
+    CHECK(bus.project().instruments[4].midi.channel == 16);
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "DIN CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 2));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "BOTH CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 1));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "USB CH 16");
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, 300));
+    CHECK(bus.project().instruments[4].midi.program == 127);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, -5));
+    CHECK(bus.project().instruments[4].midi.program == -1);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiBankMsb, 200));
+    CHECK(bus.project().instruments[4].midi.bankMsb == 127);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiBankLsb, 9));
+    CHECK(bus.project().instruments[4].midi.bankLsb == 9);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiTranspose, -99));
+    CHECK(bus.project().instruments[4].midi.transpose == -48);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiVoices, 1));
+    CHECK(bus.project().instruments[4].midi.voices == model::MidiVoices::Mono);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiAudioIn, 3));
+    CHECK(bus.project().instruments[4].midi.audioIn == model::AudioReturn::Right);
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiSendEarly, 5000));
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 1000);
+    // a name wins over the default label
+    bus.execute(edit::makeSetValue("x", domain::instrumentsValue(), [&] { auto l = bus.project().instruments; l[4].name = "Bass"; return l; }(),
+                                   edit::Coalesce::No));
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "Bass");
+
+    // the MIDI fields do nothing on a sample slot
+    REQUIRE(domain::trackerSetInstrument(bus, 6, "sha256:cc", "Hat"));
+    const auto before = bus.project().instruments;
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 6, F::MidiChannel, 5));
+    CHECK(bus.project().instruments == before);
+
+    // loading a sample or a plug-in makes the slot a plain one again
+    REQUIRE(domain::trackerSetInstrument(bus, 4, "sha256:aa", "Kick"));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    domain::SampleLoad load;
+    load.ref.id = "sha256:bb";
+    load.ref.name = "Snare";
+    load.frames = 1000;
+    REQUIRE(domain::trackerAssignSample(bus, 4, load));
+    CHECK_FALSE(bus.project().instruments[4].isMidi());
+    CHECK(bus.project().instruments[4].sample() == "sha256:bb");
+}
+
+TEST_CASE("tracker: a MIDI slot on a USB host device (0.10.0 A7b) — PORT by name, label, back to DIN",
+          "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 2, 0));
+    using F = domain::InstrumentField;
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiChannel, 2));
+    REQUIRE(domain::trackerSetMidiHostPort(bus, 2, "  USB Synth  "));
+    {
+        const auto& m = bus.project().instruments[2].midi;
+        CHECK(m.port == model::MidiPortSel::Host);
+        CHECK(m.hostPort == "  USB Synth  "); // the ALSA name as listed (matched exactly first)
+    }
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 2) == "USB Synth CH 02"); // trimmed + the channel
+    REQUIRE(domain::trackerSetMidiHostPort(bus, 2, "Grand Workstation 88 MIDI 1"));
+    const auto label = domain::trackerInstrumentLabel(bus.project(), 2);
+    CHECK(label == "Grand Wor CH 02"); // short: fits the 15 characters a slot's name shows
+    CHECK(label.size() <= 15);
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 2, "Grand Workstation 88 MIDI 1")); // unchanged
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 2, ""));                            // no name
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 3, "USB Synth"));                   // not a MIDI slot
+    // the field number alone cannot name a device (trackerSetMidiHostPort does)
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::MidiHostPort, 0));
+    // DIN / USB / BOTH again: the host device is forgotten
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiPort, 0));
+    CHECK(bus.project().instruments[2].midi.port == model::MidiPortSel::Din);
+    CHECK(bus.project().instruments[2].midi.hostPort.empty());
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 2) == "DIN CH 02");
+    // the PORT knob's values stay 0–2 (HOST only by name)
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiPort, 3));
+    CHECK(bus.project().instruments[2].midi.port == model::MidiPortSel::Both);
 }
 
 TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")
@@ -306,4 +416,38 @@ TEST_CASE("tracker: COLUMNS knob turns coalesce into one undo step (final review
     REQUIRE(bus.undo()); // the whole turn
     CHECK(bus.project().instruments[0].phrases[0].columns == 1);
     CHECK(bus.project().instruments[0].phrases[0].rows[0].note == 60); // the line edit is its own step
+}
+
+TEST_CASE("tracker: a MIDI slot (0.10.0) takes phrases and its own LFO; MEASURE writes SEND EARLY as its own undo step",
+          "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 4, 2));
+    // Phrases: as on a sample slot (the engine gets them too).
+    REQUIRE(domain::trackerAddPhrase(bus, 4) == 0);
+    REQUIRE(domain::trackerSetPhraseLine(bus, 4, 0, 0, 64, 100));
+    CHECK(bus.project().instruments[4].phrases.size() == 1);
+    CHECK(domain::trk::enginePhrase(bus.project(), 4, 0) != nullptr);
+    CHECK(domain::trk::enginePhrase(bus.project(), 4, 1) != nullptr);
+    // Its LFO (the INSTRUMENT MENU's LFO card); the sample's sound parameters stay off.
+    const auto* speed = params::find("lfo.speed");
+    REQUIRE(speed != nullptr);
+    REQUIRE(domain::setInstrumentParam(bus, 4, speed->id, 3.0));
+    CHECK(domain::instrumentParam(bus.project(), 4, speed->id).has_value());
+    const auto* start = params::find("playback.start");
+    REQUIRE(start != nullptr);
+    CHECK_FALSE(domain::instrumentParam(bus.project(), 4, start->id).has_value());
+    CHECK_FALSE(domain::setInstrumentParam(bus, 4, start->id, 100.0));
+    // MEASURE's result: one undo step of its own, even right after a SEND EARLY knob turn.
+    REQUIRE(domain::trackerSetInstrumentField(bus, 4, domain::InstrumentField::MidiSendEarly, 20));
+    REQUIRE(domain::trackerSetMeasuredSendEarly(bus, 4, 74));
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 74);
+    CHECK_FALSE(domain::trackerSetMeasuredSendEarly(bus, 4, 74)); // unchanged
+    REQUIRE(domain::trackerSetMeasuredSendEarly(bus, 4, 1400));    // clamped to the most
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 1000);
+    REQUIRE(bus.undo());
+    REQUIRE(bus.undo());
+    CHECK(bus.project().instruments[4].midi.sendEarlyTenthsMs == 20);
+    REQUIRE(domain::trackerSetInstrument(bus, 6, "sha256:cc", "Hat"));
+    CHECK_FALSE(domain::trackerSetMeasuredSendEarly(bus, 6, 74)); // not a MIDI slot
 }

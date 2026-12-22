@@ -154,6 +154,24 @@ struct Phrase
     friend bool operator== (const Phrase&, const Phrase&) = default;
 };
 
+// Fork (0.10.0): a MIDI instrument — the slot sends its notes to external gear (design §6.1); its audio comes back
+// from LINE IN (audioIn) through the slot's FX onto outputTrack. A slot is MIDI when `enabled`.
+struct MidiInstrument
+{
+    bool enabled = false;
+    MidiPortSel port = MidiPortSel::Din;
+    int channel = 1;                    // 1–16
+    int program = -1;                   // −1 = none, 0–127
+    int bankMsb = -1, bankLsb = -1;     // −1 = none, 0–127
+    int transpose = 0;                  // −48…+48 semitones
+    MidiVoices voices = MidiVoices::Poly;
+    AudioReturn audioIn = AudioReturn::Stereo;
+    int sendEarlyTenthsMs = 0;          // 0–1000 (tenths of a millisecond: 0.0–100.0 ms)
+    std::string hostPort {};            // port Host: the device's port name as listed (ALSA's), "" = none
+    Unknown unknown {};
+    friend bool operator== (const MidiInstrument&, const MidiInstrument&) = default;
+};
+
 struct TrackerInstrument
 {
     std::string name {};   // shown in the INSTR list ("" = the sample's name)
@@ -178,9 +196,12 @@ struct TrackerInstrument
     std::array<EffectSlot, core::kInsertsPerTrack> insertFx {};
     // Its LFO (freesp16's): runs on the track that plays it; FX1 / FX2 destinations are its own FX.
     Lfo lfo {};
+    // 0.10.0: a MIDI instrument (exactly one kind per slot; its outputTrack is the one above).
+    MidiInstrument midi {};
     const std::string& sample() const noexcept { return playback.sample; }
     bool isPlugin() const noexcept { return ! plugin.id.empty(); }
-    bool used() const noexcept { return ! playback.sample.empty() || isPlugin(); }
+    bool isMidi() const noexcept { return midi.enabled; }
+    bool used() const noexcept { return ! playback.sample.empty() || isPlugin() || isMidi(); }
     Unknown unknown {};
     friend bool operator== (const TrackerInstrument&, const TrackerInstrument&) = default;
 };

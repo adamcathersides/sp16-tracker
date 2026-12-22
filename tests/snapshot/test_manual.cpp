@@ -484,3 +484,50 @@ TEST_CASE("manual: RENDER AUDIO", "[.manual]")
     REQUIRE(fx.shell->open("project.renderAudio"));
     snapshot::writePpm(snapshot::render(fx.settle()), shotPath("render"));
 }
+
+// 0.10.0: MIDI instruments — LOAD INSTRUMENT with its MIDI button, the MIDI page (both knob pages), the INSTRUMENT MENU.
+TEST_CASE("manual: MIDI instruments", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    auto& v = song();
+    name(v, 8, "USB Synth CH 02", TrackerView::InstrumentKind::Midi);
+    auto& m = v.instrumentPlay[8].midi;
+    m.port = 3; // a USB host device
+    m.hostIndex = 0;
+    m.hostConnected = true;
+    std::snprintf(m.hostName.data(), m.hostName.size(), "USB Synth");
+    m.channel = 2;
+    m.program = 12;
+    m.bankMsb = 1;
+    m.transpose = 0;
+    m.audioIn = 1;
+    m.sendEarly = 74;
+    m.latencyHits = 5;
+    m.latencyTenths = 74;
+    m.returnState = TrackerView::MidiPlay::kReturnOwn;
+    m.returnTrack = 5;
+    v.instrumentPlay[8].outputTrack = 5;
+    v.midiHostCount = 1;
+    std::snprintf(v.midiHostPorts[0].data(), v.midiHostPorts[0].size(), "USB Synth");
+    fx.views["tracker"] = &v;
+    trackNames(fx);
+
+    context(fx, 9, "");
+    fx.shell->state().browseInstrument = 9;
+    REQUIRE(fx.shell->open("track.browseInstrument"));
+    shot(fx, "load-instrument-midi");
+
+    context(fx, 8, "USB Synth CH 02");
+    fx.shell->state().poolMidi = true;
+    fx.values.set("tracker.currentInstrument", 0, 8.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    shot(fx, "instrument-midi");
+    const auto r = gui::layout::railItemOf(4, 5); // KNOBS: page 2
+    const auto lx = static_cast<std::int16_t>(std::lround((r.x + 20) / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround((r.y + 20) / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+        fx.shell->dispatch({hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly}, fx.now);
+    shot(fx, "instrument-midi-audio");
+    REQUIRE(fx.shell->open("instrument.menu"));
+    shot(fx, "instrument-menu-midi");
+}

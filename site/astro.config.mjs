@@ -99,6 +99,7 @@ export default defineConfig({
 								{ slug: 'instruments/sampling' },
 							],
 						},
+						{ slug: 'instruments/midi' },
 						{ slug: 'instruments/phrases' },
 					],
 				},

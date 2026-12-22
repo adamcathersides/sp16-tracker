@@ -16,7 +16,7 @@ namespace engine::seq
 std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
 {
     auto img = std::make_unique<SongImage>(); // rt-ok: message thread
-    img->lpb = std::clamp(song.lpb, 1, 32);
+    img->lpb = std::clamp(song.lpb, 1, 32); // (TrackerPlayer's SEND EARLY ring is sized for LPB ≤ 32)
     std::int32_t row = 0;
     for (const int index : song.order)
     {
@@ -79,6 +79,19 @@ std::unique_ptr<SongImage> buildSong(const model::TrackerSong& song)
         else
             e.instrument = last[e.track] >= 0 ? last[e.track] : std::int16_t {0};
     }
+    // SEND EARLY (fork 0.10.0): the instrument each event's track holds before it (−1 after an OFF / CUT); before the
+    // track's first event, what it holds at the song's end (the song loops).
+    std::array<std::int16_t, core::kTracks> holds {};
+    holds.fill(-1);
+    for (int pass = 0; pass < 2; ++pass)
+        for (auto& e : img->events)
+        {
+            if (e.note == model::trk::kNoteNone)
+                continue; // controls only
+            if (pass == 1)
+                e.held = holds[e.track];
+            holds[e.track] = e.note >= 0 ? e.instrument : std::int16_t {-1};
+        }
     img->finish();
     return img;
 }
@@ -95,6 +108,24 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice:
     s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
     const params::ParamSpec* dest = i.lfo.destination.empty() ? nullptr : params::find(i.lfo.destination);
     s.lfo = mod::LfoParams::fromModel(i.lfo, dest != nullptr ? dest->id : mod::kNoDest);
+    if (i.midi.enabled)
+    {
+        const auto& m = i.midi;
+        auto& o = s.midi;
+        o.on = true;
+        o.portMask = m.port == model::MidiPortSel::Din    ? 1
+                     : m.port == model::MidiPortSel::Usb  ? 2
+                     : m.port == model::MidiPortSel::Both ? 3
+                                                          : 0; // Host: hostMask, resolved by the app (SampleHost)
+        o.channel = static_cast<std::uint8_t>(std::clamp(m.channel, 1, 16) - 1);
+        o.program = static_cast<std::int16_t>(std::clamp(m.program, -1, 127));
+        o.bankMsb = static_cast<std::int16_t>(std::clamp(m.bankMsb, -1, 127));
+        o.bankLsb = static_cast<std::int16_t>(std::clamp(m.bankLsb, -1, 127));
+        o.transpose = static_cast<std::int8_t>(std::clamp(m.transpose, -48, 48));
+        o.mono = m.voices == model::MidiVoices::Mono;
+        o.audioIn = static_cast<std::uint8_t>(m.audioIn);
+        o.sendEarlyTenthsMs = static_cast<std::uint16_t>(std::clamp(m.sendEarlyTenthsMs, 0, 1000));
+    }
     if (! insertTypes.empty())
         for (int u = 0; u < fxbank::kInsertUnits; ++u)
             s.fx[static_cast<std::size_t>(u)] =
