@@ -174,12 +174,14 @@ void ReturnLanes::poolChanged(int index, bool fxChanged, bool lfoChanged) noexce
     for (int i = 0; i < kReturnLanes; ++i)
     {
         auto& ln = lanes_[static_cast<std::size_t>(i)];
-        if (ln.cur.input < 0 || ln.cur.owner != index || ! (plan_.lane[static_cast<std::size_t>(i)] == ln.cur))
-            continue; // not its lane, or the lane is about to change (it loads its next owner's FX after the fade)
+        if (ln.cur.input < 0 || ln.cur.owner != index)
+            continue;
+        if (lfoChanged)
+            ln.lfoDirty = true; // the pointee changed in place: harmless on a lane about to change
+        if (! (plan_.lane[static_cast<std::size_t>(i)] == ln.cur))
+            continue; // the lane is about to change: it loads its owner's FX after the fade (advance checks again)
         if (fxChanged)
             load(i);
-        if (lfoChanged)
-            ln.lfoDirty = true;
     }
 }
 
@@ -207,7 +209,11 @@ void ReturnLanes::advance(int lane) noexcept
 {
     auto& ln = lanes_[static_cast<std::size_t>(lane)];
     const ReturnPlan& want = plan_.lane[static_cast<std::size_t>(lane)];
-    if (want == ln.cur)
+    // The owner's FX changed while the lane was on its way elsewhere (poolChanged skipped it) and the change was
+    // undone: the lane still holds the old FX — it reloads through the usual fade.
+    const bool stale = ln.cur.input >= 0 && ln.cur.owner >= 0 && pool_ != nullptr && ln.cur.owner < poolCount_ &&
+                       pool_[ln.cur.owner].fx != ln.loaded;
+    if (want == ln.cur && ! stale)
     {
         ln.wetTarget = ln.cur.input >= 0 ? 1.0f : 0.0f;
         return;

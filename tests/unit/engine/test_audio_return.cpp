@@ -669,3 +669,33 @@ TEST_CASE("return: no MIDI slot with an input — no lane, no track kept alive",
     CHECK(r.e->buffers().activeTracks == 0u);
     CHECK_FALSE(r.e->returns().plan().live());
 }
+
+TEST_CASE("return: an FX edit while the lane fades, then the change undone — the lane ends on the new FX",
+          "[return][engine][fx]")
+{
+    Rig r;
+    const int comp = typeOf(r.e->returns().fx().slot(0), "compressor");
+    const int filt = typeOf(r.e->returns().fx().slot(0), "filter");
+    REQUIRE((comp >= 0 && filt >= 0));
+    PoolSettings s = midiSlot(kStereo, 3);
+    s.fx[0].type = static_cast<std::int8_t>(comp);
+    REQUIRE(r.install(0, s));
+    r.run(32);
+    REQUIRE(r.e->returns().current(0).track == 3);
+    s.outputTrack = 5; // the change: lane 0 starts fading out on 3
+    REQUIRE(r.install(0, s));
+    r.run(1);
+    s.fx[0].type = static_cast<std::int8_t>(filt); // the FX edit while it fades
+    REQUIRE(r.install(0, s));
+    r.run(1);
+    s.outputTrack = 3; // the change undone, all within 20 ms
+    REQUIRE(r.install(0, s));
+    r.run(64);
+    REQUIRE(r.e->returns().current(0).track == 3);
+    CHECK(r.e->returns().current(0).owner == 0);
+    CHECK(r.e->returns().fx().slot(engine::fxbank::insertSlot(0, 0)).pending() == filt);
+    CHECK(r.e->returns().trackMask() == 1u << 3);
+    r.clearMeasure();
+    r.run(8);
+    CHECK(r.energy(3) > 0.01);
+}
