@@ -134,6 +134,29 @@
 - [ ] Step 1: Failing snapshot / app tests: LOAD INSTRUMENT shows MIDI; MIDI page both knob pages; POOL badge; footer; INSTRUMENT MENU; clash + monitor warnings; MEASURE result lines; e2e bytes.
 - [ ] Step 2: FAIL. Step 3: implement. Step 4: `tests_app`, `tests_snapshot` (1 expected fail: sampling_edit), `tests_gui`, `tests_surface` PASS; re-record only goldens this task changes. Step 5: Commit.
 
+### Task A7b: USB-A host devices as MIDI slot ports
+
+Developer 2026-12-22: "ideally we need to use the USB-A for midi devices too". The unit's kernel has SND_USB_AUDIO (class-compliant
+USB MIDI on the USB-A host port shows up as an ALSA rawmidi card); Imx6MidiSystem::ports() already lists such cards by name as
+further ports (hub slots 2+, beside the fixed DIN / USB-B slots), and MidiHost tracks them (slots_, attached).
+
+**Files:** `src/model/TrackerInstrument.h` (MidiPortSel gains `Host = 3`, appended; MidiInstrument gains `std::string hostPort`,
+next free tag; empty = none), codec test; `src/domain/TrackerEdits.{h,cpp}` (InstrumentField MidiHostPort appended; label "USB <name> CH 02"
+for host ports), `src/engine/voice/PoolSettings.h` (PoolMidi gains `std::uint32_t hostMask = 0` = resolved hub slot bits; portMask
+stays DIN / USB-B), SongBuilder / poolSettingsOf (copy), `src/app/SampleHost.cpp` or `MidiHost` (resolve hostPort name → hub slot
+mask whenever the port list changes or the slot changes; send PoolSettings again), `PoolMidiOut` (send to din/usb per portMask plus
+hostMask; a mask change = slotChanged: Offs at the OLD address while the old port is still attached, else just clear the held entries),
+`LatencyProbe` (pings go to hostMask too), `InstrumentScreen` (PORT knob: DIN · USB · BOTH · then each attached host device by name;
+a saved host port that is unplugged shows "NOT CONNECTED" and stays selected; info line `PORT USB HOST (name)`).
+
+Rules: matching by the ALSA port name (exact, then case-insensitive); two devices with the same name: the first attached; a device
+replugged comes back to the same slot without user action; no allocation on the audio thread (masks only).
+
+- [ ] Steps: failing tests — codec round-trip + old data; domain field + label; engine: a host-port slot's note reaches only that
+hub slot; mask change ends held notes; unplug (mask 0) sends nothing and holds nothing; app: a fake extra port attached / detached
+re-resolves the mask; snapshot: PORT knob lists a host device, NOT CONNECTED. → FAIL → implement → tests_engine, tests_midi,
+tests_app, tests_snapshot (1 expected), tests_services, lints → commit.
+
 ### Task A8: Manual + Track A wrap-up
 
 **Files:** `site/src/content/docs/…` new page "MIDI instruments" under Instruments (wiring, LOAD › MIDI, audio return + its FX chain, MEASURE / SEND EARLY, MONO / POLY, shared channels + PROGRAM NONE, limits: pads lag, RENDER excludes external audio, one stereo LINE IN), `site/astro.config.mjs` sidebar, POOL / LOAD / reference pages; `tests/snapshot/test_manual.cpp` shots for the MIDI page; `docs/tracker/STATUS.md`.
