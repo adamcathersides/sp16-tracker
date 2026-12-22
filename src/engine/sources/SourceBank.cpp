@@ -73,7 +73,7 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
 {
     using notes::NoteKind;
     const int t = e.track & (kTracks - 1);
-    const bool sequenced = e.noteId == notes::kNoNote; // the tracker's notes: one channel per track
+    const bool sequenced = e.source == notes::NoteSource::Sequencer; // the tracker's notes (the router gave them ids): one note per (track, voice)
     switch (e.kind)
     {
     case NoteKind::On:
@@ -105,20 +105,35 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
             if (nextPoolNoteId_ <= 0x40000000)
                 nextPoolNoteId_ = 0x40000000;
             poolHeld_[idx(t)][static_cast<std::size_t>(voice)] = {static_cast<std::int16_t>(slot), n.noteId, n.semitones,
-                                                                  static_cast<std::uint8_t>(voice), true};
+                                                                  static_cast<std::uint8_t>(voice)};
         }
         else
         {
             auto& live = poolLive_[idx(t)];
             auto* free = &live[0];
+            bool found = false;
             for (auto& l : live)
                 if (l.slot < 0)
                 {
                     free = &l;
+                    found = true;
                     break;
                 }
-            *free = {static_cast<std::int16_t>(slot), n.noteId, n.semitones, static_cast<std::uint8_t>(voice),
-                    e.source == notes::NoteSource::Sequencer};
+            if (! found && free->slot >= 0) // full: the evicted note ends now, not silently
+            {
+                if (auto* q = poolPlugin(free->slot); q != nullptr)
+                {
+                    notes::NoteEvent off;
+                    off.track = static_cast<std::uint8_t>(t);
+                    off.kind = NoteKind::Off;
+                    off.frame = e.frame;
+                    off.noteId = free->noteId;
+                    off.semitones = free->semitones;
+                    off.voice = free->voice;
+                    q->push(off);
+                }
+            }
+            *free = {static_cast<std::int16_t>(slot), n.noteId, n.semitones, static_cast<std::uint8_t>(voice)};
         }
         p->push(n);
         return true;
@@ -126,20 +141,7 @@ bool SourceBank::routePool(const notes::NoteEvent& e) noexcept
     case NoteKind::Off:
         if (sequenced) // a chord column's OFF: no id, only the voice; the sample / other sinks still see it too
         {
-            const int voice = e.voice < kVoices ? e.voice : 0;
-            endPoolNote(t, e.frame, NoteKind::Off, voice);
-            for (auto& l : poolLive_[idx(t)]) // the notes a phrase started with the router's ids
-                if (l.slot >= 0 && l.sequenced && l.voice == voice)
-                {
-                    if (auto* p = poolPlugin(l.slot); p != nullptr)
-                    {
-                        notes::NoteEvent off = e;
-                        off.noteId = l.noteId;
-                        off.semitones = l.semitones;
-                        p->push(off);
-                    }
-                    l = {};
-                }
+            endPoolNote(t, e.frame, NoteKind::Off, e.voice < kVoices ? e.voice : 0);
             return e.voice > 0; // a voice > 0 has no sample voice to end
         }
         if (! sequenced)

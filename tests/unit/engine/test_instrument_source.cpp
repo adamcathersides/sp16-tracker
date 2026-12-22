@@ -6,6 +6,7 @@
 #include "engine/Engine.h"
 #include "engine/bridge/EngineBridge.h"
 #include "VoiceHarness.h"
+#include "engine/seq/PhrasePlayer.h"
 #include "engine/sources/InstrumentSource.h"
 
 #include <catch_amalgamated.hpp>
@@ -480,4 +481,102 @@ TEST_CASE("instrument: a sample instrument plays column 0 only (voice 1 starts n
     for (int i = 0; i < 4; ++i)
         peak = std::max(peak, rig.block());
     CHECK(peak > 0.0f);
+}
+
+namespace
+{
+// Counts the notes a pool plug-in holds: an On adds its id, an Off by id removes it.
+struct HeldSynth final : engine::sources::InstrumentSource
+{
+    static constexpr int kMax = 64; // fixed: push runs on the audio thread (no allocation)
+    void push(const engine::notes::NoteEvent& e) noexcept override
+    {
+        if (e.kind == engine::notes::NoteKind::On && n < kMax)
+            ids[static_cast<std::size_t>(n++)] = e.noteId, ++ons;
+        else if (e.kind == engine::notes::NoteKind::Off)
+            for (int i = 0; i < n; ++i)
+                if (ids[static_cast<std::size_t>(i)] == e.noteId)
+                {
+                    ids[static_cast<std::size_t>(i)] = ids[static_cast<std::size_t>(--n)];
+                    break;
+                }
+    }
+    void allNotesOff(int) noexcept override { n = 0; }
+    bool render(const engine::BlockContext&, float*, float*) noexcept override { return false; }
+    bool sounding() const noexcept override { return false; }
+    void drop(const engine::BlockContext&) noexcept override {}
+    std::array<std::int32_t, kMax> ids {};
+    int n = 0; // held notes
+    int ons = 0;
+};
+
+struct RouterSink
+{
+    engine::notes::NoteRouter& r;
+    bool push(const engine::notes::NoteEvent& e) { return r.push(e); }
+};
+} // namespace
+
+TEST_CASE("instrument: a looping 4-column phrase through the router holds at most one note per column on a pool PLUGIN",
+          "[engine][plugin][trk][chord]")
+{
+    Rig rig;
+    auto* synth = new HeldSynth;
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, synth,
+                                   [](const void* p) noexcept { delete static_cast<const HeldSynth*>(p); }));
+    rig.block();
+    engine::seq::PhraseImage img;
+    img.lines = 2;
+    img.lpb = 4;
+    img.columns = 4;
+    for (int c = 0; c < 4; ++c)
+        for (int l = 0; l < 2; ++l)
+            img.note[static_cast<std::size_t>(c)][static_cast<std::size_t>(l)] = static_cast<std::int8_t>(60 + c * 3 + l);
+    engine::seq::PhrasePlayer pp;
+    pp.start(3, &img, 5, 60, 127, 0.0);
+    RouterSink sink {rig.e->router()};
+    const double perBlock = 0.125; // 64 frames; a line every 2 blocks
+    for (int b = 0; b < 32; ++b)   // 16 lines = 8 passes
+    {
+        pp.process(b * perBlock, (b + 1) * perBlock, perBlock / engine::kBlockFrames, sink);
+        rig.block();
+        CHECK(synth->n <= 4);
+    }
+    CHECK(synth->ons == 64); // 4 columns x 16 lines
+    CHECK(synth->n == 4);
+    engine::notes::NoteEvent all;
+    all.track = 3;
+    all.kind = engine::notes::NoteKind::AllOff;
+    all.source = engine::notes::NoteSource::Sequencer;
+    rig.e->router().push(all);
+    rig.block();
+    CHECK(synth->n == 0); // nothing left hanging
+}
+
+TEST_CASE("instrument: a full live-note table ends the evicted note instead of dropping it", "[engine][plugin][trk]")
+{
+    Rig rig;
+    auto* synth = new HeldSynth;
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, synth,
+                                   [](const void* p) noexcept { delete static_cast<const HeldSynth*>(p); }));
+    rig.block();
+    auto& bank = rig.e->sources();
+    std::array<float, model::kLockSlotCount> values {};
+    values[static_cast<std::size_t>(model::LockSlot::Instrument)] = 5.0f;
+    engine::notes::LockSet locks;
+    locks.mask = std::uint64_t {1} << static_cast<int>(model::LockSlot::Instrument);
+    locks.values = values.data();
+    for (int i = 1; i <= 9; ++i) // 9 held pad notes on one track: the table holds 8
+    {
+        engine::notes::NoteEvent n;
+        n.track = 2;
+        n.kind = engine::notes::NoteKind::On;
+        n.velocity = 100;
+        n.noteId = i;
+        n.source = engine::notes::NoteSource::Pad;
+        n.locks = &locks;
+        bank.push(n);
+    }
+    CHECK(synth->ons == 9);
+    CHECK(synth->n == 8); // the evicted one got its Off
 }

@@ -87,7 +87,6 @@ private:
         std::int32_t noteId = notes::kNoNote;
         std::int8_t semitones = 0;
         std::uint8_t voice = 0;  // the chord column (0.10.0)
-        bool sequenced = false;  // from the song / a phrase (its Off names no id, only the voice)
     };
     static constexpr int kLivePoolNotes = 8;
     static constexpr int kVoices = 4; // chord columns
