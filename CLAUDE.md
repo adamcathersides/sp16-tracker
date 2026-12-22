@@ -87,7 +87,8 @@ CLEAN-UP DECIDED (Developer 2026-12-22: "yes cleanup anything that isn't used an
 QUANTIZE (they do nothing) and the per-track sound types (THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track
 plug-ins; move the instruments' sound parameters off model::Track first). Do it AFTER the 0.10.0 branches meet
 (I1), on its own branch: it touches MidiStage / MidiOutGen / ThruSource, which the MIDI slots reuse — keep those.
-0.10.0 IN PROGRESS: worktrees .claude/worktrees/midi (feat/midi-instrument) + chords (feat/chord-phrases); ledgers
+RELEASE = 1.0.0 (Developer 2026-12-22: "lets make this version 1.0.0 - feels like a milestone"): I2 sets SP16_TRACKER_VERSION 1.0.0 + CHANGELOG [1.0.0], not 0.10.0.
+0.10.0 work (= 1.0.0) IN PROGRESS: worktrees .claude/worktrees/midi (feat/midi-instrument) + chords (feat/chord-phrases); ledgers
 in each worktree's .superpowers/sdd/2026-12-22-midi-instruments-chord-phrases/progress.md (resume from them).
 Then the next-release idea below (verbose system monitoring), unless Developer brings something else.
 Debug tip (found 2026-12-22): tests_app's hidden [.diag] cases play a saved bundle (SP16_DIAG_BUNDLE = a .sixteen,
