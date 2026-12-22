@@ -8,12 +8,15 @@
 #include "deck/platforms/shared/midi/LoopbackMidi.h"
 #include "domain/SystemSettings.h"
 #include "edit/CommandBus.h"
+#include "engine/Engine.h"
 #include "engine/midi_rt/MidiStage.h"
 #include "model/Project.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <filesystem>
+#include <mutex>
 
 namespace
 {
@@ -44,11 +47,41 @@ public:
     base::Result<std::unique_ptr<hal::MidiPort>> open(const std::string& id) override
     {
         for (const auto& p : infos)
+            if (p.id == id && wire != nullptr && id.starts_with("rec:"))
+                return std::unique_ptr<hal::MidiPort>(std::make_unique<RecordingPort>(p, *wire));
+        for (const auto& p : infos)
             if (p.id == id)
                 return std::unique_ptr<hal::MidiPort>(std::make_unique<platform::shared::LoopbackMidiPort>(p));
         return base::Result<std::unique_ptr<hal::MidiPort>>::failure("MIDI port not found", id);
     }
     std::uint64_t changeCount() noexcept override { return changes; }
+
+    // Fork (0.10.0): ports "rec:…" record what is written to them here (they outlive the port).
+    struct Wire
+    {
+        std::mutex m;
+        std::vector<std::uint8_t> bytes;
+    };
+    class RecordingPort final : public hal::MidiPort
+    {
+    public:
+        RecordingPort(hal::MidiPortInfo info, Wire& wire) : info_(std::move(info)), wire_(wire) {}
+        const hal::MidiPortInfo& info() const noexcept override { return info_; }
+        int inputHandle() const noexcept override { return -1; }
+        int read(std::span<std::uint8_t>, std::int64_t&) noexcept override { return 0; }
+        int write(std::span<const std::uint8_t> bytes) noexcept override
+        {
+            std::lock_guard lock(wire_.m);
+            wire_.bytes.insert(wire_.bytes.end(), bytes.begin(), bytes.end());
+            return static_cast<int>(bytes.size());
+        }
+        bool lost() const noexcept override { return false; }
+
+    private:
+        hal::MidiPortInfo info_;
+        Wire& wire_;
+    };
+    Wire* wire = nullptr;
 
     std::vector<hal::MidiPortInfo> infos;
     std::uint64_t changes = 0;
@@ -246,4 +279,46 @@ TEST_CASE("MidiHost: a session SYNC SOURCE (the DJS-1000's SYNC key) follows the
     CHECK_FALSE(r.settings.inSession("midi.syncSource"));
     CHECK(r.settings.get("midi.syncSource", 0) == 0.0f);
     CHECK_FALSE(r.host->wanted().in[0]);
+}
+
+TEST_CASE("MidiHost: at quit the MIDI slots' held notes end on the wire before the ports close (fork 0.10.0)",
+          "[poolmidi]")
+{
+    FakeMidi::Wire wire;
+    Rig r;
+    r.system.wire = &wire;
+    r.system.add("rec:din", "DIN", 0);
+    r.start();
+    r.step();
+    REQUIRE(r.host->ports().attached(0));
+    auto& engine = r.engine.engine();
+    engine::voice::PoolSettings slot;
+    slot.midi.on = true;
+    slot.midi.portMask = 1; // DIN
+    slot.midi.channel = 2;
+    engine.setPoolSettings(5, slot);
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    std::array<float, model::kLockSlotCount> values {};
+    values[kInstr] = 5.0f;
+    const engine::notes::LockSet locks {std::uint64_t {1} << kInstr, values.data(), nullptr};
+    engine::notes::NoteEvent on {};
+    on.track = 3;
+    on.kind = engine::notes::NoteKind::On;
+    on.source = engine::notes::NoteSource::Pad;
+    on.velocity = 100;
+    on.semitones = 4; // E-4 = 64
+    on.locks = &locks;
+    REQUIRE(engine.router().push(on));
+    engine.processBlock();
+    REQUIRE(engine.midi().poolOut().heldCount() == 1);
+    r.host->endPoolNotes();
+    CHECK(engine.midi().poolOut().heldCount() == 0);
+    r.host.reset(); // the ports close
+    std::lock_guard lock(wire.m);
+    const auto& b = wire.bytes;
+    const auto find = [&](std::initializer_list<std::uint8_t> m) {
+        return std::search(b.begin(), b.end(), m.begin(), m.end()) != b.end();
+    };
+    CHECK(find({0x92, 64, 100}));
+    CHECK(find({0x82, 64, 0}));
 }

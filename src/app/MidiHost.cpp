@@ -66,6 +66,15 @@ MidiHost::~MidiHost()
     ports_.reset(); // detaches every port: the threads end before the engine's hub goes
 }
 
+void MidiHost::endPoolNotes() noexcept
+{
+    auto& stage = engine_.engine().midi();
+    const int held = stage.poolOut().heldCount();
+    stage.endPoolNotes();
+    if (held > 0 && ! ports_->flushOut(500'000'000))
+        DECK_LOG_WARN("midi", "quit: %d MIDI slot notes ended, not all written in time", held);
+}
+
 std::vector<std::string> MidiHost::portNames() const
 {
     std::vector<std::string> out;

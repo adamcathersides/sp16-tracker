@@ -868,6 +868,8 @@ int run(hal::PlatformSettings settings)
     audioHost.reset(); // the master is stopped and closed, then the interface, before the engine it called goes
     plugins.reset();  // nothing renders them now
     gui.reset();
+    if (midi)
+        midi->endPoolNotes(); // fork (0.10.0): the audio has stopped; the MIDI slots' notes end on the wire first
     midi.reset(); // the port threads end before the engine's MIDI hub goes
     samples.detach();
     if (document)

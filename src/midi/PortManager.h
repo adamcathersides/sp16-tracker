@@ -85,6 +85,10 @@ public:
     // MIDI OUT MODE (route()) and the unit's own transport outputs (the merge filter). Takes effect at once.
     void setRouting(const Routing& r, const OwnOutput& own) noexcept;
     PortStats stats(int slot) const noexcept;
+    // Fork (0.10.0): waits (≤ timeoutNs) until the output threads have written everything the engine had queued for
+    // them when it was called (app quit: the MIDI pool slots' Note Offs must leave before the ports close). False =
+    // timed out. Message thread.
+    bool flushOut(std::int64_t timeoutNs) noexcept;
     // The messages a tapped input (PortOptions::tap) received since the last call, oldest first; at most out.size().
     // One consumer thread (the message thread).
     std::size_t takeTapped(int slot, std::span<TapMessage> out) noexcept;

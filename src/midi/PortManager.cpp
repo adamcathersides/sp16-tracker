@@ -4,6 +4,7 @@
 #include "deck/os/Poller.h"
 #include "deck/os/Time.h"
 
+#include <algorithm>
 #include <string>
 
 namespace midi
@@ -26,6 +27,7 @@ struct PortManager::Slot
         mergeDropped {0}, written {0}, bytesOut {0}, late {0}, stale {0}, writerDropped {0};
     std::atomic<std::int64_t> worstLate {0};
     std::atomic<bool> lost {false}, hardwareThru {false};
+    std::atomic<std::uint64_t> flushWanted {0}, flushDone {0}; // fork (0.10.0): flushOut()'s ticket / the writer's
     base::rt::SpscQueue<TapMessage, kTapQueue> tap; // reader → takeTapped() (PortOptions::tap)
 };
 
@@ -133,6 +135,31 @@ void PortManager::detach(int slot) noexcept
     s.reset();
     updateMask();
     hub_.bumpGeneration(slot);
+}
+
+bool PortManager::flushOut(std::int64_t timeoutNs) noexcept
+{
+    std::array<std::uint64_t, kSlots> ticket {};
+    for (int i = 0; i < kSlots; ++i)
+        if (auto& s = slots_[static_cast<std::size_t>(i)]; s != nullptr && s->hasOut)
+        {
+            ticket[static_cast<std::size_t>(i)] = s->flushWanted.fetch_add(1, std::memory_order_acq_rel) + 1;
+            mergeReady_[static_cast<std::size_t>(i)].signal(); // wakes the writer
+        }
+    const std::int64_t until = base::os::monotonicNs() + timeoutNs;
+    for (;;)
+    {
+        bool done = true;
+        for (int i = 0; i < kSlots; ++i)
+            if (auto& s = slots_[static_cast<std::size_t>(i)]; s != nullptr && s->hasOut)
+                done = done && s->flushDone.load(std::memory_order_acquire) >= ticket[static_cast<std::size_t>(i)];
+        if (done)
+            return true;
+        const std::int64_t now = base::os::monotonicNs();
+        if (now >= until)
+            return false;
+        base::os::sleepUntilNs(std::min(until, now + 1'000'000));
+    }
 }
 
 void PortManager::setRouting(const Routing& r, const OwnOutput& own) noexcept
@@ -315,6 +342,7 @@ void PortManager::writerLoop(Slot& s) noexcept
 
     while (! s.stopping.load(std::memory_order_acquire))
     {
+        const auto flushTicket = s.flushWanted.load(std::memory_order_acquire); // fork: flushOut()
         // The engine's messages, on the published time anchor.
         const auto anchor = hub_.anchor();
         MidiOutEvent e;
@@ -368,6 +396,8 @@ void PortManager::writerLoop(Slot& s) noexcept
         s.worstLate.store(s.writer.worstLatenessNs(), std::memory_order_relaxed);
         if (s.port->lost())
             s.lost.store(true, std::memory_order_relaxed);
+        if (s.writer.empty() || s.port->lost())
+            s.flushDone.store(flushTicket, std::memory_order_release); // everything queued before the ticket is out
 
         // Hardware THRU (MIDI IN): only once everything queued for the socket — Note Offs included — is out.
         const bool wantHw = (hardwareThru_.load(std::memory_order_acquire) >> s.index & 1u) != 0;
