@@ -52,7 +52,7 @@ TEST_CASE("projects: list, rename, duplicate, delete")
     auto empty = model::newProject();
     REQUIRE(services::store::saveBundle(*empty, bundleFor(projects, "Empty")));
     auto full = model::newProject();
-    full->scenes[0].patterns[0].cells[0][0].trig = model::Trig::Full;
+    full->scenes[0].tracks[0].volume = 42;
     full->scenes[3].name = "B";
     REQUIRE(services::store::saveBundle(*full, bundleFor(projects, "Full")));
     fs::create_directories(projects / "not a bundle");

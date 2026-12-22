@@ -1,17 +1,12 @@
-// TRACKER (fork: freesp16-tracker, DESIGN-v2.md): the tracker screen's edits over the existing pattern model.
-//
-// A tracker row is a pattern step. Its NOTE is the step's trigger plus the note lock of the track's kind:
-//   - Sample / Thru tracks: the PITCH lock (semitones, −24…+24) around a root of C-4 (MIDI 60): note = 60 + pitch;
-//   - MIDI / AS-1 / Plugin tracks: the NOTE lock (MIDI note 0–119).
-// VEL is the cell's velocity (1–127). Every edit is one undo step (the pattern exchanged as a whole, as StepEdits).
+// TRACKER (fork: sp16-tracker, DESIGN-v2.md): the instrument pool's edits (load, settings, kit, duplicate, sampling
+// into a slot, sound parameters on an instrument) and the phrases. The song's own edits are domain/TrackerSong.h; the
+// B1-era edits of the old step patterns went in the 0.9.0 clean-up. Every edit is one undo step.
 #pragma once
 
 #include "domain/SampleEdits.h"
 #include <optional>
 #include <string_view>
 #include "params/Params.h"
-#include "domain/StepEdits.h"
-#include "model/Pattern.h"
 
 #include <cstdint>
 #include <string>
@@ -25,32 +20,15 @@ namespace model
 {
 struct Project;
 struct SampleRef;
-struct Pattern;
 }
 
 namespace domain
 {
-inline constexpr int kTrackerRootNote = 60;           // C-4: a sample track's pitch 0
-inline constexpr int kTrackerPitchRange = 24;         // the PITCH lock's range (semitones each way)
-inline constexpr int kTrackerMaxNote = 119;           // the NOTE lock's top (B-9)
-inline constexpr int kNoOffset = -128;                 // trackerSetNote: keep the cell's micro timing
-inline constexpr int kMaxOffset = 23;                  // a cell's micro timing, 1/24 step (−23…+23)
-inline constexpr int kNoInstrument = -2;               // trackerSetNote: leave the step's INSTR as it is (−1 clears it)
+inline constexpr int kTrackerMaxNote = 119; // a note's top (B-9)
+inline constexpr int kNoOffset = -128;      // a song note's delay: keep the cell's
+inline constexpr int kMaxOffset = 23;       // a song note's delay, 1/24 row (−23…+23)
+inline constexpr int kNoInstrument = -2;    // a song note: leave the cell's INS as it is (−1 clears it)
 
-// True when the track's notes are MIDI notes (NOTE lock), false when they are a sample's pitch (PITCH lock).
-bool trackerMidiNotes(const model::Project&, TrackPattern at) noexcept;
-// The note step `step` plays (MIDI number), or −1 when the step holds no trigger.
-int trackerNoteAt(const model::Project&, TrackPattern at, int step) noexcept;
-// The lowest and highest note the track can hold.
-int trackerNoteMin(const model::Project&, TrackPattern at) noexcept;
-int trackerNoteMax(const model::Project&, TrackPattern at) noexcept;
-
-// Sets the step's trigger (FULL, keeping a HALF/PARAM's kind as FULL) and its note lock; the note is clamped to the
-// track's range. `velocity` 1–127 sets the cell's velocity too (0 = keep it). False when nothing changed.
-bool trackerSetNote(edit::CommandBus&, TrackPattern at, int step, int note, int velocity = 0, int offset = kNoOffset,
-                    int instrument = kNoInstrument);
-// The INSTR a step plays (its INSTRUMENT lock), −1 = none (the track's own sound).
-int trackerInstrumentAt(const model::Project&, TrackPattern at, int step) noexcept;
 // The project's instrument `index` (0–127) plays the pool sample `sampleId` ("" = empty slot); the list grows to
 // hold it and trailing empty slots are dropped. One undo step. False when nothing changed or the index is invalid.
 bool trackerSetInstrument(edit::CommandBus&, int index, const std::string& sampleId, const std::string& name = {});
@@ -119,37 +97,6 @@ bool isLfoParam(params::ParamId) noexcept;
 std::optional<double> instrumentParam(const model::Project&, int instrument, params::ParamId) noexcept;
 // A knob's turns coalesce into one undo step. False when nothing changed / not a sample instrument.
 bool setInstrumentParam(edit::CommandBus&, int instrument, params::ParamId, double value);
-// Sets the velocity of a step that holds a trigger (1–127). False when the step is empty or nothing changed.
-bool trackerSetVelocity(edit::CommandBus&, TrackPattern at, int step, int velocity);
-// Clears the step: its trigger and every lock it holds. False when it was already empty.
-bool trackerClearStep(edit::CommandBus&, TrackPattern at, int step);
-
-// A block of rows × tracks (BLOCK: copy / cut / paste / clear). Cells and their locks, relative to the
-// block's first track and row; a paste writes the whole block (empty cells too) over what is there, clipped to the
-// pattern's 16 tracks × 64 rows.
-struct TrackerBlock
-{
-    int track0 = 0, track1 = -1, row0 = 0, row1 = -1; // inclusive; empty when track1 < track0
-    bool empty() const noexcept { return track1 < track0 || row1 < row0; }
-    int tracks() const noexcept { return empty() ? 0 : track1 - track0 + 1; }
-    int rows() const noexcept { return empty() ? 0 : row1 - row0 + 1; }
-};
-struct TrackerClip
-{
-    int tracks = 0, rows = 0;
-    std::vector<model::StepCell> cells;  // [track][row], tracks × rows
-    std::vector<model::StepLock> locks;  // step / track relative to the block
-    bool empty() const noexcept { return tracks == 0 || rows == 0; }
-};
-// The block clamped to the pattern's tracks and rows (corners in any order).
-TrackerBlock trackerBlock(int trackA, int rowA, int trackB, int rowB) noexcept;
-TrackerClip trackerCopy(const model::Pattern&, TrackerBlock) ;
-bool trackerPaste(model::Pattern&, int track, int row, const TrackerClip&);
-int trackerClearBlock(model::Pattern&, TrackerBlock);
-// One undo step each. False / 0 when nothing changed.
-bool trackerPaste(edit::CommandBus&, TrackPattern at, int row, const TrackerClip&);   // at.track: the first track
-int trackerClearBlock(edit::CommandBus&, TrackPattern at, TrackerBlock);              // at.track ignored
-
 // ---- phrases (fork, DESIGN-v2.md appendix A2): instrument `instrument`'s phrase `phrase`; one undo step each ----
 // A new phrase (16 empty lines, LPB 4, loop, base C-4) at the end of the instrument's list; returns its index (−1 when
 // the instrument is empty or already holds kPhrasesPerInstrument). It becomes the instrument's playing phrase.
@@ -164,12 +111,4 @@ bool trackerShiftPhraseLines(edit::CommandBus&, int instrument, int phrase, int 
 // LINES 1–64, LPB 1–16, LOOP, BASE note 0–119 (a value < 0 leaves that property).
 bool trackerSetPhraseProps(edit::CommandBus&, int instrument, int phrase, int lines, int lpb, int loop, int baseNote);
 
-// The same on a pattern in place (tests, and the commands above).
-bool trackerSetNote(model::Pattern&, bool midiNotes, int track, int step, int note, int velocity,
-                    int offset = kNoOffset, int instrument = kNoInstrument) noexcept;
-// INSERT / DELETE a row of one track: the track's rows from `row` move down one (the
-// last row of the track's length drops) or up one (an empty row enters at the end), with their locks.
-bool trackerShiftRows(model::Pattern&, int track, int row, bool insert);
-bool trackerShiftRows(edit::CommandBus&, TrackPattern at, int row, bool insert);
-bool trackerClearStep(model::Pattern&, int track, int step);
 } // namespace domain

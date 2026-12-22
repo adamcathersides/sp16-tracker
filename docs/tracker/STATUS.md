@@ -926,3 +926,19 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   FX / track settings of scene 1); NoteRouter's LiveHitSink (tests use it as a probe).
   Tests: engine 382 (the step tests went), domain 95, app 168, surface 28, snapshot 138 (1 expected: sampling_edit;
   utility row list), all other suites pass; lints ok.
+  Commit 2 = CLEANUP.md block 4 (domain / model) + block 5 (docs): domain StepEdits, Arrangement, SceneOps' clipboard /
+  swaps / resets / scene name, TrackerEdits' B1 step edits (notes, velocity, clear, block, shift rows); model Pattern
+  cells / locks / trackLength (tags 4, 5, 7 retired), StepCell / StepLock, motion lanes + MOTION REC (Track tags 27,
+  14), Track.trackerInstrument (100), SequencerSettings RETRIGGER / OFF SET / SHIFT AREA (1–4), ProjectSettings
+  playArrangement / recQuantize / padStartsSequence (7, 12, 13), Project.arrangement (4) — old files keep them as
+  unknown fields (codec test). edit::SetStepCell / SetStepLock / StepAt / arrangementSlot and Structure Cells / Locks /
+  Motion / Arrangement; the ParamSource step-lock interface (ModelParamSource, FxKeys, UiRouter). Catalogue:
+  MOTION REC, SHIFT AREA, ARRANGEMENT, REC QUANTIZE, PAD STARTS SEQ gone; RETRIGGER CNT / SPD, OFF SET, INSTRUMENT
+  lock-only (the lock-slot table needs one parameter per slot); CC 54 maps to nothing now. Kept on purpose (CLEANUP.md
+  "Kept on purpose"): the switcher, SceneImage, model::Pattern's length / mutes / XFADER groups, the lock slots.
+  OPEN for Developer (CLEANUP.md "Open"): BPM/QUANTIZE's SWING + QUANTIZE (shown, do nothing; removing them changes the
+  context bar everywhere) and the per-track sound types (THRU / MIDI / AS-1 / PLUGIN tracks: a planned piece of
+  work, since Track.playback / ampEnv / lfo carry the pool instruments' sound parameters).
+  Tests (sanitizer suites, leaks off): engine 382, domain 70, app 168, model 12, services 100, edit 14, midi 78,
+  surface 28, snapshot 138 (1 expected: sampling_edit), all others pass; lints ok. Test fixes done by three agents
+  in parallel (edit-only, syntax-checked), built and run here.

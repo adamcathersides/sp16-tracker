@@ -30,14 +30,10 @@ enum class Structure : std::uint8_t
     Scene,        // a whole scene (paste, clear, load)
     Track,        // a whole track of a scene (copy, load, type change)
     Pattern,      // a whole pattern of a scene
-    Cells,        // step cells of a pattern
-    Locks,        // step locks of a pattern
     Name,         // a scene or track name
     Sample,       // the sample a track plays, or the pool
     Effect,       // an FX slot's type or settings
     LfoTarget,    // an LFO destination
-    Motion,       // motion lanes of a track
-    Arrangement,  // the arranger
     Ribbon,       // touch strip user sets
     MidiSettings, // MIDI channels and filters
     MidiLearn,    // learnt controls

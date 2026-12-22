@@ -62,12 +62,6 @@ std::unique_ptr<model::Project> randomProject(unsigned seed, double density)
     auto p = model::newProject();
     Randomizer r {std::mt19937(seed), density};
     r.fill(*p);
-    for (auto& s : p->scenes)
-        for (auto& pattern : s.patterns)
-            for (auto& track : pattern.cells)
-                for (auto& cell : track)
-                    if (r.number(0, 40) == 0)
-                        cell = {model::Trig::Full, static_cast<std::uint8_t>(r.number(1, 127)), 0, 0};
     return p;
 }
 
@@ -334,6 +328,40 @@ TEST_CASE("model codec: a project saved with the retired stock-import fields (Pr
     CHECK(report.unknownFields == 2); // kept as they were, not an error
     CHECK(back->settings.tempo == 133.0);
     CHECK(back->scenes[0].tracks[3].name == "Kick");
+    CHECK(*back == *p); // written back unchanged
+}
+
+TEST_CASE("model codec: a project saved with the retired step-sequencer fields (Pattern tags 4 / 5 / 7, Track tags "
+          "14 / 27 / 100, SequencerSettings tags 1–4, ProjectSettings tags 7 / 12 / 13, Project tag 4) loads intact",
+          "[services][codec]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->settings.swing = 30;
+    auto& pattern = p->scenes[1].patterns[2];
+    pattern.length = 32;
+    pattern.trackMutes[5] = true;
+    pattern.unknown.fields.emplace_back(4, cbor::encode(cbor::Value(cbor::Map {{0, cbor::Map {{3, 1}}}}))); // cells
+    pattern.unknown.fields.emplace_back(5, cbor::encode(cbor::Value(cbor::Array {})));                     // locks
+    pattern.unknown.fields.emplace_back(7, cbor::encode(cbor::Value(cbor::Array {16, 32})));               // trackLength
+    auto& track = p->scenes[1].tracks[6];
+    track.volume = 80;
+    track.unknown.fields.emplace_back(14, cbor::encode(cbor::Value(true))); // motionRec
+    track.unknown.fields.emplace_back(100, cbor::encode(cbor::Value(3)));   // trackerInstrument
+    track.seq.transpose = 7;
+    track.seq.unknown.fields.emplace_back(1, cbor::encode(cbor::Value(4))); // retriggerCount
+    p->settings.unknown.fields.emplace_back(7, cbor::encode(cbor::Value(true))); // playArrangement
+    p->unknown.fields.emplace_back(4, cbor::encode(cbor::Value(cbor::Array {})));  // arrangement
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(report.unknownFields == 8); // kept as they were, not an error
+    CHECK(back->settings.swing == 30);
+    CHECK(back->scenes[1].patterns[2].length == 32);
+    CHECK(back->scenes[1].patterns[2].trackMutes[5]);
+    CHECK(back->scenes[1].tracks[6].volume == 80);
+    CHECK(back->scenes[1].tracks[6].seq.transpose == 7);
     CHECK(*back == *p); // written back unchanged
 }
 

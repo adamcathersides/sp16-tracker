@@ -6,7 +6,6 @@
 //                                      samples (hook)
 //   Scene / Track / Effect / LfoTarget → that scene's SceneImage (+ FX instance prefetch, D7)
 //   Pattern                          → the SceneImage (length, masks)
-//   Cells, Locks, Motion, Arrangement → nothing (the old step sequencer's data; the tracker song goes its own way)
 //   Sample                           → the sample hook for every track of the scope (the app's library loads it)
 //   Name, Ribbon, MidiSettings, MidiLearn → nothing in the engine (the GUI, the surface and the MIDI layer read them)
 //

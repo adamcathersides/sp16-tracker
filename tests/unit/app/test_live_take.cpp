@@ -10,8 +10,8 @@
 
 #include "deck/base/threads/ThreadMap.h"
 #include "domain/SampleEdits.h"
-#include "domain/SceneOps.h"
 #include "edit/CommandBus.h"
+#include "edit/Commands.h"
 #include "gui/screens/project/ProjectSource.h"
 #include "gui/screens/sampling/SamplingView.h"
 #include "model/Project.h"
@@ -35,6 +35,18 @@ fs::path scratch(const std::string& name)
     fs::remove_all(dir);
     fs::create_directories(dir);
     return dir;
+}
+
+// A structural edit that replaces two scenes whole (one undo step), as a scene paste / swap / import does: what the
+// guard watches for. The SCENE MANAGER's own swap went with the old step sequencer; the exchange is the same.
+std::unique_ptr<edit::Command> swapScenes(const model::Project& p, int a, int b)
+{
+    auto group = std::make_unique<edit::CommandGroup>("SWAP SCENES");
+    group->add(edit::makeExchange("SCENE", edit::sceneSlot(core::SceneIndex {a}),
+                                  std::make_unique<model::Scene>(p.scenes[static_cast<std::size_t>(b)])));
+    group->add(edit::makeExchange("SCENE", edit::sceneSlot(core::SceneIndex {b}),
+                                  std::make_unique<model::Scene>(p.scenes[static_cast<std::size_t>(a)])));
+    return group;
 }
 
 // The Frame and Track areas on one bus, as the app registers them.
@@ -148,11 +160,11 @@ TEST_CASE("live take: an armed or recording take holds its slot, also against un
 {
     Rig r(scratch("pending"));
     REQUIRE(r.load(0, 3, "first"));
-    REQUIRE(r.bus().execute(domain::scenes::swapScenes(r.bus().project(), 0, 2))); // a swap in the history, before the take
+    REQUIRE(r.bus().execute(swapScenes(r.bus().project(), 0, 2))); // a swap in the history, before the take
     r.arm(2, 3);                        // scene 3 (index 2) now holds what was scene 1
     CHECK_FALSE(r.bus().undo());        // undoing the swap would move the armed take's track away
     CHECK(r.track(2, 3).playback.sample == "first");
-    CHECK_FALSE(r.bus().execute(domain::scenes::swapScenes(r.bus().project(), 2, 5))); // the guard refuses
+    CHECK_FALSE(r.bus().execute(swapScenes(r.bus().project(), 2, 5))); // the guard refuses
     r.status().liveState = static_cast<std::int32_t>(cap::LiveState::Recording);
     r.router.frame(0);
     CHECK_FALSE(r.cmd("track.delete", 2, 3, 0));
@@ -174,7 +186,7 @@ TEST_CASE("live take: an armed or recording take holds its slot, also against un
 
     // The arm sent but not reported by the engine yet holds the slot too.
     REQUIRE(r.cmd("live.arm", 2, 3));
-    CHECK_FALSE(r.bus().execute(domain::scenes::swapScenes(r.bus().project(), 2, 7))); // the guard refuses
+    CHECK_FALSE(r.bus().execute(swapScenes(r.bus().project(), 2, 7))); // the guard refuses
 }
 
 TEST_CASE("live take: OPEN and CREATE NEW wait for the live take; a new project forgets the takes")
@@ -221,5 +233,5 @@ TEST_CASE("live take: OPEN and CREATE NEW wait for the live take; a new project 
     CHECK(r.view().unsaved == 0);
     CHECK(r.view().liveTrack == -1);
     CHECK_FALSE(r.cmd("sampling.discard", 1, 0));
-    CHECK(r.bus().execute(domain::scenes::swapScenes(r.bus().project(), 0, 2)));
+    CHECK(r.bus().execute(swapScenes(r.bus().project(), 0, 2)));
 }

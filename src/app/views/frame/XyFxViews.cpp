@@ -164,8 +164,6 @@ public:
         }
         post(i);
     }
-    bool lockOf(std::string_view, std::uint16_t, int, float&) const override { return false; }
-    void setLock(std::string_view, std::uint16_t, int, float) override {}
 
     // The whole set to the engine when it (re)started.
     void follow()

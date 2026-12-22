@@ -42,12 +42,8 @@ struct AmpEnvelope // AmpEnvelopeData
     friend bool operator== (const AmpEnvelope&, const AmpEnvelope&) = default;
 };
 
-struct SequencerSettings // SequencerData
+struct SequencerSettings // SequencerData (the old step sequencer's RETRIGGER, OFF SET and SHIFT AREA went in 0.9.0)
 {
-    int retriggerCount = 1;          // a single trigger (M p.40)
-    int retriggerSpeed = 2;          // 1/4 step (M p.40): 1/8, 1/6, 1/4, 1/3, 1/2, 1 step
-    int offset = 0;
-    int stepShiftArea = 1;           // BAR, ALL*
     int transpose = 0; // −24…+24 (MIDI tracks: semitones added to NOTE, A p.50)
     Unknown unknown {};
     friend bool operator== (const SequencerSettings&, const SequencerSettings&) = default;
@@ -208,24 +204,6 @@ struct PluginInstrument // PLUGIN tracks (plan §10.2)
     friend bool operator== (const PluginInstrument&, const PluginInstrument&) = default;
 };
 
-// One recorded parameter automation lane (freesp16 motion lanes): values at positions in steps.
-struct MotionPoint
-{
-    double position = 0.0; // steps from the pattern start
-    double value = 0.0;    // the parameter's native unit
-    Unknown unknown {};
-    friend bool operator== (const MotionPoint&, const MotionPoint&) = default;
-};
-
-struct MotionLane
-{
-    std::string param {}; // parameter key
-    int pattern = 0;      // the pattern the lane belongs to
-    std::vector<MotionPoint> points {};
-    Unknown unknown {};
-    friend bool operator== (const MotionLane&, const MotionLane&) = default;
-};
-
 struct Track
 {
     TrackType type = TrackType::Sample;
@@ -239,7 +217,6 @@ struct Track
     std::string name {};
     int inputSource = 0; // THRU input code (LINE IN, L, R, MONO, USB pairs and channels)
     bool thruBypass = false;
-    bool motionRec = false;
     OutputAssign output = OutputAssign::Master; // TrackRoutingData.assignableOutCh
     DirectOut directOut = DirectOut::Off;       // USB OUT: a direct output instead (falls back to `output`)
     Playback playback {};
@@ -253,8 +230,6 @@ struct Track
     Lfo lfo {};
     MidiTrack midi {};
     PluginInstrument plugin {};
-    std::vector<MotionLane> motion {};
-    int trackerInstrument = -1; // fork (tracker): the pool instrument a step plays without its own INSTR, −1 = the track's own sound
     Unknown unknown {};
     friend bool operator== (const Track&, const Track&) = default;
 };

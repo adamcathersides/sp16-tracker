@@ -57,7 +57,6 @@ std::unique_ptr<model::Project> prepared(const model::Project& source, const Job
     auto p = std::make_unique<model::Project>(source);
     const int s = p->settings.currentScene & (core::kScenes - 1);
     p->settings.currentScene = s;
-    p->settings.playArrangement = false;
     p->settings.tempo = tempoOf(source); // the scene's BPM from the first block on
     if (job.source == Source::Track)
     {

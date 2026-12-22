@@ -28,7 +28,8 @@ Last updated: 2026-12-14 (0.8.0 = clean-up part 1 released), 0.8.0 = step-sequen
 - Verified by tests only (not by ear, not on hardware): engine 419 (2 skipped), domain 102, app 153 (1 skipped), surface 33, model 13, services 143 all pass, snapshot 145 (2 expected fails: sampling_edit upstream, track_sequence fork), lints ok.
 
 ## Decisions
-- Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; replace the step-sequencer song model. Old sequencer stays behind the mode switch until M5.
+- Keep freesp16 engine/FX/mixer/CLAP/MIDI/UI; the step-sequencer song model is replaced by the tracker song (the old
+  sequencer was removed: 0.8.0 + 0.9.0 clean-up, docs/tracker/CLEANUP.md).
 - No stock SP-16 project import/export. Keep groovebox features (pads, mutes, strip, AFS, sampling).
 - 16 tracks, ≤256 rows, 1 note column for now — keep it expandable.
 - Plug-in synths are instruments. Phrases live on instruments (≤16 × ≤64 lines, key-tracked transpose).

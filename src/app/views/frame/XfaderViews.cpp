@@ -183,8 +183,6 @@ public:
             values_[kAuto] = 0.0f; // a hand on the fader (or OFF) stops AUTO (the engine does the same)
         post(i);
     }
-    bool lockOf(std::string_view, std::uint16_t, int, float&) const override { return false; }
-    void setLock(std::string_view, std::uint16_t, int, float) override {}
 
     // Every UI frame: the whole set to a (re)started engine; the engine's moves back from the feed.
     void follow(const engine::UiFeed& f, double nowMs)

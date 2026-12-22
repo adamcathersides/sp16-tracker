@@ -18,9 +18,14 @@ core::Scope at(int s, int t)
     return core::Scope::ofTrack(core::SceneIndex{s}, core::TrackIndex{t});
 }
 
-edit::StepAt step(int s, int p, int t, int i)
+// A copy of a scene's pattern with track t muted (an exchange of a whole pattern, as a pattern edit is).
+std::unique_ptr<edit::Command> mutePattern(const model::Project& project, int s, int p, int t, bool on)
 {
-    return {core::SceneIndex{s}, core::PatternIndex{p}, core::TrackIndex{t}, i};
+    auto pattern = std::make_unique<model::Pattern>(
+        project.scenes[static_cast<std::size_t>(s)].patterns[static_cast<std::size_t>(p)]);
+    pattern->trackMutes[static_cast<std::size_t>(t)] = on;
+    return edit::makeExchange("MUTE", edit::patternSlot(core::SceneIndex{s}, core::PatternIndex{p}),
+                              std::move(pattern));
 }
 
 // A bus with a hand-driven clock.
@@ -118,18 +123,18 @@ TEST_CASE("edit: a group is one undo step, inner inverses merge", "[edit]")
     f.bus.beginGroup("RECORD");
     for (int v = 0; v < 50; ++v)
         f.set(ParamId::TrackPan, at(0, 0), v - 25);
-    f.bus.execute(std::make_unique<edit::SetStepCell>(step(0, 0, 0, 3), model::StepCell{model::Trig::Full, 90, 0, 0}));
+    f.bus.execute(mutePattern(f.bus.project(), 0, 0, 3, true));
     CHECK(f.bus.undoLabel() == "RECORD");
     CHECK(f.bus.dirty());
     f.bus.endGroup();
     CHECK(f.bus.history().undoDepth() == 2);
     f.bus.undo();
     CHECK(f.track(0, 0).pan == 0);
-    CHECK(f.bus.project().scenes[0].patterns[0].cells[0][3].empty());
+    CHECK_FALSE(f.bus.project().scenes[0].patterns[0].trackMutes[3]);
     CHECK(f.track(0, 0).volume == 10);
     f.bus.redo();
     CHECK(f.track(0, 0).pan == 24);
-    CHECK(f.bus.project().scenes[0].patterns[0].cells[0][3].velocity == 90);
+    CHECK(f.bus.project().scenes[0].patterns[0].trackMutes[3]);
     // undo() while a pass is open ends it and undoes it.
     f.bus.beginGroup("RECORD");
     f.set(ParamId::TrackPan, at(0, 0), -5);
@@ -143,32 +148,12 @@ TEST_CASE("edit: a group is one undo step, inner inverses merge", "[edit]")
     CHECK(f.bus.history().undoDepth() == depth);
 }
 
-TEST_CASE("edit: step locks set, change and clear, all undoable", "[edit]")
-{
-    Fixture f;
-    const auto s = step(2, 5, 7, 12);
-    using Lock = edit::SetStepLock::Lock;
-    f.bus.execute(std::make_unique<edit::SetStepLock>(s, model::LockSlot::Volume, Lock{300, model::LockChange::Hold}));
-    const auto& pattern = f.bus.project().scenes[2].patterns[5];
-    REQUIRE(pattern.lock(12, 7, model::LockSlot::Volume) != nullptr);
-    CHECK(pattern.lock(12, 7, model::LockSlot::Volume)->value == 127); // clamped to VOLUME's range
-    f.now += 5000;
-    f.bus.execute(std::make_unique<edit::SetStepLock>(s, model::LockSlot::Volume, std::nullopt));
-    CHECK(pattern.lock(12, 7, model::LockSlot::Volume) == nullptr);
-    f.bus.undo();
-    CHECK(pattern.lock(12, 7, model::LockSlot::Volume)->change == model::LockChange::Hold);
-    f.bus.undo();
-    CHECK(pattern.locks.empty());
-    CHECK(f.bus.undoLabel().empty());
-}
-
 TEST_CASE("edit: exchanging a sub-tree undoes bit-exactly and charges its size", "[edit]")
 {
     Fixture f;
     f.set(ParamId::TrackVolume, at(4, 9), 33);
     auto track = std::make_unique<model::Track>();
     track->name = std::string(5000, 'x');
-    track->motion.push_back({"track.pan", 0, std::vector<model::MotionPoint>(100), {}});
     const auto before = f.bus.project().scenes[4].tracks[9];
     f.bus.execute(
         edit::makeExchange("LOAD TRACK", edit::trackSlot(core::SceneIndex{4}, core::TrackIndex{9}), std::move(track)));
@@ -176,10 +161,10 @@ TEST_CASE("edit: exchanging a sub-tree undoes bit-exactly and charges its size",
     CHECK(f.bus.history().bytes() < 3000); // holds the small old track (not the 5000-byte name)
     f.bus.undo();
     CHECK(f.track(4, 9) == before);
-    CHECK(f.bus.history().bytes() > 5000 + 100 * sizeof(model::MotionPoint)); // the redo holds the big one
+    CHECK(f.bus.history().bytes() > 5000); // the redo holds the big one
     f.bus.redo();
-    CHECK(f.track(4, 9).motion.size() == 1);
-    CHECK(edit::deepSize(f.track(4, 9)) >= sizeof(model::Track) + 5000 + 100 * sizeof(model::MotionPoint));
+    CHECK(f.track(4, 9).name.size() == 5000);
+    CHECK(edit::deepSize(f.track(4, 9)) >= sizeof(model::Track) + 5000);
 }
 
 TEST_CASE("edit: the cap evicts the oldest history, never the newest", "[edit]")
@@ -207,14 +192,14 @@ TEST_CASE("edit: changes reach the hook at once and observers batched", "[edit]"
     for (int i = 0; i < 5; ++i)
         f.set(ParamId::TrackVolume, at(3, 3), i);
     f.set(ParamId::ProjectTempo, core::Scope::project(), 99);
-    f.bus.execute(std::make_unique<edit::SetStepCell>(step(3, 1, 3, 0), model::StepCell{model::Trig::Half, 1, 0, 0}));
+    f.bus.execute(mutePattern(f.bus.project(), 3, 1, 3, true));
     CHECK(hookCalls == 7);
     CHECK(seen.empty());
     f.bus.flush();
     REQUIRE(seen.size() == 1);
     CHECK(seen[0].params().size() == 2); // each change once
     CHECK(seen[0].touches(ParamId::ProjectTempo));
-    CHECK(seen[0].touches(edit::Structure::Cells));
+    CHECK(seen[0].touches(edit::Structure::Pattern));
     const auto d = f.bus.takeDirtyChunks();
     CHECK(d.project);
     CHECK(d.scenes.count() == 1);
@@ -281,18 +266,8 @@ TEST_CASE("edit: random edits all undo to the start and redo to the end, exactly
             switch (rng() % 4)
             {
             case 0:
-                f.bus.execute(std::make_unique<edit::SetStepLock>(
-                    step(scope.scene.value(), static_cast<int>(rng() % 16), scope.track.value(),
-                         static_cast<int>(rng() % 64)),
-                    static_cast<model::LockSlot>(rng() % model::kLockSlotCount),
-                    rng() % 3 == 0 ? std::nullopt : std::optional<edit::SetStepLock::Lock>{{v, {}}}));
-                break;
-            case 1:
-                f.bus.execute(std::make_unique<edit::SetStepCell>(
-                    step(scope.scene.value(), static_cast<int>(rng() % 16), scope.track.value(),
-                         static_cast<int>(rng() % 64)),
-                    model::StepCell{static_cast<model::Trig>(rng() % 4), static_cast<std::uint8_t>(1 + rng() % 127), 0,
-                                    0}));
+                f.bus.execute(mutePattern(f.bus.project(), scope.scene.value(), static_cast<int>(rng() % 16),
+                                          scope.track.value(), rng() % 2 == 0));
                 break;
             default:
                 f.bus.execute(std::make_unique<SetParam>(s.id, scope, v));

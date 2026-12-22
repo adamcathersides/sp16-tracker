@@ -25,8 +25,7 @@ namespace app
 class ModelParamSource final : public gui::ParamSource
 {
 public:
-    // `pattern` (0-based) = the pattern whose step locks the strip edits while a step is held: the UI's current one.
-    explicit ModelParamSource(edit::CommandBus& bus, const int* pattern = nullptr) noexcept : bus_(bus), pattern_(pattern)
+    explicit ModelParamSource(edit::CommandBus& bus) noexcept : bus_(bus)
     {
     }
     void setFallback(gui::ParamSource* f) noexcept { fallback_ = f; }
@@ -39,13 +38,10 @@ public:
     const gui::ColumnSpec* spec(std::string_view key) const override;
     float get(std::string_view key, std::uint16_t scope) const override;
     void set(std::string_view key, std::uint16_t scope, float value) override;
-    bool lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const override;
-    void setLock(std::string_view key, std::uint16_t scope, int step, float value) override;
 
 private:
     int instrument() const { return instrument_ ? instrument_() : kTrackSound; }
     edit::CommandBus& bus_;
-    const int* pattern_;
     gui::ParamSource* fallback_ = nullptr;
     std::function<int()> instrument_;
     std::function<int()> menuInstrument_;

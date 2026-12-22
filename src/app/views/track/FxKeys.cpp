@@ -44,11 +44,6 @@ int formatOption(const void* ctx, float v, char* buf, int size) noexcept
     return n < 0 ? 0 : (n < size ? n : size - 1);
 }
 
-model::LockSlot lockSlotOf(int slot, int k) noexcept
-{
-    const int first = static_cast<int>(slot == 0 ? model::LockSlot::Fx1P1 : model::LockSlot::Fx2P1);
-    return static_cast<model::LockSlot>(first + k);
-}
 } // namespace
 
 FxKeys::FxKeys(Shared& shared) : shared_(shared)
@@ -185,32 +180,6 @@ void FxKeys::set(std::string_view key, std::uint16_t scope, float value)
     else
         domain::setFxOption(shared_.bus(), e->slot, scene, track, e->opt->key,
                             static_cast<int>(std::lround(e->spec.clamp(value))));
-}
-
-bool FxKeys::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
-{
-    const auto* e = find(key);
-    if (e == nullptr || e->def == nullptr || e->bit != fx::kSlotInsert || step < 1 || step > core::kStepsPerPattern)
-        return false;
-    const auto& pat = shared_.project().scenes[static_cast<std::size_t>(scope >> 4 & (core::kScenes - 1))]
-                          .patterns[static_cast<std::size_t>(shared_.pattern())];
-    const auto* l = pat.lock(step - 1, scope & (core::kTracks - 1), lockSlotOf(e->slot, e->def->k));
-    if (l == nullptr)
-        return false;
-    value = static_cast<float>(l->value);
-    return true;
-}
-
-void FxKeys::setLock(std::string_view key, std::uint16_t scope, int step, float value)
-{
-    const auto* e = find(key);
-    if (e == nullptr || e->def == nullptr || e->bit != fx::kSlotInsert || step < 1 || step > core::kStepsPerPattern)
-        return;
-    const edit::StepAt at {core::SceneIndex {scope >> 4 & (core::kScenes - 1)}, core::PatternIndex {shared_.pattern()},
-                           core::TrackIndex {scope & (core::kTracks - 1)}, step - 1};
-    edit::SetStepLock::Lock lock {};
-    lock.value = static_cast<double>(e->spec.clamp(value));
-    shared_.bus().execute(std::make_unique<edit::SetStepLock>(at, lockSlotOf(e->slot, e->def->k), lock));
 }
 
 std::string_view FxKeys::knobKey(int slot, const fx::EffectDescriptor& d, std::string_view param, bool sync) const

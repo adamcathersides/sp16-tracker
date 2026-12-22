@@ -55,8 +55,6 @@ model::Project makeProject()
             tr.volume = 10 + s + t;
             tr.pan = t - 8;
             tr.chokeGroup = (t & 3);
-            tr.seq.retriggerCount = 1 + (t & 7);
-            tr.seq.offset = t - 4;
             tr.seq.transpose = s;
             tr.ampEnv.attack = 0.5;
             tr.ampEnv.volume = 90 + s;

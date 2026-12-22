@@ -2,8 +2,6 @@
 //
 //   SetParam      one parameter of the catalogue at a scope — the whole knob/lock/MIDI/LFO path; its inverse holds
 //                 the model's raw value, so undo is exact even for values between the knob's steps
-//   SetStepCell   one step cell of a pattern
-//   SetStepLock   set or clear one step lock
 //   Exchange<T>   undo by exchange: a sub-tree (scene, track, pattern…) prepared anywhere (a worker) is swapped into
 //                 the model; the inverse swaps it back. Undo and redo are bit-exact and copy nothing on the message
 //                 thread; the UndoStack charges the held sub-tree's deep size.
@@ -62,66 +60,6 @@ private:
     bool raw_ = false;
 };
 
-// Where a step lives.
-struct StepAt
-{
-    core::SceneIndex scene {};
-    core::PatternIndex pattern {};
-    core::TrackIndex track {};
-    int step = 0; // 0 … kStepsPerPattern − 1
-    friend bool operator== (const StepAt&, const StepAt&) = default;
-    bool valid() const noexcept;
-};
-
-class SetStepCell final : public Command
-{
-public:
-    SetStepCell(StepAt at, model::StepCell cell, Coalesce coalesce = Coalesce::Yes) noexcept
-        : Command(CommandKind::SetStepCell), at_(at), cell_(cell), coalesce_(coalesce)
-    {
-    }
-    std::string_view label() const override { return "STEP"; }
-    void apply(model::Project&) override;
-    std::unique_ptr<Command> inverse(const model::Project& before) const override;
-    bool absorbs(const Command& newer) const override;
-    void collectChanges(ChangeSet&) const override;
-    std::size_t sizeBytes() const override { return sizeof(*this); }
-
-private:
-    StepAt at_;
-    model::StepCell cell_;
-    Coalesce coalesce_;
-};
-
-// Sets a lock (a value) or clears it (nullopt). The value is the locked parameter's (ParamSpec unit, clamped).
-class SetStepLock final : public Command
-{
-public:
-    struct Lock
-    {
-        double value = 0.0;
-        model::LockChange change = model::LockChange::Revert;
-        friend bool operator== (const Lock&, const Lock&) = default;
-    };
-    SetStepLock(StepAt at, model::LockSlot slot, std::optional<Lock> lock, Coalesce coalesce = Coalesce::Yes) noexcept
-        : Command(CommandKind::SetStepLock), at_(at), slot_(slot), lock_(lock), coalesce_(coalesce)
-    {
-    }
-    std::string_view label() const override;
-    void apply(model::Project&) override;
-    std::unique_ptr<Command> inverse(const model::Project& before) const override;
-    bool absorbs(const Command& newer) const override;
-    void collectChanges(ChangeSet&) const override;
-    std::size_t sizeBytes() const override { return sizeof(*this); }
-
-private:
-    StepAt at_;
-    model::LockSlot slot_;
-    std::optional<Lock> lock_;
-    Coalesce coalesce_;
-    bool raw_ = false; // an inverse: the stored value as it was, not clamped
-};
-
 // A slot of the model a sub-tree can be exchanged with, and the change that exchanging it is.
 template <typename T>
 struct ExchangeSlot
@@ -133,7 +71,6 @@ struct ExchangeSlot
 ExchangeSlot<model::Scene> sceneSlot(core::SceneIndex scene) noexcept;
 ExchangeSlot<model::Track> trackSlot(core::SceneIndex scene, core::TrackIndex track) noexcept;
 ExchangeSlot<model::Pattern> patternSlot(core::SceneIndex scene, core::PatternIndex pattern) noexcept;
-ExchangeSlot<model::Arrangement> arrangementSlot() noexcept;
 
 template <typename T>
 class Exchange final : public Command

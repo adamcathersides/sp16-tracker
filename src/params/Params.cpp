@@ -29,7 +29,6 @@ constexpr std::string_view kHeadphoneLabels[] = {"MASTER", "OUT1-2", "OUT3-4", "
 constexpr std::string_view kStretchLabels[] = {"OFF", "RESAMPLE", "MASTER TEMPO"};
 constexpr std::string_view kCurveLabels[] = {"LINEAR", "CURVE"};
 constexpr std::string_view kRetrigSpeedLabels[] = {"1/128", "1/96", "1/64", "1/48", "1/32", "1/16"};
-constexpr std::string_view kShiftAreaLabels[] = {"BAR", "ALL"};
 constexpr std::string_view kScaleLabels[] = {
     "CHROMATIC",  "IONIAN",    "DORIAN",      "PHRYGIAN",   "LYDIAN",    "MIXOLYDIAN",  "AEOLIAN",  "LOCRIAN",
     "MAJ PENTA",  "MIN PENTA", "WHOLE TONE",  "DIMINISH",   "COMB DIM",  "ALTERED",     "MAJ BLUES", "MIN BLUES",

@@ -22,32 +22,13 @@ struct ProjectSettings // ProjectData
     int masterVolume = 100, headphoneVolume = 100, sendTrackVolume = 100, monitorVolume = 100; // MONITOR LEVEL 100 (M p.33)
     AfsSettings afs {};
     bool softLimiter = false;
-    bool playArrangement = false;
-    int swing = 0;        // the odd steps' delay in % of a step, 0–75 (as the stock screen shows it)
+    int swing = 0;        // the odd steps' delay in % of a step, 0–75 (BPM/QUANTIZE; nothing plays it since 0.9.0)
     double tempo = 120.0; // BPM
     QuantizeUnit patternQuantize = QuantizeUnit::Pattern;
-    QuantizeUnit padQuantize = QuantizeUnit::Step; // record QUANTIZE 1/16*
-    QuantizeUnit recQuantize = QuantizeUnit::Off; // freesp16 REC QUANTIZE
-    bool padStartsSequence = false;
+    QuantizeUnit padQuantize = QuantizeUnit::Step; // BPM/QUANTIZE's QUANTIZE (nothing records with it since 0.9.0)
     int currentScene = 0, currentPattern = 0;
     Unknown unknown {};
     friend bool operator== (const ProjectSettings&, const ProjectSettings&) = default;
-};
-
-struct Section // one arranger row
-{
-    int scene = 0, pattern = 0;
-    int repeats = 1;
-    std::optional<double> bpm {};
-    Unknown unknown {};
-    friend bool operator== (const Section&, const Section&) = default;
-};
-
-struct Arrangement
-{
-    std::vector<Section> sections {}; // ≤ core::kArrangerRows
-    Unknown unknown {};
-    friend bool operator== (const Arrangement&, const Arrangement&) = default;
 };
 
 struct RibbonItem
@@ -163,7 +144,6 @@ struct Project
 {
     ProjectSettings settings {};
     std::array<Scene, core::kScenes> scenes;
-    Arrangement arrangement {};
     RibbonSettings ribbon {};
     MidiSettings midi {};
     std::vector<MidiLearn> midiLearn {};

@@ -82,43 +82,4 @@ void ModelParamSource::set(std::string_view key, std::uint16_t scope, float valu
     bus_.execute(std::make_unique<edit::SetParam>(p->id, s, v));
 }
 
-bool ModelParamSource::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
-{
-    const auto* p = params::find(key);
-    if (p == nullptr)
-        return fallback_ != nullptr && fallback_->lockOf(key, scope, step, value);
-    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > core::kStepsPerPattern)
-        return false;
-    const auto s = scopeOf(*p, scope);
-    if (! s.isTrack())
-        return false;
-    const auto& pat = bus_.project()
-                          .scenes[static_cast<std::size_t>(s.scene.value())]
-                          .patterns[static_cast<std::size_t>(*pattern_ & (core::kPatterns - 1))];
-    const auto* l = pat.lock(step - 1, s.track.value(), *p->lockSlot);
-    if (l == nullptr)
-        return false;
-    value = static_cast<float>(l->value);
-    return true;
-}
-
-void ModelParamSource::setLock(std::string_view key, std::uint16_t scope, int step, float value)
-{
-    const auto* p = params::find(key);
-    if (p == nullptr)
-    {
-        if (fallback_ != nullptr)
-            fallback_->setLock(key, scope, step, value);
-        return;
-    }
-    if (! p->lockSlot || pattern_ == nullptr || step < 1 || step > core::kStepsPerPattern)
-        return;
-    const auto s = scopeOf(*p, scope);
-    if (! s.isTrack())
-        return;
-    edit::StepAt at {s.scene, core::PatternIndex {*pattern_ & (core::kPatterns - 1)}, s.track, step - 1};
-    edit::SetStepLock::Lock lock;
-    lock.value = p->clamp(static_cast<double>(value));
-    bus_.execute(std::make_unique<edit::SetStepLock>(at, *p->lockSlot, lock));
-}
 } // namespace app

@@ -133,7 +133,7 @@ Re-planned 2026-12-08 (§2a), in this order, each step tested + pushed:
   selected slot everywhere; no "track's own sound" (empty INS before any instrument → slot 01); FROM TRACK removed.
 - **P2 POOL panel** (right side, any screen).
 - **P3 JAM page** (KIT / KEYS pads, then STEP-key pattern queueing = M4).
-- **P4 remove the old sequencer** (UI first, then model and engine).
+- **P4 remove the old sequencer** (UI first, then model and engine) — DONE (0.8.0 GUI / surface, 0.9.0 engine / domain / model; what stays and why: CLEANUP.md).
 - **P5 instrument FX chains** (2 per instrument, OUTPUT TRACK routing, DSP cap).
 - **P6 effect commands** incl. track / instrument / XY FX automation (M5).
 - Then: MIDI instruments, plug-in PITCH / VOLUME, 4×4 overview.

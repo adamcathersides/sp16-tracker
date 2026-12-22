@@ -38,10 +38,7 @@ APP_FIELD(AmpEnvelope, entryVelocity,   100, "env.entryVelocity") // fork: ENTRY
 APP_MODEL_END(AmpEnvelope)
 
 APP_MODEL_STRUCT(SequencerSettings)
-APP_FIELD(SequencerSettings, retriggerCount, 1, "seq.retriggerCount")
-APP_FIELD(SequencerSettings, retriggerSpeed, 2, "seq.retriggerSpeed")
-APP_FIELD(SequencerSettings, offset,         3, "seq.offset")
-APP_FIELD(SequencerSettings, stepShiftArea,  4, "seq.shiftArea")
+// tags 1–4 (retriggerCount, retriggerSpeed, offset, stepShiftArea: the old step sequencer's) retired: never reuse them
 APP_FIELD(SequencerSettings, transpose,      5, "seq.transpose")
 APP_MODEL_END(SequencerSettings)
 
@@ -152,17 +149,6 @@ APP_FIELD(PluginInstrument, preset, 5, "")
 APP_FIELD(PluginInstrument, mark,   6, "")
 APP_MODEL_END(PluginInstrument)
 
-APP_MODEL_STRUCT(MotionPoint)
-APP_FIELD(MotionPoint, position, 1, "")
-APP_FIELD(MotionPoint, value,    2, "")
-APP_MODEL_END(MotionPoint)
-
-APP_MODEL_STRUCT(MotionLane)
-APP_FIELD(MotionLane, param,   1, "")
-APP_FIELD(MotionLane, pattern, 2, "")
-APP_FIELD(MotionLane, points,  3, "")
-APP_MODEL_END(MotionLane)
-
 APP_MODEL_STRUCT(Track)
 APP_FIELD(Track, type,        1, "track.type")
 APP_FIELD(Track, triggerMode, 2, "track.triggerMode")
@@ -177,7 +163,7 @@ APP_FIELD(Track, colour,      9, "track.colour")
 APP_FIELD(Track, name,       11, "")
 APP_FIELD(Track, inputSource,12, "track.input")
 APP_FIELD(Track, thruBypass, 13, "track.thruBypass")
-APP_FIELD(Track, motionRec,  14, "track.motionRec")
+// tag 14 (motionRec: MOTION REC of the old motion lanes) retired: never reuse it
 APP_FIELD(Track, output,     15, "track.output")
 APP_FIELD(Track, playback,   16, "")
 APP_FIELD(Track, ampEnv,     17, "")
@@ -190,33 +176,16 @@ APP_FIELD(Track, send,       23, "")
 APP_FIELD(Track, lfo,        24, "")
 APP_FIELD(Track, midi,       25, "")
 APP_FIELD(Track, plugin,     26, "")
-APP_FIELD(Track, motion,     27, "")
+// tag 27 (motion: the old step sequencer's motion lanes) retired: never reuse it
 APP_FIELD(Track, directOut,  28, "track.directOut")
-APP_FIELD(Track, trackerInstrument, 100, "tracker.instrument") // fork: tags ≥ 100
+// tag 100 (trackerInstrument: B2's per-track default instrument, unused since the pool) retired: never reuse it
 APP_MODEL_END(Track)
-
-APP_MODEL_STRUCT(StepCell)
-APP_FIELD(StepCell, trig,     1, "")
-APP_FIELD(StepCell, velocity, 2, "")
-APP_FIELD(StepCell, offset,   3, "")
-APP_FIELD(StepCell, retrig,   4, "")
-APP_MODEL_END(StepCell)
-
-APP_MODEL_STRUCT(StepLock)
-APP_FIELD(StepLock, step,   1, "")
-APP_FIELD(StepLock, track,  2, "")
-APP_FIELD(StepLock, slot,   3, "")
-APP_FIELD(StepLock, value,  4, "")
-APP_FIELD(StepLock, change, 5, "")
-APP_MODEL_END(StepLock)
 
 APP_MODEL_STRUCT(Pattern)
 APP_FIELD(Pattern, length,     1, "")
 APP_FIELD(Pattern, trackMutes, 2, "")
 APP_FIELD(Pattern, trackSolos, 3, "")
-APP_FIELD(Pattern, cells,      4, "")
-APP_FIELD(Pattern, locks,      5, "")
-APP_FIELD(Pattern, trackLength, 7, "") // TRACK LENGTH: 0 = the pattern's length
+// tags 4 (cells), 5 (locks) and 7 (trackLength): the old step sequencer's steps, retired: never reuse them
 APP_FIELD(Pattern, xfadeB,     6, "") // XFADER: the tracks in group B
 APP_MODEL_END(Pattern)
 
@@ -252,27 +221,15 @@ APP_FIELD(ProjectSettings, sendTrackVolume,   3, "project.sendVolume")
 APP_FIELD(ProjectSettings, monitorVolume,     4, "project.monitorVolume")
 APP_FIELD(ProjectSettings, afs,               5, "")
 APP_FIELD(ProjectSettings, softLimiter,       6, "project.softLimiter")
-APP_FIELD(ProjectSettings, playArrangement,   7, "project.playArrangement")
+// tag 7 (playArrangement: the old ARRANGER's song mode) retired: never reuse it
 APP_FIELD(ProjectSettings, swing,             8, "project.swing")
 APP_FIELD(ProjectSettings, tempo,             9, "project.tempo")
 APP_FIELD(ProjectSettings, patternQuantize,  10, "project.patternQuantize")
 APP_FIELD(ProjectSettings, padQuantize,      11, "project.padQuantize")
-APP_FIELD(ProjectSettings, recQuantize,      12, "project.recQuantize")
-APP_FIELD(ProjectSettings, padStartsSequence,13, "project.padStartsSequence")
+// tags 12 (recQuantize) and 13 (padStartsSequence): the old step recorder's, retired: never reuse them
 APP_FIELD(ProjectSettings, currentScene,     14, "")
 APP_FIELD(ProjectSettings, currentPattern,   15, "")
 APP_MODEL_END(ProjectSettings)
-
-APP_MODEL_STRUCT(Section)
-APP_FIELD(Section, scene,   1, "")
-APP_FIELD(Section, pattern, 2, "")
-APP_FIELD(Section, repeats, 3, "")
-APP_FIELD(Section, bpm,     4, "")
-APP_MODEL_END(Section)
-
-APP_MODEL_STRUCT(Arrangement)
-APP_FIELD(Arrangement, sections, 1, "")
-APP_MODEL_END(Arrangement)
 
 APP_MODEL_STRUCT(RibbonItem)
 APP_FIELD(RibbonItem, target, 1, "")
@@ -387,7 +344,7 @@ APP_MODEL_STRUCT(Project)
 APP_FIELD(Project, settings,    1, "")
 // tag 2 (origin: where a stock import came from) retired with the stock import: never reuse it
 APP_FIELD(Project, scenes,      3, "")
-APP_FIELD(Project, arrangement, 4, "")
+// tag 4 (arrangement: the old ARRANGER's scene / pattern rows) retired: never reuse it
 APP_FIELD(Project, ribbon,      5, "")
 APP_FIELD(Project, midi,        6, "")
 APP_FIELD(Project, midiLearn,   7, "")

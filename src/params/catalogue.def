@@ -48,9 +48,6 @@ APP_PARAM(TrackInput, APP_ON(Track, Track, inputSource, inputSource),
 APP_PARAM(TrackThruBypass, APP_ON(Track, Track, thruBypass, thruBypass),
     .key = "track.thruBypass", .label = "BYPASS", .shortLabel = "BYPASS", .group = "THRU", .type = ParamType::Bool,
     .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Track)
-APP_PARAM(TrackMotionRec, APP_ON(Track, Track, motionRec, motionRec),
-    .key = "track.motionRec", .label = "MOTION REC", .shortLabel = "MOTION", .group = "TRACK", .type = ParamType::Bool,
-    .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Track)
 APP_PARAM(TrackOutput, APP_ON(Track, Track, output, output),
     .key = "track.output", .label = "OUT ASSIGN", .shortLabel = "OUT", .group = "ROUTING", .type = ParamType::Enum,
     .minValue = 0, .maxValue = 12, .enumLabels = kOutputLabels, .scope = ParamScope::Track)
@@ -131,21 +128,20 @@ APP_PARAM(EnvBypass, APP_ON(Track, AmpEnvelope, bypass, ampEnv.bypass),
     .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Track)
 
 // ---- SEQUENCE
-APP_PARAM(SeqRetriggerCount, APP_ON(Track, SequencerSettings, retriggerCount, seq.retriggerCount),
+// The old step sequencer's RETRIGGER / OFF SET (0.9.0 clean-up): no model field any more; kept as lock-only values
+// because the engine's lock slots are numbered (model::LockSlot) and every slot names one parameter.
+APP_PARAM(SeqRetriggerCount, APP_LOCK_ONLY,
     .key = "seq.retriggerCount", .label = "RETRIGGER CNT", .shortLabel = "RTRGCNT", .group = "SEQUENCE",
-    .type = ParamType::Integer, .minValue = 1, .maxValue = 16, .defaultValue = 1, .flags = kLockable,
+    .type = ParamType::Integer, .minValue = 1, .maxValue = 16, .defaultValue = 1, .flags = kLockable | kLockOnly,
     .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerCount)
-APP_PARAM(SeqRetriggerSpeed, APP_ON(Track, SequencerSettings, retriggerSpeed, seq.retriggerSpeed),
+APP_PARAM(SeqRetriggerSpeed, APP_LOCK_ONLY,
     .key = "seq.retriggerSpeed", .label = "RETRIGGER SPD", .shortLabel = "RTRGSPD", .group = "SEQUENCE",
-    .type = ParamType::Enum, .minValue = 0, .maxValue = 5, .defaultValue = 2, .enumLabels = kRetrigSpeedLabels, .flags = kLockable,
-    .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerSpeed)
-APP_PARAM(SeqOffset, APP_ON(Track, SequencerSettings, offset, seq.offset),
+    .type = ParamType::Enum, .minValue = 0, .maxValue = 5, .defaultValue = 2, .enumLabels = kRetrigSpeedLabels,
+    .flags = kLockable | kLockOnly, .scope = ParamScope::Track, .lockSlot = model::LockSlot::RetriggerSpeed)
+APP_PARAM(SeqOffset, APP_LOCK_ONLY,
     .key = "seq.offset", .label = "OFF SET", .shortLabel = "OFFSET", .group = "SEQUENCE", .type = ParamType::Integer,
-    .minValue = -24, .maxValue = 24, .flags = kLockable | kBipolar, .midiCc = 54, .scope = ParamScope::Track,
+    .minValue = -24, .maxValue = 24, .flags = kLockable | kLockOnly | kBipolar, .scope = ParamScope::Track,
     .lockSlot = model::LockSlot::Offset)
-APP_PARAM(SeqShiftArea, APP_ON(Track, SequencerSettings, stepShiftArea, seq.stepShiftArea),
-    .key = "seq.shiftArea", .label = "SHIFT AREA", .shortLabel = "SHIFTAR", .group = "SEQUENCE", .type = ParamType::Enum,
-    .minValue = 0, .maxValue = 1, .defaultValue = 1, .enumLabels = kShiftAreaLabels, .scope = ParamScope::Track)
 APP_PARAM(SeqTranspose, APP_ON(Track, SequencerSettings, transpose, seq.transpose),
     .key = "seq.transpose", .label = "TRANSPOSE", .shortLabel = "TRANSP", .group = "SEQUENCE",
     .type = ParamType::Integer, .minValue = -24, .maxValue = 24, .flags = kBipolar, .scope = ParamScope::Track)
@@ -332,9 +328,6 @@ APP_PARAM(ProjectMonitorVolume, APP_ON(Project, ProjectSettings, monitorVolume, 
 APP_PARAM(ProjectSoftLimiter, APP_ON(Project, ProjectSettings, softLimiter, settings.softLimiter),
     .key = "project.softLimiter", .label = "SOFT LIMIT", .shortLabel = "LIMIT", .group = "MIXER",
     .type = ParamType::Bool, .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Project)
-APP_PARAM(ProjectPlayArrangement, APP_ON(Project, ProjectSettings, playArrangement, settings.playArrangement),
-    .key = "project.playArrangement", .label = "ARRANGEMENT", .shortLabel = "ARR", .group = "TRANSPORT",
-    .type = ParamType::Bool, .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Project)
 APP_PARAM(ProjectSwing, APP_ON(Project, ProjectSettings, swing, settings.swing),
     .key = "project.swing", .label = "SWING", .shortLabel = "SWING", .group = "TRANSPORT", .type = ParamType::Integer,
     .minValue = 0, .maxValue = 75, .defaultValue = 0, .unit = "%", .scope = ParamScope::Project)
@@ -349,12 +342,6 @@ APP_PARAM(ProjectPatternQuantize, APP_ON(Project, ProjectSettings, patternQuanti
 APP_PARAM(ProjectPadQuantize, APP_ON(Project, ProjectSettings, padQuantize, settings.padQuantize),
     .key = "project.padQuantize", .label = "PAD QUANTIZE", .shortLabel = "PADQUANT", .group = "COMMON",
     .type = ParamType::Enum, .minValue = 0, .maxValue = 4, .defaultValue = 1, .enumLabels = kQuantizeLabels, .scope = ParamScope::Project)
-APP_PARAM(ProjectRecQuantize, APP_ON(Project, ProjectSettings, recQuantize, settings.recQuantize),
-    .key = "project.recQuantize", .label = "REC QUANTIZE", .shortLabel = "RECQUANT", .group = "COMMON",
-    .type = ParamType::Enum, .minValue = 0, .maxValue = 4, .enumLabels = kQuantizeLabels, .scope = ParamScope::Project)
-APP_PARAM(ProjectPadStartsSequence, APP_ON(Project, ProjectSettings, padStartsSequence, settings.padStartsSequence),
-    .key = "project.padStartsSequence", .label = "PAD STARTS SEQ", .shortLabel = "PADSTART", .group = "COMMON",
-    .type = ParamType::Bool, .minValue = 0, .maxValue = 1, .enumLabels = kOffOn, .scope = ParamScope::Project)
 APP_PARAM(RibbonPitchTop, APP_ON(Project, RibbonSettings, pitchTopCents, ribbon.pitchTopCents),
     .key = "ribbon.pitchTop", .label = "PITCH TOP", .shortLabel = "PBTOP", .group = "TOUCH STRIP",
     .type = ParamType::Integer, .minValue = -2400, .maxValue = 2400, .defaultValue = 200, .coarseStep = 100,
@@ -373,10 +360,10 @@ APP_PARAM(TrackDirectOut, APP_ON(Track, Track, directOut, directOut),
     .minValue = 0, .maxValue = 12, .enumLabels = kDirectOutLabels, .scope = ParamScope::Track)
 
 // ---- fork (tracker): the INSTR column (DESIGN-v2.md): a step's instrument from the project's pool
-APP_PARAM(TrackerInstrument, APP_ON(Track, Track, trackerInstrument, trackerInstrument),
+APP_PARAM(TrackerInstrument, APP_LOCK_ONLY,
     .key = "tracker.instrument", .label = "INSTRUMENT", .shortLabel = "INSTR", .group = "TRACKER",
     .type = ParamType::Integer, .minValue = -1, .maxValue = 127, .defaultValue = -1, .specialValue = -1, .specialLabel = "--",
-    .flags = kLockable, .scope = ParamScope::Track, .lockSlot = model::LockSlot::Instrument)
+    .flags = kLockable | kLockOnly, .scope = ParamScope::Track, .lockSlot = model::LockSlot::Instrument)
 // fork (Developer 2026-12-12): an instrument's ENTRY VEL (AMP ENVELOPE knob 6): the velocity of the notes entered with it,
 // PADS = how hard the pad was hit
 APP_PARAM(EnvEntryVelocity, APP_ON(Track, AmpEnvelope, entryVelocity, ampEnv.entryVelocity),

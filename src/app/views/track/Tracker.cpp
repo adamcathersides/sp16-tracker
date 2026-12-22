@@ -186,18 +186,9 @@ struct TrackerPart
         }
         return &v;
     }
-    domain::TrackerClip clip; // the BLOCK clipboard (this session; shared by every pattern and scene)
     domain::trk::Clip songClip; // fork, tracker-first: song mode's BLOCK clipboard (every song pattern)
 
     // trk.copy / trk.cut / trk.clearBlock: a = first | last track << 8, b = first | last row << 8.
-    static domain::TrackerBlock blockOf(const gui::UiCommand& c) noexcept
-    {
-        return domain::trackerBlock(c.a & 0xFF, c.b & 0xFF, (c.a >> 8) & 0xFF, (c.b >> 8) & 0xFF);
-    }
-    const model::Pattern& pattern() const
-    {
-        return sh.project().scenes[static_cast<std::size_t>(sh.scene())].patterns[static_cast<std::size_t>(sh.pattern())];
-    }
 
     // The INS list: each slot's name (its own, else its sample's) and whether its sample is in the engine's pool.
     void fillInstruments(const model::Project& p)
@@ -276,11 +267,6 @@ struct TrackerPart
             return 0;
         const auto* b = sh.ctx.samples->instruments().current(core::SceneIndex(i / core::kTracks), core::TrackIndex(i % core::kTracks));
         return b != nullptr ? b->frames : 0;
-    }
-
-    domain::TrackPattern at(int track) const noexcept
-    {
-        return {sh.scene(), sh.pattern(), track & (core::kTracks - 1)};
     }
 
     // ---- the song: the view and the edits are the song pattern's (P4: the only mode) ----

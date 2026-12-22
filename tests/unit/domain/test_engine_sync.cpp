@@ -101,17 +101,3 @@ TEST_CASE("domain.sync: an edit and its undo reach the engine as parameter messa
     r.settle();
     CHECK(r.engine->mixer().strip(0, 7).volume == 100);
 }
-
-TEST_CASE("domain.sync: a step edit sends nothing (the old step sequencer's data)", "[domain]")
-{
-    Rig r;
-    r.bus.replaceProject(model::newProject());
-    r.settle(16);
-    const auto before = r.sync.stats();
-    edit::StepAt at {core::SceneIndex {1}, core::PatternIndex {4}, core::TrackIndex {2}, 3};
-    model::StepCell cell;
-    cell.trig = model::Trig::Full;
-    r.bus.execute(std::make_unique<edit::SetStepCell>(at, cell));
-    CHECK(r.sync.stats().scenes == before.scenes);
-    CHECK(r.sync.stats().params == before.params);
-}

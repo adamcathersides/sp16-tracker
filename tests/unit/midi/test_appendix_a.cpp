@@ -578,10 +578,9 @@ TEST_CASE("A.3 CC 46-51 / 63-68: FX1 knob 1-6 / FX2 knob 1-6")
     CHECK(off.events(engine::EngineEvent::Kind::MidiParam).empty());
 }
 
-TEST_CASE("A.3 CC 54: Offset; CC 55 / 56 (Retrigger count / speed) are off in the tracker (0.8.0)")
+TEST_CASE("A.3 CC 54 / 55 / 56 (Offset, Retrigger count / speed) are off in the tracker (0.8.0 / 0.9.0)")
 {
-    using P = params::ParamId;
-    checkCcRow({{54, P::SeqOffset}});
+    CHECK(params::forMidiCc(54) == nullptr); // the old step sequencer's OFF SET (0.9.0)
     CHECK(params::forMidiCc(55) == nullptr);
     CHECK(params::forMidiCc(56) == nullptr);
 }

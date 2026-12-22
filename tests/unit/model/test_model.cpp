@@ -10,12 +10,15 @@ TEST_CASE("model: the reflection table covers every struct with unique, stable t
 {
     STATIC_REQUIRE(model::reflectionComplete<model::Project>());
     STATIC_REQUIRE(model::reflectionComplete<model::Track>());
-    STATIC_REQUIRE(model::fieldCount<model::Track>() == 28); // fork: + trackerInstrument (tag 100), − category (tag 10)
+    STATIC_REQUIRE(model::fieldCount<model::Track>() == 25); // − category (10), motionRec (14), motion (27), trackerInstrument (100)
     std::set<std::string_view> names;
     model::forEachField<model::Track>([&](const auto& f) { names.insert(f.name); });
-    CHECK(names.size() == 28);
+    CHECK(names.size() == 25);
     CHECK_FALSE(names.contains("category"));
-    CHECK(names.contains("trackerInstrument"));
+    CHECK_FALSE(names.contains("motion"));
+    CHECK_FALSE(names.contains("motionRec"));
+    CHECK_FALSE(names.contains("trackerInstrument"));
+    STATIC_REQUIRE(model::fieldCount<model::Pattern>() == 4); // − cells (4), locks (5), trackLength (7)
     CHECK(names.contains("insertFx"));
     CHECK(model::structName<model::Scene>() == "Scene");
 }
@@ -30,25 +33,8 @@ TEST_CASE("model: a new project has the manual's defaults", "[model]")
     CHECK(p->scenes[0].tracks[0].midi.cc2[5].cc == 76);
     CHECK(p->scenes[0].tracks[0].midi.program == 0); // no OFF (plan §9.5)
     CHECK(p->scenes[15].patterns[15].length == 16);
-    CHECK(p->scenes[3].patterns[2].cells[15][63].empty());
+    CHECK(p->scenes[3].patterns[2].xfadeB[8]); // XFADER: 9–16 in group B
+    CHECK_FALSE(p->scenes[3].patterns[2].xfadeB[7]);
     CHECK(p->midi.output.channels[15] == 16);
     CHECK_FALSE(p->scenes[0].bpm.has_value());
-}
-
-TEST_CASE("model: step locks stay sorted and unique", "[model]")
-{
-    model::Pattern p;
-    p.setLock({3, 1, model::LockSlot::Pitch, 1.0, {}});
-    p.setLock({0, 5, model::LockSlot::MidiNote, 64.0, {}});
-    p.setLock({3, 1, model::LockSlot::Volume, 90.0, model::LockChange::Glide});
-    p.setLock({3, 1, model::LockSlot::Pitch, -2.0, {}}); // replaces
-    REQUIRE(p.locks.size() == 3);
-    CHECK(p.locks[0].slot == model::LockSlot::MidiNote);
-    CHECK(p.locks[1].slot == model::LockSlot::Volume);
-    REQUIRE(p.lock(3, 1, model::LockSlot::Pitch) != nullptr);
-    CHECK(p.lock(3, 1, model::LockSlot::Pitch)->value == -2.0);
-    CHECK(p.lock(3, 2, model::LockSlot::Pitch) == nullptr);
-    CHECK(p.clearLock(0, 5, model::LockSlot::MidiNote));
-    CHECK_FALSE(p.clearLock(0, 5, model::LockSlot::MidiNote));
-    CHECK(p.locks.size() == 2);
 }

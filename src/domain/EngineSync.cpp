@@ -126,11 +126,6 @@ void EngineSync::apply(const edit::ChangeSet& changes, const model::Project& pro
         case Structure::Pattern:
             scenes |= sceneBit; // length and masks live in the image
             break;
-        case Structure::Cells:
-        case Structure::Locks:
-        case Structure::Motion:
-        case Structure::Arrangement:
-            break; // the old step sequencer's data: nothing in the engine plays it
         case Structure::Sample:
             if (s < 0)
                 samplesAll = static_cast<std::uint16_t>((1u << core::kScenes) - 1); // the pool: every track that uses a sample

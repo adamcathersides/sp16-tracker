@@ -23,8 +23,6 @@ namespace edit
 enum class CommandKind : std::uint8_t
 {
     SetParam,
-    SetStepCell,
-    SetStepLock,
     Exchange,
     Group,
     SetValue, // edit/SetValue.h: one model value replaced (a field or a small sub-struct)

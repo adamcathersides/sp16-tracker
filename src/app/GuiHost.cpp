@@ -85,7 +85,7 @@ private:
 GuiHost::GuiHost(edit::CommandBus& bus, EngineHost* engine, std::string atlasDir, std::filesystem::path settingsFile,
                  AppContext context)
     : bus_(bus), engine_(engine), atlasDir_(std::move(atlasDir)), settings_(std::move(settingsFile)),
-      context_(context), values_(bus, &pattern_)
+      context_(context), values_(bus)
 {
     context_.bus = &bus;
     context_.engine = engine;
@@ -301,7 +301,6 @@ bool GuiHost::frame(hal::RenderSurface& surface, double nowMs)
             feeds.setScopesLive(false);
     }
     fillUiState(state, bus_.project(), live ? &feed : nullptr);
-    pattern_ = state.pattern - 1;
     // P2 POOL: the context bar's INSTRUMENT chip (the selected slot, its label).
     if (context_.settings != nullptr)
     {

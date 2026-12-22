@@ -88,18 +88,6 @@ void UiRouter::Values::set(std::string_view key, std::uint16_t scope, float valu
         s->set(key, scope, value);
 }
 
-bool UiRouter::Values::lockOf(std::string_view key, std::uint16_t scope, int step, float& value) const
-{
-    const auto* s = find(key);
-    return s != nullptr && s->lockOf(key, scope, step, value);
-}
-
-void UiRouter::Values::setLock(std::string_view key, std::uint16_t scope, int step, float value)
-{
-    if (auto* s = find(key))
-        s->setLock(key, scope, step, value);
-}
-
 bool UiRouter::Values::columnDisabled(std::string_view key, std::uint16_t scope) const
 {
     const auto* s = find(key);

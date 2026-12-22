@@ -1,8 +1,7 @@
 // PROJECT, OPEN PROJECT, DELETE PROJECT, the name dialogs and RENDER AUDIO (07-ui-design/screens/project.md;
 // UI-316…319, UID-850…862). PROJECT is a full-width list under a title band (the open project's name and `· edited`
-// while dirty, UID-862) in the order CREATE NEW, OPEN, SAVE, SAVE AS, DELETE, RENDER AUDIO (UID-850; no stock
-// SAVE AS PACKAGE / EXPORT SCENE / IMPORT SCENE in the fork); slot A shows BACK on every page under PROJECT (the shell
-// does it for the path through `project`, UID-851).
+// while dirty, UID-862) in the order CREATE NEW, OPEN, SAVE, SAVE AS, DELETE, RENDER AUDIO (UID-850); slot A shows
+// BACK on every page under PROJECT (the shell does it for the path through `project`, UID-851).
 //   - Rotary turn moves the focus, push runs the row; a tap focuses and a tap on the focused row runs it (UI-341).
 //     Default focus: the last row used in this session.
 //   - Name entry is the shell's Dialog (864 × 320 + SoftwareKeyboard over the strip, UID-854) with a live

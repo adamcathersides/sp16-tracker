@@ -8,20 +8,6 @@ namespace
 {
 std::size_t index(int v) noexcept { return static_cast<std::size_t>(v); }
 
-model::Pattern& patternAt(model::Project& p, const StepAt& at) noexcept
-{
-    return p.scenes[index(at.scene.value())].patterns[index(at.pattern.value())];
-}
-
-const model::Pattern& patternAt(const model::Project& p, const StepAt& at) noexcept
-{
-    return p.scenes[index(at.scene.value())].patterns[index(at.pattern.value())];
-}
-
-StructuralChange stepChange(Structure kind, const StepAt& at) noexcept
-{
-    return {kind, core::Scope::ofTrack(at.scene, at.track), at.pattern};
-}
 } // namespace
 
 // ---- SetParam
@@ -56,80 +42,6 @@ bool SetParam::absorbs(const Command& newer) const
     return o.coalesce_ == Coalesce::Yes && o.id_ == id_ && o.scope_ == scope_;
 }
 
-// ---- steps
-bool StepAt::valid() const noexcept
-{
-    return scene.valid() && pattern.valid() && track.valid() && step >= 0 && step < core::kStepsPerPattern;
-}
-
-void SetStepCell::apply(model::Project& project)
-{
-    if (at_.valid())
-        patternAt(project, at_).cells[index(at_.track.value())][index(at_.step)] = cell_;
-}
-
-std::unique_ptr<Command> SetStepCell::inverse(const model::Project& before) const
-{
-    if (! at_.valid())
-        return nullptr;
-    return std::make_unique<SetStepCell>(at_, patternAt(before, at_).cells[index(at_.track.value())][index(at_.step)],
-                                         coalesce_);
-}
-
-bool SetStepCell::absorbs(const Command& newer) const
-{
-    if (newer.kind() != CommandKind::SetStepCell || coalesce_ == Coalesce::No)
-        return false;
-    const auto& o = static_cast<const SetStepCell&>(newer);
-    return o.coalesce_ == Coalesce::Yes && o.at_ == at_;
-}
-
-void SetStepCell::collectChanges(ChangeSet& changes) const { changes.add(stepChange(Structure::Cells, at_)); }
-
-std::string_view SetStepLock::label() const
-{
-    const auto* spec = params::forLock(slot_);
-    return spec != nullptr ? spec->label : std::string_view("LOCK");
-}
-
-void SetStepLock::apply(model::Project& project)
-{
-    if (! at_.valid() || slot_ >= model::LockSlot::Count_)
-        return;
-    auto& pattern = patternAt(project, at_);
-    const auto step = static_cast<std::uint8_t>(at_.step), track = static_cast<std::uint8_t>(at_.track.value());
-    if (! lock_)
-    {
-        pattern.clearLock(step, track, slot_);
-        return;
-    }
-    const auto* spec = params::forLock(slot_);
-    const double value = raw_ || spec == nullptr ? lock_->value : spec->clamp(lock_->value);
-    pattern.setLock({step, track, slot_, value, lock_->change});
-}
-
-std::unique_ptr<Command> SetStepLock::inverse(const model::Project& before) const
-{
-    if (! at_.valid() || slot_ >= model::LockSlot::Count_)
-        return nullptr;
-    std::optional<Lock> old;
-    if (const auto* l = patternAt(before, at_).lock(at_.step, at_.track.value(), slot_))
-        old = Lock {l->value, l->change};
-    auto cmd = std::make_unique<SetStepLock>(at_, slot_, old, coalesce_);
-    cmd->raw_ = true; // restores the stored value as it was
-    return cmd;
-}
-
-bool SetStepLock::absorbs(const Command& newer) const
-{
-    if (newer.kind() != CommandKind::SetStepLock || coalesce_ == Coalesce::No)
-        return false;
-    const auto& o = static_cast<const SetStepLock&>(newer);
-    return o.coalesce_ == Coalesce::Yes && o.at_ == at_ && o.slot_ == slot_;
-}
-
-void SetStepLock::collectChanges(ChangeSet& changes) const { changes.add(stepChange(Structure::Locks, at_)); }
-
 // ---- exchange slots
 ExchangeSlot<model::Scene> sceneSlot(core::SceneIndex scene) noexcept
 {
@@ -150,12 +62,6 @@ ExchangeSlot<model::Pattern> patternSlot(core::SceneIndex scene, core::PatternIn
     return {[](model::Project& p, const StructuralChange& w) noexcept -> model::Pattern&
             { return p.scenes[index(w.scope.scene.value())].patterns[index(w.pattern.value())]; },
             {Structure::Pattern, core::Scope::ofScene(scene), pattern}};
-}
-
-ExchangeSlot<model::Arrangement> arrangementSlot() noexcept
-{
-    return {[](model::Project& p, const StructuralChange&) noexcept -> model::Arrangement& { return p.arrangement; },
-            {Structure::Arrangement, core::Scope::project(), {}}};
 }
 
 // ---- CommandGroup

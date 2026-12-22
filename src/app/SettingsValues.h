@@ -34,8 +34,6 @@ public:
     const gui::ColumnSpec* spec(std::string_view key) const override;
     float get(std::string_view key, std::uint16_t scope) const override;
     void set(std::string_view key, std::uint16_t scope, float value) override;
-    bool lockOf(std::string_view, std::uint16_t, int, float&) const override { return false; }
-    void setLock(std::string_view, std::uint16_t, int, float) override {}
 
     // A value for this session only (the DJS-1000's SYNC key): get() reads it, nothing is saved, and set() of the key
     // (UTILITY) ends it, as endSession() does. Scope 0 keys only.

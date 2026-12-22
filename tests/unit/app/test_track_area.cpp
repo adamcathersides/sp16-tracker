@@ -143,12 +143,6 @@ TEST_CASE("track area: SELECT FX, bypass, FX mode and the effect knob keys", "[a
             CHECK(slot.params[static_cast<std::size_t>(n)] == Catch::Approx(0.1f * (n + 1)));
         }
     values.set("fx1.delay.time", 0, 0.25f);
-    // A lock on step 3 of the current pattern (FX1 knob 1 = Fx1P1).
-    values.setLock("fx1.delay.time", 0, 3, 0.5f);
-    float lock = 0;
-    CHECK(values.lockOf("fx1.delay.time", 0, 3, lock));
-    CHECK(lock == Catch::Approx(0.5f));
-    CHECK(a.bus.project().scenes[0].patterns[0].lock(2, 0, model::LockSlot::Fx1P1) != nullptr);
 
     CHECK(a.cmd("fx.toggleBypass", 0, 0, 0));
     CHECK(slot.bypass);

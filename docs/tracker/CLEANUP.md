@@ -1,63 +1,43 @@
-# P4 clean-up list (deferred)
+# P4 clean-up list
 
-Developer, 2026-12-08: "make a note of everything that needs to be cleaned up. We'll do that later."
-The user-visible part of P4 is done: tracker-only mode (P4a), the step-sequencer screens + their app views removed
-(P4b), and the STEP / BAR keys picking pool slots on every screen (P4b surface). Everything below is code that still
-compiles and runs but is dead or only half-used by the tracker. None of it changes what the user sees or hears.
-Do it in this order, one commit per block, every suite green before each commit (CLAUDE.md "How to work").
+Developer, 2026-12-08: "make a note of everything that needs to be cleaned up. We'll do that later." Done in two
+parts: 0.8.0 (blocks 1 and 2) and the 0.9.0 branch `chore/cleanup-2` (blocks 3–5, 2026-12-22: "I would like all of
+this clean up done"). None of it changed what the tracker plays; the few rows that went had no effect any more.
 
-## 1. GUI leftovers
-- View headers with no screen: `gui/screens/sequence/SequenceView.h`, `motion/MotionView.h`,
-  `arranger/ArrangerView.h`, `scenemanager/SceneManagerView.h`. Users still compiling against them:
-  `trackmenu/TrackMenuScreen.cpp` (sequence / motion cards), `popups/TrackScreenPopups.cpp` (motion.addLane popup),
-  `render/RenderScreen.cpp` (ARRANGEMENT mode; always disabled now — remove the mode, keep PATTERN / song render).
-- `trackmenu/TrackMenuScreen.cpp`: the TrackPanel still carries freesp16 TRACK MENU parts the INSTRUMENT MENU /
-  CHANNEL menu never show (SEQUENCE / MOTION / MIDI cards, track type, stepHeld lock states, track-sound identity).
-- MIDI-track remnants: `track.type` / `noteTrack` checks (Shell, SurfaceHost SetScale target, TrackPopups,
-  SetScaleScreen's `track.setScaleMidi`, app/views/track/Lfo.cpp, PluginHost, views/track/PluginPage.cpp). Tracks are
-  mixer channels now; MIDI instruments come back later as pool instruments (DESIGN-v2 §7).
-- Parameter-lock UI: `UiState::stepHeld` / `heldPatternStep()` and the lock paths in PLAYBACK, AMP ENV, LFO, FX,
-  OUTPUT, KnobStrip "STEP n" tab, Shell lock logging. stepHeld is never set since P4b surface — remove the paths.
-- Shell: `kTrackType`, `kSceneManager`, `cb.sceneSelected`, scene / pattern text on the context bar (SCENE | PATTERN
-  shows the step sequencer's scene / pattern — replace with something tracker-meaningful, e.g. pattern / order
-  position; ask Developer), jumpTarget comments.
-- PROJECT: EXPORT SCENE / IMPORT SCENE rows (`project/ProjectSource.h`, ProjectScreen) — stock-scene concepts.
-- Commands.md files of removed screens are gone; check `render/Commands.md` and other docs naming them.
+## Done
+1. **GUI leftovers** (0.8.0): the step-sequencer screens and views, the lock UI, track types, the SCENE | PATTERN chip,
+   PROJECT's stock scene import / export.
+2. **Surface leftovers** (0.8.0): StepKeys, the SCENE / PATTERN / LENGTH key modes, step lamps, SHIFT + REC, ERASE.
+3. **Engine** (0.9.0): ChainPlayer / ChainPlan, Arranger / ArrangementPlan, MotionPlayer, PatternData /
+   PatternBuilder, FxLocks, PerfStage + Retrigger, the Sequencer's step path (swing, offsets, gates, live recording,
+   ERASE, PAD STARTS SEQ); their bridge messages, feed fields and tests. The Sequencer = the song, the phrase
+   audition and STOP's chokes. domain::Recorder and EngineEvent RecordedHit / ErasedStep went with it.
+4. **Domain / model** (0.9.0): StepEdits, Arrangement, SceneOps' clipboard / swaps / resets, TrackerEdits' B1 step
+   edits, Performer's step / pattern / REC-arm / pre-count calls; model Pattern cells / locks / track lengths,
+   motion lanes, Project.arrangement, Track.trackerInstrument, SequencerSettings' RETRIGGER / OFF SET / SHIFT AREA,
+   ProjectSettings' playArrangement / recQuantize / padStartsSequence (tags retired in fields.def, never reused; old
+   files keep them as unknown fields); edit::SetStepCell / SetStepLock; the ParamSource lock interface. Rows removed:
+   UTILITY › PLAYBACK › METRONOME › COUNT IN (nothing armed REC since 0.8.0).
+   Stragglers: PadModes' "no SLICE on a MIDI track" rule, ProjectScreen's comment.
+5. **Docs** (0.9.0): STATUS, CLAUDE.md "Decisions", DESIGN-v2 §7 (P4 done).
 
-## 2. Surface leftovers
-- `surface/StepKeys.{h,cpp}`: the SCENE / PATTERN / LENGTH key modes and step entry are unreachable (InputRouter
-  forwards STEP / BAR to the shell). What still runs: `steps_.lamps()` (step-entry lamps, then overwritten by the
-  slot lamps) and `patternHeld()`. Remove StepKeys; the BAR position lamps (UI-155) may want a tracker version.
-- `KeyChords.h`: `kHeldPattern` bit (nothing sets it).
-- `LampModel.cpp`: `sceneMode` / `patternMode` lamps (SCENE / PATTERN keys), `LampRules` track-length lamps.
-- `Performer` (domain) calls used only by StepKeys: setStepTrigger, setPatternLength, setTrackLength, trackSteps,
-  trackStepAt, stepTrig, lockedSteps, requestPattern, patternContent, sceneHasContent, clearTriggers, pendingScene…
+## Kept on purpose
+- **ScenePatternSwitcher**: still the pass grid (pattern 1's length) of the touch strip's REPEAT, live sampling's
+  boundaries, the XFADER's AUTO and the mute latch, and it activates scene 1 at start-up. Replacing it means a
+  tracker-native grid (rows / LPB) for those four — a behaviour change, not a clean-up.
+- **SceneImage / the per-scene tables**: the mixer, FX, LFOs and routing of scene 1 are the tracker's mixer.
+- **model::Pattern** (length, pattern mutes / solos, XFADER groups): what the switcher and the mixer read.
+- **Lock slots** (model::LockSlot) and their lock-only parameters: song notes carry INSTRUMENT / SLICE / PITCH locks;
+  the slot table must name a parameter for every slot.
+- **NoteRouter's LiveHitSink**: no production user; the router tests use it as a probe.
 
-## 3. Engine (P4c)
-- `engine/seq`: Sequencer's step playback path (it plays the installed SongImage; the pattern steps branch is dead),
-  `ScenePatternSwitcher`, `Arranger` + `ArrangementPlan`, `ChainPlayer` + `ChainPlan`, `PatternBuilder` /
-  `PatternData`, `FxLocks` (step FX locks), `Retrigger` (check: may serve tracker retrig later — keep if M5 needs it),
-  `PerfStage` (check what it still does for pads).
-- MotionPlayer / motion lanes (wherever they live in the engine).
-- `engine/scene/SceneImage` and the scene install path: the mixer / FX / track params still come per scene — decide
-  with care (the tracker uses scene 0's track settings as the mixer). Keep what the mixer needs; drop step data.
-- Bridge: `SwitchMsg` ops (Request, ArrangerStart), feed fields (scene, pattern, pendingScene, arrangerRow,
-  arrangerRemaining, playStep / runStep if unused by the tracker).
-- App FrameArea: the scene follow-up (`follow`, `selectSaved`, `requestedScene`) goes with the switcher.
-- Engine tests: test_sequencer, scene switcher, arranger, chain, motion, step-lock tests.
-
-## 4. Domain / model (P4d)
-- domain: `StepEdits`, `SceneOps` (scene / pattern / steps / track clipboards; the live-take test uses
-  swapScenes for an undo-history edit — give it another edit), `Arrangement`, Performer step calls (above),
-  TrackerEdits' old step-pattern functions (B1-era: trackerSet* on model::Pattern steps), `TrackerEdits` phrase-on-
-  track bits if unused.
-- model: `Pattern.h` (steps, locks, track length), Scene patterns × 16, `Project.arrangement`, motion lanes, per-track
-  sound fields in `Track.h` (sample / slices / envelope / plug-in / MIDI type) — tracks are mixer channels now.
-  Tags are never reused: mark retired in `fields.def`, do not renumber. Old projects are not migrated (Developer).
-- `Track.trackerInstrument` (tag 100, B2's per-track default) — unused since the pool.
-- services: stock project import / export code was already out of scope (no stock SP-16 support) — check for leftovers.
-- Snapshot goldens / fixtures that still build step data for screens that no longer read it.
-
-## 5. Docs
-- DESIGN-v2 §5 / §7 and STATUS: mark P4 done once the above is gone; drop the "old sequencer behind the mode switch"
-  wording from CLAUDE.md "Decisions".
+## Open — needs a decision (ask Developer)
+- **BPM/QUANTIZE's SWING and QUANTIZE** (project.swing, project.padQuantize): shown and editable, but nothing plays
+  swing or records with the quantise since 0.9.0. Removing them changes the popup and the context bar's
+  BPM | QUANTIZE item on every screen (goldens, manual shots). Or give them tracker meaning (swing on the song's
+  rows?).
+- **Per-track sound** (Track type THRU / MIDI / AS-1 / PLUGIN, MidiTrack, PluginInstrument on a track, the track's
+  sample / slices): unreachable since 0.8.0 (no track-type UI), but Track.playback / ampEnv / lfo are how the
+  catalogue's sound parameters reach pool instruments (domain::instrumentParam builds a Track from an instrument),
+  and PluginTracks' pool mode hosts plug-in instruments. Removing it = moving the instrument parameters off Track and
+  dropping the engine's THRU / MIDI-out / plug-in-track paths: its own planned piece of work, not a clean-up.

@@ -59,8 +59,7 @@ TEST_CASE("SettingsValues: defaults, clamping, persistence")
 TEST_CASE("ModelParamSource: catalogue values through the bus, settings through the fallback")
 {
     edit::CommandBus bus;
-    int pattern = 0;
-    app::ModelParamSource src(bus, &pattern);
+    app::ModelParamSource src(bus);
     app::SettingsValues settings;
     src.setFallback(&settings);
 
@@ -83,8 +82,7 @@ TEST_CASE("ModelParamSource: catalogue values through the bus, settings through 
 TEST_CASE("ModelParamSource: in tracker mode PLAYBACK / AMP ENVELOPE edit the selected pool instrument (P1 one pool)")
 {
     edit::CommandBus bus;
-    int pattern = 0;
-    app::ModelParamSource src(bus, &pattern);
+    app::ModelParamSource src(bus);
     REQUIRE(domain::trackerSetInstrument(bus, 5, "sha256:aa", "Kick"));
     int selected = 5;
     src.setInstrument([&] { return selected; });
@@ -145,8 +143,7 @@ TEST_CASE("fillUiState: a track's own name replaces its sample's on the tiles")
 TEST_CASE("ModelParamSource: lfo.* edit the INSTRUMENT MENU's instrument's LFO (DESIGN-v2 §2b)")
 {
     edit::CommandBus bus;
-    int pattern = 0;
-    app::ModelParamSource src(bus, &pattern);
+    app::ModelParamSource src(bus);
     REQUIRE(domain::trackerSetInstrument(bus, 2, "sha256:aa", "Pad"));
     int menu = 2;
     src.setMenuInstrument([&] { return menu; });
