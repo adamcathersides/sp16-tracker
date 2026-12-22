@@ -506,14 +506,16 @@ private:
     }
     void remember(int track, double at, int instrument, int note) noexcept
     {
-        Sent* slot = nullptr; // a free one, else (never, by its size) the one whose row is nearest
-        for (auto& s : trackSent(track))
+        static_assert(kSentPerTrack > 0);
+        const auto all = trackSent(track);
+        Sent* slot = all.data(); // a free one, else (never, by its size) the one whose row is nearest; never null
+        for (auto& s : all)
             if (! s.used)
             {
                 slot = &s;
                 break;
             }
-            else if (slot == nullptr || s.at < slot->at)
+            else if (s.at < slot->at)
                 slot = &s;
         if (! slot->used)
             ++sentUsed_;

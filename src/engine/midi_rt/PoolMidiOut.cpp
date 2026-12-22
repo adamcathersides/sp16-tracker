@@ -92,12 +92,13 @@ bool PoolMidiOut::trySend(Held& h, std::int64_t at, OutScheduler& out) noexcept
 
 PoolMidiOut::Held* PoolMidiOut::freeEntry(std::int64_t at, OutScheduler& out) noexcept
 {
-    Held* oldest = nullptr;
+    static_assert(std::tuple_size_v<decltype(held_)> > 0);
+    Held* oldest = held_.data(); // never null (GCC -O3 -Werror=null-dereference cannot see that otherwise)
     for (auto& h : held_)
     {
         if (! h.used)
             return &h;
-        if (oldest == nullptr || h.seq - oldest->seq > (1u << 31)) // wrap-safe "older than"
+        if (h.seq - oldest->seq > (1u << 31)) // wrap-safe "older than"
             oldest = &h;
     }
     end(*oldest, at, out);
