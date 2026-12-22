@@ -193,7 +193,27 @@ int EngineBridge::serviceFx() // rt-ok: message thread
             continue;
         posted += sendInstrumentFx(s, want) ? 1 : 0;
     }
+    // Fork (0.10.0): a return lane likewise (its MIDI slot's FX play once their instance is there).
+    for (int s = 0; s < kReturnFxSlots; ++s)
+    {
+        const int want = engine_.returns().fx().slot(s).missing();
+        if (want < 0)
+            continue;
+        const auto& sent = returnFxSent_[static_cast<std::size_t>(s)];
+        if (sent.type == want && block_.load(std::memory_order_acquire) < sent.block + kFxResendBlocks)
+            continue;
+        posted += sendReturnFx(s, want) ? 1 : 0;
+    }
     return posted;
+}
+
+bool EngineBridge::sendReturnFx(int slot, int type) // rt-ok: message thread (allocates and prepares the instance)
+{
+    auto e = engine_.returns().fx().slot(slot).makeInstance(type);
+    if (! e)
+        return false;
+    returnFxSent_[static_cast<std::size_t>(slot)] = {type, block_.load(std::memory_order_acquire)};
+    return install(InstallKind::FxInstance, kReturnFxSlot + slot, type, std::move(e));
 }
 
 bool EngineBridge::sendInstrumentFx(int slot, int type) // rt-ok: message thread (allocates and prepares the instance)
@@ -268,13 +288,15 @@ void EngineBridge::drain(Engine& e) noexcept
     rotateSongs(e); // fork, P3c
 
     // D7: the FX instances the slots released last block, to be freed by collect().
-    while (retired_.canRetire())
-    {
-        auto* old = e.fx().takeReleased();
-        if (old == nullptr)
-            break;
-        retired_.retire(old, &destroyEffect, block_.load(std::memory_order_relaxed));
-    }
+    // Fork: the instrument lanes' and the return lanes' banks too.
+    for (fxbank::FxSlotBank* bank : {&e.fx(), &e.instrumentFx(), &e.returns().fx()})
+        while (retired_.canRetire())
+        {
+            auto* old = bank->takeReleased();
+            if (old == nullptr)
+                break;
+            retired_.retire(old, &destroyEffect, block_.load(std::memory_order_relaxed));
+        }
 
     // Live notes first (latency): the router takes what fits its live share; the rest waits for the next block.
     if (hasPendingNote_)
@@ -538,8 +560,10 @@ bool EngineBridge::applyInstall(Engine& e, const InstallMsg& m) noexcept
                 return false;
             auto* inst = const_cast<::fx::EffectBase*>( // lint-ok: the slot runs the instance it adopts
                 static_cast<const ::fx::EffectBase*>(m.object));
-            auto& bank = s >= kInstrumentFxSlot ? e.instrumentFx() : e.fx(); // fork: an instrument lane's
-            if (auto* rejected = bank.adopt(s >= kInstrumentFxSlot ? s - kInstrumentFxSlot : s, i, inst))
+            // Fork: an instrument lane's (0x80 +) or a return lane's (0xC0 +).
+            auto& bank = s >= kReturnFxSlot ? e.returns().fx() : (s >= kInstrumentFxSlot ? e.instrumentFx() : e.fx());
+            const int slot = s >= kReturnFxSlot ? s - kReturnFxSlot : (s >= kInstrumentFxSlot ? s - kInstrumentFxSlot : s);
+            if (auto* rejected = bank.adopt(slot, i, inst))
                 retired_.retire(rejected, m.destroy, block_.load(std::memory_order_relaxed));
             return true;
         }

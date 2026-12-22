@@ -76,6 +76,10 @@ void Engine::prepare(const EngineConfig& config) // rt-ok: message thread (alloc
     instFx_.build(::fx::EffectRegistry::builtin(), {}, config.fxInstances); // fork: the instrument FX lanes
     instFx_.prepare(fs, kBlockFrames);
     instFx_.setSleepWhenSilent(config.fxSleep);
+    returns_.build(::fx::EffectRegistry::builtin(), config.fxInstances, config.fxSleep); // fork (0.10.0)
+    returns_.prepare(fs);
+    returns_.attachPool(poolSettings_.data(), kPoolInstruments);
+    returns_.setPlan(sources::planReturns(poolSettings_.data(), kPoolInstruments));
     for (int t = 0; t < kTracks; ++t)
     {
         laneInserts_[static_cast<std::size_t>(t)].lane = &instFx_;
@@ -234,8 +238,12 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
         midi_.poolSlotChanged(index);
     if (s.midi.on && (was.program != s.midi.program || was.bankMsb != s.midi.bankMsb || was.bankLsb != s.midi.bankLsb))
         midi_.poolProgramsChanged();
+    const bool midiBefore = was.on;
     poolSettings_[static_cast<std::size_t>(index)] = s;
     sequencer_.setEarly(index, s.midi.on ? s.midi.sendEarlyTenthsMs : 0); // SEND EARLY (MIDI slots only)
+    if (midiBefore || s.midi.on) // the audio returns follow the MIDI slots (a 128-slot scan, on a change only)
+        returns_.setPlan(sources::planReturns(poolSettings_.data(), kPoolInstruments));
+    returns_.poolChanged(index, fxChanged, lfoChanged);
     for (int t = 0; t < kTracks; ++t) // an edit of its FX / LFO reaches the lanes that hold it now
         if (laneOwner_[static_cast<std::size_t>(t)] == index)
         {
@@ -563,6 +571,12 @@ void Engine::publishFeed() noexcept
     feedAcc_.trackerLive = sequencer_.song() != nullptr ? sequencer_.song()->livePattern : -1; // fork, P3c
     feedAcc_.trackerQueued = sequencer_.queuedSong() != nullptr ? sequencer_.queuedSong()->livePattern : -2;
     feedAcc_.trackerCue = sequencer_.songCued(); // fork, ARRANGER JUMP
+    {
+        bool thru = outputs_.input().on(); // fork (0.10.0): the input monitor (or a THRU track) also passes LINE IN
+        for (int t = 0; t < kTracks && ! thru; ++t)
+            thru = sources_.thru(t).active();
+        feedAcc_.returnMonitored = returns_.live() && thru;
+    }
     feedAcc_.afsOver = afs_.overLevel();
     feedAcc_.afsLatency = afs_.measuredLatency();
     feedAcc_.afsPings = afs_.pingCount();
@@ -748,6 +762,13 @@ void Engine::stepTracks() noexcept
         src.voice().grantPrimes(stretch_.grantPrimes(src.masterTempoStarts()));
     }
     fx_.fillHooks(hooks_);
+    // Fork (0.10.0): the MIDI slots' returns (their own FX) join their OUTPUT TRACK before its own inserts — and after
+    // the instrument lane prepended next, so a sample instrument's FX on that track never process the return.
+    {
+        ::fx::ProcessContext pc = fxContext();
+        returns_.beginBlock(pc, ctx_, b.inputs.data(), static_cast<int>(b.inputs.size()), lfos_.syncTable());
+    }
+    returns_.wrapHooks(hooks_);
     for (int t = 0; t < kTracks; ++t) // fork: the instrument lane before the track's own inserts
         if (! instFx_.insertIdle(t))
         {
@@ -773,7 +794,7 @@ void Engine::stepTracks() noexcept
         hooks_.xfader = &xfader_;
     }
     hooks_.xyFx = &xyFx_;
-    slots_.setKeepAlive(afs_.keepAliveMask());
+    slots_.setKeepAlive(afs_.keepAliveMask() | returns_.trackMask()); // fork: a return renders on a silent track
     slots_.process(b, hooks_);
 }
 

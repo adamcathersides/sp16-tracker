@@ -45,6 +45,7 @@ app_module(engine
         seq/SongBuilder.cpp
         seq/ScenePatternSwitcher.cpp
         seq/Sequencer.cpp
+        sources/ReturnLanes.cpp
         sources/ThruSource.cpp
         taps/InputStage.cpp
         taps/LiveSampler.cpp

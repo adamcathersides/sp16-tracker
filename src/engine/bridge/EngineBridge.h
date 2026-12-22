@@ -23,6 +23,7 @@
 #include "engine/bridge/EngineMsg.h"
 #include "engine/fx/FxSlotState.h"
 #include "engine/notes/NoteRouter.h"
+#include "engine/sources/ReturnLanes.h"
 #include "engine/seq/PhrasePlayer.h"
 
 #include <array>
@@ -159,6 +160,11 @@ private:
     static constexpr int kInstrumentFxSlot = 0x80;
     bool sendInstrumentFx(int slot, int type);
     std::array<FxSent, fxbank::kInsertSlots> instFxSent_ {};
+    // Fork (0.10.0): the MIDI slots' return lanes (Engine::returns().fx()) travel as kReturnFxSlot + slot.
+    static constexpr int kReturnFxSlot = 0xC0;
+    static constexpr int kReturnFxSlots = fxbank::kInsertUnits * sources::kReturnLanes;
+    bool sendReturnFx(int slot, int type);
+    std::array<FxSent, kReturnFxSlots> returnFxSent_ {};
 
     std::atomic<std::uint64_t> block_ {0};
     std::atomic<std::uint64_t> dropped_ {0}, applied_ {0}, deferred_ {0}, ignored_ {0};

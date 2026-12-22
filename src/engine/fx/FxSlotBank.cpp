@@ -70,7 +70,7 @@ std::uint32_t FxSlotBank::claimTailTracks(BlockBuffers& b) noexcept
 }
 
 void FxSlotBank::build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags,
-                       ::fx::Instances instances)
+                       ::fx::Instances instances, int insertLanes)
 {
     insertTypes_ = ::fx::listFor(registry, ::fx::SlotKind::Insert, enabledFlags);
     sendTypes_ = ::fx::listFor(registry, ::fx::SlotKind::Send, enabledFlags);
@@ -87,7 +87,8 @@ void FxSlotBank::build(const ::fx::EffectRegistry& registry, std::span<const std
     }
     for (int s = 0; s < kFxSlots; ++s)
     {
-        const auto list = types(kindOf(s));
+        const bool used = s < kInsertSlots ? s < kInsertUnits * insertLanes : insertLanes >= core::kTracks; // fork
+        const auto list = used ? types(kindOf(s)) : std::span<const ::fx::EffectDescriptor* const> {};
         slot(s).build(kindOf(s), list, instances);
         auto& st = state_[static_cast<std::size_t>(s)];
         st = SlotParams{};

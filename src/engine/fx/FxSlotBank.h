@@ -56,8 +56,10 @@ public:
     FxSlotBank& operator= (const FxSlotBank&) = delete;
 
     // Message thread. Builds every slot from the registry (types in engineTypes order with `enabledFlags`).
+    // Fork (0.10.0): `insertLanes` < kTracks builds only the inserts of tracks 0 … insertLanes − 1 (a small bank: the
+    // MIDI slots' return lanes, sources/ReturnLanes.h); the other slots, Send and Master included, hold no effect.
     void build(const ::fx::EffectRegistry& registry, std::span<const std::string_view> enabledFlags = {},
-               ::fx::Instances instances = ::fx::Instances::AllTypes);
+               ::fx::Instances instances = ::fx::Instances::AllTypes, int insertLanes = core::kTracks);
     bool prepare(double sampleRate, int maxBlock); // message thread: allocates every effect's buffers
 
     // ---- control (audio thread, block start) ----
