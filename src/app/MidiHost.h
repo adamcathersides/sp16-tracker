@@ -88,11 +88,18 @@ public:
     // PORT makes DIN / USB, as MidiSyncPorts tells the engine); "" = none connected there.
     std::string poolPortName(int which) const;
     // Fork (0.10.0 A7b): MIDI pool slots on a further port (a USB device on the unit's USB-A host port; the desktop's
-    // ports) — hostPortNames: the attached output ports other than the "DIN" / "USB" slots, by slot (PORT's list
-    // after DIN · USB · BOTH); hostPortMask: the hub slot a slot's saved port name reaches now (bit = slot; the exact
-    // name, else case-insensitive; of two, the lowest slot), 0 = not attached. portsGeneration counts the changes of
-    // the port list (attach / detach): a new value = resolve again (app/SampleHost).
-    std::vector<std::string> hostPortNames() const;
+    // ports) — hostPorts: the attached output ports other than the "DIN" / "USB" slots, by slot (PORT's list after
+    // DIN · USB · BOTH); hostPortSlot: the hub slot a pool slot's saved port name reaches now (the exact name, else
+    // case-insensitive; of two, the lowest slot), −1 = not attached — the one rule both the engine's mask
+    // (hostPortMask, app/SampleHost) and PORT's highlight (app/views/track/Tracker.cpp) use. portsGeneration counts the
+    // changes of the port list (attach / detach): a new value = resolve again.
+    struct HostPort
+    {
+        int slot = -1;
+        std::string name;
+    };
+    std::vector<HostPort> hostPorts() const;
+    int hostPortSlot(std::string_view name) const;
     std::uint32_t hostPortMask(std::string_view name) const;
     std::uint64_t portsGeneration() const noexcept { return portsGeneration_; }
     midi::PortManager& ports() noexcept { return *ports_; }

@@ -1,3 +1,4 @@
+#include "core/Names.h"
 #include "domain/TrackerEdits.h"
 
 #include "core/Limits.h"
@@ -283,14 +284,7 @@ std::string shortPortName(const std::string& name)
 {
     constexpr std::size_t kMax = 9;
     const auto first = name.find_first_not_of(' ');
-    std::string s = first == std::string::npos ? std::string {} : name.substr(first);
-    if (s.size() > kMax)
-    {
-        std::size_t cut = kMax;
-        while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0u) == 0x80u)
-            --cut;
-        s.resize(cut);
-    }
+    std::string s(core::utf8Prefix(first == std::string::npos ? std::string_view {} : std::string_view(name).substr(first), kMax));
     while (! s.empty() && s.back() == ' ')
         s.pop_back();
     return s;

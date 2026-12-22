@@ -67,7 +67,8 @@ public:
 
 private:
     void installSlices(int scene, int track);
-    void sendPoolSettings(int instrument); // fork: poolWant_ with its slice table for the loaded sample, if changed
+    bool sendPoolSettings(int instrument); // fork: poolWant_ with its slice table for the loaded sample, if changed
+                                           // (false = the engine's queue was full: not sent)
 
     std::filesystem::path library_;
     std::function<std::filesystem::path()> bundle_;

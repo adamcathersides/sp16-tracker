@@ -14,4 +14,16 @@ inline constexpr std::size_t kMaxNameLength = 64; // code points (PRJ-004)
 // PRJ-004 on UTF-8: 1–64 code points, none of / \ : * ? " < > |, no leading '.'; no control characters, no trailing
 // space or '.' (FAT drops them), valid UTF-8. nullopt = valid, else the reason in UI wording.
 std::optional<std::string_view> validateName(std::string_view utf8) noexcept;
+
+// The longest prefix of `utf8` of at most `maxBytes` bytes that ends on a character boundary (a cut never splits a
+// multi-byte character). Names shown in a fixed space: MIDI port names on the MIDI page, a slot's label.
+constexpr std::string_view utf8Prefix(std::string_view utf8, std::size_t maxBytes) noexcept
+{
+    if (utf8.size() <= maxBytes)
+        return utf8;
+    std::size_t cut = maxBytes;
+    while (cut > 0 && (static_cast<unsigned char>(utf8[cut]) & 0xC0u) == 0x80u)
+        --cut;
+    return utf8.substr(0, cut);
+}
 } // namespace core

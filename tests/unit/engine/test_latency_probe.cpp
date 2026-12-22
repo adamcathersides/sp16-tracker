@@ -58,6 +58,7 @@ struct Rig
     bool watch = false;     // record each track's first frame above kOnset (onset[])
     static constexpr float kOnset = 0.01f;
     std::array<std::int64_t, engine::kTracks> onset {};
+    int wirePort = 0;       // the hub port the loop-back synth listens on (A7b: a host device's slot)
 
     Rig()
     {
@@ -151,7 +152,7 @@ struct Rig
                 }
             ++block;
             engine::midi_rt::MidiOutEvent m;
-            while (e->midi().hub().popOut(0, m))
+            while (e->midi().hub().popOut(wirePort, m))
             {
                 const int status = m.bytes[0] & 0xF0, ch = m.bytes[0] & 0x0F;
                 if (ch != kChannel)
@@ -759,5 +760,42 @@ TEST_CASE("measure: end to end — SEND EARLY = the measured value puts the retu
     SECTION("SEND EARLY 0: N frames late (the test measures something)")
     {
         CHECK(std::abs(play(false) - kN) <= engine::kBlockFrames);
+    }
+}
+
+TEST_CASE("measure: a slot on a USB host device (hostMask only) pings its hub slot; unplugged it is refused (A7b)",
+          "[measure]")
+{
+    SECTION("attached")
+    {
+        Rig r;
+        r.e->midi().hub().setOutputMask(0x7);
+        r.wirePort = 2;
+        auto s = Rig::midiSlot(kStereo, 0);
+        s.midi.hostMask = 1u << 2;
+        r.install(kSlot, s);
+        r.roundTrip = 326;
+        r.measure();
+        r.runUntilResult(8.0);
+        REQUIRE(r.latency.size() == 1);
+        CHECK(r.latency[0].hits == 5);
+        CHECK(std::abs(r.latency[0].tenthsMs - 74) <= 1);
+        CHECK(r.ons == 5);
+        CHECK(r.offs == 5);
+        engine::midi_rt::MidiOutEvent m;
+        CHECK_FALSE(r.e->midi().hub().popOut(0, m)); // nothing on DIN / USB
+        CHECK_FALSE(r.e->midi().hub().popOut(1, m));
+    }
+    SECTION("unplugged")
+    {
+        Rig r;
+        auto s = Rig::midiSlot(kStereo, 0); // no port at all
+        r.install(kSlot, s);
+        r.measure();
+        r.run(4);
+        REQUIRE(r.latency.size() == 1);
+        CHECK(r.latency[0].hits == EngineEvent::kLatencyRefused);
+        r.run(200);
+        CHECK(r.ons == 0);
     }
 }

@@ -2018,17 +2018,33 @@ TEST_CASE("snapshot.tracker: the MIDI page's PORT knob — DIN · USB · BOTH, t
     turnKnob(fx, 1, -1); // back to BOTH
     CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kPort) + " 2"));
 
-    // Unplugged: still selected (its name kept), NOT CONNECTED, and where to pick another.
+    // Unplugged: still selected (its name kept), NOT CONNECTED, and where to pick another. A 20-character name: the
+    // PORT line (with CH) and the NOT CONNECTED line fit the info panel (x 696 … 1264).
     v.midiHostCount = 1;
     std::snprintf(v.midiHostPorts[0].data(), v.midiHostPorts[0].size(), "USB Drum Machine");
     v.midiHostPorts[1][0] = 0;
     m.hostIndex = -1;
     m.hostConnected = false;
+    std::snprintf(m.hostName.data(), m.hostName.size(), "USB Workstation 88 K");
     t = texts(fx.settle());
-    CHECK(has(t, "PORT USB HOST (USB Synth: NOT CONNECTED)  \xC2\xB7  CH 02"));
-    CHECK(has(t, "Pick a connected port with the PORT knob (knob 1)."));
+    const std::string portLine = "PORT USB HOST (USB Workstation 88 K)  \xC2\xB7  CH 02";
+    const std::string missing = "NOT CONNECTED \xE2\x80\x94 pick a connected port with the PORT knob (knob 1).";
+    CHECK(has(t, portLine));
+    CHECK(has(t, missing));
+    CHECK(696.0f + snapshot::measure(gui::TextStyleId::Body, portLine) <= 1264.0f);
+    CHECK(696.0f + snapshot::measure(gui::TextStyleId::Caption, missing) <= 1264.0f);
+    CHECK(has(t, "USB Workst")); // the knob: 10 characters
     snapshot::writePpm(snapshot::render(fx.settle()),
                        std::string(APP_ARTIFACT_DIR) + "/instrument-midi-host-not-connected.ppm");
+    // A longer name (the app keeps up to 31 bytes): cut to 20 on the PORT line.
+    std::snprintf(m.hostName.data(), m.hostName.size(), "USB Workstation 88 Keys MIDI 1");
+    t = texts(fx.settle());
+    CHECK(has(t, portLine));
+    // Cut on a character, never inside one (É = 2 bytes): 10 bytes on the knob would split the 5th É.
+    std::snprintf(m.hostName.data(), m.hostName.size(), "a\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89");
+    t = texts(fx.settle());
+    CHECK(has(t, "a\xC3\x89\xC3\x89\xC3\x89\xC3\x89"));
+    std::snprintf(m.hostName.data(), m.hostName.size(), "USB Synth");
     fx.sent.clear();
     turnKnob(fx, 1, 1); // nothing after it
     CHECK(fx.sent.empty());

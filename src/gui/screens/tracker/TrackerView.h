@@ -104,7 +104,7 @@ struct TrackerView
     // the transport plays (MEASURE waits for a stop); the input monitor is on while a return is live (heard twice).
     std::array<std::array<char, 32>, 2> midiPortNames {};
     // A7b: the further MIDI output ports attached now (a USB device on the USB-A host port, the desktop's ports), PORT's
-    // choices after DIN · USB · BOTH (MidiHost::hostPortNames).
+    // choices after DIN · USB · BOTH (MidiHost::hostPorts).
     static constexpr int kHostPorts = 8;
     std::array<std::array<char, 32>, kHostPorts> midiHostPorts {};
     int midiHostCount = 0;

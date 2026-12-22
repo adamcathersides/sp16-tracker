@@ -624,6 +624,8 @@ TEST_CASE("app: a MIDI slot on a USB host device — PORT lists it, hot-plug re-
     frame();
     REQUIRE(r.host->slots()[3]);
     CHECK(hostMask() == 1u << 3); // exact beats "usb synth" in slot 2
+    CHECK(r.host->hostPortSlot("USB Synth") == 3);
+    CHECK(view()->instrumentPlay[4].midi.hostIndex == 1); // PORT shows the device the engine sends to (slot 3)
     r.system.add("host:d", "USB Synth");
     frame();
     frame();
@@ -637,5 +639,95 @@ TEST_CASE("app: a MIDI slot on a USB host device — PORT lists it, hot-plug re-
     CHECK(hostMask() == 0u);
     CHECK(r.engine.engine().poolSettings(4).midi.portMask == 1);
     CHECK(r.bus.project().instruments[4].midi.hostPort.empty());
+    samples.setMidiPorts(nullptr);
+}
+
+// Fork 0.10.0 A7b follow-up: a different device that takes a freed hub slot gets only its own slot's notes once the
+// masks are sent again; a re-resolve that finds the engine's queue full is tried again next frame.
+TEST_CASE("app: a MIDI host device's freed hub slot taken by another device; a full queue retries the re-resolve "
+          "(fork 0.10.0)",
+          "[poolmidi][trk][midi]")
+{
+    FakeMidi::Wire wire;
+    Rig r;
+    r.system.wire = &wire;
+    r.system.add("din", "DIN", 0);
+    r.system.add("usb-b", "USB-B", 1);
+    r.system.add("host:a", "Synth A");
+    app::SampleHost samples(base::threads::ThreadMap {}, {}, [] { return std::filesystem::path {}; });
+    samples.attach(r.engine);
+    r.bus.setApplyHook([&](const edit::ChangeSet& c, const model::Project& p) { r.engine.sync().apply(c, p); });
+    r.start();
+    samples.setMidiPorts(r.host.get());
+    r.engine.sync().installProject(r.bus.project());
+    auto& engine = r.engine.engine();
+    const auto frame = [&] {
+        r.step();
+        samples.frame();
+        engine.processBlock();
+    };
+    frame();
+    REQUIRE(r.host->slots()[2]);
+    // slot 05 → Synth A (CH 02), slot 06 → Synth B (CH 05), both by name
+    REQUIRE(domain::trackerLoadMidiInstrument(r.bus, 4, 0));
+    REQUIRE(domain::trackerSetInstrumentField(r.bus, 4, domain::InstrumentField::MidiChannel, 2));
+    REQUIRE(domain::trackerSetMidiHostPort(r.bus, 4, "Synth A"));
+    REQUIRE(domain::trackerLoadMidiInstrument(r.bus, 5, 0));
+    REQUIRE(domain::trackerSetInstrumentField(r.bus, 5, domain::InstrumentField::MidiChannel, 5));
+    REQUIRE(domain::trackerSetMidiHostPort(r.bus, 5, "Synth B"));
+    frame();
+    CHECK(engine.poolSettings(4).midi.hostMask == 1u << 2);
+    CHECK(engine.poolSettings(5).midi.hostMask == 0u);
+
+    // A goes, B (a recording port) comes in the same rescan and takes hub slot 2.
+    r.system.remove("host:a");
+    r.system.add("rec:b", "Synth B");
+    frame();
+    frame();
+    REQUIRE(r.host->slots()[2]);
+    REQUIRE(r.host->slots()[2]->id == "rec:b");
+    CHECK(engine.poolSettings(4).midi.hostMask == 0u);
+    CHECK(engine.poolSettings(5).midi.hostMask == 1u << 2);
+    constexpr int kInstr = static_cast<int>(model::LockSlot::Instrument);
+    std::array<float, model::kLockSlotCount> va {}, vb {};
+    va[kInstr] = 4.0f;
+    vb[kInstr] = 5.0f;
+    const engine::notes::LockSet la {std::uint64_t {1} << kInstr, va.data(), nullptr};
+    const engine::notes::LockSet lb {std::uint64_t {1} << kInstr, vb.data(), nullptr};
+    const auto pad = [&](int track, const engine::notes::LockSet& l) {
+        engine::notes::NoteEvent on {};
+        on.track = static_cast<std::uint8_t>(track);
+        on.kind = engine::notes::NoteKind::On;
+        on.source = engine::notes::NoteSource::Pad;
+        on.velocity = 100;
+        on.locks = &l;
+        REQUIRE(engine.router().push(on));
+        engine.processBlock();
+    };
+    pad(3, la); // A's slot: nowhere (A is gone)
+    CHECK(engine.midi().poolOut().heldCount() == 0);
+    pad(4, lb); // B's slot: hub slot 2
+    CHECK(engine.midi().poolOut().heldCount() == 1);
+    CHECK(r.host->endPoolNotes());
+    {
+        std::lock_guard lock(wire.m);
+        const auto& b = wire.bytes;
+        CHECK(std::find(b.begin(), b.end(), std::uint8_t {0x94}) != b.end()); // B's CH 05 On
+        CHECK(std::find(b.begin(), b.end(), std::uint8_t {0x91}) == b.end()); // nothing of A's CH 02
+    }
+
+    // B goes while the engine's queue is full: the re-resolve waits and is tried again next frame.
+    r.system.remove("rec:b");
+    r.host->frame(r.now += 16); // the port list changed
+    while (r.engine.bridge().control(engine::bridge::ControlId::MidiPoolAllOff, 0.0f))
+    {
+    }
+    samples.frame(); // refused: the queue is full
+    for (int i = 0; i < 128; ++i)
+        engine.processBlock(); // drained
+    CHECK(engine.poolSettings(5).midi.hostMask == 1u << 2); // not sent yet
+    samples.frame(); // again
+    engine.processBlock();
+    CHECK(engine.poolSettings(5).midi.hostMask == 0u);
     samples.setMidiPorts(nullptr);
 }

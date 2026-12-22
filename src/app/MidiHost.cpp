@@ -97,37 +97,44 @@ std::string MidiHost::poolPortName(int which) const
     return s && s->output ? s->name : std::string {};
 }
 
-std::vector<std::string> MidiHost::hostPortNames() const
+std::vector<MidiHost::HostPort> MidiHost::hostPorts() const
 {
     const auto c = applied_.value_or(wanted());
-    std::vector<std::string> out;
+    std::vector<HostPort> out;
     for (int i = 0; i < kSlots; ++i)
     {
         const auto& s = slots_[static_cast<std::size_t>(i)];
         if (i != c.dinPort && i != c.usbPort && s && s->output && s->attached)
-            out.push_back(s->name);
+            out.push_back({i, s->name});
     }
     return out;
 }
 
-std::uint32_t MidiHost::hostPortMask(std::string_view name) const
+int MidiHost::hostPortSlot(std::string_view name) const
 {
     if (name.empty())
-        return 0;
-    const auto lower = [](unsigned char ch) { return static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch); };
+        return -1;
+    const auto lower = [](char ch) {
+        const auto u = static_cast<unsigned char>(ch);
+        return static_cast<char>(u >= 'A' && u <= 'Z' ? u - 'A' + 'a' : u);
+    };
     const auto same = [&](const std::string& a) {
         return a.size() == name.size() &&
-               std::equal(a.begin(), a.end(), name.begin(),
-                          [&](char x, char y) { return lower(static_cast<unsigned char>(x)) == lower(static_cast<unsigned char>(y)); });
+               std::equal(a.begin(), a.end(), name.begin(), [&](char x, char y) { return lower(x) == lower(y); });
     };
     for (const bool exact : {true, false})
         for (int i = 0; i < kSlots; ++i)
         {
             const auto& s = slots_[static_cast<std::size_t>(i)];
             if (s && s->output && s->attached && (exact ? s->name == name : same(s->name)))
-                return bit(i);
+                return i;
         }
-    return 0;
+    return -1;
+}
+
+std::uint32_t MidiHost::hostPortMask(std::string_view name) const
+{
+    return bit(hostPortSlot(name));
 }
 
 void MidiHost::frame(double nowMs)

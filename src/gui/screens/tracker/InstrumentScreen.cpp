@@ -17,6 +17,7 @@
 // Data: the "tracker" view (TrackerView.h: names, states, phrase counts, playing phrases); commands trk.*.
 #include "gui/screens/tracker/TrackerView.h"
 
+#include "core/Names.h"
 #include "deck/boards/sp16/Controls.h"
 #include "gui/core/Layout.h"
 #include "gui/core/Owners.h"
@@ -668,7 +669,10 @@ private:
             c.value = static_cast<float>(std::min(m.port, 2)); // a list (stepped): the value only for the spec
             c.stepped = true;
             if (m.port >= kPortHost) // A7b: the device's name, cut to the knob's width (the info line has more)
-                len = std::snprintf(text.data(), text.size(), "%.10s", m.hostName[0] != 0 ? m.hostName.data() : "--");
+            {
+                const auto shown = core::utf8Prefix(m.hostName[0] != 0 ? m.hostName.data() : "--", 10); // on a character
+                len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(shown.size()), shown.data());
+            }
             else
             {
                 const auto name = kPortNames[std::clamp(m.port, 0, 2)];
@@ -783,8 +787,12 @@ private:
         const auto name = [&](int k) { return v.midiPortNames[static_cast<std::size_t>(k)][0] != 0 ? v.midiPortNames[static_cast<std::size_t>(k)].data() : "NOT CONNECTED"; };
         char ports[80];
         if (port == kPortHost)
-            std::snprintf(ports, sizeof ports, m.hostConnected ? "%.20s" : "%.20s: NOT CONNECTED", // fits the panel
-                          m.hostName[0] != 0 ? m.hostName.data() : "--");
+        {
+            // 20 bytes (on a character) keep "PORT USB HOST (…)  ·  CH 02" inside the panel; NOT CONNECTED goes on the
+            // line below it (with the hint).
+            const auto shown = core::utf8Prefix(m.hostName[0] != 0 ? m.hostName.data() : "--", 20);
+            std::snprintf(ports, sizeof ports, "%.*s", static_cast<int>(shown.size()), shown.data());
+        }
         else if (port == 2)
             std::snprintf(ports, sizeof ports, "%s + %s", name(0), name(1));
         else
@@ -807,7 +815,9 @@ private:
                                                      (port != 0 && v.midiPortNames[1][0] == 0);
         if (missing)
         {
-            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.warn, "Pick a connected port with the PORT knob (knob 1).");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.warn,
+                    port == kPortHost ? "NOT CONNECTED \xE2\x80\x94 pick a connected port with the PORT knob (knob 1)."
+                                      : "Pick a connected port with the PORT knob (knob 1).");
             y += 22;
         }
         std::snprintf(text, sizeof text, "PROGRAM %s  \xC2\xB7  BANK %s / %s", opt(a, m.program), opt(b, m.bankMsb),
