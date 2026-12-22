@@ -57,9 +57,11 @@ void LatencyProbe::prepare(double sampleRate) noexcept
     windowFrames_ = framesOf(kFloorWindowS, rate_);
     quietWaitFrames_ = framesOf(kQuietWaitS, rate_);
     request_ = queued_ = kNoRequest;
-    state_ = State::Idle;
-    onPorts_ = 0;
     listening_ = false;
+    // A ping's Off still owed (MidiStage::prepare ended it, refused): kept, sent by the next block (Ending reports
+    // the cancel once it is out).
+    state_ = onPorts_ != 0 ? State::Ending : State::Idle;
+    pending_ = Result {instrument_, kCancelled, 0};
 }
 
 float LatencyProbe::level(const Block& b, int i) const noexcept

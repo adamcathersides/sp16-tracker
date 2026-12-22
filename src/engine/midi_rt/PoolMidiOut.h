@@ -45,6 +45,7 @@ struct PoolMidiLookup
 {
     const voice::PoolSettings* table = nullptr;
     int size = 0;
+    bool anyMidi = true; // false: no slot of the table is MIDI (Engine::anyPoolMidi) — the sender has nothing to send
     const voice::PoolMidi* get(int i) const noexcept
     {
         if (table == nullptr || i < 0 || i >= size)
@@ -81,7 +82,7 @@ public:
     bool prepareProbe(const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept;
     std::uint32_t ports(const voice::PoolMidi& m) const noexcept; // the hub ports of its portMask + its hostMask
 
-    int heldCount() const noexcept;
+    int heldCount() const noexcept { return used_; }
 
 private:
     struct Program
@@ -113,5 +114,6 @@ private:
     std::array<std::array<Program, kChannels>, kMaxPorts> programs_ {}; // the last program sent (−1 = unknown)
     std::uint32_t din_ = 1u << 0, usb_ = 1u << 1;
     std::uint32_t seq_ = 0;
+    int used_ = 0; // held_ entries in use (process() returns at once with none and no MIDI slot)
 };
 } // namespace engine::midi_rt

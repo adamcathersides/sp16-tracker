@@ -193,7 +193,7 @@ void MidiStage::poolOut(const BlockContext& ctx) noexcept
         poolOut_.allOff(blockStart_, outSched_);
         poolOut_.forgetPrograms();
     }
-    const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments};
+    const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments, engine_->anyPoolMidi()};
     if (ctx.startedThisBlock)
         poolOut_.playStarted(lookup, blockStart_, outSched_);
     const auto muted = static_cast<std::uint16_t>(~engine_->mixer().audibleMask());

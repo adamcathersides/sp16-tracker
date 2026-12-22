@@ -61,14 +61,6 @@ bool PoolMidiOut::prepareProbe(const voice::PoolMidi& m, std::int64_t at, OutSch
     return done;
 }
 
-int PoolMidiOut::heldCount() const noexcept
-{
-    int n = 0;
-    for (const auto& h : held_)
-        n += h.used ? 1 : 0;
-    return n;
-}
-
 bool PoolMidiOut::end(Held& h, std::int64_t at, OutScheduler& out) noexcept
 {
     if (! h.used)
@@ -76,6 +68,7 @@ bool PoolMidiOut::end(Held& h, std::int64_t at, OutScheduler& out) noexcept
     if (h.onPending || out.message(h.port, u8(0x80 | h.channel), h.key, 0, 3, at))
     {
         h = Held {}; // a held-back On never reached the wire: nothing to switch off
+        --used_;
         return true;
     }
     h.offPending = true; // the block is full: sent again at the next block's start (never lost)
@@ -151,6 +144,7 @@ void PoolMidiOut::on(const notes::NoteEvent& e, int instrument, const voice::Poo
             continue; // nowhere to remember it: not sent (it could not be ended)
         *slot = Held {};
         slot->used = slot->onPending = true;
+        ++used_;
         slot->mono = m.mono;
         slot->port = u8(port);
         slot->channel = u8(ch);
@@ -191,6 +185,8 @@ bool endsHeld(const notes::NoteEvent& e, double heldTime, bool heldEarly) noexce
 void PoolMidiOut::process(std::span<const notes::NoteEvent> events, const PoolMidiLookup& lookup,
                           std::uint16_t mutedTracks, std::int64_t blockStart, OutScheduler& out) noexcept
 {
+    if (used_ == 0 && ! lookup.anyMidi)
+        return; // no MIDI slot and nothing held: no event can send or end anything
     for (auto& h : held_) // Offs refused last block; the notes of muted tracks
         if (h.used && (h.offPending || (mutedTracks >> (h.owner & kTrackMask) & 1u) != 0))
             end(h, blockStart, out);
@@ -284,6 +280,8 @@ void PoolMidiOut::forgetPrograms() noexcept
 
 void PoolMidiOut::playStarted(const PoolMidiLookup& lookup, std::int64_t at, OutScheduler& out) noexcept
 {
+    if (! lookup.anyMidi)
+        return;
     for (int i = 0; i < lookup.size; ++i)
     {
         const voice::PoolMidi* m = lookup.get(i);

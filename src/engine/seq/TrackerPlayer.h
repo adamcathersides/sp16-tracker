@@ -17,10 +17,11 @@
 // image). Each such note goes out twice: SongLane::Early at row − early (only the pool MIDI sender sees it) and a
 // Shadow at the row (the track's sample cut, phrase stop, ducking — as any note). The note the track held before
 // ends early by its own SEND EARLY (an Early Off at row − held's early; OFF / CUT likewise). At PLAY, and when the
-// path changes (JUMP, queue, a new image, a new SEND EARLY: replan), notes whose early time has passed go out at the
-// block's start (late, not dropped) and notes sent early whose rows will not play get a Cancel at once; a ring of
-// the notes sent early (kSent) tells them apart. Every song event carries its row's time (NoteEvent::songTime): the
-// pool MIDI sender ends notes in row order. With no SEND EARLY nothing changes.
+// path changes (JUMP, queue, a new image, a new SEND EARLY: replan), notes whose early time has passed go out late,
+// not dropped (a track's group of them from the block's start, spacing kept: Late) and notes sent early whose rows
+// will not play get a Cancel at once; a ring of the notes sent early (kSent) tells them apart — it also makes each
+// note go out once while the tempo moves (the send time follows each block's rate). Every song event carries its
+// row's time (NoteEvent::songTime): the pool MIDI sender ends notes in row order. With no SEND EARLY nothing changes.
 #pragma once
 
 #include "core/Limits.h"
@@ -531,6 +532,62 @@ private:
         sentUsed_ = 0;
         earlyPhrases_.stopAll();
         replan_ = startEarly_ = false;
+        late_.fill(Late {});
+    }
+
+    // Catch-up spacing (final review A, minor 3): at PLAY / after a path change, a track's early notes whose send time
+    // has passed go out late as a group, keeping their spacing — the first at the catch-up block's start (p0), the
+    // others shifted by the same amount (s + p0 − first). Where that would carry the group past the track's next
+    // early note (its send time `next`), the group is spread over [p0, next) instead, spacing kept in ratio. Never
+    // later than its own row. Applies to the group's rows (≤ lastAt) until they pass.
+    struct Late
+    {
+        bool on = false;
+        double p0 = 0.0, first = 0.0, f = 1.0, lastAt = 0.0;
+    };
+    double sendAt(int track, double s, double at) const noexcept
+    {
+        const Late& l = late_[static_cast<std::size_t>(track & (core::kTracks - 1))];
+        if (! l.on || at > l.lastAt + 1e-9)
+            return s;
+        return std::min(at, std::max(l.p0, l.p0 + (s - l.first) * l.f));
+    }
+    template <class EmitTime, class IsEarly>
+    void planLate(const std::array<Segment, 3>& seg, int n, double p0, double hi, EmitTime&& emitTime,
+                  IsEarly&& isEarly) noexcept
+    {
+        constexpr double kNone = 1e300;
+        std::array<double, core::kTracks> first {}, lastS {}, lastAt {}, next {};
+        std::array<int, core::kTracks> count {};
+        first.fill(kNone);
+        next.fill(kNone);
+        lastS.fill(-kNone);
+        lastAt.fill(-kNone);
+        walkPlan(seg, n, p0, hi, [&](const SongImage&, const SongEvent& e, double at) {
+            if (! isEarly(e))
+                return;
+            const auto t = static_cast<std::size_t>(e.track & (core::kTracks - 1));
+            const double s = emitTime(e.instrument, at);
+            if (s >= p0)
+                next[t] = std::min(next[t], s);
+            else if (findSent(e.track, at, e.instrument, e.note) == nullptr)
+            {
+                first[t] = std::min(first[t], s);
+                lastS[t] = std::max(lastS[t], s);
+                lastAt[t] = std::max(lastAt[t], at);
+                ++count[t];
+            }
+        });
+        for (std::size_t t = 0; t < late_.size(); ++t)
+        {
+            late_[t] = Late {};
+            if (count[t] < 2) // one overdue note goes out at p0 anyway
+                continue;
+            const double shift = p0 - first[t];
+            const double f =
+                next[t] >= kNone || lastS[t] + shift < next[t] ? 1.0 : (next[t] - p0) / (next[t] - first[t]);
+            late_[t] = Late {true, p0, first[t], f, lastAt[t]};
+        }
     }
 
     // The block [p0, p1): the early notes (and the ends of early notes) whose send time falls in it, on the planned
@@ -559,6 +616,9 @@ private:
         for (auto& s : sent_) // their rows came: they are notes playing now
             if (s.used && s.at < p0 - 1e-9)
                 forget(s);
+        for (auto& l : late_) // a catch-up group's rows have passed
+            if (l.on && l.lastAt < p0 - 1e-9)
+                l = Late {};
         const double perTenth = sampleRate_ / 10000.0 * ppqPerFrame; // PPQ per 0.1 ms
         const double maxE = static_cast<double>(maxEarly_) * perTenth;
         std::array<Segment, 3> seg {};
@@ -599,6 +659,14 @@ private:
                         forget(s);
             }
         }
+        if (catchUp) // (rows up to 2 × the largest SEND EARLY ahead: any next note that could come before the group)
+            planLate(seg, n, p0, p1 + 2.0 * maxE, emitTime, isEarly);
+        // Final review A: the send times follow the block's own rate, which moves (a BPM change; the clock follower
+        // steers it by up to ±5 % each block). So an early event is not sent by its block window: a note goes out once
+        // its send time is before p1 and it is not in the ring yet (its row has not passed, or the walk would not see
+        // it); an end goes out when due now and it was not due by the last block's end at the last block's rate.
+        const double prevTenth = lastPerTenth_;
+        lastPerTenth_ = perTenth;
         walkPlan(seg, n, p0, hi, [&](const SongImage& img, const SongEvent& e, double at) {
             if (e.note == -1)
                 return; // controls only
@@ -607,8 +675,10 @@ private:
             const int heldEarly = early(e.held);
             if (heldEarly > 0 && ! (isEarly(e) && early(e.instrument) == heldEarly))
             {
-                const double m = at - static_cast<double>(heldEarly) * perTenth;
-                if (m < p1 && (m >= p0 || catchUp))
+                const double m = sendAt(e.track, at - static_cast<double>(heldEarly) * perTenth, at);
+                const bool dueBefore =
+                    ! catchUp && sendAt(e.track, at - static_cast<double>(heldEarly) * prevTenth, at) < lastP_ - 1e-12;
+                if (m < p1 && ! dueBefore)
                 {
                     notes::NoteEvent off {};
                     off.track = e.track;
@@ -623,11 +693,11 @@ private:
             }
             if (! isEarly(e))
                 return;
-            const double s = emitTime(e.instrument, at);
-            if (s >= p1 || (s < p0 && ! catchUp))
+            const double s = sendAt(e.track, emitTime(e.instrument, at), at);
+            if (s >= p1)
                 return;
-            if (catchUp && findSent(e.track, at, e.instrument, e.note) != nullptr)
-                return; // sent already (a replan keeps it)
+            if (findSent(e.track, at, e.instrument, e.note) != nullptr)
+                return; // sent already (an earlier block, or a replan keeps it)
             emitEarly(img, e, at, std::max(s, p0), s < p0 ? 0 : frameAt(s, p0, ppqPerFrame), sink);
         });
         earlyPhrases_.process(p0, p1, ppqPerFrame, sink);
@@ -746,6 +816,8 @@ private:
     int maxEarly_ = 0;
     double sampleRate_ = core::kEngineRate;
     bool startEarly_ = false, replan_ = false;
+    double lastPerTenth_ = 0.0; // the last early pass's PPQ per 0.1 ms (its rate)
+    std::array<Late, core::kTracks> late_ {};
     std::array<Sent, kSent> sent_ {};
     int sentUsed_ = 0;
 };

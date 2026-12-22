@@ -241,6 +241,9 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
         midi_.poolProgramsChanged();
     const bool midiBefore = was.on;
     poolSettings_[static_cast<std::size_t>(index)] = s;
+    auto& word = midiSlots_[static_cast<std::size_t>(index >> 6)];
+    const std::uint64_t bit = std::uint64_t {1} << (index & 63);
+    word = s.midi.on ? (word | bit) : (word & ~bit);
     sequencer_.setEarly(index, s.midi.on ? s.midi.sendEarlyTenthsMs : 0); // SEND EARLY (MIDI slots only)
     if (midiBefore || s.midi.on) // the audio returns follow the MIDI slots (a 128-slot scan, on a change only)
         returns_.setPlan(sources::planReturns(poolSettings_.data(), kPoolInstruments));

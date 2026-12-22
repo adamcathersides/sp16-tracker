@@ -64,14 +64,16 @@ public:
     // Fork (0.10.0), the song's phrases: songTime = the song row's time (PPQ; < 0 = none, the audition) — a line's
     // event carries songTime + its offset from startPpq, i.e. its own time without SEND EARLY (the phrase of an early
     // note starts SEND EARLY before its row; one whose start has passed starts at the block, whole — late, nothing
-    // dropped). A phrase of a later row already running is not replaced (SEND EARLY: rows are not sent in order).
+    // dropped). On the early player (lane Early) a phrase of a later row already running is not replaced (SEND
+    // EARLY: rows are not sent in order). The on-time player always replaces: its rows come in order, and after the
+    // song position goes back (SPP, a clock correction) the replayed rows must take over as before.
     void start(int t, const PhraseImage* image, int instrument, int triggerNote, int velocity, double startPpq,
                double songTime = -1.0) noexcept
     {
         if (t < 0 || t >= core::kTracks || image == nullptr || image->lines < 1 || image->lpb < 1)
             return;
         auto& r = run_[static_cast<std::size_t>(t)];
-        if (songTime >= 0.0 && r.image != nullptr && r.songTime > songTime)
+        if (lane_ == notes::SongLane::Early && songTime >= 0.0 && r.image != nullptr && r.songTime > songTime)
             return;
         r.songTime = songTime;
         r.image = image;

@@ -645,3 +645,34 @@ TEST_CASE("poolmidi: the song player going back while playing leaves no MIDI not
     CHECK(r.out.heldCount() == 1);
     CHECK(r.offs == r.ons - 1);
 }
+
+TEST_CASE("poolmidi: with no MIDI slot and nothing held the sender does nothing; a held note still ends after its slot "
+          "goes",
+          "[poolmidi]")
+{
+    Rig r;
+    r.midi(2);
+    r.on(0, 2, 60);
+    r.run();
+    REQUIRE(r.ons == 1);
+    REQUIRE(r.out.heldCount() == 1);
+    // The slot is no longer MIDI (the lookup says so): the held note still ends on the track's next event.
+    r.pool[2].midi.on = false;
+    r.events.clear();
+    r.kind(0, NoteKind::AllOff);
+    r.sched.beginBlock(r.block);
+    PoolMidiLookup none {r.pool.data(), static_cast<int>(r.pool.size()), false};
+    r.out.process(r.events, none, 0, r.block, r.sched);
+    r.collect();
+    CHECK(r.offs == 1);
+    CHECK(r.out.heldCount() == 0);
+    // Nothing held, no MIDI slot: even a note naming a (stale) MIDI table entry is not looked at.
+    r.pool[2].midi.on = true; // a table the lookup claims has none (the engine's anyPoolMidi bit is the truth)
+    r.events.clear();
+    r.on(0, 2, 62);
+    r.sched.beginBlock(r.block);
+    r.out.process(r.events, none, 0, r.block, r.sched);
+    r.collect();
+    CHECK(r.wire.empty());
+    CHECK(r.out.heldCount() == 0);
+}

@@ -270,6 +270,8 @@ public:
         const auto& m = poolSettings_[static_cast<std::size_t>(index)].midi;
         return m.on ? &m : nullptr;
     }
+    // Fork (final review A): whether any pool slot is MIDI (the pool sender idles without one).
+    bool anyPoolMidi() const noexcept { return (midiSlots_[0] | midiSlots_[1]) != 0; }
     const voice::SampleBuffer* poolSample(int index) const noexcept
     {
         return index >= 0 && index < kPoolInstruments ? pool_[static_cast<std::size_t>(index)] : nullptr;
@@ -480,6 +482,7 @@ private:
     std::array<std::array<const voice::SampleBuffer*, kTracks>, kScenes> samples_ {};
     std::array<const voice::SampleBuffer*, kPoolInstruments> pool_ {}; // fork (tracker): the instrument pool
     std::array<voice::PoolSettings, kPoolInstruments> poolSettings_ {}; // fork (tracker-first M2): how each plays
+    std::array<std::uint64_t, kPoolInstruments / 64> midiSlots_ {};    // bit i = slot i is MIDI (anyPoolMidi)
     std::array<std::array<const voice::SliceMap*, kTracks>, kScenes> sliceMaps_ {};
     std::array<std::array<sources::InstrumentSource*, kTracks>, kScenes> instruments_ {};
     std::array<std::array<fxbank::FxPlugin*, fxbank::kFxSlots>, kScenes> fxPlugins_{};

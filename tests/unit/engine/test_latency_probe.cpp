@@ -799,3 +799,64 @@ TEST_CASE("measure: a slot on a USB host device (hostMask only) pings its hub sl
         CHECK(r.ons == 0);
     }
 }
+
+TEST_CASE("measure: a re-prepare mid-ping sends its Off (final review A)", "[measure]")
+{
+    Rig r;
+    r.slot();
+    r.measure();
+    while (r.ons < 1 && r.block < 4000)
+        r.run(1);
+    REQUIRE(r.e->midi().probe().sounding());
+    r.e->midi().prepare(kRate);
+    engine::midi_rt::MidiOutEvent m;
+    int offs = 0;
+    while (r.e->midi().hub().popOut(0, m))
+        offs += (m.bytes[0] & 0xF0) == 0x80 ? 1 : 0;
+    CHECK(offs == 1);
+    CHECK_FALSE(r.e->midi().probe().sounding());
+}
+
+TEST_CASE("measure: a re-prepare whose ping Off is refused keeps it owed; the next block sends it", "[measure]")
+{
+    using engine::midi_rt::LatencyProbe;
+    using engine::midi_rt::OutScheduler;
+    std::array<PoolSettings, 4> pool {};
+    pool[0] = Rig::midiSlot();
+    const engine::midi_rt::PoolMidiLookup lookup {pool.data(), static_cast<int>(pool.size())};
+    engine::midi_rt::PoolMidiOut sender;
+    OutScheduler sched;
+    LatencyProbe probe;
+    probe.prepare(kRate);
+    probe.request(0);
+    LatencyProbe::Result res;
+    std::int64_t at = 0;
+    for (int k = 0; k < 200 && ! probe.sounding(); ++k, at += engine::kBlockFrames)
+    {
+        sched.beginBlock(at);
+        LatencyProbe::Block blk;
+        blk.start = at;
+        blk.lookup = &lookup;
+        probe.process(blk, sender, sched, res);
+        sched.endBlock();
+    }
+    REQUIRE(probe.sounding());
+    sched.beginBlock(at);
+    for (int i = 0; i < OutScheduler::kMaxBlockEvents; ++i) // the block is full
+        sched.cc(0, 0, 1, 0, at);
+    probe.end(at, sched);
+    sched.endBlock();
+    probe.prepare(kRate); // (MidiStage::prepare after its endPoolNotes)
+    CHECK(probe.sounding()); // still owed
+    at += engine::kBlockFrames;
+    sched.beginBlock(at);
+    LatencyProbe::Block blk;
+    blk.start = at;
+    blk.lookup = &lookup;
+    CHECK(probe.process(blk, sender, sched, res));
+    CHECK(res.hits == LatencyProbe::kCancelled);
+    CHECK_FALSE(probe.sounding());
+    REQUIRE(sched.pendingCount() == 1);
+    CHECK((sched.pendingBegin()[0].bytes[0] & 0xF0) == 0x80);
+    sched.endBlock();
+}

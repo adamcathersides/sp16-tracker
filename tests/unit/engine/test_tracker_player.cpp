@@ -7,6 +7,7 @@
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -747,4 +748,257 @@ TEST_CASE("tracker player: SEND EARLY — at PLAY an early phrase whose lines fa
         if (t.e.lane == SongLane::Early && t.e.kind == NoteKind::On)
             keys.push_back(t.e.key);
     CHECK(keys == std::vector<int> {60, 61, 62, 63});
+}
+
+// ---- SEND EARLY under a moving tempo; catch-up spacing; on-time phrases after a backward locate (final review A) ----
+namespace
+{
+// Events with their PPQ (blocks of any length / rate).
+struct PpqLine
+{
+    double p0 = 0.0, ppf = kPpf;
+    struct Ev
+    {
+        double ppq = 0.0;
+        engine::notes::NoteEvent e {};
+    };
+    std::vector<Ev> events;
+    bool push(const engine::notes::NoteEvent& e)
+    {
+        events.push_back({p0 + e.frame * ppf, e});
+        return true;
+    }
+    // One block [p0, p1) at ppqPerFrame `ppf` (its frames: (p1 − p0) / ppf ≤ 255).
+    void block(engine::seq::TrackerPlayer& tp, double from, double to, double rate)
+    {
+        p0 = from, ppf = rate;
+        tp.collect(from, to, rate, *this);
+    }
+    std::vector<double> songTimes(int track, SongLane lane, NoteKind kind = NoteKind::On) const
+    {
+        std::vector<double> t;
+        for (const auto& v : events)
+            if (v.e.track == track && v.e.lane == lane && v.e.kind == kind)
+                t.push_back(v.e.songTime);
+        return t;
+    }
+    std::vector<double> ppqs(int track, SongLane lane, NoteKind kind = NoteKind::On) const
+    {
+        std::vector<double> t;
+        for (const auto& v : events)
+            if (v.e.track == track && v.e.lane == lane && v.e.kind == kind)
+                t.push_back(v.ppq);
+        return t;
+    }
+};
+// Blocks of 64 frames at `rate` from `from` until `to` (the last one shortened to end at `to`).
+double blocksTo(engine::seq::TrackerPlayer& tp, PpqLine& line, double from, double to, double rate)
+{
+    while (from < to - 1e-12)
+    {
+        const double next = std::min(to, from + 64 * rate);
+        line.block(tp, from, next, rate);
+        from = next;
+    }
+    return from;
+}
+} // namespace
+
+TEST_CASE("tracker player: SEND EARLY — a tempo rise at a block edge does not drop an early note or its phrase",
+          "[engine][trkplay][early][tempo]")
+{
+    engine::seq::PhraseImage arp;
+    arp.lines = 2;
+    arp.lpb = 8;
+    arp.loop = false;
+    arp.note[0] = 60;
+    arp.note[1] = 67;
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    const bool phrase = GENERATE(false, true);
+    if (phrase)
+        table[2] = &arp;
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 8, 60, 2)}; // row 8 = 2.0 quarters
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    early(tp).install(img.get());
+    tp.start(0.0);
+    PpqLine line;
+    // At 120 bpm 10 ms = 0.02 quarters: the note is due at 1.98. A block ends at 1.9795 (not yet due); the next runs
+    // 5 % faster, where 10 ms = 0.021 quarters: due at 1.979 — before that block's start.
+    const double edge = blocksTo(tp, line, 0.0, 1.9795, kPpf);
+    REQUIRE(line.songTimes(0, SongLane::Early).empty());
+    blocksTo(tp, line, edge, 2.5, kPpf * 1.05);
+    const auto sent = line.songTimes(0, SongLane::Early);
+    if (phrase) // both lines of the phrase, once each
+        CHECK(sent == std::vector<double> {2.0, 2.0 + 0.125});
+    else
+        CHECK(sent == std::vector<double> {2.0});
+    const auto at = line.ppqs(0, SongLane::Early);
+    REQUIRE_FALSE(at.empty());
+    CHECK(std::abs(at[0] - edge) < 1e-9); // late by a hair, at the block's start: not lost
+    CHECK(line.songTimes(0, SongLane::Shadow) == std::vector<double> {2.0});
+}
+
+TEST_CASE("tracker player: SEND EARLY — a tempo drop at a block edge does not send an early note twice",
+          "[engine][trkplay][early][tempo]")
+{
+    engine::seq::PhraseImage arp;
+    arp.lines = 2;
+    arp.lpb = 8;
+    arp.loop = false;
+    arp.note[0] = 60;
+    arp.note[1] = 67;
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    const bool phrase = GENERATE(false, true);
+    if (phrase)
+        table[2] = &arp;
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 8, 60, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    early(tp).install(img.get());
+    tp.start(0.0);
+    PpqLine line;
+    // Due at 1.98: the block [1.9799, 1.9802) sends it. The next runs 5 % slower, where 10 ms = 0.019 quarters: due
+    // at 1.981 — inside that next block.
+    double p = blocksTo(tp, line, 0.0, 1.9799, kPpf);
+    p = blocksTo(tp, line, p, 1.9802, kPpf);
+    REQUIRE(line.songTimes(0, SongLane::Early).size() == 1);
+    blocksTo(tp, line, p, 2.5, kPpf * 0.95);
+    if (phrase)
+        CHECK(line.songTimes(0, SongLane::Early) == std::vector<double> {2.0, 2.0 + 0.125});
+    else
+        CHECK(line.songTimes(0, SongLane::Early) == std::vector<double> {2.0});
+}
+
+TEST_CASE("tracker player: SEND EARLY — under a ±5 % tempo wobble every early note goes out exactly once",
+          "[engine][trkplay][early][tempo]")
+{
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 64;
+    for (int r = 0; r < 64; ++r)
+        for (int t = 0; t < 4; ++t)
+            song.patterns[0].cells.push_back(cell(t, r, 60 + t, 2));
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setSampleRate(kRate);
+    tp.setEarly(2, GENERATE(100, 1000)); // 10 ms, 100 ms
+    tp.install(img.get());
+    tp.start(0.0);
+    PpqLine line;
+    std::uint32_t lcg = 7u;
+    double p = 0.0;
+    const double until = 15.0; // 60 rows
+    while (p < until)
+    {
+        lcg = lcg * 1664525u + 1013904223u;
+        const double wobble = (static_cast<double>(lcg >> 8) / static_cast<double>(1u << 24) * 2.0 - 1.0) * 0.05;
+        const double rate = kPpf * (1.0 + wobble);
+        line.block(tp, p, p + 64 * rate, rate);
+        p += 64 * rate;
+    }
+    for (int t = 0; t < 4; ++t)
+    {
+        auto sent = line.songTimes(t, SongLane::Early);
+        std::vector<double> want;
+        for (int r = 0; r < 60; ++r)
+            want.push_back(r * 0.25);
+        REQUIRE(sent.size() >= want.size());
+        sent.resize(want.size()); // (later rows: whatever was due by the end)
+        CHECK(sent == want);
+        const auto all = line.songTimes(t, SongLane::Early);
+        for (std::size_t i = 1; i < all.size(); ++i)
+            CHECK(all[i] > all[i - 1]); // no row twice, in row order
+    }
+}
+
+TEST_CASE("tracker player: SEND EARLY — at PLAY overdue early notes of a track keep their spacing (shifted late)",
+          "[engine][trkplay][early]")
+{
+    model::TrackerSong song;
+    song.lpb = 16; // a row = 1378.125 frames at 120 bpm
+    song.patterns.resize(1);
+    song.patterns[0].rows = 64;
+    const bool room = GENERATE(true, false);
+    if (room) // rows 0 and 1 are overdue (100 ms early); the next note (row 12) leaves room to shift them whole
+        song.patterns[0].cells = {cell(0, 0, 60, 2), cell(0, 1, 62, 2), cell(0, 12, 64, 2)};
+    else // rows 0–3 overdue; row 6's note is due 3858.75 frames in: they are spread before it, spacing kept in ratio
+        song.patterns[0].cells = {cell(0, 0, 60, 2), cell(0, 1, 61, 2), cell(0, 2, 62, 2), cell(0, 3, 63, 2),
+                                  cell(0, 6, 66, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp;
+    tp.setSampleRate(kRate);
+    tp.setEarly(2, 1000); // 100 ms = 4410 frames
+    tp.install(img.get());
+    tp.start(0.0);
+    Timeline tl;
+    play(tp, tl, 20000);
+    const auto f = tl.frames(0, SongLane::Early);
+    if (room)
+        CHECK(f == std::vector<long> {0, 1378, 16537 - 4410}); // shifted by 4410 frames as a whole; row 12 on time
+    else
+    {
+        REQUIRE(f.size() == 5);
+        CHECK(f[0] == 0);
+        const double scale = 3858.75 / (3858.75 + 4410.0); // [−4410, 3858.75) onto [0, 3858.75)
+        for (int i = 1; i < 4; ++i)
+            CHECK(std::abs(static_cast<double>(f[static_cast<std::size_t>(i)]) - 1378.125 * i * scale) <= 1.0);
+        CHECK(f[4] == 3858);
+    }
+    std::vector<int> keys;
+    for (const auto& t : tl.events)
+        if (t.e.lane == SongLane::Early && t.e.kind == NoteKind::On)
+            keys.push_back(t.e.key);
+    CHECK(std::is_sorted(keys.begin(), keys.end())); // row order
+}
+
+TEST_CASE("tracker player: with no MIDI slot, after the position goes back a new phrase replaces the running one",
+          "[engine][trkplay]")
+{
+    engine::seq::PhraseImage hold;
+    hold.lines = 4;
+    hold.lpb = 4;
+    hold.loop = true;
+    hold.note[0] = 60;
+    std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
+    table[2] = &hold;
+    model::TrackerSong song;
+    song.lpb = 4;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 16;
+    song.patterns[0].cells = {cell(0, 2, 62, 2), cell(0, 6, 66, 2)};
+    song.order = {0};
+    const auto img = engine::seq::buildSong(song);
+    engine::seq::TrackerPlayer tp; // no SEND EARLY anywhere
+    tp.setPhraseTable(table.data(), engine::seq::kPhraseInstruments);
+    tp.install(img.get());
+    tp.start(0.0);
+    run(tp, 2.0); // row 6's phrase runs (key 66)
+    // The song position goes back to 0.25 (row 1) without a restart (SPP, a big clock correction): row 2 plays again.
+    Sink s;
+    const double q = 1.0 / 16.0;
+    for (double p0 = 0.25; p0 < 1.5 - 1e-9; p0 += q)
+        tp.collect(p0, p0 + q, q / 64.0, s);
+    std::vector<int> keys;
+    for (const auto& e : s.events)
+        if (e.kind == NoteKind::On)
+            keys.push_back(e.key);
+    REQUIRE_FALSE(keys.empty());
+    CHECK(keys.front() == 62); // row 2's phrase took over at once
+    CHECK(std::count(keys.begin(), keys.end(), 66) == 0);
 }

@@ -26,6 +26,11 @@ MidiStage::MidiStage() noexcept
 
 void MidiStage::prepare(double sampleRate) noexcept
 {
+    // A ping or a pool MIDI note sounding (a re-prepare while one plays): its Off goes out first — the scheduler's
+    // reset below would forget it. Refused (the block is full): it stays owed (the probe's Ending state, the held
+    // table's offPending) and goes out at the next block.
+    if (probe_.sounding() || poolOut_.heldCount() > 0)
+        endPoolNotes();
     sampleRate_ = sampleRate > 0.0 ? sampleRate : core::kEngineRate;
     clock_.prepare(sampleRate_);
     queue_.prepare();

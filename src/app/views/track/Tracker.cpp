@@ -218,7 +218,7 @@ struct TrackerPart
         view.instrumentCount = n;
         for (int pad = 0; pad < core::kPads; ++pad) // P3 JAM KIT
             view.kit[static_cast<std::size_t>(pad)] = static_cast<std::int16_t>(domain::trackerKitInstrument(p, pad));
-        fillMidiShared();
+        fillMidiShared(p, n);
         forgetStale(p);
         const auto returns = planReturns(p, n);
         for (int i = 0; i < gui::screens::TrackerView::kInstruments; ++i)
@@ -359,21 +359,38 @@ struct TrackerPart
         const auto cut = core::utf8Prefix(name, N - 1);
         std::snprintf(out.data(), N, "%.*s", static_cast<int>(cut.size()), cut.data());
     }
-    // What every MIDI slot's page shows: the port names (the desktop's by name), playing, the input monitor.
-    void fillMidiShared()
+    // What every MIDI slot's page shows: the port names (the desktop's by name), playing, the input monitor. With no
+    // MIDI slot the port names are not built (nothing shows them; final review A).
+    void fillMidiShared(const model::Project& p, int n)
     {
-        for (int k = 0; k < 2; ++k)
+        bool anyMidi = false;
+        for (int i = 0; i < n && ! anyMidi; ++i)
+            anyMidi = p.instruments[static_cast<std::size_t>(i)].isMidi();
+        if (! anyMidi)
+        {
+            for (auto& name : view.midiPortNames)
+                name[0] = '\0';
+            hostPorts.clear();
+            view.midiHostCount = 0;
+            for (auto& name : view.midiHostPorts)
+                name[0] = '\0';
+        }
+        for (int k = 0; anyMidi && k < 2; ++k)
         {
             const std::string name = sh.ctx.midi != nullptr ? sh.ctx.midi->poolPortName(k) : std::string {};
             std::snprintf(view.midiPortNames[static_cast<std::size_t>(k)].data(), view.midiPortNames[0].size(), "%s",
                           name.c_str());
         }
-        hostPorts = sh.ctx.midi != nullptr ? sh.ctx.midi->hostPorts() : std::vector<app::MidiHost::HostPort> {};
-        if (hostPorts.size() > static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts))
-            hostPorts.resize(static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts));
-        view.midiHostCount = static_cast<int>(hostPorts.size());
-        for (std::size_t k = 0; k < view.midiHostPorts.size(); ++k)
-            copyName(view.midiHostPorts[k], k < hostPorts.size() ? std::string_view(hostPorts[k].name) : std::string_view {});
+        if (anyMidi)
+        {
+            hostPorts = sh.ctx.midi != nullptr ? sh.ctx.midi->hostPorts() : std::vector<app::MidiHost::HostPort> {};
+            if (hostPorts.size() > static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts))
+                hostPorts.resize(static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts));
+            view.midiHostCount = static_cast<int>(hostPorts.size());
+            for (std::size_t k = 0; k < view.midiHostPorts.size(); ++k)
+                copyName(view.midiHostPorts[k],
+                         k < hostPorts.size() ? std::string_view(hostPorts[k].name) : std::string_view {});
+        }
         view.playing = false;
         view.inputMonitored = false;
         if (sh.ctx.engine != nullptr)
