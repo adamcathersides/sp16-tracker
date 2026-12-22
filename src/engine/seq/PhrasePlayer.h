@@ -87,8 +87,12 @@ public:
     }
     bool running(int t) const noexcept { return t >= 0 && t < core::kTracks && run_[static_cast<std::size_t>(t)].image != nullptr; }
     // An image is being replaced (a phrase edit): a run that plays it continues on the new one from its line.
+    // A slot that held nothing has no runs: an idle run's image is null too, and must stay idle (0.9.0 fix: a new
+    // phrase started on every idle track).
     void retarget(const PhraseImage* oldImage, const PhraseImage* newImage) noexcept
     {
+        if (oldImage == nullptr)
+            return;
         for (auto& r : run_)
             if (r.image == oldImage)
                 r.image = newImage;

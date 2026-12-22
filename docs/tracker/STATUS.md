@@ -947,3 +947,12 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   ON THE UNIT (2026-12-22, Developer chose to try it before merging): the 0.9.0 SP-16 build of 45b17ab5 on the stick
   (md5 = the running copy; 0.8.0 in the stick's backup/sp16-tracker-0.8.0), restarted with ctl.sh; the log shows a
   clean start. The stick is mounted at /media/usb1/sda1 now (was /media/sda1).
+- FIX (Developer on the unit, 2026-12-22: "all of the instruments are being cut short … the live pads … everything is
+  cut short and there is a huge delay"; 0.8.0 fine, the engine-only commit 8483f877 not): installing a phrase into an
+  empty slot started it on EVERY idle track — PhrasePlayer::retarget(nullptr, image) matched the idle runs (image
+  null). 8483f877 pointed Sequencer::installPhrase's retarget at the audition player (its clock always runs), so a
+  project with a phrase (the autosave's new instrument 07) had all 16 tracks playing it, retriggering each line.
+  Before, the retarget went to the step phrase player (never processed in tracker mode) and the song's player (cleared
+  by every start) — latent since 0.3.0. retarget now ignores a null old image. Regression test [seq][phrase];
+  reproduced and verified on the desktop with Developer's autosave + its samples (hidden [.diag] tests in
+  test_samples_e2e.cpp: SP16_DIAG_BUNDLE / SP16_DIAG_LIB; also through GuiHost's frame loop).

@@ -50,3 +50,32 @@ TEST_CASE("seq.phrase: the tracker's audition plays the instrument's phrase whil
     n.phrase = engine::notes::LiveNote::kNoPhrase;
     CHECK_FALSE(r.seq.auditionPhrase(n));
 }
+
+// Developer 2026-12-22 (the 0.9.0 pre-merge build: "all of the instruments are being cut short", pads too): installing
+// a phrase into an empty slot started it on every idle track — PhrasePlayer::retarget(nullptr, image) matched the idle
+// runs (their image is null) — and the audition player's clock always runs, so all 16 tracks played the phrase.
+TEST_CASE("seq.phrase: installing a phrase starts nothing; an edit reaches only the runs that play it", "[seq][phrase]")
+{
+    Rig r;
+    const auto img = arp();
+    r.seq.installPhrase(3, &img); // the slot was empty
+    r.seq.installPhraseAll(3 * engine::seq::kPhrasesPerInstrument, &img);
+    r.run(400);
+    CHECK(r.hits.empty());
+    for (int t = 0; t < engine::kTracks; ++t)
+        CHECK_FALSE(r.seq.auditioning(t));
+
+    engine::notes::LiveNote n;
+    n.track = 5;
+    n.key = 60;
+    n.velocity = 100;
+    n.instrument = 3;
+    n.phrase = engine::notes::LiveNote::kInstrumentPhrase;
+    REQUIRE(r.seq.auditionPhrase(n));
+    const auto edited = arp();
+    r.seq.installPhrase(3, &edited); // an edit: track 5 follows it, the others stay idle
+    r.hits.clear();
+    r.run(400);
+    CHECK_FALSE(r.of(NoteKind::On, 5).empty());
+    CHECK(r.hits.size() == r.of(NoteKind::On, 5).size());
+}

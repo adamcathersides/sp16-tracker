@@ -170,6 +170,10 @@ TEST_CASE("app: a tracker song's note with an instrument sounds when the transpo
 
     REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
     CHECK(rig.run(32) > 0.01f);
+    // A note rings on past the rows after it (Developer 2026-12-22, the 0.9.0 pre-merge build: "each note is being
+    // stopped on the next tick"): the 1 s tone still sounds 4–6 rows later (120 BPM, LPB 4: a row ≈ 21.5 periods).
+    CHECK(rig.run(60) > 0.01f);
+    CHECK(rig.run(30) > 0.01f);
 
     // STOP silences it (Developer 2026-12-08: "the samples continue to the end"); the tone is a second long, so without
     // the stop's choke it would still sound here.
@@ -512,4 +516,114 @@ TEST_CASE("app: a song's VOL changes the level of the playing note and holds; ST
     REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Stop, 1));
     rig.run(16);
     CHECK(rig.run(8) < 1e-6f);
+}
+
+// Diagnostic (hidden; Developer's unit project, 2026-12-22): SP16_DIAG_BUNDLE = a .sixteen bundle, SP16_DIAG_LIB = a
+// library folder whose Samples/ holds its samples by file name. Plays the song and prints MAIN's peak per row.
+#include "services/store/Bundle.h"
+#include "app/GuiHost.h"
+#include "deck/platforms/shared/display/MemorySurface.h"
+#include <cstdlib>
+TEST_CASE("diag: a unit project's song, MAIN per row", "[.diag]")
+{
+    const char* b = std::getenv("SP16_DIAG_BUNDLE");
+    const char* l = std::getenv("SP16_DIAG_LIB");
+    REQUIRE(b != nullptr);
+    REQUIRE(l != nullptr);
+    auto opened = services::store::openBundle(b);
+    REQUIRE(opened.ok());
+    auto project = std::move(opened.value().project);
+    for (auto& s : project->samples)
+        s.path = "$Lib/Samples/" + fs::path(s.path).filename().string();
+    Rig rig(l);
+    rig.engine.sync().installProject(*project);
+    rig.samples.syncInstruments(*project);
+    for (int i = 0; i < 4000; ++i)
+    {
+        bool busy = false;
+        for (int k = 0; k < static_cast<int>(project->instruments.size()); ++k)
+            busy = busy || rig.samples.instruments().current(core::SceneIndex(k / 16), core::TrackIndex(k % 16)) == nullptr ||
+                   rig.samples.instruments().loading(core::SceneIndex(k / 16), core::TrackIndex(k % 16));
+        if (! busy)
+            break;
+        rig.samples.workers().drain();
+        rig.run(1);
+    }
+    REQUIRE(rig.engine.bridge().install(engine::bridge::InstallKind::Song, 0, 0, engine::seq::buildSong(project->song)));
+    rig.run(8);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    const double rowPeriods = 60.0 / project->settings.tempo / 4.0 * 44100.0 / 256.0;
+    std::printf("tempo %.1f, %.2f periods per row\n", project->settings.tempo, rowPeriods);
+    double acc = 0;
+    for (int row = 0; row < 48; ++row)
+    {
+        acc += rowPeriods;
+        const int n = static_cast<int>(acc);
+        acc -= n;
+        // the row in 4 quarters
+        std::printf("row %2d:", row);
+        for (int q = 0; q < 4; ++q)
+            std::printf(" %.3f", static_cast<double>(rig.run(q < 3 ? n / 4 : n - 3 * (n / 4))));
+        std::printf("\n");
+    }
+}
+
+// The same with the app's GUI frame loop running (GuiHost: the views, TRACKER's song sync, the surface).
+TEST_CASE("diag: a unit project's song through the app's frame loop, MAIN per row", "[.diag]")
+{
+    const char* b = std::getenv("SP16_DIAG_BUNDLE");
+    const char* l = std::getenv("SP16_DIAG_LIB");
+    REQUIRE(b != nullptr);
+    REQUIRE(l != nullptr);
+    auto opened = services::store::openBundle(b);
+    REQUIRE(opened.ok());
+    auto project = std::move(opened.value().project);
+    for (auto& s : project->samples)
+        s.path = "$Lib/Samples/" + fs::path(s.path).filename().string();
+    Rig rig(l);
+    app::SettingsValues settings;
+    app::AppContext ctx;
+    ctx.settings = &settings;
+    ctx.samples = &rig.samples;
+    app::GuiHost gui(rig.bus, &rig.engine, "", {}, ctx);
+    deck::platform::shared::MemorySurface surface({800, 480});
+    double now = 1000.0;
+    const auto step = [&](int periods)
+    {
+        float peak = 0;
+        for (int i = 0; i < periods; ++i)
+        {
+            peak = std::max(peak, rig.run(1));
+            now += 256.0 / 44.1;
+            gui.frame(surface, now);
+        }
+        return peak;
+    };
+    rig.bus.replaceProject(std::make_unique<model::Project>(*project));
+    rig.samples.syncInstruments(rig.bus.project());
+    for (int i = 0; i < 4000; ++i)
+    {
+        bool busy = false;
+        for (int k = 0; k < static_cast<int>(project->instruments.size()); ++k)
+            busy = busy || rig.samples.instruments().current(core::SceneIndex(k / 16), core::TrackIndex(k % 16)) == nullptr ||
+                   rig.samples.instruments().loading(core::SceneIndex(k / 16), core::TrackIndex(k % 16));
+        if (! busy)
+            break;
+        rig.samples.workers().drain();
+        step(1);
+    }
+    step(20);
+    REQUIRE(rig.engine.bridge().transport(engine::TransportCmd::Play));
+    const double rowPeriods = 60.0 / project->settings.tempo / 4.0 * 44100.0 / 256.0;
+    double acc = 0;
+    for (int row = 0; row < 32; ++row)
+    {
+        acc += rowPeriods;
+        const int n = static_cast<int>(acc);
+        acc -= n;
+        std::printf("row %2d:", row);
+        for (int q = 0; q < 4; ++q)
+            std::printf(" %.3f", static_cast<double>(step(q < 3 ? n / 4 : n - 3 * (n / 4))));
+        std::printf("\n");
+    }
 }
