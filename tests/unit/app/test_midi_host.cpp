@@ -13,6 +13,9 @@
 #include "domain/TrackerEdits.h"
 #include "engine/EngineEvent.h"
 #include "engine/bridge/EngineBridge.h"
+#include "gui/core/Feeds.h"
+#include "gui/core/ScreenHost.h"
+#include "gui/core/UiState.h"
 #include "gui/screens/tracker/TrackerView.h"
 #include "edit/CommandBus.h"
 #include "engine/Engine.h"
@@ -93,6 +96,31 @@ public:
 
     std::vector<hal::MidiPortInfo> infos;
     std::uint64_t changes = 0;
+};
+
+// Fork (0.10.0): the shell as the tracker part sees it — its toasts and the screen shown.
+struct ToastHost final : gui::ScreenHost
+{
+    ToastHost() { page.id = "track.instrument"; }
+    using gui::ScreenHost::showToast;
+    gui::ScreenSpec page {};
+    gui::UiState ui;
+    gui::EngineFeeds feeds_;
+    gui::ParamSource* source = nullptr;
+    std::string toast;
+    bool open(std::string_view) override { return false; }
+    void back() override {}
+    void home() override {}
+    void selectTrack(int) override {}
+    void bindStrip(const gui::StripSpec*) override {}
+    void showToast(std::string_view text) override { toast = text; }
+    void dragColumn(int) override {}
+    bool command(const gui::UiCommand&) override { return false; }
+    const void* view(std::string_view) const override { return nullptr; }
+    gui::UiState& state() override { return ui; }
+    const gui::EngineFeeds& feeds() const override { return feeds_; }
+    gui::ParamSource& values() override { return *source; }
+    const gui::ScreenSpec& current() const override { return page; }
 };
 
 struct Rig
@@ -358,8 +386,11 @@ TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the
     ctx.samples = &samples;
     ctx.settings = &r.settings;
     ctx.midi = r.host.get();
+    ToastHost shell;
+    ctx.host = &shell;
     app::UiRouter router;
     app::registerTrackArea(router, ctx);
+    shell.source = &router.values();
     r.engine.sync().installProject(r.bus.project());
     router.frame(0);
     r.step();
@@ -374,7 +405,7 @@ TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the
         const auto* v = static_cast<const TrackerView*>(router.view("tracker"));
         REQUIRE(v != nullptr);
         CHECK(v->instrumentKind[4] == TrackerView::InstrumentKind::Midi);
-        CHECK(std::string(v->instrumentNames[4].data()) == "MIDI DIN CH 03");
+        CHECK(std::string(v->instrumentNames[4].data()) == "DIN CH 03");
         const auto& m = v->instrumentPlay[4].midi;
         CHECK(m.channel == 3);
         CHECK(m.audioIn == 1);
@@ -432,17 +463,21 @@ TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the
     const auto latency = [&] { return static_cast<const TrackerView*>(router.view("tracker"))->instrumentPlay[4].midi; };
     REQUIRE(router.command({"trk.latency", 4, 5, 74}));
     CHECK(early() == 74);
+    CHECK(shell.toast == "SEND EARLY 7.4 ms (MEASURED 5/5)");
     CHECK(latency().latencyHits == 5);
     CHECK(latency().latencyTenths == 74);
     CHECK(latency().sendEarly == 74);
     router.command({"trk.latency", 4, 2, 51}); // UNSTEADY: SEND EARLY kept
     CHECK(early() == 74);
+    CHECK(shell.toast == "MEASURE: UNSTEADY (2/5) \xC2\xB7 SEND EARLY KEPT");
     CHECK(latency().latencyHits == 2);
     router.command({"trk.latency", 4, 0, 0}); // NO SOUND: kept
     CHECK(early() == 74);
+    CHECK(shell.toast == "MEASURE: NO SOUND ON LINE IN \xC2\xB7 SEND EARLY KEPT");
     router.command({"trk.latency", 4, 5, 1400}); // too long: the most, the measurement kept for the page
     CHECK(early() == 1000);
     CHECK(latency().latencyTenths == 1400);
+    CHECK(shell.toast == "TOO LONG: 140.0 ms \xC2\xB7 SEND EARLY 100.0 ms (THE MOST)");
     REQUIRE(r.bus.undo()); // one undo step: back to the first result
     CHECK(early() == 74);
 
@@ -460,6 +495,46 @@ TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the
     router.command({"trk.latency", 4, engine::EngineEvent::kLatencyCancelled, 0});
     CHECK(latency().latencyHits == engine::EngineEvent::kLatencyCancelled);
     CHECK(early() == 74);
+
+    // Leaving the INSTRUMENT page cancels a running MEASURE too.
+    r.settings.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(router.command({"trk.measure", 4, 0, 0}));
+    router.frame(64);
+    r.step();
+    CHECK(r.engine.engine().midi().probe().active());
+    shell.page.id = "track.tracker";
+    router.frame(80);
+    r.step();
+    CHECK_FALSE(r.engine.engine().midi().probe().active());
+    CHECK(latency().latencyHits == engine::EngineEvent::kLatencyCancelled);
+    shell.page.id = "track.instrument";
+
+    // No result within 8 s (a lost event): NO RESULT, and MEASURE may be pressed again.
+    REQUIRE(router.command({"trk.measure", 4, 0, 0}));
+    router.frame(1000);
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kMeasuring);
+    router.frame(1000 + 8001);
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kNoResult);
+    r.step();
+    CHECK_FALSE(r.engine.engine().midi().probe().active());
+    REQUIRE(router.command({"trk.measure", 4, 0, 0}));
+    router.command({"trk.latency", 4, 5, 74});
+
+    // The LATENCY line belongs to the slot's MIDI set-up: a SEND EARLY change keeps it; another channel, the slot
+    // cleared (and its undo), or another project forget it.
+    CHECK(latency().latencyHits == 5);
+    REQUIRE(router.command({"trk.insParam", 4, static_cast<int>(domain::InstrumentField::MidiSendEarly), 90}));
+    CHECK(latency().latencyHits == 5);
+    REQUIRE(router.command({"trk.insParam", 4, static_cast<int>(domain::InstrumentField::MidiChannel), 4}));
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kNotMeasured);
+    router.command({"trk.latency", 4, 5, 74});
+    REQUIRE(router.command({"trk.instClear", 4, 0, 0}));
+    router.view("tracker");
+    REQUIRE(r.bus.undo());
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kNotMeasured);
+    router.command({"trk.latency", 4, 5, 74});
+    r.bus.replaceProject(std::make_unique<model::Project>(r.bus.project())); // OPEN: a project load
+    CHECK(latency().latencyHits == TrackerView::MidiPlay::kNotMeasured);
     r.bus.setApplyHook({});
     samples.detach();
 }

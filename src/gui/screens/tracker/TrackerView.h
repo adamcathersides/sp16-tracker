@@ -68,8 +68,15 @@ struct TrackerView
         int returnState = kReturnOff, returnTrack = 0, returnOwner = -1;
         // MEASURE: the last result — hits 0–5 (≥ 3 wrote SEND EARLY), kMeasuring, kNotMeasured, or the engine's
         // refused (−1) / cancelled (−2); latencyTenths = the median round trip in 0.1 ms (may exceed SEND EARLY's 100 ms).
-        static constexpr int kNotMeasured = -4, kMeasuring = -3;
+        // kNoResult: no result came within 8 s of MEASURE (the app gave up waiting; MEASURE may be pressed again).
+        static constexpr int kNotMeasured = -4, kMeasuring = -3, kNoResult = -5;
         int latencyHits = kNotMeasured, latencyTenths = 0;
+    };
+    // trk.insParam's field numbers for a MIDI slot (= domain::InstrumentField; app/views/track/Tracker.cpp asserts it).
+    struct MidiField
+    {
+        static constexpr int kOutputTrack = 13, kPort = 14, kChannel = 15, kProgram = 16, kBankMsb = 17, kBankLsb = 18,
+                             kTranspose = 19, kVoices = 20, kAudioIn = 21, kSendEarly = 22;
     };
     // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;
     // frames 0 = not loaded (positions cannot be shown as a share of it yet).
