@@ -32,8 +32,8 @@ machine in the song like any sample.
 **MIDI** in the **LOAD INSTRUMENT** rail makes the selected slot a MIDI slot. Loading a sample or a plug-in into it
 replaces the MIDI instrument, and the other way round.
 
-A new slot starts on **DIN**, channel 02, AUDIO IN **STEREO**, and plays through the track that was selected. Its
-name is `DIN CH 02`. For a USB-A device the name is the device's name plus `CH nn`.
+A new slot starts on **DIN**, channel 01, AUDIO IN **STEREO**, and plays through the track that was selected. Its
+name is `DIN CH 01`. For a USB-A device the name is the device's name plus `CH nn`.
 
 ## The MIDI page
 
@@ -44,7 +44,7 @@ Loading a MIDI instrument opens it. Later, open it from the **MIDI** card on the
 
 | Knob | What it sets |
 |---|---|
-| 1 <kbd>PORT</kbd> | `DIN`, `USB` or `BOTH`. Then each USB MIDI device in the USB-A port, by name. On a computer, its MIDI ports. |
+| 1 <kbd>PORT</kbd> | `DIN`, `USB` or `BOTH`. Then each USB MIDI device in the USB-A port, by name. On a computer, its MIDI ports. `USB` is the SP-16's USB-B device port, the one that goes to a computer. USB-A devices are not `USB`: they appear by name. |
 | 2 <kbd>CHANNEL</kbd> | MIDI channel 01–16. |
 | 3 <kbd>PROGRAM</kbd> | Program change 0–127. `--` sends none. |
 | 4 <kbd>BANK</kbd> | Bank select MSB. `--` sends none. |
@@ -59,7 +59,7 @@ Tap the strip's tab or the **KNOBS** rail button to switch.
 
 | Knob | What it sets |
 |---|---|
-| 1 <kbd>AUDIO IN</kbd> | `OFF`, `STEREO`, `LEFT` or `RIGHT`: which LINE IN side the synth's audio comes back on. |
+| 1 <kbd>AUDIO IN</kbd> | `OFF`, `STEREO`, `L` or `R`: which LINE IN side the synth's audio comes back on. |
 | 2 <kbd>VOICES</kbd> | `POLY` or `MONO`. |
 | 3 <kbd>SEND EARLY</kbd> | 0–100 ms. See [SEND EARLY](#send-early). |
 | 4 <kbd>BANK LSB</kbd> | Bank select LSB. `--` sends none. |
@@ -81,13 +81,15 @@ colour:
 
 | Warning | What it means |
 |---|---|
-| `NOT CONNECTED` | Nothing is behind the port. Pick a connected port with the **PORT** knob. |
+| `NOT CONNECTED` | Nothing is behind the port. A line under the `PORT` line reads `NOT CONNECTED — pick a connected port with the PORT knob (knob 1).` |
 | `CLASH: LINE IN ON TRACK nn` | Another slot already returns this LINE IN side on another track. No audio comes back. Pick the other side, or the same track. |
 | `INPUT MONITOR ALSO ON` | The unit's input monitor plays this LINE IN side too, so you hear it twice. Turn the monitor off for that input. |
 | `LATENCY NO SOUND` | MEASURE heard nothing. |
 | `LATENCY UNSTEADY` | Only one or two pings came back. |
 | `LATENCY TOO LONG` | The delay is over 100 ms. |
 | `LATENCY NO RESULT` | MEASURE did not finish. |
+| `LATENCY CANCELLED` | MEASURE was stopped before it finished. SEND EARLY is unchanged. |
+| `LATENCY REFUSED` | MEASURE did not start. Stop the song, turn AUDIO IN on, and pick a connected port. |
 
 ## Notes, programs and channels
 
@@ -121,7 +123,8 @@ FX, fader and mute.
 - Muting the track mutes the return.
 - Song `VOL` does not scale the return. It follows the channel fader.
 - There are at most two returns, one per LINE IN side.
-- Two slots on one input share it. The effects of the lowest-numbered slot are used.
+- Two slots on the same input and the same **OUT TRK** share it. The effects of the lowest-numbered slot are used.
+- The same input on a different track is the `CLASH` case above: no audio comes back.
 - Changes fade over about 20 ms, so they don't click.
 
 :::caution
@@ -136,7 +139,7 @@ the slot's notes that many milliseconds ahead of their row, so the sound lands o
 
 - Only the MIDI slot's notes, and the phrases they start, go early. Samples stay on time.
 - After a JUMP, a queue change, an edit or STOP, early notes whose rows won't play get an immediate note-off.
-- If two slots on one track have different SEND EARLY, the held note may be shortened by the difference.
+- If a track's next note plays a slot with a larger SEND EARLY than the note it ends, the held note ends early by the difference.
 
 ## MEASURE
 
@@ -159,7 +162,17 @@ If it can't measure, **SEND EARLY** stays as it was:
 | `TOO LONG` | Over 100 ms. SEND EARLY is set to 100. |
 | `NO RESULT` | It did not finish. |
 
-PLAY, STOP, a slot change, a project load, or another slot's note on the same channel or input cancels it.
+These cancel it, and the page reads `LATENCY CANCELLED`:
+
+- PLAY or STOP.
+- Leaving the INSTRUMENT page.
+- Pressing `MEASURING…` again.
+- Picking another slot.
+- Any change to the slot's MIDI settings.
+- Loading a project.
+- A port reconnecting.
+- A pad note on the slot.
+- Another slot's note on the same port and channel, or on the same LINE IN side.
 
 :::tip
 Use a patch with a fast attack. A slow attack measures late, or reports `NO SOUND`. An occasional click on LINE IN
