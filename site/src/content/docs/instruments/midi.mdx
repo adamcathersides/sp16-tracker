@@ -1,0 +1,180 @@
+---
+title: MIDI instruments
+description: Play an external synth or drum machine from the tracker over MIDI, and bring its audio back into a mixer channel.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A MIDI instrument is a pool slot that plays gear outside the unit. Its notes go out as MIDI. Its sound comes back into
+**LINE IN**, through the slot's own effects and onto a mixer channel. Use one when you want a hardware synth or drum
+machine in the song like any sample.
+
+![The MIDI page: PORT, CHANNEL, PROGRAM, BANK, TRANSPOSE and OUT TRK on knobs, MEASURE · PHRASE · LOAD on the rail](~/assets/shots/instrument-midi.png)
+
+## Set one up
+
+<Steps>
+1. Wire the synth. Connect its MIDI IN to the unit's MIDI OUT, or plug a class-compliant USB MIDI device into the
+   USB-A port. Connect the synth's audio output to **LINE IN**.
+2. Select an empty slot with <kbd>STEP</kbd> and <kbd>BAR</kbd>. Press its <kbd>STEP</kbd> key again to open **LOAD INSTRUMENT**.
+3. Tap **MIDI** in the rail. The slot becomes a MIDI instrument and its page opens.
+4. Turn knob 1 <kbd>PORT</kbd> to the port the synth listens on, and knob 2 <kbd>CHANNEL</kbd> to its channel.
+5. Tap the **KNOBS** rail button for page 2. Set <kbd>AUDIO IN</kbd> to the LINE IN side the synth uses.
+6. Go back to page 1. Set knob 6 <kbd>OUT TRK</kbd> to the track whose channel should carry the sound.
+7. Stop the song and tap **MEASURE**. The result sets **SEND EARLY**.
+8. Write notes with this instrument in **TRACKER**, or play the pads.
+</Steps>
+
+## Load a MIDI slot
+
+![LOAD INSTRUMENT with MIDI beside PLUGIN in the rail](~/assets/shots/load-instrument-midi.png)
+
+**MIDI** in the **LOAD INSTRUMENT** rail makes the selected slot a MIDI slot. Loading a sample or a plug-in into it
+replaces the MIDI instrument, and the other way round.
+
+A new slot starts on **DIN**, channel 02, AUDIO IN **STEREO**, and plays through the track that was selected. Its
+name is `DIN CH 02`. For a USB-A device the name is the device's name plus `CH nn`.
+
+## The MIDI page
+
+Loading a MIDI instrument opens it. Later, open it from the **MIDI** card on the
+[INSTRUMENT MENU](/sp16-tracker/instruments/menu/#a-midi-instrument).
+
+### Knob page 1: MIDI 1/2
+
+| Knob | What it sets |
+|---|---|
+| 1 <kbd>PORT</kbd> | `DIN`, `USB` or `BOTH`. Then each USB MIDI device in the USB-A port, by name. On a computer, its MIDI ports. |
+| 2 <kbd>CHANNEL</kbd> | MIDI channel 01–16. |
+| 3 <kbd>PROGRAM</kbd> | Program change 0–127. `--` sends none. |
+| 4 <kbd>BANK</kbd> | Bank select MSB. `--` sends none. |
+| 5 <kbd>TRANSPOSE</kbd> | −48 to +48 semitones, added to every note. |
+| 6 <kbd>OUT TRK</kbd> | The track whose channel carries the returned audio. |
+
+### Knob page 2: AUDIO, MIDI 2/2
+
+Tap the strip's tab or the **KNOBS** rail button to switch.
+
+![The MIDI page on knob page 2: AUDIO IN, VOICES, SEND EARLY and BANK LSB](~/assets/shots/instrument-midi-audio.png)
+
+| Knob | What it sets |
+|---|---|
+| 1 <kbd>AUDIO IN</kbd> | `OFF`, `STEREO`, `LEFT` or `RIGHT`: which LINE IN side the synth's audio comes back on. |
+| 2 <kbd>VOICES</kbd> | `POLY` or `MONO`. |
+| 3 <kbd>SEND EARLY</kbd> | 0–100 ms. See [SEND EARLY](#send-early). |
+| 4 <kbd>BANK LSB</kbd> | Bank select LSB. `--` sends none. |
+
+### The rail
+
+| Button | What it does |
+|---|---|
+| **MEASURE** | Measures the round trip (below). While it runs, it reads `MEASURING…`: press it to stop. |
+| **PHRASE** | Makes or edits the slot's [phrases](/sp16-tracker/instruments/phrases/). |
+| **LOAD** | Opens **LOAD INSTRUMENT** for the slot. |
+| **KNOBS** | Switches between the two knob pages. |
+
+### The info lines
+
+The right of the page reads back what you set: `PORT`, `PROGRAM` and `BANK`, `TRANSPOSE` with `POLY` or `MONO` and
+the `OUTPUT TRACK`, the `RETURN` (LINE IN side → track), `LATENCY` and `SEND EARLY`. Warnings show in the warning
+colour:
+
+| Warning | What it means |
+|---|---|
+| `NOT CONNECTED` | Nothing is behind the port. Pick a connected port with the **PORT** knob. |
+| `CLASH: LINE IN ON TRACK nn` | Another slot already returns this LINE IN side on another track. No audio comes back. Pick the other side, or the same track. |
+| `INPUT MONITOR ALSO ON` | The unit's input monitor plays this LINE IN side too, so you hear it twice. Turn the monitor off for that input. |
+| `LATENCY NO SOUND` | MEASURE heard nothing. |
+| `LATENCY UNSTEADY` | Only one or two pings came back. |
+| `LATENCY TOO LONG` | The delay is over 100 ms. |
+| `LATENCY NO RESULT` | MEASURE did not finish. |
+
+## Notes, programs and channels
+
+A MIDI slot sends a note when a cell, a pad, a keyboard key or a phrase plays it. The velocity is the note's. The
+note number is the note plus TRANSPOSE. OFF and CUT send a note-off.
+
+**Several slots can share one port and channel.** Use this for a multi-patch synth, or a drum machine split into
+kick and snare slots. They share the synth.
+
+- A slot sends its **PROGRAM** (bank first) before a note only when it differs from the last one sent on that port
+  and channel.
+- **PROGRAM `--`** never sends one. The synth keeps whatever patch it has.
+- **MONO** treats the channel as one voice, whichever slot plays: a new note ends any note held on that channel.
+- **POLY** lets each track hold its own note.
+
+No note is left hanging. STOP, OFF, CUT, the next note on the track, a mute, a change of slot, loading a project and
+quitting all send note-offs.
+
+:::tip
+Phrases on a MIDI slot can hold chords of 1–4 columns. See [Phrases](/sp16-tracker/instruments/phrases/).
+:::
+
+## The audio return
+
+The synth's audio comes back on **LINE IN**: one stereo pair, or two mono synths on the left and right sides.
+
+The return runs through the slot's own **FX1**, **FX2** and **LFO** (set them on the
+[INSTRUMENT MENU](/sp16-tracker/instruments/fx-and-lfo/)), then into the **OUT TRK** channel, before that track's
+FX, fader and mute.
+
+- Muting the track mutes the return.
+- Song `VOL` does not scale the return. It follows the channel fader.
+- There are at most two returns, one per LINE IN side.
+- Two slots on one input share it. The effects of the lowest-numbered slot are used.
+- Changes fade over about 20 ms, so they don't click.
+
+:::caution
+Turn the input monitor off for that input, or you hear the synth twice: once direct, once through the channel.
+The page shows `INPUT MONITOR ALSO ON` when this happens.
+:::
+
+## SEND EARLY
+
+The synth takes time to answer: the MIDI message, the synth's own delay, and the audio back in. **SEND EARLY** sends
+the slot's notes that many milliseconds ahead of their row, so the sound lands on the beat.
+
+- Only the MIDI slot's notes, and the phrases they start, go early. Samples stay on time.
+- After a JUMP, a queue change, an edit or STOP, early notes whose rows won't play get an immediate note-off.
+- If two slots on one track have different SEND EARLY, the held note may be shortened by the difference.
+
+## MEASURE
+
+**MEASURE** finds the delay for you. Stop the song first.
+
+<Steps>
+1. Set **AUDIO IN** to the side the synth uses, and make sure the synth makes a sound.
+2. Tap **MEASURE**.
+3. The unit listens to the input noise for 100 ms. Then it sends five pings (C-4 plus TRANSPOSE, velocity 127) and
+   listens for each on the return.
+4. The median of the replies becomes **SEND EARLY**, in one undo step. The page shows the result as `LATENCY 7.4 ms (5/5)`.
+</Steps>
+
+If it can't measure, **SEND EARLY** stays as it was:
+
+| Result | Meaning |
+|---|---|
+| `NO SOUND` | Nothing heard in about 5 seconds. Check the audio wiring and AUDIO IN. |
+| `UNSTEADY` | Only one or two pings came back. |
+| `TOO LONG` | Over 100 ms. SEND EARLY is set to 100. |
+| `NO RESULT` | It did not finish. |
+
+PLAY, STOP, a slot change, a project load, or another slot's note on the same channel or input cancels it.
+
+:::tip
+Use a patch with a fast attack. A slow attack measures late, or reports `NO SOUND`. An occasional click on LINE IN
+can count as one reply. The median of five absorbs one.
+:::
+
+## On the INSTRUMENT MENU
+
+![The INSTRUMENT MENU of a MIDI slot: a MIDI card, FX1, FX2 and LFO](~/assets/shots/instrument-menu-midi.png)
+
+See [INSTRUMENT MENU](/sp16-tracker/instruments/menu/#a-midi-instrument).
+
+## Limits
+
+- **Pads lag by the synth's latency.** SEND EARLY only moves notes from the song.
+- **RENDER AUDIO** does not include external audio.
+- There is one stereo LINE IN.
+- Only class-compliant USB MIDI devices work.

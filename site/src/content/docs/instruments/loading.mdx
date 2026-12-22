@@ -1,6 +1,6 @@
 ---
 title: Loading sounds
-description: LOAD INSTRUMENT — load a sample, a CLAP plug-in, a whole folder or a sliced loop into the selected slot.
+description: LOAD INSTRUMENT — load a sample, a CLAP plug-in, a MIDI instrument, a whole folder or a sliced loop into the selected slot.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -35,6 +35,7 @@ A sample loads with the whole file as its region, and with the file's own loop p
 | **PREVIEW** (rail) | Hear the focused file. |
 | **SETTING** (rail) | Preview settings. |
 | **PLUGIN** (rail) | Load a plug-in instead (below). |
+| **MIDI** (rail) | Make the slot a [MIDI instrument](/sp16-tracker/instruments/midi/) for external gear. |
 
 Knobs: **FILTER TYPE**, **SORT**, **PREVIEW**, **PREVIEW VOLUME**, **LOAD TO**, **INFO**.
 
@@ -65,3 +66,8 @@ track's channel, whichever track its notes are written on. Change it with knob 3
 
 Each plug-in instrument is one running instance. Its state is saved with the project. Its parameters are reached from
 the **PLUGIN** card of its [INSTRUMENT MENU](/sp16-tracker/instruments/menu/#a-plug-in-instrument).
+
+## Loading a MIDI instrument
+
+Tap **MIDI** in the rail. The slot becomes a [MIDI instrument](/sp16-tracker/instruments/midi/) and its page opens.
+Nothing is loaded from a file.

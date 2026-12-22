@@ -16,7 +16,7 @@ The **INSTRUMENT MENU** is the hub for one instrument. Every page that shapes th
 
 ## What is on it
 
-Top left: the slot number, the kind (`SMP` / `PLUG`) and the name.
+Top left: the slot number, the kind (`SMP` / `PLUG` / `MIDI`) and the name.
 
 | Card | Opens |
 |---|---|
@@ -49,3 +49,18 @@ A plug-in instrument has a shorter menu.
 
 The plug-in's parameter page has a **LOAD PLUGIN** button. It swaps the plug-in in this slot for another one.
 <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push opens the same list when the plug-in draws its own screen.
+
+## A MIDI instrument
+
+A MIDI instrument's menu has no sound pages: it plays external gear.
+
+![INSTRUMENT MENU of a MIDI slot: a MIDI card, FX1, FX2 and LFO](~/assets/shots/instrument-menu-midi.png)
+
+| Control | What it does |
+|---|---|
+| **MIDI** card | Opens the [MIDI page](/sp16-tracker/instruments/midi/#the-midi-page). |
+| **FX1**, **FX2**, **LFO** | Effects and LFO on the synth's audio return. See [the audio return](/sp16-tracker/instruments/midi/#the-audio-return). |
+| **LOAD** | Load another sample, plug-in or MIDI instrument into the slot. |
+| **PHRASES** | The INSTRUMENT page with its phrases. |
+
+There is no **PLAYBACK**, **AMP ENVELOPE** or **SAMPLING** here.

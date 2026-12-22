@@ -32,6 +32,9 @@ This firmware is young. Here is what to expect, and where to tell us when someth
 - **KEYS** tiles show semitone offsets, not note names.
 - **Plug-in instruments**: no instrument FX lanes (their FX cards read `COMING`), no phrases, the instrument PITCH
   and VOLUME settings do not apply. A duplicated plug-in runs a second instance.
+- **MIDI instruments**: pads lag by the synth's latency (SEND EARLY only moves notes from the song). RENDER AUDIO
+  does not include external audio. There is one stereo LINE IN, so at most two returns. Only class-compliant USB
+  MIDI devices work. Not yet tried on the hardware with real gear.
 - **PHRASE** pads play the instrument's sample, not its phrase.
 - **POOL**: no RENAME yet.
 - **Stock SP-16 projects**: no import or export, by design.

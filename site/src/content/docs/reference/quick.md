@@ -113,6 +113,21 @@ Tap the strip's tab to switch.
 | NOTE knob | On the VEL field: velocity. The cursor stays. <kbd>SHIFT</kbd>: insert / delete a line. |
 | Keyboard | As TRACKER: <kbd>Delete</kbd> clears, <kbd>Insert</kbd> / <kbd>Backspace</kbd> lines, <kbd>←</kbd> <kbd>→</kbd> fields, edit step, octave |
 
+## MIDI instrument
+
+See [MIDI instruments](/sp16-tracker/instruments/midi/).
+
+| Control | Action |
+|---|---|
+| 1 <kbd>PORT</kbd> | DIN · USB · BOTH · each USB-A device |
+| 2 <kbd>CHANNEL</kbd> | 01–16 |
+| 3 <kbd>PROGRAM</kbd> | 0–127, `--` = none |
+| 4 <kbd>BANK</kbd> | Bank MSB |
+| 5 <kbd>TRANSPOSE</kbd> | −48 to +48 |
+| 6 <kbd>OUT TRK</kbd> | Track that carries the returned audio |
+| Page 2: <kbd>AUDIO IN</kbd> · <kbd>VOICES</kbd> · <kbd>SEND EARLY</kbd> · <kbd>BANK LSB</kbd> | OFF / STEREO / LEFT / RIGHT · POLY / MONO · 0–100 ms · bank LSB |
+| **MEASURE** (rail) | Measure the round trip; sets SEND EARLY. Song stopped. |
+
 ## Cell display
 
 | Display | Meaning |
