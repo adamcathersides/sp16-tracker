@@ -5,6 +5,13 @@
 // instrument's sample through the track. An OFF line sends an AllOff. At the end it loops, or stops; the next On on the
 // track (any source but the phrase), stop() or the transport stopping ends it.
 //
+// Chords (0.10.0, final review B): a run remembers which of columns 2–4 (voices 1–3) hold a note. When the run is
+// replaced (start), stopped (stop / stopAll), retargeted to no image, or its image has fewer columns (COLS lowered
+// while it plays), those voices get an Off each (source Sequencer, no id: the sinks end their note by (track, voice))
+// at the start of the track's next process(). Column 1 (voice 0) stays the caller's business as before: the next note
+// on the track ends it. A phrase that ends by itself (no loop) keeps its last chord, like its last single note, until
+// one of those. A single-column phrase holds no voice > 0, so it emits exactly what it did before.
+//
 // The phrase data is a PhraseImage per instrument, built on the message thread from model::Phrase and installed by
 // pointer (owned by the engine's table, alive ≥ 2 blocks after a swap). Real-time: fixed arrays, no allocation; one
 // running phrase per track.
@@ -33,9 +40,18 @@ struct PhraseImage
     int lpb = 4;       // lines per quarter note, 1–16
     bool loop = true;
     int baseNote = 60; // the note that plays the phrase as written
-    std::array<std::int8_t, kMaxLines> note {};      // MIDI 0–119, kNoNote, kNoteOff (fill with kNoNote)
-    std::array<std::uint8_t, kMaxLines> velocity {}; // 1–127
-    PhraseImage() noexcept { note.fill(kNoNote), velocity.fill(127); }
+    static constexpr int kColumns = 4; // 0.10.0: chords — up to 4 notes per line
+    int columns = 1;   // 1–4 columns that play; column 0 = the single-note phrase of before
+    // [column][line]: MIDI 0–119, kNoNote, kNoteOff (fill with kNoNote) / 1–127
+    std::array<std::array<std::int8_t, kMaxLines>, kColumns> note {};
+    std::array<std::array<std::uint8_t, kMaxLines>, kColumns> velocity {};
+    PhraseImage() noexcept
+    {
+        for (auto& c : note)
+            c.fill(kNoNote);
+        for (auto& c : velocity)
+            c.fill(127);
+    }
 };
 
 class PhrasePlayer
@@ -66,6 +82,7 @@ public:
         if (t < 0 || t >= core::kTracks || image == nullptr || image->lines < 1 || image->lpb < 1)
             return;
         auto& r = run_[static_cast<std::size_t>(t)];
+        endVoices(r, startPpq);
         r.image = image;
         r.transpose = triggerNote - image->baseNote;
         r.velocity = velocity < 1 ? 1 : (velocity > 127 ? 127 : velocity);
@@ -75,15 +92,30 @@ public:
         r.values[static_cast<std::size_t>(kInstr)] = static_cast<float>(instrument);
         r.locks.mask = std::uint64_t {1} << kInstr;
     }
-    void stop(int t) noexcept
+    // `at` (PPQ): when its chord columns end (their Offs' frame in the next block; default: that block's start).
+    void stop(int t, double at = kAtBlockStart) noexcept
     {
-        if (t >= 0 && t < core::kTracks)
-            run_[static_cast<std::size_t>(t)].image = nullptr;
+        if (t < 0 || t >= core::kTracks)
+            return;
+        auto& r = run_[static_cast<std::size_t>(t)];
+        r.image = nullptr;
+        endVoices(r, at);
     }
     void stopAll() noexcept
     {
         for (auto& r : run_)
+        {
             r.image = nullptr;
+            endVoices(r, kAtBlockStart);
+        }
+    }
+    // Track t still holds chord columns (voices 1–3) or owes them their Offs: true after a one-shot phrase ended too.
+    bool holding(int t) const noexcept
+    {
+        if (t < 0 || t >= core::kTracks)
+            return false;
+        const auto& r = run_[static_cast<std::size_t>(t)];
+        return (r.held | r.pendingOff) != 0;
     }
     bool running(int t) const noexcept { return t >= 0 && t < core::kTracks && run_[static_cast<std::size_t>(t)].image != nullptr; }
     // An image is being replaced (a phrase edit): a run that plays it continues on the new one from its line.
@@ -95,7 +127,11 @@ public:
             return;
         for (auto& r : run_)
             if (r.image == oldImage)
+            {
                 r.image = newImage;
+                if (newImage == nullptr) // the phrase went: its chord columns end
+                    endVoices(r, kAtBlockStart);
+            }
     }
 
     // The block [p0, p1) (PPQ, ppqPerFrame > 0): every line of a running phrase that starts in it goes to `sink` (a
@@ -106,6 +142,18 @@ public:
         for (int t = 0; t < core::kTracks; ++t)
         {
             auto& r = run_[static_cast<std::size_t>(t)];
+            if (r.image != nullptr && r.held != 0) // COLS lowered while it plays: the columns that went end now
+            {
+                const std::uint8_t gone = static_cast<std::uint8_t>(r.held & ~columnMask(*r.image));
+                if (gone != 0)
+                {
+                    r.pendingOff = static_cast<std::uint8_t>(r.pendingOff | gone);
+                    r.held = static_cast<std::uint8_t>(r.held & ~gone);
+                    r.offAt = kAtBlockStart;
+                }
+            }
+            if (r.pendingOff != 0)
+                flushOffs(t, r, p0, ppqPerFrame, sink);
             for (int guard = 0; r.image != nullptr && guard < PhraseImage::kMaxLines; ++guard)
             {
                 const PhraseImage& img = *r.image;
@@ -122,37 +170,51 @@ public:
                 ++r.nextLine;
                 if (at < p0)
                     continue; // a line already behind (a start late in a block): skipped, not sent late
-                const std::int8_t n = img.note[static_cast<std::size_t>(line)];
-                if (n == PhraseImage::kNoNote)
-                    continue;
-                notes::NoteEvent e {};
-                e.track = static_cast<std::uint8_t>(t);
-                e.frame = static_cast<std::uint8_t>(frameAt(at, p0, ppqPerFrame));
-                e.source = notes::NoteSource::Sequencer;
-                if (n == PhraseImage::kNoteOff)
+                const int cols = img.columns < 1 ? 1 : (img.columns > PhraseImage::kColumns ? PhraseImage::kColumns : img.columns);
+                for (int c = 0; c < cols; ++c)
                 {
-                    e.kind = notes::NoteKind::AllOff;
-                    sink.push(e);
-                    continue;
+                    const std::int8_t n = img.note[static_cast<std::size_t>(c)][static_cast<std::size_t>(line)];
+                    if (n == PhraseImage::kNoNote)
+                        continue;
+                    notes::NoteEvent e {};
+                    e.track = static_cast<std::uint8_t>(t);
+                    e.frame = static_cast<std::uint8_t>(frameAt(at, p0, ppqPerFrame));
+                    e.source = notes::NoteSource::Sequencer;
+                    e.voice = static_cast<std::uint8_t>(c);
+                    if (n == PhraseImage::kNoteOff)
+                    {
+                        // One column: the track's AllOff as ever. A chord: only that column's note ends.
+                        e.kind = cols == 1 ? notes::NoteKind::AllOff : notes::NoteKind::Off;
+                        if (sink.push(e) && c > 0)
+                            r.held = static_cast<std::uint8_t>(r.held & ~(1u << c));
+                        continue;
+                    }
+                    const int semis = n - 60 + r.transpose; // relative to C-4 (the sample's own pitch)
+                    e.kind = notes::NoteKind::On;
+                    e.semitones = static_cast<std::int8_t>(semis < -96 ? -96 : (semis > 96 ? 96 : semis));
+                    e.key = static_cast<std::uint8_t>(n + r.transpose < 0 ? 0 : (n + r.transpose > 127 ? 127 : n + r.transpose));
+                    e.velocity = static_cast<std::uint8_t>(
+                        (img.velocity[static_cast<std::size_t>(c)][static_cast<std::size_t>(line)] * r.velocity + 63) / 127);
+                    if (e.velocity == 0)
+                        e.velocity = 1;
+                    e.ducks = true;
+                    e.locks = &r.locks;
+                    if (sink.push(e) && c > 0)
+                        r.held = static_cast<std::uint8_t>(r.held | (1u << c));
                 }
-                const int semis = n - 60 + r.transpose; // relative to C-4 (the sample's own pitch)
-                e.kind = notes::NoteKind::On;
-                e.semitones = static_cast<std::int8_t>(semis < -96 ? -96 : (semis > 96 ? 96 : semis));
-                e.key = static_cast<std::uint8_t>(n + r.transpose < 0 ? 0 : (n + r.transpose > 127 ? 127 : n + r.transpose));
-                e.velocity = static_cast<std::uint8_t>((img.velocity[static_cast<std::size_t>(line)] * r.velocity + 63) / 127);
-                if (e.velocity == 0)
-                    e.velocity = 1;
-                e.ducks = true;
-                e.locks = &r.locks;
-                sink.push(e);
             }
         }
     }
 
 private:
+    static constexpr double kAtBlockStart = -1.0e300; // an Off time before any block: frame 0
+
     struct Run
     {
         const PhraseImage* image = nullptr;
+        std::uint8_t held = 0;       // bit c: column c (voice c, 1–3) holds a note
+        std::uint8_t pendingOff = 0; // bit c: voice c is owed an Off (sent at the next process)
+        double offAt = kAtBlockStart; // when (PPQ)
         int transpose = 0, velocity = 127;
         double startPpq = 0.0;
         long long nextLine = 0; // lines sent since the start (line = nextLine mod lines)
@@ -160,5 +222,42 @@ private:
         notes::LockSet locks {};
     };
     std::array<Run, core::kTracks> run_ {};
+
+    // The columns of `img` that play, as voice bits (bit 0 = column 1 included).
+    static std::uint8_t columnMask(const PhraseImage& img) noexcept
+    {
+        const int cols = img.columns < 1 ? 1 : (img.columns > PhraseImage::kColumns ? PhraseImage::kColumns : img.columns);
+        return static_cast<std::uint8_t>((1u << cols) - 1u);
+    }
+    // The run's held chord columns are owed an Off at `at`.
+    static void endVoices(Run& r, double at) noexcept
+    {
+        if (r.held == 0)
+            return;
+        r.pendingOff = static_cast<std::uint8_t>(r.pendingOff | r.held);
+        r.held = 0;
+        r.offAt = at;
+    }
+    // The owed Offs of track t, voices 1–3 in order; one the sink refuses (a full block) stays owed for the next block.
+    template <class Sink>
+    static void flushOffs(int t, Run& r, double p0, double ppqPerFrame, Sink& sink) noexcept
+    {
+        const int frame = frameAt(r.offAt, p0, ppqPerFrame);
+        for (int v = 1; v < PhraseImage::kColumns; ++v)
+        {
+            if ((r.pendingOff & (1u << v)) == 0)
+                continue;
+            notes::NoteEvent e {};
+            e.track = static_cast<std::uint8_t>(t);
+            e.frame = static_cast<std::uint8_t>(frame);
+            e.source = notes::NoteSource::Sequencer;
+            e.kind = notes::NoteKind::Off;
+            e.voice = static_cast<std::uint8_t>(v);
+            if (! sink.push(e))
+                return;
+            r.pendingOff = static_cast<std::uint8_t>(r.pendingOff & ~(1u << v));
+        }
+        r.offAt = kAtBlockStart;
+    }
 };
 } // namespace engine::seq

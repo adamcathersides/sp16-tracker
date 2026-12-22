@@ -16,11 +16,14 @@ std::unique_ptr<engine::seq::PhraseImage> phraseImage(const model::Phrase& ph)
     img->lpb = std::clamp(ph.lpb, 1, 16); // lint-ok: the phrase LPB range
     img->loop = ph.loop;
     img->baseNote = ph.baseNote;
+    img->columns = std::clamp(ph.columns, 1, engine::seq::PhraseImage::kColumns);
     for (int l = 0; l < img->lines && l < static_cast<int>(ph.rows.size()); ++l)
-    {
-        img->note[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].note;
-        img->velocity[static_cast<std::size_t>(l)] = ph.rows[static_cast<std::size_t>(l)].velocity;
-    }
+        for (int c = 0; c < img->columns; ++c) // columns past `columns` are kept in the model but do not play
+        {
+            const auto& row = ph.rows[static_cast<std::size_t>(l)];
+            img->note[static_cast<std::size_t>(c)][static_cast<std::size_t>(l)] = row.noteAt(c);
+            img->velocity[static_cast<std::size_t>(c)][static_cast<std::size_t>(l)] = row.velocityAt(c);
+        }
     return img;
 }
 
@@ -29,7 +32,7 @@ const model::Phrase* enginePhrase(const model::Project& p, int i, int scene) noe
     if (i < 0 || i >= static_cast<int>(p.instruments.size()) || scene < 0 || scene > model::kPhrasesPerInstrument)
         return nullptr;
     const auto& inst = p.instruments[static_cast<std::size_t>(i)];
-    if (inst.sample().empty())
+    if (! inst.used())
         return nullptr;
     const int k = scene == 0 ? inst.phrase : scene - 1;
     return k >= 0 && k < static_cast<int>(inst.phrases.size()) ? &inst.phrases[static_cast<std::size_t>(k)] : nullptr;

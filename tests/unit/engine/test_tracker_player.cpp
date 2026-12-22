@@ -112,8 +112,8 @@ TEST_CASE("tracker player: an instrument with a phrase plays the phrase, transpo
     engine::seq::PhraseImage arp;
     arp.lines = 2;
     arp.lpb = 8;
-    arp.note[0] = 60;
-    arp.note[1] = 67;
+    arp.note[0][0] = 60;
+    arp.note[0][1] = 67;
     std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
     table[9] = &arp;
     model::TrackerSong song;
@@ -137,8 +137,8 @@ TEST_CASE("tracker player: Zxx — no Z = the instrument's phrase, Z00 = a plain
     engine::seq::PhraseImage def, second;
     def.lines = second.lines = 2;
     def.lpb = second.lpb = 8;
-    def.note[0] = 60, def.note[1] = 67;       // the instrument's phrase: +0, +7
-    second.note[0] = 60, second.note[1] = 72; // its phrase 2: +0, +12
+    def.note[0][0] = 60, def.note[0][1] = 67;       // the instrument's phrase: +0, +7
+    second.note[0][0] = 60, second.note[0][1] = 72; // its phrase 2: +0, +12
     std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseInstruments> table {};
     std::array<const engine::seq::PhraseImage*, engine::seq::kPhraseAll> all {};
     table[9] = &def;

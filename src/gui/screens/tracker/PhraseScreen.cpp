@@ -12,7 +12,9 @@
 // (pad 1 = C of OCTAVE; heard on the selected track, written in EDIT, the cursor moves EDIT STEP lines), SHIFT + pad =
 // OFF; BAR 1–4 = lines 0 / 16 / 32 / 48. OCTAVE and EDIT STEP are TRACKER's settings.
 // Knobs: LINE · PHRASE · NOTE (on VEL: the velocity; the cursor stays; below the lowest note = OFF; SHIFT: insert /
-// delete a line) | LINES (SHIFT: LOOP on/off) · LPB · BASE. Keyboard: as TRACKER (Delete clears, Insert / Backspace
+// delete a line) | LINES (SHIFT: LOOP on/off) · LPB · COLS (1–4 note columns, chords); the strip's tab: BASE.
+// 0.10.0 chords: columns side by side (NOTE · VEL each); SHIFT + SELECT turn / ← → move field by field across them;
+// pads, keyboard, OFF, Delete write the cursor's column; insert / delete line shift every column. Keyboard: as TRACKER (Delete clears, Insert / Backspace
 // insert / delete lines, ← → fields, edit step, octave, ` OFF).
 #include "gui/screens/tracker/PhraseView.h"
 #include "gui/screens/tracker/TrackerView.h"
@@ -45,8 +47,12 @@ constexpr RectF kList {16, L::contentTop, 520, L::contentH};
 constexpr float kHeadH = 28, kRowH = 20, kInfoX = 568;
 constexpr int kKnobs = core::kKnobs;
 constexpr std::size_t kTextChars = 24;
-constexpr int kKnobLine = 0, kKnobPhrase = 1, kKnobNote = 2, kKnobLines = 3, kKnobLpb = 4, kKnobBase = 5;
-constexpr std::string_view kKnobKeys[kKnobs] = {"phr.line", "phr.phrase", "phr.note", "phr.lines", "phr.lpb", "phr.base"};
+constexpr int kKnobLine = 0, kKnobPhrase = 1, kKnobNote = 2, kKnobLines = 3, kKnobLpb = 4, kKnobCols = 5;
+constexpr int kKnobBase = 0; // page 2 (tap the strip's tab): BASE
+constexpr std::string_view kKnobKeys[kKnobs] = {"phr.line", "phr.phrase", "phr.note", "phr.lines", "phr.lpb", "phr.cols"};
+constexpr StripSpec kPage2Strip {"PHRASE  2/2", {"phr.base", "", "", "", "", ""}, 0};
+constexpr float kColW = 112; // one note column: NOTE + VEL
+constexpr float kColX = 60;  // the first column's x inside the list
 constexpr int kPropLines = 0, kPropLpb = 1, kPropLoop = 2, kPropBase = 3; // trk.phraseProps
 constexpr int kMaxLpb = 16, kMaxNote = 119;
 constexpr int kFieldNote = 0, kFieldVel = 1;
@@ -74,7 +80,8 @@ ColumnSpec makeColumn(std::string_view label, float lo, float hi)
     return c;
 }
 const ColumnSpec kSpecs[kKnobs] = {makeColumn("LINE", 0, 63),  makeColumn("PHRASE", -1, 15), makeColumn("NOTE", 0, 119),
-                                   makeColumn("LINES", 1, 64), makeColumn("LPB", 1, 16),      makeColumn("BASE", 0, 119)};
+                                   makeColumn("LINES", 1, 64), makeColumn("LPB", 1, 16),      makeColumn("COLS", 1, PhraseView::kMaxColumns)};
+const ColumnSpec kBaseSpec = makeColumn("BASE", 0, 119);
 const ColumnSpec kVelSpec = makeColumn("VEL", 1, 127); // knob 3 on the VEL field (0.3.0)
 
 class PhraseBody final : public Widget, public StripOwner
@@ -137,10 +144,14 @@ public:
         formatNote(v.baseNote, base, sizeof base);
         std::snprintf(text, sizeof text, "LINES %d   LPB %d   LOOP %s   BASE %s", v.lines, v.lpb, v.loop ? "ON" : "OFF", base);
         dl.text(kInfoX, infoY + 68, Align::Left, TextStyleId::Body, p.text2, text);
-        dl.text(kInfoX, infoY + 108, Align::Left, TextStyleId::Caption, p.text3,
+        std::snprintf(text, sizeof text, "COLS %d", v.columns);
+        dl.text(kInfoX, infoY + 92, Align::Left, TextStyleId::Body, p.text2, text);
+        if (v.columns > 1 && ! v.chordsPlay)
+            dl.text(kInfoX + 90, infoY + 92, Align::Left, TextStyleId::Caption, p.text3, "CHORDS PLAY ON MIDI / PLUGIN SLOTS");
+        dl.text(kInfoX, infoY + 114, Align::Left, TextStyleId::Caption, p.text3,
                 "A note on this instrument in the pattern plays this phrase, transposed by (note - BASE).");
         if (edit_)
-            dl.text(kInfoX, infoY + 132, Align::Left, TextStyleId::Caption, p.rec, "EDIT: pads write notes, SHIFT + pad = OFF");
+            dl.text(kInfoX, infoY + 138, Align::Left, TextStyleId::Caption, p.rec, "EDIT: pads write notes, SHIFT + pad = OFF");
 
         // The lines: the cursor's band at 40 % of the list, scrolling as the TRACKER's.
         const int n = std::clamp(v.lines, 1, PhraseView::kMaxLines);
@@ -150,7 +161,12 @@ public:
         const int first = std::clamp(row_ - shown * 2 / 5, 0, std::max(0, n - shown));
         dl.text(kList.x + 10, kList.y + kHeadH / 2, Align::Left, TextStyleId::Caption, edit_ ? p.rec : p.text3,
                 edit_ ? "EDIT" : "LINE");
-        dl.text(kList.x + 60, kList.y + kHeadH / 2, Align::Left, TextStyleId::Caption, p.text2, "NOTE  VEL");
+        for (int c = 0; c < v.columns; ++c)
+        {
+            const auto tone = c == 0 || v.chordsPlay ? p.text2 : p.text3;
+            dl.text(kList.x + kColX + kColW * static_cast<float>(c), kList.y + kHeadH / 2, Align::Left, TextStyleId::Caption, tone, "NOTE");
+            dl.text(kList.x + kColX + 48 + kColW * static_cast<float>(c), kList.y + kHeadH / 2, Align::Left, TextStyleId::Caption, tone, "VEL");
+        }
         dl.fill({kList.x + 4, top - 1, kList.w - 8, 1}, p.border);
         for (int r = first; r < std::min(n, first + shown); ++r)
         {
@@ -160,19 +176,24 @@ public:
             char num[kTextChars];
             std::snprintf(num, sizeof num, "%02d", r);
             dl.text(kList.x + 10, yc, Align::Left, TextStyleId::Caption, r % v.lpb == 0 ? p.text1 : p.text3, num);
-            const int note = v.note[static_cast<std::size_t>(r)];
-            char nt[8];
-            formatNote(note, nt, sizeof nt);
-            if (r == row_) // the cursor's field
-                dl.fill({kList.x + (field_ == kFieldNote ? 56.0f : 104.0f), y + 2, field_ == kFieldNote ? 40.0f : 26.0f, kRowH - 4},
-                        theme::withOpacity(edit_ ? p.rec : p.accent, 0.35f), tk::radiusXs);
-            dl.text(kList.x + 60, yc, Align::Left, TextStyleId::Caption, note == PhraseView::kNoNote ? p.text3 : p.text1, nt);
-            char vel[8];
-            if (note >= 0)
-                std::snprintf(vel, sizeof vel, "%02X", v.velocity[static_cast<std::size_t>(r)]);
-            else
-                std::snprintf(vel, sizeof vel, "..");
-            dl.text(kList.x + 108, yc, Align::Left, TextStyleId::Caption, note >= 0 ? p.play : p.text3, vel);
+            for (int c = 0; c < v.columns; ++c)
+            {
+                const float cx = kList.x + kColX + kColW * static_cast<float>(c);
+                const bool live = c == 0 || v.chordsPlay; // a sample plays column 1 only: the rest is dimmed
+                const int note = v.noteAt(c, r);
+                char nt[8];
+                formatNote(note, nt, sizeof nt);
+                if (r == row_ && c == column_()) // the cursor's field
+                    dl.fill({cx - 4 + (field_ % 2 == kFieldNote ? 0.0f : 48.0f), y + 2, field_ % 2 == kFieldNote ? 40.0f : 26.0f, kRowH - 4},
+                            theme::withOpacity(edit_ ? p.rec : p.accent, 0.35f), tk::radiusXs);
+                dl.text(cx, yc, Align::Left, TextStyleId::Caption, note == PhraseView::kNoNote || ! live ? p.text3 : p.text1, nt);
+                char vel[8];
+                if (note >= 0)
+                    std::snprintf(vel, sizeof vel, "%02X", v.velocityAt(c, r));
+                else
+                    std::snprintf(vel, sizeof vel, "..");
+                dl.text(cx + 48, yc, Align::Left, TextStyleId::Caption, note >= 0 && live ? p.play : p.text3, vel);
+            }
         }
     }
 
@@ -184,7 +205,10 @@ public:
         const auto& v = view();
         if (e.control == sp16::Control::Selector && e.kind == Kind::Turn)
         {
-            moveRow(e.value * rowDirection(host_));
+            if (shift) // as TRACKER: SHIFT + SELECT turn moves field by field (across the note columns)
+                moveField(e.value);
+            else
+                moveRow(e.value * rowDirection(host_));
             return true;
         }
         if (e.control == sp16::Control::SelectorPush && e.kind == Kind::Press)
@@ -192,7 +216,7 @@ public:
             if (v.instrument >= 0 && v.phrase < 0)
                 host_->command({"trk.phraseNew", v.instrument, 0, 0});
             else if (shift) // as TRACKER: SHIFT moves the field, the plain push deletes
-                field_ = field_ == kFieldNote ? kFieldVel : kFieldNote;
+                field_ ^= 1; // NOTE <-> VEL of the cursor's column
             else
                 offOrClear();
             return true;
@@ -293,8 +317,8 @@ public:
         case C::ExtPageDown: moveRow(16); return true;
         case C::ExtTop: row_ = 0; return true;
         case C::ExtBottom: row_ = std::max(0, v.lines - 1); return true;
-        case C::ExtFieldLeft:
-        case C::ExtFieldRight: field_ = field_ == kFieldNote ? kFieldVel : kFieldNote; return true;
+        case C::ExtFieldLeft: moveField(-1); return true;
+        case C::ExtFieldRight: moveField(1); return true;
         case C::ExtOctaveDown:
         case C::ExtOctaveUp:
         {
@@ -331,6 +355,8 @@ public:
     // --- knob strip ---
     const ColumnSpec* stripSpec(std::string_view key) const override
     {
+        if (key == "phr.base")
+            return &kBaseSpec;
         for (int i = 0; i < kKnobs; ++i)
             if (key == kKnobKeys[i])
                 return &kSpecs[i];
@@ -343,6 +369,14 @@ public:
         const auto& v = view();
         auto& text = text_[static_cast<std::size_t>(column)];
         int len = 0;
+        if (page_ == 1)
+        {
+            c.disabled = v.instrument < 0 || v.phrase < 0 || column != kKnobBase;
+            if (column == kKnobBase)
+                len = formatNote(v.baseNote, text.data(), text.size());
+            c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(kTextChars) - 1)));
+            return;
+        }
         switch (column)
         {
         case kKnobLine: len = std::snprintf(text.data(), text.size(), "%02d", row_); break;
@@ -354,33 +388,47 @@ public:
         case kKnobNote:
         {
             const int line = row_ & (PhraseView::kMaxLines - 1);
-            if (field_ == kFieldVel)
+            if (field_ % 2 == kFieldVel)
             {
                 c.spec = &kVelSpec;
-                const int n = v.note[static_cast<std::size_t>(line)];
-                len = n >= 0 ? std::snprintf(text.data(), text.size(), "%d", v.velocity[static_cast<std::size_t>(line)])
+                const int n = v.noteAt(column_(), line);
+                len = n >= 0 ? std::snprintf(text.data(), text.size(), "%d", v.velocityAt(column_(), line))
                              : std::snprintf(text.data(), text.size(), "--");
             }
             else
-                len = formatNote(v.note[static_cast<std::size_t>(line)], text.data(), text.size());
+                len = formatNote(v.noteAt(column_(), line), text.data(), text.size());
             break;
         }
         case kKnobLines:
             len = std::snprintf(text.data(), text.size(), "%d%s", v.lines, v.loop ? " LOOP" : "");
             break;
         case kKnobLpb: len = std::snprintf(text.data(), text.size(), "%d", v.lpb); break;
-        case kKnobBase: len = formatNote(v.baseNote, text.data(), text.size()); break;
+        case kKnobCols: len = std::snprintf(text.data(), text.size(), "%d", v.columns); break;
         default: break;
         }
         c.disabled = v.instrument < 0 || (v.phrase < 0 && column != kKnobLine);
         c.valueText = std::string_view(text.data(), static_cast<std::size_t>(std::clamp(len, 0, static_cast<int>(kTextChars) - 1)));
     }
     long long stripSteps(int, const ColumnSpec&, bool) const override { return 0; }
+    bool stripTabTap() override
+    {
+        if (host_ == nullptr)
+            return false;
+        page_ = page_ == 0 ? 1 : 0;
+        host_->bindStrip(page_ == 1 ? &kPage2Strip : nullptr);
+        return true;
+    }
     bool stripTurn(int column, const ColumnSpec&, int detents, bool fine) override
     {
         if (host_ == nullptr)
             return false;
         const auto& v = view();
+        if (page_ == 1)
+        {
+            if (column == kKnobBase && v.instrument >= 0 && v.phrase >= 0)
+                host_->command({"trk.phraseProps", v.instrument, v.phrase, kPropBase << 8 | std::clamp(v.baseNote + detents, 0, kMaxNote)});
+            return true;
+        }
         if (column == kKnobLine)
         {
             moveRow(detents * rowDirection(host_));
@@ -422,11 +470,11 @@ public:
             if (! needEdit())
                 return true;
             const int line = row_ & (PhraseView::kMaxLines - 1);
-            const int cur = v.note[static_cast<std::size_t>(line)];
-            if (field_ == kFieldVel) // VEL: 4 per detent (SHIFT: 1), only on a note
+            const int cur = v.noteAt(column_(), line);
+            if (field_ % 2 == kFieldVel) // VEL: 4 per detent (SHIFT: 1), only on a note
             {
                 if (cur >= 0)
-                    writeLine(cur, std::clamp(v.velocity[static_cast<std::size_t>(line)] + detents * (fine ? 1 : 4), 1, 127), false);
+                    writeLine(cur, std::clamp(v.velocityAt(column_(), line) + detents * (fine ? 1 : 4), 1, 127), false);
                 return true;
             }
             if (fine) // SHIFT: insert (right) / delete (left) lines at the cursor, as TRACKER's cells
@@ -452,14 +500,21 @@ public:
         case kKnobLpb:
             host_->command({"trk.phraseProps", v.instrument, v.phrase, kPropLpb << 8 | std::clamp(v.lpb + detents, 1, kMaxLpb)});
             return true;
-        case kKnobBase:
-            host_->command({"trk.phraseProps", v.instrument, v.phrase, kPropBase << 8 | std::clamp(v.baseNote + detents, 0, kMaxNote)});
+        case kKnobCols:
+            host_->command({"trk.phraseColumns", v.instrument, v.phrase, std::clamp(v.columns + detents, 1, PhraseView::kMaxColumns)});
             return true;
         default: return false;
         }
     }
 
 private:
+    // Fields run NOTE, VEL of column 1, then of column 2 …; the cursor's column and field (NOTE / VEL).
+    int column_() const noexcept { return std::clamp(field_ / 2, 0, std::max(0, view().columns - 1)); }
+    void moveField(int by)
+    {
+        const int n = std::max(1, view().columns) * 2;
+        field_ = ((std::min(field_, n - 1) + by) % n + n) % n;
+    }
     void moveRow(int by)
     {
         const int n = std::clamp(view().lines, 1, PhraseView::kMaxLines);
@@ -477,7 +532,7 @@ private:
         const auto& v = view();
         if (v.phrase < 0 || ! needEdit())
             return;
-        const int n = v.note[static_cast<std::size_t>(row_ & (PhraseView::kMaxLines - 1))];
+        const int n = v.noteAt(column_(), row_ & (PhraseView::kMaxLines - 1));
         if (n == PhraseView::kNoNote)
             writeLine(PhraseView::kNoteOff, 0);
         else
@@ -502,7 +557,7 @@ private:
         if (v.instrument < 0 || v.phrase < 0)
             return;
         const int code = note == PhraseView::kNoteOff ? 0 : note < 0 ? 1 : note + 2;
-        host_->command({"trk.phraseLine", v.instrument, v.phrase | row_ << 8, code | velocity << 8});
+        host_->command({"trk.phraseLine", v.instrument, v.phrase | row_ << 8, code | velocity << 8 | column_() << 16});
         if (note >= 0)
             lastNote_ = note;
         if (advance)
@@ -521,7 +576,8 @@ private:
     };
     ScreenHost* host_;
     int instrument_ = -1, octave_ = 4, lastNote_ = 60;
-    int field_ = kFieldNote; // 0.3.0: NOTE / VEL, as TRACKER's fields
+    int field_ = kFieldNote; // 0.3.0: NOTE / VEL (0.10.0: 2 per column: column = field_ / 2, VEL = odd)
+    int page_ = 0;           // the knob page: 0 = LINE … COLS, 1 = BASE (tap the strip's tab)
     mutable bool newPending_ = false; // 0.3.0: the PHRASE knob is past the last phrase (NEW)
     struct KeyHeld
     {
@@ -550,8 +606,8 @@ void registerPhrase(ScreenRegistry& screens, BodyRegistry& bodies)
                             .contextBar = ContextBarKind::TrackContext,
                             .rail = {},
                             .bodyComponent = "Phrase",
-                            .strip = {"PHRASE",
-                                      {"phr.line", "phr.phrase", "phr.note", "phr.lines", "phr.lpb", "phr.base"},
+                            .strip = {"PHRASE  1/2",
+                                      {"phr.line", "phr.phrase", "phr.note", "phr.lines", "phr.lpb", "phr.cols"},
                                       1u << 3}});
 }
 } // namespace gui::screens

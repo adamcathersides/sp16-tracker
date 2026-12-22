@@ -109,7 +109,8 @@ Tap the strip's tab to switch.
 | <kbd>SELECT</kbd> push | OFF on an empty line, else clear it |
 | <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> push | Field NOTE ↔ VEL |
 | <kbd>BAR 1</kbd>–<kbd>4</kbd> | Lines 0 / 16 / 32 / 48 |
-| Knobs | LINE · PHRASE · NOTE · LINES (<kbd>SHIFT</kbd>: LOOP) · LPB · BASE |
+| <kbd>SHIFT</kbd> + <kbd>SELECT</kbd> turn | Field, across the columns |
+| Knobs | LINE · PHRASE · NOTE · LINES (<kbd>SHIFT</kbd>: LOOP) · LPB · COLS (1–4 chord columns). Page 2 (tap the tab): BASE |
 | NOTE knob | On the VEL field: velocity. The cursor stays. <kbd>SHIFT</kbd>: insert / delete a line. |
 | Keyboard | As TRACKER: <kbd>Delete</kbd> clears, <kbd>Insert</kbd> / <kbd>Backspace</kbd> lines, <kbd>←</kbd> <kbd>→</kbd> fields, edit step, octave |
 

@@ -68,7 +68,7 @@ private:
     static std::size_t idx(int track) noexcept { return static_cast<std::size_t>(track & (kTracks - 1)); }
 
     bool routePool(const notes::NoteEvent& e) noexcept; // true: a pool plug-in took it
-    void endPoolNote(int track, int frame, notes::NoteKind kind) noexcept;
+    void endPoolNote(int track, int frame, notes::NoteKind kind, int voice = -1) noexcept; // voice −1 = every voice
 
     mod::AmpEnvelopeBank envelopes_;
     std::array<SampleInstrument, kTracks> sample_;
@@ -86,9 +86,11 @@ private:
         std::int16_t slot = -1;
         std::int32_t noteId = notes::kNoNote;
         std::int8_t semitones = 0;
+        std::uint8_t voice = 0;  // the chord column (0.10.0)
     };
     static constexpr int kLivePoolNotes = 8;
-    std::array<PoolNote, kTracks> poolHeld_ {};
+    static constexpr int kVoices = 4; // chord columns
+    std::array<std::array<PoolNote, kVoices>, kTracks> poolHeld_ {};
     std::array<std::array<PoolNote, kLivePoolNotes>, kTracks> poolLive_ {};
     std::int32_t nextPoolNoteId_ = 0x40000000; // ids of sequencer notes sent to plug-ins (far from the pads' own)
     const BlockContext* ctx_ = nullptr;

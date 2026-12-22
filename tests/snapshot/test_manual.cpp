@@ -365,6 +365,44 @@ TEST_CASE("manual: PHRASE", "[.manual]")
     shot(fx, "phrase");
 }
 
+TEST_CASE("manual: PHRASE chords", "[.manual]")
+{
+    snapshot::ShellFixture fx;
+    static gui::screens::PhraseView p;
+    p = {};
+    p.note.fill(gui::screens::PhraseView::kNoNote);
+    p.velocity.fill(110);
+    for (auto& col : p.extraNote)
+        col.fill(gui::screens::PhraseView::kNoNote);
+    for (auto& col : p.extraVelocity)
+        col.fill(110);
+    p.instrument = 5;
+    p.phrase = 0;
+    p.phraseCount = 1;
+    p.playing = 0;
+    std::snprintf(p.name.data(), p.name.size(), "Pad Chords");
+    p.lines = 16;
+    p.lpb = 4;
+    p.columns = 4;
+    p.chordsPlay = true;
+    // C minor 7 on line 0 and 8, F major 7 on line 4 and 12 (root, third, fifth, seventh).
+    const int chords[4][4] = {{48, 51, 55, 58}, {53, 57, 60, 64}, {48, 51, 55, 58}, {53, 57, 60, 64}};
+    for (int k = 0; k < 4; ++k)
+        for (int c = 0; c < 4; ++c)
+        {
+            const auto n = static_cast<std::int8_t>(chords[k][c]);
+            const auto line = static_cast<std::size_t>(k * 4);
+            if (c == 0)
+                p.note[line] = n;
+            else
+                p.extraNote[static_cast<std::size_t>(c - 1)][line] = n;
+        }
+    fx.views["tracker.phrase"] = &p;
+    context(fx, 5, "Pad Chords");
+    REQUIRE(fx.shell->open("track.phrase"));
+    shot(fx, "phrase-chords");
+}
+
 TEST_CASE("manual: other pages", "[.manual]")
 {
     snapshot::ShellFixture fx;

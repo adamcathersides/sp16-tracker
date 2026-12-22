@@ -2,6 +2,7 @@
 // phrases, POOL helpers and the JAM kit. Each edit is one undo step and undoes exactly.
 #include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
+#include "domain/TrackerEngine.h"
 
 #include "edit/CommandBus.h"
 #include "model/Project.h"
@@ -84,6 +85,66 @@ TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state r
     REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
     REQUIRE(domain::trackerSetInstrument(bus, 4, ""));
     CHECK(bus.project().instruments.empty());
+}
+
+TEST_CASE("tracker: a PLUGIN slot makes, selects and edits phrases like a sample slot (B5)", "[domain][tracker][phrase][chord]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 2, "org.example.synth", "Synth", 0));
+    REQUIRE(domain::trackerAddPhrase(bus, 2) == 0);
+    CHECK(domain::trackerAddPhrase(bus, 2) == 1);
+    CHECK(bus.project().instruments[2].phrase == 1);
+    CHECK(domain::trackerSelectPhrase(bus, 2, 0));
+    CHECK(domain::trackerSetPhraseColumns(bus, 2, 0, 3));
+    CHECK(domain::trackerSetPhraseLine(bus, 2, 0, 0, 64, 100, 1));
+    CHECK(bus.project().instruments[2].phrases[0].columns == 3);
+    // The engine gets the plug-in's phrase too (3 columns).
+    const auto* ph = domain::trk::enginePhrase(bus.project(), 2, 0);
+    REQUIRE(ph != nullptr);
+    CHECK(ph->columns == 3);
+}
+
+TEST_CASE("tracker: phrase columns — set a note in column 2 + undo, COLUMNS clamps, lines shift every column",
+          "[domain][tracker][phrase]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Pad"));
+    REQUIRE(domain::trackerAddPhrase(bus, 0) == 0);
+    const auto phrase = [&]() -> const model::Phrase& { return bus.project().instruments[0].phrases[0]; };
+    CHECK(phrase().columns == 1);
+
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 1, 64, 90, 2));
+    CHECK(phrase().rows[1].note3 == 64);
+    CHECK(phrase().rows[1].velocity3 == 90);
+    CHECK(phrase().rows[1].note == model::kPhraseNoNote); // column 0 untouched
+    REQUIRE(bus.undo());
+    CHECK(phrase().rows[1].note3 == model::kPhraseNoNote);
+    CHECK(phrase().rows[1].velocity3 == 127);
+
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 9));
+    CHECK(phrase().columns == 4);
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 0));
+    CHECK(phrase().columns == 1);
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 3));
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 70, 0, 3));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 1)); // reducing keeps the hidden notes
+    CHECK(phrase().columns == 1);
+    CHECK(phrase().rows[2].note4 == 70);
+    CHECK_FALSE(domain::trackerSetPhraseColumns(bus, 0, 5, 2));
+    REQUIRE(bus.undo());
+    CHECK(phrase().columns == 3);
+
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 60, 0, 0));
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 2, 64, 0, 1));
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 2, true));
+    CHECK(phrase().rows[2].note == model::kPhraseNoNote);
+    CHECK(phrase().rows[3].note == 60);
+    CHECK(phrase().rows[3].note2 == 64);
+    CHECK(phrase().rows[3].note4 == 70);
+    REQUIRE(domain::trackerShiftPhraseLines(bus, 0, 0, 2, false));
+    CHECK(phrase().rows[2].note == 60);
+    CHECK(phrase().rows[2].note2 == 64);
+    CHECK(phrase().rows[2].note4 == 70);
 }
 
 TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")
@@ -230,4 +291,19 @@ TEST_CASE("tracker: JAM KIT — a pad's instrument (default slot n), one undo st
     CHECK(bus.project().song.kit.empty());
     REQUIRE(bus.undo());
     CHECK(domain::trackerKitInstrument(bus.project(), 4) == 20);
+}
+
+TEST_CASE("tracker: COLUMNS knob turns coalesce into one undo step (final review B, minor 7)", "[domain][tracker][phrase][chord]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerSetInstrument(bus, 0, "sha256:aa", "Pad"));
+    REQUIRE(domain::trackerAddPhrase(bus, 0) == 0);
+    REQUIRE(domain::trackerSetPhraseLine(bus, 0, 0, 0, 60, 0, 0)); // an edit of its own before the turns
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 2));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 3));
+    REQUIRE(domain::trackerSetPhraseColumns(bus, 0, 0, 4));
+    CHECK(bus.project().instruments[0].phrases[0].columns == 4);
+    REQUIRE(bus.undo()); // the whole turn
+    CHECK(bus.project().instruments[0].phrases[0].columns == 1);
+    CHECK(bus.project().instruments[0].phrases[0].rows[0].note == 60); // the line edit is its own step
 }

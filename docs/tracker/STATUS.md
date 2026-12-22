@@ -965,3 +965,13 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
 - v0.9.0 PUBLISHED (release run 51050015479: CI skipped (same tree passed), both builds, all assets). The release's
   SP-16 binary is byte-identical to the unit's copy (md5 aad5c5fe… = stick file = running copy), so the official
   release is on the unit without a copy.
+- 1.0.0 TRACK B — CHORD PHRASES (branch feat/chord-phrases, 2026-12-22; Developer: "expand the phrases so that they could play
+  chords"): phrases have 1–4 note columns. Model Phrase.columns (tag 6), PhraseRow note2–4 / velocity2–4 (tags 3–8); domain
+  column-aware edits, trackerSetPhraseColumns (COLUMNS, knob turns coalesce). Engine: PhraseImage [column][line]; PhrasePlayer
+  emits one note per column (NoteEvent.voice = column); a column's OFF / next note ends only it; a run replaced / stopped /
+  ended / COLS lowered sends Offs for its held voices 1–3. Samples play column 1 only; pool plug-ins get every column
+  (SourceBank: song notes = one held note per (track, voice), a full live table ends the evicted note — older plug-in
+  projects no longer pile up overlapping notes). PHRASE screen: COLS = knob 6 (BASE moved to knob page 2), columns side by side,
+  field-by-field cursor, dimmed columns + "CHORDS PLAY ON MIDI / PLUGIN SLOTS" on samples. Plug-in slots can now have phrases
+  (INSTRUMENT PHRASE rail; enginePhrase / trackerAddPhrase no longer sample-only). Manual phrases.md Chords + shots.
+  Commits 2b8d60fd..4b01a050; full ctest -j1 (leaks on) 1822 / 1822. Not heard / not on the unit.

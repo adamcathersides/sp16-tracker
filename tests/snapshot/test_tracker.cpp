@@ -617,6 +617,38 @@ TEST_CASE("snapshot.tracker: a PLUGIN instrument (M3) — PLUG in the footer, OU
     CHECK(has(texts(fx.settle()), "PLUGIN"));
 }
 
+TEST_CASE("snapshot.tracker: the INSTRUMENT page of a PLUGIN slot has the PHRASE rail; it makes a new phrase (B5)",
+          "[snapshot][tracker][chord]")
+{
+    namespace L = gui::layout;
+    snapshot::ShellFixture fx;
+    static gui::screens::TrackerView v;
+    v = demoView();
+    std::snprintf(v.instrumentNames[6].data(), v.instrumentNames[6].size(), "Synth");
+    v.instrumentKind[6] = gui::screens::TrackerView::InstrumentKind::Plugin;
+    v.instrumentState[6] = 2;
+    v.instrumentPhrases[6] = 0;
+    v.instrumentCount = 7;
+    fx.views["tracker"] = &v;
+    REQUIRE(fx.shell->open("track.tracker"));
+    fx.settle();
+    press(fx, sp16::step(7));
+    REQUIRE(fx.shell->open("track.instrument"));
+    auto t = texts(fx.settle());
+    CHECK(has(t, "PHRASE"));
+    CHECK(has(t, "PHRASES none: the PHRASE rail makes one (chords, arpeggios)."));
+    const auto r = L::railItemOf(1, 5);
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+    {
+        hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0,
+                             static_cast<std::int16_t>(std::lround((r.x + 20) / gui::touch::kToCanvas)),
+                             static_cast<std::int16_t>(std::lround((r.y + 20) / gui::touch::kToCanvas))};
+        fx.shell->dispatch(e, fx.now);
+    }
+    fx.settle();
+    CHECK(sentStartsWith(fx, "trk.phraseNew 6"));
+}
+
 TEST_CASE("snapshot.tracker: the POOL panel (P2) — the INSTRUMENT chip opens it on any screen; select, LOAD, DUP, CLEAR",
           "[snapshot][tracker][pool]")
 {

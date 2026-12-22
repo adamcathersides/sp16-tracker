@@ -12,10 +12,10 @@ engine::seq::PhraseImage arp()
     engine::seq::PhraseImage p;
     p.lines = 4;
     p.lpb = 4; // a line per step (16ths)
-    p.note[0] = 60;
-    p.note[1] = 64;
-    p.note[2] = 67;
-    p.note[3] = 72;
+    p.note[0][0] = 60;
+    p.note[0][1] = 64;
+    p.note[0][2] = 67;
+    p.note[0][3] = 72;
     return p;
 }
 } // namespace
@@ -78,4 +78,34 @@ TEST_CASE("seq.phrase: installing a phrase starts nothing; an edit reaches only 
     r.run(400);
     CHECK_FALSE(r.of(NoteKind::On, 5).empty());
     CHECK(r.hits.size() == r.of(NoteKind::On, 5).size());
+}
+
+// 0.10.0 chords: the TRACKER's phrase audition uses the same player, so a 3-column phrase auditions as three notes
+// (voices 0-2) on the audition track; the instrument (a pool plug-in or any slot) is carried by each note's lock.
+TEST_CASE("seq.phrase: the audition of a three-column phrase plays three notes, voices 0-2 (0.10.0)", "[seq][phrase][chord]")
+{
+    Rig r;
+    engine::seq::PhraseImage img;
+    img.lines = 1;
+    img.lpb = 4;
+    img.columns = 3;
+    img.note[0][0] = 60;
+    img.note[1][0] = 64;
+    img.note[2][0] = 67;
+    r.seq.installPhrase(3, &img);
+    engine::notes::LiveNote n;
+    n.track = 2;
+    n.key = 60;
+    n.velocity = 100;
+    n.instrument = 3;
+    n.phrase = engine::notes::LiveNote::kInstrumentPhrase;
+    REQUIRE(r.seq.auditionPhrase(n));
+    r.run(40);
+    const auto ons = r.of(NoteKind::On, 2);
+    REQUIRE(ons.size() >= 3);
+    for (int i = 0; i < 3; ++i)
+        CHECK(ons[static_cast<std::size_t>(i)].e.voice == i);
+    CHECK(ons[0].e.semitones == 0);
+    CHECK(ons[1].e.semitones == 4);
+    CHECK(ons[2].e.semitones == 7);
 }

@@ -287,6 +287,71 @@ TEST_CASE("model codec: the tracker song (fork) round-trips", "[services][codec]
     CHECK(back->song == p->song);
 }
 
+TEST_CASE("model codec: phrase columns (0.10.0) round-trip; an old phrase loads with one column, notes 2-4 empty",
+          "[services][codec][phrase]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(1);
+    model::Phrase ph;
+    ph.columns = 3;
+    ph.rows.resize(4);
+    ph.rows[1].note = 60;
+    ph.rows[1].note2 = 64;
+    ph.rows[1].velocity2 = 80;
+    ph.rows[1].note3 = model::kPhraseNoteOff;
+    ph.rows[1].velocity3 = 33;
+    ph.rows[2].note4 = 71; // hidden by columns = 3 but kept
+    ph.rows[2].velocity4 = 9;
+    p->instruments[0].phrases.push_back(ph);
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments[0].phrases[0] == ph);
+
+    // As an older build wrote it, built by hand: a phrase with only its old tags (1-5: lines, lpb, loop, base note,
+    // rows) and rows with tags 1-2 only (note, velocity), no columns (tag 6), no note2-4 / velocity2-4 (tags 3-8).
+    cbor::Map row0, row1;
+    row0.emplace_back(cbor::Value(1), cbor::Value(50));
+    row0.emplace_back(cbor::Value(2), cbor::Value(100));
+    row1.emplace_back(cbor::Value(1), cbor::Value(-2));
+    cbor::Array rows;
+    rows.emplace_back(std::move(row0));
+    rows.emplace_back(std::move(row1));
+    cbor::Map oldPhrase;
+    oldPhrase.emplace_back(cbor::Value(1), cbor::Value(2)); // lines
+    oldPhrase.emplace_back(cbor::Value(2), cbor::Value(4)); // lpb
+    oldPhrase.emplace_back(cbor::Value(3), cbor::Value(true)); // loop
+    oldPhrase.emplace_back(cbor::Value(4), cbor::Value(60));   // base note
+    oldPhrase.emplace_back(cbor::Value(5), cbor::Value(std::move(rows)));
+    cbor::Array phrases;
+    phrases.emplace_back(std::move(oldPhrase));
+    cbor::Map oldInstrument;
+    oldInstrument.emplace_back(cbor::Value(3), cbor::Value(std::move(phrases)));
+    cbor::Array instruments;
+    instruments.emplace_back(std::move(oldInstrument));
+    cbor::Map oldProject;
+    oldProject.emplace_back(cbor::Value(100), cbor::Value(std::move(instruments)));
+    auto back2 = std::make_unique<model::Project>();
+    DecodeReport report2;
+    fromCbor(cbor::decode(cbor::encode(cbor::Value(std::move(oldProject)))).value(), *back2, report2, "project");
+    REQUIRE(back2->instruments.size() == 1);
+    REQUIRE(back2->instruments[0].phrases.size() == 1);
+    const auto& q = back2->instruments[0].phrases[0];
+    CHECK(q.columns == 1);
+    REQUIRE(q.rows.size() == 2);
+    CHECK(q.rows[0].note == 50);
+    CHECK(q.rows[0].velocity == 100);
+    CHECK(q.rows[1].note == model::kPhraseNoteOff);
+    for (const auto& r : q.rows)
+        for (int c = 1; c < 4; ++c)
+        {
+            CHECK(r.noteAt(c) == model::kPhraseNoNote);
+            CHECK(r.velocityAt(c) == 127);
+        }
+}
+
 TEST_CASE("model codec: a pattern COLOUR saved by 0.1.4–0.1.7 (tag 4, a 0–15 index) loads as no colour, the project "
           "intact (Developer 2026-12-12)",
           "[services][codec][trk]")

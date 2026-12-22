@@ -174,7 +174,14 @@ public:
             y += 22;
             std::snprintf(text, sizeof text, "Any track plays it: a note with INS %02d (STEP picks it for the pads).", cursor_ + 1);
             dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2, text);
-            y += 40;
+            y += 30;
+            if (phrases(cursor_) > 0)
+                std::snprintf(text, sizeof text, "PHRASES %d  (%s): a note plays every column of the phrase as a chord.", phrases(cursor_),
+                              playing(cursor_) >= 0 ? "one plays" : "off");
+            else
+                std::snprintf(text, sizeof text, "PHRASES none: the PHRASE rail makes one (chords, arpeggios).");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2, text);
+            y += 30;
             dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text3,
                     "Push SELECT: its parameters.   OUT TRK knob: the output track.   LOAD: replace it.");
             return;
@@ -276,7 +283,7 @@ public:
         {
         case kRailLoad: load(); return true;
         case kRailPhrase:
-            if (plugin(cursor_))
+            if (! used(cursor_))
                 return true;
             if (phrases(cursor_) == 0 || host_->state().shift) // 0.3.0: SHIFT = always a new phrase
                 newPhrase();
@@ -300,13 +307,14 @@ public:
     }
     void railState(int index, const RailItemSpec&, RailItemState& s) const override
     {
-        const bool u = used(cursor_) && ! plugin(cursor_); // M3: a plug-in has no phrases / reverse here yet
+        const bool u = used(cursor_) && ! plugin(cursor_); // sample-only: PLAYBACK / AMP ENV (a plug-in has its own page)
+        const bool ph = used(cursor_);                      // phrases: sample and plug-in slots alike
         switch (index)
         {
         case kRailLoad: s.disabled = false; break;
         case kRailPhrase: // SHIFT: NEW (another phrase, up to 16)
-            s.disabled = ! u || (host_->state().shift && phrases(cursor_) >= TrackerView::kPhrasesPerInstrument);
-            if (u && host_->state().shift)
+            s.disabled = ! ph || (host_->state().shift && phrases(cursor_) >= TrackerView::kPhrasesPerInstrument);
+            if (ph && host_->state().shift)
                 s.value = "NEW";
             break;
         case kRailKnobs: s.value = kPageNames[page_]; break;
@@ -336,7 +344,7 @@ public:
         int len = 0;
         if (column == kKnobInstrument)
             len = std::snprintf(text.data(), text.size(), "%02d", cursor_ + 1);
-        else if (plugin(cursor_)) // M3: OUT TRK on knob 3; the sample's knobs do not apply
+        else if (plugin(cursor_) && column != kKnobPhrase) // M3: OUT TRK on knob 3; the sample's knobs do not apply
         {
             if (column != kKnobStart || page_ != 0)
             {
@@ -347,7 +355,12 @@ public:
             c.value = static_cast<float>(play(cursor_).outputTrack + 1);
             len = std::snprintf(text.data(), text.size(), "%02d", play(cursor_).outputTrack + 1);
         }
-        else if (page_ == 1)
+        else if (plugin(cursor_) && page_ != 0)
+        {
+            c.disabled = true;
+            return;
+        }
+        else if (page_ == 1 && ! plugin(cursor_))
             len = envColumn(column, c, text);
         else if (page_ == 2)
         {
@@ -396,7 +409,7 @@ public:
             choose(cursor_ + detents);
             return true;
         }
-        if (plugin(cursor_)) // M3: OUT TRK
+        if (plugin(cursor_) && column != kKnobPhrase) // M3: OUT TRK
         {
             if (column != kKnobStart || page_ != 0)
                 return false;
@@ -404,6 +417,8 @@ public:
                             std::clamp(play(cursor_).outputTrack + detents, 0, core::kTracks - 1)});
             return true;
         }
+        if (plugin(cursor_) && page_ != 0)
+            return false;
         if (page_ == 1)
             return envTurn(column, detents);
         if (page_ == 2)

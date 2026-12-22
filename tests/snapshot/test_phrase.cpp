@@ -441,3 +441,146 @@ TEST_CASE("snapshot.phrase: a new phrase — PHRASE knob past the last (NEW, the
     fx.shell->dispatch(sh, fx.now);
     CHECK(sent(fx, "trk.phraseNew 0"));
 }
+
+// ---- 0.10.0 chord phrases: 1-4 note columns ----
+namespace
+{
+const gui::screens::PhraseView& chordView(int columns, bool chordsPlay)
+{
+    static gui::screens::PhraseView v;
+    v = arpView();
+    v.columns = columns;
+    v.chordsPlay = chordsPlay;
+    for (auto& c : v.extraNote)
+        c.fill(gui::screens::PhraseView::kNoNote);
+    for (auto& c : v.extraVelocity)
+        c.fill(127);
+    v.extraNote[0][0] = 64; // column 2: E-4 over the C-4
+    v.extraNote[1][0] = 67; // column 3: G-4
+    v.extraNote[2][0] = 71; // column 4: B-4
+    v.extraVelocity[0][0] = 100;
+    return v;
+}
+void tapKnobTab(snapshot::ShellFixture& fx)
+{
+    namespace L = gui::layout;
+    const auto lx = static_cast<std::int16_t>(std::lround(40 / gui::touch::kToCanvas));
+    const auto ly = static_cast<std::int16_t>(std::lround((L::stripY + 12) / gui::touch::kToCanvas));
+    for (const auto phase : {gui::touch::kDown, gui::touch::kUp})
+    {
+        hal::ControlEvent e {hal::ControlEvent::Kind::Touch, sp16::Control::Screen, phase, 0, 0, lx, ly};
+        fx.shell->dispatch(e, fx.now);
+    }
+}
+} // namespace
+
+TEST_CASE("snapshot.phrase: 1, 2 and 4 columns are drawn side by side; COLS is visible (knob 6)", "[snapshot][phrase][chord]")
+{
+    for (const int cols : {1, 2, 4})
+    {
+        snapshot::ShellFixture fx;
+        fx.views["tracker.phrase"] = &chordView(cols, true);
+        REQUIRE(fx.shell->open("track.phrase"));
+        const auto t = texts(fx.settle());
+        CHECK(has(t, "COLS"));
+        CHECK(has(t, std::to_string(cols))); // knob 6's value
+        const auto n = [&](std::string_view s) { return std::count(t.begin(), t.end(), s); };
+        CHECK(n("VEL") == cols);          // one header per column
+        CHECK(has(t, "CHORDS PLAY ON MIDI / PLUGIN SLOTS") == false);
+        CHECK(has(t, "B-4") == (cols == 4));          // column 4's note only when shown
+        CHECK(has(t, "COLS " + std::to_string(cols)));
+        snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/phrase-cols" + std::to_string(cols) + ".ppm");
+    }
+}
+
+TEST_CASE("snapshot.phrase: columns 2-4 on a sample slot are dimmed with the hint", "[snapshot][phrase][chord]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &chordView(3, false);
+    REQUIRE(fx.shell->open("track.phrase"));
+    CHECK(has(texts(fx.settle()), "CHORDS PLAY ON MIDI / PLUGIN SLOTS"));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/phrase-cols3-sample.ppm");
+    fx.views["tracker.phrase"] = &chordView(1, false);
+    CHECK(has(texts(fx.settle()), "CHORDS PLAY ON MIDI / PLUGIN SLOTS") == false); // one column: nothing to say
+}
+
+TEST_CASE("snapshot.phrase: knob 6 sets COLS; BASE moved to the second knob page", "[snapshot][phrase][chord]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &chordView(2, true);
+    REQUIRE(fx.shell->open("track.phrase"));
+    fx.settle();
+    hal::ControlEvent turn;
+    turn.kind = hal::ControlEvent::Kind::Turn;
+    turn.control = sp16::Control::Knob6;
+    turn.value = 1;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseColumns 2 0 3"));
+    turn.value = 9;
+    fx.sent.clear();
+    fx.shell->dispatch(turn, fx.now); // clamped at 4
+    CHECK(sent(fx, "trk.phraseColumns 2 0 4"));
+    tapKnobTab(fx);
+    const auto t = texts(fx.settle());
+    CHECK(has(t, "BASE"));
+    fx.sent.clear();
+    turn.value = 1;
+    fx.shell->dispatch(turn, fx.now); // knob 6 on page 2 does nothing; BASE is knob 1
+    CHECK_FALSE(sent(fx, "trk.phraseColumns"));
+    turn.control = sp16::Control::Knob1;
+    fx.shell->dispatch(turn, fx.now);
+    CHECK(sent(fx, "trk.phraseProps 2 0 " + std::to_string(3 << 8 | 61)));
+}
+
+TEST_CASE("snapshot.phrase: SHIFT + SELECT turn moves field by field across columns; a pad writes the cursor's column",
+          "[snapshot][phrase][chord]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &chordView(4, true);
+    REQUIRE(fx.shell->open("track.phrase"));
+    fx.settle();
+    press(fx, sp16::Control::Rec); // EDIT
+    auto shiftTurn = [&](int by) {
+        hal::ControlEvent sh;
+        sh.kind = hal::ControlEvent::Kind::Press;
+        sh.control = sp16::Control::Shift;
+        fx.shell->dispatch(sh, fx.now);
+        hal::ControlEvent t;
+        t.kind = hal::ControlEvent::Kind::Turn;
+        t.control = sp16::Control::Selector;
+        t.value = static_cast<std::int16_t>(by);
+        fx.shell->dispatch(t, fx.now);
+        sh.kind = hal::ControlEvent::Kind::Release;
+        fx.shell->dispatch(sh, fx.now);
+    };
+    // NOTE c0, VEL c0, NOTE c1, VEL c1, NOTE c2: four steps right = column 3 (index 2), NOTE field.
+    shiftTurn(4);
+    press(fx, sp16::pad(8), 90); // G-4 into column index 2
+    CHECK(sent(fx, "trk.phraseLine 2 0 " + std::to_string((67 + 2) | 90 << 8 | 2 << 16)));
+    fx.sent.clear();
+    press(fx, sp16::Control::ExtClear); // Delete clears that column only (the cursor moved to line 1)
+    CHECK(sent(fx, "trk.phraseLine 2 " + std::to_string(0 | 1 << 8) + " " + std::to_string(1 | 2 << 16)));
+    shiftTurn(-4);
+    fx.sent.clear();
+    press(fx, sp16::Control::ExtClear);
+    CHECK(std::count(fx.sent.begin(), fx.sent.end(), "trk.phraseLine 2 " + std::to_string(0 | 1 << 8) + " 1") == 1); // column 0: no column bits
+}
+
+TEST_CASE("snapshot.phrase: the keyboard's field keys cross columns; insert / backspace shift all columns",
+          "[snapshot][phrase][chord]")
+{
+    snapshot::ShellFixture fx;
+    fx.views["tracker.phrase"] = &chordView(2, true);
+    REQUIRE(fx.shell->open("track.phrase"));
+    fx.settle();
+    press(fx, sp16::Control::Rec);
+    press(fx, sp16::Control::ExtFieldRight); // VEL c0
+    press(fx, sp16::Control::ExtFieldRight); // NOTE c1
+    press(fx, sp16::Control::ExtNoteOff);
+    CHECK(sent(fx, "trk.phraseLine 2 0 " + std::to_string(0 | 1 << 16))); // OFF in column index 1
+    press(fx, sp16::Control::ExtFieldRight);
+    press(fx, sp16::Control::ExtFieldRight); // wraps back to NOTE c0 (2 columns)
+    fx.sent.clear();
+    press(fx, sp16::Control::ExtInsertRow);
+    CHECK(sent(fx, "trk.phraseShift 2 " + std::to_string(0 | 1 << 8) + " 1")); // one command: the domain edit shifts every column
+}

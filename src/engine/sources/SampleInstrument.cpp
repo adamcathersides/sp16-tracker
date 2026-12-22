@@ -141,8 +141,8 @@ voice::PlaybackParams SampleInstrument::withNoteSlice(voice::PlaybackParams p) c
 
 void SampleInstrument::push(const notes::NoteEvent& e) noexcept
 {
-    if (bank_ == nullptr)
-        return;
+    if (bank_ == nullptr || e.voice != 0)
+        return; // a chord phrase's columns 2–4 (voice > 0) are for plug-ins / MIDI; the sample plays column 0
     const int frame = clampFrame(e.frame);
     const std::uint64_t mask = e.locks != nullptr ? e.locks->mask : 0;
     const float* values = e.locks != nullptr ? e.locks->values : nullptr;
