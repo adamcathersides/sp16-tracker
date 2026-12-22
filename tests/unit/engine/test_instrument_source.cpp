@@ -7,10 +7,13 @@
 #include "engine/bridge/EngineBridge.h"
 #include "VoiceHarness.h"
 #include "engine/seq/PhrasePlayer.h"
+#include "engine/seq/TrackerPlayer.h"
+#include "model/TrackerSong.h"
 #include "engine/sources/InstrumentSource.h"
 
 #include <catch_amalgamated.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
@@ -447,6 +450,80 @@ TEST_CASE("instrument: chord voices reach a pool PLUGIN as separate notes; a voi
     all.kind = NoteKind::AllOff;
     bank.push(all);
     CHECK(inst->offs.size() == 4); // voice 0 and the new voice 2 note
+}
+
+TEST_CASE("instrument: a song note on a PLUGIN slot whose phrase has 3 columns reaches the plug-in as 3 notes, key-tracked, "
+          "and a song OFF ends them all (B5)",
+          "[engine][plugin][trk][chord][phrase]")
+{
+    using engine::notes::NoteEvent;
+    using engine::notes::NoteKind;
+    struct Chord final : engine::sources::InstrumentSource
+    {
+        void push(const NoteEvent& e) noexcept override
+        {
+            if (e.kind == NoteKind::On)
+            {
+                ons.push_back(e.semitones);
+                held.push_back(e.noteId);
+            }
+            else if (e.kind == NoteKind::Off)
+                held.erase(std::remove(held.begin(), held.end(), e.noteId), held.end());
+        }
+        void allNotesOff(int) noexcept override { held.clear(); }
+        bool render(const engine::BlockContext&, float*, float*) noexcept override { return false; }
+        bool sounding() const noexcept override { return false; }
+        void drop(const engine::BlockContext&) noexcept override { held.clear(); }
+        Chord()
+        {
+            ons.reserve(64);
+            held.reserve(64);
+        }
+        std::vector<int> ons;
+        std::vector<std::int32_t> held;
+    };
+    Rig rig;
+    auto* inst = new Chord;
+    REQUIRE(rig.bridge->installRaw(InstallKind::PoolPlugin, 0, 5, inst, [](const void* p) noexcept { delete static_cast<const Chord*>(p); }));
+    // The phrase of slot 6 (index 5): one line, a major triad, played once, written around BASE C-4.
+    auto ph = std::make_unique<engine::seq::PhraseImage>();
+    ph->lines = 1;
+    ph->lpb = 4;
+    ph->loop = false;
+    ph->columns = 3;
+    ph->note[0][0] = 60;
+    ph->note[1][0] = 64;
+    ph->note[2][0] = 67;
+    REQUIRE(rig.bridge->install(InstallKind::Phrase, 0, 5, std::move(ph)));
+    model::TrackerSong song;
+    song.patterns.resize(1);
+    song.patterns[0].rows = 8;
+    model::TrkCell on;
+    on.track = 3;
+    on.row = 0;
+    on.note = 62; // D-4: the phrase transposes up two semitones
+    on.instrument = 5;
+    model::TrkCell off;
+    off.track = 3;
+    off.row = 4;
+    off.note = model::trk::kNoteOff;
+    song.patterns[0].cells = {on, off};
+    song.order = {0};
+    REQUIRE(rig.bridge->install(InstallKind::Song, 0, 0, engine::seq::buildSong(song)));
+    for (int k = 0; k < 16; ++k)
+        rig.block();
+    REQUIRE(rig.bridge->transport(engine::TransportCmd::Play));
+    for (int k = 0; k < 150 && inst->ons.size() < 3; ++k) // before the OFF row
+        rig.block();
+    REQUIRE(inst->ons.size() == 3);
+    CHECK(inst->ons[0] == 2);
+    CHECK(inst->ons[1] == 6);
+    CHECK(inst->ons[2] == 9);
+    CHECK(inst->held.size() == 3);
+    for (int k = 0; k < 600; ++k) // past row 4: the song's OFF
+        rig.block();
+    CHECK(inst->ons.size() == 3);
+    CHECK(inst->held.empty());
 }
 
 TEST_CASE("instrument: a sample instrument plays column 0 only (voice 1 starts no voice)", "[engine][trk][chord]")

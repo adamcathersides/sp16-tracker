@@ -2,6 +2,7 @@
 // phrases, POOL helpers and the JAM kit. Each edit is one undo step and undoes exactly.
 #include "domain/SliceEdits.h"
 #include "domain/TrackerEdits.h"
+#include "domain/TrackerEngine.h"
 
 #include "edit/CommandBus.h"
 #include "model/Project.h"
@@ -84,6 +85,23 @@ TEST_CASE("tracker: a PLUGIN instrument (M3) — load, OUTPUT TRACK, its state r
     REQUIRE(domain::trackerLoadPluginInstrument(bus, 4, "org.example.synth", "Synth", 2));
     REQUIRE(domain::trackerSetInstrument(bus, 4, ""));
     CHECK(bus.project().instruments.empty());
+}
+
+TEST_CASE("tracker: a PLUGIN slot makes, selects and edits phrases like a sample slot (B5)", "[domain][tracker][phrase][chord]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadPluginInstrument(bus, 2, "org.example.synth", "Synth", 0));
+    REQUIRE(domain::trackerAddPhrase(bus, 2) == 0);
+    CHECK(domain::trackerAddPhrase(bus, 2) == 1);
+    CHECK(bus.project().instruments[2].phrase == 1);
+    CHECK(domain::trackerSelectPhrase(bus, 2, 0));
+    CHECK(domain::trackerSetPhraseColumns(bus, 2, 0, 3));
+    CHECK(domain::trackerSetPhraseLine(bus, 2, 0, 0, 64, 100, 1));
+    CHECK(bus.project().instruments[2].phrases[0].columns == 3);
+    // The engine gets the plug-in's phrase too (3 columns).
+    const auto* ph = domain::trk::enginePhrase(bus.project(), 2, 0);
+    REQUIRE(ph != nullptr);
+    CHECK(ph->columns == 3);
 }
 
 TEST_CASE("tracker: phrase columns — set a note in column 2 + undo, COLUMNS clamps, lines shift every column",

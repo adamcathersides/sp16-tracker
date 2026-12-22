@@ -43,7 +43,7 @@ phrase (a new one if it has none).
 | **ENVELOPE** | INSTRUMENT · VOLUME · ENV · ATTACK · HOLD · RELEASE |
 | **SLICES** | INSTRUMENT · SLICES (SLICED notes on / off) |
 
-For a plug-in instrument, knob 3 is **OUT TRK**: the track its audio plays through.
+For a plug-in instrument, the PHRASE rail and the PHRASE knob work as for a sample, and knob 3 is **OUT TRK**: the track its audio plays through. PLAYBACK and AMP ENV are sample-only.
 
 ## The PHRASE screen
 

@@ -378,7 +378,7 @@ int trackerAddPhrase(edit::CommandBus& bus, int instrument)
     if (instrument < 0 || instrument >= static_cast<int>(next.size()))
         return -1;
     auto& inst = next[static_cast<std::size_t>(instrument)];
-    if (inst.sample().empty() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
+    if (! inst.used() || static_cast<int>(inst.phrases.size()) >= model::kPhrasesPerInstrument)
         return -1;
     model::Phrase p;
     p.rows.resize(static_cast<std::size_t>(p.lines));

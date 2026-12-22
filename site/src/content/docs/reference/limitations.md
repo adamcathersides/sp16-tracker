@@ -30,7 +30,7 @@ This firmware is young. Here is what to expect, and where to tell us when someth
   not loop a range. A live take cannot yet be written back into the order list. The pads don't write into the song
   from LIVE.
 - **KEYS** tiles show semitone offsets, not note names.
-- **Plug-in instruments**: no instrument FX lanes (their FX cards read `COMING`), no phrases, the instrument PITCH
+- **Plug-in instruments**: no instrument FX lanes (their FX cards read `COMING`), the instrument PITCH
   and VOLUME settings do not apply. A duplicated plug-in runs a second instance.
 - **PHRASE** pads play the instrument's sample, not its phrase.
 - **POOL**: no RENAME yet.

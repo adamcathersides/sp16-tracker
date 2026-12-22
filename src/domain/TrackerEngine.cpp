@@ -32,7 +32,7 @@ const model::Phrase* enginePhrase(const model::Project& p, int i, int scene) noe
     if (i < 0 || i >= static_cast<int>(p.instruments.size()) || scene < 0 || scene > model::kPhrasesPerInstrument)
         return nullptr;
     const auto& inst = p.instruments[static_cast<std::size_t>(i)];
-    if (inst.sample().empty())
+    if (! inst.used())
         return nullptr;
     const int k = scene == 0 ? inst.phrase : scene - 1;
     return k >= 0 && k < static_cast<int>(inst.phrases.size()) ? &inst.phrases[static_cast<std::size_t>(k)] : nullptr;
