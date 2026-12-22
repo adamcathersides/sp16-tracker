@@ -280,6 +280,24 @@ TEST_CASE("lamp frame: TRACKER's instrument slots on the STEP and BAR keys (fork
     CHECK(f[sp16::Control::Bar2].mode == LampMode::Off);
 }
 
+TEST_CASE("lamp frame: a MIDI pool slot lights green, apart from samples (amber) and plug-ins (blue) (fork 0.10.0)",
+          "[midi]")
+{
+    Rig r;
+    r.shell.slots.page = 0;
+    r.shell.slots.selected = 15;
+    r.shell.slots.loaded = 0b111;
+    r.shell.slots.plugins = 0b010;
+    r.shell.slots.midi = 0b100;
+    const auto f = r.frame();
+    CHECK(f[sp16::Control::Step1].rgb == lampcolour::amber);
+    CHECK(f[sp16::Control::Step2].rgb == lampcolour::blue);
+    CHECK(f[sp16::Control::Step3].mode == LampMode::Dim);
+    CHECK(f[sp16::Control::Step3].rgb == lampcolour::green);
+    r.shell.slots.selected = 2; // selected: white, whatever it holds
+    CHECK(r.frame()[sp16::Control::Step3].rgb == lampcolour::white);
+}
+
 TEST_CASE("lamp frame: LIVE's patterns light dim in their COLOUR; playing / queued stay white (Developer 2026-12-12)")
 {
     Rig r;

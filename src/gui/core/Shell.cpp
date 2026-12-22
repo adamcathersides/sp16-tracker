@@ -465,6 +465,7 @@ void Shell::updateFrameModels(double nowMs)
     cb.poolSlot = std::max(0, state_.pool);
     cb.poolName = state_.poolName.view();
     cb.poolPlugin = state_.poolPlugin;
+    cb.poolMidi = state_.poolMidi;
     cb.poolOpen = state_.poolOpen;
     // A body that shows a slot with presets puts its PRESET card in slot E (gui/core/Presets.h).
     auto* presets = presetOwner_ != nullptr ? presetOwner_->presetSource() : nullptr;
@@ -496,6 +497,8 @@ void Shell::updateFrameModels(double nowMs)
         if (isRailHole(*item.spec()))
             continue;
         st.focused = focus_.focused == static_cast<int>(i) && ! popupOpen();
+        st.label = {};
+        st.hidden = false;
         const auto key = item.spec()->binds;
         const auto* spec = key.empty() || values_ == nullptr ? nullptr : values_->spec(key);
         st.disabled = ! item.spec()->opens.empty() && nav_.resolve(item.spec()->opens) == nullptr &&

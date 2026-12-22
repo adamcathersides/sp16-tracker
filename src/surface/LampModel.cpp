@@ -87,7 +87,8 @@ void InputRouter::lamps(LampFrame& f, const LampFeed& feed, double nowMs) const
 
 namespace
 {
-// Fork: STEP 1–16 = the slots of the page (selected white, a sample amber dim, a plug-in blue dim, empty off; JAM: the
+// Fork: STEP 1–16 = the slots of the page (selected white, a sample amber dim, a plug-in blue dim, a MIDI slot green
+// dim (0.10.0), empty off; JAM: the
 // playing pattern white, the queued one blinking, patterns with notes dim in their COLOUR, else amber); BAR 1–4 = the
 // pages (the shown one lit, a page holding samples dim).
 void slotLamps(const ShellPort::ScreenSlots& s, LampFrame& f)
@@ -99,6 +100,7 @@ void slotLamps(const ShellPort::ScreenSlots& s, LampFrame& f)
         f[sp16::step(k + 1)] = slot == s.queued                  ? LampState {LampMode::BlinkFast, lampcolour::white, 0}
                                : slot == s.selected            ? LampState {LampMode::On, lampcolour::white, 0}
                                : (s.plugins >> slot & 1u) != 0 ? LampState {LampMode::Dim, lampcolour::blue, 0}
+                               : (s.midi >> slot & 1u) != 0    ? LampState {LampMode::Dim, lampcolour::green, 0}
                                : (s.loaded >> slot & 1u) != 0
                                    ? LampState {LampMode::Dim, s.colours[static_cast<std::size_t>(slot)] >= 0
                                                                    ? ledFromRgb(static_cast<std::uint32_t>(s.colours[static_cast<std::size_t>(slot)]))

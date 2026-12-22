@@ -62,6 +62,7 @@ public:
         const bool live = shell_.current().id == "track.jam";
         ScreenSlots slots {s.screenStepPage, s.screenStepSelected, s.screenStepLoaded, s.screenStepPlugins,
                            live ? s.screenStepQueued : -1};
+        slots.midi = s.screenStepMidi; // 0.10.0
         if (live)
             slots.colours = s.screenStepColours;
         return slots;

@@ -65,6 +65,7 @@ struct UiState
     // the selected slot (0–63, −1 = none) and which of the 64 slots hold a sample (bit n = slot n).
     int screenStepPage = -1, screenStepSelected = -1;
     std::uint64_t screenStepLoaded = 0, screenStepPlugins = 0; // …and which of them are PLUGIN instruments
+    std::uint64_t screenStepMidi = 0; // …and which are MIDI instruments (0.10.0: green)
     int screenStepQueued = -1; // fork, P3c: JAM's queued pattern (its STEP blinks), −1 = none
     // fork: LIVE's pattern COLOURS on the STEP keys (0xRRGGBB, −1 = none) for the 64 patterns of the 4 BAR banks; all
     // −1 on other screens (Developer 2026-12-12: a coloured pattern with notes lights dim in its colour).
@@ -82,6 +83,7 @@ struct UiState
     int pool = -1;
     FixedText<40> poolName{};
     bool poolPlugin = false;
+    bool poolMidi = false; // 0.10.0: a MIDI slot
     bool poolOpen = false; // the POOL panel is open (the SCENE lamp and the chip show it)
     // fork, DESIGN-v2 §2b: the FX pages (FX1 / FX2, SELECT FX, the effect knobs) edit this pool instrument's own FX —
     // set by the INSTRUMENT MENU; −1 (the TRACK MENU, the MIXER) = the selected track's (the channel's).
