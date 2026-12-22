@@ -1729,10 +1729,12 @@ TEST_CASE("snapshot.tracker: the MIDI instrument page — knobs PORT · CHANNEL 
     CHECK_FALSE(has(t, "AMP ENV"));
     CHECK_FALSE(has(t, "START"));
     CHECK(has(t, "MIDI  MIDI DIN CH 02"));
-    CHECK(has(t, "PORT DIN (Synth Port)  \xC2\xB7  CH 02  \xC2\xB7  PROGRAM 12  \xC2\xB7  BANK 1 / --"));
+    CHECK(has(t, "PORT DIN (Synth Port)  \xC2\xB7  CH 02"));
+    CHECK(has(t, "PROGRAM 12  \xC2\xB7  BANK 1 / --"));
     CHECK(has(t, "TRANSPOSE -12  \xC2\xB7  POLY  \xC2\xB7  OUTPUT TRACK 03"));
     CHECK(has(t, "RETURN  LINE IN STEREO \xE2\x86\x92 TRACK 03"));
-    CHECK(has(t, "LATENCY not measured  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(t, "LATENCY not measured"));
+    CHECK(has(t, "SEND EARLY 7.4 ms"));
     CHECK(has(t, "MIDI 1/2"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi.ppm");
 
@@ -1837,21 +1839,22 @@ TEST_CASE("snapshot.tracker: MEASURE on the MIDI page — refused while playing 
     CHECK(sentStartsWith(fx, "trk.measure 4 0 0"));
 
     m.latencyHits = M::kMeasuring;
-    CHECK(has(texts(fx.settle()), "LATENCY MEASURING\xE2\x80\xA6  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(texts(fx.settle()), "LATENCY MEASURING\xE2\x80\xA6"));
     m.latencyHits = 5;
     m.latencyTenths = 74;
-    CHECK(has(texts(fx.settle()), "LATENCY 7.4 ms (5/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(texts(fx.settle()), "LATENCY 7.4 ms (5/5)"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-latency.ppm");
     m.latencyHits = 0;
-    CHECK(has(texts(fx.settle()), "LATENCY NO SOUND (0/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(texts(fx.settle()), "LATENCY NO SOUND (0/5)"));
     m.latencyHits = 2;
     m.latencyTenths = 51;
-    CHECK(has(texts(fx.settle()), "LATENCY UNSTEADY (2/5)  \xC2\xB7  SEND EARLY 7.4 ms"));
+    CHECK(has(texts(fx.settle()), "LATENCY UNSTEADY (2/5)"));
     m.latencyHits = 5;
     m.latencyTenths = 1400;
     m.sendEarly = 1000;
     auto t = texts(fx.settle());
-    CHECK(has(t, "LATENCY TOO LONG: 140.0 ms (5/5)  \xC2\xB7  SEND EARLY 100.0 ms (the most)"));
+    CHECK(has(t, "LATENCY TOO LONG: 140.0 ms (5/5)"));
+    CHECK(has(t, "SEND EARLY 100.0 ms (the most)"));
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-too-long.ppm");
 }
 

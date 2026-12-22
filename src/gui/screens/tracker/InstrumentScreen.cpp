@@ -736,9 +736,12 @@ private:
                 std::snprintf(out, sizeof out, "%d", x);
             return out;
         };
-        std::snprintf(text, sizeof text, "PORT %.*s (%s)  \xC2\xB7  CH %02d  \xC2\xB7  PROGRAM %s  \xC2\xB7  BANK %s / %s",
-                      static_cast<int>(kPortNames[port].size()), kPortNames[port].data(), ports, m.channel, opt(a, m.program),
-                      opt(b, m.bankMsb), opt(c, m.bankLsb));
+        std::snprintf(text, sizeof text, "PORT %.*s (%s)  \xC2\xB7  CH %02d", static_cast<int>(kPortNames[port].size()),
+                      kPortNames[port].data(), ports, m.channel);
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
+        y += 26;
+        std::snprintf(text, sizeof text, "PROGRAM %s  \xC2\xB7  BANK %s / %s", opt(a, m.program), opt(b, m.bankMsb),
+                      opt(c, m.bankLsb));
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         y += 26;
         std::snprintf(text, sizeof text, "TRANSPOSE %+d  \xC2\xB7  %s  \xC2\xB7  OUTPUT TRACK %02d", m.transpose,
@@ -767,7 +770,7 @@ private:
         if (m.returnState == M::kReturnClash)
         {
             dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text2,
-                    "No audio back from this slot: give it the other LINE IN side, or the same OUT TRK.");
+                    "No audio back: pick the other LINE IN side, or that OUT TRK.");
             y += 22;
         }
         if (v.inputMonitored && (m.returnState == M::kReturnOwn || m.returnState == M::kReturnShared))
@@ -795,12 +798,14 @@ private:
             bad = std::snprintf(lat, sizeof lat, "LATENCY TOO LONG: %.1f ms (%d/5)", m.latencyTenths / 10.0, m.latencyHits) > 0;
         else
             std::snprintf(lat, sizeof lat, "LATENCY %.1f ms (%d/5)", m.latencyTenths / 10.0, m.latencyHits);
-        std::snprintf(text, sizeof text, "%s  \xC2\xB7  SEND EARLY %.1f ms%s", lat, m.sendEarly / 10.0,
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, bad ? p.warn : p.text2, lat);
+        y += 26;
+        std::snprintf(text, sizeof text, "SEND EARLY %.1f ms%s", m.sendEarly / 10.0,
                       tooLong && m.sendEarly >= 1000 ? " (the most)" : "");
-        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, bad ? p.warn : p.text2, text);
+        dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         y += 26;
         dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.text3,
-                "MEASURE (song stopped): C-4 five times, heard back on LINE IN; a good result sets SEND EARLY.");
+                "MEASURE (song stopped): C-4 five times, heard on LINE IN; sets SEND EARLY.");
         return y + 30;
     }
 
