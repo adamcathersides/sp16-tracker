@@ -80,12 +80,7 @@ Last updated: 2026-12-22 (0.9.0 = clean-up part 2 RELEASED: main ed852c6a; hando
 0.9.0 RELEASED (2026-12-22, Developer: "merge it and release 0.9.0"): main fast-forwarded to ed852c6a (branch
 chore/cleanup-2 = CLEANUP.md blocks 3–5 + the phrase fix 0a1b8a2e); release run 51050015479. Checks before the merge:
 full ctest 1792 / 1792 (leaks on), linux-release, branch CI green, the fix VERIFIED on the unit by Developer.
-FIRST (not done when the chat ended): check release run 51050015479 (`gh run view 51050015479`) and that v0.9.0 is
-published with its assets; then put THE OFFICIAL v0.9.0 SP-16 binary on the unit (Developer: "make sure the official
-release is on the unit too"): `gh release download v0.9.0 -p sp16-tracker`, copy the stick's current sp16-tracker to
-backup/sp16-tracker-0.9.0-fix-local, scp the release binary to /media/usb1/sda1/sp16-tracker, md5 = the running copy
-after `ctl.sh start` (auto-memory "Unit SSH access"); record it in STATUS. Then tell Developer it is released and on
-the unit. Merged branches to delete (local + origin) once released: chore/cleanup-2, docs/handoff-0.8.0, docs/handoff-0.7.1.
+v0.9.0 PUBLISHED and ON THE UNIT (the release binary = the unit's copy, md5 aad5c5fe…; STATUS). NEXT (Developer 2026-12-22): MIDI instruments (pool slot → external device, audio return on LINE IN, SEND EARLY + MEASURE, MONO / POLY) and chord phrases (1–4 note columns) — design being written, docs/superpowers/specs/. Merged branches to delete (local + origin) once released: chore/cleanup-2, docs/handoff-0.8.0, docs/handoff-0.7.1.
 This branch (docs/handoff-0.9.0, NOT merged: a merge releases) holds these notes — merge it with the next real change.
 docs/tracker/CLEANUP.md is the record of the clean-up (Done / Kept on purpose / Open).
 ASK Developer the two open CLEANUP.md decisions: (1) BPM/QUANTIZE's SWING + QUANTIZE do nothing now — remove them (the

@@ -962,3 +962,6 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   linux-release and the branch CI (run 51045703784) passed, main fast-forwarded to ed852c6a; release run 51050015479
   started. The unit runs the local build of 0a1b8a2e (same code); the OFFICIAL release binary is not on it yet (next
   chat: CLAUDE.md "Next step").
+- v0.9.0 PUBLISHED (release run 51050015479: CI skipped (same tree passed), both builds, all assets). The release's
+  SP-16 binary is byte-identical to the unit's copy (md5 aad5c5fe… = stick file = running copy), so the official
+  release is on the unit without a copy.
