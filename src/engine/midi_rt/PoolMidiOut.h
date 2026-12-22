@@ -75,6 +75,11 @@ public:
     void portReset(int port, std::int64_t at, OutScheduler& out) noexcept;       // reconnect: its notes, its programs
     void playStarted(const PoolMidiLookup& lookup, std::int64_t at, OutScheduler& out) noexcept;
     void forgetPrograms() noexcept; // the next note of each slot sends its program again
+    // MEASURE (LatencyProbe): before its pings, every held note on the slot's ports / channel ends (a pad held while
+    // stopped) and the slot's PROGRAM goes out where the last one sent differs. False = something was refused (the
+    // block is full): call again next block.
+    bool prepareProbe(const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept;
+    std::uint32_t ports(const voice::PoolMidi& m) const noexcept; // the hub ports of the slot's portMask
 
     int heldCount() const noexcept;
 
@@ -103,7 +108,6 @@ private:
     bool end(Held& h, std::int64_t at, OutScheduler& out) noexcept; // Note Off; the entry frees once it is queued
     bool trySend(Held& h, std::int64_t at, OutScheduler& out) noexcept; // a held-back On: Offs first, program, On
     Held* freeEntry(std::int64_t at, OutScheduler& out) noexcept;     // evicts the oldest when full
-    std::uint32_t ports(const voice::PoolMidi& m) const noexcept;
 
     std::array<Held, kMaxHeld> held_ {};
     std::array<std::array<Program, kChannels>, kMaxPorts> programs_ {}; // the last program sent (−1 = unknown)

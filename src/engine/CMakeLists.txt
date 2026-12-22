@@ -14,6 +14,7 @@ app_module(engine
         midi_rt/ClockFollower.cpp
         midi_rt/ClockOut.cpp
         midi_rt/InQueue.cpp
+        midi_rt/LatencyProbe.cpp
         midi_rt/MidiInApply.cpp
         midi_rt/MidiOutGen.cpp
         midi_rt/MidiStage.cpp

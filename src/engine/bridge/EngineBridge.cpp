@@ -693,6 +693,7 @@ void EngineBridge::applyControl(Engine& e, const ControlMsg& m) noexcept
                 e.xyFx().onField(static_cast<fxbank::XyField>(m.a), m.value, m.b);
             break;
         case ControlId::MidiPoolAllOff: e.midi().requestPoolAllOff(); break; // fork (0.10.0)
+        case ControlId::MidiMeasure: e.midi().requestMeasure(v); break; // fork (0.10.0): MEASURE
         case ControlId::Count: break;
     }
 }

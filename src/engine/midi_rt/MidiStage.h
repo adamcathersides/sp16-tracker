@@ -29,6 +29,8 @@
 // Fork (0.10.0): step 8 also runs the pool MIDI sender (PoolMidiOut.h): the routed notes of MIDI pool slots go to
 // the slot's own ports ("DIN" / "USB" = the hub slots of setSyncPorts) and channel, whatever OUT MODE / OUT NOTE/CC
 // say (design §6.2a); STOP, a project load, a slot's port / channel change and a port reconnect end its held notes.
+// MEASURE's latency probe (LatencyProbe.h) runs just before it: its pings go to the slot's address straight through
+// the scheduler, and it listens on the block's raw LINE IN (BlockBuffers::inputs, before any return FX).
 //
 // Output ports: MIDI tracks and the clock go to every port of setUnitOutPorts (A.2: the ports whose OUT MODE carries
 // the unit's output; the merge and thru of the other modes are the port threads' business).
@@ -38,6 +40,7 @@
 #include "engine/midi_rt/ClockFollower.h"
 #include "engine/midi_rt/ClockOut.h"
 #include "engine/midi_rt/InQueue.h"
+#include "engine/midi_rt/LatencyProbe.h"
 #include "engine/midi_rt/MidiWire.h"
 #include "engine/midi_rt/OutScheduler.h"
 #include "engine/midi_rt/PoolMidiOut.h"
@@ -106,6 +109,9 @@ public:
     void requestPoolAllOff() noexcept { poolAllOff_ = true; }
     void endPoolNotes() noexcept;
     const PoolMidiOut& poolOut() const noexcept { return poolOut_; }
+    // MEASURE (LatencyProbe.h): pool slot i's round trip, while stopped; < 0 cancels. Result: EngineEvent::MidiLatency.
+    void requestMeasure(int instrument) noexcept { probe_.request(instrument); }
+    const LatencyProbe& probe() const noexcept { return probe_; }
     void setBeatGrid(const BeatGrid& g) noexcept { grid_ = g; } // tests; the listener publishes through the hub
     void setAudioGrid(const BeatGrid& g) noexcept { audioGrid_ = g; } // tests; AudioBeatSync publishes through the hub
     // MIDI / AS-1 track values per [scene][track] (Engine::installScene, ParamApply).
@@ -161,6 +167,7 @@ private:
     // MidiOutGen.cpp
     void trackOut(const BlockContext& ctx, std::uint32_t ports) noexcept;
     void poolOut(const BlockContext& ctx) noexcept; // fork (0.10.0)
+    void measure(const BlockContext& ctx, bool abort) noexcept; // fork (0.10.0): MEASURE, before poolOut
     void sendBankProgram(int scene, std::uint16_t mask, std::uint32_t ports) noexcept;
     void sendCc(std::uint32_t ports, int ch, int cc, int value, std::int64_t at) noexcept;
     void send(std::uint32_t ports, std::uint8_t b0, std::uint8_t b1, std::uint8_t b2, int size, std::int64_t at) noexcept;
@@ -174,6 +181,7 @@ private:
     OutScheduler outSched_;
     ClockOut clockOut_;
     PoolMidiOut poolOut_;
+    LatencyProbe probe_;
     std::array<std::uint64_t, 2> poolChanged_ {}; // bit = pool slot whose held notes end next block
     bool poolAllOff_ = false;
 

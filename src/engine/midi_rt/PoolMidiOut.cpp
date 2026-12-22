@@ -43,6 +43,23 @@ std::uint32_t PoolMidiOut::ports(const voice::PoolMidi& m) const noexcept
     return p & ((1u << kMaxPorts) - 1u);
 }
 
+bool PoolMidiOut::prepareProbe(const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept
+{
+    const std::uint32_t mask = ports(m);
+    const int ch = m.channel & (kChannels - 1);
+    bool done = true;
+    for (auto& h : held_)
+        if (h.used && (mask >> h.port & 1u) != 0 && h.channel == ch)
+            done = end(h, at, out) && done;
+    if (m.program < 0)
+        return done;
+    const Program p {m.program, m.bankMsb, m.bankLsb};
+    for (std::uint32_t left = mask, port = 0; left != 0; ++port, left >>= 1)
+        if ((left & 1u) != 0 && ! (programs_[port][static_cast<std::size_t>(ch)] == p))
+            done = sendProgram(static_cast<int>(port), ch, p, at, out) && done;
+    return done;
+}
+
 int PoolMidiOut::heldCount() const noexcept
 {
     int n = 0;
