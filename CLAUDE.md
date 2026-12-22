@@ -83,10 +83,12 @@ full ctest 1792 / 1792 (leaks on), linux-release, branch CI green, the fix VERIF
 v0.9.0 PUBLISHED and ON THE UNIT (the release binary = the unit's copy, md5 aad5c5fe…; STATUS). NEXT (Developer 2026-12-22): MIDI instruments (pool slot → external device, audio return on LINE IN, SEND EARLY + MEASURE, MONO / POLY) and chord phrases (1–4 note columns) — design being written, docs/superpowers/specs/. Merged branches to delete (local + origin) once released: chore/cleanup-2, docs/handoff-0.8.0, docs/handoff-0.7.1.
 This branch (docs/handoff-0.9.0, NOT merged: a merge releases) holds these notes — merge it with the next real change.
 docs/tracker/CLEANUP.md is the record of the clean-up (Done / Kept on purpose / Open).
-ASK Developer the two open CLEANUP.md decisions: (1) BPM/QUANTIZE's SWING + QUANTIZE do nothing now — remove them (the
-context bar's BPM | QUANTIZE changes on every screen) or give them tracker meaning (swing on the song's rows)? (2) the
-per-track sound types (THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track plug-ins): a planned job (move the
-instruments' sound parameters off model::Track first), not a clean-up — do it?
+CLEAN-UP DECIDED (Developer 2026-12-22: "yes cleanup anything that isn't used anymore"): remove BPM/QUANTIZE's SWING +
+QUANTIZE (they do nothing) and the per-track sound types (THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track
+plug-ins; move the instruments' sound parameters off model::Track first). Do it AFTER the 0.10.0 branches meet
+(I1), on its own branch: it touches MidiStage / MidiOutGen / ThruSource, which the MIDI slots reuse — keep those.
+0.10.0 IN PROGRESS: worktrees .claude/worktrees/midi (feat/midi-instrument) + chords (feat/chord-phrases); ledgers
+in each worktree's .superpowers/sdd/2026-12-22-midi-instruments-chord-phrases/progress.md (resume from them).
 Then the next-release idea below (verbose system monitoring), unless Developer brings something else.
 Debug tip (found 2026-12-22): tests_app's hidden [.diag] cases play a saved bundle (SP16_DIAG_BUNDLE = a .sixteen,
 SP16_DIAG_LIB = a folder whose Samples/ holds its samples by file name) and print MAIN per row, with and without the
