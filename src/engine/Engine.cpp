@@ -571,12 +571,8 @@ void Engine::publishFeed() noexcept
     feedAcc_.trackerLive = sequencer_.song() != nullptr ? sequencer_.song()->livePattern : -1; // fork, P3c
     feedAcc_.trackerQueued = sequencer_.queuedSong() != nullptr ? sequencer_.queuedSong()->livePattern : -2;
     feedAcc_.trackerCue = sequencer_.songCued(); // fork, ARRANGER JUMP
-    {
-        bool thru = outputs_.input().on(); // fork (0.10.0): the input monitor (or a THRU track) also passes LINE IN
-        for (int t = 0; t < kTracks && ! thru; ++t)
-            thru = sources_.thru(t).active();
-        feedAcc_.returnMonitored = returns_.live() && thru;
-    }
+    // Fork (0.10.0): the input monitor also passes LINE IN while a return is live (THRU tracks: ignored, §6.2a).
+    feedAcc_.returnMonitored = returns_.live() && outputs_.input().on();
     feedAcc_.afsOver = afs_.overLevel();
     feedAcc_.afsLatency = afs_.measuredLatency();
     feedAcc_.afsPings = afs_.pingCount();

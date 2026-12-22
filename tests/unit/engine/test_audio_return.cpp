@@ -364,50 +364,243 @@ TEST_CASE("return: muting the OUTPUT TRACK mutes the return", "[return][engine]"
     CHECK(r.othersEnergy(3) == 0.0);
 }
 
-TEST_CASE("return: removing the MIDI slot fades the return out (no click), then the lane costs nothing",
+TEST_CASE("return: removing the MIDI slot fades the whole lane out over ~20 ms (FX tail too, no click)",
           "[return][engine]")
 {
+    // A delay with feedback on the return: its tail keeps sounding after the input is gone; a cut would step.
     Rig r;
-    r.inputOn = true;
-    REQUIRE(r.install(0, midiSlot(kStereo, 3)));
-    r.run(8);
-    r.clearMeasure();
-    r.run(4);
-    const double fullBlock = r.energy(3) / 4.0;
-    REQUIRE(fullBlock > 0.1);
+    const int delay = typeOf(r.e->returns().fx().slot(0), "delay");
+    REQUIRE(delay >= 0);
+    PoolSettings s = midiSlot(kStereo, 3);
+    s.fx[0].type = static_cast<std::int8_t>(delay);
+    for (auto& p : s.fx[0].params)
+        p = 0.6f;
+    REQUIRE(r.install(0, s));
+    std::vector<float> wave;
+    auto capture = [&](int blocks) {
+        for (int k = 0; k < blocks; ++k)
+        {
+            r.run(1);
+            const bool on = ((r.e->buffers().activeTracks >> 3) & 1u) != 0;
+            for (int i = 0; i < engine::kBlockFrames; ++i)
+                wave.push_back(on ? r.e->buffers().track[3].r[i] : 0.0f);
+        }
+    };
+    capture(64);
+    float steady = 0.0f; // the largest step of the playing return (the signal's own slope)
+    for (std::size_t i = 32 * engine::kBlockFrames; i < wave.size(); ++i)
+        steady = std::max(steady, std::fabs(wave[i] - wave[i - 1]));
+    REQUIRE(steady > 0.01f);
+    const std::size_t cut = wave.size();
     REQUIRE(r.install(0, PoolSettings {})); // no longer a MIDI slot
-    r.clearMeasure();
-    r.run(1); // the drain applies the settings, then the 2 ms fade (88 frames) starts
-    const double first = r.energy(3);
-    r.clearMeasure();
-    r.run(1);
-    const double second = r.energy(3);
-    // A fade, not a cut: the first block keeps part of the level (mean gain² ≈ 0.5), the second the last 24 frames.
-    CHECK(first > 0.2 * fullBlock);
-    CHECK(first < 0.8 * fullBlock);
-    CHECK(second > 0.0);
-    CHECK(second < 0.1 * fullBlock);
-    r.run(4);
+    capture(40);
+    float step = 0.0f;
+    for (std::size_t i = cut; i < wave.size(); ++i)
+        step = std::max(step, std::fabs(wave[i] - wave[i - 1]));
+    CHECK(step <= 1.05f * steady); // no click: never a larger step than the signal itself makes
+    double mid = 0.0; // ~10 ms in: still fading, not cut
+    for (std::size_t i = cut + 7 * engine::kBlockFrames; i < cut + 8 * engine::kBlockFrames; ++i)
+        mid += static_cast<double>(wave[i]) * static_cast<double>(wave[i]);
+    CHECK(mid > 0.0);
     r.clearMeasure();
     r.run(4);
     CHECK(r.energy(3) == 0.0);
     CHECK(r.e->returns().trackMask() == 0u);
     CHECK((r.e->buffers().activeTracks & (1u << 3)) == 0u);
+    CHECK(r.e->returns().fx().slot(engine::fxbank::insertSlot(0, 0)).pending() == -1);
 }
 
-TEST_CASE("return: moving the return to another track fades out on the old one, then plays on the new",
+TEST_CASE("return: a lane reused for the same FX type starts clean (no stale delay replays)", "[return][engine]")
+{
+    Rig r;
+    const int delay = typeOf(r.e->returns().fx().slot(0), "delay");
+    REQUIRE(delay >= 0);
+    PoolSettings s = midiSlot(kStereo, 3);
+    s.fx[0].type = static_cast<std::int8_t>(delay);
+    for (auto& p : s.fx[0].params)
+        p = 0.6f;
+    REQUIRE(r.install(0, s));
+    r.run(64); // the delay line is full of the sine
+    REQUIRE(r.install(0, PoolSettings {}));
+    r.run(40);
+    r.inputOn = false; // silence on LINE IN: whatever comes out now is a stale buffer
+    r.run(2);
+    REQUIRE(r.install(0, s));
+    r.clearMeasure();
+    r.run(200);
+    CHECK(r.energy(3) == 0.0);
+}
+
+TEST_CASE("return: moving the return to another track crossfades (never doubled), then it plays on the new one",
           "[return][engine]")
 {
     Rig r;
     REQUIRE(r.install(0, midiSlot(kStereo, 3)));
+    r.run(16);
+    r.clearMeasure();
     r.run(8);
-    REQUIRE(r.install(0, midiSlot(kStereo, 11)));
-    r.run(8);
+    const double perBlock = r.energy(3) / 8.0;
+    REQUIRE(perBlock > 0.01);
+    REQUIRE(r.install(0, midiSlot(kStereo, 11))); // the free lane fades in on 11 while the old one fades out on 3
+    double worst = 0.0;
+    for (int k = 0; k < 40; ++k)
+    {
+        r.clearMeasure();
+        r.run(1);
+        worst = std::max(worst, (r.energy(3) + r.energy(11)) / perBlock);
+    }
+    CHECK(worst < 1.2); // linear fades: the two halves never add up to a louder return
     r.clearMeasure();
     r.run(8);
     CHECK(r.energy(3) == 0.0);
     CHECK(r.energy(11) > 0.5);
     CHECK(r.e->returns().trackMask() == 1u << 11);
+}
+
+TEST_CASE("return: a live return keeps its lane — adding or removing another return never touches it",
+          "[return][engine]")
+{
+    // A: slot 2 = L on track 3 and slot 5 = R on track 4 (both live), then slot 2 goes, then a new lower slot 1
+    // brings L back. Ref: slot 5 alone. Track 4 must stay sample for sample the same (its FX state included).
+    Rig a, ref;
+    const int comp = typeOf(a.e->returns().fx().slot(0), "compressor");
+    REQUIRE(comp >= 0);
+    PoolSettings five = midiSlot(kRight, 4);
+    five.fx[0].type = static_cast<std::int8_t>(comp);
+    for (auto& p : five.fx[0].params)
+        p = 0.8f;
+    REQUIRE(a.install(2, midiSlot(kLeft, 3)));
+    REQUIRE(a.install(5, five));
+    REQUIRE(ref.install(5, five));
+    float worst = 0.0f;
+    auto step = [&](int blocks) {
+        for (int k = 0; k < blocks; ++k)
+        {
+            a.run(1);
+            ref.run(1);
+            for (int i = 0; i < engine::kBlockFrames; ++i)
+                worst = std::max(worst, std::fabs(a.e->buffers().track[4].r[i] - ref.e->buffers().track[4].r[i]));
+        }
+    };
+    step(32);
+    REQUIRE(a.e->returns().trackMask() == ((1u << 3) | (1u << 4)));
+    REQUIRE(a.install(2, PoolSettings {})); // the lower slot goes
+    step(48);
+    REQUIRE(a.e->returns().trackMask() == 1u << 4);
+    REQUIRE(a.install(1, midiSlot(kLeft, 3))); // a new, lower one comes
+    step(48);
+    CHECK(a.e->returns().trackMask() == ((1u << 3) | (1u << 4)));
+    CHECK(worst == 0.0f);
+    float level = 0.0f;
+    for (int i = 0; i < engine::kBlockFrames; ++i)
+        level = std::max(level, std::fabs(ref.e->buffers().track[4].r[i]));
+    CHECK(level > 0.01f);
+}
+
+TEST_CASE("return: the shared return's owner goes — fade out, the next slot's FX, fade in (no click)",
+          "[return][engine]")
+{
+    Rig r;
+    const int comp = typeOf(r.e->returns().fx().slot(0), "compressor");
+    const int filt = typeOf(r.e->returns().fx().slot(0), "filter");
+    REQUIRE((comp >= 0 && filt >= 0));
+    PoolSettings low = midiSlot(kStereo, 6), high = midiSlot(kStereo, 6);
+    low.fx[0].type = static_cast<std::int8_t>(comp);
+    for (auto& p : low.fx[0].params)
+        p = 0.9f; // loud make-up gain
+    high.fx[0].type = static_cast<std::int8_t>(filt);
+    for (auto& p : high.fx[0].params)
+        p = 0.7f;
+    REQUIRE(r.install(1, low));
+    REQUIRE(r.install(7, high));
+    std::vector<float> wave;
+    auto capture = [&](int blocks) {
+        for (int k = 0; k < blocks; ++k)
+        {
+            r.run(1);
+            for (int i = 0; i < engine::kBlockFrames; ++i)
+                wave.push_back(r.e->buffers().track[6].r[i]);
+        }
+    };
+    capture(64);
+    float steady = 0.0f;
+    for (std::size_t i = 32 * engine::kBlockFrames; i < wave.size(); ++i)
+        steady = std::max(steady, std::fabs(wave[i] - wave[i - 1]));
+    const std::size_t cut = wave.size();
+    REQUIRE(r.install(1, PoolSettings {}));
+    capture(64);
+    float stepMax = 0.0f;
+    for (std::size_t i = cut; i < wave.size(); ++i)
+        stepMax = std::max(stepMax, std::fabs(wave[i] - wave[i - 1]));
+    CHECK(stepMax <= 1.05f * steady);
+    CHECK(r.e->returns().fx().slot(engine::fxbank::insertSlot(0, 0)).pending() == filt);
+    r.clearMeasure();
+    r.run(8);
+    CHECK(r.energy(6) > 0.1);
+}
+
+TEST_CASE("return: a burst of slot changes in one go (a project load) ends in the plan of the last settings",
+          "[return][engine]")
+{
+    Rig r;
+    REQUIRE(r.install(0, midiSlot(kStereo, 2)));
+    r.run(32);
+    // One drain: everything changes at once (old returns go, new ones come, some clash or share).
+    REQUIRE(r.install(0, PoolSettings {}));
+    REQUIRE(r.install(3, midiSlot(kLeft, 5)));
+    REQUIRE(r.install(4, midiSlot(kRight, 9)));
+    REQUIRE(r.install(6, midiSlot(kStereo, 12))); // clashes with both
+    REQUIRE(r.install(8, midiSlot(kLeft, 5)));    // shares slot 3's
+    REQUIRE(r.install(3, midiSlot(kLeft, 5)));    // sent twice
+    r.run(64);
+    r.clearMeasure();
+    r.run(16);
+    CHECK(r.energy(5) > 0.01);
+    CHECK(r.energy(9) > 0.01);
+    CHECK(r.energy(2) == 0.0);
+    CHECK(r.energy(12) == 0.0);
+    CHECK(r.e->returns().trackMask() == ((1u << 5) | (1u << 9)));
+    CHECK(r.e->returns().plan().clashes(6));
+    CHECK(r.e->returns().plan().shares(8));
+    // A second burst clears everything.
+    for (int s : {3, 4, 6, 8})
+        REQUIRE(r.install(s, PoolSettings {}));
+    r.run(64);
+    r.clearMeasure();
+    r.run(8);
+    CHECK(r.othersEnergy(-1) == 0.0);
+    CHECK(r.e->returns().trackMask() == 0u);
+}
+
+TEST_CASE("return: a change while the OUTPUT TRACK is muted does not wait for a fade that never runs",
+          "[return][engine]")
+{
+    Rig r;
+    REQUIRE(r.install(0, midiSlot(kStereo, 3)));
+    r.run(8);
+    engine::mix::StripParams p = r.e->mixer().strip(0, 3);
+    p.mute = true;
+    r.e->mixer().setStrip(0, 3, p, 0);
+    r.run(8);
+    REQUIRE(r.install(0, midiSlot(kStereo, 10))); // moves while track 3 is muted
+    r.run(4);
+    CHECK(r.e->returns().trackMask() == 1u << 10);
+    r.clearMeasure();
+    r.run(32);
+    CHECK(r.energy(10) > 0.5);
+    p.mute = false; // unmuted: nothing of the return is left on track 3
+    r.e->mixer().setStrip(0, 3, p, 0);
+    r.clearMeasure();
+    r.run(8);
+    CHECK(r.energy(3) == 0.0);
+    // Removed while muted: gone at once too.
+    engine::mix::StripParams q = r.e->mixer().strip(0, 10);
+    q.mute = true;
+    r.e->mixer().setStrip(0, 10, q, 0);
+    r.run(8);
+    REQUIRE(r.install(0, PoolSettings {}));
+    r.run(2);
+    CHECK(r.e->returns().trackMask() == 0u);
 }
 
 TEST_CASE("return: the owner's LFO moves the return lane's FX, not the track's", "[return][engine][lfo]")
@@ -443,6 +636,9 @@ TEST_CASE("return: the input monitor also passing LINE IN raises the feed's warn
     CHECK(r.e->uiFeed().returnMonitored);
     r.e->outputs().input().setOn(false);
     r.run(4);
+    CHECK_FALSE(r.e->uiFeed().returnMonitored);
+    r.e->sources().thru(7).setActive(true); // a THRU track is ignored (design §6.2a: unreachable)
+    r.run(2);
     CHECK_FALSE(r.e->uiFeed().returnMonitored);
 }
 

@@ -86,6 +86,8 @@ void ReturnLanes::build(const ::fx::EffectRegistry& registry, ::fx::Instances in
 void ReturnLanes::prepare(double sampleRate)
 {
     sampleRate_ = sampleRate;
+    const double frames = kReturnWetMs * 0.001 * (sampleRate > 0.0 ? sampleRate : 44100.0);
+    wetStep_ = static_cast<float>(1.0 / (frames < 1.0 ? 1.0 : frames));
     fx_.prepare(sampleRate, kBlockFrames); // rt-ok: message thread
     matrix_.prepare();
     for (int i = 0; i < kReturnLanes; ++i)
@@ -98,6 +100,8 @@ void ReturnLanes::prepare(double sampleRate)
         ln.insert.owner = this;
         ln.insert.lane = i;
         ln.rendered = ln.renderedPrev = false;
+        ln.wet = ln.wetTarget = 0.0f;
+        ln.loaded = {};
         ln.lfoParams = nullptr;
         ln.lfoDirty = true;
         ln.lfoSpeedSet = -1.0f;
@@ -106,13 +110,61 @@ void ReturnLanes::prepare(double sampleRate)
     trackMask_ = 0;
 }
 
+// Lanes stick to their returns: a wanted return goes to the lane that plays it now (same input and track; a lane on
+// its way to another return counts with that one), the rest to a free lane — an idle one first.
+void ReturnLanes::setPlan(const ReturnPlans& p) noexcept
+{
+    ReturnPlans out = p;
+    out.lane = {};
+    std::array<bool, kReturnLanes> taken {};
+    const auto same = [](const ReturnPlan& a, const ReturnPlan& b) noexcept {
+        return a.input >= 0 && a.input == b.input && a.track == b.track;
+    };
+    for (int pass = 0; pass < 2; ++pass) // 0: what the lanes play; 1: where a changing lane is going
+        for (int i = 0; i < kReturnLanes; ++i)
+        {
+            auto& slot = out.lane[static_cast<std::size_t>(i)];
+            if (slot.input >= 0)
+                continue;
+            const ReturnPlan& key = pass == 0 ? lanes_[static_cast<std::size_t>(i)].cur : plan_.lane[static_cast<std::size_t>(i)];
+            for (int j = 0; j < kReturnLanes; ++j)
+                if (! taken[static_cast<std::size_t>(j)] && same(p.lane[static_cast<std::size_t>(j)], key))
+                {
+                    slot = p.lane[static_cast<std::size_t>(j)];
+                    taken[static_cast<std::size_t>(j)] = true;
+                    break;
+                }
+        }
+    for (int j = 0; j < kReturnLanes; ++j)
+    {
+        if (taken[static_cast<std::size_t>(j)] || p.lane[static_cast<std::size_t>(j)].input < 0)
+            continue;
+        int best = -1;
+        for (int i = 0; i < kReturnLanes; ++i)
+        {
+            if (out.lane[static_cast<std::size_t>(i)].input >= 0)
+                continue;
+            if (best < 0 || (lanes_[static_cast<std::size_t>(i)].cur.input < 0 &&
+                             lanes_[static_cast<std::size_t>(best)].cur.input >= 0))
+                best = i;
+        }
+        if (best >= 0)
+            out.lane[static_cast<std::size_t>(best)] = p.lane[static_cast<std::size_t>(j)];
+    }
+    plan_ = out;
+}
+
 void ReturnLanes::load(int lane) noexcept
 {
     auto& ln = lanes_[static_cast<std::size_t>(lane)];
     const int o = ln.cur.input >= 0 ? ln.cur.owner : -1;
     const voice::PoolSettings* s = pool_ != nullptr && o >= 0 && o < poolCount_ ? &pool_[o] : nullptr;
     for (int u = 0; u < fxbank::kInsertUnits; ++u)
-        fx_.applySlot(fxbank::insertSlot(lane, u), s != nullptr ? s->fx[static_cast<std::size_t>(u)] : fxbank::FxSlotSettings {});
+    {
+        const auto& want = s != nullptr ? s->fx[static_cast<std::size_t>(u)] : fxbank::FxSlotSettings {};
+        fx_.applySlot(fxbank::insertSlot(lane, u), want);
+        ln.loaded[static_cast<std::size_t>(u)] = want;
+    }
     ln.lfoParams = s != nullptr ? &s->lfo : nullptr;
     ln.lfoDirty = true;
 }
@@ -122,8 +174,8 @@ void ReturnLanes::poolChanged(int index, bool fxChanged, bool lfoChanged) noexce
     for (int i = 0; i < kReturnLanes; ++i)
     {
         auto& ln = lanes_[static_cast<std::size_t>(i)];
-        if (ln.cur.input < 0 || ln.cur.owner != index)
-            continue;
+        if (ln.cur.input < 0 || ln.cur.owner != index || ! (plan_.lane[static_cast<std::size_t>(i)] == ln.cur))
+            continue; // not its lane, or the lane is about to change (it loads its next owner's FX after the fade)
         if (fxChanged)
             load(i);
         if (lfoChanged)
@@ -131,35 +183,53 @@ void ReturnLanes::poolChanged(int index, bool fxChanged, bool lfoChanged) noexce
     }
 }
 
-// A lane follows the plan: the same input and track = only its owner may change (its FX at once); anything else fades
-// the lane out on its old track first (2 ms; at once when it did not render last block: a muted track, no input).
+void ReturnLanes::swap(int lane) noexcept
+{
+    auto& ln = lanes_[static_cast<std::size_t>(lane)];
+    const ReturnPlan& want = plan_.lane[static_cast<std::size_t>(lane)];
+    ln.cur = want;
+    fx_.clearInsertState(lane); // the output is faded out: a reused delay / reverb starts empty
+    load(lane);
+    ln.thru.setActive(false);
+    ln.thru.prepare(sampleRate_); // the input from silence: a 2 ms fade in
+    if (want.input >= 0)
+        ln.thru.setInput(want.input);
+    ln.thru.setActive(want.input >= 0);
+    ln.wet = 0.0f;
+    ln.wetTarget = want.input >= 0 ? 1.0f : 0.0f;
+}
+
+// A lane follows the plan. Unchanged: plays on (back in, if a change was undone while it faded). Only a new owner
+// whose FX are the ones the lane holds: takes over at once (its LFO too). Anything else: the lane's output fades out
+// over kReturnWetMs on its old track, then it swaps (at once when it did not render last block: a muted track or no
+// input — nothing heard, and its fade would never run).
 void ReturnLanes::advance(int lane) noexcept
 {
     auto& ln = lanes_[static_cast<std::size_t>(lane)];
     const ReturnPlan& want = plan_.lane[static_cast<std::size_t>(lane)];
-    if (want.input == ln.cur.input && want.track == ln.cur.track)
+    if (want == ln.cur)
     {
-        ln.thru.setActive(ln.cur.input >= 0); // a change undone while it faded: back in
-        if (want.owner != ln.cur.owner)
-        {
-            ln.cur.owner = want.owner;
-            load(lane);
-        }
+        ln.wetTarget = ln.cur.input >= 0 ? 1.0f : 0.0f;
         return;
     }
-    if (ln.thru.sounding())
+    if (want.input == ln.cur.input && want.track == ln.cur.track && want.owner >= 0 && pool_ != nullptr &&
+        want.owner < poolCount_ && pool_[want.owner].fx == ln.loaded)
     {
-        ln.thru.setActive(false);
-        if (! ln.renderedPrev)
-            ln.thru.prepare(sampleRate_); // nothing heard to fade: silent now
-        if (ln.thru.sounding())
-            return; // fading out on the old track
+        ln.cur.owner = want.owner; // the same FX: nothing to hear
+        ln.lfoParams = &pool_[want.owner].lfo;
+        ln.lfoDirty = true;
+        ln.wetTarget = 1.0f;
+        return;
     }
-    ln.cur = want;
-    if (want.input >= 0)
-        ln.thru.setInput(want.input);
-    ln.thru.setActive(want.input >= 0); // from silence: fades in
-    load(lane);
+    if (ln.cur.input >= 0)
+    {
+        ln.wetTarget = 0.0f;
+        if (! ln.renderedPrev)
+            ln.wet = 0.0f;
+        if (ln.wet > 0.0f)
+            return; // fading out where it plays now
+    }
+    swap(lane);
 }
 
 void ReturnLanes::runLfo(int lane, const BlockContext& ctx, model::lfo::SyncTable table) noexcept
@@ -246,13 +316,30 @@ void ReturnLanes::render(int lane, float* l, float* r) noexcept
     auto& ln = lanes_[static_cast<std::size_t>(lane)];
     ln.rendered = true;
     if (! ln.thru.render(inputs_, numInputs_, ln.l, ln.r, false))
-        return; // the input is absent: nothing to add
+    {
+        ln.wet = ln.wetTarget; // the input is absent: nothing heard, nothing to fade
+        return;
+    }
     fx_.processInsert(lane, ln.l, ln.r);
+    if (ln.wet == ln.wetTarget && ln.wet == 1.0f)
+    {
+        for (int i = 0; i < kBlockFrames; ++i)
+        {
+            l[i] += ln.l[i];
+            r[i] += ln.r[i];
+        }
+        return;
+    }
+    float g = ln.wet; // the output fade (kReturnWetMs), linear, per frame
+    const float target = ln.wetTarget;
     for (int i = 0; i < kBlockFrames; ++i)
     {
-        l[i] += ln.l[i];
-        r[i] += ln.r[i];
+        if (g != target)
+            g = target > g ? (g + wetStep_ > target ? target : g + wetStep_) : (g - wetStep_ < target ? target : g - wetStep_);
+        l[i] += ln.l[i] * g;
+        r[i] += ln.r[i] * g;
     }
+    ln.wet = g;
 }
 
 void ReturnLanes::Insert::process(float* l, float* r) noexcept

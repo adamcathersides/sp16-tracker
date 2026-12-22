@@ -9,8 +9,13 @@
 //                   (or the same side in another mode, STEREO vs L / R) is refused (`clash`). The two input sides
 //                   make at most kReturnLanes returns.
 //   ReturnLanes     the lanes on the audio thread: each = a ThruSource (STEREO / L / R; a mono side on both sides of
-//                   the channel; 2 ms fades when a return appears, goes or moves), two units of its own FX bank and
-//                   an LFO whose FX destinations reach those units. Continuous: not gated by notes (drones and tails
+//                   the channel), two units of its own FX bank and an LFO whose FX destinations reach those units.
+//                   Lanes stick to their return (another return's change never touches a live one). A change of a
+//                   lane (its return goes, moves to another track, or a shared return gets a new lowest slot) fades
+//                   the lane's whole output — FX tails included — out over kReturnWetMs, then clears its FX state (no
+//                   stale delay / reverb replays when the lane is reused), loads the new owner's FX and fades in
+//                   (input 2 ms, output kReturnWetMs). A lane that did not render (muted track, no input) changes at
+//                   once. Continuous: not gated by notes (drones and tails
 //                   keep playing). A return is a BusInsert placed in the OUTPUT TRACK's insert chain after the
 //                   instrument lane (a sample instrument's FX on that track never process the return) and before the
 //                   track's own FX1 / FX2; the track is kept alive while its return renders. A muted track skips its
@@ -45,6 +50,7 @@ class EffectRegistry;
 namespace engine::sources
 {
 inline constexpr int kReturnLanes = 2;
+inline constexpr double kReturnWetMs = 20.0; // a lane's output fade (going, moving, a new owner's FX), tails included
 
 // One return: its input as an input code (model/InputCodes.h: 0 LINE IN stereo, 1 LINE IN L, 2 LINE IN R; −1 =
 // none), its OUTPUT TRACK and the lowest MIDI slot that names it (its FX / LFO run on the lane).
@@ -91,9 +97,12 @@ public:
 
     // ---- audio thread ----
     // The returns wanted from now (a changed lane fades out on its old track first, then starts on the new one).
-    void setPlan(const ReturnPlans& p) noexcept { plan_ = p; }
+    // Lanes stick: a wanted return that a lane already plays (same input and track) stays on that lane, so a change of
+    // another return never interrupts it; only the others take a free lane.
+    void setPlan(const ReturnPlans& p) noexcept;
     const ReturnPlans& plan() const noexcept { return plan_; }
-    // Pool slot `index` changed: the lane it owns reloads its FX / its LFO.
+    // Pool slot `index` changed: the lane it owns reloads its FX / its LFO (not a lane about to change: that one loads
+    // its next owner's after its fade). Call after setPlan.
     void poolChanged(int index, bool fxChanged, bool lfoChanged) noexcept;
     // Block start (step 9, before the hooks): lane changes, the FX bank's block, the LFOs → the lanes' FX (`table` =
     // the LFOs' SYNC divisions, as the track LFOs').
@@ -125,6 +134,8 @@ private:
         ThruSource thru {};
         Insert insert {};
         bool rendered = false, renderedPrev = false;
+        float wet = 0.0f, wetTarget = 0.0f; // the lane's output gain (kWetMs ramps): fades the FX tails too
+        std::array<fxbank::FxSlotSettings, fxbank::kInsertUnits> loaded {}; // the FX the lane holds now
         mod::Lfo lfo {};
         const mod::LfoParams* lfoParams = nullptr;
         bool lfoDirty = true;
@@ -134,10 +145,11 @@ private:
         alignas(16) float r[kBlockFrames] {};
     };
     void render(int lane, float* l, float* r) noexcept;
-    void load(int lane) noexcept; // the owner's FX + LFO into the lane (none: Off)
+    void load(int lane) noexcept;  // the owner's FX + LFO into the lane (none: Off)
+    void swap(int lane) noexcept;  // the lane takes the plan's return: FX state cleared, its owner's FX, fade in
     void advance(int lane) noexcept;
     void runLfo(int lane, const BlockContext& ctx, model::lfo::SyncTable table) noexcept;
-    bool rendering(const Lane& ln) const noexcept { return ln.cur.track >= 0 && (ln.thru.active() || ln.thru.sounding()); }
+    static bool rendering(const Lane& ln) noexcept { return ln.cur.track >= 0 && ln.cur.input >= 0; }
 
     // A sink for the LFO's non-FX destinations (pitch, envelope, mixer): a live input has none of them.
     struct NoSink final : mod::ParamStateSink
@@ -154,6 +166,7 @@ private:
     const voice::PoolSettings* pool_ = nullptr;
     int poolCount_ = 0;
     double sampleRate_ = 44100.0;
+    float wetStep_ = 1.0f / 882.0f; // kWetMs at the sample rate
     model::lfo::SyncTable table_ = model::lfo::SyncTable::Steps;
     std::uint32_t trackMask_ = 0;
     const float* const* inputs_ = nullptr;

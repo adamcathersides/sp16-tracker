@@ -141,8 +141,8 @@ struct UiFeed
     // nothing queued, −1 = the song).
     int trackerLive = -1, trackerQueued = -2;
     int trackerCue = -1; // fork, ARRANGER JUMP: the song row the next start plays from (stopped), −1 = row 0
-    // Fork (0.10.0, design §6.2a): a MIDI slot's audio return is live while the input monitor (or a THRU track) also
-    // passes LINE IN — you hear it twice; the MIDI page warns.
+    // Fork (0.10.0, design §6.2a): a MIDI slot's audio return is live while the input monitor also passes LINE IN —
+    // you hear it twice; the MIDI page warns.
     bool returnMonitored = false;
     std::uint8_t scene = 0, pattern = 0;    // current scene / pattern (0-based)
     std::int8_t pendingScene = -1, pendingPattern = -1; // the switch the switcher has queued (−1 none)

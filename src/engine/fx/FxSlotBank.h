@@ -77,6 +77,13 @@ public:
     void setMeteredSlot(int slot) noexcept;                                          // −1 = none
     void onTransportStart() noexcept;                                                // FX-089: retrigger the LFOs
     void silenceAndClear() noexcept;                                                 // FX-036: second STOP
+    // Fork (0.10.0): track `track`'s two inserts forget their state (delay lines, reverb tails) without a mute.
+    void clearInsertState(int track) noexcept
+    {
+        if (track >= 0 && track < core::kTracks)
+            for (int u = 0; u < kInsertUnits; ++u)
+                slot(insertSlot(track, u)).clearState();
+    }
 
     // ---- D7 instances (OnDemand; fx/FxProcessor.h) ----
     // Audio thread: a prepared instance for (slot, type); returns null when taken, else `e` to be freed off-thread.
