@@ -777,3 +777,29 @@ TEST_CASE("notes.router + sampler: a SLICE pad on a pool instrument plays that s
     REQUIRE(first > 0.0f);
     CHECK(second == Catch::Approx(first * (1000.0f + f) / f).epsilon(0.05));
 }
+
+TEST_CASE("voice.pool: a MIDI slot's note starts no voice; a sample slot's does", "[voice][poolmidi]")
+{
+    TestBuffer own(voicetest::ramp(40000, 0.1f, 1e-5f));
+    TestBuffer smp(voicetest::ramp(40000, 0.1f, 1e-5f));
+    std::array<const engine::voice::SampleBuffer*, 4> pool {};
+    pool[2] = smp.get();
+    std::array<engine::voice::PoolSettings, 4> settings {};
+    settings[3].midi.on = true; // a MIDI slot holds no sample; the track has its own sound
+    auto r = makeRig();
+    r->src(0).setSample(own.get());
+    r->src(1).setSample(own.get());
+    r->src(0).setPool(pool.data(), settings.data(), 4);
+    r->src(1).setPool(pool.data(), settings.data(), 4);
+    auto m = live(0, 127, 60, -1);
+    m.instrument = 3;
+    REQUIRE(r->router.pushLive(m));
+    auto s = live(1, 127, 60, -1);
+    s.channel = 1;
+    s.instrument = 2;
+    REQUIRE(r->router.pushLive(s));
+    r->blocks(3);
+    CHECK_FALSE(r->src(0).voice().mainActive());
+    CHECK(r->src(1).voice().mainActive());
+    CHECK(settings[3].midi == engine::voice::PoolMidi {.on = true});
+}

@@ -160,6 +160,8 @@ void SampleInstrument::push(const notes::NoteEvent& e) noexcept
             if (pool_ != nullptr && values != nullptr && ((mask >> kInstr) & 1u) != 0)
             {
                 const int i = static_cast<int>(values[kInstr] + 0.5f);
+                if (i >= 0 && i < poolSize_ && poolSettings_[i].midi.on)
+                    return; // fork (0.10.0): a MIDI slot's note goes out as MIDI (pool MIDI sender), no sample voice
                 own = i >= 0 && i < poolSize_ ? pool_[i] : nullptr;
                 if (own != nullptr)
                     ps = &poolSettings_[i], pool = i;

@@ -255,6 +255,14 @@ public:
     {
         return poolSettings_[static_cast<std::size_t>(index & (kPoolInstruments - 1))];
     }
+    // Fork (0.10.0): the MIDI settings of pool slot `index`, null when it is not a MIDI slot.
+    const voice::PoolMidi* poolMidi(int index) const noexcept
+    {
+        if (index < 0 || index >= kPoolInstruments)
+            return nullptr;
+        const auto& m = poolSettings_[static_cast<std::size_t>(index)].midi;
+        return m.on ? &m : nullptr;
+    }
     const voice::SampleBuffer* poolSample(int index) const noexcept
     {
         return index >= 0 && index < kPoolInstruments ? pool_[static_cast<std::size_t>(index)] : nullptr;

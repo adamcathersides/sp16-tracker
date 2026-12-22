@@ -11,9 +11,25 @@
 #include "engine/voice/SliceMap.h"
 
 #include <array>
+#include <cstdint>
 
 namespace engine::voice
 {
+// Fork (0.10.0): a MIDI pool slot (design §6.1): its notes go out as MIDI, no sample voice starts. portMask bit 0 =
+// the DIN port, bit 1 = the USB port; channel 0–15; −1 = no program / bank message.
+struct PoolMidi
+{
+    bool on = false;
+    std::uint8_t portMask = 1;
+    std::uint8_t channel = 0;
+    std::int16_t program = -1, bankMsb = -1, bankLsb = -1;
+    std::int8_t transpose = 0;
+    bool mono = false;
+    std::uint8_t audioIn = 0; // model::AudioReturn
+    std::uint16_t sendEarlyTenthsMs = 0;
+    friend bool operator== (const PoolMidi&, const PoolMidi&) = default;
+};
+
 struct PoolSettings
 {
     PlaybackParams playback {}; // step locks resolve on top of it, as on a track's settings
@@ -25,6 +41,7 @@ struct PoolSettings
     // it, Engine::loadInstrumentFx).
     std::array<fxbank::FxSlotSettings, fxbank::kInsertUnits> fx {};
     mod::LfoParams lfo {}; // its LFO (destination resolved): the lane's LFO while the track plays it
+    PoolMidi midi {};   // fork (0.10.0): on = a MIDI slot
     friend bool operator== (const PoolSettings&, const PoolSettings&) = default;
 };
 } // namespace engine::voice

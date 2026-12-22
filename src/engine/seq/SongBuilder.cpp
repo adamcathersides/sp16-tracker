@@ -95,6 +95,21 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice:
     s.outputTrack = std::clamp(i.outputTrack, 0, core::kTracks - 1);
     const params::ParamSpec* dest = i.lfo.destination.empty() ? nullptr : params::find(i.lfo.destination);
     s.lfo = mod::LfoParams::fromModel(i.lfo, dest != nullptr ? dest->id : mod::kNoDest);
+    if (i.midi.enabled)
+    {
+        const auto& m = i.midi;
+        auto& o = s.midi;
+        o.on = true;
+        o.portMask = m.port == model::MidiPortSel::Din ? 1 : m.port == model::MidiPortSel::Usb ? 2 : 3;
+        o.channel = static_cast<std::uint8_t>(std::clamp(m.channel, 1, 16) - 1);
+        o.program = static_cast<std::int16_t>(std::clamp(m.program, -1, 127));
+        o.bankMsb = static_cast<std::int16_t>(std::clamp(m.bankMsb, -1, 127));
+        o.bankLsb = static_cast<std::int16_t>(std::clamp(m.bankLsb, -1, 127));
+        o.transpose = static_cast<std::int8_t>(std::clamp(m.transpose, -48, 48));
+        o.mono = m.voices == model::MidiVoices::Mono;
+        o.audioIn = static_cast<std::uint8_t>(m.audioIn);
+        o.sendEarlyTenthsMs = static_cast<std::uint16_t>(std::clamp(m.sendEarlyTenthsMs, 0, 1000));
+    }
     if (! insertTypes.empty())
         for (int u = 0; u < fxbank::kInsertUnits; ++u)
             s.fx[static_cast<std::size_t>(u)] =
