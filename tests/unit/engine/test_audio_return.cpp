@@ -699,3 +699,69 @@ TEST_CASE("return: an FX edit while the lane fades, then the change undone — t
     r.run(8);
     CHECK(r.energy(3) > 0.01);
 }
+
+// Developer on the unit (2026-12-22: "the waveform seemed to stop working on the track that was using the
+// audio in"): the TRACKER waveform of a return-only track must show the return through everyday events.
+TEST_CASE("return: the OUTPUT TRACK's waveform shows the return through edits, PLAY / STOP and scope toggles",
+          "[return][engine][scope]")
+{
+    Rig r;
+    PoolSettings s = midiSlot(kStereo, 3);
+    REQUIRE(r.install(0, s));
+    r.e->setScopes(true);
+    const auto peak3 = [&] {
+        const auto w = r.e->trackScopes().wave[3];
+        int p = 0;
+        for (const auto x : w)
+            p = std::max(p, std::abs(static_cast<int>(x)));
+        return p;
+    };
+    r.run(32);
+    CHECK(peak3() > 20);
+    for (int k = 0; k < 50; ++k) // the app resends a slot's settings on any edit
+    {
+        REQUIRE(r.install(0, s));
+        r.run(1);
+        INFO("resend " << k);
+        CHECK(((r.e->mixer().stripOutputMask() >> 3) & 1u) != 0);
+    }
+    r.run(4);
+    CHECK(peak3() > 20);
+    REQUIRE(r.b->transport(engine::TransportCmd::Play));
+    r.run(64);
+    CHECK(peak3() > 20);
+    REQUIRE(r.b->transport(engine::TransportCmd::Stop));
+    for (int k = 0; k < 64; ++k)
+    {
+        r.run(1);
+        INFO("after STOP " << k);
+        CHECK(((r.e->mixer().stripOutputMask() >> 3) & 1u) != 0);
+    }
+    CHECK(peak3() > 20);
+    r.e->setScopes(false);
+    r.run(8);
+    r.e->setScopes(true);
+    r.run(8);
+    CHECK(peak3() > 20);
+    for (int track : {3, 5}) // pads / audition playing the MIDI slot, on its OUTPUT TRACK and on another
+    {
+        engine::notes::LiveNote n;
+        n.pad = -1;
+        n.track = static_cast<std::uint8_t>(track);
+        n.velocity = 100;
+        n.instrument = 0;
+        REQUIRE(r.b->postNote(n));
+        for (int k = 0; k < 32; ++k)
+        {
+            r.run(1);
+            INFO("live note on track " << track << ", block " << k);
+            CHECK(((r.e->mixer().stripOutputMask() >> 3) & 1u) != 0);
+        }
+        CHECK(peak3() > 20);
+    }
+    PoolSettings other; // an unrelated slot edit
+    other.outputTrack = 3;
+    REQUIRE(r.install(7, other));
+    r.run(8);
+    CHECK(peak3() > 20);
+}
