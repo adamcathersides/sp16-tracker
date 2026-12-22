@@ -788,7 +788,7 @@ private:
         char ports[80];
         if (port == kPortHost)
         {
-            // 20 bytes (on a character) keep "PORT USB HOST (…)  ·  CH 02" inside the panel; NOT CONNECTED goes on the
+            // 20 bytes (on a character) keep "PORT USB HOST (…)  ·  CH 01" inside the panel; NOT CONNECTED goes on the
             // line below it (with the hint).
             const auto shown = core::utf8Prefix(m.hostName[0] != 0 ? m.hostName.data() : "--", 20);
             std::snprintf(ports, sizeof ports, "%.*s", static_cast<int>(shown.size()), shown.data());

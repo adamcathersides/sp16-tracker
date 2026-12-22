@@ -81,14 +81,13 @@ colour:
 
 | Warning | What it means |
 |---|---|
-| `NOT CONNECTED` | Nothing is behind the port. A line under the `PORT` line reads `NOT CONNECTED — pick a connected port with the PORT knob (knob 1).` |
+| `NOT CONNECTED` | Nothing is behind the port. For a USB-A device, a line under `PORT` reads `NOT CONNECTED — pick a connected port with the PORT knob (knob 1).` For DIN, USB or BOTH, the `PORT` line itself ends `(NOT CONNECTED)` and the line under it reads `Pick a connected port with the PORT knob (knob 1).` |
 | `CLASH: LINE IN ON TRACK nn` | Another slot already returns this LINE IN side on another track. No audio comes back. Pick the other side, or the same track. |
 | `INPUT MONITOR ALSO ON` | The unit's input monitor plays this LINE IN side too, so you hear it twice. Turn the monitor off for that input. |
 | `LATENCY NO SOUND` | MEASURE heard nothing. |
 | `LATENCY UNSTEADY` | Only one or two pings came back. |
 | `LATENCY TOO LONG` | The delay is over 100 ms. |
 | `LATENCY NO RESULT` | MEASURE did not finish. |
-| `LATENCY CANCELLED` | MEASURE was stopped before it finished. SEND EARLY is unchanged. |
 | `LATENCY REFUSED` | MEASURE did not start. Stop the song, turn AUDIO IN on, and pick a connected port. |
 
 ## Notes, programs and channels
@@ -162,16 +161,16 @@ If it can't measure, **SEND EARLY** stays as it was:
 | `TOO LONG` | Over 100 ms. SEND EARLY is set to 100. |
 | `NO RESULT` | It did not finish. |
 
-These cancel it, and the page reads `LATENCY CANCELLED`:
+These cancel it. SEND EARLY is unchanged. The page reads `LATENCY CANCELLED`, a plain status line, except where noted:
 
 - PLAY or STOP.
 - Leaving the INSTRUMENT page.
 - Pressing `MEASURING…` again.
 - Picking another slot.
-- Any change to the slot's MIDI settings.
-- Loading a project.
+- Any change to the slot's MIDI settings (the page then reads `LATENCY not measured`).
+- Loading a project (the page then reads `LATENCY not measured`).
 - A port reconnecting.
-- A pad note on the slot.
+- Any live note on the slot (pads, MIDI in, audition).
 - Another slot's note on the same port and channel, or on the same LINE IN side.
 
 :::tip

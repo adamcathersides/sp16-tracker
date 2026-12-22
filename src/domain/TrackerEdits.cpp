@@ -311,7 +311,7 @@ std::string trackerInstrumentLabel(const model::Project& p, int index)
             std::snprintf(label, sizeof label, "%s CH %02d", device.c_str(), ch);
             return label;
         }
-        // "DIN CH 02": every place showing it already says MIDI (badge, chip caption, page line), 0.10.0 review.
+        // "DIN CH 01": every place showing it already says MIDI (badge, chip caption, page line), 0.10.0 review.
         std::snprintf(label, sizeof label, "%s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)], ch);
         return label;
     }
