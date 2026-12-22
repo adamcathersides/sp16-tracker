@@ -3,7 +3,7 @@
 Committed on `main` via short-lived branches (pushed to `origin`, PUBLIC since 2026-12-09: no personal details in anything committed). Started as the handoff from the
 OpenClaw coordinator, 2026-12-07; kept current so any new chat can pick up from here with "carry on".
 Detailed design and progress live in the repo docs imported below (single source of truth).
-Last updated: 2026-12-14 (0.8.0 = clean-up part 1 released), 0.8.0 = step-sequencer / stock-interop clean-up blocks 1-2 + RENDER renders the song, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
+Last updated: 2026-12-22 (0.9.0 = clean-up part 2 on branch chore/cleanup-2, NOT merged), 0.8.0 = clean-up part 1 released, 0.8.0 = step-sequencer / stock-interop clean-up blocks 1-2 + RENDER renders the song, 0.7.1 = the NEW MANUAL (Starlight in site/, Pages via .github/workflows/pages.yml) + web MANUAL link; 0.7.0 released (WEB AUDIO, RESTART / BOOT MENU); 0.6.1 released (NETWORK AUDIO rows moved to UTILITY › AUDIO); 0.6.0 released (NETWORK AUDIO: MAIN + tracks as RTP streams to PipeWire; manual network-audio.md); 0.5.0 (TRACK WAVEFORMS + lane meters, PR from feat/track-scopes); 0.4.0 released (ARRANGER LOOP + JUMP); 0.3.0 released (phrases, logo); 0.2.2 released (classic tracker keyboard, all keys remappable, USB keyboard on the unit incl. driverless boot keyboards) after 0.2.1 (SHIFT + SELECT field by field, ROW DIRECTION) and 0.2.0 (TRACKER knob page 2 ROWS / LPB, ENTRY VEL, VEL + VOL columns, Wxx send automation, web display input with the panel + lamps; STATUS last entry); before it 0.1.8 (pattern colour picker + recent colours, pattern colours on LIVE's STEP lamps, ARRANGER list without "PAT", the TRACKER pattern toast fix) and 0.1.7 (web display rows / docs); before them 0.1.6 (network / SSH / web display first step / sp16-tracker binary / deck in repo / headphone fix), 0.1.5 fixes, 0.1.4 (LIVE / ARRANGEMENT, pattern names + colours).
 
 @docs/tracker/STATUS.md
 @docs/tracker/DESIGN-v2.md
@@ -77,6 +77,16 @@ Last updated: 2026-12-14 (0.8.0 = clean-up part 1 released), 0.8.0 = step-sequen
 - Use sudo except for installs Developer asked for.
 
 ## Next step
+CLEAN-UP PART 2 (0.9.0, branch chore/cleanup-2 from docs/handoff-0.8.0, 2026-12-22; Developer: "I would like all of
+this clean up done. Do what you feel is the best approach"): commits 8483f877 (block 3 engine) and 88b040db (blocks
+4 + 5 domain / model / docs) + the 0.9.0 version / changelog commit; STATUS last entries; docs/tracker/CLEANUP.md is
+now the record (Done / Kept on purpose / Open). NOT merged: a merge releases — merge only with Developer's go-ahead,
+after the full ctest + linux-release (see STATUS). Not on the unit yet (ask before copying a build to the stick).
+ASK Developer the two open CLEANUP.md decisions: (1) BPM/QUANTIZE's SWING + QUANTIZE do nothing now — remove them (the
+context bar's BPM | QUANTIZE changes on every screen) or give them tracker meaning? (2) the per-track sound types
+(THRU / MIDI / AS-1 / PLUGIN tracks, MidiTrack, track plug-ins): a planned job (move the instruments' sound
+parameters off model::Track), not a clean-up — do it?
+Earlier notes:
 NEXT RELEASE IDEA (Developer, 2026-12-14): better system monitoring on the GUI, e.g. a VERBOSE setting for the
 status readout. Today "DSP nn%" = only the audio callback's share of the period (StatusRow.h, Bootstrap.cpp
 setDspLoadSource → audio->takeLoad(); incl. waiting on the fork-join helper; xruns beside it). Wanted: per-thread

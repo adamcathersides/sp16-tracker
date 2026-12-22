@@ -5,6 +5,18 @@ pipeline (.github/workflows/release.yml) on the [releases page](https://github.c
 a release whose version has a `## [<version>]` section here gets it as its notes, the others list their commits.
 Changes of freesp16 itself, up to the version this fork is based on, are in [CHANGELOG.md](CHANGELOG.md).
 
+## [0.9.0]
+
+The second half of the tidy-up: what was left of freesp16's step sequencer inside the engine, the document model
+and the edits is gone. The tracker plays exactly as before.
+
+### Removed
+- UTILITY › PLAYBACK › METRONOME › **COUNT IN**: it only counted in when the old step recorder was armed, which
+  nothing could do since 0.8.0.
+- MIDI CC 54 (the step sequencer's OFF SET) no longer changes anything.
+- Projects no longer save the old step patterns' steps and locks, motion lanes or arrangement. A project saved by an
+  older version still opens and keeps whatever of these it held, untouched.
+
 ## [0.8.0]
 
 A big tidy-up: code left over from freesp16's step sequencer and from features the tracker does not use is gone,

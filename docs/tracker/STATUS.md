@@ -942,3 +942,5 @@ Developer: "yes OFF should stop all notes" — a song OFF now releases one-shot 
   Tests (sanitizer suites, leaks off): engine 382, domain 70, app 168, model 12, services 100, edit 14, midi 78,
   surface 28, snapshot 138 (1 expected: sampling_edit), all others pass; lints ok. Test fixes done by three agents
   in parallel (edit-only, syntax-checked), built and run here.
+  Pre-merge checks (2026-12-22): full ctest 1791 / 1791 with LeakSanitizer on; linux-release (GCC -O3 -Werror) built
+  clean. SP16_TRACKER_VERSION 0.9.0, CHANGELOG [0.9.0]. Not merged (a merge releases); not on the unit.
