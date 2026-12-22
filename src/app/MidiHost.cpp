@@ -97,6 +97,39 @@ std::string MidiHost::poolPortName(int which) const
     return s && s->output ? s->name : std::string {};
 }
 
+std::vector<std::string> MidiHost::hostPortNames() const
+{
+    const auto c = applied_.value_or(wanted());
+    std::vector<std::string> out;
+    for (int i = 0; i < kSlots; ++i)
+    {
+        const auto& s = slots_[static_cast<std::size_t>(i)];
+        if (i != c.dinPort && i != c.usbPort && s && s->output && s->attached)
+            out.push_back(s->name);
+    }
+    return out;
+}
+
+std::uint32_t MidiHost::hostPortMask(std::string_view name) const
+{
+    if (name.empty())
+        return 0;
+    const auto lower = [](unsigned char ch) { return static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch); };
+    const auto same = [&](const std::string& a) {
+        return a.size() == name.size() &&
+               std::equal(a.begin(), a.end(), name.begin(),
+                          [&](char x, char y) { return lower(static_cast<unsigned char>(x)) == lower(static_cast<unsigned char>(y)); });
+    };
+    for (const bool exact : {true, false})
+        for (int i = 0; i < kSlots; ++i)
+        {
+            const auto& s = slots_[static_cast<std::size_t>(i)];
+            if (s && s->output && s->attached && (exact ? s->name == name : same(s->name)))
+                return bit(i);
+        }
+    return 0;
+}
+
 void MidiHost::frame(double nowMs)
 {
     const auto change = system_.changeCount();
@@ -135,6 +168,7 @@ void MidiHost::rescan()
         DECK_LOG_INFO("midi", "port %d: %s gone", s + 1, slot->name.c_str());
         ports_->detach(s);
         slot.reset();
+        ++portsGeneration_;
         changed = true;
     }
     auto remembered = settings_.list(kSlotsPref);
@@ -188,6 +222,7 @@ void MidiHost::attachSlot(int slot)
 {
     auto& s = slots_[static_cast<std::size_t>(slot)];
     s->attached = false;
+    ++portsGeneration_; // attached or not: a pool slot's host port resolves again
     auto opened = system_.open(s->id);
     if (! opened)
     {

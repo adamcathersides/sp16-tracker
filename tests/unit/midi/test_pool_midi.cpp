@@ -111,3 +111,41 @@ TEST_CASE("pool MIDI: a new channel ends the notes on the old one; project load 
     CHECK(r.sent(0x80)[0].bytes[0] == 0x89);
     CHECK(r.midi().poolOut().heldCount() == 0);
 }
+
+// 0.10.0 A7b: a slot on a USB host device (PORT = HOST) sends to the hub slot the app resolved its name to (hostMask),
+// nowhere else; a new hostMask ends its held notes at the old slot; unplugged (hostMask 0) it sends and holds nothing.
+TEST_CASE("pool MIDI: a host-port slot reaches only its hub slot; a mask change ends its notes; unplugged = silent",
+          "[poolmidi]")
+{
+    PoolRig r;
+    r.midi().setSyncPorts(0, 1);
+    auto host = [&](std::uint32_t mask) {
+        auto s = r.slot(3, 7, 0); // no DIN / USB
+        s.midi.hostMask = mask;
+        return s;
+    };
+    r.e->setPoolSettings(1, host(1u << 4));
+    r.note(0, 0);
+    r.blocks(1);
+    REQUIRE(r.sent(0x90, 4).size() == 1);
+    CHECK(r.sent(0x90, 4)[0].bytes[0] == 0x93); // channel 4
+    CHECK(r.sent(0xC0, 4).size() == 1);         // the program too
+    for (const int p : {0, 1, 2, 3, 5, 6, 7})
+        CHECK(r.sent(0x90, p).empty());
+    REQUIRE(r.midi().poolOut().heldCount() == 1);
+
+    r.clear();
+    r.e->setPoolSettings(1, host(1u << 5)); // replugged into another slot
+    r.blocks(1);
+    REQUIRE(r.sent(0x80, 4).size() == 1); // ended where it was sent
+    CHECK(r.sent(0x80, 4)[0].bytes[0] == 0x83);
+    CHECK(r.midi().poolOut().heldCount() == 0);
+
+    r.clear();
+    r.e->setPoolSettings(1, host(0)); // unplugged
+    r.note(0, 2);
+    r.blocks(2);
+    for (int p = 0; p < 8; ++p)
+        CHECK(r.sent(0x90, p).empty());
+    CHECK(r.midi().poolOut().heldCount() == 0);
+}

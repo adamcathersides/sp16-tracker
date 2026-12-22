@@ -234,7 +234,8 @@ void Engine::setPoolSettings(int index, const voice::PoolSettings& s) noexcept
     // Fork (0.10.0): a MIDI slot's new address (or no MIDI slot any more) ends its held notes at the old one; a new
     // program / bank goes out before its next note.
     const auto& was = poolSettings_[static_cast<std::size_t>(index)].midi;
-    if (was.on && (! s.midi.on || was.portMask != s.midi.portMask || was.channel != s.midi.channel))
+    if (was.on && (! s.midi.on || was.portMask != s.midi.portMask || was.hostMask != s.midi.hostMask ||
+                   was.channel != s.midi.channel))
         midi_.poolSlotChanged(index);
     if (s.midi.on && (was.program != s.midi.program || was.bankMsb != s.midi.bankMsb || was.bankLsb != s.midi.bankLsb))
         midi_.poolProgramsChanged();

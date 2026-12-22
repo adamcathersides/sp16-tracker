@@ -79,7 +79,7 @@ public:
     // stopped) and the slot's PROGRAM goes out where the last one sent differs. False = something was refused (the
     // block is full): call again next block.
     bool prepareProbe(const voice::PoolMidi& m, std::int64_t at, OutScheduler& out) noexcept;
-    std::uint32_t ports(const voice::PoolMidi& m) const noexcept; // the hub ports of the slot's portMask
+    std::uint32_t ports(const voice::PoolMidi& m) const noexcept; // the hub ports of its portMask + its hostMask
 
     int heldCount() const noexcept;
 

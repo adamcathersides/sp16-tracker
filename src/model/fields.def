@@ -336,6 +336,7 @@ APP_FIELD(MidiInstrument, transpose,         7, "")
 APP_FIELD(MidiInstrument, voices,            8, "")
 APP_FIELD(MidiInstrument, audioIn,           9, "")
 APP_FIELD(MidiInstrument, sendEarlyTenthsMs, 10, "")
+APP_FIELD(MidiInstrument, hostPort,          11, "")
 APP_MODEL_END(MidiInstrument)
 
 APP_MODEL_STRUCT(TrackerInstrument) // fork (tracker)

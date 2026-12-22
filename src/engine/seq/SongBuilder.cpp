@@ -113,7 +113,10 @@ voice::PoolSettings poolSettings(const model::TrackerInstrument& i, const voice:
         const auto& m = i.midi;
         auto& o = s.midi;
         o.on = true;
-        o.portMask = m.port == model::MidiPortSel::Din ? 1 : m.port == model::MidiPortSel::Usb ? 2 : 3;
+        o.portMask = m.port == model::MidiPortSel::Din    ? 1
+                     : m.port == model::MidiPortSel::Usb  ? 2
+                     : m.port == model::MidiPortSel::Both ? 3
+                                                          : 0; // Host: hostMask, resolved by the app (SampleHost)
         o.channel = static_cast<std::uint8_t>(std::clamp(m.channel, 1, 16) - 1);
         o.program = static_cast<std::int16_t>(std::clamp(m.program, -1, 127));
         o.bankMsb = static_cast<std::int16_t>(std::clamp(m.bankMsb, -1, 127));

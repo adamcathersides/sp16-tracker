@@ -164,6 +164,39 @@ TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced
     CHECK(bus.project().instruments[4].sample() == "sha256:bb");
 }
 
+TEST_CASE("tracker: a MIDI slot on a USB host device (0.10.0 A7b) — PORT by name, label, back to DIN",
+          "[domain][tracker][trk][midi]")
+{
+    edit::CommandBus bus;
+    REQUIRE(domain::trackerLoadMidiInstrument(bus, 2, 0));
+    using F = domain::InstrumentField;
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiChannel, 2));
+    REQUIRE(domain::trackerSetMidiHostPort(bus, 2, "  USB Synth  "));
+    {
+        const auto& m = bus.project().instruments[2].midi;
+        CHECK(m.port == model::MidiPortSel::Host);
+        CHECK(m.hostPort == "  USB Synth  "); // the ALSA name as listed (matched exactly first)
+    }
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 2) == "USB Synth CH 02"); // trimmed + the channel
+    REQUIRE(domain::trackerSetMidiHostPort(bus, 2, "Grand Workstation 88 MIDI 1"));
+    const auto label = domain::trackerInstrumentLabel(bus.project(), 2);
+    CHECK(label == "Grand Wor CH 02"); // short: fits the 15 characters a slot's name shows
+    CHECK(label.size() <= 15);
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 2, "Grand Workstation 88 MIDI 1")); // unchanged
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 2, ""));                            // no name
+    CHECK_FALSE(domain::trackerSetMidiHostPort(bus, 3, "USB Synth"));                   // not a MIDI slot
+    // the field number alone cannot name a device (trackerSetMidiHostPort does)
+    CHECK_FALSE(domain::trackerSetInstrumentField(bus, 2, F::MidiHostPort, 0));
+    // DIN / USB / BOTH again: the host device is forgotten
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiPort, 0));
+    CHECK(bus.project().instruments[2].midi.port == model::MidiPortSel::Din);
+    CHECK(bus.project().instruments[2].midi.hostPort.empty());
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 2) == "DIN CH 02");
+    // the PORT knob's values stay 0–2 (HOST only by name)
+    REQUIRE(domain::trackerSetInstrumentField(bus, 2, F::MidiPort, 3));
+    CHECK(bus.project().instruments[2].midi.port == model::MidiPortSel::Both);
+}
+
 TEST_CASE("tracker: phrases — add, select, lines, properties, undo", "[domain][tracker][phrase]")
 {
     edit::CommandBus bus;

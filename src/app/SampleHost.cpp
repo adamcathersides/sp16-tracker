@@ -1,6 +1,7 @@
 #include "app/SampleHost.h"
 
 #include "app/EngineHost.h"
+#include "app/MidiHost.h"
 #include "core/Limits.h"
 #include "deck/base/Log.h"
 #include "domain/SliceEdits.h"
@@ -36,6 +37,7 @@ SampleHost::SampleHost(const base::threads::ThreadMap& threads, std::filesystem:
     poolSent_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
     poolWant_.assign(static_cast<std::size_t>(model::kTrackerInstruments), engine::voice::PoolSettings {});
     instrumentSlices_.assign(static_cast<std::size_t>(model::kTrackerInstruments), model::SliceSettings {});
+    hostPorts_.assign(static_cast<std::size_t>(model::kTrackerInstruments), std::string {});
     pool_->onReplaced = [t = tracks_.get(), i = instruments_.get()](const dsp::SampleBuffer* o, const dsp::SampleBuffer* n)
     {
         t->replace(o, n);
@@ -145,6 +147,9 @@ void SampleHost::syncInstruments(const model::Project& project)
                                : std::span<const ::fx::EffectDescriptor* const> {});
         instrumentSlices_[static_cast<std::size_t>(i)] =
             has ? project.instruments[static_cast<std::size_t>(i)].slices : model::SliceSettings {};
+        const auto* midi = has ? &project.instruments[static_cast<std::size_t>(i)].midi : nullptr;
+        hostPorts_[static_cast<std::size_t>(i)] =
+            midi != nullptr && midi->enabled && midi->port == model::MidiPortSel::Host ? midi->hostPort : std::string {};
         sendPoolSettings(i);
     }
     auto roots = tracks_->roots(); // the same $Lib / $Bundle / $Ext as the tracks
@@ -186,6 +191,8 @@ void SampleHost::sendPoolSettings(int i)
     auto want = poolWant_[at];
     if (buffer != nullptr)
         domain::trk::addSlices(want, instrumentSlices_[at], buffer->frames);
+    if (want.midi.on && ! hostPorts_[at].empty()) // A7b: where its port name is attached now (0 = nowhere)
+        want.midi.hostMask = midi_ != nullptr ? midi_->hostPortMask(hostPorts_[at]) : 0u;
     auto& sent = poolSent_[at];
     if (want == sent)
         return;
@@ -256,5 +263,18 @@ void SampleHost::frame()
     workers_->pump();
     preview_->tick();
     pool_->collect();
+    if (midi_ != nullptr && midi_->portsGeneration() != midiPortsSeen_) // A7b: a port came or went
+    {
+        midiPortsSeen_ = midi_->portsGeneration();
+        for (int i = 0; i < model::kTrackerInstruments; ++i)
+            if (! hostPorts_[static_cast<std::size_t>(i)].empty())
+                sendPoolSettings(i);
+    }
+}
+
+void SampleHost::setMidiPorts(const MidiHost* midi)
+{
+    midi_ = midi;
+    midiPortsSeen_ = ~std::uint64_t {0}; // resolve again at the next frame
 }
 } // namespace app

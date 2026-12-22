@@ -27,7 +27,7 @@ int instrumentOf(const notes::NoteEvent& e) noexcept
 // where the reply is heard.
 bool sameAddress(const voice::PoolMidi& a, const voice::PoolMidi& b) noexcept
 {
-    return a.on == b.on && a.portMask == b.portMask && a.channel == b.channel && a.transpose == b.transpose &&
+    return a.on == b.on && a.portMask == b.portMask && a.hostMask == b.hostMask && a.channel == b.channel && a.transpose == b.transpose &&
            a.audioIn == b.audioIn && a.program == b.program && a.bankMsb == b.bankMsb && a.bankLsb == b.bankLsb;
 }
 

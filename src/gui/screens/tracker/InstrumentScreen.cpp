@@ -95,7 +95,20 @@ const ColumnSpec kMidiSpecs[kKnobs] = {makeColumn("PORT", 0, 2),        makeColu
                                        makeColumn("TRANSPOSE", -48, 48), makeColumn("OUT TRK", 1, 16)};
 const ColumnSpec kMidiAudioSpecs[4] = {makeColumn("AUDIO IN", 0, 3), makeColumn("VOICES", 0, 1),
                                        makeColumn("SEND EARLY", 0, 100), makeColumn("BANK LSB", -1, 127)};
-constexpr std::string_view kPortNames[3] = {"DIN", "USB", "BOTH"};
+constexpr std::string_view kPortNames[4] = {"DIN", "USB", "BOTH", "USB HOST"};
+constexpr int kPortHost = 3; // A7b: PORT's positions 3… = the host devices (TrackerView::midiHostPorts), by name
+// A7b: where PORT stands in DIN · USB · BOTH · host devices (· the slot's own device when it is unplugged: last).
+int portPosition(const TrackerView& v, const TrackerView::MidiPlay& m) noexcept
+{
+    if (m.port < kPortHost)
+        return std::clamp(m.port, 0, 2);
+    return kPortHost + (m.hostIndex >= 0 ? m.hostIndex : v.midiHostCount);
+}
+int portLast(const TrackerView& v, const TrackerView::MidiPlay& m) noexcept
+{
+    const bool own = m.port == kPortHost && m.hostIndex < 0; // unplugged (or not listed): kept as the last choice
+    return kPortHost + v.midiHostCount - (own ? 0 : 1);
+}
 constexpr std::string_view kAudioInNames[4] = {"OFF", "STEREO", "L", "R"};
 constexpr std::string_view kAudioInLong[4] = {"OFF", "LINE IN STEREO", "LINE IN L", "LINE IN R"};
 // trk.insParam's MIDI fields (domain::InstrumentField 14…22).
@@ -104,7 +117,7 @@ constexpr int kFieldMidiPort = MidiField::kPort, kFieldMidiChannel = MidiField::
               kFieldMidiProgram = MidiField::kProgram, kFieldMidiBankMsb = MidiField::kBankMsb,
               kFieldMidiBankLsb = MidiField::kBankLsb, kFieldMidiTranspose = MidiField::kTranspose,
               kFieldMidiVoices = MidiField::kVoices, kFieldMidiAudioIn = MidiField::kAudioIn,
-              kFieldMidiSendEarly = MidiField::kSendEarly;
+              kFieldMidiSendEarly = MidiField::kSendEarly, kFieldMidiHostPort = MidiField::kHostPort;
 static_assert(MidiField::kOutputTrack == kFieldOutputTrack);
 constexpr int kMidiRailMeasure = 0, kMidiRailPhrase = 1, kMidiRailLoad = 2; // a MIDI slot's rail (3 hidden, 4 KNOBS)
 const ColumnSpec kOutTrackSpec = makeColumn("OUT TRK", 1, 16); // M3: a PLUGIN instrument's OUTPUT TRACK
@@ -630,9 +643,17 @@ private:
                             play(cursor_).outputTrack, v.playing ? 1 : 0, v.inputMonitored ? 1 : 0, phrases(cursor_),
                             playing(cursor_)})
             h = (h ^ static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))) * 1099511628211ull;
-        for (const auto& name : v.midiPortNames) // the whole names: a port renamed redraws the PORT line
+        for (const int x : {m.hostIndex, m.hostConnected ? 1 : 0, v.midiHostCount})
+            h = (h ^ static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))) * 1099511628211ull;
+        const auto mix = [&](const auto& name) {
             for (const char ch : name)
                 h = (h ^ static_cast<std::uint8_t>(ch)) * 1099511628211ull;
+        };
+        for (const auto& name : v.midiPortNames) // the whole names: a port renamed redraws the PORT line
+            mix(name);
+        for (const auto& name : v.midiHostPorts) // A7b: a device plugged / unplugged
+            mix(name);
+        mix(m.hostName);
         return h;
     }
     static int optional(std::array<char, kNumChars>& text, int v)
@@ -644,9 +665,15 @@ private:
         const auto& m = play(cursor_).midi;
         if (c.spec == &kMidiSpecs[kKnobPort])
         {
-            c.value = static_cast<float>(m.port);
-            const auto name = kPortNames[std::clamp(m.port, 0, 2)];
-            len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(name.size()), name.data());
+            c.value = static_cast<float>(std::min(m.port, 2)); // a list (stepped): the value only for the spec
+            c.stepped = true;
+            if (m.port >= kPortHost) // A7b: the device's name, cut to the knob's width (the info line has more)
+                len = std::snprintf(text.data(), text.size(), "%.10s", m.hostName[0] != 0 ? m.hostName.data() : "--");
+            else
+            {
+                const auto name = kPortNames[std::clamp(m.port, 0, 2)];
+                len = std::snprintf(text.data(), text.size(), "%.*s", static_cast<int>(name.size()), name.data());
+            }
         }
         else if (c.spec == &kMidiSpecs[kKnobChannel])
         {
@@ -704,8 +731,18 @@ private:
             return false;
         const auto& m = play(cursor_).midi;
         const auto send = [&](int field, int value) { host_->command({"trk.insParam", cursor_, field, value}); };
-        if (&spec == &kMidiSpecs[kKnobPort])
-            send(kFieldMidiPort, std::clamp(m.port + detents, 0, 2));
+        if (&spec == &kMidiSpecs[kKnobPort]) // DIN · USB · BOTH · the host devices (A7b)
+        {
+            const auto& v = view();
+            const int at = portPosition(v, m);
+            const int to = std::clamp(at + detents, 0, std::max(portLast(v, m), 2));
+            if (to == at)
+                return true;
+            if (to < kPortHost)
+                send(kFieldMidiPort, to);
+            else if (to - kPortHost < v.midiHostCount)
+                send(kFieldMidiHostPort, to - kPortHost);
+        }
         else if (&spec == &kMidiSpecs[kKnobChannel])
             send(kFieldMidiChannel, std::clamp(m.channel + detents, 1, 16));
         else if (&spec == &kMidiSpecs[kKnobProgram])
@@ -740,11 +777,15 @@ private:
         std::snprintf(text, sizeof text, "MIDI  %s", v.instrumentNames[static_cast<std::size_t>(cursor_)].data());
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text1, text);
         y += 30;
-        // PORT (the port's name: the desktop's ports by name, the unit's DIN / USB-B), CH, PROGRAM, BANK.
-        const int port = std::clamp(m.port, 0, 2);
-        const auto name = [&](int k) { return v.midiPortNames[static_cast<std::size_t>(k)][0] != 0 ? v.midiPortNames[static_cast<std::size_t>(k)].data() : "not connected"; };
+        // PORT (the port's name: the desktop's ports by name, the unit's DIN / USB-B; A7b: a USB host device), CH,
+        // PROGRAM, BANK.
+        const int port = std::clamp(m.port, 0, kPortHost);
+        const auto name = [&](int k) { return v.midiPortNames[static_cast<std::size_t>(k)][0] != 0 ? v.midiPortNames[static_cast<std::size_t>(k)].data() : "NOT CONNECTED"; };
         char ports[80];
-        if (port == 2)
+        if (port == kPortHost)
+            std::snprintf(ports, sizeof ports, m.hostConnected ? "%.20s" : "%.20s: NOT CONNECTED", // fits the panel
+                          m.hostName[0] != 0 ? m.hostName.data() : "--");
+        else if (port == 2)
             std::snprintf(ports, sizeof ports, "%s + %s", name(0), name(1));
         else
             std::snprintf(ports, sizeof ports, "%s", name(port));
@@ -759,11 +800,14 @@ private:
                       kPortNames[port].data(), ports, m.channel);
         dl.text(kInfoX, y, Align::Left, TextStyleId::Body, p.text2, text);
         y += 26;
-        const bool missing = (port != 1 && v.midiPortNames[0][0] == 0) || (port != 0 && v.midiPortNames[1][0] == 0);
-        if (missing) // DIN / USB = the ports SYNC SOURCE SELECT's SYNC PORT names (MidiHost)
+        // Nothing behind it (DIN / USB unmapped, a desktop; a host device unplugged): pick another with PORT. (Not SYNC
+        // SOURCE SELECT: a port picked there also changes the sync source.)
+        const bool missing = port == kPortHost ? ! m.hostConnected
+                                               : (port != 1 && v.midiPortNames[0][0] == 0) ||
+                                                     (port != 0 && v.midiPortNames[1][0] == 0);
+        if (missing)
         {
-            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.warn,
-                    "not connected \xE2\x80\x94 set it in UTILITY \xE2\x80\xBA SYNC \xE2\x80\xBA SYNC SOURCE SELECT");
+            dl.text(kInfoX, y, Align::Left, TextStyleId::Caption, p.warn, "Pick a connected port with the PORT knob (knob 1).");
             y += 22;
         }
         std::snprintf(text, sizeof text, "PROGRAM %s  \xC2\xB7  BANK %s / %s", opt(a, m.program), opt(b, m.bankMsb),

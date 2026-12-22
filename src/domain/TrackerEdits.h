@@ -72,7 +72,7 @@ enum class InstrumentField : int
     Slices,    // 0 = SLICED notes off, else on with that grid count (snapped to 2 / 4 / 8 / 16 / 32 / 64)
     OutputTrack, // M3: a PLUGIN / MIDI instrument's OUTPUT TRACK 0–15
     // 0.10.0: a MIDI instrument (refused on other slots)
-    MidiPort,      // 0 DIN, 1 USB, 2 BOTH
+    MidiPort,      // 0 DIN, 1 USB, 2 BOTH (forgets a host device)
     MidiChannel,   // 1–16
     MidiProgram,   // −1 = none, 0–127
     MidiBankMsb,   // −1 = none, 0–127
@@ -81,12 +81,17 @@ enum class InstrumentField : int
     MidiVoices,    // 0 POLY, 1 MONO
     MidiAudioIn,   // 0 OFF, 1 STEREO, 2 L, 3 R
     MidiSendEarly, // 0–1000 tenths of a millisecond
+    MidiHostPort,  // A7b: a USB host device — by name only (trackerSetMidiHostPort); refused here
 };
 bool trackerSetInstrumentField(edit::CommandBus&, int instrument, InstrumentField, std::int64_t value,
                                std::int64_t frames = 0);
 // 0.10.0 MEASURE (design §6.4): a MIDI slot's SEND EARLY from a good measurement (0.1 ms, clamped to 0–100 ms). Its own
 // undo step "MEASURE" (never merged with a SEND EARLY knob turn); false when unchanged or not a MIDI slot.
 bool trackerSetMeasuredSendEarly(edit::CommandBus&, int instrument, int tenthsMs);
+// 0.10.0 A7b: a MIDI slot sends to a further MIDI port (a USB device on the unit's USB-A host port, a desktop port),
+// named as the port list shows it (MidiPortSel::Host + hostPort). Coalesces with the PORT knob's turns ("INSTRUMENT").
+// False when not a MIDI slot, the name is empty or nothing changed.
+bool trackerSetMidiHostPort(edit::CommandBus&, int instrument, const std::string& portName);
 // P2 POOL: an instrument's label (its own name, else the sample's / plug-in's), "" for an empty or missing slot.
 std::string trackerInstrumentLabel(const model::Project&, int index);
 // DUPLICATE: instrument `index` copied into the first empty slot after it (wrapping, below `limit`). Returns that

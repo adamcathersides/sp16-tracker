@@ -219,6 +219,7 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::OutputTrack: inst.outputTrack = static_cast<int>(std::clamp<std::int64_t>(value, 0, core::kTracks - 1)); break;
         case InstrumentField::MidiPort:
             inst.midi.port = static_cast<model::MidiPortSel>(std::clamp<std::int64_t>(value, 0, 2));
+            inst.midi.hostPort.clear(); // DIN / USB / BOTH: no host device any more
             break;
         case InstrumentField::MidiChannel: inst.midi.channel = static_cast<int>(std::clamp<std::int64_t>(value, 1, 16)); break;
         case InstrumentField::MidiProgram: inst.midi.program = static_cast<int>(std::clamp<std::int64_t>(value, -1, 127)); break;
@@ -234,7 +235,20 @@ bool trackerSetInstrumentField(edit::CommandBus& bus, int instrument, Instrument
         case InstrumentField::MidiSendEarly:
             inst.midi.sendEarlyTenthsMs = static_cast<int>(std::clamp<std::int64_t>(value, 0, 1000));
             break;
+        case InstrumentField::MidiHostPort: return false; // a device is named, not numbered: trackerSetMidiHostPort
     }
+    return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
+}
+
+bool trackerSetMidiHostPort(edit::CommandBus& bus, int instrument, const std::string& portName)
+{
+    auto next = bus.project().instruments;
+    if (portName.empty() || instrument < 0 || instrument >= static_cast<int>(next.size()) ||
+        ! next[static_cast<std::size_t>(instrument)].isMidi())
+        return false;
+    auto& m = next[static_cast<std::size_t>(instrument)].midi;
+    m.port = model::MidiPortSel::Host;
+    m.hostPort = portName;
     return commitInstruments(bus, std::move(next), "INSTRUMENT", edit::Coalesce::Yes);
 }
 
@@ -261,6 +275,28 @@ int trackerKitInstrument(const model::Project& p, int pad) noexcept
                                                                                           : pad;
 }
 
+namespace
+{
+// A host port's name for a slot's label: trimmed, at most 9 bytes (cut at a UTF-8 character's start), so that
+// "<name> CH 02" fits the 15 characters a slot's name shows (TrackerView::kNameChars).
+std::string shortPortName(const std::string& name)
+{
+    constexpr std::size_t kMax = 9;
+    const auto first = name.find_first_not_of(' ');
+    std::string s = first == std::string::npos ? std::string {} : name.substr(first);
+    if (s.size() > kMax)
+    {
+        std::size_t cut = kMax;
+        while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0u) == 0x80u)
+            --cut;
+        s.resize(cut);
+    }
+    while (! s.empty() && s.back() == ' ')
+        s.pop_back();
+    return s;
+}
+} // namespace
+
 std::string trackerInstrumentLabel(const model::Project& p, int index)
 {
     if (index < 0 || index >= static_cast<int>(p.instruments.size()))
@@ -274,9 +310,15 @@ std::string trackerInstrumentLabel(const model::Project& p, int index)
     {
         constexpr const char* kPorts[] = {"DIN", "USB", "BOTH"};
         char label[32];
+        const int ch = std::clamp(in.midi.channel, 1, 16);
+        if (in.midi.port == model::MidiPortSel::Host) // A7b: "USB Synth CH 02" — the device's name, short
+        {
+            const auto device = shortPortName(in.midi.hostPort);
+            std::snprintf(label, sizeof label, "%s CH %02d", device.c_str(), ch);
+            return label;
+        }
         // "DIN CH 02": every place showing it already says MIDI (badge, chip caption, page line), 0.10.0 review.
-        std::snprintf(label, sizeof label, "%s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)],
-                      std::clamp(in.midi.channel, 1, 16));
+        std::snprintf(label, sizeof label, "%s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)], ch);
         return label;
     }
     if (in.isPlugin())

@@ -1923,7 +1923,7 @@ TEST_CASE("snapshot.instrument_menu: a MIDI slot — the MIDI badge and card (it
 }
 
 TEST_CASE("snapshot.tracker: the MIDI page — MEASURING… on its button (a tap cancels), NO RESULT, the phrase caption, "
-          "where to set a missing port; its hidden rail item is neither focusable nor tappable (fork 0.10.0)",
+          "a missing port (NOT CONNECTED: pick one with PORT); its hidden rail item is neither focusable nor tappable (fork 0.10.0)",
           "[snapshot][tracker][midi]")
 {
     snapshot::ShellFixture fx;
@@ -1963,8 +1963,10 @@ TEST_CASE("snapshot.tracker: the MIDI page — MEASURING… on its button (a tap
     // A port with nothing behind it: where to set it.
     v.midiPortNames[0][0] = 0;
     t = texts(fx.settle());
-    CHECK(has(t, "PORT DIN (not connected)  \xC2\xB7  CH 02"));
-    CHECK(has(t, "not connected \xE2\x80\x94 set it in UTILITY \xE2\x80\xBA SYNC \xE2\x80\xBA SYNC SOURCE SELECT"));
+    CHECK(has(t, "PORT DIN (NOT CONNECTED)  \xC2\xB7  CH 02"));
+    CHECK(has(t, "Pick a connected port with the PORT knob (knob 1)."));
+    for (const auto& s : t) // A7b: no pointer to SYNC SOURCE SELECT (a port picked there also changes the sync)
+        CHECK(s.find("SYNC SOURCE") == std::string::npos);
     snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-no-port.ppm");
 
     // The 4th rail item is hidden on a MIDI slot: a tap does not reach it, the rotary skips it.
@@ -1973,4 +1975,63 @@ TEST_CASE("snapshot.tracker: the MIDI page — MEASURING… on its button (a tap
     fx.shell->focus().focused = 2; // LOAD
     fx.shell->dispatch({hal::ControlEvent::Kind::Turn, sp16::Control::Selector, 1}, fx.now);
     CHECK(fx.shell->focus().focused != 3);
+}
+
+TEST_CASE("snapshot.tracker: the MIDI page's PORT knob — DIN · USB · BOTH, then the USB host devices by name; a host "
+          "device unplugged stays selected as NOT CONNECTED (fork 0.10.0 A7b)",
+          "[snapshot][tracker][midi]")
+{
+    using M = gui::screens::TrackerView::MidiField;
+    snapshot::ShellFixture fx;
+    auto& v = midiView();
+    v.midiHostCount = 2;
+    std::snprintf(v.midiHostPorts[0].data(), v.midiHostPorts[0].size(), "USB Synth");
+    std::snprintf(v.midiHostPorts[1].data(), v.midiHostPorts[1].size(), "USB Drum Machine");
+    auto& m = v.instrumentPlay[4].midi;
+    m.port = 2; // BOTH
+    fx.views["tracker"] = &v;
+    fx.values.set("tracker.currentInstrument", 0, 4.0f);
+    REQUIRE(fx.shell->open("track.instrument"));
+    fx.settle();
+    fx.sent.clear();
+    turnKnob(fx, 1, 1); // BOTH → the first host device
+    CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kHostPort) + " 0"));
+    fx.sent.clear();
+    turnKnob(fx, 1, 5); // past the last: the last
+    CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kHostPort) + " 1"));
+
+    // A host device picked (what the app shows after it).
+    m.port = 3;
+    m.hostIndex = 0;
+    m.hostConnected = true;
+    std::snprintf(m.hostName.data(), m.hostName.size(), "USB Synth");
+    std::snprintf(v.instrumentNames[4].data(), v.instrumentNames[4].size(), "USB Synth CH 02");
+    auto t = texts(fx.settle());
+    CHECK(has(t, "USB Synth")); // the knob's value
+    CHECK(has(t, "PORT USB HOST (USB Synth)  \xC2\xB7  CH 02"));
+    CHECK_FALSE(has(t, "Pick a connected port with the PORT knob (knob 1)."));
+    snapshot::writePpm(snapshot::render(fx.settle()), std::string(APP_ARTIFACT_DIR) + "/instrument-midi-host.ppm");
+    fx.sent.clear();
+    turnKnob(fx, 1, 1); // the next device
+    CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kHostPort) + " 1"));
+    fx.sent.clear();
+    turnKnob(fx, 1, -1); // back to BOTH
+    CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kPort) + " 2"));
+
+    // Unplugged: still selected (its name kept), NOT CONNECTED, and where to pick another.
+    v.midiHostCount = 1;
+    std::snprintf(v.midiHostPorts[0].data(), v.midiHostPorts[0].size(), "USB Drum Machine");
+    v.midiHostPorts[1][0] = 0;
+    m.hostIndex = -1;
+    m.hostConnected = false;
+    t = texts(fx.settle());
+    CHECK(has(t, "PORT USB HOST (USB Synth: NOT CONNECTED)  \xC2\xB7  CH 02"));
+    CHECK(has(t, "Pick a connected port with the PORT knob (knob 1)."));
+    snapshot::writePpm(snapshot::render(fx.settle()),
+                       std::string(APP_ARTIFACT_DIR) + "/instrument-midi-host-not-connected.ppm");
+    fx.sent.clear();
+    turnKnob(fx, 1, 1); // nothing after it
+    CHECK(fx.sent.empty());
+    turnKnob(fx, 1, -1); // the attached device before it
+    CHECK(sentStartsWith(fx, "trk.insParam 4 " + std::to_string(M::kHostPort) + " 0"));
 }

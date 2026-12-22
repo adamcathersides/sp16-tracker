@@ -430,6 +430,48 @@ TEST_CASE("model codec: a MIDI instrument (fork, 0.10.0, TrackerInstrument tag 2
     CHECK_FALSE(back->instruments[0].isMidi());
 }
 
+TEST_CASE("model codec: a MIDI slot on a USB host device (fork, 0.10.0, MidiInstrument tag 11) round-trips; older MIDI "
+          "slots load without one",
+          "[services][codec][midi]")
+{
+    auto p = std::make_unique<model::Project>();
+    p->instruments.resize(1);
+    auto& m = p->instruments[0];
+    m.midi.enabled = true;
+    m.midi.port = model::MidiPortSel::Host;
+    m.midi.hostPort = "USB Synth MIDI 1";
+    const auto bytes = cbor::encode(toCbor(*p));
+    auto back = std::make_unique<model::Project>();
+    DecodeReport report;
+    fromCbor(cbor::decode(bytes).value(), *back, report, "project");
+    CHECK(report.warnings.empty());
+    CHECK(back->instruments == p->instruments);
+    CHECK(back->instruments[0].midi.port == model::MidiPortSel::Host);
+    CHECK(back->instruments[0].midi.hostPort == "USB Synth MIDI 1");
+
+    // A MIDI slot saved before host ports (tags 1–10 only): no host port, its port as saved.
+    cbor::Value old(cbor::Map {});
+    old.set(1, true);
+    old.set(2, 1); // USB
+    old.set(3, 4);
+    model::MidiInstrument in;
+    DecodeReport r2;
+    fromCbor(old, in, r2);
+    CHECK(r2.warnings.empty());
+    CHECK(in.enabled);
+    CHECK(in.port == model::MidiPortSel::Usb);
+    CHECK(in.channel == 4);
+    CHECK(in.hostPort.empty());
+    // The encoder leaves an empty host port out.
+    model::MidiInstrument din;
+    din.enabled = true;
+    bool hasTag11 = false;
+    const auto encDin = toCbor(din);
+    for (const auto& [k, v] : encDin.asMap())
+        hasTag11 = hasTag11 || (k == cbor::Value(11));
+    CHECK_FALSE(hasTag11);
+}
+
 TEST_CASE("model codec: an instrument saved before the MIDI slot loads with midi off", "[services][codec][midi]")
 {
     // The encoder leaves a default midi out (tag 26) ...

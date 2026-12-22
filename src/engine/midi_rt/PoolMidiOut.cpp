@@ -40,6 +40,7 @@ std::uint32_t PoolMidiOut::ports(const voice::PoolMidi& m) const noexcept
         p |= din_;
     if (m.portMask & 2u)
         p |= usb_;
+    p |= m.hostMask; // A7b: a USB host / desktop port's hub slot
     return p & ((1u << kMaxPorts) - 1u);
 }
 

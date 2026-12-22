@@ -33,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deck::base::threads
@@ -86,6 +87,14 @@ public:
     // Fork (0.10.0): the name of the port a MIDI pool slot's PORT reaches — 0 "DIN", 1 "USB" (the slots MIDI SYNC
     // PORT makes DIN / USB, as MidiSyncPorts tells the engine); "" = none connected there.
     std::string poolPortName(int which) const;
+    // Fork (0.10.0 A7b): MIDI pool slots on a further port (a USB device on the unit's USB-A host port; the desktop's
+    // ports) — hostPortNames: the attached output ports other than the "DIN" / "USB" slots, by slot (PORT's list
+    // after DIN · USB · BOTH); hostPortMask: the hub slot a slot's saved port name reaches now (bit = slot; the exact
+    // name, else case-insensitive; of two, the lowest slot), 0 = not attached. portsGeneration counts the changes of
+    // the port list (attach / detach): a new value = resolve again (app/SampleHost).
+    std::vector<std::string> hostPortNames() const;
+    std::uint32_t hostPortMask(std::string_view name) const;
+    std::uint64_t portsGeneration() const noexcept { return portsGeneration_; }
     midi::PortManager& ports() noexcept { return *ports_; }
     pdjl::ProDjLinkListener& proDjLink() noexcept { return *pdjl_; }
     AudioBeatSync& audioSync() noexcept { return *audio_; }
@@ -137,6 +146,7 @@ private:
     double lastScanMs_ = -1e18;
     std::uint64_t posts_ = 0;
     std::uint32_t tapped_ = 0;
+    std::uint64_t portsGeneration_ = 0;
     std::uint64_t project_ = 0; // fork (0.10.0): the bus generation last seen (a new project ends held pool MIDI notes)
 };
 } // namespace app

@@ -121,6 +121,7 @@ struct MidiInstrument
     MidiVoices voices = MidiVoices::Poly;
     AudioReturn audioIn = AudioReturn::Stereo;
     int sendEarlyTenthsMs = 0;          // 0–1000 (tenths of a millisecond: 0.0–100.0 ms)
+    std::string hostPort {};            // port Host: the device's port name as listed (ALSA's), "" = none
     Unknown unknown {};
     friend bool operator== (const MidiInstrument&, const MidiInstrument&) = default;
 };

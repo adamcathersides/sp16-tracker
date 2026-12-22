@@ -51,6 +51,7 @@ static_assert(MidiField::kTranspose == static_cast<int>(domain::InstrumentField:
 static_assert(MidiField::kVoices == static_cast<int>(domain::InstrumentField::MidiVoices));
 static_assert(MidiField::kAudioIn == static_cast<int>(domain::InstrumentField::MidiAudioIn));
 static_assert(MidiField::kSendEarly == static_cast<int>(domain::InstrumentField::MidiSendEarly));
+static_assert(MidiField::kHostPort == static_cast<int>(domain::InstrumentField::MidiHostPort));
 using gui::screens::TrackerCellKind;
 
 constexpr std::uint8_t kAuditionPort = 0xEE;
@@ -297,6 +298,7 @@ struct TrackerPart
     std::array<std::int16_t, gui::screens::TrackerView::kInstruments> latencyTenths {};
     int measuring = -1;
     std::vector<engine::voice::PoolSettings> planStore; // the MIDI slots' return settings (planReturns' input)
+    std::vector<std::string> hostPorts; // A7b: PORT's host devices as the view shows them (trk.insParam names them)
     // A result belongs to the slot's MIDI set-up as it was measured (SEND EARLY left out): the slot changed
     // (cleared, replaced, duplicated into, another port / channel / sound, undo / redo) or another project = forgotten.
     std::array<model::MidiInstrument, gui::screens::TrackerView::kInstruments> latencyKey {};
@@ -349,6 +351,20 @@ struct TrackerPart
         }
         return engine::sources::planReturns(slots.data(), n);
     }
+    // A7b: a saved host port's place in hostPorts (the exact name, else case-insensitive, as MidiHost resolves it).
+    int hostIndexOf(const std::string& name) const
+    {
+        const auto lower = [](std::string s) {
+            for (auto& ch : s)
+                ch = static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+            return s;
+        };
+        for (const bool exact : {true, false})
+            for (std::size_t k = 0; k < hostPorts.size(); ++k)
+                if (exact ? hostPorts[k] == name : lower(hostPorts[k]) == lower(name))
+                    return static_cast<int>(k);
+        return -1;
+    }
     // What every MIDI slot's page shows: the port names (the desktop's by name), playing, the input monitor.
     void fillMidiShared()
     {
@@ -358,6 +374,13 @@ struct TrackerPart
             std::snprintf(view.midiPortNames[static_cast<std::size_t>(k)].data(), view.midiPortNames[0].size(), "%s",
                           name.c_str());
         }
+        hostPorts = sh.ctx.midi != nullptr ? sh.ctx.midi->hostPortNames() : std::vector<std::string> {};
+        if (hostPorts.size() > static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts))
+            hostPorts.resize(static_cast<std::size_t>(gui::screens::TrackerView::kHostPorts));
+        view.midiHostCount = static_cast<int>(hostPorts.size());
+        for (std::size_t k = 0; k < view.midiHostPorts.size(); ++k)
+            std::snprintf(view.midiHostPorts[k].data(), view.midiHostPorts[k].size(), "%s",
+                          k < hostPorts.size() ? hostPorts[k].c_str() : "");
         view.playing = false;
         view.inputMonitored = false;
         if (sh.ctx.engine != nullptr)
@@ -391,6 +414,12 @@ struct TrackerPart
         m.mono = mi.voices == model::MidiVoices::Mono;
         m.audioIn = static_cast<int>(mi.audioIn);
         m.sendEarly = mi.sendEarlyTenthsMs;
+        if (mi.port == model::MidiPortSel::Host) // A7b: its device, and whether (and where in PORT's list) it is now
+        {
+            std::snprintf(m.hostName.data(), m.hostName.size(), "%s", mi.hostPort.c_str());
+            m.hostConnected = sh.ctx.midi != nullptr && sh.ctx.midi->hostPortMask(mi.hostPort) != 0;
+            m.hostIndex = m.hostConnected ? hostIndexOf(mi.hostPort) : -1;
+        }
         m.latencyHits = latencyHits[at];
         m.latencyTenths = latencyTenths[at];
         // The return: its own lane, a lower slot's shared one, or refused (the lane on the other track that takes
@@ -914,7 +943,11 @@ void registerTracker(UiRouter& r, Shared& sh)
     // trk.instClear: a = instrument: the slot is emptied. (trk.instFromTrack went with P1 one pool: no track sounds.)
     // trk.insParam (fork, tracker-first M2): a = instrument, b = domain::InstrumentField, c = the value (frames,
     // 0 / 1, semitones, cents, 0–127). Positions are clamped against the loaded sample.
+    // 0.10.0 A7b: b = MidiHostPort, c = the index in the view's midiHostPorts: that device, by name.
     r.addCommand("trk.insParam", [part](const gui::UiCommand& c) {
+        if (c.b == static_cast<int>(domain::InstrumentField::MidiHostPort))
+            return c.c >= 0 && c.c < static_cast<int>(part->hostPorts.size()) &&
+                   domain::trackerSetMidiHostPort(part->sh.bus(), c.a, part->hostPorts[static_cast<std::size_t>(c.c)]);
         if (c.b < 0 || c.b > static_cast<int>(domain::InstrumentField::MidiSendEarly)) // 0.10.0: the MIDI fields too
             return false;
         return domain::trackerSetInstrumentField(part->sh.bus(), c.a, static_cast<domain::InstrumentField>(c.b), c.c,

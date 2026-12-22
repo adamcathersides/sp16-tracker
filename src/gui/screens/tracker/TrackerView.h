@@ -54,7 +54,12 @@ struct TrackerView
     // Fork 0.10.0 (design §6.5): a MIDI slot's settings (model::MidiInstrument) and what its page tells about it.
     struct MidiPlay
     {
-        int port = 0;                   // 0 DIN, 1 USB, 2 BOTH
+        int port = 0;                   // 0 DIN, 1 USB, 2 BOTH, 3 HOST (A7b: a USB host / desktop port by name)
+        // HOST: the device's name (saved in the slot) and where it is in midiHostPorts (−1 = not connected now).
+        // hostConnected: attached now (in the list, or as one of the DIN / USB slots on a desktop).
+        int hostIndex = -1;
+        bool hostConnected = false;
+        std::array<char, 32> hostName {};
         int channel = 1;                // 1–16
         int program = -1, bankMsb = -1, bankLsb = -1; // −1 = none, 0–127
         int transpose = 0;              // −48…+48
@@ -76,7 +81,8 @@ struct TrackerView
     struct MidiField
     {
         static constexpr int kOutputTrack = 13, kPort = 14, kChannel = 15, kProgram = 16, kBankMsb = 17, kBankLsb = 18,
-                             kTranspose = 19, kVoices = 20, kAudioIn = 21, kSendEarly = 22;
+                             kTranspose = 19, kVoices = 20, kAudioIn = 21, kSendEarly = 22,
+                             kHostPort = 23; // A7b: c = the index in midiHostPorts (the app names it)
     };
     // Fork, tracker-first M2: each instrument's playback settings (INSTRUMENT page). Positions in frames of its sample;
     // frames 0 = not loaded (positions cannot be shown as a share of it yet).
@@ -97,6 +103,11 @@ struct TrackerView
     // 0.10.0: the MIDI ports a MIDI slot's PORT names — [0] "DIN", [1] "USB" (the port's name, "" = none connected);
     // the transport plays (MEASURE waits for a stop); the input monitor is on while a return is live (heard twice).
     std::array<std::array<char, 32>, 2> midiPortNames {};
+    // A7b: the further MIDI output ports attached now (a USB device on the USB-A host port, the desktop's ports), PORT's
+    // choices after DIN · USB · BOTH (MidiHost::hostPortNames).
+    static constexpr int kHostPorts = 8;
+    std::array<std::array<char, 32>, kHostPorts> midiHostPorts {};
+    int midiHostCount = 0;
     bool playing = false;
     bool inputMonitored = false;
     // P3 JAM: the instrument each pad plays in KIT (PLAY mode), resolved (the kit's, else slot n).

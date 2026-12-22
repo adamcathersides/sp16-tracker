@@ -219,6 +219,30 @@ TEST_CASE("poolmidi: ports follow the slot's mask (DIN, USB, BOTH)", "[poolmidi]
     CHECK(r.out.heldCount() == 0);
 }
 
+TEST_CASE("poolmidi: a host-port slot (0.10.0 A7b) sends to its hostMask only, beside DIN / USB when both are set",
+          "[poolmidi]")
+{
+    Rig r;
+    r.out.setPorts(1u << 0, 1u << 1);
+    auto& m = r.midi(1);
+    m.portMask = 0;
+    m.hostMask = 1u << 6;
+    CHECK(r.out.ports(m) == 1u << 6);
+    r.on(0, 1, 60);
+    r.run();
+    REQUIRE(r.wire.size() == 1);
+    CHECK(r.wire[0].port == 6);
+    m.hostMask = 0; // unplugged: no port at all
+    CHECK(r.out.ports(m) == 0u);
+    r.on(0, 1, 62);
+    r.run();
+    CHECK(r.wire == std::vector<Msg> {{6, 0, 0x80, 60, 0}}); // only the Off of what it held (at its stored port)
+    CHECK(r.out.heldCount() == 0);
+    m.portMask = 1;
+    m.hostMask = 1u << 2;
+    CHECK(r.out.ports(m) == ((1u << 0) | (1u << 2)));
+}
+
 TEST_CASE("poolmidi: program only when it differs", "[poolmidi]")
 {
     Rig r;

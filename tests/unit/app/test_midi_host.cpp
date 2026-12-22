@@ -538,3 +538,104 @@ TEST_CASE("app: a MIDI slot end to end — LOAD MIDI, a song note's bytes at the
     r.bus.setApplyHook({});
     samples.detach();
 }
+
+// Fork 0.10.0 A7b: a MIDI slot on a USB host device (the unit's USB-A, the desktop's ports): the PORT list offers the
+// attached further output ports by name (not the DIN / USB slots); picking one stores its name; SampleHost sends the
+// hub slot it resolves to (exact name, else case-insensitive, the first attached of two with one name) and resolves it
+// again when the ports change — unplugged = no port (the view says NOT CONNECTED, the slot keeps the name), replugged =
+// back without the user doing anything.
+TEST_CASE("app: a MIDI slot on a USB host device — PORT lists it, hot-plug re-resolves the hub slot (fork 0.10.0)",
+          "[poolmidi][trk][midi]")
+{
+    using gui::screens::TrackerView;
+    Rig r;
+    r.system.add("din", "DIN", 0);
+    r.system.add("usb-b", "USB-B", 1);
+    r.system.add("host:a", "USB Synth");
+    app::SampleHost samples(base::threads::ThreadMap {}, {}, [] { return std::filesystem::path {}; });
+    samples.attach(r.engine);
+    r.bus.setApplyHook([&](const edit::ChangeSet& c, const model::Project& p) { r.engine.sync().apply(c, p); });
+    r.start();
+    samples.setMidiPorts(r.host.get());
+    app::AppContext ctx;
+    ctx.bus = &r.bus;
+    ctx.engine = &r.engine;
+    ctx.samples = &samples;
+    ctx.settings = &r.settings;
+    ctx.midi = r.host.get();
+    ToastHost shell;
+    ctx.host = &shell;
+    app::UiRouter router;
+    app::registerTrackArea(router, ctx);
+    shell.source = &router.values();
+    r.engine.sync().installProject(r.bus.project());
+    double ui = 0;
+    const auto frame = [&] {
+        r.step();
+        samples.frame();
+        router.frame(ui += 16);
+        r.engine.engine().processBlock();
+    };
+    frame();
+    REQUIRE(r.host->slots()[2]);
+    const auto view = [&] { return static_cast<const TrackerView*>(router.view("tracker")); };
+    const auto hostMask = [&] { return r.engine.engine().poolSettings(4).midi.hostMask; };
+
+    REQUIRE(router.command({"trk.insMidi", 4, 0, 0}));
+    REQUIRE(router.command({"trk.insParam", 4, static_cast<int>(domain::InstrumentField::MidiChannel), 2}));
+    frame();
+    REQUIRE(view()->midiHostCount == 1); // the further port only (DIN / USB-B are PORT's DIN / USB)
+    CHECK(std::string(view()->midiHostPorts[0].data()) == "USB Synth");
+    REQUIRE(router.command({"trk.insParam", 4, TrackerView::MidiField::kHostPort, 0}));
+    CHECK(r.bus.project().instruments[4].midi.port == model::MidiPortSel::Host);
+    CHECK(r.bus.project().instruments[4].midi.hostPort == "USB Synth");
+    CHECK_FALSE(router.command({"trk.insParam", 4, TrackerView::MidiField::kHostPort, 5})); // not listed
+    frame();
+    CHECK(hostMask() == 1u << 2);
+    CHECK(r.engine.engine().poolSettings(4).midi.portMask == 0);
+    {
+        const auto& m = view()->instrumentPlay[4].midi;
+        CHECK(m.port == 3);
+        CHECK(m.hostIndex == 0);
+        CHECK(std::string(m.hostName.data()) == "USB Synth");
+        CHECK(std::string(view()->instrumentNames[4].data()) == "USB Synth CH 02");
+    }
+
+    // Unplugged: no port; the slot keeps its device and the view says it is not connected.
+    r.system.remove("host:a");
+    frame();
+    frame();
+    CHECK(hostMask() == 0u);
+    CHECK(r.bus.project().instruments[4].midi.hostPort == "USB Synth");
+    CHECK(view()->midiHostCount == 0);
+    CHECK(view()->instrumentPlay[4].midi.hostIndex == -1);
+    CHECK(std::string(view()->instrumentPlay[4].midi.hostName.data()) == "USB Synth");
+
+    // Replugged (named in other case, another id): back on its own, case-insensitive.
+    r.system.add("host:b", "usb synth");
+    frame();
+    frame();
+    CHECK(hostMask() == 1u << 2);
+    CHECK(view()->instrumentPlay[4].midi.hostIndex == 0);
+
+    // Two with the same name: the exact name wins over the case-insensitive one; of two exact ones the first slot.
+    r.system.add("host:c", "USB Synth");
+    frame();
+    frame();
+    REQUIRE(r.host->slots()[3]);
+    CHECK(hostMask() == 1u << 3); // exact beats "usb synth" in slot 2
+    r.system.add("host:d", "USB Synth");
+    frame();
+    frame();
+    CHECK(hostMask() == 1u << 3); // the first of the exact ones
+    CHECK(r.host->hostPortMask("USB Synth") == 1u << 3);
+    CHECK(r.host->hostPortMask("nothing") == 0u);
+
+    // DIN again: the host device forgotten, nothing on a host slot.
+    REQUIRE(router.command({"trk.insParam", 4, static_cast<int>(domain::InstrumentField::MidiPort), 0}));
+    frame();
+    CHECK(hostMask() == 0u);
+    CHECK(r.engine.engine().poolSettings(4).midi.portMask == 1);
+    CHECK(r.bus.project().instruments[4].midi.hostPort.empty());
+    samples.setMidiPorts(nullptr);
+}

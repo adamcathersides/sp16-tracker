@@ -9,7 +9,9 @@ namespace model
 enum class TrackType : std::uint8_t { Sample, Thru, Midi, As1, Plugin };
 // Pad hits (M p.18, p.38); Toggle is freesp16's E11 (latch on, latch off). Steps always play one shot.
 // Fork (0.10.0): a MIDI pool instrument — which ports it sends on, mono / poly, and which LINE IN side its audio returns on.
-enum class MidiPortSel : std::uint8_t { Din, Usb, Both };
+// Host (A7b): a further port by its name (MidiInstrument::hostPort) — a USB device on the unit's USB-A host port, a
+// desktop MIDI port.
+enum class MidiPortSel : std::uint8_t { Din, Usb, Both, Host };
 enum class MidiVoices : std::uint8_t { Poly, Mono };
 enum class AudioReturn : std::uint8_t { Off, Stereo, Left, Right };
 enum class TriggerMode : std::uint8_t { OneShot, Gate, Toggle };

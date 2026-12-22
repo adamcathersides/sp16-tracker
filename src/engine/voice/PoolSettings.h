@@ -16,7 +16,9 @@
 namespace engine::voice
 {
 // Fork (0.10.0): a MIDI pool slot (design §6.1): its notes go out as MIDI, no sample voice starts. portMask bit 0 =
-// the DIN port, bit 1 = the USB port; channel 0–15; −1 = no program / bank message.
+// the DIN port, bit 1 = the USB port; channel 0–15; −1 = no program / bank message. hostMask (A7b): the hub slots
+// (bit = slot) of a USB host / desktop port the app resolved the slot's port name to — 0 = not connected (or not a
+// host port); the app re-resolves it when the ports change.
 struct PoolMidi
 {
     bool on = false;
@@ -27,6 +29,7 @@ struct PoolMidi
     bool mono = false;
     std::uint8_t audioIn = 0; // model::AudioReturn
     std::uint16_t sendEarlyTenthsMs = 0;
+    std::uint32_t hostMask = 0;
     friend bool operator== (const PoolMidi&, const PoolMidi&) = default;
 };
 
