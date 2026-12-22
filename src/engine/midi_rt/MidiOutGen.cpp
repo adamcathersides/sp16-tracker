@@ -204,6 +204,12 @@ void MidiStage::measure(const BlockContext& ctx, bool abort) noexcept
 {
     if (engine_ == nullptr)
         return;
+    if (latencyOwed_) // the last result found the event queue full: again until it goes (the UI waits for it)
+    {
+        if (! engine_->events().pushEvent(latency_))
+            return;
+        latencyOwed_ = false;
+    }
     const auto& tr = engine_->transport().transport();
     const PoolMidiLookup lookup {&engine_->poolSettings(0), Engine::kPoolInstruments};
     const auto& inputs = engine_->buffers().inputs;
@@ -213,6 +219,9 @@ void MidiStage::measure(const BlockContext& ctx, bool abort) noexcept
     b.events = engine_->router().blockEvents();
     b.inputs = inputs.data();
     b.numInputs = static_cast<int>(inputs.size());
+    b.pool = &poolOut_;
+    const TimeAnchor& a = clock_.anchor(); // the same lead the port writers add to every deadline
+    b.minReplyFrames = (a.nsPerFrame > 0.0 ? std::llround(static_cast<double>(a.leadNs) / a.nsPerFrame) : 0) + kBlockFrames;
     b.busy = ctx.playing || tr.state() == transport::State::Playing || tr.state() == transport::State::PreCount;
     b.abort = abort || ctx.stoppedThisBlock || tr.stopAction() != transport::StopAction::None ||
               tr.restartedThisBlock();
@@ -224,7 +233,11 @@ void MidiStage::measure(const BlockContext& ctx, bool abort) noexcept
     e.instrument = static_cast<std::int16_t>(r.instrument);
     e.hits = static_cast<std::int8_t>(r.hits);
     e.tenthsMs = static_cast<std::int16_t>(r.tenthsMs);
-    engine_->events().pushEvent(e);
+    if (! engine_->events().pushEvent(e))
+    {
+        latency_ = e;
+        latencyOwed_ = true;
+    }
 }
 
 void MidiStage::endPoolNotes() noexcept

@@ -37,6 +37,7 @@
 #pragma once
 
 #include "engine/BlockContext.h"
+#include "engine/EngineEvent.h"
 #include "engine/midi_rt/ClockFollower.h"
 #include "engine/midi_rt/ClockOut.h"
 #include "engine/midi_rt/InQueue.h"
@@ -182,6 +183,8 @@ private:
     ClockOut clockOut_;
     PoolMidiOut poolOut_;
     LatencyProbe probe_;
+    EngineEvent latency_ {}; // MEASURE's result while the event queue was full (latencyOwed_)
+    bool latencyOwed_ = false;
     std::array<std::uint64_t, 2> poolChanged_ {}; // bit = pool slot whose held notes end next block
     bool poolAllOff_ = false;
 

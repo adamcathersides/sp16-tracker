@@ -32,6 +32,7 @@ void MidiStage::prepare(double sampleRate) noexcept
     follower_.prepare(sampleRate_);
     outSched_.reset();
     probe_.prepare(sampleRate_);
+    latencyOwed_ = false;
     clockOut_.prepare(sampleRate_);
     pendingStart_ = Pending::None;
     resumePpq_ = -1.0;

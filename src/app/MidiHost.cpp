@@ -69,7 +69,7 @@ MidiHost::~MidiHost()
 bool MidiHost::endPoolNotes() noexcept
 {
     auto& stage = engine_.engine().midi();
-    const int held = stage.poolOut().heldCount();
+    const int held = stage.poolOut().heldCount() + (stage.probe().sounding() ? 1 : 0); // MEASURE's ping too
     stage.endPoolNotes();
     if (held == 0 || ports_->flushOut(500'000'000))
         return true;

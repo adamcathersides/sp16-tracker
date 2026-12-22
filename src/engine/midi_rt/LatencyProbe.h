@@ -5,10 +5,12 @@
 //               kLatencyRefused) while playing / pre-counting, on a slot that is not MIDI, with AUDIO IN OFF or with no
 //               port. The slot's held notes on its ports / channel end first (a pad held while stopped) and its
 //               PROGRAM goes out when the last one sent differs, so the patch measured is the patch the song plays.
-//   floor       100 ms of the return input: its peak. Threshold = max(peak + 20 dB, −50 dBFS).
+//   floor       100 ms of the return input: the peak of its quietest 10 ms (a passing sound does not count).
+//               Threshold = max(that + 20 dB, −50 dBFS).
 //   pings       5 × Note On (C-4 + TRANSPOSE, velocity 127) on the slot's ports / channel at a block start F, its Off at
 //               F + 100 ms. The first sample of the return input (STEREO: either side, LEFT / RIGHT: that side; read
-//               raw, before the return's FX) above the threshold at engine frame G ≥ F is a hit: G − F. None within
+//               raw, before the return's FX) above the threshold at engine frame G ≥ F + the output lead + 1 block
+//               (sooner is physically impossible: a transient, not the reply) is a hit: G − F. None within
 //               1 s = a miss. The next ping waits ≥ 400 ms after the Off (≥ 500 ms after the On) and until the input
 //               has been under the threshold for 20 ms (a ringing tail is not heard as the next reply); still loud
 //               500 ms later = that ping is a miss, not sent. Nothing connected: done ≈ 5.1 s after the request.
@@ -16,7 +18,8 @@
 //               EARLY). Its notes go straight to the scheduler (never the pool sender's held table, the song, the
 //               mixer's record paths).
 //   cancel      PLAY / STOP, MidiMeasure −1 or another slot, the slot's MIDI settings changed (or no longer MIDI), a
-//               project load (requestPoolAllOff), one of its ports reconnected, a live note on the slot: the ping's
+//               project load (requestPoolAllOff), one of its ports reconnected, a live note on the slot or on another
+//               MIDI slot sharing its port + channel or listening on one of its LINE IN sides: the ping's
 //               Off goes out at once (the old address), then hits = kLatencyCancelled.
 //
 // Timeline: F is the engine frame the Note On is scheduled at; the port writer puts it on the wire when frame F is
@@ -43,6 +46,7 @@ public:
     static constexpr int kMinHits = 3; // fewer: the app keeps SEND EARLY
     static constexpr double kFloorS = 0.1, kNoteS = 0.1, kTimeoutS = 1.0, kGapS = 0.4;
     static constexpr double kQuietS = 0.02, kQuietWaitS = 0.5;
+    static constexpr double kFloorWindowS = 0.01; // the floor = the quietest window's peak
     static constexpr float kMarginDb = 20.0f, kMinDbfs = -50.0f;
     static constexpr int kVelocity = 127;
     static constexpr int kRefused = -1, kCancelled = -2; // = EngineEvent::kLatencyRefused / kLatencyCancelled
@@ -62,6 +66,11 @@ public:
         int numInputs = 0;
         bool busy = false;   // playing / pre-count (refuses; cancels)
         bool abort = false;  // a stop edge, a project load, one of its ports reconnected (cancels)
+        // The soonest a reply can come back: the output lead (the port writer sends frame F's message when F is
+        // heard) + 1 block (the engine's inputs are one block late). Earlier = not the synth.
+        std::int64_t minReplyFrames = 0;
+        const PoolMidiOut* pool = nullptr; // for portsOf (the DIN / USB mapping)
+        std::uint32_t portsOf(const voice::PoolMidi& m) const noexcept { return pool != nullptr ? pool->ports(m) : 0u; }
     };
 
     void prepare(double sampleRate) noexcept;
@@ -77,7 +86,8 @@ public:
 
     // One block (before the pool sender). True = `out` holds a result to report.
     bool process(const Block& b, PoolMidiOut& pool, OutScheduler& sched, Result& out) noexcept;
-    // App quit (the audio thread stopped): the ping's Off now, no result.
+    // App quit (the audio thread stopped): the ping's Off now, no result. Refused (the block is full): it stays owed
+    // (sounding()) and goes out at the next end() or block.
     void end(std::int64_t at, OutScheduler& sched) noexcept;
 
 private:
@@ -102,8 +112,8 @@ private:
     std::uint8_t key_ = 60;
     bool programDone_ = false;
     // Floor / threshold.
-    std::int64_t floorLeft_ = 0;
-    float floorPeak_ = 0.0f, threshold_ = 1.0f;
+    std::int64_t floorLeft_ = 0, windowFrames_ = 0, windowLeft_ = 0;
+    float floorPeak_ = 0.0f, windowPeak_ = 0.0f, threshold_ = 1.0f;
     std::int64_t quiet_ = 0; // consecutive input frames under the threshold
     // Pings.
     int pings_ = 0, hits_ = 0;

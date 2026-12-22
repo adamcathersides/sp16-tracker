@@ -31,6 +31,18 @@ bool sameAddress(const voice::PoolMidi& a, const voice::PoolMidi& b) noexcept
            a.audioIn == b.audioIn && a.program == b.program && a.bankMsb == b.bankMsb && a.bankLsb == b.bankLsb;
 }
 
+// The LINE IN sides an AUDIO IN setting listens on: bit 0 L, bit 1 R (OFF: none).
+unsigned sidesOf(std::uint8_t audioIn) noexcept
+{
+    switch (audioIn)
+    {
+        case 1: return 3u;
+        case 2: return 1u;
+        case 3: return 2u;
+        default: return 0u;
+    }
+}
+
 std::int64_t framesOf(double seconds, double rate) noexcept { return static_cast<std::int64_t>(std::lround(seconds * rate)); }
 } // namespace
 
@@ -42,6 +54,7 @@ void LatencyProbe::prepare(double sampleRate) noexcept
     timeoutFrames_ = framesOf(kTimeoutS, rate_);
     spacingFrames_ = framesOf(kNoteS + kGapS, rate_);
     quietFrames_ = framesOf(kQuietS, rate_);
+    windowFrames_ = framesOf(kFloorWindowS, rate_);
     quietWaitFrames_ = framesOf(kQuietWaitS, rate_);
     request_ = queued_ = kNoRequest;
     state_ = State::Idle;
@@ -88,9 +101,24 @@ bool LatencyProbe::cancelWanted(const Block& b) const noexcept
     const voice::PoolMidi* m = b.lookup != nullptr ? b.lookup->get(instrument_) : nullptr;
     if (m == nullptr || ! sameAddress(*m, midi_))
         return true;
-    for (const auto& e : b.events) // a live note on the slot (pads, MIDI in, the tracker's audition)
-        if (e.kind == notes::NoteKind::On && instrumentOf(e) == instrument_)
+    // A live note (pads, MIDI in, the tracker's audition) on the slot — or on another MIDI slot whose note shares the
+    // probe's port + channel (same key: one Off would end both) or whose return listens on a LINE IN side the probe
+    // listens on (its sound would be taken as the reply).
+    for (const auto& e : b.events)
+    {
+        if (e.kind != notes::NoteKind::On)
+            continue;
+        const int i = instrumentOf(e);
+        if (i == instrument_)
             return true;
+        const voice::PoolMidi* o = b.lookup->get(i);
+        if (o == nullptr)
+            continue; // a sample / plug-in slot, or none
+        if ((o->channel & (kChannels - 1)) == (midi_.channel & (kChannels - 1)) && (b.portsOf(*o) & ports_) != 0)
+            return true;
+        if ((sidesOf(o->audioIn) & sidesOf(midi_.audioIn)) != 0)
+            return true;
+    }
     return false;
 }
 
@@ -111,7 +139,9 @@ bool LatencyProbe::start(const Block& b, int instrument, PoolMidiOut& pool, OutS
     programDone_ = pool.prepareProbe(midi_, b.start, sched);
     state_ = State::Floor;
     floorLeft_ = floorFrames_;
-    floorPeak_ = 0.0f;
+    floorPeak_ = -1.0f;
+    windowLeft_ = windowFrames_;
+    windowPeak_ = 0.0f;
     quiet_ = 0;
     pings_ = hits_ = 0;
     listening_ = false;
@@ -176,14 +206,23 @@ bool LatencyProbe::process(const Block& b, PoolMidiOut& pool, OutScheduler& sche
 
     if (state_ == State::Floor)
     {
+        // The floor = the quietest 10 ms window's peak: steady noise reads as its peak, a passing sound (the tail of
+        // a cancelled measurement's reply, a knock) does not raise the threshold.
         for (int i = 0; i < kBlockFrames; ++i)
-            floorPeak_ = std::max(floorPeak_, level(b, i));
+            windowPeak_ = std::max(windowPeak_, level(b, i));
+        windowLeft_ -= kBlockFrames;
         floorLeft_ -= kBlockFrames;
+        if (windowLeft_ <= 0 || floorLeft_ <= 0)
+        {
+            floorPeak_ = floorPeak_ < 0.0f ? windowPeak_ : std::min(floorPeak_, windowPeak_);
+            windowPeak_ = 0.0f;
+            windowLeft_ = windowFrames_;
+        }
         if (floorLeft_ > 0)
             return false;
         const float margin = std::pow(10.0f, kMarginDb / 20.0f), minimum = std::pow(10.0f, kMinDbfs / 20.0f);
         threshold_ = std::max(floorPeak_ * margin, minimum);
-        quiet_ = floorFrames_; // the floor was under it all along
+        quiet_ = 0; // the first ping waits for 20 ms under the threshold too
         state_ = State::Pinging;
         nextPing_ = end; // the first ping at the next block's start
         return false;
@@ -217,7 +256,9 @@ bool LatencyProbe::process(const Block& b, PoolMidiOut& pool, OutScheduler& sche
         if (v > threshold_)
         {
             quiet_ = 0;
-            if (listening_ && b.start + i >= onAt_)
+            // A reply cannot come back sooner than the output lead + 1 block (b.minReplyFrames): a transient
+            // there is not the synth.
+            if (listening_ && b.start + i - onAt_ >= b.minReplyFrames)
             {
                 hitFrames_[static_cast<std::size_t>(hits_++)] = b.start + i - onAt_;
                 listening_ = false;
@@ -244,9 +285,9 @@ bool LatencyProbe::process(const Block& b, PoolMidiOut& pool, OutScheduler& sche
 
 void LatencyProbe::end(std::int64_t at, OutScheduler& sched) noexcept
 {
-    sendOff(at, sched);
-    onPorts_ = 0;
-    state_ = State::Idle;
+    sendOff(at, sched); // a refused port stays in onPorts_ (sounding()): the next end() / block sends it
+    state_ = onPorts_ != 0 ? State::Ending : State::Idle;
+    pending_ = Result {instrument_, kCancelled, 0};
     request_ = queued_ = kNoRequest;
     listening_ = false;
 }
