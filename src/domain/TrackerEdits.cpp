@@ -274,7 +274,8 @@ std::string trackerInstrumentLabel(const model::Project& p, int index)
     {
         constexpr const char* kPorts[] = {"DIN", "USB", "BOTH"};
         char label[32];
-        std::snprintf(label, sizeof label, "MIDI %s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)],
+        // "DIN CH 02": every place showing it already says MIDI (badge, chip caption, page line), 0.10.0 review.
+        std::snprintf(label, sizeof label, "%s CH %02d", kPorts[std::clamp(static_cast<int>(in.midi.port), 0, 2)],
                       std::clamp(in.midi.channel, 1, 16));
         return label;
     }

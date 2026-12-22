@@ -106,7 +106,7 @@ TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced
         CHECK(in.midi.program == -1);
         CHECK(in.midi.audioIn == model::AudioReturn::Stereo);
     }
-    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI DIN CH 01");
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "DIN CH 01");
     CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 4, 2)); // nothing changed
     CHECK_FALSE(domain::trackerLoadMidiInstrument(bus, 128, 2));
     REQUIRE(bus.undo());
@@ -116,11 +116,11 @@ TEST_CASE("tracker: a MIDI instrument (0.10.0) — load, fields, label, replaced
     using F = domain::InstrumentField;
     REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiChannel, 17));
     CHECK(bus.project().instruments[4].midi.channel == 16);
-    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI DIN CH 16");
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "DIN CH 16");
     REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 2));
-    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI BOTH CH 16");
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "BOTH CH 16");
     REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiPort, 1));
-    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "MIDI USB CH 16");
+    CHECK(domain::trackerInstrumentLabel(bus.project(), 4) == "USB CH 16");
     REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, 300));
     CHECK(bus.project().instruments[4].midi.program == 127);
     REQUIRE(domain::trackerSetInstrumentField(bus, 4, F::MidiProgram, -5));
